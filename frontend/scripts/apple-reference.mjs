@@ -914,7 +914,7 @@ STATES.push(
     id: `photo-editor-${variant}`, path: "/dev/preview/PhotoEditor", query: variantQuery(variant),
     devices: guestSocialDevices, explicit: true,
     measure: [".photo-editor-bar", ".photo-editor-area", ".photo-editor-crop", ".photo-editor-tabs button", ".photo-editor-chips button",
-      ".photo-editor-slider"],
+      ".photo-editor-slider", ".photo-editor-icon", ".photo-editor-slider-icon"],
   })),
 );
 // Run only when executed (compare-apple-screenshots.mjs imports DEVICES).

@@ -178,6 +178,29 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Icon-based photo editor and plain post author row (30 Nov 2026, mirrors web `50be550`, `fd510bc`;
+  `PhotoEditorView.swift`, `PostCard.swift`). Editor: top bar X (Cancel), `arrow.counterclockwise`
+  (Reset, disabled and 45 % opacity when unchanged), `checkmark` (Done, white filled circle), all
+  round 44 pt; editor buttons are dark (white 14 % fill, white icon, no shadow), Done and the
+  selected tool tab and crop shape solid white with #101010 icons; the "Edit photo" title is VoiceOver-only (web visually hidden h2). Tool tabs as
+  icon chips (min 52 × 44 pt: `crop`, `slider.horizontal.3`, `camera.filters`), crop shapes drawn at
+  their aspect ratio (`AspectIcon`, the web `AspectIcon` boxes on a 22 pt square; Free dashed),
+  Rotate 90° as `rotate.right`; slider rows with a leading 32 pt icon (`level`, `sun.max`,
+  `circle.lefthalf.filled`, `drop`, `thermometer.medium`) and the value on the right; the filter
+  strength slider keeps its text label and the swatches their names. Every control keeps its
+  accessibility label and gets `.help` (pointer tooltip on Mac/iPad, the web `title` text: "Reset to
+  the original", "Free crop", "Crop Square", …). Post cards: the author row uses
+  `PlainAuthorRowStyle` (no surface, shadow, press scale or dimming), also when disabled on
+  shared-link views and guest previews (web PostCard.css `.post-card .author`). New XCUITest
+  `ComposerPhotoEditUITests.testTheIconControlsKeepTheirLabels` (labels of all icon controls and
+  sliders, no visible bar text); the existing editor tests address controls by identifier and are
+  unchanged. `apple-reference.mjs` `photo-editor-*` states also measure `.photo-editor-icon` and
+  `.photo-editor-slider-icon`. Kit compiled (`swift build --build-tests`, kit unchanged); app and UI
+  test files syntax-checked (`swiftc -parse`). No Apple tests run (owner rule). Parity: the icons
+  are SF Symbols, the web draws matching original line icons (same meaning and placement, slightly
+  different strokes; allowed as platform iconography like the rest of the app's SF Symbols), and
+  the tooltips appear only with a pointer. No other differences known.
+
 - Full-screen viewer fixes (30 Nov 2026, mirrors web `a59d08d`, `2eb4d53`, `b65c972`;
   `PostMediaViewer.swift`, `PostCard.swift`, `PostsMediaGrid.swift`, `PostsScreen.swift`,
   `ProfilePage.swift`, `Platform.swift` `coverPresentation(isPresented:onDismiss:)`). Kit:

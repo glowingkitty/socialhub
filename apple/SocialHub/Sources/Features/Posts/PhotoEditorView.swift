@@ -9,6 +9,15 @@
 //
 // Web counterparts: frontend/src/lib/components/PhotoEditor.tsx, PhotoEditor.css,
 // PhotoEditor.preview.ts
+// The photo editor: crop and rotate (shapes, rotate 90°, straighten), adjust (brightness,
+// contrast, saturation, warmth) and filters, with a live preview. Icon-based like standard photo
+// editors (owner, 30 Nov 2026): X (Cancel), counter-clockwise arrow (Reset), checkmark (Done),
+// tool tabs, crop shapes drawn at their aspect ratio and slider icons, each with its accessibility
+// label and a pointer tooltip (`.help`).
+//
+// Web counterparts: frontend/src/lib/components/PhotoEditor.tsx, PhotoEditor.css,
+// frontend/src/lib/components/PhotoEditorIcons.tsx (the SF Symbols below match its icons),
+// frontend/src/lib/photo-edit.ts
 import CoreGraphics
 import CoreImage
 import ImageIO
@@ -17,7 +26,6 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct PhotoEditorView: View {
-    @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     /// The original photo (never the edited copy).
     let source: Data
@@ -36,6 +44,14 @@ struct PhotoEditorView: View {
             case .filters: return "Filters"
             }
         }
+        /// SF Symbols matching the web icons (PhotoEditorIcons.tsx).
+        var symbol: String {
+            switch self {
+            case .crop: return "crop"
+            case .adjust: return "slider.horizontal.3"
+            case .filters: return "camera.filters"
+            }
+        }
     }
 
     @State private var edit: PhotoEdit
@@ -48,6 +64,8 @@ struct PhotoEditorView: View {
 
     private static let stage = Color.hex(0x101010)
     private static let ink = Color.hex(0x101010)
+    /// Unselected editor buttons: translucent white with white icons, no shadow (web PhotoEditor.css).
+    private static let idle = Color.white.opacity(0.14)
 
     init(source: Data, initial: PhotoEdit?, onCancel: @escaping () -> Void, onDone: @escaping (PhotoEdit?) -> Void) {
         self.source = source
@@ -101,47 +119,43 @@ struct PhotoEditorView: View {
 
     private var bar: some View {
         HStack(spacing: 8) {
-            barButton("Cancel", identifier: "photo-editor-cancel", action: onCancel)
-            Text("Edit photo")
-                .font(.lexend(16, .semibold))
-                .frame(maxWidth: .infinity, alignment: .leading)
+            barIcon("xmark", label: "Cancel", help: "Cancel", identifier: "photo-editor-cancel", action: onCancel)
+            // The title is for assistive tech only (web: a visually hidden h2).
+            Color.clear.frame(maxWidth: .infinity, maxHeight: 1)
+                .accessibilityElement()
+                .accessibilityLabel("Edit photo")
                 .accessibilityAddTraits(.isHeader)
-            barButton("Reset", identifier: "photo-editor-reset") { edit = .original }
-                .disabled(edit.isOriginal)
-                .opacity(edit.isOriginal ? 0.5 : 1)
-            Button { onDone(edit.isOriginal ? nil : edit) } label: {
-                Text("Done")
-                    .font(.lexend(14, .semibold))
-                    .foregroundStyle(Self.ink)
-                    .padding(.horizontal, 14)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .background(Capsule().fill(.white))
-                    .shadow(color: theme.shadow, radius: 4, x: 0, y: 2)
+            barIcon("arrow.counterclockwise", label: "Reset", help: "Reset to the original", identifier: "photo-editor-reset") {
+                edit = .original
             }
-            .buttonStyle(.pressable)
+            .disabled(edit.isOriginal)
+            .opacity(edit.isOriginal ? 0.45 : 1)
+            barIcon("checkmark", label: "Done", help: "Done", identifier: "photo-editor-done", done: true) {
+                onDone(edit.isOriginal ? nil : edit)
+            }
             .disabled(photo == nil)
-            .accessibilityIdentifier("photo-editor-done")
         }
         .padding(.horizontal, 14)
         .padding(.top, 10)
         .padding(.bottom, 8)
     }
 
-    private func barButton(_ title: String, identifier: String, action: @escaping () -> Void) -> some View {
+    /// Round 44pt icon button (web `.photo-editor-icon`: translucent white, white icon, no shadow;
+    /// Done: white filled circle, dark ink).
+    private func barIcon(_ symbol: String, label: String, help: String, identifier: String, done: Bool = false,
+                         action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title)
-                .font(.lexend(14))
-                .foregroundStyle(theme.ink)
-                .padding(.horizontal, 14)
-                .frame(minWidth: 44, minHeight: 44)
-                .background(Capsule().fill(theme.surface))
-                .shadow(color: theme.shadow, radius: 4, x: 0, y: 2)
+            Image(systemName: symbol)
+                .font(.system(size: 19, weight: .semibold))
+                .foregroundStyle(done ? Self.ink : Color.white)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(done ? Color.white : Self.idle))
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.pressableFlat)
+        .accessibilityLabel(label)
+        .help(help)
         .accessibilityIdentifier(identifier)
     }
-
-    // MARK: Stage
 
     private func stageArea(in size: CGSize) -> some View {
         let ratio = CGFloat(shownRatio)
@@ -271,8 +285,10 @@ struct PhotoEditorView: View {
         VStack(spacing: 10) {
             HStack(spacing: 6) {
                 ForEach(Tool.allCases, id: \.self) { item in
-                    pill(item.label, selected: tool == item, identifier: "photo-editor-tab-\(item.rawValue)") {
+                    pill(item.label, help: item.label, selected: tool == item, identifier: "photo-editor-tab-\(item.rawValue)") {
                         withAnimation(reduced ? nil : .easeInOut(duration: 0.15)) { tool = item }
+                    } content: {
+                        Image(systemName: item.symbol).font(.system(size: 18, weight: .semibold))
                     }
                 }
             }
@@ -295,22 +311,20 @@ struct PhotoEditorView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func pill(_ title: String, symbol: String? = nil, selected: Bool, identifier: String,
-                      action: @escaping () -> Void) -> some View {
+    /// Icon chip (web `.photo-editor-tabs button`, `.photo-editor-chips button`: min 52pt wide).
+    private func pill<Content: View>(_ label: String, help: String, selected: Bool, identifier: String,
+                                     action: @escaping () -> Void, @ViewBuilder content: () -> Content) -> some View {
         Button(action: action) {
-            HStack(spacing: 6) {
-                if let symbol { Image(systemName: symbol).font(.system(size: 15, weight: .semibold)) }
-                Text(title).font(.lexend(13, selected ? .semibold : .regular))
-            }
-            .foregroundStyle(selected ? Self.ink : theme.ink)
-            .padding(.horizontal, 14)
-            .frame(minWidth: 44, minHeight: 44)
-            .background(Capsule().fill(selected ? Color.white : theme.surface))
-            .shadow(color: theme.shadow, radius: 4, x: 0, y: 2)
+            content()
+                .foregroundStyle(selected ? Self.ink : Color.white)
+                .padding(.horizontal, 12)
+                .frame(minWidth: 52, minHeight: 44)
+                .background(Capsule().fill(selected ? Color.white : Self.idle))
         }
-        .buttonStyle(.pressable)
-        .accessibilityLabel(title)
+        .buttonStyle(.pressableFlat)
+        .accessibilityLabel(label)
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .help(help)
         .accessibilityIdentifier(identifier)
     }
 
@@ -318,20 +332,25 @@ struct PhotoEditorView: View {
         VStack(spacing: 10) {
             FlowLayout(spacing: 6) {
                 ForEach(PhotoAspect.allCases, id: \.self) { aspect in
-                    pill(aspect.label, selected: edit.aspect == aspect, identifier: "photo-editor-aspect-\(aspect.label)") {
+                    pill(aspect.label, help: aspect == .free ? "Free crop" : "Crop \(aspect.label)", selected: edit.aspect == aspect,
+                         identifier: "photo-editor-aspect-\(aspect.label)") {
                         if let photo { edit = edit.withAspect(aspect, width: photo.width, height: photo.height) }
+                    } content: {
+                        AspectIcon(aspect: aspect)
                     }
                     .disabled(photo == nil)
                 }
-                pill("Rotate 90°", symbol: "arrow.clockwise", selected: false, identifier: "photo-editor-rotate") {
+                pill("Rotate 90°", help: "Rotate 90°", selected: false, identifier: "photo-editor-rotate") {
                     if let photo { edit = edit.turnedClockwise(width: photo.width, height: photo.height) }
+                } content: {
+                    Image(systemName: "rotate.right").font(.system(size: 18, weight: .semibold))
                 }
                 .disabled(photo == nil)
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Crop shape")
-            EditorSlider(label: "Straighten", range: -PhotoEdit.straightenLimit...PhotoEdit.straightenLimit, step: 0.5,
+            EditorSlider(label: "Straighten", symbol: "level", range: -PhotoEdit.straightenLimit...PhotoEdit.straightenLimit, step: 0.5,
                          value: Binding(get: { edit.straighten }, set: { edit.straighten = $0 }),
                          text: Self.degrees(edit.straighten), identifier: "photo-editor-slider-straighten")
         }
@@ -340,7 +359,7 @@ struct PhotoEditorView: View {
     private var adjustPanel: some View {
         VStack(spacing: 4) {
             ForEach(PhotoAdjustment.allCases, id: \.self) { key in
-                EditorSlider(label: key.label, range: -100...100, step: 1,
+                EditorSlider(label: key.label, symbol: Self.symbol(key), range: -100...100, step: 1,
                              value: Binding(get: { (edit[key] * 100).rounded() }, set: { edit[key] = $0 / 100 }),
                              text: "\(Int((edit[key] * 100).rounded()))", identifier: "photo-editor-slider-\(key.rawValue)")
             }
@@ -398,6 +417,16 @@ struct PhotoEditorView: View {
         .accessibilityIdentifier("photo-editor-filter-\(filter?.rawValue ?? "none")")
     }
 
+    /// Slider icons (web PhotoEditorIcons.tsx brightness, contrast, saturation, warmth).
+    static func symbol(_ key: PhotoAdjustment) -> String {
+        switch key {
+        case .brightness: return "sun.max"
+        case .contrast: return "circle.lefthalf.filled"
+        case .saturation: return "drop"
+        case .warmth: return "thermometer.medium"
+        }
+    }
+
     static func degrees(_ value: Double) -> String {
         value == value.rounded() ? "\(Int(value))°" : String(format: "%.1f°", value)
     }
@@ -443,8 +472,33 @@ struct PhotoEditorView: View {
 
 /// A labelled slider in the editor's style (web `.photo-editor-slider`): the name and value above
 /// a white track; drag or adjust with VoiceOver; a double tap resets it.
+/// A crop shape drawn at its aspect ratio on a 22pt square (web `AspectIcon`; Free: dashed frame).
+struct AspectIcon: View {
+    let aspect: PhotoAspect
+
+    private var box: (CGFloat, CGFloat) {
+        switch aspect {
+        case .free: return (18, 14)
+        case .square: return (15, 15)
+        case .fourFive: return (13, 16)
+        case .sixteenNine: return (19, 11)
+        }
+    }
+
+    var body: some View {
+        let scale: CGFloat = 22.0 / 24.0
+        RoundedRectangle(cornerRadius: 1.5 * scale)
+            .stroke(style: StrokeStyle(lineWidth: 2 * scale, lineJoin: .round, dash: aspect == .free ? [3 * scale, 2.5 * scale] : []))
+            .frame(width: box.0 * scale, height: box.1 * scale)
+            .frame(width: 22, height: 22)
+            .accessibilityHidden(true)
+    }
+}
+
 struct EditorSlider: View {
     let label: String
+    /// Leading icon instead of the text label (web `.photo-editor-slider[data-icon]`).
+    var symbol: String? = nil
     let range: ClosedRange<Double>
     let step: Double
     @Binding var value: Double
@@ -455,34 +509,27 @@ struct EditorSlider: View {
     private var resting: Double { range.lowerBound < 0 ? 0 : range.upperBound }
 
     var body: some View {
-        VStack(spacing: 2) {
-            HStack {
-                Text(label).font(.lexend(13))
-                Spacer(minLength: 12)
-                Text(text).font(.lexend(13)).monospacedDigit().foregroundStyle(.white.opacity(0.75))
-                    .accessibilityHidden(true)
-            }
-            GeometryReader { proxy in
-                let width = proxy.size.width
-                let thumb = CGFloat(share) * max(0, width - 20) + 10
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.white.opacity(0.25)).frame(height: 4)
-                    let origin = range.lowerBound < 0 ? CGFloat((0 - range.lowerBound) / (range.upperBound - range.lowerBound)) * max(0, width - 20) + 10 : 0
-                    Capsule().fill(Color.white)
-                        .frame(width: abs(thumb - origin), height: 4)
-                        .offset(x: min(thumb, origin))
-                    Circle().fill(Color.white).frame(width: 20, height: 20)
-                        .shadow(color: .black.opacity(0.3), radius: 2, x: 0, y: 1)
-                        .offset(x: thumb - 10)
+        Group {
+            if let symbol {
+                HStack(spacing: 8) {
+                    Image(systemName: symbol)
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(.white.opacity(0.85))
+                        .frame(width: 32, height: 32)
+                    track
+                    valueText.frame(minWidth: 42, alignment: .trailing)
                 }
-                .frame(maxHeight: .infinity)
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
-                    set(Double((drag.location.x - 10) / max(1, width - 20)))
-                })
-                .onTapGesture(count: 2) { value = resting }
+                .help(label)
+            } else {
+                VStack(spacing: 2) {
+                    HStack {
+                        Text(label).font(.lexend(13))
+                        Spacer(minLength: 12)
+                        valueText
+                    }
+                    track
+                }
             }
-            .frame(height: 44)
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
@@ -496,6 +543,35 @@ struct EditorSlider: View {
             }
         }
         .accessibilityIdentifier(identifier)
+    }
+
+    private var valueText: some View {
+        Text(text).font(.lexend(13)).monospacedDigit().foregroundStyle(.white.opacity(0.75))
+            .accessibilityHidden(true)
+    }
+
+    private var track: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let thumb = CGFloat(share) * max(0, width - 20) + 10
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.white.opacity(0.25)).frame(height: 4)
+                let origin = range.lowerBound < 0 ? CGFloat((0 - range.lowerBound) / (range.upperBound - range.lowerBound)) * max(0, width - 20) + 10 : 0
+                Capsule().fill(Color.white)
+                    .frame(width: abs(thumb - origin), height: 4)
+                    .offset(x: min(thumb, origin))
+                Circle().fill(Color.white).frame(width: 20, height: 20)
+                    .shadow(color: .black.opacity(0.3), radius: 2, x: 0, y: 1)
+                    .offset(x: thumb - 10)
+            }
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).onChanged { drag in
+                set(Double((drag.location.x - 10) / max(1, width - 20)))
+            })
+            .onTapGesture(count: 2) { value = resting }
+        }
+        .frame(height: 44)
     }
 
     private func set(_ share: Double) {

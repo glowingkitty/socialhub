@@ -3,7 +3,8 @@
 // editor (crop presets, Rotate 90°, Straighten, the four adjustments, six filters with a
 // strength, Cancel, Reset, Done). The edited copy replaces the attachment before upload and the
 // AI check; Reset restores the original. Named screenshots match the web reference states in
-// frontend/scripts/apple-reference.mjs (photo-editor-default, photo-editor-edited).
+// frontend/scripts/apple-reference.mjs (photo-editor-default, photo-editor-edited). The editor is
+// icon-based (owner, 30 Nov 2026): every icon control keeps its accessibility label.
 //
 // Web counterparts: frontend/tests/flows/posts-photo-edit.spec.ts,
 // frontend/tests/components/composer-photo-edit.spec.ts, PhotoEditor.preview.ts.
@@ -73,6 +74,32 @@ final class ComposerPhotoEditUITests: SocialHubUITestCase {
         app.buttons["share-post"].tap()
         XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Edited on this device'"))
             .firstMatch.waitForExistence(timeout: 10))
+    }
+
+    func testTheIconControlsKeepTheirLabels() {
+        let app = launch(section: "posts", extra: ["-SHTestPostPhoto"])
+        waitFor(element(app, "post-composer"))
+        _ = openAttachment(app)
+        app.buttons["media-edit"].tap()
+        waitFor(element(app, "photo-editor-preview"))
+        let labels = ["photo-editor-cancel": "Cancel", "photo-editor-reset": "Reset", "photo-editor-done": "Done",
+                      "photo-editor-tab-crop": "Crop and rotate", "photo-editor-tab-adjust": "Adjust",
+                      "photo-editor-tab-filters": "Filters", "photo-editor-aspect-Free": "Free",
+                      "photo-editor-aspect-Square": "Square", "photo-editor-aspect-4:5": "4:5",
+                      "photo-editor-aspect-16:9": "16:9", "photo-editor-rotate": "Rotate 90°"]
+        for (identifier, label) in labels {
+            XCTAssertEqual(app.buttons[identifier].label, label, identifier)
+        }
+        // No visible text in the bar: the title is for VoiceOver only.
+        XCTAssertFalse(app.staticTexts["Cancel"].exists)
+        XCTAssertFalse(app.staticTexts["Done"].exists)
+        XCTAssertEqual(element(app, "photo-editor-slider-straighten").label, "Straighten")
+        app.buttons["photo-editor-tab-adjust"].tap()
+        for key in ["brightness": "Brightness", "contrast": "Contrast", "saturation": "Saturation", "warmth": "Warmth"] {
+            XCTAssertEqual(element(app, "photo-editor-slider-\(key.key)").label, key.value)
+        }
+        app.buttons["photo-editor-cancel"].tap()
+        XCTAssertTrue(element(app, "photo-editor").waitForNonExistence(timeout: 3))
     }
 
     func testEditingAgainStartsFromTheOriginalWithTheSavedSettingsAndResetRestoresIt() {

@@ -5,7 +5,7 @@
 // dialogs and the moderation note of own posts are in PostActions.swift. Both panels expand below the row.  `PostFeed` stacks cards with the web spacing.
 // Profile pages reuse both.
 //
-// Web counterparts: frontend/src/lib/components/PostCard.tsx, PostCard.css (.post-options,
+// Web counterparts: frontend/src/lib/components/PostCard.tsx, PostCard.css (.author: plain, no surface or shadow; .post-options,
 // .post-status), frontend/src/lib/components/MediaBadges.tsx, frontend/src/lib/post-ai.ts,
 // frontend/src/lib/components/PostComments.tsx, PostComments.css,
 // frontend/src/lib/pages/PostsPage.css (.post-feed gap), frontend/src/lib/post-location.ts,
@@ -263,7 +263,7 @@ struct PostCard: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.pressableFlat)
+            .buttonStyle(PlainAuthorRowStyle())
             .layoutPriority(1)
             .disabled(shared)
             .accessibilityLabel(headerLabel(item, time: time))
@@ -869,5 +869,15 @@ struct PostPlaySymbol: View {
             .frame(width: size, height: size)
             .background(Circle().fill(Color.white.opacity(0.87)))
             .accessibilityHidden(true)
+    }
+}
+
+/// The author row reads as plain text on the post: no surface, no shadow, no press scale and no
+/// dimming, also when it can't be tapped (shared-link views, guest previews) (web PostCard.css
+/// `.post-card .author`, owner, 30 Nov 2026).
+struct PlainAuthorRowStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .contentShape(Rectangle())
     }
 }
