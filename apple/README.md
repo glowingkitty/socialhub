@@ -331,6 +331,13 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   `frontend/scripts/apple-reference.mjs`). Kit compiled on Linux (`swift build --build-tests`);
   app files only `swiftc -parse`d; nothing run.
 
+- TestFlight 0.2.0 (202611300042, commit 9765dab, 30 Nov 2026): the iOS and macOS **archives succeed with
+  the voice call code** (LiveKitWebRTC 150.7871.06, CallKit, PushKit: first compile). The iOS export
+  fails as before plus the new capability: "Provisioning profile … doesn't include the Associated
+  Domains capability", "… doesn't include the Push Notifications capability", "Cloud signing permission
+  error". Needs Marco: enable Associated Domains and Push Notifications for the App ID
+  dev.socialhub.app, give the API key cloud signing rights (or install a distribution certificate),
+  rerun the release.
 - Voice calls (29 Nov 2026, web `bb6a42f`..`caa4b9f`, docs/specs/calls.md). Kit: `Calls.swift`
   (`CallEngine` mirrors web `engine.ts` over the same core ops `call_start`, `call_signal`,
   `call_poll`, `call_keys`, `call_state`, `call_turn`, `call_record`, `voip_token`;

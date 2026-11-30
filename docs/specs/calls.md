@@ -1,5 +1,9 @@
 # Voice and video calls
 
+Live on staging since 30 Nov 2026 (web and server; Apple archives build, TestFlight upload waits
+for the App ID capabilities; the relay needs the host firewall opened, docs/specs/staging-deploy.md
+"Calls relay").
+
 Status: owner decision of 29 Nov 2026 (voice call): end-to-end encrypted calls in three phases,
 (1) one-to-one voice, (2) one-to-one video, (3) group calls. Scope change the same day (Marco):
 **phase 1 only** now; video and group calls are postponed by 7 days and planned in

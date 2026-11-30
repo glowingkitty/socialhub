@@ -1,5 +1,19 @@
 # Separate Vercel UI testing project
 
+## Current deployment: one-to-one voice calls, 2026-11-30
+
+Staging server, worker and the live real build (socialhub.glowingkitty.com, Vercel project
+`socialhub-staging`) serve `a205aee` (then `9765dab` by the next deploy), migrations at 0027
+(`calls`, `call_signals`, `voip_tokens`), and the new `turn` service (coturn 4.19, compose
+profile `calls`). Live check with two fresh accounts connected remotely: ringing 2.4 s after the
+tap, the same security code on both sides, only relay candidates, about 345 audio packets each
+way, the "Voice call" line in both chats, 54 request bodies without SDP or candidates. The host
+firewall (ufw) still blocks UDP/TCP 3478 and the relay ports from outside: browsers on the host
+relay, devices elsewhere cannot until the ports are opened (docs/specs/staging-deploy.md "Calls
+relay"). `E2B rust-test passed 947856206b93`, `E2B rust-lint passed 947856206b93`,
+`E2B frontend passed e85698f0419e`, `E2B web-core passed b0ccb6dbdb9a` (calls, chat media, group
+chats).
+
 ## Current deployment — no scroll-hide in open chats, 2026-11-29 (late)
 
 The live real build (socialhub.glowingkitty.com, Vercel project `socialhub-staging`) serves web

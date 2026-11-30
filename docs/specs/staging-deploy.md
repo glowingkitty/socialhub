@@ -107,3 +107,29 @@ it is **periodic** and renewed automatically, so it never needs manual work:
 The earlier token was a plain 24-hour token without renew rights, so it expired after a day.
 Issuing a token needs Vault admin rights once (a temporary root token from the saved unseal
 share, revoked right after); the host keeps a private one-time script for that.
+
+## Calls relay (coturn)
+
+Voice calls (docs/specs/calls.md) need a TURN relay. `compose.staging.yaml` has a `turn` service
+(coturn 4.19, host networking, compose profile `calls`, no logs, private and loopback peers
+refused). Host-local settings in the staging env file:
+
+```sh
+COMPOSE_PROFILES=calls
+SOCIALHUB_TURN_SECRET=<random, openssl rand -hex 32; to move into Vault as turn_secret>
+SOCIALHUB_TURN_EXTERNAL_IP=<the host's public IPv4>
+SOCIALHUB_CALLS={"turn_urls":["turn:<api host>:3478?transport=udp","turn:<api host>:3478?transport=tcp"],"stun_urls":["stun:<api host>:3478"]}
+```
+
+The host firewall must let the relay in (root, once):
+
+```sh
+sudo ufw allow 3478/udp comment 'SocialHub TURN'
+sudo ufw allow 3478/tcp comment 'SocialHub TURN'
+sudo ufw allow 49160:49260/udp comment 'SocialHub TURN relay ports'
+```
+
+Check from outside the host (an E2B sandbox): `turnutils_stunclient <ip>` answers, and
+`turnutils_uclient -y -u <expiry:name> -w <base64 HMAC-SHA1(secret, user)> -r <rp id> <ip>` relays
+with 0 lost packets over UDP and with `-t` over TCP. APNs VoIP pushes need `SOCIALHUB_APNS_KEY`
+(or `_KEY_FILE`), `SOCIALHUB_APNS_KEY_ID` and `SOCIALHUB_APNS_TEAM_ID`.
