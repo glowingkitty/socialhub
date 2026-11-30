@@ -1,6 +1,18 @@
 # Separate Vercel UI testing project
 
-## Current deployment: one-to-one voice calls, 2026-11-30
+## Current deployment — one tab at a time with "Use here", 2026-11-30
+
+The live real build (socialhub.glowingkitty.com, Vercel project `socialhub-staging`) and the staging
+web container serve web source `24aff17` (with `038e777`, voice recording across the app), built
+with `scripts/staging.sh … build --build-arg SOCIALHUB_APPLE_APP_IDS=… web` and uploaded prebuilt.
+No server change. Marco: the "Close the other SocialHub tab and reload" dead end is gone. A second
+tab browses and opens the sign-up/log-in sheets; the first step that opens the device asks "Use
+here", the other tab commits and goes passive (full-screen, with its own Use here); a holder that
+doesn't answer (frozen or gone) is taken over without asking; an IndexedDB epoch fences writes.
+Live check at 390×844: no lock text while browsing or in the sheet, Use here both ways, a stale
+lock taken over silently. `E2B web-core passed 24aff17703eb` (tabs on Chromium, Firefox, WebKit).
+
+## Previous deployment: one-to-one voice calls, 2026-11-30
 
 Staging server, worker and the live real build (socialhub.glowingkitty.com, Vercel project
 `socialhub-staging`) serve `a205aee` (then `9765dab` by the next deploy), migrations at 0027
