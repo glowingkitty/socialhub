@@ -878,3 +878,15 @@ dialog.sc-chatspage::backdrop {
 .partner.sc-chatspage > img.sc-chatspage {
   flex: none;
 }
+/* Very narrow headers (two call buttons): "Met at …" gives way first, then "View profile" truncates
+   rather than spilling out. */
+.partner.sc-chatspage .met.sc-chatspage {
+  flex: 0 1000 auto;
+}
+.partner.sc-chatspage .view-profile.sc-chatspage {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}

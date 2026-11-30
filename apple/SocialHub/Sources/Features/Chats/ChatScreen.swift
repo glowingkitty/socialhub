@@ -181,7 +181,7 @@ struct ChatHeader: View {
                             // "Met at X-Sign · View profile": the place truncates, "View profile" stays.
                             HStack(spacing: 0) {
                                 Text("Met at \(met)").lineLimit(1).truncationMode(.tail)
-                                Text(" · View profile").lineLimit(1).fixedSize()
+                                Text(" · View profile").lineLimit(1).layoutPriority(1)
                             }
                             .font(.lexend(9.6))
                             .foregroundStyle(theme.ink)
