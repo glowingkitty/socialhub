@@ -50,7 +50,8 @@ test("accept and reject by button, one card after the other, with the count goin
 
 test("keyboard: Tab reaches both buttons and the card; arrows decide on the focused card", async ({ page }) => {
   await page.goto("/dev/preview/RequestCards?chrome=0");
-  await page.keyboard.press("Tab");
+  // Start at the X (what comes before it depends on the preview chrome), then Tab onwards.
+  await page.getByRole("button", { name: "Reject Amina" }).focus();
   await expect(page.getByRole("button", { name: "Reject Amina" })).toBeFocused();
   await page.keyboard.press("Tab");
   await expect(page.getByTestId("request-card")).toBeFocused();

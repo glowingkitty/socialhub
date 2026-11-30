@@ -60,7 +60,7 @@ test('share preferences keep their functional decisions; the pending circle lead
  await preview(page,'ShareProfile');await page.getByRole('button',{name:'Select what to share',exact:true}).click();
  const settings=page.getByRole('dialog',{name:'Select what to share',exact:true});await settings.getByRole('button',{name:'Keep in touch',exact:true}).click();
  await expect(settings.getByRole('checkbox',{name:'Email',exact:true})).toBeChecked();await settings.getByRole('button',{name:'Done',exact:true}).click();
- const circle=page.getByRole('button',{name:'3 people say you’ve met',exact:true});await expect(circle).toBeVisible();await circle.click();await expect(circle).toBeVisible();
+ const circle=page.getByRole('button',{name:'3 people say you’ve met',exact:true});await expect(circle).toBeVisible();await circle.click();await expect(circle).toHaveCount(0);
 });
 test('desktop profile retains the oversized clipped ellipse and overlapping portrait',async({page},info)=>{
  test.skip(info.project.name!=='laptop');await preview(page,'ProfileHeader');
@@ -96,6 +96,8 @@ for(const screen of [
  {route:'chats',selector:'.chat-item',box:{x:14,y:163,width:362,height:93}}
 ])test(`${screen.route} phone retains its first-card reference position`,async({page},info)=>{
  test.skip(info.project.name!=='phone');await page.setViewportSize({width:390,height:812});await page.goto(`/${screen.route}`);
+ // People: the demo's request cards sit above the grid (docs/specs/invite-links.md); the reference is the grid without them.
+ if(screen.route==='people'){for(let i=0;i<3;i++)await page.getByRole('button',{name:/^Reject /}).click();await page.reload();}
  await geometry(page.locator(screen.selector).first(),screen.box);await healthy(page);await screenshot(page,`${screen.route}-phone-390x812`);
 });
 test('desktop profile route retains People master list and original right-panel geometry',async({page},info)=>{

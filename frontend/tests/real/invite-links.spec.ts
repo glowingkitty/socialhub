@@ -7,7 +7,8 @@ import { openSettings } from '../settings';
 // link, and a signed-out visitor. The request carries the private name end-to-end encrypted;
 // the server sees only ciphertext.
 
-const card = (page: Page) => page.getByTestId('request-card');
+// The add-contact page keeps People rendered behind it: address the visible card only.
+const card = (page: Page) => page.locator('[data-testid="request-card"]:visible').first();
 
 /** Every request URL and body a page sends. */
 function wiretap(page: Page, wire: string[]) {
@@ -121,7 +122,7 @@ test('invite link: reusable, sign-up first, encrypted intro, silent reject and u
       await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(ariName, { timeout: 30_000 });
       await page.getByRole('button', { name: 'Back to people' }).click();
     }
-    await expect(card(page)).toHaveCount(0);
+    await expect(page.locator('[data-testid="request-card"]:visible')).toHaveCount(0);
 
     // Ari is connected (the full key exchange): Ari sees the owner's private name in People.
     await ari.page.goto('/#people');
@@ -134,7 +135,7 @@ test('invite link: reusable, sign-up first, encrypted intro, silent reject and u
     await bo.page.getByRole('dialog', { name: 'Request sent' }).getByRole('button', { name: 'Done' }).click();
     await page.reload();
     await opened(page);
-    await expect(card(page)).toHaveCount(0);
+    await expect(page.locator('[data-testid="request-card"]:visible')).toHaveCount(0);
 
     // Settings lists the rejected request; Undo brings Bo back; accept by swiping right.
     const menu = await openSettings(page, 'Privacy and security');

@@ -117,3 +117,17 @@
 @media (prefers-reduced-motion: reduce) {
   .request-card { transition: none; }
 }
+/* Watch-sized screens: the card on top, the two buttons side by side under it. */
+@media (max-width: 260px) {
+  .request-cards { --request-button: 44px; --request-gap: 10px; }
+  .request-stage {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas: "card card" "reject accept";
+    justify-items: center;
+    row-gap: 10px;
+  }
+  .request-card { grid-area: card; width: min(100%, 150px); }
+  .request-action.reject { grid-area: reject; }
+  .request-action.accept { grid-area: accept; }
+  .request-caption { position: static; }
+}

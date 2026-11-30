@@ -292,7 +292,7 @@ export async function showToCamera(page: Page, png: Buffer | null) {
  * you met" form it opens (docs/specs/invite-links.md) without saving a contact.
  */
 export async function acceptRequest(page: Page, name: string, timeout = 30_000) {
-  await page.getByRole('button', { name: `We’ve met: accept ${name}`, exact: true }).click({ timeout });
+  await page.locator(`button[aria-label="We’ve met: accept ${name}"]:visible`).first().click({ timeout });
   await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(name, { timeout });
   await page.getByRole('button', { name: 'Back to people' }).click();
 }
