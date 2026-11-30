@@ -388,7 +388,7 @@ impl<T: Transport> Client<T> {
         // A card from someone this device is no longer connected to is not shown.
         let b = if own {
             self.state["profile"]["background"].clone()
-        } else if self.active_connection_ids().iter().any(|c| *c == id) {
+        } else if self.active_connection_ids().contains(&id) {
             self.state["peer_backgrounds"][&id].clone()
         } else {
             Value::Null
