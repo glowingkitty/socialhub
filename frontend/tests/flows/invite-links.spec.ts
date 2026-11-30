@@ -79,8 +79,9 @@ test("requests: accept opens where you met, reject is undone in Settings, the ci
   await page.getByRole("button", { name: /^Reject Sofia/ }).click();
   await expect(card).toHaveAccessibleName(/^Ellie/);
   let share = await openShare(page);
-  await expect(share.getByRole("button", { name: "1 person says you’ve met" })).toBeVisible();
-  await share.getByRole("button", { name: "Close share profile" }).click();
+  // The circle opens People with the remaining card.
+  await share.getByRole("button", { name: "1 person says you’ve met" }).click();
+  await expect(page.getByRole("region", { name: "Share profile" })).toHaveCount(0);
   await page.getByRole("button", { name: "Reject Ellie" }).click();
   await expect(card).toHaveCount(0);
   share = await openShare(page);

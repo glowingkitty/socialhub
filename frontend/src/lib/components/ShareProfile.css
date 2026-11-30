@@ -42,7 +42,8 @@
 }
 .bottom-circle[data-component="ShareProfile"] {
   top: calc(100% - 74px);
-  z-index: 0;
+  /* Above the column (which keeps this strip free) so its button can be tapped. */
+  z-index: 2;
   background: var(--surface-strong);
 }
 .pending-circle-button[data-component="ShareProfile"] {

@@ -60,7 +60,7 @@ test('share preferences keep their functional decisions; the pending circle lead
  await preview(page,'ShareProfile');await page.getByRole('button',{name:'Select what to share',exact:true}).click();
  const settings=page.getByRole('dialog',{name:'Select what to share',exact:true});await settings.getByRole('button',{name:'Keep in touch',exact:true}).click();
  await expect(settings.getByRole('checkbox',{name:'Email',exact:true})).toBeChecked();await settings.getByRole('button',{name:'Done',exact:true}).click();
- await expect(page.getByRole('button',{name:'3 people say you’ve met',exact:true})).toBeVisible();
+ const circle=page.getByRole('button',{name:'3 people say you’ve met',exact:true});await expect(circle).toBeVisible();await circle.click();await expect(circle).toBeVisible();
 });
 test('desktop profile retains the oversized clipped ellipse and overlapping portrait',async({page},info)=>{
  test.skip(info.project.name!=='laptop');await preview(page,'ProfileHeader');
