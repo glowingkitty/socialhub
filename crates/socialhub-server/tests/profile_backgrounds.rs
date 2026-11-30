@@ -34,6 +34,21 @@ fn picture(w: u32, h: u32, bg: [u8; 3], fg: [u8; 3], share: f64) -> Vec<u8> {
         .unwrap();
     out.into_inner()
 }
+/// Vertical black and white stripes: a different picture from any centred block.
+fn stripes(w: u32, h: u32) -> Vec<u8> {
+    let img = image::RgbImage::from_fn(w, h, |x, _| {
+        image::Rgb(if (x * 8 / w) % 2 == 0 {
+            [0, 0, 0]
+        } else {
+            [255, 255, 255]
+        })
+    });
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(img)
+        .write_to(&mut out, image::ImageFormat::Jpeg)
+        .unwrap();
+    out.into_inner()
+}
 const SKY: [u8; 3] = [90, 150, 210];
 const FIELD: [u8; 3] = [60, 140, 60];
 const CYAN: [u8; 3] = [0, 255, 255]; // the mock's "AI-generated" marker
@@ -236,10 +251,20 @@ fn private_background_is_checked_once_encrypted_and_shared_with_connections_only
     for object in &objects {
         assert_eq!(
             s.count(&format!(
-                "SELECT count(*) FROM media_objects WHERE id='{object}'"
+                "SELECT count(*) FROM media_objects WHERE id='{object}' AND status<>'expired'"
             )),
             0
         );
+        assert_eq!(
+            s.count(&format!(
+                "SELECT count(*) FROM media_chunks WHERE object_id='{object}'"
+            )),
+            0
+        );
+        assert!(s
+            .runtime
+            .block_on(s.state.objects.get(&format!("media-{object}-000000")))
+            .is_err());
     }
     // Removing deletes them too, and Bob falls back to the public one with the next card.
     let row = s.json(&format!(
@@ -247,10 +272,16 @@ fn private_background_is_checked_once_encrypted_and_shared_with_connections_only
     ));
     alice.remove_profile_background("private").unwrap();
     for object in row["objects"].as_array().unwrap() {
+        let object = object.as_str().unwrap();
         assert_eq!(
             s.count(&format!(
-                "SELECT count(*) FROM media_objects WHERE id='{}'",
-                object.as_str().unwrap()
+                "SELECT count(*) FROM media_objects WHERE id='{object}' AND status<>'expired'"
+            )),
+            0
+        );
+        assert_eq!(
+            s.count(&format!(
+                "SELECT count(*) FROM media_chunks WHERE object_id='{object}'"
             )),
             0
         );
@@ -281,7 +312,7 @@ fn backgrounds_breaking_the_rules_are_refused_without_a_strike() {
     }
     // Different pictures as card and header are refused.
     let (c, _) = pair(SKY, FIELD, 0.3);
-    let (_, h) = pair(PINK, MAGENTA, 0.5);
+    let h = stripes(1600, 1000);
     fail(
         alice.set_profile_background("public", &c, &h, &crop()),
         "image_variants_mismatch",
