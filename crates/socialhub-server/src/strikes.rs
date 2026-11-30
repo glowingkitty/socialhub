@@ -514,14 +514,15 @@ pub async fn record_attempt(
     } else {
         reason.to_owned()
     };
-    let (standing, suspended, id) =
+    let (_, suspended, id) =
         add_strike(tx, s, account, post_id, category, &reason, None, source).await?;
     sqlx::query("UPDATE rejected_attempts SET strike_id=$1 WHERE id=ANY($2)")
         .bind(&id)
         .bind(&counted)
         .execute(&mut *tx)
         .await?;
-    Ok((standing, suspended, id))
+    // The standing again, now that the attempts count towards the strike.
+    Ok((standing(tx, s, account).await?, suspended, id))
 }
 
 fn ordinal(n: usize) -> String {
