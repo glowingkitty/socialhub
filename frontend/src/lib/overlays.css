@@ -14,4 +14,7 @@ dialog.modal:modal {
 }
 html:has(dialog:modal) {
   overflow: hidden;
+  /* Keep the scrollbar's space: removing it would widen the page under the sheet and jolt
+     layouts and animations behind and inside it. */
+  scrollbar-gutter: stable;
 }
