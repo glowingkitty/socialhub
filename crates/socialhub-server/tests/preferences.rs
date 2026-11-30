@@ -28,6 +28,22 @@ fn a_private_setting_syncs_to_the_accounts_other_device_and_the_server_cannot_re
         phone.preferences().unwrap(),
         json!({"hide_ai_media": false})
     );
+    // Blocked people: a short list of person ids, synced like the other settings.
+    phone
+        .set_preference("blocked_people", json!(["acct:one", "acct:two"]))
+        .unwrap();
+    assert_eq!(
+        laptop.preferences().unwrap()["blocked_people"],
+        json!(["acct:one", "acct:two"])
+    );
+    fail(
+        phone.set_preference("blocked_people", json!([1, 2])),
+        "invalid_preference",
+    );
+    fail(
+        phone.set_preference("blocked_people", json!(["x".repeat(81)])),
+        "invalid_preference",
+    );
     // Only known settings, small values; guests have none.
     fail(
         phone.set_preference("anything", json!(true)),

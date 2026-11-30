@@ -1,6 +1,7 @@
 //! Private account settings synced across devices (owner decision, 29 Nov 2026): one end-to-end
 //! encrypted owner record (`preferences`) the server cannot read, e.g. `hide_ai_media` (hide
-//! posts whose media carry the AI label). Guests keep such settings on the device only.
+//! posts whose media carry the AI label) and `blocked_people` (people whose posts and comments
+//! this account doesn't want to see). Guests keep such settings on the device only.
 use crate::{array, Client, Transport};
 use anyhow::{bail, ensure, Result};
 use serde_json::{json, Map, Value};
@@ -8,7 +9,26 @@ use serde_json::{json, Map, Value};
 pub const PREFERENCES: &str = "preferences";
 const ATTEMPTS: usize = 4;
 /// Settings this record may hold (small values only).
-const KEYS: [&str; 1] = ["hide_ai_media"];
+const KEYS: [&str; 2] = ["hide_ai_media", "blocked_people"];
+/// At most this many blocked people, each an app person id of bounded length.
+const MAX_BLOCKED: usize = 500;
+const MAX_ID: usize = 80;
+
+fn valid(key: &str, value: &Value) -> bool {
+    match key {
+        "blocked_people" => {
+            value.is_null()
+                || value.as_array().is_some_and(|ids| {
+                    ids.len() <= MAX_BLOCKED
+                        && ids.iter().all(|id| {
+                            id.as_str()
+                                .is_some_and(|id| !id.is_empty() && id.len() <= MAX_ID)
+                        })
+                })
+        }
+        _ => value.is_boolean() || value.is_null(),
+    }
+}
 
 impl<T: Transport> Client<T> {
     fn preference_record(&mut self) -> Result<(Option<String>, u64, Map<String, Value>)> {
@@ -42,7 +62,7 @@ impl<T: Transport> Client<T> {
             bail!("403: account_required");
         }
         ensure!(KEYS.contains(&key), "unknown_preference");
-        ensure!(value.is_boolean() || value.is_null(), "invalid_preference");
+        ensure!(valid(key, &value), "invalid_preference");
         let mut last = None;
         for _ in 0..ATTEMPTS {
             let (id, revision, mut settings) = self.preference_record()?;
