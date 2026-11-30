@@ -204,6 +204,9 @@ test('without a photo a connection sees the generated avatar, then the private p
     await choose(page, edit, 'Choose a private photo', 'face');
     await expect(edit.getByRole('button', { name: 'Remove private photo' })).toBeVisible({ timeout: 30_000 });
     await edit.getByRole('button', { name: 'Close edit profile' }).click();
+    await expect(details.getByRole('img', { name: a.username })).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
+    // The top-bar button is hidden while the own profile is open; back on People it shows the photo.
+    await page.goto('/#people');
     await expect(page.getByRole('button', { name: 'Your profile', exact: true }).locator('img')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
 
     await other.goto('/#people');
