@@ -72,6 +72,8 @@ struct AppShell: View {
 
     static let wideBreakpoint: CGFloat = 900
     static let listColumn: CGFloat = 430
+    /// The detail pane's gap to the window's top, right and bottom edges (web `--pane-gap`).
+    static let paneGap: CGFloat = 14
 
     /// The call view or the incoming call sheet is up: the tab bar hides (web `html.call-open`).
     private var callScreenOpen: Bool { model.calls?.current != nil && model.calls?.minimized == false }
@@ -125,9 +127,9 @@ struct AppShell: View {
                     HStack(alignment: .top, spacing: 0) {
                         sectionHost(width: Self.listColumn, wide: true, paneOpen: true, showing: .people)
                             .frame(width: Self.listColumn)
-                        sectionHost(width: proxy.size.width - Self.listColumn - 14, wide: true, paneOpen: true)
+                        sectionHost(width: proxy.size.width - Self.listColumn - Self.paneGap, wide: true, paneOpen: true)
                             .clipShape(RoundedRectangle(cornerRadius: 35))
-                            .padding(.top, 20).padding(.trailing, 14).padding(.bottom, 14)
+                            .padding(.top, Self.paneGap).padding(.trailing, Self.paneGap).padding(.bottom, Self.paneGap)
                     }
                 } else if fullScreen {
                     sectionHost(width: proxy.size.width, wide: wide, paneOpen: false)
@@ -137,7 +139,7 @@ struct AppShell: View {
                         sectionHost(width: Self.listColumn, wide: true, paneOpen: true)
                             .frame(width: Self.listColumn)
                         ContextPane()
-                            .padding(.top, 20).padding(.trailing, 14).padding(.bottom, 14)
+                            .padding(.top, Self.paneGap).padding(.trailing, Self.paneGap).padding(.bottom, Self.paneGap)
                             .transition(.move(edge: .trailing).combined(with: .opacity))
                     }
                     .zIndex(model.sectionModalOpen ? 4 : 0)

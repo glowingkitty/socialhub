@@ -205,12 +205,15 @@
   background: transparent;
   backdrop-filter: none;
 }
+/* Side-by-side layout: the detail pane keeps one gap to the window's top, right and bottom
+   edges (owner request 30 Nov 2026; Apple AppShell.paneGap). */
+:root { --pane-gap: 14px; }
 @media (min-width: 900px) {
   .share-dialog.sc-appshell {
-    --share-screen-height: calc(100dvh - 34px);
-    inset: 20px 14px 14px 430px;
-    width: calc(100vw - 444px);
-    height: calc(100dvh - 34px);
+    --share-screen-height: calc(100dvh - 2 * var(--pane-gap));
+    inset: var(--pane-gap) var(--pane-gap) var(--pane-gap) 430px;
+    width: calc(100vw - 430px - var(--pane-gap));
+    height: calc(100dvh - 2 * var(--pane-gap));
     border-radius: 35px;
     box-shadow: var(--shadow);
   }
@@ -474,13 +477,13 @@
   }
   .context-pane.sc-appshell,
   .context-pane.share-dialog.sc-appshell {
-    inset: 20px 14px 14px auto;
-    width: calc(100% - 444px);
-    height: calc(100dvh - 34px);
+    inset: var(--pane-gap) var(--pane-gap) var(--pane-gap) auto;
+    width: calc(100% - 430px - var(--pane-gap));
+    height: calc(100dvh - 2 * var(--pane-gap));
     border: 1px solid var(--line);
     border-radius: 35px;
     box-shadow: var(--shadow);
-    --share-screen-height: calc(100dvh - 34px);
+    --share-screen-height: calc(100dvh - 2 * var(--pane-gap));
   }
 }
 @media (prefers-reduced-motion: reduce) {
