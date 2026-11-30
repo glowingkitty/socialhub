@@ -286,6 +286,8 @@ final class GuestSocialUITests: SocialHubUITestCase {
         attach.tap()
         waitFor(any(app, "attach-hint"))
         XCTAssertEqual(any(app, "attach-hint").label, "Create an account to send files")
+        // A tooltip: gone after about 3 seconds (Marco, 30 Nov 2026).
+        XCTAssertTrue(any(app, "attach-hint").waitForNonExistence(timeout: 5))
         app.terminate()
 
         // Accounts keep the file picker.

@@ -220,4 +220,17 @@ final class ChatsUITests: SocialHubUITestCase {
             app.terminate()
         }
     }
+
+    /// "‹ Chats", the avatar and name (left-aligned next to the back link) and the call button on
+    /// one line, vertically centred (Marco, 30 Nov 2026; web tests/flows/chat-header.spec.ts).
+    func testChatHeaderIsOneLeftAlignedLine() {
+        let app = launch(section: "chats")
+        app.buttons["chat-christopher"].tap()
+        let back = app.buttons["breadcrumb"], person = app.buttons["view-profile"], call = app.buttons["chat-call"]
+        waitFor(person)
+        XCTAssertEqual(back.frame.midY, person.frame.midY, accuracy: 2)
+        XCTAssertEqual(call.frame.midY, person.frame.midY, accuracy: 2)
+        XCTAssertGreaterThan(person.frame.minX, back.frame.maxX)
+        XCTAssertLessThanOrEqual(person.frame.minX - back.frame.maxX, 24)
+    }
 }

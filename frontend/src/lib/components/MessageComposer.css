@@ -220,8 +220,15 @@ textarea[data-component="MessageComposer"]::placeholder {
 }
 
 /* Guests: files are for accounts; the button stays in place, dimmed, and explains why. */
-.icon-button.locked[data-component="MessageComposer"] { opacity: 0.45; cursor: not-allowed; }
+/* Only the icon dims: fading the whole button let its drop shadow show through the see-through
+   background as a second, offset circle (Marco, 30 Nov 2026). */
+.icon-button.locked[data-component="MessageComposer"],
+.icon-button[data-component="MessageComposer"]:disabled { opacity: 1; cursor: not-allowed; background: var(--surface-strong); }
+.icon-button.locked[data-component="MessageComposer"] > .icon,
+.icon-button[data-component="MessageComposer"]:disabled > .icon { opacity: 0.45; }
 .attach-hint.shown[data-component="MessageComposer"] {
+  pointer-events: none;
+  animation: attach-hint-in 160ms ease-out;
   position: absolute;
   left: 8px;
   bottom: calc(100% + 6px);
@@ -234,6 +241,8 @@ textarea[data-component="MessageComposer"]::placeholder {
   white-space: nowrap;
   z-index: 3;
 }
+
+@keyframes attach-hint-in { from { opacity: 0; translate: 0 4px; } }
 
 /* Chosen photos, videos and files: square thumbnails above the field, scrolling sideways. */
 .attachments[data-component="MessageComposer"] {

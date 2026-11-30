@@ -1,4 +1,6 @@
 const onSend=(text:string)=>window.dispatchEvent(new CustomEvent('preview-send-message',{detail:text}));
 const onSticker=(sticker:{id:string})=>window.dispatchEvent(new CustomEvent('preview-send-sticker',{detail:sticker.id}));
 export default {onSend,onSticker};
-export const variants={compact:{onSend,onSticker},disabled:{onSend,onSticker,disabled:true}};
+export const variants={compact:{onSend,onSticker},disabled:{onSend,onSticker,disabled:true},
+  // Guests: attach and microphone locked with the reason (a 3 s tooltip on tap, on mouse hover).
+  locked:{onSend,onSticker,onSendVoice:async()=>{},attachLockedReason:'Create an account to send files'}};

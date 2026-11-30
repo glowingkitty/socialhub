@@ -185,7 +185,8 @@ test('guests cannot send voice messages or files', async ({ browser }) => {
     const mic = a.getByRole('button', { name: 'Record a voice message' });
     // Locked with the reason (the composer may still be waiting for Ben's device, so no click).
     await expect(mic).toHaveAttribute('aria-disabled', 'true');
-    await expect(mic).toHaveAttribute('title', 'Create an account to send files');
+    await expect(mic).toHaveAttribute('aria-describedby', 'composer-attach-hint');
+    await expect(a.locator('#composer-attach-hint')).toHaveText('Create an account to send files');
     await expect(a.getByRole('timer', { name: 'Recording time' })).toHaveCount(0);
     await expect(a.getByRole('button', { name: 'Attach a file' })).toHaveAttribute('aria-disabled', 'true');
   } finally {

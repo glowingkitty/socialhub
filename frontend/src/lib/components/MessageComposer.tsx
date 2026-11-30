@@ -81,6 +81,23 @@ export default function MessageComposer(props: Props) {
   const attachmentsRef = useRef(attachments);
   attachmentsRef.current = attachments;
   const attachHint = useLocalValue(false);
+  // The locked hint is a tooltip: it shows on tap for about 3 s, and while a mouse hovers.
+  const hintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function showHint(seconds = 3) {
+    attachHint.current = true;
+    if (hintTimer.current) clearTimeout(hintTimer.current);
+    hintTimer.current = seconds ? setTimeout(() => { attachHint.current = false; hintTimer.current = null; }, seconds * 1000) : null;
+  }
+  function hideHint() {
+    if (hintTimer.current) clearTimeout(hintTimer.current);
+    hintTimer.current = null;
+    attachHint.current = false;
+  }
+  useEffect(() => () => { if (hintTimer.current) clearTimeout(hintTimer.current); }, []);
+  const hintHover = attachLockedReason ? {
+    onPointerEnter: (event: { pointerType: string }) => { if (event.pointerType === "mouse") showHint(0); },
+    onPointerLeave: (event: { pointerType: string }) => { if (event.pointerType === "mouse") hideHint(); },
+  } : {};
   const draftRef = useLocalValue("");
   const attachmentRef = useLocalValue("");
   const panelRef = useLocalValue(false);
@@ -96,7 +113,7 @@ export default function MessageComposer(props: Props) {
 
   // ---- voice messages (recorded at app level: voice-session.ts) ----
   function record() {
-    if (attachLockedReason) { attachHint.current = true; return; }
+    if (attachLockedReason) { showHint(); return; }
     if (voice || !voiceChat) return;
     if (panelRef.current) closePanel(false);
     void startRecording(voiceChat.id, voiceChat.title);
@@ -366,10 +383,10 @@ export default function MessageComposer(props: Props) {
           aria-label={onSendFile ? "Attach a file" : "Attach a local file"}
           aria-disabled={attachLockedReason ? true : undefined}
           aria-describedby={attachLockedReason ? "composer-attach-hint" : undefined}
-          title={attachLockedReason}
+          {...hintHover}
           onClick={() => {
             if (attachLockedReason) {
-              attachHint.current = true;
+              showHint();
               return;
             }
             fileInputRef.current?.click();
@@ -478,7 +495,7 @@ export default function MessageComposer(props: Props) {
             <button type="button" className="mic" aria-label="Record a voice message"
               aria-disabled={attachLockedReason ? true : undefined}
               aria-describedby={attachLockedReason ? "composer-attach-hint" : undefined}
-              title={attachLockedReason}
+              {...hintHover}
               onClick={() => void record()} disabled={disabled || sendingRef.current}
               data-component="MessageComposer">
               <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">

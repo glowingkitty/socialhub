@@ -1,0 +1,24 @@
+import { expect, test } from '@playwright/test';
+
+// Marco, 30 Nov 2026: in an open chat, "‹ Chats", the avatar and name (left-aligned, right next to
+// the back link) and the call button sit on one line, vertically centred.
+for (const chat of [/^Open conversation with Christopher/, /^Open conversation with Friday Makers, group/])
+  test(`chat header on one line, the person next to the back link (${chat.source.includes('Friday') ? 'group' : 'one-to-one'})`, async ({ page }) => {
+    await page.goto('/#chats');
+    await page.getByRole('button', { name: chat }).first().click();
+    await page.getByRole('log', { name: 'Messages' }).waitFor();
+    const header = page.locator('.chat-header').last();
+    const box = async (selector: string) => (await header.locator(selector).first().boundingBox())!;
+    const back = await box('.back-chat');
+    const avatar = await box('.partner > img, .partner > span:first-child');
+    const name = await box('.partner strong');
+    const centre = (b: { y: number; height: number }) => b.y + b.height / 2;
+    expect(Math.abs(centre(back) - centre(avatar))).toBeLessThanOrEqual(2);
+    // The name block is centred with the avatar (the name may have a second line under it).
+    expect(name.y).toBeGreaterThanOrEqual(avatar.y - 1);
+    // Left-aligned: the avatar starts right after the back link, not towards the middle.
+    expect(avatar.x - (back.x + back.width)).toBeGreaterThan(0);
+    expect(avatar.x - (back.x + back.width)).toBeLessThanOrEqual(24);
+    const call = header.locator('.chat-call');
+    if (await call.count()) expect(Math.abs(centre((await call.boundingBox())!) - centre(avatar))).toBeLessThanOrEqual(2);
+  });

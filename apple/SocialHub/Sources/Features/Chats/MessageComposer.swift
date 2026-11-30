@@ -41,6 +41,8 @@ struct MessageComposer: View {
     @State private var panelOpen = false
     @State private var pickingFile = false
     @State private var attachHint = false
+    /// A pointer (Mac, iPad) rests on the locked attach button: the hint stays while it does.
+    @State private var hintHovering = false
     /// "Files can be up to 100 MB", a file that couldn't be read, or the microphone refused.
     @State private var fileError: String?
     @State private var fileTooMany = false
@@ -232,20 +234,29 @@ struct MessageComposer: View {
                 pickingFile = true
             }
         } label: {
+            // Only the icon dims: fading the whole label let the press style's shadow show
+            // through the see-through ellipse as a second circle (Marco, 30 Nov 2026).
             IconView(.attachment, size: 24)
                 .foregroundStyle(theme.accent)
+                .opacity(attachLockedReason == nil ? 1 : 0.45)
                 .frame(width: 40, height: 44)
                 .background(Ellipse().fill(theme.surfaceStrong))
-                .opacity(attachLockedReason == nil ? 1 : 0.45)
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(attachLockedReason == nil ? "Attach a local file" : "Attach a file")
         .accessibilityValue(attachLockedReason == nil ? "" : "Not available")
         .accessibilityHint(attachLockedReason ?? "")
         .accessibilityIdentifier("attach-file")
+        // A tooltip: about 3 s after a tap, and while a pointer hovers (web `showHint`).
+        .onHover { inside in
+            guard attachLockedReason != nil else { return }
+            hintHovering = inside
+            withAnimation(Motion.fade) { attachHint = inside }
+        }
         .task(id: attachHint) {
             guard attachHint else { return }
             try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled, !hintHovering else { return }
             withAnimation(Motion.fade) { attachHint = false }
         }
     }

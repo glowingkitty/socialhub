@@ -147,7 +147,8 @@ struct ChatHeader: View {
     let viewProfile: () -> Void
 
     var body: some View {
-        HStack(spacing: 16) {
+        // One line, vertically centred: back link, avatar and name, call button.
+        HStack(alignment: .center, spacing: 16) {
             Button(action: back) {
                 HStack(spacing: 6.4) {
                     IconView(.back, width: 13.5, height: 24)
@@ -181,7 +182,9 @@ struct ChatHeader: View {
                 }
             }
             .buttonStyle(.pressableFlat)
-            .frame(maxWidth: .infinity)
+            // Left-aligned right next to the back link, not floating towards the middle (Marco,
+            // 30 Nov 2026; web `.chat-header .partner { margin: 0 }`).
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel(GroupChats.isGroup(conversation) ? "Group info for \(conversation.title)" : "\(conversation.title), \(subtitle)")
             .accessibilityIdentifier(GroupChats.isGroup(conversation) ? "group-info-open" : "view-profile")
             if !GroupChats.isGroup(conversation) {

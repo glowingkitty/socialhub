@@ -93,7 +93,9 @@ test("two guests connect by QR, exchange names end-to-end and chat @phone", asyn
     const attach = page.getByRole("button", { name: "Attach a file" });
     await expect(attach).toHaveAttribute("aria-disabled", "true");
     await attach.click({ force: true }); // aria-disabled stays tappable to explain why
-    await expect(page.getByText("Create an account to send files")).toBeVisible();
+    await expect(page.locator(".attach-hint.shown")).toHaveText("Create an account to send files");
+    // A tooltip, not a fixture: gone after about 3 seconds (Marco, 30 Nov 2026).
+    await expect(page.locator(".attach-hint.shown")).toHaveCount(0, { timeout: 5000 });
     await page.getByRole("textbox", { name: "Message", exact: true }).fill("Encrypted hello from a guest");
     await page.getByRole("button", { name: "Send", exact: true }).click();
     await expect(page.getByRole("log", { name: "Messages" }).getByText("Encrypted hello from a guest")).toBeVisible();
