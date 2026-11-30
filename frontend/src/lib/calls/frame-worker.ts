@@ -18,7 +18,9 @@
  * authenticate is dropped, never played. Messages:
  *   {type: "key", participant, index, material: ArrayBuffer}   set or rotate a key
  *   {type: "stream", direction, participant, kind, readable, writable}   legacy insertable streams
+ *   {type: "peer", participant}   the other participant (receivers attached before it was known)
  *   {type: "tap", count}   tests: record the next `count` frames as received (before decryption)
+ *   {type: "counts"}   tests: frames encrypted, decrypted or dropped (no content)
  * Encoded Transform (`RTCRtpScriptTransform`) passes `{direction, participant, kind}` as options.
  */
 const FRAME_SALT = new TextEncoder().encode("SocialHubCallFrameKey");
@@ -37,6 +39,8 @@ const keys = new Map<string, Map<number, CryptoKey>>();
 /** The index a sender currently encrypts with. */
 const current = new Map<string, number>();
 const waiters: (() => void)[] = [];
+/** The other participant of the call: receivers attached before it was known use it. */
+let peer = "";
 let tapLeft = 0;
 /** What happened to frames, per direction, kind and outcome (test builds read it; no frame content). */
 const counts: Record<string, number> = {};
@@ -107,7 +111,7 @@ async function decrypt(options: Options, frame: RTCEncodedAudioFrame | RTCEncode
   const header = headerLength(options.kind, frame);
   if (data.length < header + TAG_LENGTH + IV_LENGTH + 2 || data[data.length - 2] !== IV_LENGTH) return count(options, "short", frame);
   const index = data[data.length - 1];
-  const key = keys.get(options.participant)?.get(index);
+  const key = keys.get(options.participant || peer)?.get(index);
   if (!key) return count(options, "nokey", frame);
   const ivStart = data.length - 2 - IV_LENGTH;
   try {
@@ -158,6 +162,8 @@ self.onmessage = async (event: MessageEvent) => {
     for (const resolve of waiters.splice(0)) resolve();
   } else if (m.type === "stream") {
     pipe({ direction: m.direction, participant: m.participant, kind: m.kind }, m.readable, m.writable);
+  } else if (m.type === "peer") {
+    peer = m.participant;
   } else if (m.type === "tap") {
     tapLeft = m.count;
   } else if (m.type === "counts") {
@@ -165,5 +171,6 @@ self.onmessage = async (event: MessageEvent) => {
   } else if (m.type === "forget") {
     keys.clear();
     current.clear();
+    peer = "";
   }
 };

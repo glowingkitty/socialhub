@@ -103,10 +103,16 @@ final class WebRTCCallMedia: NSObject, CallMedia {
         senders = (transceivers[0].sender, transceivers[1].sender, transceivers[2].sender)
         transceivers[0].sender.track = audioTrack
         for sender in [transceivers[0].sender, transceivers[1].sender, transceivers[2].sender] { cryptor(sender: sender) }
+        // Decryption from the start, before any frame arrives (as on the web: a transform added
+        // to an existing receiver during negotiation can be skipped, and the ciphertext played).
+        for t in transceivers.prefix(3) { attachReceiver(t.receiver) }
     }
+    /// Receivers decrypt with the other participant's key under this fixed id (one-to-one calls).
+    private static let remote = "remote"
 
     func setKey(participant: String, material: Data, index: Int) {
         keys.setKey(material, with: Int32(index), forParticipant: participant)
+        if participant != me { keys.setKey(material, with: Int32(index), forParticipant: Self.remote) }
     }
 
     func setPeer(_ participant: String) {
@@ -115,8 +121,8 @@ final class WebRTCCallMedia: NSObject, CallMedia {
         for transceiver in pc?.transceivers ?? [] { attachReceiver(transceiver.receiver) }
     }
     private func attachReceiver(_ receiver: LKRTCRtpReceiver) {
-        guard let peer, !receiving.contains(ObjectIdentifier(receiver)) else { return }
-        if let c = LKRTCFrameCryptor(factory: Self.factory, rtpReceiver: receiver, participantId: peer, algorithm: .aesGcm, keyProvider: keys) {
+        if !receiving.contains(ObjectIdentifier(receiver)),
+           let c = LKRTCFrameCryptor(factory: Self.factory, rtpReceiver: receiver, participantId: Self.remote, algorithm: .aesGcm, keyProvider: keys) {
             c.keyIndex = 0
             c.enabled = true
             cryptors.append(c)

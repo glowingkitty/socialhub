@@ -240,6 +240,8 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
 
   async function keys(s: Session) {
     if (!s.peer) return;
+    // Receivers attached before the peer was known decrypt with this participant's key.
+    frames().postMessage({ type: "peer", participant: s.peer });
     const wanted = [s.me, s.peer].filter((p) => !s.keysFor.has(p));
     if (!wanted.length) return;
     const r = await deps.core<{ media: Record<string, string> }>("call_keys", {
@@ -286,7 +288,15 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
       frames().postMessage({ type: "stream", ...options, readable, writable }, [readable as unknown as Transferable, writable as unknown as Transferable]);
     }
   }
+  /** Receivers that already decrypt (each gets one transform). */
+  const receiving = new WeakSet<RTCRtpReceiver>();
+  /** Decryption for a receiver. Attached when the transceivers are wired, before any frame
+   *  arrives: Chromium ignores a transform set on an existing receiver during negotiation (the
+   *  caller's `ontrack`), which would play the ciphertext. An empty participant means "the peer",
+   *  which the worker learns once the answer names it. */
   function attachReceiver(receiver: RTCRtpReceiver, s: Session) {
+    if (receiving.has(receiver)) return;
+    receiving.add(receiver);
     const options = { direction: "receive", participant: s.peer ?? "", kind: receiver.track.kind };
     if (support === "script") receiver.transform = new RTCRtpScriptTransform(frames(), options);
     else {
@@ -420,6 +430,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     attachSender(audio.sender, "audio", s);
     attachSender(camera.sender, "video", s);
     attachSender(screen.sender, "video", s);
+    for (const t of transceivers) attachReceiver(t.receiver, s);
     s.senders = { audio: audio.sender, camera: camera.sender, screen: screen.sender };
   }
   async function addCandidates(s: Session) {
