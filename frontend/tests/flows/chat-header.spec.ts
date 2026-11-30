@@ -19,6 +19,7 @@ for (const chat of [/^Open conversation with Christopher/, /^Open conversation w
     // Left-aligned: the avatar starts right after the back link, not towards the middle.
     expect(avatar.x - (back.x + back.width)).toBeGreaterThan(0);
     expect(avatar.x - (back.x + back.width)).toBeLessThanOrEqual(24);
-    const call = header.locator('.chat-call');
-    if (await call.count()) expect(Math.abs(centre((await call.boundingBox())!) - centre(avatar))).toBeLessThanOrEqual(2);
+    // Voice and video call buttons, when there are any, on the same line.
+    for (const call of await header.locator('.chat-call').all())
+      expect(Math.abs(centre((await call.boundingBox())!) - centre(avatar))).toBeLessThanOrEqual(2);
   });
