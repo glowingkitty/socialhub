@@ -139,7 +139,8 @@ struct AppShell: View {
                         sectionHost(width: Self.listColumn, wide: true, paneOpen: true)
                             .frame(width: Self.listColumn)
                         ContextPane()
-                            .padding(.top, Self.paneGap).padding(.trailing, Self.paneGap).padding(.bottom, Self.paneGap)
+                            // The recording pill floats over the top edge: the pane moves down (web margin-top).
+                            .padding(.top, Self.paneGap + (model.voice.pillVisible ? 30 : 0)).padding(.trailing, Self.paneGap).padding(.bottom, Self.paneGap)
                             .transition(.move(edge: .trailing).combined(with: .opacity))
                     }
                     .zIndex(model.sectionModalOpen ? 4 : 0)
