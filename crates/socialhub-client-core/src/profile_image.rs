@@ -214,8 +214,8 @@ fn valid_crop(crop: &Value) -> bool {
             c.as_object().is_some_and(|o| o.len() == 3)
                 && ["x", "y"]
                     .iter()
-                    .all(|k| c[*k].as_f64().is_some_and(|v| (0.0..=1.0).contains(&v)))
-                && c["zoom"].as_f64().is_some_and(|v| (1.0..=4.0).contains(&v))
+                    .all(|k| c[*k].as_u64().is_some_and(|v| v <= 1000))
+                && c["zoom"].as_u64().is_some_and(|v| (100..=400).contains(&v))
         })
 }
 

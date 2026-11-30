@@ -74,7 +74,8 @@ pub const BACKGROUND: &str = "background";
 pub const PRIVATE_BACKGROUND: &str = "private_background";
 
 /// The visible areas of a background: `{"header":{x,y,zoom},"card":{x,y,zoom}}`, each the
-/// focus point (0…1 of the image) and a zoom of 1…4 on top of "cover".
+/// focus point in permille of the picture (0…1000) and a zoom in percent (100…400) on top of
+/// "cover". Integers, because records and peer cards are canonical JSON (no floats).
 fn valid_crop(crop: &Value) -> bool {
     let Some(map) = crop.as_object() else {
         return false;
@@ -85,8 +86,8 @@ fn valid_crop(crop: &Value) -> bool {
             c.as_object().is_some_and(|o| o.len() == 3)
                 && ["x", "y"]
                     .iter()
-                    .all(|k| c[*k].as_f64().is_some_and(|v| (0.0..=1.0).contains(&v)))
-                && c["zoom"].as_f64().is_some_and(|v| (1.0..=4.0).contains(&v))
+                    .all(|k| c[*k].as_u64().is_some_and(|v| v <= 1000))
+                && c["zoom"].as_u64().is_some_and(|v| (100..=400).contains(&v))
         })
 }
 

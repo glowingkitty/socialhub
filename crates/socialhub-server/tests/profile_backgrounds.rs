@@ -48,7 +48,7 @@ fn pair(bg: [u8; 3], fg: [u8; 3], share: f64) -> (Vec<u8>, Vec<u8>) {
     )
 }
 fn crop() -> Value {
-    json!({"header":{"x":0.5,"y":0.3,"zoom":1.0},"card":{"x":0.2,"y":0.5,"zoom":1.5}})
+    json!({"header":{"x":500,"y":300,"zoom":100},"card":{"x":200,"y":500,"zoom":150}})
 }
 
 #[test]
@@ -105,7 +105,7 @@ fn public_background_is_checked_stored_labelled_repositioned_and_removed() {
     let checks = s.count(&format!(
         "SELECT count(*) FROM image_checks WHERE account_id='{me}'"
     ));
-    let moved = json!({"header":{"x":0.1,"y":0.9,"zoom":2.0},"card":{"x":0.5,"y":0.5,"zoom":1.0}});
+    let moved = json!({"header":{"x":100,"y":900,"zoom":200},"card":{"x":500,"y":500,"zoom":100}});
     alice.set_profile_background_crop("public", &moved).unwrap();
     let status = carol.profile_background_status(&me).unwrap();
     assert_eq!(status["public"]["crop"], moved);
@@ -118,7 +118,7 @@ fn public_background_is_checked_stored_labelled_repositioned_and_removed() {
     fail(
         alice.set_profile_background_crop(
             "public",
-            &json!({"header":{"x":2,"y":0,"zoom":1},"card":{"x":0,"y":0,"zoom":1}}),
+            &json!({"header":{"x":2000,"y":0,"zoom":100},"card":{"x":0,"y":0,"zoom":100}}),
         ),
         "invalid_crop",
     );
@@ -211,7 +211,7 @@ fn private_background_is_checked_once_encrypted_and_shared_with_connections_only
     assert!(bob.profile_background_status(&me).unwrap()["private"].is_object());
 
     // Reposition travels in the next card.
-    let moved = json!({"header":{"x":0.0,"y":1.0,"zoom":3.0},"card":{"x":1.0,"y":0.0,"zoom":1.0}});
+    let moved = json!({"header":{"x":0,"y":1000,"zoom":300},"card":{"x":1000,"y":0,"zoom":100}});
     alice
         .set_profile_background_crop("private", &moved)
         .unwrap();
@@ -268,7 +268,7 @@ fn backgrounds_breaking_the_rules_are_refused_without_a_strike() {
     let mut alice = s.user("alice", true);
     let me = id(&alice.account);
     for kind in ["public", "private"] {
-        let (c, h) = pair(SKY, PINK, 0.5);
+        let (c, h) = pair(PINK, PINK, 0.0);
         fail(
             alice.set_profile_background(kind, &c, &h, &crop()),
             "image_explicit",
