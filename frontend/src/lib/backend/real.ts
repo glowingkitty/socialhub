@@ -31,6 +31,7 @@ import { discardVoiceDrafts } from "../voice-session";
 import { dropPush } from "../web-push";
 import { videoMinutes, type PostQuota } from "../post-quota";
 import { shareUrl } from "../share-link";
+import { inviteUrl } from "../invite-link";
 import { sharedAuthor } from "../shared-post";
 import { localProfile, requireLocalProfile, setLocalName, setLocalUsername, type ProfileReason } from "../local-profile";
 import { displayName, pollSocial, social, startSocial, stopSocial, type PendingRequest } from "../social";
@@ -831,19 +832,23 @@ export const GUEST_EXPIRY_NOTICE = "Your guest identity is on our server now. It
 
 // ---- live connection state (requests, E2E usernames, chat activity) ----------------------
 
-type CoreRequest = { id: string; sender?: CorePerson; peer?: CorePerson; name?: string | null; direction?: "incoming" | "outgoing" };
+type CoreIntro = { name?: string | null; photo?: { mime: string; data: string } | null };
+type CoreRequest = { id: string; sender?: CorePerson; peer?: CorePerson; name?: string | null; direction?: "incoming" | "outgoing"; intro?: CoreIntro | null; via?: string | null };
+/** A request row for People and Settings: the private name and photo they sealed to us, if any. */
+function requestView(row: CoreRequest): PendingRequest {
+  const person = row.sender ?? row.peer!;
+  const name = row.intro?.name || row.name || peerName(person);
+  const id = personId(person.id);
+  rememberIdentityKey(id, person.signing_public_key);
+  const photo = row.intro?.photo ? `data:${row.intro.photo.mime};base64,${row.intro.photo.data}` : "";
+  // Their private photo from the request, else one known already, else the generated avatar.
+  const known = demo.people.find((entry) => entry.id === id);
+  return { id: row.id, personId: id, name, avatar: photo || avatarSrc({ id, name, avatar: known?.avatar ?? "" }), photo: photo || undefined, via: row.via ?? undefined };
+}
 const socialSource = {
   async requests() {
     const rows = await core<CoreRequest[]>("connection_requests");
-    const map = (row: CoreRequest): PendingRequest => {
-      const person = row.sender ?? row.peer!;
-      const name = row.name || peerName(person);
-      const id = personId(person.id);
-      rememberIdentityKey(id, person.signing_public_key);
-      // Their photo once known, else the generated avatar of their public key.
-      const known = demo.people.find((entry) => entry.id === id);
-      return { id: row.id, personId: id, name, avatar: avatarSrc({ id, name, avatar: known?.avatar ?? "" }) };
-    };
+    const map = requestView;
     return {
       incoming: rows.filter((row) => (row.direction ?? "incoming") === "incoming").map(map),
       outgoing: rows.filter((row) => row.direction === "outgoing").map(map),
@@ -1399,6 +1404,42 @@ const realBackend: Backend = {
       setLocalName(shared.name ?? "");
       applyGuestMe();
       return shared;
+    },
+  },
+  invites: {
+    available: () => session.phase === "signed_in",
+    async link(reset = false) {
+      const link = await core<{ token: string; fingerprint: string; name?: string | null; expires_at: string }>("invite_link", { reset });
+      return { url: inviteUrl({ token: link.token, fingerprint: link.fingerprint, name: link.name ?? demo.me.privateName ?? "" }), expiresAt: link.expires_at };
+    },
+    async inspect(link) {
+      const { peer, connected, pending } = await core<{ peer: CorePerson; connected: boolean; pending: string | null }>("invite_link_inspect", { token: link.token, fingerprint: link.fingerprint });
+      const id = personId(peer.id);
+      rememberIdentityKey(id, peer.signing_public_key);
+      return { personId: id, avatar: avatarSrc({ id, name: link.name, avatar: "" }), connected, pending: !!pending };
+    },
+    async send(link) {
+      await core("invite_link_request", { token: link.token, fingerprint: link.fingerprint });
+      void pollSocial();
+    },
+    async reject(id) {
+      await core("connection_reject", { id });
+      social.incoming = social.incoming.filter((request) => request.id !== id);
+    },
+    async restore(id) {
+      await core("connection_restore", { id });
+      await pollSocial();
+    },
+    async rejected() {
+      return (await core<CoreRequest[]>("connection_requests", { rejected: true })).map(requestView);
+    },
+    async email() {
+      const r = await core<{ connection_requests: boolean; native_app: boolean }>("email_settings");
+      return { connectionRequests: r.connection_requests, nativeApp: r.native_app };
+    },
+    async setEmail(on) {
+      const r = await core<{ connection_requests: boolean; native_app: boolean }>("email_settings_set", { connection_requests: on });
+      return { connectionRequests: r.connection_requests, nativeApp: r.native_app };
     },
   },
   connectionCodes: {

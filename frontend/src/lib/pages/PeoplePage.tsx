@@ -6,8 +6,10 @@ import { me as sampleMe, people as samplePeople } from "#lib/fixtures";
 import type { Person } from "#lib/types";
 import FilterPanel from "#lib/components/FilterPanel";
 import { backend, REAL_BACKEND } from "#lib/backend";
-import PendingRequests from "#lib/components/PendingRequests";
-import { social } from "#lib/social";
+import RequestCards from "#lib/components/RequestCards";
+import { social, type PendingRequest } from "#lib/social";
+import { acceptDemoRequest, demoRequests, rejectDemoRequest } from "#lib/demo-requests";
+import { handOverAccepted } from "#lib/accepted-contact";
 import { friendlyError } from "#lib/backend/errors";
 import MapBoundary from "#lib/components/MapBoundary";
 import LayoutMotion from '#lib/LayoutMotion';
@@ -103,12 +105,19 @@ export default function PeoplePage({
     void backend().refreshPeople?.().catch((error: Error) => notify(error.message));
   }, []);
   const connections = backend().connectionCodes;
-  const requestsOpen = page.url.searchParams.get("requests") === "1";
-  const sectionHrefForPeople = () => {
-    const url = new URL(page.url.href);
-    url.searchParams.delete("requests");
-    return url.pathname + url.search + url.hash;
-  };
+  const incomingRequests = REAL_BACKEND ? social.incoming : demoRequests();
+  /** "We've met": connect (the same key exchange as a QR scan), then "where you met". */
+  async function acceptRequest(request: PendingRequest) {
+    if (REAL_BACKEND) await connections!.accept(request.id).catch((error) => { throw new Error(friendlyError(error)); });
+    else acceptDemoRequest(request.id);
+    handOverAccepted({ personId: request.personId, name: request.name, photo: request.photo });
+    void goto(sectionHref("add_contact", { preservePanel: false, query: { requests: null } }));
+  }
+  /** Silent: nothing is sent to them; Settings lists it to undo. */
+  async function rejectRequest(request: PendingRequest) {
+    if (REAL_BACKEND) await backend().invites!.reject(request.id).catch((error) => { throw new Error(friendlyError(error)); });
+    else rejectDemoRequest(request.id);
+  }
 
   // The real build lists synchronized contacts and accepted account connections.
   // Demo filler (demo-filler.ts) follows them in its own trailing groups, for guests and
@@ -308,16 +317,9 @@ export default function PeoplePage({
             }
           >
             <h1 className="sc-peoplepage sr-only">People</h1>
-            {REAL_BACKEND && connections ? (
-              <PendingRequests
-                requests={social.incoming}
-                initiallyOpen={requestsOpen}
-                onOpenChange={(open) => {
-                  if (!open && requestsOpen) void goto(sectionHrefForPeople(), { replace: true });
-                }}
-                onAccept={(id) => connections.accept(id).catch((error) => { throw new Error(friendlyError(error)); })}
-                onDecline={(id) => connections.decline(id).catch((error) => { throw new Error(friendlyError(error)); })}
-              />
+            {/* "These people say you've met" (docs/specs/invite-links.md): one card at a time. */}
+            {!REAL_BACKEND || connections ? (
+              <RequestCards requests={incomingRequests} onAccept={acceptRequest} onReject={rejectRequest} />
             ) : null}
             {guestPreview?.unavailable ? <p role="status" className="guest-data-label">Public profiles couldn’t load.</p> : null}
             {sampleList}

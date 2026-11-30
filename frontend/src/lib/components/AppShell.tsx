@@ -68,6 +68,8 @@ import { allowNotifications, setReplyDelay, startChatReminders } from "#lib/chat
 import { replySettings } from "#lib/reply-reminders";
 import { pushState, pushSupport } from "#lib/web-push";
 import ReminderSettings from "./ReminderSettings";
+import { EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
+import InviteSheet from "./InviteSheet";
 import SettingsMenu from "./SettingsMenu";
 import { openAccountSheet } from "#lib/backend/account-sheet";
 import ProfilePage from "#lib/pages/ProfilePage";
@@ -784,6 +786,7 @@ export default function AppShell({
                       Passkeys, authenticator and devices</button> : null}
                     <p className="sc-appshell">Your contacts, close friends and private profile are end-to-end encrypted.</p>
                     <CallRelaySetting onChange={(value) => void import("#lib/calls/real").then(({ setAlwaysRelay }) => setAlwaysRelay(value))} />
+                    <RejectedRequests />
                   </>,
                 },
                 {
@@ -799,6 +802,7 @@ export default function AppShell({
                 onAllow={() => void allowNotifications()}
               />
               <p className="sc-appshell call-notice">Incoming and missed calls use the same notifications when SocialHub is in the background or closed. While SocialHub is open, calls ring here.</p>
+              <EmailNotificationSettings />
                   </>,
                 },
                 {
@@ -1124,6 +1128,7 @@ export default function AppShell({
           {"+"}
         </button>
         <NotificationBanners />
+        <InviteSheet />
         <CallLayer />
         <VoiceRecordingPill />
         <LocalProfileSheet />

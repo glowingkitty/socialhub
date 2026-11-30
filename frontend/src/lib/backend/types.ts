@@ -412,6 +412,8 @@ export interface Backend {
      */
     setName(name: string): Promise<SharedProfile>;
   };
+  /** Invite links, silent rejects and email notifications (docs/specs/invite-links.md). */
+  invites?: InvitesBackend;
   /** Guests: open the name and consent sheet if needed, then create the device identity. */
   ensureIdentity?: (reason: import("../local-profile").ProfileReason) => Promise<void>;
   /** Files in chats are for accounts only. */
@@ -548,4 +550,28 @@ export interface VerificationBackend {
   /** Send the signed result of a passed check (no images, no face data). */
   submit(result: { imageSha256: string; challenges: number }): Promise<VerificationStatus>;
   remove(): Promise<void>;
+}
+
+/** Invite links and request handling (docs/specs/invite-links.md). */
+export interface InvitesBackend {
+  /** Only accounts have an invite link (guests and signed-out visitors connect by QR). */
+  available(): boolean;
+  /** The personal link (created or renewed as needed); `reset` replaces it at once. */
+  link(reset?: boolean): Promise<{ url: string; expiresAt: string }>;
+  /** Who a received link is from (identity checked against the link's fingerprint). */
+  inspect(link: import("../invite-link").InviteLink): Promise<{ personId: string; avatar: string; connected: boolean; pending: boolean }>;
+  /** Send the connection request, with this account's private name and photo sealed to them. */
+  send(link: import("../invite-link").InviteLink): Promise<void>;
+  /** Silent reject: nothing is sent; the requester keeps seeing "pending". */
+  reject(id: string): Promise<void>;
+  /** Undo a silent reject: the request shows in People again. */
+  restore(id: string): Promise<void>;
+  rejected(): Promise<import("../social").PendingRequest[]>;
+  email(): Promise<EmailSettings>;
+  setEmail(connectionRequests: boolean): Promise<EmailSettings>;
+}
+export interface EmailSettings {
+  connectionRequests: boolean;
+  /** An Apple app is registered: pushes reach it, so no emails are sent. */
+  nativeApp: boolean;
 }

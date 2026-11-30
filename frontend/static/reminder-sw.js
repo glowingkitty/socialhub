@@ -69,6 +69,7 @@ async function onPush(event) {
     data = {};
   }
   if (data && data.call && typeof data.call === "object") return onCallPush(data.call);
+  if (data && data.request === true) return onRequestPush();
   const reply = ids(data.reply);
   const remind = ids(data.remind);
   // An open, visible SocialHub shows the reminder itself (in-app), once.
@@ -150,11 +151,39 @@ async function onCallPush(call) {
     data: { chat, call: id },
   });
 }
+/**
+ * A new connection request (docs/specs/invite-links.md). The push names no one; an open page
+ * loads the request itself and shows its in-app banner.
+ */
+async function onRequestPush() {
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  for (const client of windows) client.postMessage({ type: "socialhub-request" });
+  if (windows.some((client) => client.visibilityState === "visible")) return;
+  await self.registration.showNotification("New connection request", {
+    body: "Someone says you’ve met. Open People to see who it is.",
+    tag: "connection-request",
+    data: { people: true },
+  });
+}
 self.addEventListener("push", (event) => event.waitUntil(onPush(event)));
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const chat = event.notification.data && event.notification.data.chat;
+  if (event.notification.data && event.notification.data.people) {
+    event.waitUntil(
+      (async () => {
+        const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        if (windows[0]) {
+          await windows[0].focus();
+          windows[0].postMessage({ type: "socialhub-open-people" });
+          return;
+        }
+        await self.clients.openWindow("/#people");
+      })(),
+    );
+    return;
+  }
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });

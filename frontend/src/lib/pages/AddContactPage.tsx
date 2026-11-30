@@ -1,4 +1,5 @@
 import { parseConnectionQr } from "#lib/connection-qr";
+import { takeAccepted } from "#lib/accepted-contact";
 import { friendlyError } from "#lib/backend/errors";
 import PersonIcon from "#lib/components/PersonIcon";
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent, type PointerEvent, type ReactNode } from "react";
@@ -126,9 +127,14 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
   const page = usePage();
   const editId = page.url.searchParams.get("edit") ?? undefined;
   const editing = editId ? demo.contacts.find((contact) => contact.id === editId) : undefined;
-  const [mode, setMode] = useState<Mode>(editing || initialView !== "scan" ? "form" : "scan");
+  // Just accepted a connection request in People: "where you met" for them, prefilled with the
+  // private name and photo they sent (docs/specs/invite-links.md).
+  const [accepted] = useState(() => (editing || initialView !== "scan" ? null : takeAccepted()));
+  const [mode, setMode] = useState<Mode>(editing || initialView !== "scan" || accepted ? "form" : "scan");
   const [draft, setDraft] = useState<ContactDraft | null>(() =>
-    editing ? draftFromContact(editing) : initialView !== "scan" ? emptyDraft() : null,
+    editing ? draftFromContact(editing) : accepted
+      ? { ...emptyDraft(), name: accepted.name, accounts: [profileLinkAccount(accepted.personId)] }
+      : initialView !== "scan" ? emptyDraft() : null,
   );
   const [scanPlatform, setScanPlatform] = useState<TypedPlatform | null>(null);
   const [focusName, setFocusName] = useState(false);
@@ -168,6 +174,15 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
   const suppressClick = useRef(false);
   const draftRef = useRef(draft);
   draftRef.current = draft;
+
+  useEffect(() => {
+    if (!accepted?.photo) return;
+    let active = true;
+    void fetch(accepted.photo).then((response) => response.blob()).then((photo) => {
+      if (active) setDraft((current) => (current && !current.photo ? { ...current, photo } : current));
+    }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     if (initialView === "add-platform" && !editing) setScanPlatform("instagram");
@@ -622,6 +637,8 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
   const back: { label: string; text: string; onClick: () => void } =
     mode === "form" && draft && editing
       ? { label: `Back to ${contactDisplayName(editing)}`, text: contactDisplayName(editing).split(" ")[0], onClick: cancelForm }
+      : mode === "form" && draft && accepted
+        ? { label: "Back to people", text: "People", onClick: () => void goto(peopleHref) }
       : mode === "form" && draft
         ? { label: "Back to scanner", text: "Scan", onClick: formToScan }
         : mode === "scan" && scanPlatform && draft
@@ -897,7 +914,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
             onAddPlatform={addPlatform}
             onSave={save}
             submitLabel={pendingConnect ? "Save and send request" : undefined}
-            autoLocate={!!pendingConnect}
+            autoLocate={!!pendingConnect || !!accepted}
             onCancel={cancelForm}
             notice={
               message ? message : duplicate ? (

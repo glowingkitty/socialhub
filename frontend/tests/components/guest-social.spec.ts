@@ -1,7 +1,7 @@
 import { expect, test } from "../motion";
 import { openSettings } from '../settings';
 
-// In-app banners, the pending-requests row, the consent form and the legal pages, in bare
+// In-app banners, the consent form and the legal pages, in bare
 // previews and the fixture app. The real two-browser flow is tests/real/guest-connect.spec.ts.
 
 test("banners stack in a polite live region and open, dismiss and swipe away", async ({ page }) => {
@@ -48,50 +48,6 @@ test("banners slide in from the top with full motion", { tag: "@motion" }, async
   await page.goto("/dev/preview/NotificationBanner?chrome=0&variant=request");
   const start = await page.locator(".notification-banner").evaluate((element) => element.getAnimations().length);
   expect(start).toBeGreaterThan(0);
-});
-
-test("pending requests stay one slim row and open Accept and Decline", async ({ page }) => {
-  await page.goto("/dev/preview/PendingRequests?chrome=0");
-  const row = page.getByRole("button", { name: "3 people want to connect" });
-  await expect(row).toBeVisible();
-  expect((await row.boundingBox())!.height).toBeLessThanOrEqual(56);
-  await expect(row.locator(".pending-avatar")).toHaveCount(3);
-  await row.click();
-  const sheet = page.getByRole("dialog", { name: "Connection requests" });
-  await expect(sheet.getByRole("button", { name: "Accept river_jo" })).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Decline river_jo" })).toBeVisible();
-  await sheet.getByRole("button", { name: "Accept river_jo" }).click();
-  await expect(sheet.getByRole("status")).toHaveText("Connected with river_jo.");
-});
-
-test("requests without a photo show each person's generated avatar, the same in the row and the list", async ({ page }) => {
-  // docs/specs/generated-avatars.md: no photo → the identicon of the person's key (here the
-  // stand-in key of their person id), with the name beside it (colour is never the only cue).
-  await page.goto("/dev/preview/PendingRequests?chrome=0");
-  const row = page.getByRole("button", { name: "3 people want to connect" });
-  await expect(row.locator(".pending-avatar img")).toHaveCount(3);
-  const rowSources = await row.locator(".pending-avatar img").evaluateAll((images) => images.map((image) => image.getAttribute("src")!));
-  expect(rowSources).toHaveLength(3);
-  for (const src of rowSources) expect(src).toMatch(/^data:image\/svg\+xml;charset=utf-8,.*generated-v1/);
-  expect(new Set(rowSources).size, "different people, different avatars").toBe(3);
-  await row.click();
-  const sheet = page.getByRole("dialog", { name: "Connection requests" });
-  await expect(sheet.locator(".pending-avatar img")).toHaveCount(3);
-  const listSources = await sheet.locator(".pending-avatar img").evaluateAll((images) => images.map((image) => image.getAttribute("src")!));
-  expect(listSources, "the same person draws the same avatar everywhere").toEqual(rowSources);
-  await expect(sheet.locator(".pending-name")).toHaveText(["river_jo", "mika_42", "sam"]);
-});
-
-test("tapping a request banner opens the list on an already open People page", async ({ page }) => {
-  await page.goto("/dev/preview/PendingRequests?chrome=0&variant=one");
-  await expect(page.getByRole("dialog", { name: "Connection requests" })).toHaveCount(0);
-  await page.goto("/dev/preview/PendingRequests?chrome=0&variant=one&props=" + encodeURIComponent(JSON.stringify({ initiallyOpen: true })));
-  await expect(page.getByRole("dialog", { name: "Connection requests" })).toBeVisible();
-});
-
-test("one request names the person", async ({ page }) => {
-  await page.goto("/dev/preview/PendingRequests?chrome=0&variant=one");
-  await expect(page.getByRole("button", { name: "river_jo wants to connect" })).toBeVisible();
 });
 
 test("the guest sheet asks only for the name and the consent checkbox, with links to both documents", async ({ page }) => {

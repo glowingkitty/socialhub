@@ -1,0 +1,119 @@
+.request-cards {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  margin: 4px 0 26px;
+  --request-button: 56px;
+  --request-gap: 14px;
+}
+.request-title {
+  justify-self: stretch;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: center;
+}
+.request-stage {
+  display: grid;
+  grid-template-columns: var(--request-button) auto var(--request-button);
+  align-items: center;
+  gap: var(--request-gap);
+  max-width: 100%;
+}
+/* The same square card as People (ProfileCard): photo, shade, name at the bottom left. */
+.request-card {
+  position: relative;
+  width: clamp(168px, calc(100vw - 2 * var(--request-button) - 2 * var(--request-gap) - 40px), 260px);
+  aspect-ratio: 1;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface-strong);
+  box-shadow: var(--shadow);
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+  transition: transform 220ms cubic-bezier(.2, .8, .2, 1), opacity 220ms ease;
+}
+.request-card.dragging { cursor: grabbing; transition: none; }
+.request-card:focus-visible { outline: 3px solid #5080b7; outline-offset: 4px; }
+.request-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+}
+.request-shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(transparent 40%, #171717b3);
+}
+.request-identity {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 10px;
+  display: grid;
+  gap: 2px;
+  color: #fff;
+  text-shadow: 0 1px 3px #0008;
+}
+.request-identity strong {
+  font-size: 1.15rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.request-identity small { color: #ffffffd9; font-size: .75rem; }
+.request-stamp {
+  position: absolute;
+  top: 14px;
+  padding: 4px 10px;
+  border: 2px solid currentColor;
+  border-radius: 8px;
+  background: #ffffffd9;
+  font-weight: 700;
+  font-size: .85rem;
+  opacity: 0;
+  transition: opacity 120ms ease;
+}
+.request-stamp.accept { left: 12px; color: var(--success); transform: rotate(-10deg); }
+.request-stamp.reject { right: 12px; color: #a52a2a; transform: rotate(10deg); }
+.request-card.lean-accept .request-stamp.accept,
+.request-card.lean-reject .request-stamp.reject { opacity: 1; }
+.request-action {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  position: relative;
+}
+.request-button {
+  display: grid;
+  place-items: center;
+  width: var(--request-button);
+  height: var(--request-button);
+  border-radius: 50%;
+  box-shadow: var(--button-shadow, var(--shadow));
+  transition: transform 140ms ease, filter 140ms ease;
+}
+.request-button svg { width: 26px; height: 26px; }
+.request-button.reject { background: var(--surface); color: var(--ink); border: 1px solid var(--line); }
+.request-button.accept { background: var(--success); color: #fff; }
+.request-button:hover:not(:disabled) { filter: brightness(1.05); transform: scale(1.04); }
+.request-button:active:not(:disabled) { transform: scale(.96); }
+/* "We've met" under the check, out of the grid's flow so both buttons stay level with the card's middle. */
+.request-caption {
+  position: absolute;
+  top: calc(100% + 6px);
+  white-space: nowrap;
+  font-size: .75rem;
+  font-weight: 600;
+  color: var(--success);
+}
+.request-more { color: var(--muted); font-size: .85rem; margin-top: 14px; }
+.request-status:empty { display: none; }
+.request-status { color: var(--muted); font-size: .85rem; text-align: center; }
+@media (prefers-reduced-motion: reduce) {
+  .request-card { transition: none; }
+}

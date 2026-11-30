@@ -1,0 +1,111 @@
+import { expect, test, type Page } from "@playwright/test";
+import { healthy } from "../helpers";
+import { openSettings } from "../settings";
+
+// Share screen, invite link and connection requests in the fixtures demo
+// (docs/specs/invite-links.md). The live two- and three-browser flows are in
+// tests/real/invite-links.spec.ts.
+
+async function openShare(page: Page) {
+  await page.getByRole("button", { name: "Share your profile" }).first().click();
+  const share = page.getByRole("region", { name: "Share profile" });
+  await expect(share.locator(".qr")).toBeVisible();
+  return share;
+}
+
+for (const [width, height] of [[390, 664], [320, 568], [390, 844], [768, 1024], [1440, 900]]) {
+  test(`share fits ${width}×${height} without scrolling and shows no username`, async ({ page }, info) => {
+    test.skip(info.project.name !== "phone");
+    await page.setViewportSize({ width, height });
+    await page.goto("/people");
+    const share = await openShare(page);
+    // Nothing below the fold: the column and every control end inside the screen.
+    const screen = (await share.boundingBox())!;
+    for (const locator of [share.locator(".qr-card"), share.getByRole("button", { name: "Share invite link" }), share.locator(".portrait-wrap"), share.locator("h1"), share.getByRole("button", { name: "Select what to share" })]) {
+      const box = (await locator.boundingBox())!;
+      expect(box.y + box.height, await locator.evaluate((node) => node.className)).toBeLessThanOrEqual(screen.y + screen.height - 4);
+      expect(box.height).toBeGreaterThan(10);
+    }
+    // The share pane itself sits inside the viewport (the People page behind it scrolls on its own).
+    expect(screen.y).toBeGreaterThanOrEqual(0);
+    expect(screen.y + screen.height).toBeLessThanOrEqual(height + 1);
+    expect(await share.evaluate((node) => getComputedStyle(node).overflowY)).toBe("hidden");
+    // The private name, never "socialhub / @username".
+    await expect(share.getByText(/socialhub \/|@/)).toHaveCount(0);
+    await expect(share.locator("h1")).not.toHaveText("");
+    await healthy(page);
+  });
+}
+
+test("the invite link is copied, stays the same until Reset, and Reset replaces it", async ({ page, context }, info) => {
+  test.skip(info.project.name !== "phone");
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/people");
+  const share = await openShare(page);
+  const pill = share.getByRole("button", { name: "Share invite link" });
+  await pill.click();
+  await expect(share.getByRole("status")).toContainText("Invite link copied");
+  const first = await page.evaluate(() => navigator.clipboard.readText());
+  expect(first).toMatch(/^https:\/\/socialhub\.example\/i\/[A-Za-z0-9_-]{43}#f=[0-9a-f]{64}&n=/);
+  await pill.click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(first);
+  await share.getByRole("button", { name: "Reset invite link" }).click();
+  const dialog = page.getByRole("dialog", { name: "Reset invite link" });
+  await expect(dialog).toContainText("stops working right away");
+  await dialog.getByRole("button", { name: "Reset link" }).click();
+  await expect(share.getByRole("status")).toHaveText("Invite link reset. The old link no longer works.");
+  await pill.click();
+  const second = await page.evaluate(() => navigator.clipboard.readText());
+  expect(second).not.toBe(first);
+});
+
+test("requests: accept opens where you met, reject is undone in Settings, the circle follows the count", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone");
+  await page.goto("/people");
+  const card = page.getByTestId("request-card");
+  await expect(page.getByRole("heading", { name: "These people say you’ve met" })).toBeVisible();
+  await expect(card).toHaveAccessibleName(/^Amina says you’ve met/);
+  await expect(page.getByText("2 more requests")).toBeVisible();
+
+  // Accept: the contact form opens prefilled, with "where you met".
+  await page.getByRole("button", { name: "We’ve met: accept Amina" }).click();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Amina");
+  await expect(page.getByRole("button", { name: /Add where you met/ })).toBeVisible();
+  await page.getByRole("button", { name: "Save contact" }).click();
+
+  // Reject the next two: silent, and the share screen's circle goes away with the last one.
+  await page.goto("/people");
+  await expect(card).toHaveAccessibleName(/^Sofia/);
+  await page.getByRole("button", { name: /^Reject Sofia/ }).click();
+  await expect(card).toHaveAccessibleName(/^Ellie/);
+  let share = await openShare(page);
+  await expect(share.getByRole("button", { name: "1 person says you’ve met" })).toBeVisible();
+  await share.getByRole("button", { name: "Close share profile" }).click();
+  await page.getByRole("button", { name: "Reject Ellie" }).click();
+  await expect(card).toHaveCount(0);
+  share = await openShare(page);
+  await expect(share.getByTestId("share-bottom-circle")).toHaveCount(0);
+  await share.getByRole("button", { name: "Close share profile" }).click();
+
+  // Settings lists them; Undo brings one back to People.
+  const menu = await openSettings(page, "Privacy and security");
+  const rejected = menu.getByRole("group", { name: "Rejected requests" });
+  await expect(rejected.getByRole("listitem")).toHaveCount(2);
+  await rejected.getByRole("button", { name: "Undo reject: Sofia" }).click();
+  await expect(rejected.getByRole("listitem")).toHaveCount(1);
+  await page.keyboard.press("Escape");
+  await expect(card).toHaveAccessibleName(/^Sofia/);
+});
+
+test("Settings has the email notification setting for requests", async ({ page }, info) => {
+  test.skip(info.project.name !== "phone");
+  await page.goto("/people");
+  const menu = await openSettings(page, "Notifications and reminders");
+  const email = menu.getByRole("group", { name: "Email notifications" });
+  const toggle = email.getByRole("checkbox", { name: "New connection requests" });
+  await expect(toggle).toBeChecked();
+  await expect(email).toContainText("never who it is from");
+  await toggle.uncheck();
+  await expect(email.getByRole("status")).toHaveText("Saved.");
+  await expect(toggle).not.toBeChecked();
+});

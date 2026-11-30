@@ -15,6 +15,10 @@ export interface PendingRequest {
   personId: string;
   name: string;
   avatar: string;
+  /** The private photo they sent with the request (data URL), if any. */
+  photo?: string;
+  /** How they asked: `qr` (scanned in person), `link` (your invite link), or a direct request. */
+  via?: string;
 }
 
 export const social = observable({
@@ -64,7 +68,7 @@ export async function pollSocial() {
       for (const request of incoming) {
         if (!known.has(request.id))
           pushBanner({
-            id: `request-${request.id}`, kind: "request", title: `${request.name} wants to connect`, body: "Tap to review the request",
+            id: `request-${request.id}`, kind: "request", title: `${request.name} says you’ve met`, body: "Tap to see the request in People",
             avatar: request.avatar, href: sectionHref("people", { preservePanel: false, query: { requests: "1" } }),
           });
       }
@@ -113,11 +117,18 @@ export function startSocial(next: SocialSource) {
     if (document.visibilityState === "visible") void pollSocial();
   }, POLL_MS);
   document.addEventListener("visibilitychange", onVisible);
+  navigator.serviceWorker?.addEventListener("message", onWorkerMessage);
 }
+/** The service worker relays request pushes (look now) and clicks on their notification. */
+const onWorkerMessage = (event: MessageEvent) => {
+  if (event.data?.type === "socialhub-request") void pollSocial();
+  if (event.data?.type === "socialhub-open-people") window.location.hash = "people";
+};
 export function stopSocial(reset = true) {
   if (timer) clearInterval(timer);
   timer = undefined;
   document.removeEventListener("visibilitychange", onVisible);
+  navigator.serviceWorker?.removeEventListener("message", onWorkerMessage);
   if (reset) {
     source = null;
     social.incoming = [];

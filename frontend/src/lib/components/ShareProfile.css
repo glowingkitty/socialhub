@@ -1,14 +1,30 @@
+/*
+ * Share screen (docs/specs/invite-links.md "Share screen"): one centred column (QR, invite link,
+ * private photo and name) that always fits its height without scrolling. The QR code and the
+ * photo scale with the container height (cqh); the original 390×812 proportions hold at 812.
+ */
 .share-profile[data-component="ShareProfile"] {
   width: 100%;
   height: 100dvh;
-  min-height: 812px;
   position: relative;
   isolation: isolate;
   overflow: hidden;
   background: var(--page);
   text-align: center;
-  container-type: inline-size;
+  container-type: size;
+  /* Fixed parts of the column; the QR code and the photo share the height that is left. */
+  --top: clamp(46px, 8.7cqh, 71px);
+  --invite-h: 0px;
+  --extras: 0px;
+  --bottom: 12px;
+  --free: calc(100cqh - var(--top) - 28px - var(--invite-h) - 16px - 39px - 20px - var(--extras) - var(--bottom));
+  --qr: clamp(112px, calc(var(--free) * 0.55), 236px);
+  --portrait: clamp(56px, calc(var(--free) * 0.38), 170px);
 }
+.share-profile.can-invite[data-component="ShareProfile"] { --invite-h: 53px; }
+.share-profile:not(.share-live)[data-component="ShareProfile"] { --extras: 96px; }
+.share-profile.has-pending[data-component="ShareProfile"] { --bottom: 86px; }
+.share-column[data-component="ShareProfile"] > * { flex: none; }
 .edge-circle[data-component="ShareProfile"] {
   position: absolute;
   left: 50%;
@@ -17,19 +33,31 @@
   height: 587px;
   border-radius: 50%;
   z-index: -1;
-  pointer-events: none;
   background: var(--accent-soft);
 }
 .top-circle[data-component="ShareProfile"] {
   top: -98px;
+  pointer-events: none;
   background: var(--preset-surface, var(--accent-soft));
 }
 .bottom-circle[data-component="ShareProfile"] {
   top: calc(100% - 74px);
+  z-index: 0;
   background: var(--surface-strong);
+}
+.pending-circle-button[data-component="ShareProfile"] {
+  display: block;
+  margin: 14px auto 0;
+  min-height: 44px;
+  padding: 0 18px;
+  background: transparent;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--ink);
 }
 .back-link[data-component="ShareProfile"] {
   position: absolute;
+  z-index: 1;
   left: 20px;
   top: 22px;
   display: flex;
@@ -46,13 +74,20 @@
   width: 13.5px;
   height: 24px;
 }
+.share-column[data-component="ShareProfile"] {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: var(--top) 16px var(--bottom);
+  box-sizing: border-box;
+}
 .qr-block[data-component="ShareProfile"] {
-  position: absolute;
-  left: 50%;
-  top: 71px;
-  transform: translateX(-50%);
-  width: 236px;
-  height: 288px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
 }
 .nfc[data-component="ShareProfile"] {
   font-size: 0.875rem;
@@ -63,8 +98,9 @@
   margin-bottom: 10px;
 }
 .qr-card[data-component="ShareProfile"] {
-  width: 236px;
-  height: 236px;
+  width: var(--qr);
+  height: var(--qr);
+  box-sizing: border-box;
   padding: 3px;
   border-radius: 15px;
   background: #fff;
@@ -73,81 +109,102 @@
   overflow: hidden;
 }
 .qr[data-component="ShareProfile"] {
-  width: 230px;
-  height: 230px;
+  width: 100%;
+  height: 100%;
   image-rendering: pixelated;
 }
 .qr-loading[data-component="ShareProfile"] {
   color: #222;
   font-size: 0.75rem;
 }
-.profile-link[data-component="ShareProfile"] {
-  margin-top: 8px;
-  padding: 0;
+.invite-row[data-component="ShareProfile"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 13px;
+}
+.invite-pill[data-component="ShareProfile"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 18px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: var(--button-shadow, var(--shadow));
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.invite-pill[data-component="ShareProfile"] svg,
+.invite-reset[data-component="ShareProfile"] svg {
+  width: 18px;
+  height: 18px;
+}
+.invite-reset[data-component="ShareProfile"] {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
   background: transparent;
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 18px;
+  color: var(--muted);
 }
 .portrait-wrap[data-component="ShareProfile"] {
-  position: absolute;
-  top: 397px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: 170px;
-  height: 170px;
+  width: var(--portrait);
+  height: var(--portrait);
+  margin-top: 16px;
 }
 .portrait[data-component="ShareProfile"] {
-  width: 170px;
-  height: 170px;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   object-fit: cover;
   box-shadow: 0 3px 4px #0003;
 }
+/* No profile photo: the generic person glyph inside the same round portrait. */
+.portrait-icon[data-component="ShareProfile"] {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.portrait-icon[data-component="ShareProfile"] .person-icon { width: 72%; height: 72%; margin-top: 18%; }
 h1[data-component="ShareProfile"] {
-  position: absolute;
-  top: 589px;
-  left: 0;
-  right: 0;
+  margin-top: 8px;
+  max-width: 100%;
   font-size: 1.5625rem;
   line-height: 31px;
   font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .contact-methods[data-component="ShareProfile"] {
-  position: absolute;
-  top: 630px;
-  left: 50%;
-  transform: translateX(-50%);
+  margin-top: 10px;
   display: flex;
   gap: 12px;
 }
-.contact-methods[data-component="ShareProfile"]
-  button[data-component="ShareProfile"] {
+.contact-methods[data-component="ShareProfile"] button[data-component="ShareProfile"] {
   padding: 0;
   background: transparent;
   border-radius: 50%;
   width: 46px;
   height: 46px;
 }
-.contact-methods[data-component="ShareProfile"]
-  img[data-component="ShareProfile"] {
+.contact-methods[data-component="ShareProfile"] img[data-component="ShareProfile"] {
   max-width: none;
   width: 46px;
   height: 46px;
 }
 .channel-value[data-component="ShareProfile"] {
-  position: absolute;
-  top: 681px;
-  left: 0;
-  right: 0;
+  margin-top: 4px;
   font-size: 0.75rem;
   color: var(--accent);
 }
 .select-sharing[data-component="ShareProfile"] {
-  position: absolute;
-  top: 701px;
-  left: 50%;
-  transform: translateX(-50%);
+  margin-top: 12px;
   min-height: 28px;
   background: transparent;
   padding: 0;
@@ -155,49 +212,17 @@ h1[data-component="ShareProfile"] {
   font-weight: 700;
 }
 .feedback[data-component="ShareProfile"] {
-  position: absolute;
-  top: 731px;
-  left: 10px;
-  right: 10px;
+  margin-top: 6px;
   font-size: 0.7rem;
   color: var(--accent);
+  max-width: 320px;
 }
-.meeting-request[data-component="ShareProfile"] {
-  position: absolute;
-  bottom: 8px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 11px;
-  align-items: center;
-  text-align: left;
-  background: transparent;
-  padding: 0;
-  min-height: 36px;
-  white-space: nowrap;
+.feedback[data-component="ShareProfile"]:empty {
+  display: none;
 }
-.meeting-request[data-component="ShareProfile"]
-  img[data-component="ShareProfile"] {
-  width: 29px;
-  height: 29px;
-  object-fit: cover;
-  border-radius: 50%;
-  box-shadow: var(--shadow);
-}
-.meeting-request[data-component="ShareProfile"]
-  span[data-component="ShareProfile"] {
+.invite-reset-sheet[data-component="ShareProfile"] {
   display: grid;
-  gap: 1px;
-}
-.meeting-request[data-component="ShareProfile"]
-  strong[data-component="ShareProfile"] {
-  font-size: 0.75rem;
-}
-.meeting-request[data-component="ShareProfile"]
-  small[data-component="ShareProfile"] {
-  font-size: 0.75rem;
-  font-weight: 700;
-  line-height: 15px;
+  gap: 14px;
 }
 .presets[data-component="ShareProfile"] {
   display: flex;
@@ -227,13 +252,6 @@ h1[data-component="ShareProfile"] {
   height: 18px;
   accent-color: var(--accent);
 }
-.request-portrait[data-component="ShareProfile"] {
-  width: 85px;
-  height: 85px;
-  border-radius: 50%;
-  object-fit: cover;
-  justify-self: center;
-}
 .share-settings[data-component="ShareProfile"]
   .muted[data-component="ShareProfile"] {
   line-height: 1.5;
@@ -241,7 +259,6 @@ h1[data-component="ShareProfile"] {
 @media (min-width: 900px) {
   .share-profile[data-component="ShareProfile"] {
     height: var(--share-screen-height, 100dvh);
-    min-height: 812px;
   }
   .top-circle[data-component="ShareProfile"] {
     width: max(1967px, 184.27cqw);
@@ -255,57 +272,22 @@ h1[data-component="ShareProfile"] {
     top: 21px;
     left: 24px;
   }
-  .qr-block[data-component="ShareProfile"] {
-    top: 51px;
+  .share-profile[data-component="ShareProfile"] {
+    --top: clamp(40px, 5.7cqh, 51px);
   }
-  .portrait-wrap[data-component="ShareProfile"] {
-    top: 391px;
-  }
-  .contact-methods[data-component="ShareProfile"] {
-    top: 664px;
-  }
-  .channel-value[data-component="ShareProfile"] {
-    top: 716px;
-  }
-  .select-sharing[data-component="ShareProfile"] {
-    top: 740px;
-  }
-  .feedback[data-component="ShareProfile"] {
-    top: 775px;
-  }
-  .meeting-request[data-component="ShareProfile"] {
-    bottom: 24px;
-  }
+  .share-profile.has-pending[data-component="ShareProfile"] { --bottom: 100px; }
 }
-@media (max-width: 359px) {
-  .edge-circle[data-component="ShareProfile"] {
-    width: 560px;
-    height: 560px;
-  }
-  .qr-block[data-component="ShareProfile"] {
-    top: 65px;
-  }
-  .portrait-wrap[data-component="ShareProfile"] {
-    top: 380px;
-  }
-  h1[data-component="ShareProfile"] {
-    top: 572px;
-  }
-  .contact-methods[data-component="ShareProfile"] {
-    top: 616px;
-  }
-  .select-sharing[data-component="ShareProfile"] {
-    top: 691px;
-  }
-}
+/* Watch-sized screens: the QR code first, the rest scrolls out of the way below it. */
 @media (max-width: 260px) {
   .share-profile[data-component="ShareProfile"] {
-    min-height: 613px;
-    height: max(613px, 100dvh);
+    --qr: 162px;
+    --portrait: 103px;
+    overflow-y: auto;
+  }
+  .share-column[data-component="ShareProfile"] {
+    height: auto;
   }
   .top-circle[data-component="ShareProfile"] {
-    width: 587px;
-    height: 587px;
     top: -267px;
   }
   .bottom-circle[data-component="ShareProfile"] {
@@ -322,14 +304,11 @@ h1[data-component="ShareProfile"] {
     width: 10px;
     height: 18px;
   }
-  .qr-block[data-component="ShareProfile"] {
-    top: 32px;
-    width: 162px;
-    height: 210px;
+  .share-column[data-component="ShareProfile"] {
+    padding: 32px 4px 8px;
   }
   .nfc[data-component="ShareProfile"] {
     font-size: 0;
-    line-height: 18px;
     height: 18px;
     overflow: hidden;
     margin-bottom: 7px;
@@ -339,79 +318,18 @@ h1[data-component="ShareProfile"] {
     font-size: 14px;
   }
   .qr-card[data-component="ShareProfile"] {
-    width: 162px;
-    height: 162px;
     border-radius: 8px;
     padding: 2px;
   }
-  .qr[data-component="ShareProfile"] {
-    width: 158px;
-    height: 158px;
-  }
-  .profile-link[data-component="ShareProfile"] {
-    font-size: 10px;
-    margin-top: 7px;
-  }
-  .portrait-wrap[data-component="ShareProfile"] {
-    top: 267px;
-    width: 103px;
-    height: 103px;
-  }
-  .portrait[data-component="ShareProfile"] {
-    width: 103px;
-    height: 103px;
-  }
   h1[data-component="ShareProfile"] {
-    top: 382px;
     font-size: 20px;
     line-height: 25px;
   }
   .contact-methods[data-component="ShareProfile"] {
-    top: 419px;
     width: 104px;
-    display: flex;
     flex-wrap: wrap;
     justify-content: center;
     gap: 9px 12px;
-  }
-  .contact-methods[data-component="ShareProfile"]
-    button[data-component="ShareProfile"],
-  .contact-methods[data-component="ShareProfile"]
-    img[data-component="ShareProfile"] {
-    width: 46px;
-    height: 46px;
-  }
-  .channel-value[data-component="ShareProfile"] {
-    top: 523px;
-    font-size: 10px;
-  }
-  .select-sharing[data-component="ShareProfile"] {
-    top: 537px;
-    font-size: 12px;
-    width: 132px;
-    white-space: nowrap;
-  }
-  .feedback[data-component="ShareProfile"] {
-    top: 567px;
-    font-size: 10px;
-  }
-  .meeting-request[data-component="ShareProfile"] {
-    bottom: 4px;
-    gap: 5px;
-    white-space: normal;
-    width: 150px;
-  }
-  .meeting-request[data-component="ShareProfile"]
-    img[data-component="ShareProfile"] {
-    width: 23px;
-    height: 23px;
-  }
-  .meeting-request[data-component="ShareProfile"]
-    strong[data-component="ShareProfile"],
-  .meeting-request[data-component="ShareProfile"]
-    small[data-component="ShareProfile"] {
-    font-size: 9px;
-    line-height: 12px;
   }
   .share-settings[data-component="ShareProfile"]
     .channels[data-component="ShareProfile"] {
@@ -424,13 +342,3 @@ h1[data-component="ShareProfile"] {
     font-size: 10px;
   }
 }
-
-/* No profile photo: the generic person glyph inside the same round portrait. */
-.portrait-icon[data-component="ShareProfile"] {
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-.portrait-icon[data-component="ShareProfile"] .person-icon { width: 72%; height: 72%; margin-top: 18%; }

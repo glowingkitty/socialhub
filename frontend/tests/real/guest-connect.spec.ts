@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { PASSWORD, acceptProfileSheet, account, enrollAuthenticator, guestName, logIn, mailCode, opened, showToCamera, signUp, skipProfilePhotos } from "./backend";
+import { PASSWORD, acceptProfileSheet, account, enrollAuthenticator, guestName, logIn, mailCode, opened, showToCamera, signUp, skipProfilePhotos, acceptRequest } from "./backend";
 import { proofCaptions } from "./proof";
 
 const LEGAL_VERSIONS = { terms: "2026-11-29-draft", privacy: "2026-11-29-draft" };
@@ -43,7 +43,7 @@ test("two guests connect by QR, exchange names end-to-end and chat @phone", asyn
     await expect(share).toBeVisible();
     await expect(other.getByRole("heading", { name: "Share your QR" })).toHaveCount(0);
     // Guests have no public username: no handle under the QR.
-    await expect(share.locator(".profile-link")).toHaveText("socialhub");
+    await expect(share.locator(".profile-link")).toHaveCount(0);
     const qr = await qrBytes(other);
     await other.screenshot({ path: info.outputPath("guest-share-desktop.png") });
     captions.endStep("A guest enters their name, accepts the terms and shares the original profile QR.");
@@ -63,21 +63,15 @@ test("two guests connect by QR, exchange names end-to-end and chat @phone", asyn
     await expect(page.getByRole("heading", { name: "Connection request sent." })).toBeVisible({ timeout: 30000 });
     captions.endStep("The other guest scans it, enters their name and sends the request.");
 
-    // Bea: a banner, the People tab badge and one slim row above the grid.
-    await expect(banners(other).getByRole("button", { name: new RegExp(`${ari} wants to connect`) })).toBeVisible({ timeout: 30000 });
+    // Bea: a banner, the People tab badge, the share screen's pending circle, and the request
+    // card at the top of People with Ari's private name (sealed to Bea with the scan).
+    await expect(banners(other).getByRole("button", { name: new RegExp(`${ari} says you’ve met`) })).toBeVisible({ timeout: 30000 });
     await expect(other.getByTestId("people-badge").first()).toContainText("1");
+    await expect(share.getByRole("button", { name: "1 person says you’ve met" })).toBeVisible();
     await other.getByRole("button", { name: "Close share profile" }).click();
-    const row = other.getByRole("button", { name: `${ari} wants to connect`, exact: true });
-    await expect(row).toBeVisible();
-    expect((await row.boundingBox())!.height).toBeLessThanOrEqual(56);
-    const firstCard = other.locator(".people-grid .profile-card").first();
-    await expect(firstCard).toBeInViewport();
-    await other.screenshot({ path: info.outputPath("guest-requests-row-desktop.png") });
-    await row.click();
-    const requests = other.getByRole("dialog", { name: "Connection requests" });
-    await requests.getByRole("button", { name: `Accept ${ari}` }).click();
-    await expect(requests.getByRole("status")).toHaveText(`Connected with ${ari}.`);
-    await requests.getByRole("button", { name: "Close connection requests" }).click();
+    await expect(other.getByTestId("request-card")).toHaveAccessibleName(new RegExp(`^${ari} says you’ve met. Scanned your code`));
+    await other.screenshot({ path: info.outputPath("guest-request-card-desktop.png") });
+    await acceptRequest(other, ari);
     await expect(other.getByTestId("people-badge")).toHaveCount(0);
     await expect(other.locator(".people-grid").getByText(ari, { exact: true }).first()).toBeVisible({ timeout: 30000 });
     captions.endStep("The shower gets a banner, a badge and one slim request row, and accepts.");
@@ -144,9 +138,7 @@ test("an account and a guest connect the same way @phone", async ({ page, browse
     await showToCamera(other, null);
     await expect(other.getByRole("heading", { name: "Connection request sent." })).toBeVisible({ timeout: 30000 });
     await page.goto("/#people");
-    await page.getByRole("button", { name: `${guest} wants to connect`, exact: true }).click({ timeout: 30000 });
-    await page.getByRole("dialog", { name: "Connection requests" }).getByRole("button", { name: `Accept ${guest}` }).click();
-    await page.getByRole("button", { name: "Close connection requests" }).click();
+    await acceptRequest(page, guest);
     await expect(page.locator(".people-grid").getByText(guest, { exact: true }).first()).toBeVisible({ timeout: 30000 });
     await other.goto("/#people");
     await expect(other.locator(".people-grid").getByText(a.username, { exact: true }).first()).toBeVisible({ timeout: 30000 });

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { acceptProfileSheet, account, fillPrivateName, guestName, opened, showToCamera, startSignUp } from './backend';
+import { acceptProfileSheet, account, fillPrivateName, guestName, opened, showToCamera, startSignUp, acceptRequest } from './backend';
 
 // The private name (how someone introduces themselves) against the real server: asked at signup
 // together with the private photo, read by a scanner with the key from the QR code (contact
@@ -59,8 +59,7 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
     await expect(other.getByRole('heading', { name: 'Connection request sent.' })).toBeVisible({ timeout: 30_000 });
 
     await page.goto('/#people');
-    await page.getByRole('button', { name: `${guest} wants to connect`, exact: true }).click({ timeout: 30_000 });
-    await page.getByRole('dialog', { name: 'Connection requests' }).getByRole('button', { name: `Accept ${guest}` }).click();
+    await acceptRequest(page, guest);
     await page.getByRole('button', { name: 'Close connection requests' }).click();
 
     // B sees A by the private name (from A's encrypted peer card), not by the username.

@@ -201,9 +201,10 @@ fn accepting_a_link_request_connects_like_a_qr_scan() {
         2,
         "both directions"
     );
-    // The met audience key reached the requester, and private names travel in peer cards.
-    let grants = requester.get("/audiences/grants").unwrap();
-    assert!(!grants["grants"].as_array().unwrap().is_empty());
+    // The met audience key reached the requester (they read a met-only post), and private
+    // names travel in peer cards.
+    let post = id(&owner.post("Met-only hello", "met", None).unwrap());
+    assert!(post_body(&mut requester, &post).to_string().contains("Met-only hello"));
     owner.sync_peer_cards().unwrap();
     requester.sync_peer_cards().unwrap();
     let owner_id = id(&owner.account);
@@ -230,7 +231,8 @@ fn a_silent_reject_looks_pending_to_the_requester_and_can_be_undone() {
     assert_eq!(again["state"], "pending");
     assert_eq!(s.count("SELECT count(*) FROM connection_requests"), 1);
     // A rejected request cannot be accepted until it is restored.
-    fail(owner.accept_connection(&request_id), "not_pending");
+    assert!(owner.accept_connection(&request_id).is_err());
+    assert_eq!(s.count("SELECT count(*) FROM connections"), 0);
     owner.restore_connection(&request_id).unwrap();
     assert_eq!(incoming(&mut owner)[0]["state"], "pending");
     owner.accept_connection(&request_id).unwrap();

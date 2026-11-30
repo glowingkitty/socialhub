@@ -1,0 +1,28 @@
+.invite-sheet[data-component="InviteSheet"] {
+  display: grid;
+  gap: 14px;
+  justify-items: stretch;
+  text-align: center;
+  width: min(100% - 32px, 400px);
+}
+.invite-sheet .close[data-component="InviteSheet"] {
+  justify-self: end;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--surface-soft);
+  font-size: 1.2rem;
+}
+.invite-avatar[data-component="InviteSheet"] {
+  justify-self: center;
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.invite-avatar[data-component="InviteSheet"] img { width: 100%; height: 100%; object-fit: cover; }
+.invite-avatar[data-component="InviteSheet"] .person-icon { width: 70%; height: 70%; margin-top: 18%; }

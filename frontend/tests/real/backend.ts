@@ -285,3 +285,13 @@ export async function showToCamera(page: Page, png: Buffer | null) {
     await scratch.close();
   }
 }
+
+/**
+ * Accept the request card of `name` at the top of People ("We've met"), then leave the "where
+ * you met" form it opens (docs/specs/invite-links.md) without saving a contact.
+ */
+export async function acceptRequest(page: Page, name: string, timeout = 30_000) {
+  await page.getByRole('button', { name: `We’ve met: accept ${name}`, exact: true }).click({ timeout });
+  await expect(page.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(name, { timeout });
+  await page.getByRole('button', { name: 'Back to people' }).click();
+}

@@ -11,12 +11,15 @@ test('share mobile preserves edge-crossing circles, QR, portrait and actions',as
  test.skip(info.project.name!=='phone');await page.setViewportSize({width:390,height:812});await preview(page,'ShareProfile');
  await geometry(page.locator('.share-profile'),{x:0,y:0,width:390,height:812});
  await geometry(page.locator('.top-circle'),{x:-98.5,y:-98,width:587,height:587});
+ // The bottom circle shows only while requests are pending (the demo has three).
  await geometry(page.locator('.bottom-circle'),{x:-98.5,y:738,width:587,height:587});
- await geometry(page.locator('.qr-card'),{x:77,y:99,width:236,height:236});
- await geometry(page.locator('.portrait-wrap'),{x:110,y:397,width:170,height:170});
- await geometry(page.locator('h1'),{y:589});await geometry(page.locator('.contact-methods'),{y:630});
- await geometry(page.getByRole('button',{name:'Select what to share',exact:true}),{y:701});
- const request=await page.locator('.meeting-request').boundingBox();expect(request!.y+request!.height).toBeCloseTo(804,0);
+ // One column (docs/specs/invite-links.md): the QR code and photo share the height that is left.
+ await geometry(page.locator('.qr-card'),{x:84,y:98.6,width:221.8,height:221.8});
+ await geometry(page.getByRole('button',{name:'Share invite link',exact:true}),{y:333.5,height:40});
+ await geometry(page.locator('.portrait-wrap'),{x:118.4,y:389.5,width:153.3,height:153.3});
+ await geometry(page.locator('h1'),{y:550.8});await geometry(page.locator('.contact-methods'),{y:591.8});
+ await geometry(page.getByRole('button',{name:'Select what to share',exact:true}),{y:649.8});
+ await expect(page.locator('.profile-link')).toHaveCount(0);
  await expect(page.getByRole('img',{name:/QR code opening/})).toBeVisible();await healthy(page);await screenshot(page,'share-phone-390x812');
 });
 test('profile mobile preserves clipped circle and original portrait/name/action baselines',async({page},info)=>{
@@ -53,13 +56,11 @@ test('add contact route keeps the camera area, search and manual entry placement
  await geometry(page.getByRole('textbox',{name:'Search SocialHub username'}),{x:31,y:559,width:328,height:46});
  await expect(page.getByRole('button',{name:'Add a contact manually',exact:true})).toBeVisible();await healthy(page);await screenshot(page,'scanner-phone-390x812');
 });
-test('share preferences and incoming request retain functional decisions',async({page})=>{
+test('share preferences keep their functional decisions; the pending circle leads to the requests',async({page})=>{
  await preview(page,'ShareProfile');await page.getByRole('button',{name:'Select what to share',exact:true}).click();
  const settings=page.getByRole('dialog',{name:'Select what to share',exact:true});await settings.getByRole('button',{name:'Keep in touch',exact:true}).click();
  await expect(settings.getByRole('checkbox',{name:'Email',exact:true})).toBeChecked();await settings.getByRole('button',{name:'Done',exact:true}).click();
- await page.getByRole('button',{name:/says you have met. Respond to request/}).click();const request=page.getByRole('dialog',{name:'Respond to meeting request',exact:true});
- await expect(request.getByRole('button',{name:'Accept connection',exact:true})).toBeVisible();await request.getByRole('button',{name:'Decline',exact:true}).click();
- await expect(page.getByRole('button',{name:/says you have met. Respond to request/})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'3 people say you’ve met',exact:true})).toBeVisible();
 });
 test('desktop profile retains the oversized clipped ellipse and overlapping portrait',async({page},info)=>{
  test.skip(info.project.name!=='laptop');await preview(page,'ProfileHeader');

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PASSWORD, acceptProfileSheet, account, mailCode, opened, showToCamera } from './backend';
+import { PASSWORD, acceptProfileSheet, account, mailCode, opened, showToCamera, acceptRequest } from './backend';
 
 // Guest onboarding against the real server (owner, 30 Nov 2026): a guest enters only their
 // private name (no username), connects with another guest by QR, and the other sees that name;
@@ -43,7 +43,7 @@ test('guests connect by their private name, then one signs up and keeps it @phon
     await page.screenshot({ path: info.outputPath('guest-name-sheet-phone.png') });
     await acceptProfileSheet(page, marco);
     const share = page.getByRole('region', { name: 'Share profile' });
-    await expect(share.locator('.profile-link')).toHaveText('socialhub');
+    await expect(share.locator('.profile-link')).toHaveCount(0);
     const qr = await qrBytes(page);
 
     // Lena (desktop) scans it: the contact form is prefilled with Marco's name from the
@@ -61,8 +61,7 @@ test('guests connect by their private name, then one signs up and keeps it @phon
     // Marco sees the request by Lena's name (her encrypted card) and accepts.
     await page.getByRole('button', { name: 'Close share profile' }).click();
     await page.goto('/#people');
-    await page.getByRole('button', { name: `${lena} wants to connect`, exact: true }).click({ timeout: 60_000 });
-    await page.getByRole('dialog', { name: 'Connection requests' }).getByRole('button', { name: `Accept ${lena}` }).click();
+    await acceptRequest(page, lena, 60_000);
     await page.getByRole('button', { name: 'Close connection requests' }).click();
     await expect(page.locator('.people-grid').getByText(lena, { exact: true }).first()).toBeVisible({ timeout: 60_000 });
 
