@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { settled } from '../settle';
+import { openSettings } from '../settings';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
 import { account, cliDevice, signUp, type Account, openAccount } from './backend';
@@ -131,12 +132,18 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     captions.endStep('Alice deletes her close-friends post; it is gone for Carol too.');
 
     await publish(page, 'I know where you live.', 'public', undefined, 'blocked');
-    // Never stored as a post: it stays in the composer with the reason and the strike.
+    // Never stored as a post: it stays in the composer with the reason and the flagged text
+    // highlighted. Strikes are private: the composer never mentions them (Settings only).
     const composer = page.getByRole('form', { name: 'Create a post' });
     const warning = composer.getByRole('alert').filter({ hasText: 'This post violates the community guidelines' });
     await expect(warning).toContainText('This post violates the community guidelines: threat of violence');
-    await expect(warning).toContainText('This is a warning. Another violation within 30 days pauses public posting for 7 days.');
-    await expect(composer.getByRole('textbox', { name: 'Your post' })).toHaveValue('I know where you live.');
+    await expect(warning).toContainText('Change the highlighted text');
+    await expect(composer).not.toContainText(/strike|warning|violation within/i);
+    const field = composer.getByRole('textbox', { name: 'Your post' });
+    await expect(field).toHaveValue('I know where you live.');
+    await expect(field).toHaveAttribute('data-flagged', '');
+    await expect(composer.locator('[data-flag-note="text"]')).toContainText('threat of violence');
+    await expect(composer.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
     await expect(composer.getByRole('link', { name: 'Community Guidelines' })).toBeVisible();
     await expect(composer.getByRole('button', { name: 'Edit and try again' })).toBeVisible();
     await expect(page.locator('[data-pinned-post]')).not.toContainText('I know where you live.');
@@ -149,7 +156,48 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await expect(article(b, 'I know where you live.')).toHaveCount(0);
     await composer.getByRole('button', { name: 'Discard post' }).click();
     await expect(composer.getByRole('textbox', { name: 'Your post' })).toHaveValue('');
-    captions.endStep('A threatening public post is checked before anyone sees it: it stays in Alice’s composer with the reason and a first-strike warning.');
+    captions.endStep('A threatening public post is checked before anyone sees it: it stays in Alice’s composer with the text highlighted and the reason, without any strike talk.');
+
+    // A flagged image (the mock blocks a mostly magenta picture as graphic violence): marked
+    // "Remove this image", Post waits, and the same image attached again is caught here.
+    const magenta = await page.evaluate(() => {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 320, height: 320 });
+      const context = canvas.getContext('2d')!;
+      context.fillStyle = '#ff00ff';
+      context.fillRect(0, 0, 320, 320);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    const flaggedPhoto = Buffer.from(magenta, 'base64');
+    await publish(page, 'Evening sky over the canal.', 'public', flaggedPhoto, 'blocked');
+    const tile = composer.locator('.composer-media-preview[data-flagged]');
+    await expect(tile).toHaveCount(1);
+    await expect(tile.getByRole('button', { name: 'Remove this image' })).toBeVisible();
+    await expect(composer.locator('[data-flag-note="media"]')).toContainText('graphic violence');
+    await expect(composer.getByRole('textbox', { name: 'Your post' })).not.toHaveAttribute('data-flagged', '');
+    await expect(composer.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
+    await settled(page);
+    await page.screenshot({ path: info.outputPath('flagged-image.png'), scale: 'css' });
+    await tile.getByRole('button', { name: 'Remove this image' }).click();
+    await expect(composer.getByRole('button', { name: 'Post', exact: true })).toBeEnabled();
+    const chooser = page.waitForEvent('filechooser');
+    await composer.getByRole('button', { name: 'Add photos or a video' }).click();
+    await (await chooser).setFiles({ name: 'stripes.png', mimeType: 'image/png', buffer: flaggedPhoto });
+    await expect(composer.locator('.composer-media-preview[data-flagged]')).toHaveCount(1);
+    await expect(composer.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
+    await composer.getByRole('button', { name: 'Discard post' }).click();
+    captions.endStep('A flagged image is marked “Remove this image”; Post waits, and the same image attached again is caught on this device.');
+
+    // The threat counted at once (a credible threat of violence); details only in Settings.
+    await openSettings(page, 'Account and profile');
+    const settingsMenu = page.getByRole('dialog', { name: 'Settings' });
+    await settingsMenu.getByRole('button', { name: 'Moderation status' }).click();
+    const strikes = settingsMenu.getByRole('list', { name: 'Active strikes' }).locator(':scope > li');
+    await expect(strikes).toHaveCount(1);
+    await expect(strikes.first()).toContainText('Threat of violence');
+    await expect(strikes.first()).toContainText(/Counts until \d+ \w+ 20\d\d/);
+    await expect(strikes.first().getByRole('button', { name: 'Appeal' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
 
     await article(b, metText).getByRole('button', { name: 'Post options' }).click();
     await b.getByRole('menuitem', { name: 'Report post' }).click();

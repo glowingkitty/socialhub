@@ -8,7 +8,7 @@ import { inviteUrl } from "../invite-link";
 import { demoRejected, rejectDemoRequest, restoreDemoRequest } from "../demo-requests";
 import { shortPostLink } from "../post-share-route";
 import { demoShareToken } from "../shared-post";
-import { demoAppeal, demoCheck, demoHumanReview, demoReport, demoStanding, demoStrike, statement } from "../demo-moderation";
+import { demoAppeal, demoCheck, demoHumanReview, demoReport, demoAttempt, demoNoticesSeen, demoStanding, statement } from "../demo-moderation";
 import type { Backend, VerificationStatus } from "./types";
 import type { Comment } from "../types";
 
@@ -144,17 +144,19 @@ export const fixtureBackend: Backend = {
     // The sheet stays open after "Hide": the card leaves the list when it closes (PostCard, PostComments).
     async hide() {},
     async moderation() { return demoStanding(); },
+    async noticesSeen(ids) { demoNoticesSeen(ids); },
     async edit(post, changes) {
       const text = changes.text ?? post.text;
       if (post.audience === "public") {
         await checking();
         const check = demoCheck(text);
         if (check.breaks) {
-          // Never shown: the previous version stays, with a strike and the statement of reasons.
-          const strikes = demoStrike(post.id, check.category, check.reason);
+          // Never shown: the previous version stays, with the statement of reasons. A rejected
+          // attempt counts only when repeated (or a threat): demoAttempt.
+          const strike = demoAttempt(post.id, check.category, check.reason);
           const why = statement("not_published", check.category, check.reason, post.id);
           return { status: "blocked", applied: false, revision: post.revision ?? 0, statement: why,
-            moderation: { outcome: "block", category: check.category, reason: check.reason, strikes, statement: why } };
+            moderation: { outcome: "block", category: check.category, reason: check.reason, statement: why, flagged: { text: true, media: [] }, attempt: { strike } } };
         }
       }
       post.text = text;
@@ -179,7 +181,7 @@ export const fixtureBackend: Backend = {
       await checking();
       const check = demoCheck(text, "comment");
       if (check.breaks) {
-        demoStrike(comment.id, check.category, check.reason);
+        demoAttempt(comment.id, check.category, check.reason);
         return { id: comment.id, status: "blocked", statement: statement("not_published", check.category, check.reason, comment.id) };
       }
       post.comments.push(comment);

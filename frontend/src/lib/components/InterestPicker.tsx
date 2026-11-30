@@ -95,7 +95,7 @@ export default function InterestPicker({ value, onChange, mode = "profile", allo
   async function setVisibility(item: OwnInterest, visibility: OwnInterest["visibility"]) {
     setMessage(null);
     if (visibility === "public" && isCustom(item.key) && checkTag) {
-      // Making your own tag public checks it again for public use (a rejection counts as a strike).
+      // Making your own tag public checks it again for public use (repeated rejections can count against the account; see Settings → Moderation status).
       setBusy(item.key);
       try {
         const result = await checkTag(customText(item.key), "public");

@@ -8,6 +8,19 @@ import type { PreparedPostMedia } from "./demo-post-media";
 import type { LocationChoice } from "./post-location";
 import type { GeoPoint, MeetingPlace, PostLocation } from "./types";
 
+/**
+ * An item the moderation check flagged in this draft: the SHA-256 hashes of its prepared bytes
+ * (and of the chosen file), so attaching the same image again is caught on this device and it is
+ * never sent again. Kept with the draft; gone when the draft is sent or discarded.
+ */
+export interface FlaggedMedia {
+  hashes: string[];
+  /** The attachment ids it was flagged as (this visit). */
+  ids?: string[];
+  category: string;
+  reason: string;
+}
+
 export interface StoredPostDraft {
   text: string;
   audience: PublishAudience;
@@ -19,6 +32,8 @@ export interface StoredPostDraft {
   locationChoice?: LocationChoice;
   exactSpot?: GeoPoint | null;
   media: PreparedPostMedia[];
+  /** Items the check flagged in this draft (content hashes only). */
+  flagged?: FlaggedMedia[];
   savedAt: string;
 }
 

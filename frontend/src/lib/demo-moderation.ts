@@ -4,14 +4,15 @@
  * model, answers and strikes kept in this browser. The real build asks the server through the
  * shared core; nothing here is used there.
  */
-import type { ModerationStanding, ModerationStrike, ReportAnswer, ReportCategory } from "./backend/types";
+import type { ModerationNotice, ModerationStanding, ModerationStrike, ReportAnswer, ReportCategory } from "./backend/types";
 import type { ModerationStatement } from "./types";
 
 /** Demo phrases per guideline category (lower case; a post or comment containing one breaks it). */
 const RULES: [string, string[]][] = [
   ["harassment", ["idiot", "moron", "loser"]],
   ["hate", ["subhuman"]],
-  ["violence", ["i know where you live", "watch him bleed"]],
+  ["threat", ["i know where you live", "i will hurt you", "watch your back"]],
+  ["violence", ["watch him bleed"]],
   ["sexual", ["nude pics", "explicit sex"]],
   ["spam", ["buy now", "limited offer", "free followers", "click this link", "dm me for crypto"]],
 ];
@@ -66,13 +67,17 @@ interface DemoModeration {
   strikes: ModerationStrike[];
   /** Report ids sent for human review. */
   reviews: string[];
+  /** Rejected attempts (time, category, whether a strike already counted it). */
+  attempts: { at: string; category: string; counted: boolean }[];
+  /** Hidden posts of yours (a confirmed report). */
+  notices: ModerationNotice[];
 }
 function load(): DemoModeration {
   try {
     const data = JSON.parse(localStorage.getItem(KEY) ?? "null") as Partial<DemoModeration> | null;
-    return { answers: data?.answers ?? {}, strikes: data?.strikes ?? [], reviews: data?.reviews ?? [] };
+    return { answers: data?.answers ?? {}, strikes: data?.strikes ?? [], reviews: data?.reviews ?? [], attempts: data?.attempts ?? [], notices: data?.notices ?? [] };
   } catch {
-    return { answers: {}, strikes: [], reviews: [] };
+    return { answers: {}, strikes: [], reviews: [], attempts: [], notices: [] };
   }
 }
 function save(data: DemoModeration) {
@@ -99,18 +104,60 @@ export function demoHumanReview(reportId: string) {
   save(data);
 }
 
-/** A strike for one's own post or comment the demo check stopped. */
-export function demoStrike(postId: string, category: string, reason: string): ModerationStanding {
-  const data = load();
+function addStrike(data: DemoModeration, postId: string, category: string, reason: string, source: string, attempts?: number) {
   const now = Date.now();
   data.strikes.push({
     id: `demo-strike-${crypto.randomUUID()}`, post_id: postId, category, reason,
     created_at: new Date(now).toISOString(), expires_at: new Date(now + 30 * DAY).toISOString(),
-    appeal: null, statement: statement("strike", category, reason, postId),
+    appeal: null, statement: statement("strike", category, reason, postId), source,
+    ...(attempts ? { attempts_counted: attempts } : {}),
+  });
+}
+
+/**
+ * One of your posts, comments or edits the demo check stopped before anyone saw it (an attempt,
+ * like strikes.rs): one attempt gives no strike; three within 7 days give one; a credible threat
+ * of violence gives one at once. Returns whether a strike was added.
+ */
+export function demoAttempt(postId: string, category: string, reason: string): boolean {
+  const data = load();
+  const now = Date.now();
+  data.attempts.push({ at: new Date(now).toISOString(), category, counted: category === "threat" });
+  let strike = false;
+  if (category === "threat") {
+    addStrike(data, postId, category, reason, "attempt", 1);
+    strike = true;
+  } else {
+    const open = data.attempts.filter((attempt) => !attempt.counted && attempt.category !== "threat" && now - new Date(attempt.at).getTime() <= 7 * DAY);
+    if (open.length >= 3) {
+      for (const attempt of open) attempt.counted = true;
+      addStrike(data, postId, category, reason, "attempt", open.length);
+      strike = true;
+    }
+  }
+  data.attempts = data.attempts.filter((attempt) => now - new Date(attempt.at).getTime() <= 30 * DAY);
+  save(data);
+  return strike;
+}
+
+/** A report confirmed that one of your posts breaks the guidelines: a strike at once and a notice. */
+export function demoHiddenByReport(postId: string, category: string, reason: string, kind: ModerationNotice["kind"] = "post_hidden") {
+  const data = load();
+  addStrike(data, postId, category, reason, "report");
+  const id = `demo-notice-${crypto.randomUUID()}`;
+  data.notices.push({
+    id, kind, post_id: postId, category, reason, created_at: new Date().toISOString(), seen: false,
+    link: kind === "post_hidden" ? `/profile/own/posts/${encodeURIComponent(postId)}?notice=${id}#posts` : "/?moderation=status",
   });
   save(data);
-  return demoStanding();
 }
+
+export function demoNoticesSeen(ids: string[]) {
+  const data = load();
+  for (const notice of data.notices) if (ids.includes(notice.id)) notice.seen = true;
+  save(data);
+}
+
 export function demoAppeal(postId: string) {
   const data = load();
   for (const strike of data.strikes) if (strike.post_id === postId && !strike.appeal) strike.appeal = "pending";
@@ -137,5 +184,6 @@ export function demoStanding(): ModerationStanding {
     review_pending: suspended,
     restrictions,
     next: n === 0 ? "warning" : n === 1 ? "public_pause" : "suspension",
+    notices: load().notices.filter((notice) => now - new Date(notice.created_at).getTime() <= 30 * DAY),
   };
 }

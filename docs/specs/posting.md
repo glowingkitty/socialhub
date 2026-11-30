@@ -434,8 +434,11 @@ A single post can be shared by link (owner decision, 28 Nov 2026):
   waits for review) with an "edited" mark (tooltip: the edit time), comments with Delete for the
   post's author, "Checking…" for public comments and plain-text links from people who haven't
   met the author, statements of reasons with Appeal (`StatementOfReasons`) on removed posts, in
-  the edit dialog, on stopped comments, in the composer for a rejected post and each strike, and
-  an account-level notice while suspended pending review; Mark as / Remove paid partnership
+  the edit dialog, on stopped comments and in the composer for a rejected post; strikes v2 (30
+  Nov 2026): flagged image tiles ("Remove this image") and flagged text in the composer with
+  local hash blocking, "You can post again on <date>" only while restricted, Settings → Account
+  and profile → Moderation status (`ModerationStatus`), the pinned hidden own post for
+  `?notice=` deep links, "Moderation" banners and service-worker pushes for hidden posts; Mark as / Remove paid partnership
   label in the post menu, the "Paid partnership" label under the author row and the
   "Is this a paid partnership or ad?" question when publishing returns
   `needs_paid_promotion_answer` (also on the own post card while it waits). Blocking is a synced

@@ -115,6 +115,29 @@ test('reports answer at once both ways, human review, the statement of reasons w
     await page.screenshot({ path: info.outputPath('statement-appeal.png'), scale: 'css' });
     captions.endStep('Alice sees what was decided, why, that it was automatic, and appeals.');
 
+    // The in-app notice (the server also emails and pushes it) names no content and no reporter,
+    // and opens her own profile with the hidden post pinned on top, marked, with the next step.
+    await page.reload();
+    const banner = page.locator('[data-kind="moderation"]');
+    await expect(banner).toContainText('Your post was hidden');
+    await expect(banner).not.toContainText(spam);
+    await expect(banner).not.toContainText(bob.username);
+    await banner.getByRole('button', { name: /^Moderation: Your post was hidden/ }).click();
+    await expect(page).toHaveURL(/\/profile\/own\/posts\/[^?]+\?notice=/);
+    const hidden = page.locator('[data-hidden-post]');
+    await expect(hidden).toContainText(spam);
+    await expect(hidden.locator('[data-hidden-notice]')).toHaveText('Hidden: this post was reported and breaks the community guidelines: Spam or ads');
+    await expect(hidden.locator('[data-next-step]')).toContainText('7 days without public posting');
+    await expect(hidden.locator('[data-next-step]')).toContainText('not deleted');
+    await expect(hidden).toContainText('You appealed. A person is reviewing it.');
+    await expect(hidden).not.toContainText(bob.username);
+    await settled(page);
+    await page.screenshot({ path: info.outputPath('hidden-post-pinned.png'), scale: 'css' });
+    await page.reload();
+    await expect(hidden).toBeVisible();
+    await expect(page.locator('[data-kind="moderation"]')).toHaveCount(0);
+    captions.endStep('The notice opens Alice’s own profile with the hidden post pinned on top, the next step and her appeal.');
+
     await page.goto('/#posts');
     const composer = await write(page, 'Sponsored by Lakeside Coffee: a free refill for everyone this week.', 'public');
     const question = composer.getByRole('region', { name: 'Is this a paid partnership or ad?' });

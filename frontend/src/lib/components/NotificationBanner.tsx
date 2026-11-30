@@ -10,6 +10,7 @@ const label: Record<Banner["kind"], string> = {
   request: "Connection request",
   accepted: "Connection accepted",
   message: "New message",
+  moderation: "Moderation",
 };
 
 function Item({ banner, onOpen }: { banner: Banner; onOpen: (banner: Banner) => void }) {

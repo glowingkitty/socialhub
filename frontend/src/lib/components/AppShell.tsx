@@ -70,7 +70,9 @@ import { pushState, pushSupport } from "#lib/web-push";
 import ReminderSettings from "./ReminderSettings";
 import { EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
 import InviteSheet from "./InviteSheet";
-import SettingsMenu from "./SettingsMenu";
+import SettingsMenu, { SettingsSubpage } from "./SettingsMenu";
+import ModerationStatus from "./ModerationStatus";
+import { startModerationNotices } from "#lib/moderation-notices";
 import { openAccountSheet } from "#lib/backend/account-sheet";
 import ProfilePage from "#lib/pages/ProfilePage";
 import EventsPage from "#lib/pages/EventsPage";
@@ -135,6 +137,8 @@ export default function AppShell({
   }
   const state = useMutableState(() => ({
     menuOpen: false,
+    /** Settings → Account and profile → Moderation status (also `/?moderation=status`). */
+    moderationStatus: false,
     searchOpen: false,
     adding: false,
     newTitle: "",
@@ -201,11 +205,25 @@ export default function AppShell({
 
   // Chat reminders fire wherever you are in the app.
   useEffect(() => startChatReminders(), []);
+  // Hidden-post notices (a confirmed report): an in-app banner once, also when a push arrives.
+  useEffect(() => startModerationNotices(), []);
   useEffect(() => {
     void section;
     state.menuOpen = false;
+    state.moderationStatus = false;
     state.searchOpen = false;
   }, [section]);
+  // `/?moderation=status` (a hidden comment's notice): Settings → Account → Moderation status.
+  // After the section effect above, which closes the menu.
+  const moderationLink = page.url.searchParams.get("moderation");
+  useEffect(() => {
+    if (moderationLink !== "status") return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete("moderation");
+    window.history.replaceState(window.history.state, "", url);
+    state.moderationStatus = true;
+    state.menuOpen = true;
+  }, [moderationLink]);
 
   useEffect(() => {
     ui.search = demo.sectionQueries[section] || "";
@@ -757,11 +775,17 @@ export default function AppShell({
           <>
             <SettingsMenu
               className="sc-appshell menu"
+              initialOpen={state.moderationStatus ? "account" : null}
               onClose={() => (state.menuOpen = false)}
               groups={[
                 {
                   id: "account", label: "Account and profile", icon: "account",
-                  content: <>
+                  content: <SettingsSubpage initial={state.moderationStatus} onShown={() => { state.moderationStatus = false; }}>{(moderation, setModeration) => moderation
+                    ? <div className="sc-appshell moderation-page" role="group" aria-label="Moderation status" data-settings-subpage="moderation">
+                      <button type="button" className="sc-appshell menu-item" onClick={() => setModeration(false)}>‹ Account and profile</button>
+                      <h3 className="sc-appshell">Moderation status</h3>
+                      <ModerationStatus onNavigate={() => { state.menuOpen = false; }} />
+                    </div> : <>
                     {guestAccount ? <button type="button" className="sc-appshell menu-item" onClick={() => {
                       state.menuOpen = false;
                       guestAccount("login");
@@ -772,7 +796,10 @@ export default function AppShell({
                     }}>Edit profile</button>
                     {signedIn ? <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; openAccountSheet(); }}>
                       Account, sync and log out</button> : null}
-                  </>,
+                    {/* Strikes are private: only here, never on posts, the profile or the composer. */}
+                    {!guestAccount && backend().posts.moderation ? <button type="button" className="sc-appshell menu-item" data-moderation-status
+                      onClick={() => setModeration(true)}>Moderation status</button> : null}
+                  </>}</SettingsSubpage>,
                 },
                 {
                   id: "privacy", label: "Privacy and security", icon: "privacy",

@@ -516,11 +516,11 @@ STATES.push(
   { id: "post-comments-moderation", path: "/profile/own/posts/demo-post-school-of-sardines", query: { comments: "1" }, hash: "posts",
     devices: guestSocialDevices, fresh: true, explicit: true,
     measure: [".comments", ".comments .comment", ".comments .comment-options", ".comments a[data-comment-link]", ".comments .comment-link-plain"] },
-  ...["strikes", "suspendedReview", "paidQuestion"].map((variant) => ({
+  ...["flaggedImage", "suspendedReview", "paidQuestion"].map((variant) => ({
     id: `post-composer-${variant}`, path: "/dev/preview/PostComposer", query: { chrome: "0", variant },
-    devices: guestSocialDevices, explicit: true, ...(variant === "strikes" ? { click: ".composer-standing summary" } : {}),
-    measure: [".post-composer", ".post-composer textarea", ".composer-restriction", ".composer-standing", ".composer-standing summary",
-      ".composer-paid", ".composer-paid button", ".composer-submit", ...statementMeasure],
+    devices: guestSocialDevices, explicit: true,
+    measure: [".post-composer", ".post-composer textarea", ".composer-restriction", ".composer-media-preview[data-flagged]",
+      ".composer-tile-flag-remove", ".composer-flag-note", ".composer-paid", ".composer-paid button", ".composer-submit", ...statementMeasure],
   })),
 );
 
@@ -529,12 +529,12 @@ STATES.push(
 // same states with `-SHComposerPreview <variant>` and take the same names.
 const composerStateMeasure = [".post-composer", ".post-composer textarea", ".composer-media-preview", ".composer-media-preparing",
   ".composer-tile-progress", ".composer-tile-label", ".composer-posting", ".composer-bar-large", ".composer-notice",
-  ".composer-blocked strong", ".composer-strike", ".composer-restored", ".composer-held", ".composer-submit",
+  ".composer-blocked strong", ".composer-flag-note", ".composer-restored", ".composer-held", ".composer-submit",
   ".composer-quota", ".composer-quota-reached", ".composer-count"];
 // The quota note near the limit (2 or fewer posts left; quota, quotaPrivate), no note with plenty
 // left (quotaPlenty, quotaPromo), a video with its own allowance (quotaVideo) and the
 // limit-reached notes (28 Nov 2026, note since 29 Nov 2026; docs/specs/subscriptions.md).
-STATES.push(...["uploading", "preparingVideo", "posting", "checking", "blockedWarning", "blockedPaused", "publicPaused",
+STATES.push(...["uploading", "preparingVideo", "posting", "checking", "blockedText", "publicPaused",
   "suspended", "restored", "held", "quota", "quotaPrivate", "quotaPlenty", "quotaPromo", "quotaVideo", "quotaReached",
   "quotaMediaReached"].map((variant) => ({
   id: `post-composer-${variant}`, path: "/dev/preview/PostComposer", query: { chrome: "0", variant },

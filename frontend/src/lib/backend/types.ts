@@ -216,8 +216,24 @@ export interface ModerationStanding {
   review_pending?: boolean;
   /** Statements of reasons for the account's restrictions (public pause, suspension). */
   restrictions?: ModerationStatement[];
-  /** What one more rejected public post would lead to. */
+  /** What one more strike would lead to. */
   next: "warning" | "public_pause" | "suspension";
+  /** The next step for the active strikes in plain words ("" when none). */
+  next_step?: string;
+  /** Hidden posts and comments of the last 30 days (a confirmed report): shown in-app once. */
+  notices?: ModerationNotice[];
+}
+/** A post or comment of yours was reported and hidden (docs/specs/posting.md "Strikes"). Never names who reported it. */
+export interface ModerationNotice {
+  id: string;
+  kind: "post_hidden" | "comment_hidden";
+  post_id: string;
+  category: string;
+  reason?: string;
+  created_at: string;
+  seen: boolean;
+  /** Where it opens: the own profile with the post pinned, or Settings → Moderation status. */
+  link: string;
 }
 export interface ModerationStrike {
   id?: string;
@@ -229,6 +245,10 @@ export interface ModerationStrike {
   /** The latest appeal's state ("pending", "upheld", "rejected"), if any. */
   appeal?: string | null;
   statement?: ModerationStatement;
+  /** What it came from: repeated rejected posts (`attempt`), a confirmed report, or an interest tag. */
+  source?: "attempt" | "report" | "tag" | string;
+  /** Attempt strikes: how many rejected posts it stands for (3 within 7 days, or 1 for a threat). */
+  attempts_counted?: number;
 }
 /** Report categories (the DSA reason; docs/specs/posting.md "Reports"). */
 export type ReportCategory = "harassment" | "hate" | "violence" | "sexual" | "spam" | "other";
@@ -264,8 +284,13 @@ export interface PostModeration {
   category?: string;
   reason?: string;
   violation?: boolean;
+  /** The account's standing (never shown in the composer: strikes are private, see Settings). */
   strikes?: ModerationStanding;
   statement?: ModerationStatement;
+  /** What was flagged: the text and/or media by index in the order they were sent. */
+  flagged?: { text: boolean; media: number[] };
+  /** Whether this rejected attempt added a strike (never shown in the composer). */
+  attempt?: { strike: boolean };
 }
 export interface PublishResult {
   id: string;
@@ -337,6 +362,8 @@ export interface PostsBackend {
   uploads?: MediaUploads;
   /** Strikes and restrictions of the signed-in account; null without an account. */
   moderation?: () => Promise<ModerationStanding | null>;
+  /** Mark hidden-post notices as seen (`moderation_notices_seen`). */
+  noticesSeen?: (ids: string[]) => Promise<void>;
   /** What is left of the plan's posting quotas (`post_quota`); null without an account. */
   quota?: () => Promise<PostQuota | null>;
   /** Delete one's own post. */

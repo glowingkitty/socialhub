@@ -1,5 +1,5 @@
 import type { ComposerPreview } from './PostComposer';
-import type { ModerationStanding } from '#lib/backend/types';
+import type { ModerationStanding, PublishResult } from '#lib/backend/types';
 import type { PreparedPostMedia } from '#lib/demo-post-media';
 import type { PostQuota, QuotaMetric, QuotaName } from '#lib/post-quota';
 import { statement } from '#lib/demo-moderation';
@@ -13,12 +13,13 @@ function stripes(id: string, colours: string[]): PreparedPostMedia {
 const photos = [stripes('photo-a', ['#2f6f8f', '#e0a23a', '#5a8f52', '#c45a3c']), stripes('photo-b', ['#7b5ea7', '#f2c14e', '#3d9970', '#e4572e'])];
 const day = 86_400_000;
 const at = (days: number) => new Date(Date.now() + days * day).toISOString();
-const strike = { category: 'threat', reason: 'It threatens a person.', created_at: at(0), expires_at: at(30) };
-const standing = (count: number): ModerationStanding => ({
+// Restrictions only (strikes stay private: Settings → Moderation status).
+const standing = (count: number, review = false): ModerationStanding => ({
   active_strikes: count,
-  strikes: Array.from({ length: count }, () => strike),
-  public_posts_until: count >= 2 ? at(7) : null,
+  strikes: [],
+  public_posts_until: count === 2 ? at(7) : null,
   suspended_until: count >= 3 ? at(30) : null,
+  ...(count >= 3 ? { suspended: true, review_pending: review } : {}),
   next: count === 1 ? 'public_pause' : 'suspension',
 });
 const nextMonth = () => { const now = new Date(); return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)).toISOString(); };
@@ -44,28 +45,13 @@ const quota = (used: Partial<Record<QuotaName, [number, number?]>> = {}, extra: 
     ...extra,
   };
 };
-const blocked = (count: number): { preview: ComposerPreview } => ({
-  preview: {
-    text: 'I know where you live.', audience: 'public', publicAudience: true, media: [photos[0]],
-    uploads: { 'photo-a': { phase: 'uploaded', done: 1, total: 1 } },
-    blocked: { outcome: 'blocked', category: 'threat', violation: true, reason: 'The post threatens another person with violence.', strikes: standing(count) },
-    ...(count >= 2 ? { standing: standing(count) } : {}),
-  },
+const threat = 'It looks like a threat of violence.';
+const graphic = 'It shows or glorifies graphic violence.';
+/** The check's answer to a public post: flagged text and/or media by index (posting.md "Strikes"). */
+const blockedAnswer = (category: string, reason: string, flagged: { text: boolean; media: number[] }): PublishResult => ({
+  id: 'rejected-post', status: 'blocked', reason,
+  moderation: { outcome: 'block', category, reason, flagged, attempt: { strike: false }, statement: statement('not_published', category, reason, 'rejected-post') },
 });
-
-// Strikes with their statements of reasons, and a suspension waiting for review (posting.md "Strikes").
-const explained = (count: number, review = false): ModerationStanding => ({
-  ...standing(count),
-  strikes: Array.from({ length: count }, (_, i) => ({
-    id: `strike-${i}`, post_id: `post-${i}`, category: 'harassment', reason: 'It looks like harassment or bullying of a person.',
-    created_at: at(-i), expires_at: at(30 - i), appeal: null, statement: statement('strike', 'harassment', 'It looks like harassment or bullying of a person.', `post-${i}`),
-  })),
-  ...(review ? {
-    suspended: true, review_pending: true,
-    restrictions: [statement('suspended', '', 'Your account reached three strikes, so it is suspended until a person has reviewed it.')],
-  } : {}),
-});
-
 export default {};
 export const variants: Record<string, { preview: ComposerPreview }> = {
   uploading: { preview: {
@@ -82,13 +68,29 @@ export const variants: Record<string, { preview: ComposerPreview }> = {
     text: 'Lovely morning at the market.', audience: 'public', publicAudience: true, media: [photos[1]],
     uploads: { 'photo-b': { phase: 'uploaded', done: 6, total: 6 } }, posting: { stage: 'checking' },
   } },
-  blockedWarning: blocked(1),
-  blockedPaused: blocked(2),
-  blockedSuspended: blocked(3),
+  // A rejected public post: the flagged text is highlighted, the flagged image marked (Post waits).
+  blockedText: { preview: {
+    text: 'I know where you live.', audience: 'public', publicAudience: true, flaggedText: 'I know where you live.',
+    blocked: blockedAnswer('threat', threat, { text: true, media: [] }).moderation,
+  } },
+  flaggedImage: { preview: {
+    text: 'Evening sky.', audience: 'public', publicAudience: true, media: [photos[0], photos[1]],
+    uploads: { 'photo-a': { phase: 'uploaded', done: 1, total: 1 }, 'photo-b': { phase: 'uploaded', done: 1, total: 1 } },
+    flagged: [{ hashes: [], ids: ['photo-a'], category: 'violence', reason: graphic }],
+    blocked: blockedAnswer('violence', graphic, { text: false, media: [0] }).moderation,
+  } },
+  // Pressing Post answers like the server: the first image (or the text) is flagged.
+  flagImageOnPost: { preview: {
+    text: 'Evening sky.', audience: 'public', publicAudience: true,
+    publishResult: blockedAnswer('violence', graphic, { text: false, media: [0] }),
+  } },
+  flagTextOnPost: { preview: {
+    text: 'I know where you live.', audience: 'public', publicAudience: true,
+    publishResult: blockedAnswer('threat', threat, { text: true, media: [] }),
+  } },
   publicPaused: { preview: { text: 'Back at the market.', publicAudience: true, picker: 'audience', standing: standing(2) } },
   suspended: { preview: { standing: standing(3) } },
-  strikes: { preview: { standing: explained(1) } },
-  suspendedReview: { preview: { standing: explained(3, true) } },
+  suspendedReview: { preview: { standing: standing(3, true) } },
   // A public draft that looks like paid promotion (the demo stand-in for the check's hint) and the question.
   promoDraft: { preview: { text: 'Sponsored by Lakeside Coffee: use my code LAKE10 for a free refill.', audience: 'public', publicAudience: true } },
   normalPublicDraft: { preview: { text: 'Lovely morning at the market.', audience: 'public', publicAudience: true } },

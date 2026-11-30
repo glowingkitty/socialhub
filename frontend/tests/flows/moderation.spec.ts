@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import * as fixtures from '../../src/lib/fixtures';
 import { revealPost } from '../helpers';
+import { openSettings } from '../settings';
 
 // Reports with an immediate answer, editing, comments, statements of reasons and paid
 // partnership in the fixture demo (lib/demo-moderation.ts stands in for the server's check; the
@@ -121,13 +122,51 @@ test('editing: an edited mark, and a blocked public edit keeps the old text with
   await expect(pin).toContainText('Sardines with lemon and parsley tonight.');
   await expect(pin.locator('[data-edited]')).toHaveText('· edited');
   await expect(pin.locator('[data-edited]')).toHaveAttribute('title', /^Edited \d+ \w+ 20\d\d/);
-  // The strike from the blocked edit is listed in the composer with its statement.
+  // One rejected attempt gives no strike, and strikes are never shown in the composer or on posts.
   await page.reload();
-  const standing = page.locator('[data-standing]');
-  await expect(standing).toContainText('1 active strike on your account');
-  await standing.locator('summary').click();
-  await expect(standing.getByRole('region', { name: 'Why this happened' })).toContainText('Spam or ads · counts until');
-  await expect(standing).toContainText('You appealed. A person is reviewing it.');
+  await expect(page.locator('[data-standing]')).toHaveCount(0);
+  await expect(page.getByRole('form', { name: 'Create a post' })).not.toContainText(/strike/i);
+  await expect(pin).not.toContainText(/strike/i);
+  const menu = await openSettings(page, 'Account and profile');
+  await menu.getByRole('button', { name: 'Moderation status' }).click();
+  await expect(menu.locator('[data-no-strikes]')).toHaveText('No active strikes.');
+});
+
+test('stopped attempts: one gives no strike, three within 7 days give one, a threat counts at once (Settings only)', async ({ page }) => {
+  await seed(page, [own]);
+  await page.goto('/#posts');
+  const pin = page.locator('#main-content [data-pinned-post]');
+  const dialog = page.getByRole('dialog', { name: 'Edit post' });
+  async function blockedEdit(text: string) {
+    await pin.getByRole('button', { name: 'Post options' }).click();
+    await page.getByRole('menuitem', { name: 'Edit post' }).click();
+    await dialog.getByRole('textbox', { name: 'Post text' }).fill(text);
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByRole('region', { name: 'Why this happened' })).toContainText('Your edit wasn’t published.');
+    await expect(dialog).not.toContainText(/strike/i);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+  }
+  const strikes = async () => {
+    const menu = await openSettings(page, 'Account and profile');
+    await menu.getByRole('button', { name: 'Moderation status' }).click();
+    const list = menu.getByRole('list', { name: 'Active strikes' }).locator(':scope > li');
+    await expect(menu.locator('[data-no-strikes], [aria-label="Active strikes"]').first()).toBeVisible();
+    const count = await menu.locator('[data-no-strikes]').count() ? 0 : await list.count();
+    await page.keyboard.press('Escape');
+    return count;
+  };
+  await blockedEdit('Buy now: limited offer on sardines!');
+  await blockedEdit('Free followers for everyone who buys sardines.');
+  expect(await strikes()).toBe(0);
+  await blockedEdit('Click this link for a limited offer.');
+  expect(await strikes()).toBe(1);
+  await blockedEdit('I will hurt you if you take my sardines.');
+  expect(await strikes()).toBe(2);
+  const menu = await openSettings(page, 'Account and profile');
+  await menu.getByRole('button', { name: 'Moderation status' }).click();
+  await expect(menu).toContainText('3 posts stopped before publishing within 7 days.');
+  await expect(menu).toContainText('Threat of violence');
+  await expect(menu.locator('[data-restriction]')).toContainText(/Public posting is paused until/);
 });
 
 test('comments: the post author deletes any comment, links from people who have not met them stay plain, public comments are checked first', async ({ page }) => {
@@ -186,10 +225,11 @@ test('statement of reasons on a removed post, with an appeal; suspended account 
   };
   const day = 86_400_000;
   const strike = (i: number) => ({ id: `s${i}`, post_id: `p${i}`, category: 'spam', reason: 'It looks like ad spam.', created_at: new Date(Date.now() - i * day).toISOString(), expires_at: new Date(Date.now() + (30 - i) * day).toISOString(), appeal: null });
-  await seed(page, [removed], { answers: {}, reviews: [], strikes: [strike(0), strike(1), strike(2)] });
+  await seed(page, [removed], { answers: {}, reviews: [], attempts: [], notices: [], strikes: [strike(0), strike(1), strike(2)] });
   await page.goto('/#posts');
   const pin = page.locator('#main-content [data-pinned-post]');
   const reasons = pin.getByRole('region', { name: 'Why this happened' });
+  await expect(pin.locator('[data-hidden-notice]')).toHaveText('Hidden: this post was reported and breaks the community guidelines: Harassment or bullying');
   await expect(reasons).toContainText('Your post was removed. Only you can see it.');
   await expect(reasons).toContainText('Harassment or bullying.');
   await expect(reasons).toContainText('This decision was made automatically');
@@ -202,9 +242,52 @@ test('statement of reasons on a removed post, with an appeal; suspended account 
   await expect(reasons).toContainText('You appealed. A person is reviewing it.');
 
   const notice = page.locator('[data-suspended-notice]');
-  await expect(notice).toContainText('Your account is suspended until a person has reviewed it.');
-  await expect(notice).toContainText('you can still read posts and chat');
+  await expect(notice).toContainText('You can post again once a person has reviewed it');
+  await expect(notice).toContainText('You can still read posts and chat.');
+  await expect(notice).not.toContainText(/strike/i);
   await expect(page.getByRole('textbox', { name: 'Your post' })).toBeDisabled();
+});
+
+test('a hidden-post notice opens the own profile with the post pinned on top, marked, the next step and Appeal', async ({ page }) => {
+  const day = 86_400_000;
+  const hidden = {
+    ...own, id: 'seed-hidden', audience: 'met', text: 'A post someone reported.', comments: [], status: 'restricted',
+    createdAt: new Date(Date.now() - 3 * day).toISOString(),
+    statement: { decision: 'removed', category: 'spam', reason: 'It looks like ad spam, or self-promotion in a comment.', guideline: '/legal/guidelines#spam', automated: true,
+      automated_note: 'This decision was made automatically by our moderation system. A person reviews it if you appeal.',
+      appeal: { route: '/posts/seed-hidden/appeal', how: 'Tap Appeal and tell us why you think this is a mistake. A person will review it.' } },
+  };
+  const strike = { id: 's-report', post_id: 'seed-hidden', category: 'spam', reason: 'It looks like ad spam.', source: 'report',
+    created_at: new Date(Date.now() - day).toISOString(), expires_at: new Date(Date.now() + 29 * day).toISOString(), appeal: null };
+  const notice = { id: 'n-1', kind: 'post_hidden', post_id: 'seed-hidden', category: 'spam', reason: 'It looks like ad spam.',
+    created_at: new Date(Date.now() - day).toISOString(), seen: false, link: '/profile/own/posts/seed-hidden?notice=n-1#posts' };
+  await seed(page, [hidden], { answers: {}, reviews: [], attempts: [], notices: [notice], strikes: [strike] });
+  await page.goto('/#posts');
+  // The in-app notice: one banner, no content of the post and never who reported it.
+  const banner = page.getByRole('region', { name: 'Notifications' }).locator('[data-kind="moderation"]');
+  await expect(banner).toContainText('Your post was hidden');
+  await expect(banner).toContainText('It breaks the community guidelines. See why and appeal.');
+  await expect(banner).not.toContainText('A post someone reported.');
+  await banner.getByRole('button', { name: /^Moderation: Your post was hidden/ }).click();
+  await expect(page).toHaveURL(/\/profile\/own\/posts\/seed-hidden/);
+  const pinned = page.locator('[data-hidden-post="seed-hidden"]');
+  await expect(pinned).toBeVisible();
+  await expect(pinned.locator('[data-hidden-notice]')).toHaveText('Hidden: this post was reported and breaks the community guidelines: Spam or ads');
+  await expect(pinned.locator('[data-next-step]')).toContainText('A second strike within that time means 7 days without public posting');
+  await expect(pinned.locator('[data-next-step]')).toContainText('not deleted');
+  await pinned.getByRole('region', { name: 'Why this happened' }).getByRole('button', { name: 'Appeal' }).click();
+  await expect(pinned.getByRole('region', { name: 'Why this happened' }).getByRole('status')).toHaveText('Appeal sent. A person will review it.');
+  // Pinned above the other own posts; the profile itself shows no strike information.
+  const tab = page.locator('.profile-view-section').filter({ has: pinned });
+  const first = tab.locator('[data-post-id]').first();
+  if (await first.count()) expect((await pinned.boundingBox())!.y).toBeLessThan((await first.boundingBox())!.y);
+  // Strike details stay out of the profile and its other posts (only this notice names the next step).
+  for (const text of await tab.locator('[data-post-id]').allInnerTexts()) expect(text).not.toMatch(/strike/i);
+  for (const text of await page.locator('[data-component="ProfileHeader"]').allInnerTexts()) expect(text).not.toMatch(/strike/i);
+  // Seen: no banner after a reload.
+  await page.reload();
+  await expect(pinned).toBeVisible();
+  await expect(page.locator('[data-kind="moderation"]')).toHaveCount(0);
 });
 
 test('paid partnership: the author marks and unmarks a post; the label shows under the author', async ({ page }) => {

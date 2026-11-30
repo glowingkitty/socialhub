@@ -70,6 +70,7 @@ async function onPush(event) {
   }
   if (data && data.call && typeof data.call === "object") return onCallPush(data.call);
   if (data && data.request === true) return onRequestPush();
+  if (data && data.moderation && typeof data.moderation === "object") return onModerationPush(data.moderation);
   const reply = ids(data.reply);
   const remind = ids(data.remind);
   // An open, visible SocialHub shows the reminder itself (in-app), once.
@@ -165,6 +166,30 @@ async function onRequestPush() {
     data: { people: true },
   });
 }
+
+/**
+ * A post or comment of yours was reported and hidden (docs/specs/posting.md "Strikes"). The push
+ * holds only ids, never the content, the category or who reported it. A visible page shows its
+ * own in-app notice; otherwise one notification opens the post on your own profile.
+ */
+const opaque = (value) => typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value);
+async function onModerationPush(moderation) {
+  const notice = opaque(moderation.notice) ? moderation.notice : null;
+  const post = opaque(moderation.post) ? moderation.post : null;
+  const comment = moderation.kind === "comment_hidden";
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const visible = windows.filter((client) => client.visibilityState === "visible");
+  for (const client of windows) client.postMessage({ type: "socialhub-moderation", notice });
+  if (visible.length) return;
+  const href = !comment && post
+    ? `/profile/own/posts/${encodeURIComponent(post)}?${notice ? `notice=${encodeURIComponent(notice)}&` : ""}comments=0#posts`
+    : "/?moderation=status";
+  await self.registration.showNotification(comment ? "Your comment was hidden" : "Your post was hidden", {
+    body: "It breaks the community guidelines. Tap to see why and to appeal.",
+    tag: `moderation-${notice || post || "notice"}`,
+    data: { href },
+  });
+}
 self.addEventListener("push", (event) => event.waitUntil(onPush(event)));
 
 self.addEventListener("notificationclick", (event) => {
@@ -184,10 +209,21 @@ self.addEventListener("notificationclick", (event) => {
     );
     return;
   }
+  const href = event.notification.data && typeof event.notification.data.href === "string" && event.notification.data.href.startsWith("/")
+    ? event.notification.data.href : null;
   event.waitUntil(
     (async () => {
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       const open = windows[0];
+      if (href) {
+        if (open) {
+          await open.focus();
+          open.postMessage({ type: "socialhub-open-href", href });
+          return;
+        }
+        await self.clients.openWindow(href);
+        return;
+      }
       if (open) {
         await open.focus();
         open.postMessage({ type: "socialhub-open-chat", chat });

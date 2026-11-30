@@ -408,3 +408,4 @@ header[data-component="PostCard"]:has(.post-options) {
 .post-status[data-component="PostCard"] .statement a { text-decoration: underline; }
 .post-status-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .post-status-actions .button { box-shadow: var(--shadow); }
+.post-hidden-notice[data-hidden-notice] { margin: 0 0 6px; color: var(--accent); }

@@ -24,7 +24,7 @@ import ActionsMenu from "./ActionsMenu";
 import ReportDialog from "./ReportDialog";
 import ReportSheet from "./ReportSheet";
 import PostEditDialog from "./PostEditDialog";
-import StatementOfReasons from "./StatementOfReasons";
+import StatementOfReasons, { categoryLabel } from "./StatementOfReasons";
 import { blockPerson } from "#lib/blocks";
 import PostAudienceDialog, { audienceChangeResult } from "./PostAudienceDialog";
 import { postAuthorName } from "#lib/display-name";
@@ -288,7 +288,14 @@ export default function PostCard(props: Props) {
           </div>
         ) : own && post.status && post.status !== "published" ? (
           <div className="post-status" data-status={post.status} role="note" data-component="PostCard">
-            {post.statement && (post.status === "restricted" || post.status === "removed" || post.status === "held") ? (
+            {post.statement && (post.status === "restricted" || post.status === "removed") ? <>
+              {/* Only the author sees this; it never says who reported it (owner decision, 30 Nov 2026). */}
+              <p className="post-hidden-notice" data-hidden-notice>
+                <strong>{post.status === "removed" ? "Hidden: a reviewer found that this post breaks the community guidelines" : "Hidden: this post was reported and breaks the community guidelines"}{post.statement.category && post.statement.category !== "none" ? `: ${categoryLabel(post.statement.category)}` : ""}</strong>
+              </p>
+              <StatementOfReasons statement={post.statement} noun="post" appeal={post.appeal?.status}
+                onAppeal={posts.appeal ? async () => { await posts.appeal!(post.id); } : undefined} />
+            </> : post.statement && post.status === "held" ? (
               <StatementOfReasons statement={post.statement} noun="post" appeal={post.appeal?.status}
                 onAppeal={posts.appeal ? async () => { await posts.appeal!(post.id); } : undefined} />
             ) : <p>

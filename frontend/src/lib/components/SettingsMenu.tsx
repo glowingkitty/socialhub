@@ -40,8 +40,8 @@ export function SettingsIcon({ name }: { name: SettingsIconName }) {
   );
 }
 
-export default function SettingsMenu({ groups, onClose, className = "" }: { groups: SettingsGroup[]; onClose: () => void; className?: string }) {
-  const [open, setOpen] = useState<string | null>(null);
+export default function SettingsMenu({ groups, onClose, className = "", initialOpen = null }: { groups: SettingsGroup[]; onClose: () => void; className?: string; /** A group page to open at once (a deep link). */ initialOpen?: string | null }) {
+  const [open, setOpen] = useState<string | null>(initialOpen);
   const current = groups.find((group) => group.id === open && group.content);
   const back = useRef<HTMLButtonElement>(null);
   const lastRow = useRef<string | null>(null);
@@ -100,4 +100,19 @@ export default function SettingsMenu({ groups, onClose, className = "" }: { grou
       )}
     </div>
   );
+}
+
+/**
+ * A page inside a group page (Account and profile → Moderation status): its own open state, so
+ * leaving the group and coming back starts at the group page. `initial` opens it at once (a deep
+ * link); `onShown` lets the caller forget that request.
+ */
+export function SettingsSubpage({ initial = false, onShown, children }: {
+  initial?: boolean;
+  onShown?: () => void;
+  children: (open: boolean, setOpen: (open: boolean) => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(initial);
+  useEffect(() => { if (initial) onShown?.(); }, []);
+  return <>{children(open, setOpen)}</>;
 }

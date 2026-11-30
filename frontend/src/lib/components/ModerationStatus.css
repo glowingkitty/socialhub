@@ -1,0 +1,15 @@
+.moderation-status { display: grid; gap: 20px; font-size: 0.9375rem; color: var(--ink); }
+.moderation-status section { display: grid; gap: 8px; }
+.moderation-status h3 { margin: 0; font-size: 1rem; }
+.moderation-status p { margin: 0; }
+.moderation-strikes, .moderation-notices { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.moderation-strikes > li, .moderation-notices > li {
+  display: grid; gap: 6px; padding: 12px;
+  border: 1px solid var(--line); border-radius: 16px; background: var(--surface-soft);
+}
+.moderation-strike-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.moderation-strike-head span, .moderation-strike-source, .moderation-private { color: var(--muted, var(--ink)); font-size: 0.8125rem; }
+.moderation-next { padding: 10px 12px; border-left: 3px solid var(--accent); border-radius: 8px; background: var(--surface-soft); }
+.moderation-rules { margin: 0; padding-left: 1.2em; display: grid; gap: 4px; }
+.moderation-status-empty { color: var(--muted, var(--ink)); }
+.moderation-notices .button { justify-self: start; min-height: 44px; box-shadow: var(--shadow); }

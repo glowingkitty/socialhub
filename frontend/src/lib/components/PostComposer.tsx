@@ -12,7 +12,7 @@ import { cityLocation, countryLocation, exactLocation, locationChoices, postLoca
 import { nameSpot } from "#lib/post-place-name";
 import { gatheringPlaces } from "#lib/gathering-geo";
 import PlacePicker from "./PlacePicker";
-import { POST_DRAFT_DISCARDED, clearPostDraft, loadPostDraft, savePostDraft } from "#lib/post-draft-store";
+import { POST_DRAFT_DISCARDED, clearPostDraft, loadPostDraft, savePostDraft, type FlaggedMedia } from "#lib/post-draft-store";
 import { draftCost, exceeded, limitMessage, quotaError, quotaNote, type PostQuota } from "#lib/post-quota";
 import { POST_TEXT_COUNTER_FROM, POST_TEXT_LIMIT } from "#lib/post-media-limits";
 import type { MeetingPlace, Post, PostLocation } from "#lib/types";
@@ -24,7 +24,7 @@ import { preparePhotoEdit, sameEdit, type DraftOriginal } from "#lib/composer-ph
 import type { PhotoEdit } from "#lib/photo-edit";
 import { testMediaUploads } from "#lib/backend/test-uploads";
 import { looksLikePaidPromotion } from "#lib/demo-moderation";
-import StatementOfReasons, { categoryLabel } from "./StatementOfReasons";
+import StatementOfReasons from "./StatementOfReasons";
 import "./PostComposer.css";
 
 /** An attachment still being prepared on this device (a video being transcoded). */
@@ -50,6 +50,12 @@ export interface ComposerPreview {
   held?: boolean;
   restored?: boolean;
   standing?: ModerationStanding;
+  /** Content hashes of items the check flagged earlier in this draft (never sent again). */
+  flagged?: FlaggedMedia[];
+  /** The text the check flagged (highlighted until it changes). */
+  flaggedText?: string;
+  /** What pressing Post answers in the preview (instead of the demo's local post). */
+  publishResult?: PublishResult;
   /** The plan's posting quota as `post_quota` reports it. */
   quota?: PostQuota;
   /** "Is this a paid partnership or ad?" after Post (a public post that looks like promotion). */
@@ -89,17 +95,14 @@ const formatDate = (iso: string | null | undefined) => iso
   : "";
 const future = (iso: string | null | undefined) => !!iso && new Date(iso).getTime() > Date.now();
 
-/** What the account's strikes mean, in one sentence. */
-export function strikeMessage(standing: ModerationStanding | undefined) {
-  if (!standing) return "";
-  if (standing.active_strikes >= 3 || future(standing.suspended_until))
-    return `Your account is suspended until ${formatDate(standing.suspended_until)} and will be reviewed.`;
-  if (standing.active_strikes === 2 || future(standing.public_posts_until))
-    return `Public posting is paused until ${formatDate(standing.public_posts_until)}. One more violation within 30 days suspends your account.`;
-  if (standing.active_strikes === 1)
-    return "This is a warning. Another violation within 30 days pauses public posting for 7 days.";
-  return "";
+/** SHA-256 of a blob's bytes (hex): how a flagged item is recognised on this device. */
+export async function contentHash(blob: Blob) {
+  const digest = await crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
+
+/** The guideline a flagged item breaks, in plain words. */
+const flagLabel = (category: string | undefined) => category ? VIOLATION_LABELS[category] ?? "content that isn’t allowed" : "content that isn’t allowed";
 
 function TileProgress({ label, value }: { label: string; value: number }) {
   const percent = Math.round(Math.max(0, Math.min(1, value)) * 100);
@@ -111,7 +114,7 @@ function TileProgress({ label, value }: { label: string; value: number }) {
   </span>;
 }
 
-function AttachmentPreview({ media, upload, ai, onRemove, onOpen, applying, disabled }: { media: PreparedPostMedia; upload?: MediaUploadState; ai?: MediaAiCheck; onRemove: () => void; onOpen: () => void; applying?: boolean; disabled: boolean }) {
+function AttachmentPreview({ media, upload, ai, onRemove, onOpen, applying, disabled, flagged, flagId }: { media: PreparedPostMedia; upload?: MediaUploadState; ai?: MediaAiCheck; onRemove: () => void; onOpen: () => void; applying?: boolean; disabled: boolean; flagged?: FlaggedMedia; flagId?: string }) {
   const image = useRef<HTMLImageElement>(null);
   useEffect(() => {
     const url = URL.createObjectURL(media.thumbnail);
@@ -120,6 +123,15 @@ function AttachmentPreview({ media, upload, ai, onRemove, onOpen, applying, disa
   }, [media]);
   const noun = media.kind === "video" ? "video" : "photo";
   const sending = upload && upload.phase !== "uploaded" && upload.phase !== "failed";
+  // Flagged by the check (or the same bytes as an item it flagged): marked, and Post waits until it is removed.
+  if (flagged) return <li className="composer-media-preview" data-flagged={flagged.category || "flagged"}>
+    <button type="button" className="composer-tile-open" aria-label={`Open ${noun} preview`} onClick={onOpen}>
+      <img ref={image} alt={media.kind === "video" ? "Video preview" : "Photo preview"} />
+    </button>
+    <button type="button" className="composer-tile-flag-remove" aria-describedby={flagId} disabled={disabled} onClick={onRemove}>
+      Remove this {media.kind === "video" ? "video" : "image"}
+    </button>
+  </li>;
   return <li className="composer-media-preview" data-upload={upload?.phase} data-applying={applying || undefined}>
     {/* Opens the post viewer for a closer look (and the photo editor): ComposerMediaPreview. */}
     <button type="button" className="composer-tile-open" aria-label={`Open ${noun} preview`} onClick={onOpen}>
@@ -276,6 +288,10 @@ export default function PostComposer({ onPublished, preview }: Props) {
     held: !!preview?.held,
     restored: !!preview?.restored,
     standing: (preview?.standing ?? null) as ModerationStanding | null,
+    /** Items the check flagged in this draft, by content hash: never sent again. */
+    flagged: preview?.flagged ?? [] as FlaggedMedia[],
+    /** The flagged text and why (highlighted until it changes). */
+    flaggedText: (preview?.flaggedText !== undefined ? { text: preview.flaggedText, category: preview.blocked?.category ?? "", reason: preview.blocked?.reason ?? "" } : null) as { text: string; category: string; reason: string } | null,
     /** A public post that looks like paid promotion waits for the author's yes or no (a nudge). */
     paidQuestion: (preview?.paidQuestion ? { id: "" } : null) as { id: string } | null,
     answeringPaid: false,
@@ -306,16 +322,37 @@ export default function PostComposer({ onPublished, preview }: Props) {
   useEffect(() => uploads?.subscribe(rerender), [uploads]);
   // Start each public draft item's AI check as soon as its upload is complete (in the background;
   // typing and adding media go on); a Met or close-friends draft forgets the results.
-  const uploadKey = state.media.map(({ id }) => `${id}:${uploads?.state(id)?.phase ?? ""}`).join("|");
+  // Content hashes of each attachment (prepared bytes, and the chosen file when known), so an
+  // item the check flagged is recognised when it is attached again (owner decision, 30 Nov 2026).
+  const hashes = useRef(new Map<string, string[]>());
+  const hashing = useRef(new Set<string>());
+  const mediaKey = state.media.map(({ id }) => id).join("|");
+  useEffect(() => {
+    for (const item of state.media) {
+      if (hashes.current.has(item.id) || hashing.current.has(item.id)) continue;
+      hashing.current.add(item.id);
+      void hashItem(item).then(() => {
+        hashing.current.delete(item.id);
+        if (mounted.current) rerender();
+      });
+    }
+  }, [mediaKey]);
+  const flagOf = (mediaId: string) => {
+    const own = hashes.current.get(mediaId) ?? [];
+    return state.flagged.find((entry) => entry.ids?.includes(mediaId) || entry.hashes.some((hash) => own.includes(hash)));
+  };
+  /** Known and not flagged: only such an item is uploaded or checked (a flagged one is never sent). */
+  const sendable = (mediaId: string) => hashes.current.has(mediaId) && !flagOf(mediaId);
+  const uploadKey = state.media.map(({ id }) => `${id}:${uploads?.state(id)?.phase ?? ""}:${sendable(id)}`).join("|");
   useEffect(() => {
     if (!uploads?.checkAi) return;
     for (const { id } of state.media) {
-      if (state.audience === "public") uploads.checkAi(id);
+      if (state.audience === "public" && sendable(id)) uploads.checkAi(id);
       else uploads.clearAi?.(id);
     }
   }, [state.audience, uploadKey, uploads]);
   // Start uploads for attachments that have none yet (after a restore, or once signed in).
-  useEffect(() => { for (const item of state.media) uploads?.add(item); });
+  useEffect(() => { for (const item of state.media) if (sendable(item.id)) uploads?.add(item); });
 
   async function loadStanding() {
     if (preview) return;
@@ -358,6 +395,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
           }
         }
         state.media = draft.media;
+        state.flagged = draft.flagged ?? [];
         state.restored = announce;
       }
       draftReady.current = true;
@@ -382,12 +420,12 @@ export default function PostComposer({ onPublished, preview }: Props) {
     if (state.textEngaged && state.text && needed > base) element.style.height = `${Math.min(needed, max)}px`;
     element.toggleAttribute("data-overflow", state.textEngaged && needed > max);
   }, [state.text, state.textEngaged]);
-  const draftKey = JSON.stringify([state.text, state.audience, state.location, state.place, state.media.map(({ id }) => id)]);
+  const draftKey = JSON.stringify([state.text, state.audience, state.location, state.place, state.media.map(({ id }) => id), state.flagged.length]);
   useEffect(() => {
     if (!live || !draftReady.current) return;
     const timer = setTimeout(() => {
       if (!state.text && !state.media.length) void clearPostDraft();
-      else void savePostDraft({ text: state.text, audience: state.audience, location: state.location, place: state.place, media: state.media });
+      else void savePostDraft({ text: state.text, audience: state.audience, location: state.location, place: state.place, media: state.media, flagged: state.flagged });
     }, 250);
     return () => clearTimeout(timer);
   }, [draftKey]);
@@ -415,6 +453,11 @@ export default function PostComposer({ onPublished, preview }: Props) {
   // What this draft would use, and the first quota it would go over (checked before sending).
   const cost = state.quota ? draftCost(state.audience, state.media, state.quota) : {};
   const overQuota = exceeded(state.quota, cost);
+  // What the check flagged: attached items (by content hash) and the unchanged text. Post waits.
+  const flaggedItems = state.media.map(({ id: mediaId }) => flagOf(mediaId)).filter((entry): entry is FlaggedMedia => !!entry);
+  const flaggedMedia = flaggedItems[0];
+  const flaggedCount = flaggedItems.length;
+  const textFlagged = !!state.flaggedText && state.text.trim() === state.flaggedText.text;
 
   function reset() {
     for (const controller of controllers.current.values()) controller.abort();
@@ -432,6 +475,8 @@ export default function PostComposer({ onPublished, preview }: Props) {
     state.locating = "";
     state.blocked = null;
     state.blockedId = "";
+    state.flagged = [];
+    state.flaggedText = null;
     state.paidQuestion = null;
     state.restored = false;
     state.error = "";
@@ -448,6 +493,28 @@ export default function PostComposer({ onPublished, preview }: Props) {
     if (shared) notify(shared);
     void loadStanding();
     void loadQuota();
+  }
+
+  /**
+   * Mark what the check flagged: the text (highlighted until it changes) and each flagged item by
+   * its content hash, so the same image is never sent again from this draft.
+   */
+  async function flagItems(moderation: PostModeration | undefined, text: string, media: PreparedPostMedia[]) {
+    const flagged = moderation?.flagged;
+    const category = moderation?.category ?? "";
+    const reason = moderation?.reason ?? "";
+    // An older server without per-item answers: the text when there is no media.
+    const textFlag = flagged ? flagged.text : !media.length;
+    state.flaggedText = textFlag && text ? { text, category, reason } : null;
+    const added: FlaggedMedia[] = [];
+    for (const index of flagged?.media ?? []) {
+      const item = media[index];
+      if (!item) continue;
+      const source = originals.current.get(item.id)?.source;
+      const list = await Promise.all([contentHash(item.file), source && source !== item.file ? contentHash(source) : Promise.resolve("")]).catch(() => [] as string[]);
+      added.push({ hashes: list.filter(Boolean), ids: [item.id], category, reason });
+    }
+    if (added.length && mounted.current) state.flagged = [...state.flagged, ...added];
   }
 
   /** The demo keeps the post in this browser. */
@@ -609,10 +676,13 @@ export default function PostComposer({ onPublished, preview }: Props) {
           },
         });
         if (!mounted.current || controller.signal.aborted) continue;
-        state.media = [...state.media, prepared];
         originals.current.set(prepared.id, { source: file, edit: null, kept: true });
+        // Known content hashes first: an item the check flagged in this draft is never uploaded.
+        await hashItem(prepared);
+        if (!mounted.current || controller.signal.aborted) continue;
+        state.media = [...state.media, prepared];
         // Upload in the background right away (real backend); the demo keeps media local.
-        uploads?.add(prepared);
+        if (sendable(prepared.id)) uploads?.add(prepared);
       } catch (error) {
         if (!mounted.current) return;
         if (!controller.signal.aborted) errors.add(error instanceof Error ? error.message : "Couldn’t prepare that file.");
@@ -624,6 +694,14 @@ export default function PostComposer({ onPublished, preview }: Props) {
     if (mounted.current) state.error = [...errors].join(" ");
   }
 
+  /** Hash an attachment's prepared bytes and its chosen file (kept for this visit). */
+  async function hashItem(item: PreparedPostMedia) {
+    const source = originals.current.get(item.id)?.source;
+    const list = await Promise.all([contentHash(item.file), source && source !== item.file ? contentHash(source) : Promise.resolve("")])
+      .catch(() => [] as string[]);
+    hashes.current.set(item.id, list.filter(Boolean));
+  }
+
   function chooseFiles(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.currentTarget.files ?? []);
     event.currentTarget.value = "";
@@ -632,6 +710,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
 
   function removeMedia(mediaId: string) {
     uploads?.discard(mediaId);
+    hashes.current.delete(mediaId);
     originals.current.delete(mediaId);
     state.media = state.media.filter((item) => item.id !== mediaId);
     state.error = "";
@@ -650,9 +729,11 @@ export default function PostComposer({ onPublished, preview }: Props) {
         if (!mounted.current || !state.media.some((item) => item.id === mediaId)) return;
         originals.current.delete(mediaId);
         originals.current.set(prepared.id, { ...original, edit });
+        await hashItem(prepared);
+        if (!mounted.current || !state.media.some((item) => item.id === mediaId)) return;
         uploads?.discard(mediaId);
         state.media = state.media.map((item) => item.id === mediaId ? prepared : item);
-        uploads?.add(prepared);
+        if (sendable(prepared.id)) uploads?.add(prepared);
       } catch (error) {
         if (mounted.current) state.error = error instanceof Error ? error.message : "Couldn’t apply your edits.";
       } finally {
@@ -668,7 +749,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
     if ((error as Error)?.name === "QuotaExceededError")
       return "This device is out of demo storage. Remove an attachment or reset demo data and try again.";
     if (!REAL_BACKEND) return "Couldn’t save this post on this device. Your draft is still here.";
-    if (/public_posting_paused/.test(message)) return "Public posting is paused. Choose Met or Close friends, or post publicly later. Your draft is still here.";
+    if (/public_posting_paused/.test(message)) return "Public posting is paused for now. Choose Met or Close friends, or post publicly later. Your draft is still here.";
     if (/account_suspended/.test(message)) return "";
     if (/post_rate_limited|429/.test(message)) return "You’re posting a lot right now. Try again in a few minutes. Your draft is still here.";
     if (/upload|media/.test(message)) return "Couldn’t upload your media. Check your connection and press Post to try again.";
@@ -678,9 +759,9 @@ export default function PostComposer({ onPublished, preview }: Props) {
   async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!hasDraft || state.publishing || state.locating || suspended || state.paidQuestion || [...state.text].length > POST_TEXT_LIMIT) return;
-    if (overQuota) return;
+    if (overQuota || flaggedMedia || textFlagged) return;
     if (state.audience === "public" && paused) {
-      state.error = `Public posting is paused until ${formatDate(state.standing?.public_posts_until)}. Choose Met or Close friends.`;
+      state.error = `You can post publicly again on ${formatDate(state.standing?.public_posts_until)}. Choose Met or Close friends meanwhile.`;
       return;
     }
     if (guestAccount) {
@@ -708,9 +789,11 @@ export default function PostComposer({ onPublished, preview }: Props) {
       // Attachments finished preparing meanwhile: check them against the quota too.
       if (exceeded(state.quota, state.quota ? draftCost(state.audience, media, state.quota) : {})) return;
       let shared = "Post shared.";
-      if (REAL_BACKEND) {
-        const result = await backend().posts.publish({ text, audience: state.audience, location: location ?? undefined, media },
-          (progress) => { if (mounted.current) state.posting = progress; });
+      if (REAL_BACKEND || preview?.publishResult) {
+        const result = preview?.publishResult
+          ? await new Promise<PublishResult>((resolve) => setTimeout(() => resolve(preview.publishResult!), 150))
+          : await backend().posts.publish({ text, audience: state.audience, location: location ?? undefined, media },
+            (progress) => { if (mounted.current) state.posting = progress; });
         const outcome: PublishResult = typeof result === "object" ? result : { id: result ?? "", status: "published" };
         if (!mounted.current) return;
         if (outcome.status === "needs_paid_promotion_answer") {
@@ -722,7 +805,9 @@ export default function PostComposer({ onPublished, preview }: Props) {
           // Never stored as a post: keep the text and media here with the reason.
           state.blocked = outcome.moderation ?? { reason: outcome.reason };
           state.blockedId = outcome.id;
+          // Strikes are never shown here; the standing only tells whether posting is restricted now.
           if (outcome.moderation?.strikes) state.standing = outcome.moderation.strikes;
+          await flagItems(outcome.moderation, text, media);
           return;
         }
         if (outcome.status && outcome.status !== "published") {
@@ -759,12 +844,16 @@ export default function PostComposer({ onPublished, preview }: Props) {
     }
   }
 
-  const blockedCategory = state.blocked?.category ? VIOLATION_LABELS[state.blocked.category] ?? "content that isn’t allowed" : "content that isn’t allowed";
+  const blockedCategory = flagLabel(state.blocked?.category);
+  const blockedHint = flaggedMedia && textFlagged ? "It wasn’t published. Change the highlighted text and remove the marked image, then post again."
+    : flaggedMedia ? "It wasn’t published. Remove the marked image and post again."
+    : textFlagged ? "It wasn’t published. Change the highlighted text and post again."
+    : "It wasn’t published. You can edit it and try again.";
+  // Strikes stay private (owner decision, 30 Nov 2026): only an active restriction shows here.
   const restriction = !suspended ? ""
     : state.standing?.review_pending
-      ? "Your account is suspended until a person has reviewed it. You can’t post or comment meanwhile; you can still read posts and chat."
-      : `Your account is suspended until ${formatDate(state.standing?.suspended_until)}. You can still read posts and chat.`;
-  const strikes = state.standing?.strikes ?? [];
+      ? `Posting is paused for your account. You can post again once a person has reviewed it${future(state.standing?.suspended_until) ? `, not before ${formatDate(state.standing?.suspended_until)}` : ""}.`
+      : `Posting is paused for your account. You can post again on ${formatDate(state.standing?.suspended_until)}.`;
   const pausedNote = paused && !state.blocked && (state.picker === "audience" || state.audience === "public");
   const engaged = state.textEngaged || hasDraft;
   // Only near the limit (2 or fewer left); the server enforces it in the background.
@@ -822,28 +911,16 @@ export default function PostComposer({ onPublished, preview }: Props) {
       }}>
       {restriction && <div className="composer-notice composer-restriction" role="status" data-suspended-notice>
         <p><strong>{restriction}</strong></p>
-        {state.standing?.restrictions?.[0] ? <StatementOfReasons statement={state.standing.restrictions[0]} noun="account" title="Why your account is suspended" /> : null}
+        <p>You can still read posts and chat. Details are in Settings → Account and profile → Moderation status.</p>
       </div>}
-      {strikes.length > 0 && <details className="composer-standing" data-standing>
-        <summary>{strikes.length === 1 ? "1 active strike on your account" : `${strikes.length} active strikes on your account`}</summary>
-        {strikeMessage(state.standing ?? undefined) && <p className="composer-strike">{strikeMessage(state.standing ?? undefined)}</p>}
-        <ul aria-label="Strikes">
-          {strikes.map((strike, index) => <li key={strike.id ?? index}>
-            {strike.statement
-              ? <StatementOfReasons statement={strike.statement} noun="account" appeal={strike.appeal}
-                title={`${categoryLabel(strike.category)} · counts until ${formatDate(strike.expires_at)}`}
-                onAppeal={strike.post_id && backend().posts.appeal ? async () => { await backend().posts.appeal!(strike.post_id!); void loadStanding(); } : undefined} />
-              : <p>{categoryLabel(strike.category)}. {strike.reason} Counts until {formatDate(strike.expires_at)}.</p>}
-          </li>)}
-        </ul>
-      </details>}
       {state.restored && <div className="composer-restored" role="status">
         <p className="composer-status">Your post wasn’t finished. It’s still here.</p>
         <button type="button" className="text-button" onClick={discardDraft}>Discard draft</button>
       </div>}
       <label htmlFor={id} className="sr-only">Your post</label>
       <textarea ref={field} id={id} placeholder="What’s on your mind?" rows={1} disabled={suspended}
-        aria-invalid={overText || undefined}
+        aria-invalid={overText || textFlagged || undefined} data-flagged={textFlagged || undefined}
+        aria-describedby={textFlagged ? id + "-text-flag" : undefined}
         onFocus={() => {
           // Starting a post: fresh quota numbers (another device may have posted meanwhile).
           if (!state.textEngaged) void loadQuota();
@@ -854,12 +931,21 @@ export default function PostComposer({ onPublished, preview }: Props) {
           state.text = event.currentTarget.value;
           state.held = false;
         }} />
+      {textFlagged && <p id={id + "-text-flag"} className="composer-flag-note" data-flag-note="text">
+        <strong>This text breaks the community guidelines: {flagLabel(state.flaggedText!.category)}.</strong>{" "}
+        {state.flaggedText!.reason} Change it to post.
+      </p>}
       {state.media.length || state.preparing.length ? <ul className="composer-media-list" aria-label="Attachments">
         {state.media.map((media, index) => <AttachmentPreview key={media.id} media={media} upload={uploadState(media.id)} ai={aiState(media.id)} disabled={locked}
+          flagged={flagOf(media.id)} flagId={id + "-media-flag"}
           applying={applying.includes(media.id)} onOpen={() => setViewing(index)} onRemove={() => removeMedia(media.id)} />)}
         {state.preparing.map((tile) => <PreparingPreview key={tile.id} tile={tile} disabled={locked}
           onRemove={() => controllers.current.get(tile.id)?.abort()} />)}
       </ul> : null}
+      {flaggedMedia && <p id={id + "-media-flag"} className="composer-flag-note" data-flag-note="media">
+        <strong>{flaggedCount === 1 ? "The marked image breaks" : "The marked images break"} the community guidelines: {flagLabel(flaggedMedia.category)}.</strong>{" "}
+        {flaggedMedia.reason} Remove {flaggedCount === 1 ? "it" : "them"} to post.
+      </p>}
       <div className="composer-tools" role="group" aria-label="Post attachments and audience">
         <input ref={input} hidden type="file" accept={POST_MEDIA_ACCEPT} multiple onChange={chooseFiles} />
         {/* Photo and video: iOS Safari opens the camera with both modes for this accept list. */}
@@ -882,7 +968,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
           <AudienceIcon kind={state.audience} /><span>{audienceLabel}</span>
         </button>
         <button type="submit" className="button primary composer-submit"
-          disabled={!hasDraft || overText || state.publishing || !!state.paidQuestion || !!state.locating || suspended || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
+          disabled={!hasDraft || overText || state.publishing || !!state.paidQuestion || !!state.locating || suspended || !!flaggedMedia || textFlagged || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
           {state.publishing ? "Posting…" : "Post"}
         </button>
       </div>
@@ -902,9 +988,9 @@ export default function PostComposer({ onPublished, preview }: Props) {
           disabled={value === "public" && paused} aria-describedby={value === "public" && paused ? id + "-paused" : undefined}
           onClick={() => { state.audience = value; state.picker = ""; }}><AudienceIcon kind={value} />{label}</button>)}
       </div>}
-      {pausedNote && <div id={id + "-paused"} className="composer-notice" role="status">
-        <p>Public posting is paused until {formatDate(state.standing?.public_posts_until)} after two violations.</p>
-        <p>One more violation within 30 days suspends your account.</p>
+      {pausedNote && <div id={id + "-paused"} className="composer-notice" role="status" data-paused-notice>
+        <p><strong>Public posting is paused for your account. You can post publicly again on {formatDate(state.standing?.public_posts_until)}.</strong></p>
+        <p>Met and Close friends posts work as usual. Details are in Settings → Account and profile → Moderation status.</p>
       </div>}
       {location && <span className="composer-location-chip">
         <button type="button" className="composer-location" aria-label={`Change location ${location.label}`} disabled={locked}
@@ -934,7 +1020,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
         <div role="alert">
           <p><strong>This post violates the community guidelines: {blockedCategory}</strong></p>
           {state.blocked.reason && <p>{state.blocked.reason}</p>}
-          {strikeMessage(state.blocked.strikes) && <p className="composer-strike">{strikeMessage(state.blocked.strikes)}</p>}
+          <p>{blockedHint}</p>
         </div>
         {state.blocked.statement && <StatementOfReasons statement={state.blocked.statement} noun="post" title="What this means"
           onAppeal={state.blockedId && backend().posts.appeal ? async () => { await backend().posts.appeal!(state.blockedId); } : undefined} />}

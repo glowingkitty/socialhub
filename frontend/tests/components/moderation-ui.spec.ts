@@ -99,14 +99,45 @@ test('composer: a promotional public post asks the paid partnership question, a 
   await expect(page.getByRole('region', { name: 'Is this a paid partnership or ad?' })).toHaveCount(0);
 });
 
-test('composer: strikes with statements, and the suspended-pending-review notice', async ({ page }) => {
-  await preview(page, 'PostComposer', 'strikes');
-  const standing = page.locator('[data-standing]');
-  await expect(standing.locator('summary')).toHaveText('1 active strike on your account');
-  await standing.locator('summary').click();
-  await expect(standing.getByRole('region', { name: 'Why this happened' })).toContainText('Harassment or bullying · counts until');
-  await expect(standing.getByRole('button', { name: 'Appeal' })).toBeVisible();
+test('composer: no strike information; only a restriction says when posting works again', async ({ page }) => {
   await preview(page, 'PostComposer', 'suspendedReview');
-  await expect(page.locator('[data-suspended-notice]')).toContainText('Your account is suspended until a person has reviewed it.');
+  await expect(page.locator('[data-standing]')).toHaveCount(0);
+  const notice = page.locator('[data-suspended-notice]');
+  await expect(notice).toContainText('You can post again once a person has reviewed it');
+  await expect(notice).toContainText('Settings → Account and profile → Moderation status');
+  await expect(notice).not.toContainText(/strike/i);
   await expect(page.getByRole('textbox', { name: 'Your post' })).toBeDisabled();
+});
+
+test('own hidden post: marked as reported and against the guidelines, with Appeal and never who reported', async ({ page }) => {
+  await preview(page, 'PostCard', 'ownRemoved');
+  const card = page.locator('article.post-card');
+  await expect(card.locator('[data-hidden-notice]')).toHaveText('Hidden: this post was reported and breaks the community guidelines: Harassment or bullying');
+  await expect(card.getByRole('region', { name: 'Why this happened' }).getByRole('button', { name: 'Appeal' })).toBeVisible();
+  await expect(card).not.toContainText(/strike|reported by/i);
+});
+
+test('Settings → Moderation status: strikes with when they end and Appeal, the next step, hidden posts and the rules', async ({ page }) => {
+  await preview(page, 'ModerationStatus');
+  const status = page.locator('[data-component="ModerationStatus"]');
+  const strikes = status.getByRole('list', { name: 'Active strikes' }).locator(':scope > li');
+  await expect(strikes).toHaveCount(1);
+  await expect(strikes.first()).toContainText('Harassment or bullying');
+  await expect(strikes.first()).toContainText(/Counts until \d+ \w+ 20\d\d/);
+  await expect(strikes.first()).toContainText('reported and breaks the guidelines');
+  await expect(status.locator('[data-next-step]')).toContainText('A second strike within that time means 7 days without public posting');
+  await expect(status.locator('[data-next-step]')).toContainText('it is not deleted');
+  await expect(status.getByRole('list', { name: 'Hidden posts and comments' })).toContainText('A post of yours was hidden');
+  await expect(status).toContainText('Three stopped posts within 7 days count as one strike');
+  await strikes.first().getByRole('button', { name: 'Appeal' }).click();
+  await expect(strikes.first().getByRole('status')).toHaveText('Appeal sent. A person will review it.');
+
+  await preview(page, 'ModerationStatus', 'paused');
+  await expect(page.getByRole('list', { name: 'Active strikes' }).locator(':scope > li')).toHaveCount(2);
+  await expect(page.locator('[data-restriction]')).toContainText(/Public posting is paused until \d+ \w+ 20\d\d/);
+  await expect(page.getByText('3 posts stopped before publishing within 7 days.')).toBeVisible();
+
+  await preview(page, 'ModerationStatus', 'none');
+  await expect(page.locator('[data-no-strikes]')).toHaveText('No active strikes.');
+  await expect(page.locator('[data-restriction]')).toHaveCount(0);
 });

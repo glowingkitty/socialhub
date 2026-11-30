@@ -1180,6 +1180,10 @@ const realBackend: Backend = {
       if (session.phase !== "signed_in") return null;
       return core<ModerationStanding>("moderation_status");
     },
+    async noticesSeen(ids) {
+      if (session.phase !== "signed_in" || !ids.length) return;
+      await core("moderation_notices_seen", { ids });
+    },
     async quota() {
       if (session.phase !== "signed_in") return null;
       return core<PostQuota>("post_quota");

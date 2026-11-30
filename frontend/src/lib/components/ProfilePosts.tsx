@@ -1,7 +1,7 @@
 import { matchesPost } from "#lib/search-text";
 import SharedVisitPost from "./SharedVisitPost";
 import { sharedVisitFor } from "#lib/shared-visit";
-import { useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { REAL_BACKEND } from "#lib/backend";
 import { DEMO_TODAY, flatList, groupByNewest, postDate } from "#lib/list-groups";
 import { profileViewsOf } from "#lib/floating";
@@ -19,6 +19,9 @@ import { isBlocked } from "#lib/blocks";
 import ViewControls from "./ViewControls";
 import PostComposer, { focusPostComposer } from "./PostComposer";
 import { clearOwnPostTarget, type ownPostTarget } from "#lib/own-post-route";
+import { backend } from "#lib/backend";
+import type { ModerationStanding } from "#lib/backend/types";
+import { nextStepText } from "#lib/moderation-copy";
 
 interface Props {
   posts: Post[];
@@ -41,7 +44,25 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
   const [cluster, setCluster] = useState<string[]>([]);
   // A post opened by share link is pinned at the top of its author's tab (lib/shared-visit.ts).
   const visit = sharedVisitFor(personId);
-  const listed = (visit ? posts.filter((post) => post.id !== visit.sourceId) : posts).filter((post) => !isBlocked(post.authorId));
+  // A hidden-post notice (email, push or in-app) opens the post pinned at the top, marked, with
+  // the next step and Appeal. Only its author sees it (owner decision, 30 Nov 2026).
+  const hiddenPost = own && target ? posts.find((post) => post.id === target.id && (post.status === "restricted" || post.status === "removed")) : undefined;
+  const [standing, setStanding] = useState<ModerationStanding | null>(null);
+  const notice = target?.notice ?? null;
+  useEffect(() => {
+    if (!hiddenPost) return;
+    let live = true;
+    void backend().posts.moderation?.().then((value) => {
+      if (!live) return;
+      setStanding(value ?? null);
+      const ids = (value?.notices ?? []).filter((entry) => !entry.seen && (entry.id === notice || entry.post_id === hiddenPost.id)).map(({ id }) => id);
+      if (ids.length) void backend().posts.noticesSeen?.(ids).catch(() => {});
+    }).catch(() => {});
+    requestAnimationFrame(() => document.querySelector(`[data-hidden-post]`)?.scrollIntoView({ block: "start", behavior: "instant" }));
+    return () => { live = false; };
+  }, [hiddenPost?.id, notice]);
+  const listed = (visit ? posts.filter((post) => post.id !== visit.sourceId) : posts)
+    .filter((post) => !isBlocked(post.authorId) && post.id !== hiddenPost?.id);
   const matching = target ? listed : listed.filter((post) =>
     (audience === "all" || post.audience === audience) &&
     matchesPost(query, post, name),
@@ -103,11 +124,14 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
         query={query}
         profile
         scope={`profile:${personId}`}
-        top={visit ? <SharedVisitPost where="profile" /> : undefined}
+        top={hiddenPost ? <section className="hidden-post-pin" aria-label="Your hidden post" data-hidden-post={hiddenPost.id}>
+          {nextStepText(standing) ? <p className="hidden-post-next" data-next-step>{nextStepText(standing)}</p> : null}
+          <PostCard post={hiddenPost} dummy={dummy} onAuthor={(id) => void openPanel({ kind: "profile", id })} />
+        </section> : visit ? <SharedVisitPost where="profile" /> : undefined}
         aiHidden={ai.hidden}
         groups={groups}
         grid={grid}
-        target={target}
+        target={hiddenPost ? undefined : target}
         map={posts.length > 0 && map}
         onCollapse={() => { view.map = false; }}
         onOpen={open}
