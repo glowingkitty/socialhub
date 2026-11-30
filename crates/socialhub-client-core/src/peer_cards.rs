@@ -124,6 +124,7 @@ struct OpenedCard {
     private_name: Option<String>,
     mutual: Option<Value>,
     image: Value,
+    background: Value,
     profile_key: Value,
 }
 
@@ -298,6 +299,10 @@ impl<T: Transport> Client<T> {
             if !image.is_null() {
                 plain["image"] = image;
             }
+            let background = self.card_background();
+            if !background.is_null() {
+                plain["background"] = background;
+            }
         }
         let grant = crypto(
             json!({"public_key":peer["receiving_public_key"],"key":encoded(crate::canonical(&plain)?),"context":card_context(&me,&to)}),
@@ -378,6 +383,7 @@ impl<T: Transport> Client<T> {
                 private_name,
                 mutual,
                 image,
+                background,
                 profile_key,
             }) = self.open_peer_card(&me, &from, &card["packet"])
             {
@@ -387,6 +393,7 @@ impl<T: Transport> Client<T> {
                     "peer_private_names",
                     "peer_mutuals",
                     "peer_images",
+                    "peer_backgrounds",
                 ] {
                     if !self.state[key].is_object() {
                         self.state[key] = json!({});
@@ -401,6 +408,7 @@ impl<T: Transport> Client<T> {
                     None => private_names.remove(&from),
                 };
                 self.state["peer_images"][&from] = image;
+                self.state["peer_backgrounds"][&from] = background;
                 let stored = self.state["peer_mutuals"]
                     .as_object_mut()
                     .context("invalid_state")?;
@@ -458,11 +466,17 @@ impl<T: Transport> Client<T> {
         } else {
             Value::Null
         };
+        let background = if crate::profile_image::valid_private_background(&plain["background"]) {
+            plain["background"].clone()
+        } else {
+            Value::Null
+        };
         Ok(OpenedCard {
             name,
             private_name,
             mutual: parse_mutual(&plain["mutual"]),
             image,
+            background,
             profile_key: plain["profile_key"].clone(),
         })
     }

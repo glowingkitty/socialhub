@@ -53,6 +53,41 @@ pub fn router() -> Router<AppState> {
         )
         .route("/people/{id}/profile-image", get(public_image))
         .route("/people/{id}/profile-image/meta", get(meta))
+        // Profile backgrounds: the same check, no face required (see `BACKGROUND`).
+        .route(
+            "/me/profile-background/public",
+            put(set_public_background).delete(remove_public_background),
+        )
+        .route(
+            "/me/profile-background/public/crop",
+            put(set_public_background_crop),
+        )
+        .route(
+            "/me/profile-background/private",
+            put(set_private_background).delete(remove_private_background),
+        )
+        .route("/people/{id}/profile-background", get(public_background))
+}
+
+/// Stored kind of the public and the private profile background (also their check kinds).
+pub const BACKGROUND: &str = "background";
+pub const PRIVATE_BACKGROUND: &str = "private_background";
+
+/// The visible areas of a background: `{"header":{x,y,zoom},"card":{x,y,zoom}}`, each the
+/// focus point (0…1 of the image) and a zoom of 1…4 on top of "cover".
+fn valid_crop(crop: &Value) -> bool {
+    let Some(map) = crop.as_object() else {
+        return false;
+    };
+    map.len() == 2
+        && ["header", "card"].iter().all(|shape| {
+            let c = &crop[*shape];
+            c.as_object().is_some_and(|o| o.len() == 3)
+                && ["x", "y"]
+                    .iter()
+                    .all(|k| c[*k].as_f64().is_some_and(|v| (0.0..=1.0).contains(&v)))
+                && c["zoom"].as_f64().is_some_and(|v| (1.0..=4.0).contains(&v))
+        })
 }
 
 #[derive(Deserialize)]
@@ -115,9 +150,12 @@ async fn check(
     crate::strikes::check_not_suspended(&s, &a).await?;
     // A group photo (docs/specs/group-chats.md) is checked like a public image: guidelines,
     // nudity, and an "AI generated" label; it is then encrypted for the group's members only.
+    // Backgrounds (public and private) are checked like a public image too: no face is
+    // required, and an AI-generated one is allowed with the label (a background isn't there to
+    // recognise the person by). The private background is encrypted after the check.
     let private = match d.kind.as_str() {
         "private" => true,
-        "public" | "group" => false,
+        "public" | "group" | BACKGROUND | PRIVATE_BACKGROUND => false,
         _ => return Err(ApiError::invalid("invalid_image_kind")),
     };
     let raw = decode_variants(&d.variants)?;
@@ -139,12 +177,12 @@ async fn check(
     // 1. Known CSAM, before anything else.
     let csam = crate::csam::check(&s.settings.csam, &images).await;
     if csam.matched {
-        let context = if private {
-            "private_profile_image"
-        } else if d.kind == "group" {
-            "group_photo"
-        } else {
-            "public_profile_image"
+        let context = match d.kind.as_str() {
+            "private" => "private_profile_image",
+            "group" => "group_photo",
+            BACKGROUND => "public_profile_background",
+            PRIVATE_BACKGROUND => "private_profile_background",
+            _ => "public_profile_image",
         };
         crate::csam::handle_match(
             &s,
@@ -251,12 +289,12 @@ async fn check_record(
 ) -> Result<Json<Value>> {
     let a = current_device(&s, &h).await?;
     opaque_id(&id)?;
-    let row: Option<(String, String, Vec<String>, bool)> =
-        sqlx::query_as("SELECT account_id,kind,sha256s,ok FROM image_checks WHERE id=$1")
+    let row: Option<(String, String, Vec<String>, bool, Value)> =
+        sqlx::query_as("SELECT account_id,kind,sha256s,ok,result FROM image_checks WHERE id=$1")
             .bind(&id)
             .fetch_optional(&s.pool)
             .await?;
-    let (owner, kind, hashes, ok) = row.ok_or_else(ApiError::unavailable)?;
+    let (owner, kind, hashes, ok, result) = row.ok_or_else(ApiError::unavailable)?;
     // Group photos are verified by the group's members, who need not be connected to the
     // admin who set it; the record holds only hashes and the outcome.
     if owner != a.id && kind != "group" {
@@ -265,8 +303,9 @@ async fn check_record(
             return Err(ApiError::unavailable());
         }
     }
+    // The AI label of a private background comes from here, not from the owner's card.
     Ok(Json(
-        json!({"id":id,"account_id":owner,"kind":kind,"sha256s":hashes,"ok":ok}),
+        json!({"id":id,"account_id":owner,"kind":kind,"sha256s":hashes,"ok":ok,"ai":result["ai"] == true}),
     ))
 }
 
@@ -279,6 +318,9 @@ struct PublicUpload {
 
 fn object_key(account: &str, i: usize) -> String {
     format!("public-image-{account}-{i}")
+}
+fn background_key(account: &str, i: usize) -> String {
+    format!("public-background-{account}-{i}")
 }
 
 async fn set_public(
@@ -353,10 +395,13 @@ async fn remove(s: &AppState, account: &str, kind: &str) -> Result<()> {
     .bind(kind)
     .fetch_optional(&s.pool)
     .await?;
-    if kind == "public" {
+    if kind == "public" || kind == BACKGROUND {
         for o in objects.into_iter().flatten() {
             let _ = s.objects.delete(&o).await;
         }
+    } else if kind == PRIVATE_BACKGROUND {
+        // The encrypted blobs go at once, not after the unreferenced-media day.
+        crate::media::purge(s, &objects.unwrap_or_default()).await?;
     }
     Ok(())
 }
@@ -419,18 +464,24 @@ async fn meta(
 ) -> Result<Json<Value>> {
     let viewer = current_device(&s, &h).await?;
     opaque_id(&id)?;
-    let rows: Vec<(String, i64, bool, Option<f64>)> = sqlx::query_as(
-        "SELECT kind,version,ai,ai_generated FROM profile_images WHERE account_id=$1",
+    type Row = (String, i64, bool, Option<f64>, Option<Value>);
+    let rows: Vec<Row> = sqlx::query_as(
+        "SELECT kind,version,ai,ai_generated,crop FROM profile_images WHERE account_id=$1",
     )
     .bind(&id)
     .fetch_all(&s.pool)
     .await?;
-    let mut out = json!({"public":null,"private":false});
-    for (kind, version, ai, score) in rows {
-        if kind == "public" {
-            out["public"] = json!({"version":version,"ai":ai,"ai_generated":score});
-        } else {
-            out["private"] = json!(true);
+    let mut out =
+        json!({"public":null,"private":false,"background":null,"private_background":false});
+    for (kind, version, ai, score, crop) in rows {
+        if kind == BACKGROUND {
+            out["background"] = json!({"version":version,"ai":ai,"crop":crop});
+        }
+        match kind.as_str() {
+            "public" => out["public"] = json!({"version":version,"ai":ai,"ai_generated":score}),
+            "private" => out["private"] = json!(true),
+            PRIVATE_BACKGROUND => out["private_background"] = json!(true),
+            _ => {}
         }
     }
     // Profile verification belongs to the private image: only the owner and active connections
@@ -455,4 +506,152 @@ pub fn face_ok(faces: &[(f64, f64, f64)]) -> bool {
     faces
         .iter()
         .any(|(w, _, p)| *w >= FACE_MIN_WIDTH && *p >= FACE_MIN_PROB)
+}
+
+// ---- profile backgrounds ---------------------------------------------------------------------
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PublicBackgroundUpload {
+    check_id: String,
+    /// The card (≈640 px) and header (≈1600 px) variants of the same picture.
+    variants: Vec<String>,
+    crop: Value,
+}
+
+async fn set_public_background(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<PublicBackgroundUpload>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
+    if !valid_crop(&d.crop) {
+        return Err(ApiError::invalid("invalid_crop"));
+    }
+    let (hashes, result) = passed(&s, &a.id, BACKGROUND, &d.check_id).await?;
+    let raw = decode_variants(&d.variants)?;
+    if raw.iter().map(|b| sha(b)).collect::<Vec<_>>() != hashes {
+        return Err(ApiError::new(409, "image_not_checked"));
+    }
+    let mut objects = vec![];
+    for (i, bytes) in raw.iter().enumerate() {
+        s.objects.put(&background_key(&a.id, i), bytes).await?;
+        objects.push(background_key(&a.id, i));
+    }
+    let v: (i64,) = sqlx::query_as("INSERT INTO profile_images(account_id,kind,check_id,objects,ai_generated,ai,crop,updated_at)VALUES($1,$2,$3,$4,$5,$6,$7,$8) ON CONFLICT(account_id,kind) DO UPDATE SET check_id=excluded.check_id,objects=excluded.objects,ai_generated=excluded.ai_generated,ai=excluded.ai,crop=excluded.crop,version=profile_images.version+1,updated_at=excluded.updated_at RETURNING version")
+        .bind(&a.id).bind(BACKGROUND).bind(&d.check_id).bind(&objects).bind(result["ai_generated"].as_f64()).bind(result["ai"] == true).bind(&d.crop).bind(s.now())
+        .fetch_one(&s.pool).await?;
+    Ok(Json(
+        json!({"kind":BACKGROUND,"version":v.0,"ai":result["ai"] == true,"crop":d.crop}),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CropUpdate {
+    crop: Value,
+}
+
+/// Reposition the public background: only the visible areas change (no new check).
+async fn set_public_background_crop(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<CropUpdate>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    if !valid_crop(&d.crop) {
+        return Err(ApiError::invalid("invalid_crop"));
+    }
+    let v: Option<i64> = sqlx::query_scalar("UPDATE profile_images SET crop=$3,version=version+1,updated_at=$4 WHERE account_id=$1 AND kind=$2 RETURNING version")
+        .bind(&a.id).bind(BACKGROUND).bind(&d.crop).bind(s.now())
+        .fetch_optional(&s.pool).await?;
+    let v = v.ok_or_else(ApiError::unavailable)?;
+    Ok(Json(json!({"kind":BACKGROUND,"version":v,"crop":d.crop})))
+}
+
+async fn set_private_background(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<PrivateUpload>,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
+    let (hashes, _) = passed(&s, &a.id, PRIVATE_BACKGROUND, &d.check_id).await?;
+    if d.object_ids.len() != hashes.len() {
+        return Err(ApiError::invalid("invalid_image"));
+    }
+    for id in &d.object_ids {
+        opaque_id(id)?;
+    }
+    let owned: i64 = sqlx::query_scalar("SELECT count(*) FROM media_objects WHERE id=ANY($1) AND owner_id=$2 AND purpose='profile' AND status='ready'")
+        .bind(&d.object_ids).bind(&a.id).fetch_one(&s.pool).await?;
+    if owned != d.object_ids.len() as i64 {
+        return Err(ApiError::new(409, "image_upload_incomplete"));
+    }
+    let previous: Option<Vec<String>> =
+        sqlx::query_scalar("SELECT objects FROM profile_images WHERE account_id=$1 AND kind=$2")
+            .bind(&a.id)
+            .bind(PRIVATE_BACKGROUND)
+            .fetch_optional(&s.pool)
+            .await?;
+    let v: (i64,) = sqlx::query_as("INSERT INTO profile_images(account_id,kind,check_id,objects,updated_at)VALUES($1,$2,$3,$4,$5) ON CONFLICT(account_id,kind) DO UPDATE SET check_id=excluded.check_id,objects=excluded.objects,version=profile_images.version+1,updated_at=excluded.updated_at RETURNING version")
+        .bind(&a.id).bind(PRIVATE_BACKGROUND).bind(&d.check_id).bind(&d.object_ids).bind(s.now())
+        .fetch_one(&s.pool).await?;
+    // The replaced encrypted blobs are deleted at once.
+    let stale: Vec<String> = previous
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|o| !d.object_ids.contains(o))
+        .collect();
+    crate::media::purge(&s, &stale).await?;
+    Ok(Json(json!({"kind":PRIVATE_BACKGROUND,"version":v.0})))
+}
+
+async fn remove_public_background(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    remove(&s, &a.id, BACKGROUND).await?;
+    Ok(Json(json!({"removed":BACKGROUND})))
+}
+async fn remove_private_background(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    remove(&s, &a.id, PRIVATE_BACKGROUND).await?;
+    Ok(Json(json!({"removed":PRIVATE_BACKGROUND})))
+}
+
+/// The public background (any signed-in device, guests too): `size=card|header`.
+async fn public_background(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Path(id): Path<String>,
+    Query(q): Query<SizeQuery>,
+) -> Result<Response> {
+    current_device(&s, &h).await?;
+    opaque_id(&id)?;
+    let objects: Option<Vec<String>> =
+        sqlx::query_scalar("SELECT objects FROM profile_images WHERE account_id=$1 AND kind=$2")
+            .bind(&id)
+            .bind(BACKGROUND)
+            .fetch_optional(&s.pool)
+            .await?;
+    let objects = objects.ok_or_else(ApiError::unavailable)?;
+    let i = if matches!(q.size.as_deref(), Some("card" | "thumb")) {
+        0
+    } else {
+        objects.len() - 1
+    };
+    let bytes = s.objects.get(&objects[i]).await?;
+    let mime = if bytes.starts_with(b"RIFF") {
+        "image/webp"
+    } else {
+        "image/jpeg"
+    };
+    Response::builder()
+        .header(header::CONTENT_TYPE, mime)
+        .body(Body::from(bytes))
+        .map_err(|_| ApiError::new(500, "internal_error"))
 }

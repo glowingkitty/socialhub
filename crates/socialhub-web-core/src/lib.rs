@@ -1342,6 +1342,41 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 r
             }
+            // Profile backgrounds (docs/specs/profile-images.md "Backgrounds"): card ≈640 px in
+            // `card` (base64), header ≈1600 px as the bytes, and the visible areas (`crop`).
+            "profile_background_set" => {
+                let kind = arg(args, "kind")?.to_owned();
+                let card = socialhub_client_core::decoded(&args["card"])?;
+                let header = bytes.context("missing_bytes")?.to_vec();
+                let crop = args["crop"].clone();
+                let r = self.authed(|c| c.set_profile_background(&kind, &card, &header, &crop))?;
+                if kind == "private" {
+                    let _ = self.authed(|c| c.sync_peer_cards());
+                }
+                self.client.persist()?;
+                r
+            }
+            "profile_background_crop" => {
+                let kind = arg(args, "kind")?.to_owned();
+                let crop = args["crop"].clone();
+                let r = self.authed(|c| c.set_profile_background_crop(&kind, &crop))?;
+                if kind == "private" {
+                    let _ = self.authed(|c| c.sync_peer_cards());
+                }
+                r
+            }
+            "profile_background_remove" => {
+                let kind = arg(args, "kind")?.to_owned();
+                let r = self.authed(|c| c.remove_profile_background(&kind))?;
+                if kind == "private" {
+                    let _ = self.authed(|c| c.sync_peer_cards());
+                }
+                r
+            }
+            "profile_background_status" => {
+                let person = args["person"].as_str().unwrap_or("me").to_owned();
+                self.authed(|c| c.profile_background_status(&person))?
+            }
             // Profile verification: the app runs the check on this device and sends only the
             // signed result (docs/specs/profile-verification.md).
             "verification_status" => self.authed(|c| c.verification_status())?,
@@ -1555,6 +1590,10 @@ impl<T: Transport + Clone> Session<T> {
     /// `size` thumb/large). A peer's private image is verified against its server check.
     pub fn profile_image(&mut self, person: &str, kind: &str, size: &str) -> Result<Vec<u8>> {
         self.authed(|c| c.profile_image(person, kind, size))
+    }
+    /// Bytes of a profile background (`size`: "card" or "header"); a private one is decrypted.
+    pub fn profile_background(&mut self, person: &str, kind: &str, size: &str) -> Result<Vec<u8>> {
+        self.authed(|c| c.profile_background(person, kind, size))
     }
     /// Decrypted bytes of a post's media item (`part`: "full" or "preview").
     pub fn post_media(&mut self, post: &str, index: usize, part: &str) -> Result<Vec<u8>> {

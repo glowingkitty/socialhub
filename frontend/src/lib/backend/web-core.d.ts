@@ -14,6 +14,7 @@ export class WebCore {
   chatSticker(chat: string, message: string, part: string): Uint8Array;
   telegramStickerFile(fileId: string, ticket: string): Uint8Array;
   profileImage(person: string, kind: string, size: string): Uint8Array;
+  profileBackground(person: string, kind: string, size: string): Uint8Array;
   master(): string | undefined;
   restore(record: string, master: string): string;
   takeJournal(): string | undefined;

@@ -318,6 +318,12 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
     const bytes = core.profileImage(person, kind, size);
     return { result: bytes.buffer, transfer: [bytes.buffer] };
   }
+  if (m.op === "profile_background") {
+    // A profile background's bytes; a connection's private one is decrypted and verified here.
+    const { person, kind, size } = m.args as { person: string; kind: string; size: string };
+    const bytes = core.profileBackground(person, kind, size);
+    return { result: bytes.buffer, transfer: [bytes.buffer] };
+  }
   if (m.op === "chat_media") {
     // One size of a chat photo or video, decrypted here (docs/specs/chat-media.md).
     const { chat, message, index, part } = m.args as { chat: string; message: string; index: number; part: string };
