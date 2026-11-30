@@ -37,13 +37,19 @@ Paused by Marco's wrap-up (usage). Spec: [profile-images.md "Backgrounds"](../sp
 
 ## Open (exact next steps)
 
-1. **Staging**: socialhub-ff was deploying main (0029 + 0030 + 0031, server, worker, web) at
-   wrap-up; staging was still at migration 28 when this was written. After the deploy, check it
-   live with
-   `node frontend/scripts/proof-capture.mjs --name profile-backgrounds --hash people --steps frontend/scripts/proof-steps/profile-backgrounds.mjs --base https://socialhub.glowingkitty.com/`
-   (works without an account). Signed-in flows can't be checked live: no readable mailbox for
-   staging email codes. They are covered by E2B web-core.
-2. **Apple parity defects** (apple/README.md "Pending web changes"):
+1. **Web is live** (Marco's correction: web goes on, Apple is paused until Friday). Staging and
+   socialhub.glowingkitty.com serve `12fb54a` (deployed by socialhub-ff, migrations at 0031).
+   Live check without an account on phone and laptop: demo profiles' backgrounds fill the header
+   circle and the cards; a guest has no editor; the API routes answer
+   (`GET /people/{id}/profile-background` 401 without a session, unknown route 404). Signed-in
+   flows can't be checked live because there is no readable mailbox for staging email codes; E2B
+   web-core covers them. Rerun the check with
+   `node frontend/scripts/proof-capture.mjs --name profile-backgrounds --hash people --steps frontend/scripts/proof-steps/profile-backgrounds.mjs --base https://socialhub.glowingkitty.com/`.
+2. **Apple (paused until Friday; the code is on main and the archives compile).** Still needed:
+   - run the kit tests and XCUITests listed in apple/README.md "Written but unrun" (only if Marco
+     asks for a Mac test run);
+   - a TestFlight upload once the App ID capabilities are fixed (below);
+   - the parity defects (apple/README.md "Pending web changes"):
    - no public view of your own profile on Apple yet;
    - the header uses fixed phone and wide circle sizes instead of measuring the circle as the web
      does;
