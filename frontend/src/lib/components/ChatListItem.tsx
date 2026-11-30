@@ -13,6 +13,7 @@ import { useLocalValue } from "./component-state";
 import "./ChatListItem.css";
 import type { Conversation } from "#lib/types";
 import { chatAvatar, isGroup, messagePreview } from "#lib/group-chats";
+import { chatMetAt } from "#lib/chat-met";
 interface Props {
   conversation: Conversation;
   selected?: boolean;
@@ -30,12 +31,18 @@ export default function ChatListItem(props: Props) {
   useStore();
   const { conversation, selected = false, compact = false, pinned = false, muted = false, unanswered = false, inCall = false, onOpen } = props;
   let latest = conversation.messages.at(-1);
+  // Where you met (your private note, on this device only): a muted "· X-Sign" after the name.
+  const met = chatMetAt(conversation);
   return (
     <>
       <button
         data-pinch-open
         onClick={onOpen}
+<<<<<<< HEAD
         aria-label={`Open conversation with ${conversation.title}${isGroup(conversation) ? ", group" : ""}${conversation.unread ? `, ${conversation.unread} unread messages` : ""}${unanswered ? ", waiting for your reply" : ""}${pinned ? ", pinned" : ""}${muted ? ", muted" : ""}${inCall ? ", call in progress" : ""}`}
+=======
+        aria-label={`Open conversation with ${conversation.title}${isGroup(conversation) ? ", group" : ""}${met ? `, met at ${met}` : ""}${conversation.unread ? `, ${conversation.unread} unread messages` : ""}${unanswered ? ", waiting for your reply" : ""}${pinned ? ", pinned" : ""}${muted ? ", muted" : ""}`}
+>>>>>>> a44c0d6 (Chats show where you met (Marco): a muted "· place" after the name in the list, "Met at … · View profile" in the header, search matches it; one-to-one only, read on the device only; web and Apple)
         aria-current={selected ? "true" : undefined}
         className={[
           "chat-item",
@@ -61,7 +68,10 @@ export default function ChatListItem(props: Props) {
             className={["heading"].filter(Boolean).join(" ")}
             data-component="ChatListItem"
           >
-            <strong data-component="ChatListItem">{conversation.title}</strong>
+            <span className="name" data-component="ChatListItem">
+              <strong data-component="ChatListItem">{conversation.title}</strong>
+              {met ? <span className="met" title={`Met at ${met}`} data-component="ChatListItem">· {met}</span> : null}
+            </span>
             {pinned ? (
               <svg className="row-flag pinned" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="currentColor" data-component="ChatListItem">
                 <path d="M14 3l7 7-3 1-4 4 1 5-2 1-4-5-5 5-1-1 5-5-5-4 1-2 5 1 4-4z" />

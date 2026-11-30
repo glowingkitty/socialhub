@@ -831,3 +831,50 @@ dialog.sc-chatspage::backdrop {
 .chat-header.sc-chatspage .chat-call.sc-chatspage {
   align-self: center;
 }
+
+/* Where you met under the name (lib/chat-met.ts): "Met at X-Sign · View profile", one line. Wide
+   screens hide "View profile" there but keep where you met. */
+.partner.sc-chatspage small:where(.sc-chatspage) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.partner.sc-chatspage > span:where(.sc-chatspage) {
+  min-width: 0;
+}
+@media (min-width: 900px) {
+  .has-selection.sc-chatspage .partner.sc-chatspage small.sc-chatspage:has(.met) {
+    display: flex;
+  }
+  .has-selection.sc-chatspage .partner.sc-chatspage .view-profile.sc-chatspage {
+    display: none;
+  }
+}
+.chat-header.sc-chatspage .partner.sc-chatspage {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.partner.sc-chatspage > span:where(.sc-chatspage) {
+  overflow: hidden;
+}
+/* "Met at …" truncates; "· View profile" stays whole. */
+.partner.sc-chatspage > span:where(.sc-chatspage) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.partner.sc-chatspage small.sc-chatspage:has(.met) {
+  display: flex;
+  min-width: 0;
+}
+.partner.sc-chatspage .met.sc-chatspage {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.partner.sc-chatspage .view-profile.sc-chatspage {
+  flex: none;
+  white-space: pre;
+}
+.partner.sc-chatspage > img.sc-chatspage {
+  flex: none;
+}

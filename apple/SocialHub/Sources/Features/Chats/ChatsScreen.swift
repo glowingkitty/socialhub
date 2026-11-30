@@ -34,7 +34,7 @@ struct ChatsScreen: View {
     /// Filtered, then pinned first; archived chats only in the "Archived chats" view.
     private var conversations: [Conversation] {
         let filtered = ChatList.filter(model.state.conversations, search: search, filter: model.chatFilter,
-                                       person: { model.person($0) })
+                                       person: { model.person($0) }, met: { model.chatMet($0) })
         return ChatActions.listOrder(filtered, archived: showArchived)
     }
 
@@ -402,7 +402,7 @@ struct ChatListItem: View {
         }
         .buttonStyle(.pressableFlat)
         .onPinchOpen(open)
-        .accessibilityLabel(ChatList.accessibilityLabel(conversation, muted: muted) + (inCall ? ", call in progress" : ""))
+        .accessibilityLabel(ChatList.accessibilityLabel(conversation, muted: muted, met: model.chatMet(conversation)) + (inCall ? ", call in progress" : ""))
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .accessibilityIdentifier("chat-\(conversation.id)")
     }
@@ -414,6 +414,17 @@ struct ChatListItem: View {
                     .font(.lexend(large ? 19.2 : 14.4, .bold))
                     .foregroundStyle(theme.ink)
                     .lineLimit(1)
+                    .layoutPriority(1)
+                // Where you met (your private note, on this device only): a muted "· X-Sign"
+                // that truncates before the name does (web `.chat-item .met`).
+                if let met = model.chatMet(conversation) {
+                    Text("· \(met)")
+                        .font(.lexend(large ? 14 : 12))
+                        .foregroundStyle(theme.muted)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .accessibilityIdentifier("chat-met")
+                }
                 Spacer(minLength: 0)
                 if conversation.pinned == true {
                     SVGShape(ChatActionStyle.pin, viewBox: CGSize(width: 24, height: 24))

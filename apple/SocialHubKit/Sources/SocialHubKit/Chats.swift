@@ -10,10 +10,12 @@ import Foundation
 public enum ChatList {
     /// One list of all chats, narrowed by the chat filter (who, unread only; `ChatFilter.swift`)
     /// and the search text (title or last message). Evaluated on this device only.
+    /// `met`: where you met the chat's person (`ChatMet`), so searching "X-Sign" finds Dave.
     public static func filter(_ conversations: [Conversation], search: String, filter: ChatFilter = ChatFilter(),
-                              person: (String) -> Person? = { _ in nil }) -> [Conversation] {
+                              person: (String) -> Person? = { _ in nil },
+                              met: (Conversation) -> String? = { _ in nil }) -> [Conversation] {
         conversations.filter { chat in
-            filter.matches(chat, person: person) && SearchText.matches(search, chat.title, chat.messages.last?.text)
+            filter.matches(chat, person: person) && SearchText.matches(search, chat.title, chat.messages.last?.text, met(chat))
         }
     }
 
@@ -43,9 +45,10 @@ public enum ChatList {
     }
 
     /// VoiceOver label of a list row, like the web button's aria-label.
-    public static func accessibilityLabel(_ chat: Conversation, muted: Bool = false) -> String {
+    public static func accessibilityLabel(_ chat: Conversation, muted: Bool = false, met: String? = nil) -> String {
         var label = "Open conversation with \(chat.title)"
         if GroupChats.isGroup(chat) { label += ", group" }
+        if let met { label += ", met at \(met)" }
         if chat.unread > 0 { label += ", \(chat.unread) unread messages" }
         if ReplyReminders.isUnanswered(chat) { label += ", waiting for your reply" }
         if chat.pinned == true { label += ", pinned" }
@@ -145,5 +148,32 @@ public enum EmojiLookup {
         var byChar: [String: EmojiItem] = [:]
         for item in categories.flatMap(\.items) where byChar[item.char] == nil { byChar[item.char] = item }
         return chars.compactMap { byChar[$0] }
+    }
+}
+
+/// Where you met someone, shown in Chats to help remember who they are (Marco, 30 Nov 2026;
+/// docs/specs/chat-where-met.md; web `frontend/src/lib/chat-met.ts`): the list's muted
+/// "· X-Sign" after the name, the header's "Met at X-Sign · View profile", and Chats search.
+/// Your own private note, read on this device only from the private record linked to their profile
+/// (or the demo person's meeting place); never sent, never shown to them. One-to-one chats only.
+public enum ChatMet {
+    /// The venue's name, else its city; nothing when neither is saved.
+    public static func label(_ place: MeetingPlace?) -> String? {
+        let name = place?.name.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        if !name.isEmpty { return name }
+        let city = place?.city?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        return city.isEmpty ? nil : city
+    }
+
+    public static func place(_ chat: Conversation, people: [Person], contacts: [SavedContact]) -> String? {
+        guard !GroupChats.isGroup(chat), chat.personIds.count == 1, let id = chat.personIds.first else { return nil }
+        if let record = PrivateMessengers.record(for: id, in: contacts), let place = record.meetingPlace { return label(place) }
+        guard let person = people.first(where: { $0.id == id }), person.connected, person.dummy != true else { return nil }
+        return label(person.meetingPlace)
+    }
+
+    /// The header's second line.
+    public static func headerLine(_ met: String?) -> String {
+        met.map { "Met at \($0) · View profile" } ?? "View profile"
     }
 }

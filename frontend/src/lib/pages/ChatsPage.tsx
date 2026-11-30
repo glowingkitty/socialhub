@@ -1,5 +1,6 @@
 import { appendFixtureMessage } from "#lib/fixture-messages";
 import { matchesSearch } from "#lib/search-text";
+import { chatMetAt } from "#lib/chat-met";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { friendlyError } from "#lib/backend/errors";
 import FilterPanel from "#lib/components/FilterPanel";
@@ -130,7 +131,8 @@ export default function ChatsPage({
       chatMatches(chat, chatFilter.who, (id) => personById(id)) &&
       (!chatFilter.unread || chat.unread > 0) &&
       (!chatFilter.unanswered || isUnanswered(chat)) &&
-      matchesSearch(ui.search, chat.title, chat.messages.at(-1)?.text),
+      // Where you met counts too: "X-Sign" finds Dave (lib/chat-met.ts, on this device).
+      matchesSearch(ui.search, chat.title, chat.messages.at(-1)?.text, chatMetAt(chat) ?? undefined),
   );
   const clearFilters = () => {
     chatFilter.who = "all";
@@ -798,9 +800,14 @@ export default function ChatsPage({
                     <small
                       className={["sc-chatspage"].filter(Boolean).join(" ")}
                     >
-                      {isGroup(selected)
-                        ? `${selected.personIds.length + 1} members · Group info`
-                        : "View profile"}
+                      {isGroup(selected) ? (
+                        `${selected.personIds.length + 1} members · Group info`
+                      ) : chatMetAt(selected) ? (
+                        <>
+                          <span className="sc-chatspage met">Met at {chatMetAt(selected)}</span>
+                          <span className="sc-chatspage view-profile"> · View profile</span>
+                        </>
+                      ) : "View profile"}
                     </small>
                   </span>
                 </a>

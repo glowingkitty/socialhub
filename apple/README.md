@@ -200,6 +200,11 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   UI test files syntax-checked (`swiftc -parse`). Parity differences: none (contacts keep their
   initials and the media-off photo stand-in keeps its gradient initials on both).
 
+- Where you met, in Chats (30 Nov 2026, mirrors web `chat-met.ts`; docs/specs/chat-where-met.md):
+  kit `ChatMet` (venue, else city; one-to-one only; private record first) with `ChatMetTests`;
+  `ChatList.filter(met:)` and `accessibilityLabel(met:)`; the row's muted "· place" after the name
+  (`ChatsScreen.swift`), the header's "Met at … · View profile" (`ChatScreen.swift`),
+  `AppModel.chatMet`. Kit compiled (`swift build --build-tests`); app files `swiftc -parse`.
 - Chat UI fixes (30 Nov 2026, mirrors web; Marco): the guest's locked attach hint is a tooltip (3 s
   after a tap, shown while a pointer hovers; `MessageComposer.swift`); the attach button dims only
   its icon (fading the whole label let the press style's shadow show through as a second circle);

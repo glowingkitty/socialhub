@@ -39,7 +39,7 @@ struct ChatScreen: View {
         GeometryReader { proxy in
             VStack(spacing: 0) {
                 if let chat = model.conversation(conversationId) {
-                    ChatHeader(conversation: chat, partner: model.chatPartner(chat), backTitle: model.breadcrumbTitle, back: back, viewProfile: viewProfile)
+                    ChatHeader(conversation: chat, partner: model.chatPartner(chat), backTitle: model.breadcrumbTitle, met: model.chatMet(chat), back: back, viewProfile: viewProfile)
                     ChatMessageLog(conversation: chat, width: proxy.size.width) { message, index in
                         viewer = ChatMediaViewerTarget(messageId: message.id, index: index)
                     }
@@ -143,6 +143,8 @@ struct ChatHeader: View {
     /// Where Back goes: "Chats" from the list, the person when opened from their profile
     /// (route stack; web ChatsPage `chatBackLabel`).
     var backTitle = "Chats"
+    /// Where you met them (ChatMet), under the name.
+    var met: String? = nil
     let back: () -> Void
     let viewProfile: () -> Void
 
@@ -175,9 +177,20 @@ struct ChatHeader: View {
                             .font(.lexend(14.4, .bold))
                             .foregroundStyle(theme.ink)
                             .lineLimit(1)
-                        Text(subtitle)
+                        if let met, !GroupChats.isGroup(conversation) {
+                            // "Met at X-Sign · View profile": the place truncates, "View profile" stays.
+                            HStack(spacing: 0) {
+                                Text("Met at \(met)").lineLimit(1).truncationMode(.tail)
+                                Text(" · View profile").lineLimit(1).fixedSize()
+                            }
                             .font(.lexend(9.6))
                             .foregroundStyle(theme.ink)
+                            .accessibilityIdentifier("chat-header-met")
+                        } else {
+                            Text(subtitle)
+                                .font(.lexend(9.6))
+                                .foregroundStyle(theme.ink)
+                        }
                     }
                 }
             }
@@ -185,7 +198,7 @@ struct ChatHeader: View {
             // Left-aligned right next to the back link, not floating towards the middle (Marco,
             // 30 Nov 2026; web `.chat-header .partner { margin: 0 }`).
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityLabel(GroupChats.isGroup(conversation) ? "Group info for \(conversation.title)" : "\(conversation.title), \(subtitle)")
+            .accessibilityLabel(GroupChats.isGroup(conversation) ? "Group info for \(conversation.title)" : "\(conversation.title), \(met.map { ChatMet.headerLine($0) } ?? subtitle)")
             .accessibilityIdentifier(GroupChats.isGroup(conversation) ? "group-info-open" : "view-profile")
             if !GroupChats.isGroup(conversation) {
                 ChatCallButton(conversation: conversation)

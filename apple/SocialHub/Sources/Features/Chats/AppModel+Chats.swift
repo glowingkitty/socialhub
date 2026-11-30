@@ -28,6 +28,12 @@ extension AppModel {
         }
     }
 
+    /// Where you met the chat's person (SocialHubKit `ChatMet`): your private record linked to their
+    /// profile, else the person's meeting place; read on this device only.
+    func chatMet(_ chat: Conversation) -> String? {
+        ChatMet.place(chat, people: state.people, contacts: state.contacts)
+    }
+
     func markChatRead(_ id: String) {
         guard conversation(id)?.unread ?? 0 > 0 else { return }
         state.markRead(id)
