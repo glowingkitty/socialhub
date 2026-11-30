@@ -144,6 +144,10 @@ public protocol CoreBridge: Sendable {
     /// `person` is "me" or a core id, `kind` "public" or "private" (decrypted here; a connection's
     /// only), `size` "thumb" or "large".
     func profileImage(person: String, kind: String, size: String) async throws -> Data
+    /// A profile background's bytes (`sh_core_profile_background`, the web worker's
+    /// `profile_background` op): `person` "me" or a core id, `kind` "public" or "private"
+    /// (decrypted here; a connection's only), `size` "card" (≈640 px) or "header" (≈1600 px).
+    func profileBackground(person: String, kind: String, size: String) async throws -> Data
     /// A group chat's photo (`sh_core_group_photo`, the web worker's `group_photo` op): decrypted
     /// for members and verified against its image check; `size` "thumb" or "large".
     func groupPhoto(chat: String, size: String) async throws -> Data
@@ -282,6 +286,13 @@ public actor CoreClient {
     public func profileImage(person: String, kind: String, size: String) async throws -> Data {
         if poisoned { throw CoreError("journal_write_failed_reopen_required") }
         let bytes = try await bridge.profileImage(person: person, kind: kind, size: size)
+        try await commit()
+        return bytes
+    }
+
+    public func profileBackground(person: String, kind: String, size: String) async throws -> Data {
+        if poisoned { throw CoreError("journal_write_failed_reopen_required") }
+        let bytes = try await bridge.profileBackground(person: person, kind: kind, size: size)
         try await commit()
         return bytes
     }

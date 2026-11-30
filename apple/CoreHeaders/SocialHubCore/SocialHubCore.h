@@ -20,6 +20,7 @@ uint8_t *sh_core_group_photo(SHCore *core, const char *chat, const char *size, s
 uint8_t *sh_core_chat_media(SHCore *core, const char *chat, const char *message, size_t index, const char *part, size_t *len, char **error);
 uint8_t *sh_core_post_media(SHCore *core, const char *post, size_t index, const char *part, size_t *len, char **error);
 uint8_t *sh_core_profile_image(SHCore *core, const char *person, const char *kind, const char *size, size_t *len, char **error);
+uint8_t *sh_core_profile_background(SHCore *core, const char *person, const char *kind, const char *size, size_t *len, char **error);
 // Profile verification: compare aligned faces (3x112x112 planar RGB floats each) with the pinned
 // SFace model file; returns {"outcome":"match"|"no_match"|"inconsistent"} or {"error":"..."}.
 uint8_t *sh_core_sticker_bytes(SHCore *core, const char *id, const char *part, size_t *len, char **error);

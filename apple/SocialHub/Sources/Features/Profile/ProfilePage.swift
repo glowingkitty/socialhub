@@ -371,9 +371,28 @@ struct ProfilePage: View {
                           photoAi: person.avatarAi == true,
                           lives: ProfileInfo.livesIn(person), metAt: ProfileInfo.metAt(person),
                           bio: person.tagline, topOffset: topOffset, wide: wide,
-                          onMetAt: showMetHere) {
+                          onMetAt: showMetHere,
+                          background: ProfileBackgrounds.shown(for: person),
+                          onEditPicture: ownMediaEditable ? { openMediaSheet(.picture) } : nil,
+                          onEditBackground: ownMediaEditable && model.guest.live?.profileBackgroundsAvailable == true
+                            ? { openMediaSheet(.background) } : nil,
+                          cornerTop: own && model.topRoute?.isOwnProfile != true ? 72 : (topOffset > 0 ? 118 : 72)) {
             actions(person)
         }
+        // The sharp header size of a real person's background (the card size shows meanwhile).
+        .task(id: person.id) {
+            guard !own, let live = model.guest.live else { return }
+            await live.loadBackgroundHeader(person.id)
+        }
+    }
+
+    /// Own profile of a signed-up account: the picture and background open their sheets (web
+    /// ProfilePage `onEditPicture` / `onEditBackground`).
+    private var ownMediaEditable: Bool { own && model.guest.live?.profileImagesAvailable == true }
+
+    private func openMediaSheet(_ kind: ProfileMediaKind) {
+        Haptics.tap()
+        withAnimation(Motion.fade) { model.guest.profileMediaSheet = kind }
     }
 
     @ViewBuilder

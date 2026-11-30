@@ -178,6 +178,42 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Profile backgrounds and own-profile tap-to-edit sheets (30 Nov 2026; mirrors web `c09ce9a`;
+  docs/specs/profile-images.md "Backgrounds"). Core: `sh_core_profile_background` /
+  `AppleCore::profile_background` (card ≈640 px, header ≈1600 px; the `profile_background_*` ops go
+  through the shared web-core dispatch, which syncs peer cards after private set/crop/remove).
+  Kit: `ProfileBackgrounds.swift` (`CropPoint.frame` = web `cropStyle`, wire form in permille/percent,
+  `ProfileHeaderCircle`, `ProfileBackgroundStatus` private → public → none, `backgroundText`,
+  copy, `BackgroundPickerState` + `ProfileBackgroundPickerModel` = `useBackgroundPicker`),
+  `LiveProfileBackgrounds.swift` (own after sign-in, people after each connections refresh, header
+  size on profile open, set/crop/remove, forgotten on sign out), `SignupStep.background` (account →
+  private → public → background → interests: "Step 3 of 4"), `Person.background`. App:
+  `ProfileBackgroundViews.swift` (`BackgroundFill`, `BackgroundCropEditor` with drag, pinch, zoom
+  slider, arrow/+/− keys and VoiceOver adjust/move actions, picker, editors, `SignupBackgroundSheet`),
+  `ProfileMediaSheet.swift` ("Profile pictures" / "Backgrounds": private and public slots with
+  Replace/Add, Reposition, Remove; bottom sheet on iPhone, centred card on iPad/Mac, Escape),
+  `ProfileHeaderView` (background clipped by the big circle, compact AI label below the back button,
+  camera badge on your picture and pencil badge on the background: "Change profile pictures" /
+  "Change background"), People card and familiar faces with the card crop, Edit profile with both
+  background pickers, `ProfileImageProcessing.prepareBackground`.
+  Kit tests: `ProfileBackgroundsTests` (crop frame and zoom, drag/nudge/clean, wire format, header
+  circle and editor geometry, sizes, status → shown kind, demo cover, copy and rejections, picker
+  states, picker model incl. retry/reposition/remove failure/follow, live own/set/crop/remove, guests,
+  people + header size + removal + sign out); updated `LocalProfileTests`, `PrivateNameTests`,
+  `ProfileImagesTests`, `InterestsTests` (4 steps). XCUITests: `ProfileBackgroundsUITests` (bare
+  previews `-SHProfileBackgroundPreview <variant>`, `-SHSignupBackgroundPreview empty|any`,
+  `-SHProfileMediaSheetPreview picture|pictureChecking|pictureRejected|background|backgroundPositioning`,
+  demo person header and card); `ProfileImagesUITests`/`PrivateNameUITests` step numbers. Named
+  screenshots (light/dark): `profile-background-picker-<variant>` (default, publicEmpty, preparing,
+  positioning, repositioning, checking, explicit, guidelines, unavailable, done, publicDoneAi,
+  compactEmpty, compactDone), `profile-background-step-empty|any`,
+  `profile-media-sheet-<variant>`, `person-header-background`, `people-card-background`. Matching web
+  states for `frontend/scripts/apple-reference.mjs` (not added from this Apple-only change):
+  `/dev/preview/ProfileBackgroundPicker?chrome=0&variant=<variant>`, the signup dialog at
+  "Add a background", the own-profile sheets after tapping the picture/background (real backend),
+  a demo person's profile and People card. Not testable without the live core in UI tests: the own
+  profile's tap targets and real people's backgrounds (covered by the kit live tests).
+
 - Share screen, invite links and request cards (30 Nov 2026, Marco; mirrors web `5bf226a` and the
   server/core `0876b54`; docs/specs/invite-links.md). Kit: `InviteLinks.swift` (link build/parse
   `/i/<token>#f=<fingerprint>&n=<name>` like `invite-link.ts`, visitor errors and sheet copy,
@@ -1722,6 +1758,23 @@ reminder cancelled on another device before this device syncs) will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Profile backgrounds and own-profile sheets (web `c09ce9a`, ported 30 Nov 2026; see "Written but
+  unrun"). Parity pass (web TSX/CSS vs the Swift views, side by side):
+  - Allowed: the system photo picker (PhotosPicker) instead of the file input; the sheets are a
+    bottom sheet on iPhone and the centred card on iPad and Mac (macOS convention; Escape closes);
+    haptics on opening the sheets; keyboard arrows/+/− on the crop frames need hardware keyboard
+    focus (web keyboard shortcuts); no hover highlight on touch.
+  - Defect, follow-up: the own profile has no "public view" on Apple (web shows
+    `publicBackground` there); `ownPublicBackground` is ready in the kit for when it lands.
+  - Defect, follow-up: the web measures the circle per layout (`--circle-*`); Apple uses the fixed
+    phone/wide circles of `ProfileHeaderView` (same values as the web defaults; the iPad context
+    pane uses the wide or phone circle by width, like the existing curve).
+  - Defect, follow-up: Apple's crop editor switches to one column below 480 pt of picker width;
+    the web switches at a 520 px viewport.
+  - Defect, follow-up: the core's `profile_image.rs` fails `cargo clippy -D warnings`
+    (`manual_contains`, line 391, from the web commit); `socialhub-apple-core` itself is clean
+    (`--no-deps`).
 
 - Moderation UI (web `da3f1dd`, ported 30 Nov 2026; see "Written but unrun"). Follow-ups: a
   comment's "· edited" mark has no edit-time tooltip on Apple; `blocked_people` does not sync on

@@ -1,0 +1,209 @@
+// Profile backgrounds on the live core (docs/specs/profile-images.md "Backgrounds"; signed-up
+// accounts only). Own backgrounds: `profile_background_status {person: "me"}` and both sizes
+// through `CoreClient.profileBackground` after sign-in; `profile_background_set` (checked once;
+// the core encrypts the private one and shares it through peer cards), `profile_background_crop`
+// (reposition only) and `profile_background_remove` from the pickers. People's backgrounds: after
+// each connections refresh, the status per person (cheap) and the card size only when the shown
+// picture changed (a connection's private one, else the public one, else none); the header size
+// loads when their profile opens.
+//
+// Web counterparts: frontend/src/lib/backend/real-backgrounds.ts (refreshOwnBackgrounds,
+// refreshPeerBackgrounds, loadHeader, forgetBackgrounds, profileBackgrounds)
+import Foundation
+
+/// One person's shown background on this device, keyed by the picture (crops change without a
+/// new download).
+struct PeerBackground: Equatable, Sendable {
+    var key: String
+    var kind: BackgroundKind?
+    var background: ProfileBackground?
+    /// The header size was fetched (or is being fetched).
+    var header: Bool
+}
+
+extension LiveSession: ProfileBackgroundBackend {
+    /// Only signed-up accounts have backgrounds.
+    public var profileBackgroundsAvailable: Bool { phase == .signedIn }
+
+    public func currentBackground(_ kind: BackgroundKind) -> ProfileBackground? { ownBackgrounds[kind] }
+
+    /// The own profile: the private background (what people you've met see), else the public one.
+    public var ownBackground: ProfileBackground? {
+        guard phase == .signedIn else { return nil }
+        return ownBackgrounds[.private] ?? ownBackgrounds[.public]
+    }
+
+    /// The own public background (the public view of your profile).
+    public var ownPublicBackground: ProfileBackground? { phase == .signedIn ? ownBackgrounds[.public] : nil }
+
+    public func setBackground(_ kind: BackgroundKind, _ picture: PreparedBackground, crop: BackgroundCrop) async throws -> Bool {
+        guard phase == .signedIn else { throw CoreError("403: account_required") }
+        let result = try await call("profile_background_set", ["kind": .string(kind.rawValue),
+                                                               "card": .string(picture.card.base64EncodedString()),
+                                                               "crop": crop.wire],
+                                    bytes: picture.header)
+        let ai = result["ai"].bool == true
+        setOwnBackground(kind, ProfileBackground(card: profileImageStore.add(picture.card, name: "me-background-\(kind.rawValue)-card"),
+                                                 header: profileImageStore.add(picture.header, name: "me-background-\(kind.rawValue)-header"),
+                                                 crop: crop, ai: ai))
+        return ai
+    }
+
+    public func repositionBackground(_ kind: BackgroundKind, crop: BackgroundCrop) async throws {
+        try await call("profile_background_crop", ["kind": .string(kind.rawValue), "crop": crop.wire])
+        if var background = ownBackgrounds[kind] {
+            background.crop = crop
+            ownBackgrounds[kind] = background
+            onChange?()
+        }
+    }
+
+    public func removeBackground(_ kind: BackgroundKind) async throws {
+        try await call("profile_background_remove", ["kind": .string(kind.rawValue)])
+        setOwnBackground(kind, nil)
+    }
+
+    func setOwnBackground(_ kind: BackgroundKind, _ background: ProfileBackground?) {
+        if let old = ownBackgrounds[kind], old.header != background?.header {
+            profileImageStore.remove(old.header)
+            profileImageStore.remove(old.card)
+        }
+        ownBackgrounds[kind] = background
+        onChange?()
+    }
+
+    /// The account's own backgrounds after sign-in (status, then both sizes of each).
+    public func refreshOwnBackgrounds() async {
+        guard phase == .signedIn else { return }
+        let generation = imageGeneration
+        let account = status?.accountId
+        guard let json = try? await call("profile_background_status", ["person": "me"]) else { return }
+        let status = ProfileBackgroundStatus(json)
+        func load(_ kind: BackgroundKind, crop: BackgroundCrop, ai: Bool) async -> (card: Data, header: Data, crop: BackgroundCrop, ai: Bool)? {
+            guard let card = try? await client.profileBackground(person: "me", kind: kind.rawValue, size: "card"),
+                  let header = try? await client.profileBackground(person: "me", kind: kind.rawValue, size: "header") else { return nil }
+            return (card, header, crop, ai)
+        }
+        var priv: (card: Data, header: Data, crop: BackgroundCrop, ai: Bool)?
+        var pub: (card: Data, header: Data, crop: BackgroundCrop, ai: Bool)?
+        if let item = status.privateBackground { priv = await load(.private, crop: item.crop, ai: item.ai) }
+        if let item = status.publicBackground { pub = await load(.public, crop: item.crop, ai: item.ai) }
+        // Signed out (or another account) meanwhile: drop what arrived.
+        guard generation == imageGeneration, phase == .signedIn, self.status?.accountId == account else { return }
+        for (kind, loaded) in [(BackgroundKind.private, priv), (.public, pub)] {
+            setOwnBackground(kind, loaded.map {
+                ProfileBackground(card: profileImageStore.add($0.card, name: "me-background-\(kind.rawValue)-card"),
+                                  header: profileImageStore.add($0.header, name: "me-background-\(kind.rawValue)-header"),
+                                  crop: $0.crop, ai: $0.ai)
+            })
+        }
+    }
+
+    /// Starts a people refresh (or queues one after the running refresh).
+    func refreshPeerBackgroundsLater() {
+        guard online else { return }
+        if peerBackgroundRefresh != nil { peerBackgroundAgain = true; return }
+        peerBackgroundRefresh = Task { [weak self] in
+            await self?.refreshPeerBackgrounds()
+            guard let self else { return }
+            self.peerBackgroundRefresh = nil
+            if self.peerBackgroundAgain {
+                self.peerBackgroundAgain = false
+                self.refreshPeerBackgroundsLater()
+            }
+        }
+    }
+
+    /// People's shown backgrounds: status per person, the card size only when the picture changed.
+    public func refreshPeerBackgrounds() async {
+        guard online else { return }
+        for person in people { await refreshPeerBackground(person.coreId) }
+    }
+
+    /// One real person: their status, and the card size when the shown picture changed.
+    func refreshPeerBackground(_ coreId: String) async {
+        let generation = imageGeneration
+        // Not reachable now: keep what is shown and try again on a later refresh.
+        guard let json = try? await call("profile_background_status", ["person": .string(coreId)]),
+              generation == imageGeneration else { return }
+        let status = ProfileBackgroundStatus(json)
+        var entry = peerBackgrounds[coreId]
+        // A new picture (or a public reposition, which bumps the version) downloads again; a
+        // private reposition only moves the crops.
+        if entry == nil || entry?.key != status.shownKey {
+            var card: String?
+            if let kind = status.shownKind,
+               let bytes = try? await client.profileBackground(person: coreId, kind: kind.rawValue, size: "card") {
+                card = profileImageStore.add(bytes, name: "peer-\(coreId)-background-\(kind.rawValue)-card")
+            }
+            guard generation == imageGeneration else {
+                profileImageStore.remove(card)
+                return
+            }
+            forget(peerBackgrounds[coreId])
+            entry = PeerBackground(key: status.shownKey, kind: status.shownKind,
+                                   background: card.map { ProfileBackground(card: $0, header: $0, crop: status.shownCrop, ai: status.shownAi) },
+                                   header: false)
+        } else if var background = entry?.background {
+            background.crop = status.shownCrop
+            background.ai = status.shownAi
+            entry?.background = background
+        }
+        peerBackgrounds[coreId] = entry
+        applyPeerBackground(coreId)
+    }
+
+    /// The sharp header size of a person's background, once their profile opens (the card shows
+    /// meanwhile). `personId` is "acct:<core id>"; others are ignored.
+    public func loadBackgroundHeader(_ personId: String) async {
+        guard personId.hasPrefix(LiveMirror.personPrefix), online else { return }
+        let coreId = String(personId.dropFirst(LiveMirror.personPrefix.count))
+        // Opened before the People refresh reached them (a post's author, a link): ask now.
+        await refreshPeerBackground(coreId)
+        guard let entry = peerBackgrounds[coreId], entry.background != nil, let kind = entry.kind, !entry.header else { return }
+        peerBackgrounds[coreId]?.header = true
+        let generation = imageGeneration
+        guard let bytes = try? await client.profileBackground(person: coreId, kind: kind.rawValue, size: "header") else {
+            peerBackgrounds[coreId]?.header = false
+            return
+        }
+        guard generation == imageGeneration, peerBackgrounds[coreId]?.key == entry.key,
+              var background = peerBackgrounds[coreId]?.background else { return }
+        let header = profileImageStore.add(bytes, name: "peer-\(coreId)-background-\(kind.rawValue)-header")
+        if background.header != background.card { profileImageStore.remove(background.header) }
+        background.header = header
+        peerBackgrounds[coreId]?.background = background
+        applyPeerBackground(coreId)
+    }
+
+    private func applyPeerBackground(_ coreId: String) {
+        guard let index = people.firstIndex(where: { $0.coreId == coreId }) else { return }
+        // No background (or it was removed): nil shows the default style.
+        let background = peerBackgrounds[coreId]?.background
+        if people[index].background != background {
+            people[index].background = background
+            onChange?()
+        }
+    }
+
+    private func forget(_ entry: PeerBackground?) {
+        guard let background = entry?.background else { return }
+        profileImageStore.remove(background.card)
+        if background.header != background.card { profileImageStore.remove(background.header) }
+    }
+
+    /// Sign out: no own or people's backgrounds stay on this device (called from
+    /// `forgetProfileImages`, which bumps `imageGeneration`).
+    func forgetBackgrounds() {
+        peerBackgroundRefresh?.cancel()
+        peerBackgroundRefresh = nil
+        peerBackgroundAgain = false
+        for background in ownBackgrounds.values {
+            profileImageStore.remove(background.card)
+            profileImageStore.remove(background.header)
+        }
+        ownBackgrounds = [:]
+        for entry in peerBackgrounds.values { forget(entry) }
+        peerBackgrounds = [:]
+    }
+}

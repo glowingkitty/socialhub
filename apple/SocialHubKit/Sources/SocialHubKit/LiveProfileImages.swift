@@ -149,16 +149,20 @@ extension LiveSession: ProfileImageBackend {
         for image in peerImages.values { profileImageStore.remove(image.path) }
         peerImages = [:]
         signupPhotoStep = nil
+        signupBackgroundStep = false
         signupInterestsStep = false
+        forgetBackgrounds()
         verification = nil
     }
 
-    /// The next signup step in `SignupSteps.order`: private photo → public photo → interests
-    /// (LiveInterests.swift).
+    /// The next signup step in `SignupSteps.order`: private photo → public photo → backgrounds
+    /// (LiveProfileBackgrounds.swift) → interests (LiveInterests.swift).
     public func nextSignupPhotoStep() {
-        let current: SignupStep = signupPhotoStep == .public ? .publicPhoto : .privateProfile
+        let current: SignupStep = signupBackgroundStep ? .background
+            : signupPhotoStep == .public ? .publicPhoto : .privateProfile
         let next = SignupSteps.next(after: current)
         signupPhotoStep = next == .publicPhoto ? .public : next == .privateProfile ? .private : nil
+        signupBackgroundStep = next == .background
         if next == .interests { signupInterestsStep = true }
     }
 }

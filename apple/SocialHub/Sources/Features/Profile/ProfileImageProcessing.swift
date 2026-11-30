@@ -5,9 +5,11 @@
 // views), never upscaled. The aspect ratio is kept: avatars crop the thumb to a centred square
 // (`ProfileImageLimits.avatarCrop`), and the check sees the whole picture, so an off-centre face
 // is never cut away here. Sizes and limits come from the kit (ProfileImages.swift).
+// Profile backgrounds are prepared the same way in a ≈640 px card and a ≈1600 px header size,
+// the WHOLE picture each time; their crops are stored separately (ProfileBackgrounds.swift).
 //
-// Web counterparts: frontend/src/lib/demo-post-media.ts (prepareProfilePhoto, PROFILE_PHOTO_ACCEPT,
-// openImage, renderFrame)
+// Web counterparts: frontend/src/lib/demo-post-media.ts (prepareProfilePhoto,
+// prepareProfileBackground, PROFILE_PHOTO_ACCEPT, openImage, renderFrame)
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -36,6 +38,43 @@ enum ProfileImageProcessing {
         } catch {
             throw ProfilePhotoError.unreadable
         }
+    }
+
+    /// Card and header JPEG of a chosen background (runs off the main thread).
+    static func prepareBackground(_ data: Data) async throws -> PreparedBackground {
+        try await Task.detached(priority: .userInitiated) { try prepareBackgroundNow(data) }.value
+    }
+
+    static func prepareBackgroundNow(_ data: Data) throws -> PreparedBackground {
+        guard data.count <= ProfileImageLimits.maxFileBytes else { throw ProfilePhotoError.tooLarge }
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let type = CGImageSourceGetType(source) as String? else { throw ProfilePhotoError.unreadable }
+        guard ProfileImageLimits.accepts(type: type) else { throw ProfilePhotoError.unsupported }
+        guard let oriented = PostMediaProcessing.orientedSize(source) else { throw ProfilePhotoError.unreadable }
+        let sizes = ProfileBackgrounds.sizes(width: oriented.width, height: oriented.height)
+        do {
+            let header = try PostMediaProcessing.render(source, maxEdge: max(sizes.header.width, sizes.header.height))
+            let card = try PostMediaProcessing.render(source, maxEdge: max(sizes.card.width, sizes.card.height))
+            return PreparedBackground(
+                card: try PostMediaProcessing.encodeJPEG(card, maxBytes: ProfileBackgrounds.cardMaxBytes),
+                header: try PostMediaProcessing.encodeJPEG(header, maxBytes: ProfileBackgrounds.headerMaxBytes),
+                width: header.width, height: header.height)
+        } catch {
+            throw ProfilePhotoError.unreadable
+        }
+    }
+
+    /// A stored picture decoded whole (orientation applied), at most `pixels` on its long edge
+    /// (backgrounds: the crop decides what shows, so nothing is cut away here).
+    static func whole(_ data: Data, pixels: Int) -> CGImage? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary) else { return nil }
+        let options = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: max(1, pixels),
+        ] as CFDictionary
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options)
     }
 
     /// A stored thumb decoded at most `pixels` wide and cropped to the centred square (avatars).

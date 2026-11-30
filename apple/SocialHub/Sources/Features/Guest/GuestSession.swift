@@ -68,6 +68,8 @@ final class GuestSession {
     var renameOpen = false
     /// An account's "Edit profile" sheet with the private and public photo.
     var profileImagesOpen = false
+    /// Own profile: the Profile pictures or Backgrounds sheet opened by tapping them.
+    var profileMediaSheet: ProfileMediaKind?
     @ObservationIgnored var pendingBannerSeed: String?
     /// Shows a live error as a toast (set by AppModel).
     @ObservationIgnored var onError: (@MainActor (String) -> Void)?

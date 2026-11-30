@@ -62,6 +62,9 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     /// `profile_image_status` per person ("me" or a core id); none: no images.
     var imageStatus: [String: JSONValue] = [:]
     var imageSetResult: JSONValue = ["kind": "public", "version": 1]
+    /// `profile_background_status` per person ("me" or a core id); none: no backgrounds.
+    var backgroundStatus: [String: JSONValue] = [:]
+    var backgroundSetResult: JSONValue = ["kind": "public", "ai": false]
     /// The account's encrypted `chat_reminders` record as the core returns it, and the delay.
     var reminderRecord: [String: JSONValue] = [:]
     var replyDelay: JSONValue = 2880
@@ -266,6 +269,10 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "profile_image_status": return imageStatus[args["person"].string ?? ""] ?? ["public": .null, "private": false]
             case "profile_image_set": return imageSetResult
             case "profile_image_remove": return ["removed": true]
+            case "profile_background_status": return backgroundStatus[args["person"].string ?? ""] ?? ["public": .null, "private": .null]
+            case "profile_background_set": return backgroundSetResult
+            case "profile_background_crop": return ["kind": args["kind"], "crop": args["crop"]]
+            case "profile_background_remove": return ["removed": true]
             case "contacts": return .array(Array(contactStore.values))
             case "contact_save":
                 let id = args["id"].string ?? "c\(contactStore.count + 1)"
@@ -314,6 +321,13 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             calls.append(("profile_image", ["person": .string(person), "kind": .string(kind), "size": .string(size)], nil))
             if let error = failing["profile_image"] { throw CoreError(error) }
             return Data("\(person)-\(kind)-\(size)".utf8)
+        }
+    }
+    func profileBackground(person: String, kind: String, size: String) async throws -> Data {
+        try lock.withLock {
+            calls.append(("profile_background", ["person": .string(person), "kind": .string(kind), "size": .string(size)], nil))
+            if let error = failing["profile_background"] { throw CoreError(error) }
+            return Data("bg-\(person)-\(kind)-\(size)".utf8)
         }
     }
     func contactPhoto(id: String) async throws -> Data { Data("photo-\(id)".utf8) }

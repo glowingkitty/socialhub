@@ -353,7 +353,10 @@ struct ProfileFaceCard: View {
             Color.clear
                 .aspectRatio(1, contentMode: .fit)
                 .overlay {
-                    if person.cover.isEmpty { PersonPhotoFill(person: person) }
+                    // The background with its card crop (web ProfileCard), else the photo.
+                    if !CardCover.isContact(person), let background = ProfileBackgrounds.shown(for: person) {
+                        BackgroundFill(path: background.card, crop: background.crop.card, placeholderKey: "cover/\(person.id)")
+                    } else if person.cover.isEmpty { PersonPhotoFill(person: person) }
                     else { WebPhoto(path: person.cover, placeholderKey: "cover/\(person.id)") }
                 }
                 .overlay(LinearGradient(stops: [.init(color: .clear, location: 0.25),

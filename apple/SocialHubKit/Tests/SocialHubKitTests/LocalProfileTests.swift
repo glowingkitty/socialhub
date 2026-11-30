@@ -52,14 +52,17 @@ final class LocalProfileTests: XCTestCase {
     }
 
     func testSignupStepsAreOrderedInOnePlace() {
-        XCTAssertEqual(SignupSteps.order, [.account, .privateProfile, .publicPhoto, .interests])
+        XCTAssertEqual(SignupSteps.order, [.account, .privateProfile, .publicPhoto, .background, .interests])
         XCTAssertEqual(SignupSteps.next(after: .account), .privateProfile)
         XCTAssertEqual(SignupSteps.next(after: .privateProfile), .publicPhoto)
-        XCTAssertEqual(SignupSteps.next(after: .publicPhoto), .interests)
+        XCTAssertEqual(SignupSteps.next(after: .publicPhoto), .background)
+        XCTAssertEqual(SignupSteps.next(after: .background), .interests)
+        XCTAssertTrue(SignupSteps.progress(.background) == (3, 4))
+        XCTAssertTrue(SignupSteps.progress(.interests) == (4, 4))
         XCTAssertNil(SignupSteps.next(after: .interests))
-        XCTAssertTrue(SignupSteps.progress(.privateProfile) == (1, 3))
-        XCTAssertEqual(PrivateName.stepProgress, "Step 1 of 3 · photo optional")
-        XCTAssertEqual(ProfileImageCopy.stepProgress(.public), "Step 2 of 3 · optional")
+        XCTAssertTrue(SignupSteps.progress(.privateProfile) == (1, 4))
+        XCTAssertEqual(PrivateName.stepProgress, "Step 1 of 4 · photo optional")
+        XCTAssertEqual(ProfileImageCopy.stepProgress(.public), "Step 2 of 4 · optional")
     }
 
     func testStaleVersionAsksAgain() {

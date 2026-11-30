@@ -7,8 +7,11 @@
 // The name sits at the bottom left in white (12pt bold; 16.8pt on cards ≥ 240pt).
 // Saved contacts show their stored photo (portrait and cover, like the web), else the web's
 // initials placeholder. The card's accessibility value is "photo" or "initials".
+// Behind the card: the background this viewer sees with its card crop (real accounts; demo
+// people their cover, centred); real people without one show the surface colour.
 //
 // Web counterparts: frontend/src/lib/components/ProfileCard.tsx, ProfileCard.css,
+// frontend/src/lib/profile-backgrounds.ts (backgroundOf, cropStyle),
 // frontend/src/lib/contact-cards.ts (placeholder avatar/cover),
 // frontend/src/lib/demo-filler.ts (dummy label)
 import SwiftUI
@@ -85,7 +88,7 @@ struct ProfileCardFace: View {
             CardCover(person: person)
                 .frame(width: side, height: side)
                 .clipped()
-            if !portraitReveal {
+            if !portraitReveal, CardCover.hasCover(person) {
                 CardCover(person: person)
                     .grayscale(1)
                     .frame(width: side, height: side)
@@ -147,7 +150,24 @@ struct ProfileCardFace: View {
 /// placeholder (grey with a lighter circle top right).
 struct CardCover: View {
     let person: Person
+
+    static func isContact(_ person: Person) -> Bool {
+        ContactBook.photoId(fromPath: person.cover) != nil || person.id.hasPrefix(PeopleDirectory.contactPrefix)
+    }
+
+    /// Something to draw: a contact's photo or placeholder, or a background.
+    static func hasCover(_ person: Person) -> Bool { isContact(person) || ProfileBackgrounds.shown(for: person) != nil }
+
     var body: some View {
+        if Self.isContact(person) { contact } else if let background = ProfileBackgrounds.shown(for: person) {
+            BackgroundFill(path: background.card, crop: background.crop.card, placeholderKey: "cover/\(person.id)")
+        } else {
+            // No background: the card's surface colour.
+            Color.clear
+        }
+    }
+
+    @ViewBuilder private var contact: some View {
         if let photoId = ContactBook.photoId(fromPath: person.cover) {
             ContactPhotoFill(photoId: photoId, name: person.name, showsInitials: false)
         } else if person.id.hasPrefix(PeopleDirectory.contactPrefix), person.cover.isEmpty {

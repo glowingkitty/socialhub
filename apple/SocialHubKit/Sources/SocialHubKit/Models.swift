@@ -108,6 +108,10 @@ public struct Person: Codable, Hashable, Identifiable, Sendable {
     /// Real accounts: profile verification of the private photo shown here (connections and
     /// yourself only; web `Person.verified`). Never on public profiles.
     public var verified: VerifiedBadge? = nil
+    /// Real accounts: the background this viewer sees (the private one for connections, else the
+    /// public one); nil: none, or a demo person whose cover is shown centred
+    /// (`ProfileBackgrounds.shown`, web `Person.background` / `backgroundOf`).
+    public var background: ProfileBackground? = nil
 
     public var isCloseFriend: Bool { connected && closeFriend == true }
 }

@@ -235,5 +235,23 @@ final class FFICore: CoreBridge, @unchecked Sendable {
             }
         }
     }
+
+    func profileBackground(person: String, kind: String, size: String) async throws -> Data {
+        try await run { handle in
+            try person.withCString { person in
+                try kind.withCString { kind in
+                    try size.withCString { size in
+                        var length = 0
+                        var error: UnsafeMutablePointer<CChar>?
+                        guard let bytes = sh_core_profile_background(handle, person, kind, size, &length, &error) else {
+                            throw CoreError(Self.take(error) ?? "profile_background_failed")
+                        }
+                        defer { sh_bytes_free(bytes, length) }
+                        return Data(bytes: bytes, count: length)
+                    }
+                }
+            }
+        }
+    }
 }
 #endif

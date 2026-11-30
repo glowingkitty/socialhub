@@ -530,6 +530,9 @@ final class AppModel: DemoStateHolder {
         me.avatar = avatar?.path ?? ""
         me.avatarAi = avatar?.ai == true ? true : nil
         me.cover = ""
+        // Never the fixture cover: an account's own background (private, else public; web
+        // real.ts `applyOwn`), none for guests.
+        me.background = guest.live?.ownBackground
         me.tagline = ""
         me.about = ""
         me.location = ""

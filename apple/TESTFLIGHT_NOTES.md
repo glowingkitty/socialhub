@@ -23,6 +23,8 @@ Connect and chat
 Account and passkeys
 - Sign up or log in. In the ••• menu choose "Add a passkey", then log out and use "Log in with a passkey". Your passkeys from the web app should work too.
 - Optional: start profile verification from the ••• menu.
+- Profile backgrounds: in Edit profile (or the new signup step "Add a background") choose a private and a public background, drag and zoom it for the profile header and the People card, then save. Reposition or remove it later.
+- On your own profile, tap your picture or your background (small camera and pencil badges) to change, reposition or remove the private and public ones in a sheet.
 
 Posts
 - Write a post with photos or a video, pick who sees it, watch the upload progress, and delete it again.

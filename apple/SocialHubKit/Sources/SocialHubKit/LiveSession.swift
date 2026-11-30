@@ -73,6 +73,9 @@ public struct LivePerson: Identifiable, Equatable, Sendable {
     public var privateInterests: [String]? = nil
     /// Profile verification of the private photo shown (LiveVerification.swift).
     public var verified: VerifiedBadge? = nil
+    /// The background this viewer sees: a connection's private one, else their public one; nil
+    /// for none (LiveProfileBackgrounds.swift).
+    public var background: ProfileBackground? = nil
 }
 
 public struct LiveMessage: Identifiable, Equatable, Sendable {
@@ -212,8 +215,12 @@ public final class LiveSession {
     public internal(set) var verification: VerificationStatus?
     /// After a new signup: the optional private, then public, photo step (nil: none open).
     public var signupPhotoStep: ProfileImageKind?
-    /// After the photo steps of a new signup: the optional interests step (step 3 of 3).
+    /// After the photo steps of a new signup: the optional backgrounds step (step 3 of 4).
+    public var signupBackgroundStep = false
+    /// After the backgrounds step of a new signup: the optional interests step (step 4 of 4).
     public var signupInterestsStep = false
+    /// Own profile backgrounds on this device (accounts only; LiveProfileBackgrounds.swift).
+    public internal(set) var ownBackgrounds: [ProfileImageKind: ProfileBackground] = [:]
 
     /// Your interests (LiveInterests.swift): public ones from the account, private ones from
     /// your end-to-end encrypted private profile.
@@ -233,6 +240,10 @@ public final class LiveSession {
     @ObservationIgnored var peerImages: [String: PeerProfileImage] = [:]
     @ObservationIgnored var peerImageRefresh: Task<Void, Never>?
     @ObservationIgnored var peerImageAgain = false
+    /// People's shown backgrounds by core id (LiveProfileBackgrounds.swift).
+    @ObservationIgnored var peerBackgrounds: [String: PeerBackground] = [:]
+    @ObservationIgnored var peerBackgroundRefresh: Task<Void, Never>?
+    @ObservationIgnored var peerBackgroundAgain = false
     /// Bumped on sign out, so a late own-image load is dropped.
     @ObservationIgnored var imageGeneration = 0
 
@@ -358,6 +369,7 @@ public final class LiveSession {
             Task {
                 await self.refreshOwnInterests()
                 await self.refreshOwnProfileImages()
+                await self.refreshOwnBackgrounds()
                 try? await self.refreshConnections()
                 try? await self.refreshFeed()
             }
@@ -699,6 +711,7 @@ public final class LiveSession {
         }
         onChange?()
         refreshPeerImagesLater()
+        refreshPeerBackgroundsLater()
         Task { await self.refreshPeerInterests() }
     }
 

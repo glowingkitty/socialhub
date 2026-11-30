@@ -30,6 +30,8 @@ struct PostsDialog<Content: View>: View {
     var closeLabel: String
     var identifier: String
     var padding: CGFloat = 30
+    /// The card's width limit (the own-profile Backgrounds sheet is wider, web 820 px).
+    var maxWidth: CGFloat = 520
     let close: () -> Void
     @ViewBuilder var content: () -> Content
     @State private var shown = false
@@ -52,7 +54,7 @@ struct PostsDialog<Content: View>: View {
                         .scrollIndicators(.hidden)
                 }
             }
-            .frame(maxWidth: 520)
+            .frame(maxWidth: maxWidth)
             .background(theme.page)
             .clipShape(RoundedRectangle(cornerRadius: 25, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 25, style: .continuous).strokeBorder(theme.line, lineWidth: 1))

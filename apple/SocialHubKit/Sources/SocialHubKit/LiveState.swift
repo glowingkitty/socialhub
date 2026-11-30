@@ -28,6 +28,7 @@ extension LivePerson {
         person.interests = interests
         person.privateInterests = privateInterests
         person.verified = picture != nil ? verified : nil
+        person.background = background
         return person
     }
 }

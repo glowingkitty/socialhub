@@ -6,6 +6,8 @@
 // - privateProfile: the private name (prefilled from the guest phase, editable, required) and the
 //   optional private photo (face and AI checks).
 // - publicPhoto: the optional public photo (AI check).
+// - background: the optional private and public profile backgrounds (same checks, no face;
+//   ProfileBackgrounds.swift).
 // - interests: optional interests.
 // Later, once payments exist (after the first 100 free-month accounts), a `subscription` step
 // (€2 a month) slots into `order` (e.g. right after `account`); the numbering follows from it.
@@ -17,12 +19,13 @@ public enum SignupStep: String, CaseIterable, Sendable {
     case account
     case privateProfile = "private"
     case publicPhoto = "public"
+    case background
     case interests
 }
 
 public enum SignupSteps {
     /// The one place that orders the steps.
-    public static let order: [SignupStep] = [.account, .privateProfile, .publicPhoto, .interests]
+    public static let order: [SignupStep] = [.account, .privateProfile, .publicPhoto, .background, .interests]
 
     /// The step after `step`, or nil when signup is finished.
     public static func next(after step: SignupStep) -> SignupStep? {

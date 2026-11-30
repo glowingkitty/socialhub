@@ -1,0 +1,317 @@
+// Own profile (owner request, 30 Nov 2026): tapping your profile picture or your background opens
+// this sheet with the private and the public one side by side, each with Replace (the same
+// prepare, crop and check pipeline as signup and Edit profile), Reposition (backgrounds) and
+// Remove, or Add when empty; checking, progress and rejections show inside the slot. A bottom
+// sheet on iPhone (grabber, Close, swipe down), the centred card on iPad and Mac (Close, Escape,
+// the backdrop). The profile updates right after a change (the live session's own pictures).
+//
+// Web counterparts: frontend/src/lib/components/ProfileMediaSheet.tsx, ProfileMediaSheet.css,
+// frontend/src/lib/pages/ProfilePage.tsx (mediaSheet)
+import PhotosUI
+import SwiftUI
+import SocialHubKit
+
+/// The live sheet: slots wired to the session's pickers.
+struct ProfileMediaSheet: View {
+    let kind: ProfileMediaKind
+    let live: LiveSession
+    /// Shown on the People card preview while positioning a background.
+    var name: String?
+    let close: () -> Void
+
+    var body: some View {
+        ProfileMediaSheetFrame(kind: kind, close: close) {
+            if kind == .picture {
+                ProfilePictureSlot(kind: .private, live: live)
+                ProfilePictureSlot(kind: .public, live: live)
+            } else {
+                LiveProfileBackgroundPicker(kind: .private, live: live, name: name, compact: true)
+                LiveProfileBackgroundPicker(kind: .public, live: live, name: name, compact: true)
+            }
+        }
+    }
+}
+
+/// The sheet around two slots: bottom sheet on iPhone, centred card on iPad and Mac.
+struct ProfileMediaSheetFrame<Slots: View>: View {
+    @Environment(\.theme) private var theme
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    #endif
+    let kind: ProfileMediaKind
+    let close: () -> Void
+    @ViewBuilder var slots: () -> Slots
+
+    private var compact: Bool {
+        #if os(iOS)
+        sizeClass == .compact
+        #else
+        false
+        #endif
+    }
+
+    var body: some View {
+        Group {
+            if compact {
+                PostSheet(label: kind.title, closeLabel: kind.closeLabel, identifier: "profile-media-sheet", close: close) { content }
+            } else {
+                PostsDialog(label: kind.title, closeLabel: kind.closeLabel, identifier: "profile-media-sheet", padding: 18,
+                            maxWidth: kind == .background ? 820 : 520, close: close) { content }
+            }
+        }
+        #if os(macOS)
+        .onExitCommand(perform: close)
+        #endif
+        .onKeyPress(.escape) { close(); return .handled }
+    }
+
+    private var content: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(kind.title)
+                .font(.lexend(18.4, .bold))
+                .foregroundStyle(theme.ink)
+                .padding(.trailing, 40)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("profile-media-title")
+            if kind == .background && compact {
+                // Backgrounds stack on phones (web: one column below 760 px).
+                VStack(spacing: 12) { slots() }
+            } else {
+                HStack(alignment: .top, spacing: 12) { slots() }
+            }
+        }
+        .accessibilityIdentifier("profile-media-\(kind.rawValue)")
+    }
+}
+
+/// A picture slot wired to the live session; follows changes made in Edit profile.
+private struct ProfilePictureSlot: View {
+    @State private var picker: ProfileImagePickerModel
+    let live: LiveSession
+
+    init(kind: ProfileImageKind, live: LiveSession) {
+        _picker = State(initialValue: ProfileImagePickerModel(kind: kind, backend: live,
+                                                              prepare: { try await ProfileImageProcessing.prepare($0) }))
+        self.live = live
+    }
+
+    var body: some View {
+        ProfilePictureSlotView(kind: picker.kind, state: picker.state,
+                               onChoose: { load in Task { await picker.choose(load) } },
+                               onSave: { Task { await picker.save() } },
+                               onRemove: { Task { await picker.remove() } },
+                               onCancel: { picker.reset() })
+            .onChange(of: live.ownProfileImages[picker.kind]) { _, _ in
+                if picker.state == .empty || picker.state.isDone { picker.reset() }
+            }
+            .onDisappear { picker.discardPreviews() }
+    }
+}
+
+/// One profile picture slot (web `PictureSlot`): audience, round preview, status, Replace/Add
+/// (system photo picker), "Use this photo"/"Cancel" for a chosen one, Remove.
+struct ProfilePictureSlotView: View {
+    @Environment(\.theme) private var theme
+    let kind: ProfileImageKind
+    let state: ProfileImagePickerState
+    let onChoose: (@escaping @Sendable () async throws -> Data) -> Void
+    let onSave: () -> Void
+    let onRemove: () -> Void
+    let onCancel: () -> Void
+    @State private var item: PhotosPickerItem?
+
+    private var errorColor: Color { theme.isDark ? .hex(0xff9d8f) : .hex(0xa52a2a) }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(ProfileBackgroundCopy.audience(kind))
+                .font(.lexend(13.1, .semibold))
+                .foregroundStyle(theme.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            avatar
+            let status = ProfileMediaKind.pictureStatus(state)
+            if !status.isEmpty {
+                Text(status)
+                    .font(.lexend(13.1, .medium))
+                    .foregroundStyle(theme.ink)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("profile-media-status-\(kind.rawValue)")
+                    .onAppear { AccessibilityNotification.Announcement(status).post() }
+            }
+            if let reason = state.rejection {
+                Text(reason.text)
+                    .font(.lexend(12.8))
+                    .foregroundStyle(errorColor)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("profile-media-error-\(kind.rawValue)")
+                    .onAppear { AccessibilityNotification.Announcement(reason.text).post() }
+            }
+            actions
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .top)
+        .background(RoundedRectangle(cornerRadius: 23, style: .continuous).fill(theme.surfaceSoft))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(ProfileBackgroundCopy.audience(kind))
+        .accessibilityValue(state.step)
+        .accessibilityIdentifier("profile-media-picture-\(kind.rawValue)")
+        .onChange(of: item) { _, picked in
+            guard let picked else { return }
+            item = nil
+            onChoose {
+                guard let data = try await picked.loadTransferable(type: Data.self) else { throw ProfilePhotoError.unreadable }
+                return data
+            }
+        }
+    }
+
+    private var avatar: some View {
+        ZStack(alignment: .bottomTrailing) {
+            Group {
+                if let preview = state.preview {
+                    ProfileImageFill(path: preview)
+                        .opacity(state.step == "checking" ? 0.55 : 1)
+                        .accessibilityLabel(ProfileImageCopy.alt(kind))
+                        .accessibilityAddTraits(.isImage)
+                } else {
+                    ZStack {
+                        theme.surfaceStrong
+                        PersonGlyphShape().fill(theme.muted).padding(26)
+                    }
+                    .overlay(Circle().strokeBorder(theme.muted.opacity(0.45), style: StrokeStyle(lineWidth: 2, dash: [6, 4])))
+                    .accessibilityHidden(true)
+                }
+            }
+            .frame(width: 120, height: 120)
+            .clipShape(Circle())
+            .shadow(color: state.preview == nil ? .clear : theme.shadow, radius: 9, x: 0, y: 5)
+            if state.step == "checking" {
+                PickerSpinner().frame(width: 120, height: 120)
+            }
+            if state.showsAiLabel { AiLabel(compact: true) }
+        }
+        .frame(width: 120, height: 120)
+    }
+
+    private var actions: some View {
+        ButtonFlow(spacing: 6, centred: true) {
+            if state.showsUse {
+                Button(action: onSave) { SlotButton(title: ProfileImageCopy.use, primary: true) }
+                    .buttonStyle(.pressable)
+                    .accessibilityIdentifier("profile-media-use-\(kind.rawValue)")
+                Button(action: onCancel) { SlotButton(title: ProfileBackgroundCopy.cancel) }
+                    .buttonStyle(.pressable)
+                    .accessibilityIdentifier("profile-media-cancel-\(kind.rawValue)")
+            } else {
+                PhotosPicker(selection: $item, matching: .images) {
+                    SlotButton(title: ProfileMediaKind.pictureChooseLabel(state), primary: state == .empty)
+                }
+                .buttonStyle(.pressable)
+                .disabled(state.busy)
+                .opacity(state.busy ? 0.5 : 1)
+                .accessibilityLabel(ProfileImageCopy.chooseAccessibility(kind))
+                .accessibilityIdentifier("profile-media-choose-\(kind.rawValue)")
+            }
+            if state.isDone {
+                Button(action: onRemove) { SlotButton(title: ProfileImageCopy.remove) }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(ProfileMediaKind.pictureRemoveAccessibility(kind))
+                    .accessibilityIdentifier("profile-media-remove-\(kind.rawValue)")
+            }
+            if state.rejection != nil {
+                Button(action: onCancel) { SlotButton(title: ProfileBackgroundCopy.cancel) }
+                    .buttonStyle(.pressable)
+                    .accessibilityIdentifier("profile-media-cancel-\(kind.rawValue)")
+            }
+        }
+    }
+}
+
+/// `.pms-actions .button`: 40 pt, 14 pt side padding.
+private struct SlotButton: View {
+    @Environment(\.theme) private var theme
+    let title: String
+    var primary = false
+
+    var body: some View {
+        Text(title)
+            .font(.lexend(14.4, .medium))
+            .foregroundStyle(primary ? theme.inverse : theme.ink)
+            .lineLimit(1)
+            .padding(.vertical, 9).padding(.horizontal, 14)
+            .frame(minHeight: 40)
+            .background(Capsule().fill(primary ? theme.accent : theme.page))
+            .overlay(Capsule().strokeBorder(theme.line, lineWidth: primary ? 0 : 1))
+    }
+}
+
+// MARK: Bare preview (UI tests)
+
+/// `-SHUITest -SHProfileMediaSheetPreview <variant>`: the sheet over the page with fixed slot
+/// states (pictures drawn by this code): `picture` (private saved, public empty), `pictureChecking`,
+/// `pictureRejected`, `background` (private saved, public AI labelled), `backgroundPositioning`.
+enum ProfileMediaSheetPreview {
+    static let launch: String? = {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard arguments.contains("-SHUITest"), let index = arguments.firstIndex(of: "-SHProfileMediaSheetPreview"),
+              arguments.indices.contains(index + 1) else { return nil }
+        return arguments[index + 1]
+    }()
+}
+
+struct ProfileMediaSheetPreviewLayer: View {
+    @Environment(\.theme) private var theme
+    let variant: String
+    @State private var action = ""
+    @State private var open = true
+
+    var body: some View {
+        ZStack {
+            theme.page.ignoresSafeArea()
+            if open {
+                ProfileMediaSheetFrame(kind: variant.hasPrefix("background") ? .background : .picture, close: { open = false; action = "close" }) {
+                    slots
+                }
+            }
+            Text(action)
+                .font(.lexend(1))
+                .opacity(0.01)
+                .accessibilityIdentifier("preview-action")
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        }
+        .accessibilityIdentifier("profile-media-preview")
+    }
+
+    @ViewBuilder private var slots: some View {
+        let portrait = ProfileImagePreviewPictures.portrait
+        let landscape = ProfileImagePreviewPictures.landscape
+        let choose: (@escaping @Sendable () async throws -> Data) -> Void = { _ in action = "choose" }
+        switch variant {
+        case "background", "backgroundPositioning":
+            ProfileBackgroundPickerView(kind: .private,
+                                        state: variant == "background"
+                                            ? .done(preview: landscape, card: landscape, crop: ProfileBackgroundPreviews.moved, ai: false)
+                                            : .positioning(preview: landscape, crop: .default, fresh: true),
+                                        name: "Marco", compact: true, onChoose: choose,
+                                        onSave: { action = "save:\($0.wire.jsonText)" }, onReposition: { action = "reposition" },
+                                        onRemove: { action = "remove" }, onCancel: { action = "cancel" })
+            ProfileBackgroundPickerView(kind: .public, state: .done(preview: landscape, card: landscape, crop: .default, ai: true),
+                                        name: "Marco", compact: true, onChoose: choose, onSave: { _ in action = "save" },
+                                        onReposition: { action = "reposition" }, onRemove: { action = "remove" },
+                                        onCancel: { action = "cancel" })
+        default:
+            ProfilePictureSlotView(kind: .private,
+                                   state: variant == "pictureChecking" ? .checking(preview: portrait)
+                                       : variant == "pictureRejected" ? .rejected(preview: portrait, reason: .noFace)
+                                       : .done(preview: portrait, ai: false),
+                                   onChoose: choose, onSave: { action = "save" }, onRemove: { action = "remove" },
+                                   onCancel: { action = "cancel" })
+            ProfilePictureSlotView(kind: .public, state: .empty, onChoose: choose, onSave: { action = "save" },
+                                   onRemove: { action = "remove" }, onCancel: { action = "cancel" })
+        }
+    }
+}

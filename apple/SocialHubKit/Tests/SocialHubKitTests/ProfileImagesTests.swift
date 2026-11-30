@@ -153,8 +153,8 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertEqual(ProfileImageCopy.stepTitle(.private), "Introduce yourself")
         XCTAssertEqual(ProfileImageCopy.stepTitle(.public), "Add a public photo")
         XCTAssertEqual(ProfileImageCopy.stepLead(.private), "Your private name and photo are for people you meet, so they know it’s really you.")
-        XCTAssertEqual(ProfileImageCopy.stepProgress(.private), "Step 1 of 3 · photo optional")
-        XCTAssertEqual(ProfileImageCopy.stepProgress(.public), "Step 2 of 3 · optional")
+        XCTAssertEqual(ProfileImageCopy.stepProgress(.private), "Step 1 of 4 · photo optional")
+        XCTAssertEqual(ProfileImageCopy.stepProgress(.public), "Step 2 of 4 · optional")
         XCTAssertEqual(ProfileImageCopy.skip, "Skip for now")
         XCTAssertEqual(ProfileImageCopy.next(.private), "Continue")
         XCTAssertEqual(ProfileImageCopy.next(.public), "Continue")
@@ -281,7 +281,11 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertEqual(live.signupPhotoStep, .public)
         live.nextSignupPhotoStep()
         XCTAssertNil(live.signupPhotoStep)
-        XCTAssertTrue(live.signupInterestsStep, "the interests step follows the photos")
+        XCTAssertTrue(live.signupBackgroundStep, "the backgrounds step follows the photos")
+        XCTAssertFalse(live.signupInterestsStep)
+        live.nextSignupPhotoStep()
+        XCTAssertFalse(live.signupBackgroundStep)
+        XCTAssertTrue(live.signupInterestsStep, "the interests step follows the backgrounds")
     }
 
     func testLoggingInDoesNotOpenThePhotoSteps() async throws {

@@ -268,18 +268,37 @@ struct AppShell: View {
                     ProfileImagesSheet(live: live, close: { withAnimation(Motion.fade) { model.guest.profileImagesOpen = false } })
                         .zIndex(29)
                 }
+                if let kind = model.guest.profileMediaSheet, let live = model.guest.live, live.isSignedIn {
+                    ProfileMediaSheet(kind: kind, live: live, name: live.ownPrivateName ?? live.username,
+                                      close: { withAnimation(Motion.fade) { model.guest.profileMediaSheet = nil } })
+                        .id(kind)
+                        .zIndex(29)
+                }
                 if let live = model.guest.live, let step = live.signupPhotoStep, !model.guest.signupOpen {
                     SignupPhotosSheet(live: live, step: step)
                         .zIndex(31)
                 }
-                // After the photo steps: interests, step 3 of 3 (Features/Interests).
-                if let live = model.guest.live, live.signupInterestsStep, live.signupPhotoStep == nil, !model.guest.signupOpen {
+                // After the photo steps: the backgrounds, step 3 of 4 (Features/Profile).
+                if let live = model.guest.live, live.signupBackgroundStep, live.signupPhotoStep == nil, !model.guest.signupOpen {
+                    SignupBackgroundSheet(live: live)
+                        .zIndex(31)
+                }
+                // After the backgrounds: interests, step 4 of 4 (Features/Interests).
+                if let live = model.guest.live, live.signupInterestsStep, live.signupPhotoStep == nil, !live.signupBackgroundStep, !model.guest.signupOpen {
                     SignupInterestsSheet(step: SignupSteps.progress(.interests), close: { withAnimation(Motion.fade) { live.signupInterestsStep = false } })
                         .zIndex(31)
                 }
                 if model.signupInterestsOpen {
                     SignupInterestsSheet(close: { withAnimation(Motion.fade) { model.signupInterestsOpen = false } })
                         .zIndex(31)
+                }
+                if let variant = ProfileMediaSheetPreview.launch {
+                    ProfileMediaSheetPreviewLayer(variant: variant)
+                        .zIndex(35)
+                }
+                if let preview = ProfileBackgroundPreviews.launch {
+                    ProfileBackgroundPreviewLayer(component: preview.component, variant: preview.variant)
+                        .zIndex(35)
                 }
                 if let preview = ProfileImagePreviews.launch {
                     ProfileImagePreviewLayer(component: preview.component, variant: preview.variant)
@@ -402,6 +421,7 @@ struct AppShell: View {
             .animation(Motion.fade, value: model.itemSheet)
             .holdsShellControls(when: model.guest.prompt != nil || model.inviteLink != nil || model.guest.renameOpen
                                 || model.guest.profileImagesOpen || model.guest.live?.signupPhotoStep != nil
+                                || model.guest.profileMediaSheet != nil || model.guest.live?.signupBackgroundStep == true
                                 || model.guest.live?.signupInterestsStep == true || model.signupInterestsOpen
                                 || model.guest.legalDoc != nil || model.postDialog != nil || model.postMenu != nil
                                 || model.commentMenu != nil || model.itemSheet != nil)

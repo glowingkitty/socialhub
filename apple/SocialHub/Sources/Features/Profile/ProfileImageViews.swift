@@ -87,7 +87,7 @@ private struct PickerButton: View {
 }
 
 /// The spinner over the preview while the photo is checked (`.pip-spinner`, inset 30 of 96).
-private struct PickerSpinner: View {
+struct PickerSpinner: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     @State private var turning = false
@@ -460,7 +460,8 @@ struct SignupPhotosSheet: View {
 
 // MARK: Edit profile (accounts)
 
-/// An account's "Edit profile": change or remove the private and the public photo.
+/// An account's "Edit profile": change or remove the private and the public photo and the
+/// private and public background (web ProfilePage Edit profile sheet).
 struct ProfileImagesSheet: View {
     @Environment(\.theme) private var theme
     let live: LiveSession
@@ -495,6 +496,8 @@ struct ProfileImagesSheet: View {
                 LiveProfileImagePicker(kind: .private, backend: live)
                 LiveProfileImagePicker(kind: .public, backend: live)
             }
+            // The private and public background (ProfileBackgroundViews.swift; web ProfileBackgroundsEditor).
+            ProfileBackgroundsEditor(live: live)
             // Your interests: public ones on your profile, private ones end-to-end encrypted.
             InterestsEditorView()
                 .padding(.top, 8)

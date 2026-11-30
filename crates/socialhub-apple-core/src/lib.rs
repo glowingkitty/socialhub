@@ -68,6 +68,10 @@ impl AppleCore {
     pub fn profile_image(&mut self, person: &str, kind: &str, size: &str) -> Result<Vec<u8>> {
         self.0.profile_image(person, kind, size)
     }
+    /// A profile background's bytes (`size` "card" ≈640 px or "header" ≈1600 px).
+    pub fn profile_background(&mut self, person: &str, kind: &str, size: &str) -> Result<Vec<u8>> {
+        self.0.profile_background(person, kind, size)
+    }
     pub fn chat_file(&mut self, chat: &str, message: &str) -> Result<Vec<u8>> {
         self.0.chat_file(chat, message)
     }
@@ -374,6 +378,32 @@ pub unsafe extern "C" fn sh_core_profile_image(
 ) -> *mut u8 {
     let result = catch_unwind(AssertUnwindSafe(|| -> Result<Vec<u8>> {
         core.as_mut().context("missing_core")?.0.profile_image(
+            text(person, "person")?,
+            text(kind, "kind")?,
+            text(size, "size")?,
+        )
+    }))
+    .unwrap_or_else(|_| Err(anyhow::anyhow!("core_panicked")));
+    bytes_out(result, len, error)
+}
+
+/// A profile background's bytes (`person` "me" or an account id, `kind` "public"/"private",
+/// `size` "card"/"header"; docs/specs/profile-images.md "Backgrounds"); NULL with `*error` set
+/// (free it) on failure. A connection's private one is decrypted and verified here.
+///
+/// # Safety
+/// As `sh_core_contact_photo`.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_profile_background(
+    core: *mut SHCore,
+    person: *const c_char,
+    kind: *const c_char,
+    size: *const c_char,
+    len: *mut usize,
+    error: *mut *mut c_char,
+) -> *mut u8 {
+    let result = catch_unwind(AssertUnwindSafe(|| -> Result<Vec<u8>> {
+        core.as_mut().context("missing_core")?.0.profile_background(
             text(person, "person")?,
             text(kind, "kind")?,
             text(size, "size")?,
