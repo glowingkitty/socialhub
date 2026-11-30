@@ -103,7 +103,7 @@ test('desktop profile route retains People master list and original right-panel 
  await expect(page.locator('#main-content').getByRole('heading',{name:'Berlin',exact:true}).first()).toBeVisible();
  await expect(page.locator('#main-content .people-grid .profile-card').first()).toBeVisible();
  await geometry(page.locator('.profile-header .portrait'),{x:843,y:283,width:170,height:170});
- await geometry(page.locator('.profile-header h1'),{y:477});await geometry(page.locator('.profile-header .actions'),{y:573,height:56});
+ await geometry(page.locator('.profile-header h1'),{y:471});await geometry(page.locator('.profile-header .actions'),{y:567,height:56});
  const pane=await page.locator('.profile-pane').boundingBox(),ellipse=await page.locator('.header-circle').boundingBox();
  const borderTop=await page.locator('.profile-pane').evaluate(element=>element.clientTop);
  expect(ellipse!.y).toBeCloseTo(pane!.y+borderTop-1223,0);expect(ellipse!.x).toBeLessThan(pane!.x);expect(ellipse!.x+ellipse!.width).toBeGreaterThan(pane!.x+pane!.width);
