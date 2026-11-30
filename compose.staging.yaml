@@ -156,7 +156,7 @@ services:
           --listening-ip="$$TURN_EXTERNAL_IP" --relay-ip="$$TURN_EXTERNAL_IP" --external-ip="$$TURN_EXTERNAL_IP" \
           --listening-port=3478 --min-port=49160 --max-port=49260 \
           --use-auth-secret --realm="$$TURN_REALM" --fingerprint --stale-nonce=600 \
-          --no-tls --no-dtls --no-cli --no-multicast-peers --no-software-attribute \
+          --no-tls --no-cli --no-multicast-peers --no-software-attribute \
           --user-quota=12 --total-quota=1200 --max-bps=3000000 \
           --denied-peer-ip=0.0.0.0-0.255.255.255 --denied-peer-ip=10.0.0.0-10.255.255.255 \
           --denied-peer-ip=100.64.0.0-100.127.255.255 --denied-peer-ip=127.0.0.0-127.255.255.255 \
