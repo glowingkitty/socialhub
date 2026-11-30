@@ -1,16 +1,20 @@
-// Share your profile: a real QR code (CoreImage) of the same link the web shows, the NFC
-// caption, the copyable "socialhub / @handle" link, portrait, shared name, the contact
-// channel buttons, "Select what to share" (presets, channels, link) and the
-// "<Name> says you have met" request with its Accept / Decline dialog. Swipe left or right
-// to switch saved share presets.
+// Share your profile (docs/specs/invite-links.md): "Scan this code to connect" and the QR code
+// (CoreImage; live: the rotating, server-signed connection code), the PRIVATE photo and PRIVATE
+// name (how you introduce yourself; never the username), and for accounts a "Share invite link"
+// pill (the system share sheet) with a small reset button that asks "Reset your invite link?".
+// Guests and signed-out visitors see only the QR code. One centred column that fits every height
+// without scrolling (iPhone SE and up, iPad, a Mac window): the QR code and the photo share the
+// height left after the fixed parts (SocialHubKit `ShareLayout`, the web's container-height
+// units). The bottom circle shows only while requests are pending ("N people say you've met")
+// and opens People.
+//
+// The fixture demo keeps its sample extras below the name: the contact channel buttons and
+// "Select what to share" (presets, channels, link); swipe left or right to switch saved presets.
 //
 // Web counterparts: frontend/src/lib/components/ShareProfile.tsx, ShareProfile.css,
-// frontend/src/lib/navigation.ts (sectionHref), frontend/src/lib/demo.ts (sharePresets,
-// meetingRequests, dismissedMeetingRequests), frontend/src/lib/connection-qr.ts
-//
-// Guests (no account) see this same panel with the device's connection QR (a fixture until
-// the core binding arrives), "Scan this code to connect", "socialhub / @username", the person
-// glyph without a verified tick, and no contact buttons, "Select what to share" or request.
+// frontend/src/lib/invite-link.ts, frontend/src/lib/navigation.ts (sectionHref),
+// frontend/src/lib/demo.ts (sharePresets), frontend/src/lib/demo-requests.ts,
+// frontend/src/lib/connection-qr.ts
 import SwiftUI
 import CoreImage
 import CoreImage.CIFilterBuiltins
@@ -42,20 +46,23 @@ struct ShareProfileScreen: View {
     @State private var channel = ""
     @State private var status = ""
     @State private var settingsOpen = false
-    @State private var requestOpen = false
-    /// Requests answered or declined on this visit (web `dismissedMeetingRequests`).
-    @State private var dismissed: Set<String> = []
+    @State private var resetOpen = false
     @State private var qr: CGImage?
     /// Live codes shown on this visit (the QR's accessibility value; UI tests wait for a refresh).
     @State private var codeCount = 0
-
-    static let requesterId = "jonas"
+    /// The own invite link (loaded when Share opens; nil until then or after a failure).
+    @State private var invite: OwnInviteLink?
+    @State private var inviteBusy = false
 
     private var person: Person { model.person(personId) ?? model.state.me }
     private var own: Bool { personId == "me" }
     /// The device's connection code instead of the demo profile link (web `live`): a guest's,
     /// and in live mode an account's too.
     private var live: Bool { own && (model.guest.active || model.guest.isLive) }
+    /// Accounts only (the demo plays one): the invite link pill and reset.
+    private var canInvite: Bool { own && model.invitesAvailable }
+    /// Requests waiting in People (the bottom circle).
+    private var pending: Int { own ? model.requestCards.count : 0 }
     private var preset: SharePreset? {
         model.state.sharePresets.first { $0.id == presetId } ?? model.state.sharePresets.first
     }
@@ -63,16 +70,15 @@ struct ShareProfileScreen: View {
         live ? model.guest.connectionQRText
             : ProfileShare.url(personId: personId, palette: model.settings.palette, preset: own ? preset : nil)
     }
+    /// The private name when live (how you introduce yourself), the preset's name in the demo.
+    private var displayName: String {
+        live ? DisplayName.privateName(person) : ProfileShare.displayName(for: person, preset: own ? preset : nil)
+    }
 
     var body: some View {
         GeometryReader { proxy in
-            let inPane = proxy.frame(in: .global).minX > 200
-            let height = max(proxy.size.height, 760)
-            ScrollView {
-                canvas(width: proxy.size.width, height: height, wide: inPane)
-            }
-            .scrollDisabled(proxy.size.height >= 760)
-            .scrollIndicators(.hidden)
+            let wide = proxy.frame(in: .global).minX > 200 || proxy.size.width >= 900
+            canvas(width: proxy.size.width, height: proxy.size.height, wide: wide)
         }
         .background(theme.page)
         .task(id: shareURL) {
@@ -84,16 +90,22 @@ struct ShareProfileScreen: View {
             guard live, let session = model.guest.live else { return }
             await session.runConnectionCodes()
         }
+        // The invite link is ready before the pill is tapped (the share sheet needs the URL).
+        .task(id: canInvite) {
+            guard canInvite, invite == nil else { return }
+            invite = try? await model.ownInviteLink()
+        }
         .overlay { dialogs }
         .animation(Motion.fade, value: settingsOpen)
-        .animation(Motion.fade, value: requestOpen)
+        .animation(Motion.fade, value: resetOpen)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("share-profile-page")
     }
 
-    // MARK: Canvas (web absolute positions)
+    // MARK: Canvas
 
     private func canvas(width: CGFloat, height: CGFloat, wide: Bool) -> some View {
+        let sizes = ShareLayout.compute(height: Double(height), wide: wide, canInvite: canInvite, live: live, pending: pending > 0)
         let methods = live ? [] : ProfileShare.contactMethods(for: person, preset: own ? preset : nil)
         let topCircle: CGSize = wide ? CGSize(width: max(1967, width * 1.8427), height: 1566) : CGSize(width: 587, height: 587)
         let topCircleTop: CGFloat = wide ? -1101 : -98
@@ -103,9 +115,11 @@ struct ShareProfileScreen: View {
                 Ellipse().fill(presetSurface)
                     .frame(width: topCircle.width, height: topCircle.height)
                     .position(x: width / 2, y: topCircleTop + topCircle.height / 2)
-                Circle().fill(theme.surfaceStrong)
-                    .frame(width: 587, height: 587)
-                    .position(x: width / 2, y: bottomTop + 293.5)
+                if pending > 0 {
+                    Circle().fill(theme.surfaceStrong)
+                        .frame(width: 587, height: 587)
+                        .position(x: width / 2, y: bottomTop + 293.5)
+                }
             }
             .accessibilityHidden(true)
 
@@ -114,75 +128,53 @@ struct ShareProfileScreen: View {
                 .padding(.leading, wide ? 24 : 20)
                 .offset(y: wide ? 21 : 22)
 
-            qrBlock.offset(y: wide ? 51 : 71)
+            column(sizes: sizes, methods: methods)
+                .padding(.top, sizes.top)
+                .padding(.horizontal, 16)
+                .padding(.bottom, sizes.bottom)
+                .frame(width: width, height: height, alignment: .top)
 
-            portrait.offset(y: wide ? 391 : 397)
-
-            Text(live ? person.name : ProfileShare.displayName(for: person, preset: own ? preset : nil))
-                .font(.lexend(25, .bold))
-                .foregroundStyle(theme.ink)
-                .frame(maxWidth: .infinity)
-                .offset(y: 589)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("share-name")
-
-            HStack(spacing: 12) {
-                ForEach(methods) { method in
-                    Button { channel = channel == method.name ? "" : method.name } label: {
-                        WebPhoto(path: method.asset, contentMode: .fit)
-                            .frame(width: 46, height: 46)
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityLabel("Show \(method.name)")
-                    .accessibilityAddTraits(channel == method.name ? .isSelected : [])
-                    .accessibilityIdentifier("share-channel-\(method.name)")
-                }
-            }
-            .offset(y: wide ? 664 : 630)
-
-            Group {
-                if let value = methods.first(where: { $0.name == channel })?.value {
-                    Text(value)
-                        .font(.lexend(12))
-                        .foregroundStyle(theme.accent)
-                        .offset(y: wide ? 716 : 681)
-                        .accessibilityIdentifier("share-channel-value")
-                }
-
-                if !live {
-                    Button { settingsOpen = true } label: {
-                        Text("Select what to share")
-                            .font(.lexend(12, .bold))
-                            .foregroundStyle(theme.ink)
-                            .frame(minHeight: 28)
-                    }
-                    .buttonStyle(.pressable)
-                    .offset(y: wide ? 740 : 701)
-                    .accessibilityHint(own ? "Swipe left or right to switch saved profiles" : "")
-                    .accessibilityIdentifier("share-select")
-                }
-
-                if !status.isEmpty && !settingsOpen {
-                    Text(status)
-                        .font(.lexend(11.2))
-                        .foregroundStyle(theme.accent)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 10)
-                        .offset(y: wide ? 775 : 731)
-                        .accessibilityIdentifier("share-status")
-                }
-            }
-
-            if !live, let requester = requester {
-                meetingRequest(requester)
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, wide ? 24 : 8)
+            if pending > 0 {
+                pendingButton
+                    .position(x: width / 2, y: bottomTop + 14 + 22)
             }
         }
         .frame(width: width, height: height)
         .clipped()
         .contentShape(Rectangle())
         .gesture(swipe)
+    }
+
+    private func column(sizes: ShareLayout, methods: [ShareContactMethod]) -> some View {
+        VStack(spacing: 0) {
+            qrBlock(side: CGFloat(sizes.qr))
+            if canInvite {
+                inviteRow.padding(.top, 13)
+            }
+            portrait(side: CGFloat(sizes.portrait))
+                .padding(.top, CGFloat(ShareLayout.portraitGap))
+            Text(displayName)
+                .font(.lexend(25, .bold))
+                .foregroundStyle(theme.ink)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(height: 31)
+                .padding(.top, 8)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("share-name")
+            if !live {
+                demoExtras(methods)
+            }
+            if !status.isEmpty && !settingsOpen && !resetOpen {
+                Text(status)
+                    .font(.lexend(11.2))
+                    .foregroundStyle(theme.accent)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: 320)
+                    .padding(.top, 6)
+                    .accessibilityIdentifier("share-status")
+            }
+        }
     }
 
     private var presetSurface: Color {
@@ -208,7 +200,7 @@ struct ShareProfileScreen: View {
         .accessibilityIdentifier("share-back")
     }
 
-    private var qrBlock: some View {
+    private func qrBlock(side: CGFloat) -> some View {
         VStack(spacing: 0) {
             Text(live ? "Scan this code to connect" : "Tap via NFC or scan QR code")
                 .font(.lexend(14, .bold))
@@ -223,104 +215,184 @@ struct ShareProfileScreen: View {
                     Image(decorative: qr, scale: 1)
                         .resizable()
                         .interpolation(.none)
-                        .frame(width: 230, height: 230)
+                        .frame(width: max(0, side - 6), height: max(0, side - 6))
                 } else {
                     Text(model.guest.live?.connectionCodeError ?? "Preparing QR code…")
                         .font(.lexend(12)).foregroundStyle(Color.hex(0x222222))
                         .multilineTextAlignment(.center)
-                        .padding(16)
+                        .padding(12)
                 }
             }
-            .frame(width: 236, height: 236)
+            .frame(width: side, height: side)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(qr == nil ? "Preparing QR code…"
                                 : live ? "Your SocialHub connection QR code" : "QR code opening the displayed sample SocialHub profile")
             .accessibilityValue(live && model.guest.isLive && qr != nil ? "Code \(codeCount)" : "")
             .accessibilityAddTraits(.isImage)
             .accessibilityIdentifier(qr == nil ? "share-qr-loading" : "share-qr")
-            if live {
-                Text(person.handle.isEmpty ? "socialhub" : "socialhub / @\(person.handle)")
-                    .font(.lexend(12, .bold))
-                    .foregroundStyle(theme.ink)
-                    .frame(minHeight: 18)
-                    .padding(.top, 8)
-                    .accessibilityIdentifier("share-connection-name")
-            } else {
-                Button(action: copy) {
-                    Text("socialhub / @\(person.handle)")
-                        .font(.lexend(12, .bold))
-                        .foregroundStyle(theme.ink)
-                        .frame(minHeight: 18)
-                }
-                .buttonStyle(.pressable)
-                .padding(.top, 8)
-                .accessibilityLabel("Copy profile link")
-                .accessibilityIdentifier("share-copy-link")
-            }
         }
-        .frame(width: 236)
     }
 
-    @ViewBuilder private var portrait: some View {
+    // MARK: Invite link
+
+    private var inviteRow: some View {
+        HStack(spacing: 8) {
+            Group {
+                if let invite, let url = URL(string: invite.url) {
+                    // The system share sheet (Messages, Mail, Copy, …): an OS-owned flow.
+                    ShareLink(item: url, subject: Text(InviteLinks.shareTitle), message: Text(InviteLinks.shareText)) {
+                        invitePillLabel
+                    }
+                } else {
+                    Button { Task { await loadInvite() } } label: { invitePillLabel }
+                        .disabled(inviteBusy)
+                }
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel("Share invite link")
+            .accessibilityHint("It works for 7 days, for anyone you send it to.")
+            .accessibilityIdentifier("share-invite-link")
+
+            Button { resetOpen = true } label: {
+                StrokeGlyph(path: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7", size: 18, lineWidth: 2)
+                    .foregroundStyle(theme.muted)
+                    .frame(width: 40, height: 40)
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel("Reset invite link")
+            .accessibilityIdentifier("share-invite-reset")
+        }
+        .frame(height: 40)
+    }
+
+    private var invitePillLabel: some View {
+        HStack(spacing: 8) {
+            StrokeGlyph(path: "M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7", size: 18, lineWidth: 2)
+            Text("Share invite link").font(.lexend(13.6, .semibold))
+        }
+        .foregroundStyle(theme.ink)
+        .padding(.horizontal, 18)
+        .frame(minHeight: 40)
+        .background(Capsule().fill(theme.surface))
+        .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
+        .shadow(color: theme.buttonShadow, radius: 4, x: 0, y: 2)
+        .contentShape(Capsule())
+    }
+
+    /// The link could not be made when Share opened: try again (the pill then shares).
+    private func loadInvite() async {
+        inviteBusy = true
+        defer { inviteBusy = false }
+        do {
+            invite = try await model.ownInviteLink()
+            status = "Your invite link is ready. Tap Share invite link."
+        } catch {
+            status = CoreErrors.message(error, fallback: "Couldn’t get your invite link. Try again.")
+        }
+    }
+
+    private func resetInvite() async {
+        inviteBusy = true
+        defer { inviteBusy = false }
+        do {
+            invite = try await model.ownInviteLink(reset: true)
+            Haptics.success()
+            status = InviteLinks.resetDone
+        } catch {
+            status = CoreErrors.message(error, fallback: "Couldn’t reset your invite link. Try again.")
+        }
+        resetOpen = false
+        AccessibilityNotification.Announcement(status).post()
+    }
+
+    // MARK: Portrait and demo extras
+
+    @ViewBuilder private func portrait(side: CGFloat) -> some View {
         if person.avatar.isEmpty, GeneratedAvatars.shows(person.id) {
             // No profile photo: the generated avatar of this identity (web ShareProfile avatarSrc).
-            GeneratedAvatarView(personId: person.id, size: 170)
+            GeneratedAvatarView(personId: person.id, size: side)
                 .shadow(color: .black.opacity(0.2), radius: 2, x: 0, y: 3)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(person.name)
+                .accessibilityLabel(displayName)
                 .accessibilityAddTraits(.isImage)
                 .accessibilityIdentifier("share-portrait-generated")
         } else if person.avatar.isEmpty {
             // No identity yet: the person glyph in the same round portrait, without the tick.
-            PersonGlyphCircle(size: 170, inset: 0.18)
+            PersonGlyphCircle(size: side, inset: 0.18)
                 .shadow(color: .black.opacity(0.2), radius: 2, x: 0, y: 3)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(person.name)
+                .accessibilityLabel(displayName)
                 .accessibilityAddTraits(.isImage)
                 .accessibilityIdentifier("share-portrait-glyph")
         } else {
-            photoPortrait
+            PersonPhotoFill(person: person)
+                .frame(width: side, height: side)
+                .clipShape(Circle())
+                .shadow(color: .black.opacity(0.2), radius: 2, x: 0, y: 3)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(displayName)
+                .accessibilityAddTraits(.isImage)
+                .accessibilityIdentifier("share-portrait")
         }
     }
 
-    private var photoPortrait: some View {
-        PersonPhotoFill(person: person)
-            .frame(width: 170, height: 170)
-            .clipShape(Circle())
-            .shadow(color: .black.opacity(0.2), radius: 2, x: 0, y: 3)
-            .accessibilityElement(children: .combine)
-            .accessibilityLabel(person.name)
-    }
-
-    // MARK: Meeting request
-
-    private var requester: Person? {
-        guard !dismissed.contains(Self.requesterId), let person = model.person(Self.requesterId), !person.connected else { return nil }
-        return person
-    }
-
-    private func meetingRequest(_ requester: Person) -> some View {
-        let first = ProfileInfo.firstName(requester.name)
-        return Button { requestOpen = true } label: {
-            HStack(spacing: 11) {
-                PersonPhoto(person: requester, size: 29)
-                    .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("\(first) says you have met").font(.lexend(12, .bold))
-                    Text("Tap or swipe up to respond").font(.lexend(12, .bold)).lineSpacing(0)
+    /// The demo's contact buttons (46pt, 10 above) and "Select what to share" (28pt, 12 above):
+    /// the 96pt `ShareLayout.demoExtras`.
+    @ViewBuilder private func demoExtras(_ methods: [ShareContactMethod]) -> some View {
+        HStack(spacing: 12) {
+            ForEach(methods) { method in
+                Button { channel = channel == method.name ? "" : method.name } label: {
+                    WebPhoto(path: method.asset, contentMode: .fit)
+                        .frame(width: 46, height: 46)
                 }
-                .foregroundStyle(theme.ink)
-                .lineLimit(1)
-                .fixedSize()
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Show \(method.name)")
+                .accessibilityAddTraits(channel == method.name ? .isSelected : [])
+                .accessibilityIdentifier("share-channel-\(method.name)")
             }
-            .frame(minHeight: 36)
+        }
+        .frame(height: 46)
+        .padding(.top, 10)
+        .overlay(alignment: .bottom) {
+            if let value = methods.first(where: { $0.name == channel })?.value {
+                Text(value)
+                    .font(.lexend(12))
+                    .foregroundStyle(theme.accent)
+                    .fixedSize()
+                    .alignmentGuide(.bottom) { $0[.top] - 1 }
+                    .accessibilityIdentifier("share-channel-value")
+            }
+        }
+        Button { settingsOpen = true } label: {
+            Text("Select what to share")
+                .font(.lexend(12, .bold))
+                .foregroundStyle(theme.ink)
+                .frame(minHeight: 28)
         }
         .buttonStyle(.pressable)
-        .simultaneousGesture(DragGesture(minimumDistance: 20).onEnded { value in
-            if value.translation.height < -35 { requestOpen = true }
-        })
-        .accessibilityLabel("\(first) says you have met. Respond to request")
-        .accessibilityIdentifier("share-meeting-request")
+        .padding(.top, 12)
+        .accessibilityHint(own ? "Swipe left or right to switch saved profiles" : "")
+        .accessibilityIdentifier("share-select")
+    }
+
+    // MARK: Pending requests
+
+    private var pendingButton: some View {
+        Button {
+            animate(reduced, Motion.section(reduced:)) { model.openRequests(reduced: reduced) }
+        } label: {
+            Text(RequestCopy.pending(pending))
+                .font(.lexend(12.8, .bold))
+                .foregroundStyle(theme.ink)
+                .padding(.horizontal, 18)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .fixedSize()
+        .accessibilityHint("Opens People")
+        .accessibilityIdentifier("share-pending-requests")
     }
 
     // MARK: Gestures and actions
@@ -366,28 +438,23 @@ struct ShareProfileScreen: View {
         if settingsOpen {
             ShareSettingsDialog(personId: personId, presetId: $presetId, status: $status, shareURL: shareURL,
                                 switchPreset: switchPreset, copy: copy, close: { settingsOpen = false })
-        } else if requestOpen, let requester = model.person(Self.requesterId) {
-            ProfileDialog(label: "Respond to meeting request", closeLabel: "Close meeting request",
-                          onClose: { requestOpen = false }) {
-                PersonPhoto(person: requester, size: 85)
-                    .frame(maxWidth: .infinity)
-                Text("\(ProfileInfo.firstName(requester.name)) says you have met")
-                    .font(.lexend(20, .bold)).foregroundStyle(theme.ink).padding(.trailing, 25)
-                Text("“We met at the repair café. It was lovely talking about your project!”")
+        } else if resetOpen {
+            ProfileDialog(label: InviteLinks.resetTitle, maxWidth: 420, onClose: { resetOpen = false }) {
+                Text(InviteLinks.resetTitle)
+                    .font(.lexend(18.4, .bold)).foregroundStyle(theme.ink)
+                    .accessibilityAddTraits(.isHeader)
+                Text(InviteLinks.resetMessage(expiry: invite.flatMap { InviteExpiry.display($0.expiresAt) }))
                     .font(.lexend(14.4)).foregroundStyle(theme.muted)
-                ProfileButton(title: "Accept connection", kind: .primary, identifier: "share-accept") {
-                    Haptics.success()
-                    model.profileAcceptMeetingRequest(from: requester.id)
-                    dismissed.insert(requester.id)
-                    requestOpen = false
-                    status = "Connection accepted."
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("invite-reset-message")
+                ProfileButton(title: "Reset link", kind: .primary, identifier: "invite-reset-confirm") {
+                    Task { await resetInvite() }
                 }
+                .disabled(inviteBusy)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                ProfileButton(title: "Decline", kind: .outline, identifier: "share-decline") {
-                    dismissed.insert(requester.id)
-                    requestOpen = false
-                }
+                ProfileButton(title: "Cancel", kind: .outline, identifier: "invite-reset-cancel") { resetOpen = false }
             }
+            .accessibilityIdentifier("invite-reset-dialog")
         }
     }
 }

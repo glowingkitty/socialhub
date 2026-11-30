@@ -1,11 +1,11 @@
 // Guest (no account) profile and social flows in the fixture guest mode (-SHGuestPreview): the
 // person glyph instead of any "Guest" text, the username and consent sheet that blocks the
 // device identity until accepted and stores the current document versions, Terms and Privacy
-// pages, the original share panel with the connection QR, the requests row with the People
-// badge, in-app banners, the locked attach button and signup username suggestions.
+// pages, the share panel with the connection QR (no invite link for guests), the request cards
+// with the People badge, in-app banners, the locked attach button and signup username suggestions.
 // Named screenshots match frontend/scripts/apple-reference.mjs: guest-profile-button,
-// guest-consent-sheet, guest-own-profile, guest-share, guest-requests-row,
-// guest-requests-sheet, guest-banner, legal-terms.
+// guest-consent-sheet, guest-own-profile, guest-share, guest-request-cards,
+// guest-banner, legal-terms.
 //
 // These run on simulators only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
 //
@@ -153,12 +153,13 @@ final class GuestSocialUITests: SocialHubUITestCase {
             waitFor(any(app, "share-qr"))
             XCTAssertEqual(any(app, "share-qr").label, "Your SocialHub connection QR code")
             waitFor(text(app, "Scan this code to connect"))
-            // A guest has no username: no handle under the QR (and none in it).
-            XCTAssertEqual(any(app, "share-connection-name").label, "socialhub")
+            // No username under the QR; guests have no invite link (accounts only).
+            XCTAssertFalse(any(app, "share-connection-name").exists)
             waitFor(any(app, "share-portrait-glyph"))
             XCTAssertFalse(app.buttons["share-select"].exists)
             XCTAssertFalse(app.buttons["share-copy-link"].exists)
-            XCTAssertFalse(app.buttons["share-meeting-request"].exists)
+            XCTAssertFalse(app.buttons["share-invite-link"].exists)
+            XCTAssertFalse(app.buttons["share-invite-reset"].exists)
             XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'share-channel-'")).firstMatch.exists)
             XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Verified profile'")).firstMatch.exists)
             snapshot(app, "\(device)-\(appearance)-guest-share")
@@ -190,39 +191,29 @@ final class GuestSocialUITests: SocialHubUITestCase {
         XCTAssertEqual(any(app, "profile-name").label, "Mika K.")
     }
 
-    func testRequestsRowBadgeAndSheetKeepTheGridVisible() {
+    /// The request cards replaced the slim row (docs/specs/invite-links.md): the fixture guest's
+    /// `-SHGuestRequests` stand in for live incoming requests and drive the People badge.
+    func testRequestCardsAndBadgeForIncomingRequests() {
         let app = guest("light", ["-SHGuestRequests"])
-        let row = app.buttons["pending-requests-row"]
-        waitFor(row)
-        XCTAssertEqual(row.label, "3 people want to connect")
-        XCTAssertLessThanOrEqual(row.frame.height, 56)
+        let card = any(app, "request-card")
+        waitFor(card)
+        XCTAssertFalse(app.buttons["pending-requests-row"].exists)
+        XCTAssertEqual(card.label, "river_jo says you’ve met. Sent you a request.")
+        XCTAssertEqual(any(app, "request-more").label, "2 more requests")
         XCTAssertEqual(app.buttons["tab-people"].value as? String, "3")
         XCTAssertTrue(app.buttons["tab-people"].label.contains("3 connection requests"))
-        // The first People card (the order follows the widening circles), right below the row.
-        let card = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'person-'")).firstMatch
-        waitFor(card)
-        XCTAssertLessThan(row.frame.maxY, card.frame.minY)
-        XCTAssertLessThan(card.frame.minY, app.windows.firstMatch.frame.height, "The grid stays on screen")
-        snapshot(app, "\(device)-light-guest-requests-row")
+        // Reject is silent: the next card, a status line, and the badge goes down.
+        app.buttons["request-reject"].tap()
+        waitFor(any(app, "request-status"))
+        XCTAssertEqual(any(app, "request-status").label, "Rejected river_jo. You can undo this in Settings.")
+        XCTAssertEqual(any(app, "request-card").label, "mika_42 says you’ve met. Sent you a request.")
+        XCTAssertEqual(app.buttons["tab-people"].value as? String, "2")
+        snapshot(app, "\(device)-light-guest-request-cards")
 
-        row.tap()
-        waitFor(app.buttons["accept-r1"])
-        app.buttons["accept-r1"].tap()
-        waitFor(any(app, "pending-requests-status"))
-        XCTAssertEqual(any(app, "pending-requests-status").label, "Connected with river_jo.")
-        app.buttons["decline-r2"].tap()
-        XCTAssertEqual(any(app, "pending-requests-status").label, "Declined mika_42.")
-        snapshot(app, "\(device)-light-guest-requests-sheet")
-        app.buttons["pending-requests-close"].tap()
-        waitFor(row)
-        XCTAssertEqual(row.label, "sam wants to connect")
-        XCTAssertEqual(app.buttons["tab-people"].value as? String, "1")
-
-        // Accounts and guests without requests have no row and no badge.
+        // Accounts in the demo see the demo's requesters instead, and no badge.
         app.terminate()
         let account = launch()
-        waitFor(account.buttons["person-lena"])
-        XCTAssertFalse(account.buttons["pending-requests-row"].exists)
+        waitFor(any(account, "request-card"))
         XCTAssertEqual(account.buttons["tab-people"].value as? String ?? "", "")
     }
 
@@ -230,7 +221,7 @@ final class GuestSocialUITests: SocialHubUITestCase {
         let app = guest("light", ["-SHGuestBanners", "request"])
         let open = app.buttons["banner-open-request-preview"]
         waitFor(open)
-        XCTAssertEqual(open.label, "Connection request: river_jo wants to connect. Tap to review the request. Open")
+        XCTAssertEqual(open.label, "Connection request: river_jo says you’ve met. Tap to see the request in People. Open")
         snapshot(app, "\(device)-light-guest-banner")
         app.buttons["banner-dismiss-request-preview"].tap()
         XCTAssertTrue(open.waitForNonExistence(timeout: 3))
@@ -252,12 +243,12 @@ final class GuestSocialUITests: SocialHubUITestCase {
         XCTAssertTrue(stack.buttons["banner-open-request-preview"].waitForNonExistence(timeout: 3))
         stack.terminate()
 
-        // Tapping a request banner opens the requests sheet on People.
+        // Tapping a request banner opens People with the request cards at the top.
         let tap = guest("light", section: "chats", ["-SHGuestBanners", "request", "-SHGuestRequests"])
         let banner = tap.buttons["banner-open-request-preview"]
         waitFor(banner)
         banner.tap()
-        waitFor(tap.buttons["accept-r1"])
+        waitFor(tap.buttons["request-accept"])
         XCTAssertTrue(tap.buttons["tab-people"].isSelected)
     }
 

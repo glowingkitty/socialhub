@@ -165,8 +165,8 @@ public final class LiveSession {
     public private(set) var prompt: ProfilePrompt?
 
     // Social state (web `social`).
-    public private(set) var incoming: [PendingRequest] = []
-    public private(set) var outgoing: [PendingRequest] = []
+    public internal(set) var incoming: [PendingRequest] = []
+    public internal(set) var outgoing: [PendingRequest] = []
     /// Core id → username received end-to-end from that person.
     public private(set) var names: [String: String] = [:]
     /// Peer core id → core ids of shared connections, matched on this device from the peer
@@ -709,14 +709,25 @@ public final class LiveSession {
         var incoming: [PendingRequest] = []
         var outgoing: [PendingRequest] = []
         for row in rows {
-            let person = row["sender"].isNull ? row["peer"] : row["sender"]
-            guard let coreId = person["id"].text else { continue }
-            remember(person)
-            let name = row["name"].text ?? displayName(coreId, fallback: person["card_name"].text ?? person["username"].text)
-            let request = PendingRequest(id: row["id"].string ?? "", personId: personId(coreId), name: name)
+            guard let request = requestView(row) else { continue }
             if (row["direction"].string ?? "incoming") == "outgoing" { outgoing.append(request) } else { incoming.append(request) }
         }
         return (incoming, outgoing)
+    }
+
+    /// A request row for People and Settings (web real.ts `requestView`): the private name and
+    /// photo they sealed to us with the request (`intro`, opened by the core), else the name
+    /// known already; `via` says how they asked.
+    func requestView(_ row: JSONValue) -> PendingRequest? {
+        let person = row["sender"].isNull ? row["peer"] : row["sender"]
+        guard let coreId = person["id"].text else { return nil }
+        remember(person)
+        let intro = row["intro"]
+        let name = intro["name"].text ?? row["name"].text
+            ?? displayName(coreId, fallback: person["card_name"].text ?? person["username"].text)
+        let photo = intro["photo"]["data"].text.flatMap { Data(base64Encoded: $0) }
+        return PendingRequest(id: row["id"].string ?? "", personId: personId(coreId), name: name,
+                              avatar: self.person(personId(coreId))?.picture ?? "", photo: photo, via: row["via"].text)
     }
 
     public func acceptRequest(_ id: String) async throws {

@@ -18,6 +18,14 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var signedIn = false
     var anonymous = true
     var requests: [JSONValue] = []
+    /// Incoming requests rejected silently (`connection_requests {rejected: true}`).
+    var rejectedRequests: [JSONValue] = []
+    /// Invite links (docs/specs/invite-links.md): the link version, email setting, the
+    /// `invite_link_inspect` answer and registered alert tokens.
+    var inviteVersion = 1
+    var emailRequests = true
+    var nativeApp = false
+    var inspectResult: JSONValue = ["peer": ["id": "p7", "username": "noa"], "connected": false, "pending": .null]
     var connections: [JSONValue] = []
     var names: [String: JSONValue] = [:]
     /// Private names from connections' peer cards (`peer_cards_sync` → `private_names`).
@@ -111,7 +119,29 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 if let mutuals { result["mutuals"] = .object(mutuals) }
                 if let privateNames { result["private_names"] = .object(privateNames) }
                 return .object(result)
-            case "connection_requests": return .array(requests)
+            case "connection_requests": return .array(args["rejected"].bool == true ? rejectedRequests : requests)
+            case "invite_link":
+                if args["reset"].bool == true { inviteVersion += 1 }
+                return ["token": .string("tok\(inviteVersion)" + String(repeating: "A", count: 43 - 3 - String(inviteVersion).count)),
+                        "version": .number(Double(inviteVersion)), "expires_at": "2026-12-07T10:00:00Z",
+                        "fingerprint": .string(String(repeating: "ab", count: 32)), "name": "Ari B"]
+            case "invite_link_inspect": return inspectResult
+            case "invite_link_request": return ["id": "req-link", "state": "pending", "peer": inspectResult["peer"]]
+            case "connection_reject":
+                let id = args["id"].string ?? ""
+                if let row = requests.first(where: { $0["id"].string == id }) { rejectedRequests.append(row) }
+                requests.removeAll { $0["id"].string == id }
+                return [:]
+            case "connection_restore":
+                let id = args["id"].string ?? ""
+                if let row = rejectedRequests.first(where: { $0["id"].string == id }) { requests.append(row) }
+                rejectedRequests.removeAll { $0["id"].string == id }
+                return [:]
+            case "email_settings": return ["connection_requests": .bool(emailRequests), "native_app": .bool(nativeApp)]
+            case "email_settings_set":
+                emailRequests = args["connection_requests"].bool ?? emailRequests
+                return ["connection_requests": .bool(emailRequests), "native_app": .bool(nativeApp)]
+            case "alert_token": nativeApp = true; return [:]
             case "connections": return .array(connections)
             case "chats": return ["chats": .array(chatList)]
             // The app reads chats through `group_info` (one-to-one chats: `kind: direct`).
@@ -526,7 +556,8 @@ final class LiveSessionTests: XCTestCase {
         bridge.requests.append(["id": "in1", "direction": "incoming", "sender": ["id": "p4", "username": "sam"], "name": .null])
         await session.poll()
         XCTAssertEqual(shown.map(\.id), ["request-in1"])
-        XCTAssertEqual(shown.last?.title, "sam wants to connect")
+        XCTAssertEqual(shown.last?.title, "sam says you’ve met")
+        XCTAssertEqual(shown.last?.body, "Tap to see the request in People")
         XCTAssertEqual(shown.last?.target, .requests)
 
         // The outgoing request was accepted: it leaves the list and the person is connected.
@@ -585,7 +616,7 @@ final class LiveSessionTests: XCTestCase {
         try await session.declineRequest("r1")
         try await session.acceptRequest("r2")
         XCTAssertEqual(session.badgeCount, 10)
-        XCTAssertEqual(PendingRequest.summary(Array(session.incoming.prefix(1))), "user3 wants to connect")
+        XCTAssertEqual(session.incoming.first?.name, "user3")
     }
 
     // MARK: Names

@@ -7,7 +7,7 @@
 // Web counterparts: frontend/src/lib/pages/PeoplePage.tsx, PeoplePage.css,
 // frontend/src/lib/circle-order.ts, frontend/src/lib/demo-filler.ts,
 // frontend/src/lib/components/SectionList.tsx, SectionList.css, SectionOverview.tsx,
-// PeopleGroup.tsx, ProfileCard.tsx, FilterPanel.tsx, PendingRequests.tsx, frontend/src/lib/circles.ts,
+// PeopleGroup.tsx, ProfileCard.tsx, FilterPanel.tsx, RequestCards.tsx, frontend/src/lib/circles.ts,
 // list-groups.ts, contact-cards.ts, people-map.ts, demo-settings.ts, frontend/src/lib/interests.ts,
 // frontend/src/lib/components/InterestFilter.tsx (the Interests group; sorting inside each circle)
 import SwiftUI
@@ -79,12 +79,9 @@ struct PeopleScreen: View {
         return SectionScroll(identifier: "people-list", topGap: 0,
                              collectionMaxWidth: CollectionLayout.maxWidth, fullWidthHeader: header) {
             VStack(alignment: .leading, spacing: 0) {
-                // One slim row; the grid starts right below it (web PendingRequests).
-                if (GuestPreviewLabel.fixtureGuest || model.guest.isLive) && !model.guest.requests.isEmpty {
-                    PendingRequestsRow()
-                        .padding(.top, 12)
-                        .padding(.bottom, -12)
-                }
+                // "These people say you've met" above everything else: one card at a time
+                // (docs/specs/invite-links.md; web RequestCards).
+                RequestCardsView(requests: model.requestCards, availableWidth: metrics.contentWidth)
                 if model.showsPublicPreview && model.publicPreviewFailed {
                     Text("Public profiles couldn’t load.")
                         .font(.lexend(13.6))

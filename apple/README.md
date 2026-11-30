@@ -178,6 +178,61 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Share screen, invite links and request cards (30 Nov 2026, Marco; mirrors web `5bf226a` and the
+  server/core `0876b54`; docs/specs/invite-links.md). Kit: `InviteLinks.swift` (link build/parse
+  `/i/<token>#f=<fingerprint>&n=<name>` like `invite-link.ts`, visitor errors and sheet copy,
+  `RequestSwipe` 96 pt / 30 pt at 0.6 pt/ms flick / tilt 0.07°·pt clamped ±14° / stamp past 40 pt,
+  `RequestCopy`, `DemoRequests` amina/sofia/ellie, `EmailSettings`, `ShareLayout` = the web's
+  `--free`/`--qr`/`--portrait`), `LiveInvites.swift` (`invite_link`, `invite_link_inspect`,
+  `invite_link_request`, `connection_reject`, `connection_restore`, `connection_requests
+  {rejected}`, `email_settings(_set)`, `alert_token`), request rows decode `intro` (private name
+  and photo) and `via` (`LiveSession.requestView`, `PendingRequest.photo/via`), the request banner
+  reads "<name> says you’ve met · Tap to see the request in People". App: `ShareProfileScreen`
+  (one column sized by the height, no username, private name and photo, "Share invite link" via
+  `ShareLink` + "Reset invite link" with the custom "Reset your invite link?" dialog, bottom circle
+  only while requests are pending; the old "Jonas says you have met" pill and dialog are gone),
+  `RequestCardsView` (replaces `PendingRequestsView.swift`: one square card, X and green check
+  outside it with "We’ve met", drag with tilt and stamps, ←/→ on the focused card, VoiceOver
+  actions, "N more requests", haptics), `AppModel+Requests.swift` (accept → "where you met" via
+  `AddContactLaunch.accepted`: the add-contact form prefilled with the private name, photo and
+  profile link, back to People), `ConnectionSettingsView.swift` (Settings → Privacy and security →
+  Rejected requests with Undo; Notifications and reminders → Email notifications → New connection
+  requests), `InviteSheet.swift` (an opened `/i/…` link: sign up / log in for guests, Send
+  connection request → Request sent for accounts, the web's error lines), `AlertPushes.swift`
+  (APNs device token → `alert_token` for accounts, notification tap with `kind:
+  connection_request` opens People; app delegate adaptors; macOS gets the
+  `com.apple.developer.aps-environment` entitlement in `project.yml`). Tests: kit
+  `InviteLinksTests` (round trip, parse rules, demo link, errors and sheet copy, swipe thresholds
+  and tilt, wording, demo requesters, share sizes fit 520–1024 pt) and `LiveInvitesTests` (intro
+  and via on rows, silent reject/restore/rejected list, link/reset/inspect/send, email setting,
+  alert token, `invite_link_unavailable`); `FakeBridge` answers the new ops; `LocalProfileTests`
+  and `LiveSessionTests` updated for the new banner and wording. UI tests `InviteLinksUITests`:
+  `testShareScreenFitsAndOffersTheInviteLink`, `testResetAsksFirstAndPendingCircleOpensPeople`,
+  `testCardsShowOneAtATimeWithButtonsOutside`, `testDragRightAcceptsAndOpensWhereYouMet`,
+  `testShortDragSpringsBackAndLeaningShowsTheStamp`, `testRejectIsSilentAndUndoInSettings`,
+  `testVoiceOverActionsAcceptAndReject`, `testEmailNotificationSetting`,
+  `testInviteLinkOpensTheInviteSheetOverPeople`, `testInviteLinkAsksAGuestToSignUp`; changed
+  `GuestSocialUITests.testRequestCardsAndBadgeForIncomingRequests` (was the requests row test),
+  the guest share and banner assertions, `ProfileUITests.testShareProfileShowsQRCode`,
+  `LiveGuestUITests` (no `share-connection-name`). Screenshots: `share-invite`,
+  `share-invite-reset`, `people-request-cards`, `request-card-lean-accept`,
+  `request-accepted-where-you-met`, `settings-rejected-requests`, `settings-email-notifications`,
+  `invite-sheet-demo`, `invite-sheet-signed-out`, `guest-request-cards` (not yet in
+  `frontend/scripts/apple-reference.mjs` STATES; `guest-requests-row`/`guest-requests-sheet` there
+  are obsolete). Kit compiled (`swift build`); app, UI test and kit test files `swiftc -parse` only.
+  Parity: matches the web in copy, order, sizes and behaviour. Allowed differences used: the
+  system share sheet for "Share invite link" on iPhone, iPad and Mac (the web shares on phones and
+  copies elsewhere; the share sheet has Copy), haptics on accept/reject, APNs alert pushes instead
+  of web push, the demo's email note reads as a registered native app ("The SocialHub app on your
+  iPhone, iPad or Mac notifies you…"). Open points: universal links for `/i/*` need the web
+  build's apple-app-site-association to list `/i/*` (today only `/s/*`, infra/staging/Dockerfile),
+  so on devices an invite link opens the web until then (the app handles it when opened via
+  `onOpenURL`/`-SHOpenURL`); the request cards' drag runs alongside the People scroll (vertical
+  drags scroll, horizontal ones move the card) instead of the web's `touch-action: pan-y`; the
+  fixture guest's "Sign up" in the invite sheet shows Close (the fixture has no account sheet path
+  for invites; live guests get Sign up / Log in); not yet seen on a device: APNs registration and
+  the macOS push entitlement on a TestFlight build.
+
 - Scroll state (30 Nov 2026, web scroll-state.spec.ts): checked, no Apple change needed. Every
   route (profile, Edit profile, event, space, share) is a fresh `RouteView` keyed by its route
   (`.id(route)`) with its own scroll view, so it starts at its top; the list underneath keeps its
@@ -1369,7 +1424,8 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   `03f299c`/`dcb862e`). New `GuestSocialUITests` on iPhone and iPad:
   `testProfileButtonShowsGlyphInsteadOfGuestText`, `testConsentSheetBlocksIdentityUntilAcceptedAndStoresVersions`,
   `testTermsAndPrivacyAreReachable`, `testOwnProfileAndShareUseTheOriginalScreens`,
-  `testRequestsRowBadgeAndSheetKeepTheGridVisible`, `testBannersDismissSwipeAutoDismissAndOpen`,
+  `testRequestsRowBadgeAndSheetKeepTheGridVisible` (replaced 30 Nov 2026 by
+  `testRequestCardsAndBadgeForIncomingRequests`, invite links), `testBannersDismissSwipeAutoDismissAndOpen`,
   `testAttachButtonIsDisabledForGuests` and `testSignupUsernameStartsFromTheLocalNameAndSuggestsFreeOnes`.
   Kit: `LocalProfileTests` (username rules, consent keys and versions, stale versions, username
   suggestions, banner queue, request summary and badge, legal markdown blocks); the kit and its

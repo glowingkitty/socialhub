@@ -97,10 +97,10 @@ final class LocalProfileTests: XCTestCase {
         XCTAssertEqual(InAppBanner.message(id: "1", sender: "mika_42", text: "", conversationId: "c").body, "Sent a message")
     }
 
-    func testRequestSummaryAndBadge() {
-        let one = [PendingRequest(id: "r1", personId: "acct:a1", name: "river_jo")]
-        XCTAssertEqual(PendingRequest.summary(one), "river_jo wants to connect")
-        XCTAssertEqual(PendingRequest.summary(one + one + one), "3 people want to connect")
+    func testRequestWordingAndBadge() {
+        XCTAssertEqual(RequestCopy.pending(1), "1 person says you’ve met")
+        XCTAssertEqual(RequestCopy.pending(3), "3 people say you’ve met")
+        XCTAssertEqual(InAppBanner.request(PendingRequest(id: "r1", personId: "acct:a1", name: "Ari")).title, "Ari says you’ve met")
         XCTAssertNil(PendingRequest.badge(0))
         XCTAssertEqual(PendingRequest.badge(9), "9")
         XCTAssertEqual(PendingRequest.badge(12), "9+")

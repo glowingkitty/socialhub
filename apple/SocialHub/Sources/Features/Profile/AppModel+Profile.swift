@@ -1,10 +1,10 @@
 // Profile actions: follow, Met ↔ Close friend, remove connection, "We've met" requests,
-// starting a chat from a profile, saving your own profile and answering a meeting request.
+// starting a chat from a profile and saving your own profile (requests: People/AppModel+Requests.swift).
 // State changes go through `state`, which the app model persists.
 //
 // Web counterparts: frontend/src/lib/pages/ProfilePage.tsx (follow, setRelation,
 // removeConnection, sendMeetingRequest, withdrawMeetingRequest, saveProfile, message),
-// frontend/src/lib/components/ShareProfile.tsx (accept), frontend/src/lib/demo.ts (startChat)
+// frontend/src/lib/demo.ts (startChat)
 import SwiftUI
 import SocialHubKit
 
@@ -67,15 +67,6 @@ extension AppModel {
             }
         }
         notify("Your demo profile has been updated.")
-    }
-
-    /// "X says you have met" → Accept connection.
-    func profileAcceptMeetingRequest(from id: String) {
-        updatePerson(id) { person in
-            person.connected = true
-            person.following = true
-        }
-        state.meetingRequests[id] = nil
     }
 
     /// Edit the shared display name or channels of a share preset (own profile).

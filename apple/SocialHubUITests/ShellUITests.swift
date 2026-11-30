@@ -156,7 +156,8 @@ enum SettingsGroupID {
         case "menu-delete-account": return nil
         default:
             if item.hasPrefix("menu-legal-") { return "legal" }
-            if item.hasPrefix("reply-reminders") { return "notifications" }
+            if item.hasPrefix("reply-reminders") || item.hasPrefix("email-") { return "notifications" }
+            if item.hasPrefix("rejected-") { return "privacy" }
             if item.hasPrefix("appearance-") || item.hasPrefix("palette-") || item.hasPrefix("card-style-")
                 || (item.hasPrefix("Use ") && item.hasSuffix(" palette")) { return "appearance" }
             if item.hasPrefix("population-") { return "about" }

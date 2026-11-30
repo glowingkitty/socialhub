@@ -52,7 +52,8 @@ public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
         case "menu-delete-account": nil
         default:
             if item.hasPrefix("menu-legal-") { .legal }
-            else if item.hasPrefix("reply-reminders") { .notifications }
+            else if item.hasPrefix("reply-reminders") || item.hasPrefix("email-") { .notifications }
+            else if item.hasPrefix("rejected-") { .privacy }
             else if item.hasPrefix("appearance-") || item.hasPrefix("palette-") || item.hasPrefix("card-style-") || (item.hasPrefix("Use ") && item.hasSuffix(" palette")) { .appearance }
             else if item.hasPrefix("population-") { .about }
             else { nil }

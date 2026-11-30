@@ -169,6 +169,12 @@ final class AppModel: DemoStateHolder {
     var verificationOpen = false
     var verifyCardHidden = UserDefaults.standard.bool(forKey: VerifyCard.hiddenKey)
     var demoVerification: VerificationStatus?
+    /// An invite link the app opened (docs/specs/invite-links.md): kept in memory only, never
+    /// logged; the invite sheet shows while it is set (Features/Guest/InviteSheet.swift).
+    var inviteLink: InviteLink?
+    /// The fixture demo's invite link version and email setting (web fixtures.ts `demoInvite`).
+    var demoInviteVersion = 1
+    var demoEmailRequests = true
     /// Live mode: one person's posts page (web ProfilePage `authorPosts`), by person id.
     var authorPosts: [String: [Post]] = [:]
     /// Events and projects (Features/Events/AppModel+Items.swift): covers and photos of items
@@ -374,6 +380,13 @@ final class AppModel: DemoStateHolder {
     }
 
     func openPostURL(_ url: URL) {
+        // `/i/<token>#f=<fingerprint>&n=<name>`: someone's invite link (docs/specs/invite-links.md);
+        // the invite sheet opens over People (web captureInviteLink → `/#people`).
+        if let link = InviteLinks.parse(url) {
+            inviteLink = link
+            if section != .people { select(.people) }
+            return
+        }
         // `/s/<token>#k=<key>`: a post shared by link (the key stays in memory only).
         if let target = ShareLinks.target(url) {
             openSharedLink(target)

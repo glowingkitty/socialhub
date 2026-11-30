@@ -214,11 +214,14 @@ final class ProfileUITests: SocialHubUITestCase {
         app.buttons["share-profile"].tap()
         waitFor(element(app, "share-qr"))
         waitFor(app.staticTexts["Tap via NFC or scan QR code"])
-        waitFor(app.buttons["share-copy-link"])
+        // No username link under the QR any more; the demo plays an account with an invite link.
+        XCTAssertFalse(app.buttons["share-copy-link"].exists)
+        waitFor(app.buttons["share-invite-link"])
         app.buttons["share-select"].tap()
         waitFor(element(app, "share-url"))
         app.buttons["share-done"].tap()
-        waitFor(app.buttons["share-meeting-request"])
+        // The demo's requesters are pending: the bottom circle (docs/specs/invite-links.md).
+        waitFor(app.buttons["share-pending-requests"])
     }
 
     /// Named screenshots for the web comparison: profile, person, share-profile.

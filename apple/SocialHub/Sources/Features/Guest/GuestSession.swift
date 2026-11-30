@@ -12,7 +12,8 @@
 //   -SHLegacyUsername <u>   start with a pre-30-Nov-2026 record: username only (migration)
 //   -SHStaleConsent         start with "Mika" and an outdated consent ("Updated terms")
 //   -SHKeepLocalProfile     keep the stored profile between UI test launches
-//   -SHGuestRequests        three fixture connection requests (fixture mode)
+//   -SHGuestRequests        three fixture connection requests (fixture mode; the People request
+//                           cards and badge use them instead of the demo's requesters)
 //   -SHGuestBanners request|accepted|message|stack   banners shown after launch (fixture mode)
 //
 // Web counterparts: frontend/src/lib/local-profile.ts, frontend/src/lib/social.ts,
@@ -37,7 +38,10 @@ final class GuestSession {
     @ObservationIgnored private var waiting: [@MainActor () -> Void] = []
 
     private var fixtureRequests: [PendingRequest] = []
-    var requestsOpen = false
+    /// Fixture stand-ins rejected on the request cards (Settings lists them to undo).
+    private(set) var fixtureRejected: [PendingRequest] = []
+    /// `-SHGuestRequests`: the fixture guest's requests stand in for live incoming ones.
+    @ObservationIgnored private var fixtureIncoming = false
     private var fixtureBanners = BannerQueue()
     /// The Terms of Use or Privacy Policy shown over the app (menu or consent sheet).
     var legalDoc: LegalDoc?
@@ -79,6 +83,8 @@ final class GuestSession {
     /// Set while the name and consent sheet is open.
     var prompt: ProfilePrompt? { live?.prompt ?? fixturePrompt }
     var requests: [PendingRequest] { live?.incoming ?? fixtureRequests }
+    /// Requests come from the core (or the fixture guest's stand-ins), not the demo's requesters.
+    var simulatesIncoming: Bool { live != nil || fixtureIncoming }
     var banners: BannerQueue { live?.banners ?? fixtureBanners }
 
     var hasProfile: Bool { !name.isEmpty && consent?.isCurrent == true }
@@ -127,6 +133,7 @@ final class GuestSession {
         fixtureConsent = store.consent
         identityCreatedAt = store.hasProfile ? Date() : nil
         if live == nil, active, testing, arguments.contains("-SHGuestRequests") {
+            fixtureIncoming = true
             fixtureRequests = [
                 PendingRequest(id: "r1", personId: "acct:a1", name: "river_jo"),
                 PendingRequest(id: "r2", personId: "acct:a2", name: "mika_42"),
@@ -172,6 +179,7 @@ final class GuestSession {
         fixtureConsent = nil
         identityCreatedAt = nil
         fixtureRequests = []
+        fixtureRejected = []
         privacySheet = nil
         legalDoc = nil
     }
@@ -220,23 +228,18 @@ final class GuestSession {
 
     // MARK: Requests and banners
 
-    /// Accepts or declines a request; `done` gets the status line ("Connected with …").
-    func answer(_ id: String, accept: Bool, done: @escaping @MainActor (String) -> Void) {
-        guard let request = requests.first(where: { $0.id == id }) else { return }
-        let status = accept ? "Connected with \(request.name)." : "Declined \(request.name)."
-        if let live {
-            Task {
-                do {
-                    if accept { try await live.acceptRequest(id) } else { try await live.declineRequest(id) }
-                    done(status)
-                } catch {
-                    done(CoreErrors.message(error))
-                }
-            }
-            return
-        }
+    /// Fixture stand-ins (`-SHGuestRequests`): accept removes the request; reject moves it to
+    /// the rejected list (live requests go through the core, AppModel+Requests.swift).
+    func answerFixture(_ id: String, reject: Bool) {
+        guard let request = fixtureRequests.first(where: { $0.id == id }) else { return }
         fixtureRequests.removeAll { $0.id == id }
-        done(status)
+        if reject { fixtureRejected.append(request) }
+    }
+
+    func restoreFixture(_ id: String) {
+        guard let request = fixtureRejected.first(where: { $0.id == id }) else { return }
+        fixtureRejected.removeAll { $0.id == id }
+        fixtureRequests.append(request)
     }
 
     /// Shows a banner once and announces it politely to VoiceOver.

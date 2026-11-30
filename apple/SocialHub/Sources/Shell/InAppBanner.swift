@@ -136,16 +136,14 @@ struct InAppBannerItem: View {
 }
 
 extension AppModel {
-    /// Where a tapped banner leads: the requests sheet on People, a person, or a chat.
+    /// Where a tapped banner leads: the request cards on People, a person, or a chat.
     func openBannerTarget(_ target: BannerTarget?, reduced: Bool) {
         guard let target else { return }
         overlay = .none
         switch target {
         case .requests:
-            if section != .people { prepareSwitch(to: .people) }
-            animate(reduced, Motion.section(reduced:)) { select(.people) }
-            routes[.people] = []
-            guest.requestsOpen = true
+            // People opens at its top, where "These people say you've met" shows the requests.
+            openRequests(reduced: reduced)
         case .person(let id):
             if section != .people { prepareSwitch(to: .people) }
             animate(reduced, Motion.section(reduced:)) { select(.people) }

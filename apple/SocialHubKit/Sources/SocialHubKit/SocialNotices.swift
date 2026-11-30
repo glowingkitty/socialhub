@@ -1,9 +1,9 @@
 // In-app notices for connection requests, accepted connections and new chat messages: the
-// banner queue (at most 3, 5 s each) and the pending-requests summary and badge. Presentation
+// banner queue (at most 3, 5 s each) and the People badge for pending requests. Presentation
 // state only; what to announce is decided by the caller.
 //
 // Web counterparts: frontend/src/lib/notifications.ts, frontend/src/lib/social.ts,
-// frontend/src/lib/components/PendingRequests.tsx, NavBadge.tsx
+// frontend/src/lib/components/RequestCards.tsx, NavBadge.tsx
 import Foundation
 
 public enum BannerKind: String, Sendable, CaseIterable {
@@ -43,8 +43,8 @@ public struct InAppBanner: Identifiable, Equatable, Sendable {
     }
 
     public static func request(_ request: PendingRequest) -> InAppBanner {
-        InAppBanner(id: "request-\(request.id)", kind: .request, title: "\(request.name) wants to connect",
-                    body: "Tap to review the request", avatar: request.avatar, target: .requests, personId: request.personId)
+        InAppBanner(id: "request-\(request.id)", kind: .request, title: "\(request.name) says you’ve met",
+                    body: "Tap to see the request in People", avatar: request.avatar, target: .requests, personId: request.personId)
     }
 
     public static func accepted(id: String, name: String, personId: String, avatar: String = "") -> InAppBanner {
@@ -92,15 +92,16 @@ public struct PendingRequest: Identifiable, Equatable, Sendable {
     public var id: String
     /// "acct:<id>" of the other person.
     public var personId: String
+    /// Their private name from the request's sealed introduction, else their known name.
     public var name: String
     public var avatar: String
-    public init(id: String, personId: String, name: String, avatar: String = "") {
+    /// The private photo they sent with the request (decoded by the core; never on the server).
+    public var photo: Data?
+    /// How they asked: `qr` (scanned in person), `link` (your invite link), or nil (direct).
+    public var via: String?
+    public init(id: String, personId: String, name: String, avatar: String = "", photo: Data? = nil, via: String? = nil) {
         self.id = id; self.personId = personId; self.name = name; self.avatar = avatar
-    }
-
-    /// The slim row above the People grid.
-    public static func summary(_ requests: [PendingRequest]) -> String {
-        requests.count == 1 ? "\(requests[0].name) wants to connect" : "\(requests.count) people want to connect"
+        self.photo = photo; self.via = via
     }
 
     /// The People tab badge: nothing at 0, "9+" over 9.

@@ -7,6 +7,7 @@ import SocialHubKit
 // when it is taller than the screen.
 //
 // Web counterparts: frontend/src/lib/components/SettingsMenu.tsx, AppShell.tsx (group contents),
+// ConnectionSettings.tsx (Rejected requests, Email notifications),
 // frontend/tests/flows/settings-menu.spec.ts
 struct DemoMenu: View {
     @Environment(AppModel.self) private var model
@@ -196,10 +197,13 @@ struct DemoMenu: View {
                     .font(.lexend(10.4)).foregroundStyle(theme.muted)
                     .padding(.top, 10)
                 CallRelaySettingView()
+                // Silent rejects can be undone here (docs/specs/invite-links.md).
+                RejectedRequestsView()
             }
         case .notifications:
             ReminderSettingsView()
             SpeechModelSettingsView()
+            EmailNotificationSettingsView()
         case .appearance:
             ChoiceRow(title: "Appearance", options: DemoSettings.Appearance.allCases.map { ($0, $0.label) },
                       selection: bound.settings.appearance, identifier: "appearance")

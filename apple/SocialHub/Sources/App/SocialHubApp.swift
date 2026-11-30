@@ -8,7 +8,8 @@
 //   -SHAppearance light|dark, -SHPalette terracotta|lagoon|orchid
 //   -SHReduceMotion      finish motion at once
 //   -SHSection people|posts|events|spaces|chats|add_contact|profile
-//   -SHOpenURL <URL>     test a cold launch into an own post or a share link (/s/<token>#k=<key>)
+//   -SHOpenURL <URL>     test a cold launch into an own post, a share link (/s/<token>#k=<key>)
+//                        or an invite link (/i/<token>#f=<fingerprint>&n=<name>)
 //   -SHShareLinkWarned   the one-time share-link warning counts as seen (UI tests start without it)
 //   -SHPostPersistence <UUID>  isolate a test repository that survives relaunch
 //   -SHFixtures          fixture data instead of the live core (UI tests asserting fixture content)
@@ -26,6 +27,12 @@ import SocialHubKit
 @main
 struct SocialHubApp: App {
     @State private var model: AppModel
+    // The APNs device token for request pushes arrives through the app delegate (AlertPushes.swift).
+    #if canImport(UIKit)
+    @UIApplicationDelegateAdaptor(SocialHubAppDelegate.self) private var appDelegate
+    #elseif canImport(AppKit)
+    @NSApplicationDelegateAdaptor(SocialHubAppDelegate.self) private var appDelegate
+    #endif
 
     init() {
         // Before the first post is sent: the continued-processing launch handler (iOS 26+).
@@ -138,13 +145,17 @@ struct RootView: View {
             .task { ChatReminders.shared.start(model) }
             // The live core: reopen this device, then poll every 3 s while the app is active.
             .task { await model.startLive() }
+            // Request pushes: the device token, sent again whenever an account signs in.
+            .task { AlertPushes.shared.start(model) }
+            .task(id: model.guest.live?.isSignedIn == true) { await AlertPushes.shared.sync() }
             .onChange(of: scenePhase) { _, phase in
                 model.guest.live?.setAppActive(phase == .active)
                 (model.calls as? CallEngine)?.setAppActive(phase == .active)
             }
-            // Own post links, `/p/<id>` and share links `/s/<token>#k=<key>` (they open the
-            // author's profile with the post pinned); universal links arrive as a browsing
-            // activity whose webpageURL keeps the fragment (the key).
+            // Own post links, `/p/<id>`, share links `/s/<token>#k=<key>` (they open the
+            // author's profile with the post pinned) and invite links `/i/<token>#f=…&n=…` (the
+            // invite sheet over People); universal links arrive as a browsing activity whose
+            // webpageURL keeps the fragment.
             .onOpenURL { model.openPostURL($0) }
             .onContinueUserActivity(NSUserActivityTypeBrowsingWeb) { activity in
                 if let url = activity.webpageURL { model.openPostURL(url) }

@@ -13,11 +13,13 @@
 // everything only fades.
 //
 // One navigation control: the back button at the top left, labelled with its destination
-// ("‹ People" on the scanner, "‹ Scan" on the new-contact form, "‹ <name>" when editing).
+// ("‹ People" on the scanner, "‹ Scan" on the new-contact form, "‹ <name>" when editing,
+// "‹ People" on "where you met" after accepting a request in People).
 //
 // Web counterparts: frontend/src/lib/pages/AddContactPage.tsx, AddContactPage.css,
 // frontend/src/lib/reveal-flow.ts, frontend/src/lib/connection-qr.ts,
-// frontend/src/lib/backend/contact-map.ts (sharedToDraft), docs/specs/private-profile.md
+// frontend/src/lib/backend/contact-map.ts (sharedToDraft), docs/specs/private-profile.md,
+// frontend/src/lib/accepted-contact.ts, docs/specs/invite-links.md
 import SwiftUI
 import SocialHubKit
 
@@ -57,6 +59,8 @@ struct AddContactScreen: View {
     @State var pendingConnect: PendingConnect?
     /// The contact saved before a failed request (an expired code): a retry updates it.
     @State var savedId: String?
+    /// The form is "where you met" after accepting a request in People (back returns there).
+    @State var fromAccepted = false
     @State var prefilling = false
     @State var sendingRequest = false
     @State var cameraStatus: CameraStatus = .starting
@@ -161,7 +165,7 @@ struct AddContactScreen: View {
             hidesHeaderCircle: layout?.formCircleHidden ?? false,
             revealing: layout != nil,
             submitLabel: pendingConnect != nil ? "Save and send request" : nil,
-            autoLocate: pendingConnect != nil,
+            autoLocate: pendingConnect != nil || fromAccepted,
             gatherings: PrivateProfile.gatheringPlaces(events: model.state.events, spaces: model.state.spaces, fixtures: model.fixtures),
             onAddPlatform: addPlatform,
             onSave: save,
@@ -304,6 +308,9 @@ struct AddContactScreen: View {
             let name = model.savedContact(editingId).map(ContactBook.displayName) ?? "contact"
             return ("Back to \(name)", ProfileInfo.firstName(name), cancelForm)
         }
+        if mode == .form, draft != nil, fromAccepted {
+            return ("Back to people", "People", { model.closeAddContact(reduced: reduced) })
+        }
         if mode == .form, draft != nil { return ("Back to scanner", "Scan", formToScan) }
         if mode == .scan, scanPlatform != nil, draft != nil { return ("Back to the contact form", "Contact", platformScanToForm) }
         return ("Back to people", "People", { model.closeAddContact(reduced: reduced) })
@@ -346,6 +353,18 @@ struct AddContactScreen: View {
         if AddContactLaunch.shared.importSignal {
             AddContactLaunch.shared.importSignal = false
             importingSignal = true
+        }
+        // Just accepted a request: their private name and photo from the request, and the
+        // profile link, in the form (web AddContactPage `accepted`).
+        if let accepted = AddContactLaunch.shared.accepted {
+            AddContactLaunch.shared.accepted = nil
+            var next = ContactDraft()
+            next.name = accepted.name
+            next.accounts = [PrivateMessengers.profileLinkAccount(accepted.personId)]
+            draft = next
+            pendingPhoto = accepted.photo
+            fromAccepted = true
+            mode = .form
         }
         if let id = AddContactLaunch.shared.editId {
             AddContactLaunch.shared.editId = nil
