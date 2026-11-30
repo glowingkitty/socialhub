@@ -157,7 +157,17 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
     await bp.screenshot({ path: info.outputPath('friend-people-card.png') });
     await card.click();
     await expect(header(bp).locator('.header-bg img')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
-    await expect(header(bp).locator('.header-ai')).toHaveCount(0);
+    // Until A's peer card (with the private background's key) arrives, B sees the public one
+    // (AI labelled); then the private one, which carries no label.
+    await expect.poll(async () => {
+      if (await header(bp).locator('.header-ai').count() === 0) return 0;
+      await bp.goto('/#people');
+      await card.click();
+      await header(bp).locator('.header-bg img').waitFor();
+      await bp.waitForTimeout(1500);
+      return header(bp).locator('.header-ai').count();
+    }, { timeout: 120_000, intervals: [2_000] }).toBe(0);
+    await expect(header(bp).locator('.header-bg img')).toHaveAttribute('src', /^blob:/);
     // Someone else's picture and background open no editor.
     await expect(header(bp).getByRole('button', { name: /Change (background|profile pictures)/ })).toHaveCount(0);
     await bp.screenshot({ path: info.outputPath('friend-sees-private.png') });
