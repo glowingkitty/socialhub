@@ -169,14 +169,18 @@ export class Client {
   async post(text,audience='public',parent_id=null) {
     const post_id=id();const parent=parent_id?await this.call('GET','/posts/'+parent_id):null;
     if(parent&&parent.body_access!=='available')throw new Error('parent_unreadable');
-    let epoch=null;
-    if(audience!=='public'){const result=await this.call('GET','/audiences/current/'+audience);epoch=result.ready?result.epoch:(await this.shareAudiences()).filter(e=>e.kind===audience).sort((a,b)=>b.version-a.version)[0];}
+    let epoch=null,epochKey=null;
+    if(parent) {
+      // A comment inherits its post's audience: sealed for the post's own audience version.
+      const root=parent.root_id===parent.id?parent:await this.call('GET','/posts/'+parent.root_id);
+      if(root.header.visibility==='private'){epoch={id:root.header.epoch_id};epochKey=await this.audienceKey(root.header.epoch_id,root.author.id);}
+    } else if(audience!=='public'){const result=await this.call('GET','/audiences/current/'+audience);epoch=result.ready?result.epoch:(await this.shareAudiences()).filter(e=>e.kind===audience).sort((a,b)=>b.version-a.version)[0];epochKey=this.ownEpochKey(epoch);}
     const context={v:1,post_id,author_id:this.account.id,parent_id,root_id:parent?.root_id||post_id,visibility:epoch?'private':'public',epoch_id:epoch?.id||null};
     let payload={text},wrapped_key=null;
     if(epoch) {
       const key=crypt('random_key').key;
       payload=crypt('seal',{key,plaintext:b64(bytes({text})),context:ctx('post-body',context)});
-      wrapped_key=crypt('seal',{key:this.ownEpochKey(epoch),plaintext:key,context:ctx('post-key',context)});
+      wrapped_key=crypt('seal',{key:epochKey,plaintext:key,context:ctx('post-key',context)});
     }
     const header={...context,payload_digest:digest(payload),key_digest:digest(wrapped_key)};
     const notice={v:1,purpose:'reply-notice',post_id,author_id:this.account.id,parent_id,root_id:context.root_id,header_digest:digest(header)};
@@ -192,7 +196,7 @@ export class Client {
     let body=record.payload;
     if(h.visibility==='private') {
       const {payload_digest,key_digest,...context}=h;
-      const key=crypt('open',{key:await this.audienceKey(h.epoch_id,h.author_id),envelope:record.wrapped_key,context:ctx('post-key',context)}).plaintext;
+      const key=crypt('open',{key:await this.audienceKey(h.epoch_id,record.audience_owner||h.author_id),envelope:record.wrapped_key,context:ctx('post-key',context)}).plaintext;
       body=plain(crypt('open',{key,envelope:record.payload,context:ctx('post-body',context)}).plaintext);
     }
     return {id:record.id,author:record.author.username,body,created_at:record.created_at};
