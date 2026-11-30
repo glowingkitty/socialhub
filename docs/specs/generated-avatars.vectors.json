@@ -1,0 +1,166 @@
+{
+  "about": "Generated avatar test vectors (docs/specs/generated-avatars.md): key = hex input bytes. Checked by Rust, TypeScript and Swift tests.",
+  "v": 1,
+  "vectors": [
+    {
+      "background": "#8A6A3B",
+      "cells": "1010111011000001000111011",
+      "foreground": "#FFFFFF",
+      "key": "",
+      "palette": 5,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#8A6A3B\"/><path fill=\"#FFFFFF\" d=\"M30 30h20v20h-20zM70 30h20v20h-20zM110 30h20v20h-20zM30 50h20v20h-20zM50 50h20v20h-20zM90 50h20v20h-20zM110 50h20v20h-20zM30 90h20v20h-20zM110 90h20v20h-20zM30 110h20v20h-20zM50 110h20v20h-20zM90 110h20v20h-20zM110 110h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#3F7D4E",
+      "cells": "1111100000100011000100000",
+      "foreground": "#FFFFFF",
+      "key": "0000000000000000000000000000000000000000000000000000000000000000",
+      "palette": 3,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#3F7D4E\"/><path fill=\"#FFFFFF\" d=\"M30 30h20v20h-20zM50 30h20v20h-20zM70 30h20v20h-20zM90 30h20v20h-20zM110 30h20v20h-20zM30 70h20v20h-20zM110 70h20v20h-20zM30 90h20v20h-20zM110 90h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#167B80",
+      "cells": "1111101110000001010101010",
+      "foreground": "#FFFFFF",
+      "key": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "palette": 1,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#167B80\"/><path fill=\"#FFFFFF\" d=\"M30 30h20v20h-20zM50 30h20v20h-20zM70 30h20v20h-20zM90 30h20v20h-20zM110 30h20v20h-20zM50 50h20v20h-20zM70 50h20v20h-20zM90 50h20v20h-20zM30 90h20v20h-20zM70 90h20v20h-20zM110 90h20v20h-20zM50 110h20v20h-20zM90 110h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#B4476E",
+      "cells": "1111111011000000010010001",
+      "foreground": "#FFFFFF",
+      "key": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f",
+      "palette": 4,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#B4476E\"/><path fill=\"#FFFFFF\" d=\"M30 30h20v20h-20zM50 30h20v20h-20zM70 30h20v20h-20zM90 30h20v20h-20zM110 30h20v20h-20zM30 50h20v20h-20zM50 50h20v20h-20zM90 50h20v20h-20zM110 50h20v20h-20zM70 90h20v20h-20zM30 110h20v20h-20zM110 110h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#197B68",
+      "cells": "0000010001101010000010101",
+      "foreground": "#FFFFFF",
+      "key": "b19057bc6559b496db66e2c808df28884e738f92b7535ac96485298d20e70444",
+      "palette": 7,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#197B68\"/><path fill=\"#FFFFFF\" d=\"M30 50h20v20h-20zM110 50h20v20h-20zM30 70h20v20h-20zM70 70h20v20h-20zM110 70h20v20h-20zM30 110h20v20h-20zM70 110h20v20h-20zM110 110h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#197B68",
+      "cells": "1101101010011100111001110",
+      "foreground": "#FFFFFF",
+      "key": "3cd25717c484228f0b7212e6d9779fe05e4500b301a10154211ad39553a7ec79",
+      "palette": 7,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#197B68\"/><path fill=\"#FFFFFF\" d=\"M30 30h20v20h-20zM50 30h20v20h-20zM90 30h20v20h-20zM110 30h20v20h-20zM50 50h20v20h-20zM90 50h20v20h-20zM50 70h20v20h-20zM70 70h20v20h-20zM90 70h20v20h-20zM50 90h20v20h-20zM70 90h20v20h-20zM90 90h20v20h-20zM50 110h20v20h-20zM70 110h20v20h-20zM90 110h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#B4476E",
+      "cells": "1111101110101011111100000",
+      "foreground": "#FFFFFF",
+      "key": "a75d7db92f548f78c40446d447d24d0e7af022fec817b4d21e35a871c6b21540",
+      "palette": 4,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#B4476E\"/><path fill=\"#FFFFFF\" d=\"M30 30h20v20h-20zM50 30h20v20h-20zM70 30h20v20h-20zM90 30h20v20h-20zM110 30h20v20h-20zM50 50h20v20h-20zM70 50h20v20h-20zM90 50h20v20h-20zM30 70h20v20h-20zM70 70h20v20h-20zM110 70h20v20h-20zM30 90h20v20h-20zM50 90h20v20h-20zM70 90h20v20h-20zM90 90h20v20h-20zM110 90h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#8A6A3B",
+      "cells": "1010101010111110101010001",
+      "foreground": "#FFFFFF",
+      "key": "f8708af492f746cd898a6be96f7bf1ccf6fb50a60cc3b8987508967c313090bc",
+      "palette": 5,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#8A6A3B\"/><path fill=\"#FFFFFF\" d=\"M30 30h20v20h-20zM70 30h20v20h-20zM110 30h20v20h-20zM50 50h20v20h-20zM90 50h20v20h-20zM30 70h20v20h-20zM50 70h20v20h-20zM70 70h20v20h-20zM90 70h20v20h-20zM110 70h20v20h-20zM50 90h20v20h-20zM90 90h20v20h-20zM30 110h20v20h-20zM110 110h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#197B68",
+      "cells": "1101110101001000111000000",
+      "foreground": "#FFFFFF",
+      "key": "acacfb97fbc1536224bf21baa3608ae34e87390a7c2f8b5fd203975de3228967",
+      "palette": 7,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#197B68\"/><path fill=\"#FFFFFF\" d=\"M30 30h20v20h-20zM50 30h20v20h-20zM90 30h20v20h-20zM110 30h20v20h-20zM30 50h20v20h-20zM70 50h20v20h-20zM110 50h20v20h-20zM70 70h20v20h-20zM50 90h20v20h-20zM70 90h20v20h-20zM90 90h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#8A6A3B",
+      "cells": "1000110001011100010000100",
+      "foreground": "#FFFFFF",
+      "key": "8e1ff1dea91335e4b5df8bffe848bca8ee64fb288c3c474f97bbbadbef913f54",
+      "palette": 5,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#8A6A3B\"/><path fill=\"#FFFFFF\" d=\"M30 30h20v20h-20zM110 30h20v20h-20zM30 50h20v20h-20zM110 50h20v20h-20zM50 70h20v20h-20zM70 70h20v20h-20zM90 70h20v20h-20zM70 90h20v20h-20zM70 110h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#3B72A6",
+      "cells": "1101101010001001000101010",
+      "foreground": "#FFFFFF",
+      "key": "56bde695d1335ad247466cc72481caec11845f6042de6430f0d24a42f07c25e5",
+      "palette": 6,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#3B72A6\"/><path fill=\"#FFFFFF\" d=\"M30 30h20v20h-20zM50 30h20v20h-20zM90 30h20v20h-20zM110 30h20v20h-20zM50 50h20v20h-20zM90 50h20v20h-20zM70 70h20v20h-20zM30 90h20v20h-20zM110 90h20v20h-20zM50 110h20v20h-20zM90 110h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#8858A8",
+      "cells": "0111001110010100101011011",
+      "foreground": "#FFFFFF",
+      "key": "e180d0eff50897a8bb55a1704d70d5539fea008983aa924feff423174974a692",
+      "palette": 2,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#8858A8\"/><path fill=\"#FFFFFF\" d=\"M50 30h20v20h-20zM70 30h20v20h-20zM90 30h20v20h-20zM50 50h20v20h-20zM70 50h20v20h-20zM90 50h20v20h-20zM50 70h20v20h-20zM90 70h20v20h-20zM50 90h20v20h-20zM90 90h20v20h-20zM30 110h20v20h-20zM50 110h20v20h-20zM90 110h20v20h-20zM110 110h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#167B80",
+      "cells": "1111101110110111101100000",
+      "foreground": "#FFFFFF",
+      "key": "9ff09ac8727bdb16afcb0baf7f885fe3cfa02961702f2d1dc9ec78178099fdfa",
+      "palette": 1,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#167B80\"/><path fill=\"#FFFFFF\" d=\"M30 30h20v20h-20zM50 30h20v20h-20zM70 30h20v20h-20zM90 30h20v20h-20zM110 30h20v20h-20zM50 50h20v20h-20zM70 50h20v20h-20zM90 50h20v20h-20zM30 70h20v20h-20zM50 70h20v20h-20zM90 70h20v20h-20zM110 70h20v20h-20zM30 90h20v20h-20zM50 90h20v20h-20zM90 90h20v20h-20zM110 90h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#AE5136",
+      "cells": "0111000100011101101111111",
+      "foreground": "#FFFFFF",
+      "key": "e31eeb68c61b58ce365f3ef77af6fd30ca5f2a271d5e76e7800a91995d3204cb",
+      "palette": 0,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#AE5136\"/><path fill=\"#FFFFFF\" d=\"M50 30h20v20h-20zM70 30h20v20h-20zM90 30h20v20h-20zM70 50h20v20h-20zM50 70h20v20h-20zM70 70h20v20h-20zM90 70h20v20h-20zM30 90h20v20h-20zM50 90h20v20h-20zM90 90h20v20h-20zM110 90h20v20h-20zM30 110h20v20h-20zM50 110h20v20h-20zM70 110h20v20h-20zM90 110h20v20h-20zM110 110h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#8A6A3B",
+      "cells": "0101000000011100101000100",
+      "foreground": "#FFFFFF",
+      "key": "b89a62ec55840246c4e69f652de49cf3842432ccdb315b1bfbddc163db5972fe",
+      "palette": 5,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#8A6A3B\"/><path fill=\"#FFFFFF\" d=\"M50 30h20v20h-20zM90 30h20v20h-20zM50 70h20v20h-20zM70 70h20v20h-20zM90 70h20v20h-20zM50 90h20v20h-20zM90 90h20v20h-20zM70 110h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#B4476E",
+      "cells": "1010100000110111000110101",
+      "foreground": "#FFFFFF",
+      "key": "624c2483820a7aee7eed8efb4288a3c0e29a5a157843c4c8e8629f9b41d71c2e",
+      "palette": 4,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#B4476E\"/><path fill=\"#FFFFFF\" d=\"M30 30h20v20h-20zM70 30h20v20h-20zM110 30h20v20h-20zM30 70h20v20h-20zM50 70h20v20h-20zM90 70h20v20h-20zM110 70h20v20h-20zM30 90h20v20h-20zM110 90h20v20h-20zM30 110h20v20h-20zM70 110h20v20h-20zM110 110h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#B4476E",
+      "cells": "0111010001011100101001110",
+      "foreground": "#FFFFFF",
+      "key": "736f6369616c6875622d706572736f6e2f6d65",
+      "palette": 4,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#B4476E\"/><path fill=\"#FFFFFF\" d=\"M50 30h20v20h-20zM70 30h20v20h-20zM90 30h20v20h-20zM30 50h20v20h-20zM110 50h20v20h-20zM50 70h20v20h-20zM70 70h20v20h-20zM90 70h20v20h-20zM50 90h20v20h-20zM90 90h20v20h-20zM50 110h20v20h-20zM70 110h20v20h-20zM90 110h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#B4476E",
+      "cells": "0101010001001000101000000",
+      "foreground": "#FFFFFF",
+      "key": "736f6369616c6875622d706572736f6e2f6d6172636f",
+      "palette": 4,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#B4476E\"/><path fill=\"#FFFFFF\" d=\"M50 30h20v20h-20zM90 30h20v20h-20zM30 50h20v20h-20zM110 50h20v20h-20zM70 70h20v20h-20zM50 90h20v20h-20zM90 90h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#167B80",
+      "cells": "1010101110110110010000000",
+      "foreground": "#FFFFFF",
+      "key": "736f6369616c6875622d706572736f6e2f616363743a336632613963",
+      "palette": 1,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#167B80\"/><path fill=\"#FFFFFF\" d=\"M30 30h20v20h-20zM70 30h20v20h-20zM110 30h20v20h-20zM50 50h20v20h-20zM70 50h20v20h-20zM90 50h20v20h-20zM30 70h20v20h-20zM50 70h20v20h-20zM90 70h20v20h-20zM110 70h20v20h-20zM70 90h20v20h-20z\"/></svg>"
+    },
+    {
+      "background": "#3B72A6",
+      "cells": "1101101110110111010110001",
+      "foreground": "#FFFFFF",
+      "key": "736f6369616c6875622d706572736f6e2f7075626c69632d707265766965773a6f6e65",
+      "palette": 6,
+      "svg": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"160\" height=\"160\" viewBox=\"0 0 160 160\" data-avatar=\"generated-v1\"><rect width=\"160\" height=\"160\" fill=\"#3B72A6\"/><path fill=\"#FFFFFF\" d=\"M30 30h20v20h-20zM50 30h20v20h-20zM90 30h20v20h-20zM110 30h20v20h-20zM50 50h20v20h-20zM70 50h20v20h-20zM90 50h20v20h-20zM30 70h20v20h-20zM50 70h20v20h-20zM90 70h20v20h-20zM110 70h20v20h-20zM30 90h20v20h-20zM70 90h20v20h-20zM110 90h20v20h-20zM30 110h20v20h-20zM110 110h20v20h-20z\"/></svg>"
+    }
+  ]
+}

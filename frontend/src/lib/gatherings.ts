@@ -120,6 +120,7 @@ export interface CoreItemView {
   kind?: "event" | "project";
   author: string;
   author_id: string;
+  author_key?: string;
   created_at: string;
   body_access?: string;
   visibility?: "public" | "private";

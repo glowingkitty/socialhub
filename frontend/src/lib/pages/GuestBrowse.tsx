@@ -2,8 +2,8 @@ import { useEffect, useState } from "react";
 import { API_URL } from "#lib/backend/mode";
 import GuestIntro from "#lib/components/GuestIntro";
 import { panels } from "#lib/panels";
-import { placeholderAvatar } from "#lib/contact-cards";
 import { demo } from "#lib/demo";
+import { rememberIdentityKey } from "#lib/generated-avatar";
 import { useStore } from "#lib/store";
 import type { Person, Section } from "#lib/types";
 import EventsPage from "./EventsPage";
@@ -13,13 +13,15 @@ import SpacesPage from "./SpacesPage";
 import ProfilePage from "./ProfilePage";
 import "./GuestBrowse.css";
 
-type PublicProfile = { id: string; username: string; name: string; city: string | null };
+type PublicProfile = { id: string; username: string; name: string; city: string | null; signing_public_key?: string };
 type Preview = { people: PublicProfile[]; posts: GuestPublicPost[] };
 
 function displayPerson(profile: PublicProfile): Person {
+  // No photo in the preview: the generated avatar of their public key.
+  rememberIdentityKey(`public-preview:${profile.id}`, profile.signing_public_key);
   return {
     id: `public-preview:${profile.id}`, name: profile.name, handle: profile.username,
-    location: profile.city ?? "", avatar: placeholderAvatar(profile.name), cover: "", tagline: "",
+    location: profile.city ?? "", avatar: "", cover: "", tagline: "",
     about: "", connected: false, following: false, mutual: 0, interests: [],
   };
 }

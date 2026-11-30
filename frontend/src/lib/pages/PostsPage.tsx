@@ -1,5 +1,6 @@
 import { sectionHasItems } from "#lib/section-items";
 import AudienceIcon from "#lib/components/AudienceIcon";
+import { generatedAvatarSrc } from "#lib/generated-avatar";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { backend } from "#lib/backend";
 import PostComposer, { focusPostComposer } from "#lib/components/PostComposer";
@@ -27,7 +28,6 @@ import { usePage } from "#lib/router";
 import { demo, ui, notify } from "#lib/demo";
 import PostCard from "#lib/components/PostCard";
 import { me as sampleMe } from "#lib/fixtures";
-import { placeholderAvatar } from "#lib/contact-cards";
 import type { Post } from "#lib/types";
 import { floating, setMapView, sortOf } from "#lib/floating";
 import { personById } from "#lib/demo";
@@ -39,6 +39,8 @@ import SharedVisitPost from "#lib/components/SharedVisitPost";
 export interface GuestPublicPost {
   id: string;
   username: string;
+  /** The author's public key: their generated avatar. */
+  signing_public_key?: string;
   text: string;
   created_at: string;
 }
@@ -234,9 +236,9 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
           {guestPreview.unavailable ? <p role="status" className="guest-data-label">Public posts couldn’t load.</p> : null}
           {publicPosts.length ? <section aria-label="Public posts" className="guest-public-posts sc-postspage stack post-feed">
             <h2 className="guest-data-label">Public posts</h2>
-            {publicPosts.map(({ id, username, text, created_at }) => (
+            {publicPosts.map(({ id, username, text, created_at, signing_public_key }) => (
               <PostCard key={id} guestPublic post={{ id, authorId: username, text, time: "", createdAt: created_at, audience: "public", likes: 0, liked: false, comments: [] }}
-                author={{ ...sampleMe, id: username, name: username, handle: username, avatar: placeholderAvatar(username), closeFriend: false }}
+                author={{ ...sampleMe, id: username, name: username, handle: username, avatar: generatedAvatarSrc(username, signing_public_key), closeFriend: false }}
                 onAuthor={() => {}} />
             ))}
           </section> : null}

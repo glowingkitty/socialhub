@@ -106,9 +106,10 @@ async fn health(State(s): State<AppState>) -> Result<Json<Value>> {
 }
 
 async fn public_preview(State(s): State<AppState>) -> Result<Json<Value>> {
-    let people: Vec<(String, String, String, Option<String>, Value)> = sqlx::query_as(
+    // `signing_public_key` (public) draws the generated avatar (docs/specs/generated-avatars.md).
+    let people: Vec<(String, String, String, Option<String>, Value, String)> = sqlx::query_as(
         "SELECT id, username, coalesce(nullif(left(public_profile->>'name', 80), ''), username),
-                nullif(left(public_profile->>'city', 80), ''), public_profile::jsonb
+                nullif(left(public_profile->>'city', 80), ''), public_profile::jsonb, signing_public_key
          FROM accounts
          WHERE username IS NOT NULL AND profile_status = 'validated'
            AND public_profile::jsonb->'guest_visible' = 'true'::jsonb
@@ -116,8 +117,14 @@ async fn public_preview(State(s): State<AppState>) -> Result<Json<Value>> {
     )
     .fetch_all(&s.pool)
     .await?;
-    let posts: Vec<(String, String, String, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
-        "SELECT p.id, a.username, p.payload->>'text', p.created_at
+    let posts: Vec<(
+        String,
+        String,
+        String,
+        chrono::DateTime<chrono::Utc>,
+        String,
+    )> = sqlx::query_as(
+        "SELECT p.id, a.username, p.payload->>'text', p.created_at, a.signing_public_key
          FROM posts p JOIN accounts a ON a.id = p.author_id
          WHERE p.parent_id IS NULL AND p.visibility = 'public' AND p.status = 'published'
            AND a.username IS NOT NULL AND p.payload->>'text' IS NOT NULL
@@ -126,14 +133,14 @@ async fn public_preview(State(s): State<AppState>) -> Result<Json<Value>> {
     .fetch_all(&s.pool)
     .await?;
     Ok(Json(json!({
-        "people": people.into_iter().map(|(id, username, name, city, profile)| {
-            let mut person = json!({"id":id,"username":username,"name":name,"city":city});
+        "people": people.into_iter().map(|(id, username, name, city, profile, key)| {
+            let mut person = json!({"id":id,"username":username,"name":name,"city":city,"signing_public_key":key});
             if let Some(interests) = crate::interests::public_interests(&profile) {
                 person["interests"] = interests;
             }
             person
         }).collect::<Vec<_>>(),
-        "posts": posts.into_iter().map(|(id, username, text, created_at)| json!({"id":id,"username":username,"text":text,"created_at":created_at})).collect::<Vec<_>>(),
+        "posts": posts.into_iter().map(|(id, username, text, created_at, key)| json!({"id":id,"username":username,"text":text,"created_at":created_at,"signing_public_key":key})).collect::<Vec<_>>(),
     })))
 }
 /// `GET /public/authors/{id}/posts` (no account): one author's published public posts, newest

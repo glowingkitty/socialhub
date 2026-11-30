@@ -9,6 +9,7 @@ use std::collections::BTreeMap;
 
 pub mod anonymous;
 pub mod audience;
+pub mod avatar;
 pub mod calls;
 pub mod contact_form;
 pub mod contact_model;

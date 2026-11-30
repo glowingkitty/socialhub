@@ -289,8 +289,9 @@ export default function ProfileHeader(props: Props) {
   // Own profile: the private name large, @username small below (lib/display-name.ts).
   const name = contact ? contactDisplayName(contact) : person ? (own ? privateNameOf(person) : person.name) : "";
   const ownHandle = own && person ? usernameOf(person) : "";
-  // An own profile without a photo shows the generic person glyph (never a fixture picture).
-  const photo = contact ? photoUrl(contact.photoId) : person?.avatar ? avatarSrc(person) : undefined;
+  // People without a photo show the generated avatar of their identity; an own profile before
+  // this device has an identity the generic person glyph (never a fixture picture).
+  const photo = contact ? photoUrl(contact.photoId) : person ? avatarSrc(person) || undefined : undefined;
   const first = name.split(" ")[0];
   // Saved contacts: Message opens their preferred messenger (shown in the tooltip).
   const messenger = contact ? messageTarget(contact) : null;

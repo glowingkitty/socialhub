@@ -286,6 +286,19 @@ impl<T: Transport + Clone> Session<T> {
                 self.client.mutual_connections()
             }
             "username_check" => self.client.username_check(arg(args, "username")?)?,
+            // Generated default avatar (docs/specs/generated-avatars.md): `{"key":<base64 signing
+            // public key>}` or `{"person_id"}` for a person without a known key. No I/O.
+            "generated_avatar" => {
+                use socialhub_client_core::avatar;
+                let key = match opt(args, "key") {
+                    Some(_) => socialhub_client_core::decoded(&args["key"])?,
+                    None => avatar::fallback_key(arg(args, "person_id")?),
+                };
+                let generated = avatar::generate(&key);
+                let mut view = json!(generated);
+                view["svg"] = json!(avatar::svg(&generated));
+                view
+            }
             "guest_connect" => {
                 self.online_guest()?;
                 self.authed(|c| c.publish_device())?;

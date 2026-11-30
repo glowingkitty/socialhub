@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import Modal from "#lib/Modal";
 import type { PendingRequest } from "#lib/social";
-import PersonIcon from "./PersonIcon";
+import { generatedAvatarSrc } from "#lib/generated-avatar";
 import "./PendingRequests.css";
 
 interface Props {
@@ -13,8 +13,9 @@ interface Props {
   onOpenChange?: (open: boolean) => void;
 }
 
+/** Their photo, else the generated avatar of their identity (names are shown beside it). */
 function Avatar({ request }: { request: PendingRequest }) {
-  return request.avatar ? <img src={request.avatar} alt="" /> : <PersonIcon />;
+  return <img src={request.avatar || generatedAvatarSrc(request.personId)} alt="" />;
 }
 
 /**

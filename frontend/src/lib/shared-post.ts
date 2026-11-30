@@ -5,7 +5,7 @@
  */
 import { backend } from "./backend";
 import { demo } from "./demo";
-import { placeholderAvatar } from "./contact-cards";
+import { generatedAvatarSrc } from "./generated-avatar";
 import type { Person, Post } from "./types";
 
 export interface SharedPost {
@@ -44,9 +44,10 @@ export function viewOf(post: Post): Post {
   } as Post;
 }
 
-export function sharedAuthor(name: string): Person {
+/** The author of a post opened from a link: their generated avatar when the link names them. */
+export function sharedAuthor(name: string, authorId?: string): Person {
   return {
-    id: "shared", name, handle: `@${name}`, avatar: placeholderAvatar(name), location: "", tagline: "", about: "",
+    id: "shared", name, handle: `@${name}`, avatar: authorId ? generatedAvatarSrc(authorId) : "", location: "", tagline: "", about: "",
     cover: "", connected: false, following: false, mutual: 0, interests: [],
   } as unknown as Person;
 }

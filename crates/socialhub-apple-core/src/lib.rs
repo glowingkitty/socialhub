@@ -615,6 +615,52 @@ mod tests {
     }
 
     #[test]
+    fn generated_avatars_come_from_the_public_signing_key() {
+        // docs/specs/generated-avatars.md: the shared vectors, then a guest's own avatar from
+        // the signing key in its status (what its connections see without a photo).
+        let vectors: Value = serde_json::from_str(include_str!(
+            "../../../docs/specs/generated-avatars.vectors.json"
+        ))
+        .unwrap();
+        let zeros = &vectors["vectors"][1];
+        assert_eq!(zeros["key"], "0".repeat(64));
+        let core = core_for_tests();
+        let out = call(
+            core,
+            "generated_avatar",
+            &json!({"key": STANDARD.encode([0u8; 32])}).to_string(),
+        );
+        assert_eq!(out["result"]["cells"], zeros["cells"]);
+        assert_eq!(out["result"]["svg"], zeros["svg"]);
+        let marco = vectors["vectors"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|v| v["key"] == "736f6369616c6875622d706572736f6e2f6d6172636f");
+        let fallback = call(core, "generated_avatar", r#"{"person_id":"marco"}"#);
+        assert_eq!(fallback["result"]["svg"], marco.unwrap()["svg"]);
+
+        let status = call(core, "guest_start", r#"{"username":"ava_avatar"}"#);
+        let key = status["result"]["account"]["signing_public_key"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let own = call(core, "generated_avatar", &json!({ "key": key }).to_string());
+        let bytes = STANDARD.decode(&key).unwrap();
+        assert_eq!(bytes.len(), 32);
+        assert_eq!(
+            own["result"]["svg"],
+            socialhub_client_core::avatar::svg(&socialhub_client_core::avatar::generate(&bytes))
+        );
+        unsafe { sh_core_free(core) };
+    }
+
+    fn core_for_tests() -> *mut SHCore {
+        let url = CString::new("http://127.0.0.1:9/api").unwrap();
+        unsafe { sh_core_new(url.as_ptr()) }
+    }
+
+    #[test]
     fn null_handles_and_strings_fail_cleanly() {
         unsafe {
             assert!(sh_core_new(ptr::null()).is_null());

@@ -8,7 +8,6 @@ import { observable } from "./store";
 import { pushBanner } from "./notifications";
 import { sectionHref } from "./navigation";
 import { panels } from "./panels";
-import { placeholderAvatar } from "./contact-cards";
 
 export interface PendingRequest {
   id: string;
@@ -93,7 +92,7 @@ export async function pollSocial() {
         if (latest && !latest.own)
           pushBanner({
             id: `message-${id}-${sequence}`, kind: "message", title: latest.sender, body: latest.text || "Sent a message",
-            avatar: latest.avatar ?? placeholderAvatar(latest.sender),
+            avatar: latest.avatar ?? "",
             href: sectionHref("chats", { preservePanel: false, query: { panel: `chat:${id}` } }),
           });
       }

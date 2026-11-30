@@ -45,6 +45,8 @@
  *   3 ring r 34, stroke 14, no fill, at (80, 80).
  */
 
+import { generatedAvatarSrc, hasIdentityKey } from "./generated-avatar";
+
 export type MediaMode = "full" | "none";
 export type PictureShape = "landscape" | "portrait" | "square";
 
@@ -189,7 +191,13 @@ export function stickerPlaceholder(id: string): string {
 const isLocal = (url: string) => url.startsWith("data:") || url.startsWith("blob:");
 const replaced = (url: string | undefined) => !!url && (mediaOff || url.startsWith("media:")) && !isLocal(url);
 
+/**
+ * A person's shown picture: their photo (its placeholder in "none" mode), else the generated
+ * avatar of their identity (lib/generated-avatar.ts, docs/specs/generated-avatars.md). "" only
+ * for your own profile while this device has no identity yet (the person glyph).
+ */
 export function avatarSrc(person: { id: string; name: string; avatar: string }): string {
+  if (!person.avatar) return person.id === "me" && !hasIdentityKey("me") ? "" : generatedAvatarSrc(person.id);
   return replaced(person.avatar) ? avatarPlaceholder(person.id, person.name) : person.avatar;
 }
 export function coverSrc(person: { id: string; cover: string }): string {

@@ -80,6 +80,9 @@ impl<T: Transport> Client<T> {
             Ok(mut view) => {
                 let header = &record["header"];
                 view["author_id"] = record["author"]["id"].clone();
+                // The verified author's public signing key: their generated avatar
+                // (docs/specs/generated-avatars.md).
+                view["author_key"] = record["author"]["signing_public_key"].clone();
                 view["visibility"] = header["visibility"].clone();
                 view["audience_kind"] = record["audience_kind"].clone();
                 view["epoch_id"] = header["epoch_id"].clone();

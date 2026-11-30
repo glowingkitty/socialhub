@@ -387,7 +387,7 @@ impl<T: Transport> Client<T> {
             crate::decode_json(&opened["plaintext"])?
         };
         Ok(
-            json!({"id":record["id"],"author":r["author"]["username"],"author_id":header["author_id"],"body":body,"created_at":record["created_at"],"labels":record["labels"],"body_access":"available","shared_by_link":true}),
+            json!({"id":record["id"],"author":r["author"]["username"],"author_id":header["author_id"],"author_key":r["author"]["signing_public_key"],"body":body,"created_at":record["created_at"],"labels":record["labels"],"body_access":"available","shared_by_link":true}),
         )
     }
 

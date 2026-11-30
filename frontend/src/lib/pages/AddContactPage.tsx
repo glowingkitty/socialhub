@@ -271,7 +271,10 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
     const email = parseContactLink(`mailto:${handle}@example.test`);
     if (email) shared.push(toAccount(email, "shared"));
     const city = person.homeCity ?? person.location;
-    const photo = await fetch(avatarSrc(person)).then((response) => (response.ok ? response.blob() : undefined)).catch(() => undefined);
+    // Only a real photo is copied; the generated avatar is never saved as a contact photo.
+    const photo = person.avatar
+      ? await fetch(avatarSrc(person)).then((response) => (response.ok ? response.blob() : undefined)).catch(() => undefined)
+      : undefined;
     setPendingConnect({ personId: person.id, name: person.name });
     startPrefilled({
       ...emptyDraft(),

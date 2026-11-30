@@ -32,7 +32,8 @@ Palette order is `#AE5136`, `#167B80`, `#D27B32`, `#6B5CA5`, `#3F7D4E`,
   tile, centre 64px white semibold initials. Take the first Unicode letter or
   number in each of the first two whitespace-delimited words, uppercase the result,
   and show a question mark if neither word has one. The host keeps its existing mask,
-  dimensions, and rim.
+  dimensions, and rim. This stands in for a removed demo photo only: people without any photo
+  show their generated avatar in both modes (`generated-avatars.md`, original, not removable media).
 - **Picture** uses `cover/<person-id>`, `post/<post-id>`, `event/<event-id>`,
   `space/<space-id>`, `project/<project-id>`, or `compose/<fixture-photo-name>`.
   Its background is palette entry `hash % 8`. Draw in a 600×400 (landscape),

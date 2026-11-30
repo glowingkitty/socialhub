@@ -111,6 +111,7 @@ export default function AppShell({
   preview = false,
 }: Props) {
   useStore();
+  const ownAvatar = avatarSrc(demo.me);
   const page = usePage();
   const guestAccount = useGuestAccount();
   // Signed in to a real account (the account sheet holds sync, passkeys, devices and log out).
@@ -675,13 +676,15 @@ export default function AppShell({
               aria-hidden={ownProfile || undefined}
               tabIndex={ownProfile ? -1 : undefined}
               onClick={() => void openOwn({ kind: "profile", id: "me" }, "profile")}
-              className={["sc-appshell", "my-profile", demo.me.avatar ? "" : "no-photo"]
+              className={["sc-appshell", "my-profile", ownAvatar ? "" : "no-photo"]
                 .filter(Boolean)
                 .join(" ")}
             >
-              {demo.me.avatar ? (
+              {/* Own photo, else the generated avatar of this device's identity; the person
+                  glyph only before an identity exists. */}
+              {ownAvatar ? (
                 <img
-                  src={avatarSrc(demo.me)}
+                  src={ownAvatar}
                   alt={""}
                   className={["sc-appshell"].filter(Boolean).join(" ")}
                 />
@@ -1147,7 +1150,7 @@ export default function AppShell({
             {publicProfile ? (
               <section className="guest-profile">
                 <button type="button" className="back" aria-label="Back to people" onClick={closePanel}>‹ People</button>
-                <img src={publicProfile.avatar} alt="" />
+                <img src={avatarSrc(publicProfile)} alt="" />
                 <h2>{publicProfile.name}</h2>
                 <p>@{publicProfile.handle}</p>
                 {publicProfile.location ? <p>{publicProfile.location}</p> : null}

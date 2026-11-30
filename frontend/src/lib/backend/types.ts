@@ -37,7 +37,8 @@ export interface CoreStatus {
   signed_in: boolean;
   anonymous?: boolean;
   guest_online?: boolean;
-  account: { id: string; username: string } | null;
+  /** `signing_public_key`: the identity's public key, the source of its generated avatar. */
+  account: { id: string; username: string; signing_public_key?: string } | null;
   email: string | null;
   device_id: string;
 }
@@ -104,6 +105,8 @@ export interface CorePost {
   id: string;
   author: string;
   author_id: string;
+  /** The verified author's public signing key (their generated avatar). */
+  author_key?: string;
   created_at: string;
   text?: string;
   visibility?: "public" | "private";
@@ -151,6 +154,8 @@ export type PublishAudience = "public" | "met" | "close";
 export interface CorePerson {
   id: string;
   username: string;
+  /** Public signing key (every server person view): the generated avatar (docs/specs/generated-avatars.md). */
+  signing_public_key?: string;
   /** Username received end-to-end encrypted from this person (peer card), if any. */
   card_name?: string | null;
   /** Public interests from the person's public profile (docs/specs/interests.md). */

@@ -305,7 +305,7 @@ export default function ShareProfile(props: Props) {
           className={["portrait-wrap"].filter(Boolean).join(" ")}
           data-component="ShareProfile"
         >
-          {person.avatar ? (
+          {avatarSrc(person) ? (
             <img
               src={avatarSrc(person)}
               alt={person.name}

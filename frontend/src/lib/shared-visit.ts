@@ -7,7 +7,6 @@
  * (lib/share-link.ts). A link that no longer works shows a note at the top of the Posts feed.
  */
 import { visitPeople, personById, demo } from "./demo";
-import { placeholderAvatar } from "./contact-cards";
 import { profileViewsOf } from "./floating";
 import { openPanel } from "./panels";
 import { sharedLink } from "./share-link";
@@ -47,7 +46,7 @@ export function startSharedVisit() {
       if (authorId !== "me" && !demo.people.some((person) => person.id === authorId) && personById(authorId).id !== authorId) {
         const name = shared.author.name;
         visitPeople.set(authorId, {
-          id: authorId, name, handle: name, avatar: placeholderAvatar(name), location: "", tagline: "", about: "",
+          id: authorId, name, handle: name, avatar: "", location: "", tagline: "", about: "",
           cover: "", connected: false, following: false, mutual: 0, interests: [],
         } as Person);
       }

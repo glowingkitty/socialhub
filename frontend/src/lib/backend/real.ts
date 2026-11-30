@@ -6,7 +6,8 @@
 import { fold, fromWire, normalizeTag, splitInterests, toWire } from "../interests";
 import { demo, notify, type ContactDraft } from "../demo";
 import { setPhotoLoader } from "../photo-store";
-import { placeholderAvatar } from "../contact-cards";
+import { forgetIdentityKey, rememberIdentityKey } from "../generated-avatar";
+import { avatarSrc } from "../media";
 import { observable } from "../store";
 import { refreshVerification } from "../verification/state";
 import type { CallRecord, Conversation, GroupEvent, GroupMeta, MessageSticker, OwnMessageSticker, Post, PostLocation, PostStatus, SavedContact } from "../types";
@@ -84,8 +85,10 @@ const personId = (id: string) => id === session.status?.account?.id ? "me" : AUT
 const peerName = (person: CorePerson) => person.private_name || displayName(person.id, person.card_name || person.username);
 
 function displayPerson(person: CorePerson) {
+  rememberIdentityKey(personId(person.id), person.signing_public_key);
+  // No photo: avatar "" shows the generated avatar of their public key (lib/generated-avatar.ts).
   return { id: personId(person.id), name: peerName(person), handle: person.username, location: "",
-    tagline: "", about: "", avatar: placeholderAvatar(peerName(person)), cover: "", connected: false,
+    tagline: "", about: "", avatar: "", cover: "", connected: false,
     following: false, mutual: 0, interests: fromWire(person.interests) };
 }
 
@@ -104,18 +107,17 @@ function applyMutuals(mutuals: Record<string, string[]> | undefined) {
 
 function rememberPerson(person: CorePerson) {
   const id = personId(person.id);
+  if (id !== "me") rememberIdentityKey(id, person.signing_public_key);
   if (id !== "me" && !demo.people.some((entry) => entry.id === id)) {
-    demo.people.push({ id, name: peerName(person), handle: person.username ? `@${person.username}` : "", location: "", tagline: "", about: "", avatar: placeholderAvatar(peerName(person)), cover: "", connected: false, following: false, mutual: 0, interests: fromWire(person.interests) });
+    demo.people.push({ id, name: peerName(person), handle: person.username ? `@${person.username}` : "", location: "", tagline: "", about: "", avatar: "", cover: "", connected: false, following: false, mutual: 0, interests: fromWire(person.interests) });
   } else if (id !== "me") {
-    // A newer end-to-end username replaces the shown name (and the generated avatar).
+    // A newer end-to-end username replaces the shown name (the generated avatar follows the key).
     const entry = demo.people.find((p) => p.id === id)!;
     const interests = fromWire(person.interests);
     if (interests.join("\n") !== entry.interests.join("\n")) entry.interests = interests;
     const name = peerName(person);
     if (entry.name !== name) {
       entry.name = name;
-      // A profile image stays; only the generated initials follow the name.
-      if (!entry.avatar.startsWith("blob:")) entry.avatar = placeholderAvatar(name);
       for (const chat of demo.conversations) if (!chat.group && chat.personIds.length === 1 && chat.personIds[0] === id) chat.title = name;
     }
   }
@@ -257,7 +259,7 @@ function setOwnImage(kind: ProfileImageKind, image: { url: string; ai: boolean }
 function applyOwnAvatar() {
   if (session.phase !== "signed_in") return;
   const shown = ownImages.private ?? ownImages.public;
-  demo.me.avatar = shown?.url ?? placeholderAvatar(demo.me.name);
+  demo.me.avatar = shown?.url ?? "";
   demo.me.avatarAi = !ownImages.private && !!ownImages.public?.ai;
   demo.me.publicAvatar = ownImages.public?.url ?? "";
   demo.me.publicAvatarAi = !!ownImages.public?.ai;
@@ -309,7 +311,8 @@ function refreshPeerImages(): Promise<void> {
         }
         const current = demo.people.find((p) => p.id === person.id);
         if (!current || !entry) continue;
-        const avatar = entry.url ?? placeholderAvatar(current.name);
+        // No photo (or it was removed): "" shows their generated avatar again.
+        const avatar = entry.url ?? "";
         if (current.avatar !== avatar) current.avatar = avatar;
         const ai = !!entry.url && entry.ai;
         if (!!current.avatarAi !== ai) current.avatarAi = ai;
@@ -406,7 +409,7 @@ function toPost(p: CorePost): Post | null {
   if (isBlocked(personId(p.author_id))) return null;
   if (p.media?.length) registerRemoteMedia(p.id, p.media, (index, part) => core<ArrayBuffer>("post_media", { post: p.id, index, part }));
   const status = p.status && STATUSES.has(p.status) && p.status !== "published" ? p.status as PostStatus : undefined;
-  const authorId = rememberPerson({ id: p.author_id, username: p.author });
+  const authorId = rememberPerson({ id: p.author_id, username: p.author, signing_public_key: p.author_key });
   const location: PostLocation | undefined = p.location
     ? { precision: p.location.precision, label: p.location.label, latitude: p.location.lat_e6 / 1e6, longitude: p.location.lon_e6 / 1e6 }
     : undefined;
@@ -453,7 +456,7 @@ function registerItemMedia(view: CoreItemView) {
 }
 function toEvent(view: CoreItemView): EventItem | null {
   registerItemMedia(view);
-  const host = rememberPerson({ id: view.author_id, username: view.author });
+  const host = rememberPerson({ id: view.author_id, username: view.author, signing_public_key: view.author_key });
   // Connections going: the same person entries as everywhere else (names from their cards).
   return toEventItem(view, session.status?.account?.id, (id, username) => ({ id: rememberPerson({ id, username }), name: displayName(id, username) }), host);
 }
@@ -692,7 +695,14 @@ const realGroups: GroupBackend = {
   },
 };
 
+/** The own public key draws the own generated avatar (what connections see without a photo). */
+function rememberOwnKey(status: CoreStatus | null) {
+  if (status?.account?.signing_public_key) rememberIdentityKey("me", status.account.signing_public_key);
+  else forgetIdentityKey("me");
+}
+
 function signedIn(status: CoreStatus) {
+  rememberOwnKey(status);
   session.status = status;
   session.phase = "signed_in";
   session.peopleSearchAllowed = false;
@@ -705,8 +715,8 @@ function signedIn(status: CoreStatus) {
   const name = status.account?.username ?? "You";
   demo.me.name = name;
   demo.me.handle = `@${name}`;
-  // Never the fixture person's picture: initials until the account's own images are loaded.
-  demo.me.avatar = ownImages.private?.url ?? ownImages.public?.url ?? placeholderAvatar(name);
+  // Never the fixture person's picture: the generated avatar until the own images are loaded.
+  demo.me.avatar = ownImages.private?.url ?? ownImages.public?.url ?? "";
   demo.me.location = "";
   demo.me.currentCity = null;
   demo.me.homeCity = "";
@@ -762,6 +772,7 @@ export function applyGuestMe() {
 export function adoptStatus(status: CoreStatus) {
   if (!status.signed_in) return;
   if (status.anonymous) {
+    rememberOwnKey(status);
     session.status = status;
     session.phase = "guest";
     applyGuestMe();
@@ -809,7 +820,11 @@ const socialSource = {
     const map = (row: CoreRequest): PendingRequest => {
       const person = row.sender ?? row.peer!;
       const name = row.name || peerName(person);
-      return { id: row.id, personId: personId(person.id), name, avatar: placeholderAvatar(name) };
+      const id = personId(person.id);
+      rememberIdentityKey(id, person.signing_public_key);
+      // Their photo once known, else the generated avatar of their public key.
+      const known = demo.people.find((entry) => entry.id === id);
+      return { id: row.id, personId: id, name, avatar: avatarSrc({ id, name, avatar: known?.avatar ?? "" }) };
     };
     return {
       incoming: rows.filter((row) => (row.direction ?? "incoming") === "incoming").map(map),
@@ -846,7 +861,7 @@ const socialSource = {
     const name = sender?.name ?? chat.title;
     return {
       sender: chat.group ? `${name} in ${chat.title}` : name, text: messagePreview(message), own: message.authorId === "me",
-      avatar: chat.group ? groupAvatar(chat) : sender?.avatar,
+      avatar: chat.group ? groupAvatar(chat) : sender ? avatarSrc(sender) : undefined,
     };
   },
   connected: (id: string) => !!demo.people.find((person) => person.id === id)?.connected,
@@ -1207,7 +1222,8 @@ const realBackend: Backend = {
         ...(location ? { location } : {}),
       };
       const authorId = view.author_id ? personId(view.author_id) : undefined;
-      return { post, author: sharedAuthor(view.author), authorId, sourceId: view.id };
+      if (authorId && authorId !== "me") rememberIdentityKey(authorId, view.author_key);
+      return { post, author: sharedAuthor(view.author, authorId), authorId, sourceId: view.id };
     },
     async authorPosts(personId) {
       const author = personId === "me" ? session.status?.account?.id : personId.startsWith(AUTHOR_PREFIX) ? personId.slice(AUTHOR_PREFIX.length) : undefined;
@@ -1636,6 +1652,7 @@ function becomePassive() {
   stopSocial();
   void import("../calls/real").then(({ stopRealCalls }) => stopRealCalls());
   ++feedRevision;
+  rememberOwnKey(null);
   session.status = null;
   session.phase = "passive";
 }
