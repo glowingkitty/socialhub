@@ -622,6 +622,11 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   with the video calls code (first compile; two fixes on the way: `setCodecPreferences(_:error:)`
   and `LKRTCMTLVideoView` on macOS, whose slice has no `LKRTCMTLNSVideoView`). Export/upload still
   fails on the App ID capabilities (Associated Domains, Push Notifications, cloud signing): Marco.
+- TestFlight 0.2.0 (202611301522, commit 0abc18b, 30 Nov 2026): the iOS and macOS archives succeed
+  with the invite links and request cards code (share screen, RequestCardsView, InviteSheet,
+  ConnectionSettingsView, AlertPushes, the new macOS `aps-environment` entitlement). Export/upload
+  fails on the same App ID capabilities (Associated Domains, Push Notifications, cloud signing):
+  Marco. Request pushes (APNs alerts) need Push Notifications on the App ID too.
 - Calls corrections (Marco, 30 Nov 2026, web `b01bfdd`): the security code is hidden until the call
   screen's ••• menu (`Menu`, "Call options") → **Verify encryption**, with the line "Compare these
   with Lena: if you both see the same four, nobody else can listen in." and Done; the guest
