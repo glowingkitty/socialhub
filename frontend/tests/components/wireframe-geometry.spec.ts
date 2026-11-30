@@ -69,7 +69,8 @@ test('desktop profile retains the oversized clipped ellipse and overlapping port
 });
 test('desktop share retains the right panel and ellipse extending beyond panel edges',async({page},info)=>{
  test.skip(info.project.name!=='laptop');await page.goto('/people');await page.getByRole('button',{name:'Share your profile',exact:true}).click();
- const pane=page.getByRole('region',{name:'Share your profile',exact:true});await expect(pane).toBeVisible();await geometry(pane,{x:430,y:20,width:996,height:866});
+// The pane keeps one 14 px gap to the top, right and bottom edges (owner request 30 Nov 2026).
+ const pane=page.getByRole('region',{name:'Share your profile',exact:true});await expect(pane).toBeVisible();await geometry(pane,{x:430,y:14,width:996,height:872});
  const panel=await page.locator('.share-profile').boundingBox(),arc=await page.locator('.top-circle').boundingBox();
  expect(arc!.width).toBeCloseTo(1967,0);expect(arc!.height).toBe(1566);expect(arc!.x).toBeLessThan(panel!.x);expect(arc!.x+arc!.width).toBeGreaterThan(panel!.x+panel!.width);expect(arc!.y).toBeCloseTo(panel!.y-1101,0);expect(arc!.y+arc!.height).toBeGreaterThan(panel!.y);
  await expect(page.locator('.qr-card')).toBeVisible();await healthy(page);await screenshot(page,'share-laptop-panel');
@@ -98,7 +99,7 @@ for(const screen of [
 });
 test('desktop profile route retains People master list and original right-panel geometry',async({page},info)=>{
  test.skip(info.project.name!=='laptop');await page.goto('/people?person=amina');
- await geometry(page.locator('.profile-pane'),{x:430,y:20,width:996,height:866});
+ await geometry(page.locator('.profile-pane'),{x:430,y:14,width:996,height:872});
  await expect(page.locator('#main-content').getByRole('heading',{name:'Berlin',exact:true}).first()).toBeVisible();
  await expect(page.locator('#main-content .people-grid .profile-card').first()).toBeVisible();
  await geometry(page.locator('.profile-header .portrait'),{x:843,y:289,width:170,height:170});
