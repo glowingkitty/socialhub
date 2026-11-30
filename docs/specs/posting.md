@@ -1,6 +1,8 @@
 # Real posting, private close friends, moderation and reports
 
-Status: implemented 27 Nov 2026 (server, shared Rust core, web; Apple written, unrun).
+Status: implemented 27 Nov 2026 (server, shared Rust core, web; Apple written, unrun). Equal
+rules, reports with an immediate answer, editing, comments and paid partnership: server and
+core 30 Nov 2026 (web and Apple UI follow).
 It builds on the selected envelope design in [architecture.md](architecture.md#b-one-post-key-and-one-audience-wrapper--selected):
 one random content key per post, wrapped once with the author's audience key.
 
@@ -79,13 +81,20 @@ everyone who already had their key (a removed person may have kept old keys and 
 | `GET /people/{id}/posts?before&limit` | One person's posts as the reader may see them (profile Posts tab). |
 | `GET /posts/{id}`, `DELETE /posts/{id}` | Read one post; the author deletes it (body, key wrapper, likes and media references at once; media chunks by maintenance). |
 | `GET /audiences/of/{author}?kind=close` | The author's versions the caller holds packets for, with signed manifests (key check, chain). |
-| `POST /reports` | Report a post, profile or chat message (see below). Rate limited (`limits.account.reports`). |
+| `POST /reports` | Report a post, comment, profile or chat message; the answer comes back at once (see "Reports"). Rate limited (`limits.account.reports`). |
+| `POST /reports/{id}/human-review` | The reporter disagrees with the answer: a person looks at it (`{note?}` → `{id, status: "review_requested"}`). |
+| `PUT /posts/{id}` | The author edits a post or comment (see "Editing"). Rate limited (`limits.account.post_edits`). |
+| `DELETE /posts/{post}/comments/{id}` | The post's author deletes any comment under it (see "Comments"). |
+| `POST /posts/{id}/appeal` | The author appeals a strike or a removal (`{note?}` → `{id, post_id, status, strike_id}`). |
+| `PUT /posts/{id}/paid-partnership` | The author sets or clears the paid partnership label of a public post (`{paid_partnership}`). |
 | `PUT /posts/{id}/audience` | The author changes who can see a root post (see "Changing the audience"). Rate limited like item edits. |
 | `POST /posts/{id}/share-link`, `DELETE …` | The author makes a share link for a met or close-friends post (`{token}`), or stops every link of it. |
 | `GET /shared/{token}`, `GET /shared/{token}/media/{object}/chunks/{n}` | No account: the signed ciphertext of a shared post and its media chunks (see "Share links"). Rate limited per client address. |
 
 Limits live in the same `Limits` configuration as before (`SOCIALHUB_LIMITS` JSON, `limits.rs`):
-`posts` (default 10/min, 120/h, 500/day per account) and `reports` (5/min, 30/h, 100/day).
+`posts` (default 10/min, 120/h, 500/day per account), `comments` (10/min, 120/h, 500/day),
+`post_edits` (5/min, 30/h, 100/day; also the paid partnership label) and `reports` (5/min,
+30/h, 100/day).
 On top of them, each plan has monthly and daily posting quotas (`quotas`, `GET /me/quota`, errors
 `quota_*`; see [subscriptions.md](subscriptions.md)).
 
@@ -111,7 +120,8 @@ blocked is shown to others. Thresholds: block when p(block) ≥ 0.8 with a named
 review from 0.4 or when the model is uncertain; anything touching child safety from 0.4 is
 blocked.
 
-Private (met, close-friends) posts are never scanned.
+Met and close-friends posts are not scanned automatically. When someone reports one, it is
+checked like a public post and the same rules apply (see "Strikes" and "Reports").
 
 ## AI labels
 
@@ -141,62 +151,160 @@ go on meanwhile.
   is (`{ai: null}`); the check runs again at Post and posting applies its result.
 - **Removing** an item drops its pending result (the provider call itself may still finish).
 
-## Strikes (public posts only)
+## Strikes
 
-A public post the automatic check rejects is **never published**, not even to its author's own
-feed. It leaves the feed tables and goes to an admin-only `rejected_posts` record (content, media
+The community guidelines apply equally to public, met and close-friends posts and comments
+(owner decision, 30 Nov 2026). A strike comes from:
+
+- a public post, comment or edit the automatic check rejects before anyone sees it, or
+- a reported post or comment of any audience that the check confirms breaks the guidelines.
+
+A public post the check rejects is **never published**, not even to its author's own feed. It
+leaves the feed tables and goes to an admin-only `rejected_posts` record (content, media
 references, category, the model's verdict and score, timestamps, account) so people can review
 false positives. The author keeps the draft in the composer, sees the category and reason, and
 can edit and try again or discard it. Records are kept 90 days
 (`moderation.rejected_retention_days`), or longer while a strike or suspension they caused is
-active.
+active. A reported post that breaks the guidelines is hidden for everyone but its author at once.
 
-Each rejected public post is a strike that counts for 30 days (`strike_days`, rolling). A public
-interest tag the check clearly blocks is a strike too (`strikes.post_id` is null, the reason names
-the tag; docs/specs/interests.md); a rejected private tag or an uncertain answer is not:
+Each strike counts for 30 days (`strike_days`, rolling). A public interest tag the check clearly
+blocks is a strike too (docs/specs/interests.md). **One post version gets at most one strike**,
+however many people report it; an edited version is a new version.
 
 | Active strikes | Consequence |
 | --- | --- |
 | 1 | Warning: the rule and what further violations lead to. |
 | 2 | No public posts for 7 days (`public_block_days`); the composer shows the end date and warns that one more strike suspends the account. |
-| 3 | Suspension for 30 days (`suspension_days`): no posts or replies of any audience, no new connection requests; reading and chats continue. The admin is emailed (`SOCIALHUB_ADMIN_EMAIL`, staging: Vault) with the account, the strike history and the review commands. |
+| 3 | The account is suspended automatically: no posts or comments of any audience, no new connection requests; reading and chats continue. It stays suspended until a person has reviewed it (at least 30 days, `suspension_days`). The admin is emailed (`SOCIALHUB_ADMIN_EMAIL`, staging: Vault) and the suspension is first in the review queue. |
 
-`GET /me/moderation` returns the standing. Admin commands:
+Nothing deletes an account for moderation. Only a person decides; the inactive-guest cleanup
+skips any account that is suspended, waiting for review or has an active strike. Known CSAM still
+suspends at once, as before.
+
+**Statement of reasons.** Every decision tells the affected person what was decided, why
+(category, reason and the guideline, `/legal/guidelines#<category>`), that it was automatic, and
+how to appeal. The apps show it from `moderation.statement` on the author's view of the post, the
+`statement` of a rejected publish or edit, and `strikes[].statement` and `restrictions[]` in
+`GET /me/moderation` (which also has `suspended` and `review_pending`).
+
+**Appeals.** The author taps Appeal on a removed post or a strike (`POST /posts/{id}/appeal`). A
+person decides it in the queue: upheld, the strike is removed and the post comes back; rejected,
+nothing changes. The author sees the appeal state on the post (`appeal`) and the strike.
+
+Admin commands:
 
 ```sh
+socialhub-server moderation queue                          # pending suspensions first, then appeals, posts, reports
+socialhub-server moderation decide <appeal|report|post id> allow|remove|dismiss [--note "…"]
 socialhub-server moderation suspended                      # suspended or paused accounts
 socialhub-server moderation account <id|username>          # strikes, restrictions, rejected posts and tags
 socialhub-server moderation rejected-media <post id> <dir> # decrypt a rejected post's media for review
 socialhub-server moderation strike-remove <strike id> --note "…"   # false positive; recomputes restrictions
-socialhub-server moderation lift <account> | extend <account> --days N
+socialhub-server moderation lift <account> | extend <account> --days N   # both end the review
 ```
-
-Met and close-friends posts are **not** automatically moderated and **never** get strikes; only
-the report flow applies. The reasoning is that posting to people you have met in person is a
-higher barrier than posting publicly. **This should be reconsidered** once the service grows (for
-example strikes from reports that a person upheld).
 
 ## Reports
 
-`reports.rs`. Every post has a menu with **Report post** (others) or **Delete post** (own).
+`reports.rs`. Every post and comment has a menu with **Report** (others) or **Delete** (own).
+The reporter picks what is wrong: harassment, hate, violence, sexual, spam (ads and spam) or
+other. That category is stored with the report (the DSA reason). Older clients may send a finer
+`reason` (threat, toxic, …); it is mapped to a category.
 
 - Public post: the server uses its stored plaintext.
-- Met or close-friends post: the reporter's client discloses that **one post's content key**.
-  The server opens the stored, author-signed ciphertext with it, so the evidence is verified
-  (`verified = true`) and no audience key leaves a device. The media manifests inside the body
-  let the server decrypt that post's photos for the check.
-- Profile or chat message: the reporter's plaintext (unverified; message franking is open).
+- Met or close-friends post or comment: the reporter's client discloses that **one post's content
+  key**. The server opens the stored, author-signed ciphertext with it, so the evidence is
+  verified and no audience key leaves a device. The media manifests inside the body let the
+  server decrypt that post's photos for the check.
+- Profile or chat message: the reporter's plaintext (unverified, so never a strike; a removal
+  needs a person; message franking is open).
 
-The reported post is hidden for the reporter at once (`post_hides`). The content is checked by
-the model; a `block` restricts the post for everyone but its author until a person decides.
-People review with:
+**The answer comes at once.** The content is checked right away, with the reporter's category as
+a hint ("Reported as: …"), and the response says within seconds:
 
-```sh
-socialhub-server moderation queue                    # held/restricted posts and open reports (JSON)
-socialhub-server moderation decide <post|report id> allow|remove|dismiss [--note "…"]
-```
+| `result` | What happens |
+| --- | --- |
+| `removed` | It breaks the guidelines. It is hidden for everyone but its author, who gets a strike and a statement of reasons. |
+| `allowed` | It does not break the guidelines. It stays up. |
+| `review` | Unclear: a person decides. It stays up meanwhile. |
+| `unavailable` | The check could not run: a person decides. |
 
-Evidence is erased 90 days after a decision (maintenance).
+`POST /reports` takes `{id, target_kind, target_id, category, note?, evidence, hide?}` and answers
+`{id, result, category, reason, message, hidden, restricted, stored, human_review}`. Either way the
+post is hidden for the reporter, unless they choose `hide: false`.
+
+**Same version, same answer.** The answer is stored per post version
+(`post_version_checks`): the key is a keyed hash (HMAC with the server key) of the post id, its
+revision and the digest of its signed body, and the row holds only the result, category, generic
+reason and score, never content. Reporting an unchanged version again, by anyone, returns that
+answer without a new check (`stored: true`) and never another strike. An edited post is checked
+fresh. A person's decision (`decide`) replaces the stored answer.
+
+**Human review.** A reporter who disagrees asks for a person (`POST /reports/{id}/human-review`,
+the DSA notifier complaint). The report opens again and goes to the queue. Evidence is erased with
+the report after the complaint window.
+
+## Editing
+
+Authors can edit any of their posts and comments (owner decision, 30 Nov 2026): the text and the
+location (comments: text only). Media stay as they are; an edit may remove media but not add new
+ones. An edit is a new version of the same post: the core signs it like a new post body, with a
+`revision` counter (1, 2, …) in the signed header, and the post shows an "edited" mark
+(`edited_at`). Likes and comments stay.
+
+- **Public**: the edit goes through the full public check (text, media, AI labels) **before** it
+  is shown. Blocked, it never appears: the previous version stays, the author gets the reason, a
+  statement of reasons and a strike, as for a new public post. Held for a person, it is not applied
+  either (the previous version stays). When the check cannot run nothing changes
+  (`503 moderation_unavailable`). While the check runs (a second or two) the post is briefly not
+  shown to others.
+- **Met and close friends**: not scanned. The new body is sealed with the post's existing
+  content key, so share links keep working and show the new version. A report always judges the
+  current version.
+
+`PUT /posts/{id}` takes the same signed request as `POST /posts` (same id, audience, parent and
+root; `revision` one higher) and answers `{id, status, applied, revision, moderation?}`. Client
+core `edit_post(id, {text?, location?, paid_partnership?})`; web-core op `post_edit`.
+
+## Comments
+
+Comments (replies) inherit their post's audience:
+
+- **Public post**: comments are public, text only, and checked automatically before they appear
+  (context `public_comment`, with stricter spam rules: no self-promotion). A blocked comment never
+  appears and is a strike.
+- **Met or close-friends post**: comments are end-to-end encrypted for exactly the post's audience.
+  The comment's content key is wrapped with the post's audience key (that version), which every
+  reader of the post already holds; the server names its owner (`audience_owner`) so the reader's
+  device can open it. Comments are not scanned; a report checks them with the same flow, answer
+  and strikes as posts. (Before 30 Nov 2026 a reply used the replier's own audience; such replies
+  stay readable to that audience only.)
+
+The post's author can delete any comment under their post (`DELETE /posts/{post}/comments/{id}`,
+web-core op `comment_delete {post, id}`); commenters delete their own. Comment views carry
+`met_author`: whether the commenter has met the post's author, computed on the device. Links in
+comments from people who have not are shown as plain text. A comment on a met or close-friends
+post always comes from the author's audience (`true`); on a public post the device knows it only
+for its own connections (the reader is the post's author, or it is the reader's own comment),
+otherwise it says `false`.
+
+## Paid partnership
+
+Authors can mark a post as a paid partnership (or ad) and change that any time.
+
+- **Public posts**: a label the server stores and shows to every reader (`paid_partnership` on the
+  post). Set it when posting (`paid_partnership` in `POST /posts`) or later
+  (`PUT /posts/{id}/paid-partnership`). The same check that moderates a public post also says
+  whether it looks like paid promotion (`Verdict.paid_promotion`). If it does and the author has
+  not said either way, the post waits (`status: needs_paid_promotion_answer`, shown to nobody
+  else) until the author answers yes or no with `PUT /posts/{id}/paid-partnership`; then it is
+  published with the outcome it already had, without a second check. This is a nudge, never a
+  block or a strike.
+- **Met and close friends**: the label lives inside the encrypted body (`paid_partnership: true`),
+  so only people who can read the post see it and the server never does. Changing it is an edit.
+  These posts are not checked for promotion.
+
+Client core `set_paid_partnership(id, bool)` hides the difference; web-core op
+`post_paid_partnership {id, paid_partnership}`, and `post` takes `paid_partnership`.
 
 ## Changing the audience
 
@@ -216,7 +324,7 @@ The author can change who sees a post at any time, in every direction (owner dec
 - **Between met and close friends**: the body is sealed for the other audience's current key.
   The media keep their keys (they never left the encrypted body).
 
-Replies keep their own audience (`reply_audience_fixed`). The apps say before every change that
+Comments cannot change audience on their own (`reply_audience_fixed`). The apps say before every change that
 people who could see the post before may already have seen it or kept a copy.
 
 ## Share links
@@ -268,6 +376,13 @@ A single post can be shared by link (owner decision, 28 Nov 2026):
   strike), share links (author only, the key never in a request, the token stored as a hash,
   viewing without an account with media, no audience in the response, stop sharing breaks old
   links while members keep access, public posts need no key).
+- `crates/socialhub-server/tests/moderation_rules.rs`: a reported private post gets an answer,
+  a strike and a statement of reasons; mass reports give one strike and the stored answer (no
+  second model call); an edited version is checked fresh; a failing or held public edit keeps the
+  old version; comments inherit the audience (public ones checked first, private ones reported to
+  a strike); the post author deletes comments; comment and edit rate limits; human-review
+  requests and appeals in the queue; a third strike suspends pending review and nothing deletes
+  the account; paid partnership labels and the promotion nudge.
 - `frontend/tests/flows/posts-sharing.spec.ts`: the dialogs, the one-time warning, the viewer
   page without audience or actions, the key stripped from the address, stop sharing.
 - `frontend/tests/real/posting.spec.ts`: three browsers against the real server.
