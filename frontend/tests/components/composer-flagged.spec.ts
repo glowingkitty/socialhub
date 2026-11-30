@@ -69,7 +69,7 @@ test('flagged text is highlighted with the reason until it changes', async ({ pa
   const field = form.getByRole('textbox', { name: 'Your post' });
   const post = form.getByRole('button', { name: 'Post', exact: true });
   await post.click();
-  await expect(field).toHaveAttribute('data-flagged', '');
+  await expect(field).toHaveAttribute('data-flagged', 'true');
   await expect(field).toHaveAttribute('aria-invalid', 'true');
   await expect(field).toHaveAccessibleDescription(/threat of violence/);
   await expect(form.locator('[data-flag-note="text"]')).toContainText('This text breaks the community guidelines: threat of violence.');
@@ -77,7 +77,7 @@ test('flagged text is highlighted with the reason until it changes', async ({ pa
   await expect(post).toBeDisabled();
   await expect(form).not.toContainText(NO_STRIKES);
   await field.fill('See you at the market.');
-  await expect(field).not.toHaveAttribute('data-flagged', '');
+  await expect(field).not.toHaveAttribute('data-flagged');
   await expect(form.locator('[data-flag-note="text"]')).toHaveCount(0);
   await expect(post).toBeEnabled();
 });
@@ -88,7 +88,7 @@ test('static states: marked image and highlighted text', async ({ page }) => {
   await expect(page.locator('.composer-media-preview:not([data-flagged])')).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Post', exact: true })).toBeDisabled();
   await preview(page, 'PostComposer', 'blockedText');
-  await expect(page.getByRole('textbox', { name: 'Your post' })).toHaveAttribute('data-flagged', '');
+  await expect(page.getByRole('textbox', { name: 'Your post' })).toHaveAttribute('data-flagged', 'true');
   await expect(page.getByRole('alert').filter({ hasText: 'This post violates the community guidelines: threat of violence' })).toBeVisible();
   await expect(page.locator('form')).not.toContainText(NO_STRIKES);
 });
