@@ -23,16 +23,25 @@ public enum PrivateName {
     /// Signup step 1 ("Introduce yourself"): the name with the optional private photo.
     public static let stepTitle = "Introduce yourself"
     public static let stepLead = "Your private name and photo are for people you meet, so they know it’s really you."
-    public static let stepProgress = "Step 1 of 3 · photo optional"
+    public static var stepProgress: String {
+        let step = SignupSteps.progress(.privateProfile)
+        return "Step \(step.index) of \(step.total) · photo optional"
+    }
     public static let stepLater = "You can change both any time in Edit profile."
     public static let stepContinue = "Continue"
     public static let saving = "Saving…"
 
-    /// Edit profile: the username next to the private name.
+    /// Edit profile: an account's username next to the private name; a guest has no username
+    /// (30 Nov 2026) and edits only the name, which it cannot clear.
     public static let formLabel = "Your names"
     public static let usernameLabel = "Username"
-    public static let usernameHelpGuest = "Public. Your connections receive a new username end-to-end encrypted."
     public static let usernameHelpAccount = "Public: everyone can find you by it."
+    public static let guestUsernameNote = "You choose a public username when you create an account."
+
+    /// The guest sheet (web LocalProfileForm): the private name under a plainer label.
+    public static let sheetLabel = "Your name"
+    public static let sheetPlaceholder = "e.g. Marco"
+    public static let sheetHelp = "How you introduce yourself. People you connect with see it, end-to-end encrypted."
     public static let saved = "Saved."
     public static let savedNotice = "Saved. Your connections see it end-to-end encrypted."
 
@@ -44,31 +53,25 @@ public enum PrivateName {
         return ""
     }
 
-    /// What Edit profile saves: only the values that changed (web ProfileNamesForm `submit`).
+    /// What Edit profile saves: the private name when it changed (web ProfileNamesForm `submit`).
     public struct Change: Equatable, Sendable {
-        public var username: String?
         public var privateName: String?
-        public var isEmpty: Bool { username == nil && privateName == nil }
-        public init(username: String? = nil, privateName: String? = nil) {
-            self.username = username; self.privateName = privateName
-        }
+        public var isEmpty: Bool { privateName == nil }
+        public init(privateName: String? = nil) { self.privateName = privateName }
     }
 
-    /// Validates both fields; `.failure` carries the username and private-name errors.
-    public static func change(username: String, savedUsername: String, usernameEditable: Bool,
-                              privateName: String, savedPrivateName: String) -> Result<Change, ChangeError> {
-        let usernameError = usernameEditable ? LocalUsername.problem(username) : ""
-        let nameError = problem(privateName, required: false)
-        if !usernameError.isEmpty || !nameError.isEmpty { return .failure(ChangeError(username: usernameError, privateName: nameError)) }
+    /// Validates the name (`required` for a guest, whose only name it is); `.failure` carries
+    /// the error.
+    public static func change(privateName: String, savedPrivateName: String, required: Bool = false) -> Result<Change, ChangeError> {
+        let nameError = problem(privateName, required: required)
+        if !nameError.isEmpty { return .failure(ChangeError(privateName: nameError)) }
         let trimmed = privateName.trimmingCharacters(in: .whitespacesAndNewlines)
         var change = Change()
-        if usernameEditable && username != savedUsername { change.username = username }
         if trimmed != savedPrivateName.trimmingCharacters(in: .whitespacesAndNewlines) { change.privateName = trimmed }
         return .success(change)
     }
 
     public struct ChangeError: Error, Equatable, Sendable {
-        public var username: String
         public var privateName: String
     }
 

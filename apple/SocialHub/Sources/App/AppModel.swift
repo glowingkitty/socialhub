@@ -499,15 +499,18 @@ final class AppModel: DemoStateHolder {
         }
     }
 
-    /// A guest's own profile (and in live mode an account's): the local or account username and
-    /// no photo (the generated avatar once the device has an identity, else the person glyph; an
-    /// account its own profile picture), never the
+    /// A guest's own profile (and in live mode an account's): a guest's private name (guests have
+    /// no username since 30 Nov 2026) or the account username, and no photo (the generated avatar
+    /// once the device has an identity, else the person glyph; an account its own profile
+    /// picture), never the
     /// fixture person's picture or details (web real.ts `applyGuestMe` / `signedIn` /
     /// `applyOwnAvatar` set the same fields).
     var guestMe: Person {
         var me = state.me
-        me.name = guest.username.isEmpty ? "You" : guest.username
-        me.handle = guest.username
+        let signedIn = guest.live?.isSignedIn == true
+        let shown = signedIn ? guest.username : guest.name
+        me.name = shown.isEmpty ? "You" : shown
+        me.handle = signedIn ? guest.username : ""
         // An account's own profile picture: private, else public (AI label); "" shows the
         // generated avatar (GeneratedAvatars.shows).
         let avatar = guest.live?.ownAvatar
@@ -522,7 +525,7 @@ final class AppModel: DemoStateHolder {
         me.privateInterests = guest.live?.ownPrivateInterests
         // An account's private name (shown large on the own profile, @username below; on own met
         // and close-friends posts; web real.ts `demo.me.privateName`).
-        me.privateName = guest.live?.isSignedIn == true ? guest.live?.ownPrivateName : nil
+        me.privateName = signedIn ? guest.live?.ownPrivateName : (guest.name.isEmpty ? nil : guest.name)
         me.currentCity = nil
         me.homeCity = nil
         me.country = nil

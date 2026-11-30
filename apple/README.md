@@ -204,6 +204,27 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   icon and short text (`guest-sync-note`); the Apple landing never showed the legal links (they are
   in Settings → Legal). App file syntax-checked (`swiftc -parse`); no new Apple test.
 
+- Guests enter only their private name (30 Nov 2026, mirrors web `cdb97a2`; docs/specs/product.md
+  "Signup and entitlements", docs/specs/private-profile.md "Guests: private name only"). The guest
+  sheet asks for "Your name" (`LocalNameField`, free text, `PrivateName.sheet*` copy) and the
+  consent, no username; `guest_start {"name"}` stores it as the private name; a guest's QR has no
+  `#u=`; the own profile shows the name with no handle; Edit profile for guests edits only the name
+  (required, `ProfileNamesFormView` without a username row). Signup: the username starts empty
+  (a legacy guest's old username prefills it), step 1 keeps the guest's name; steps ordered by kit
+  `SignupSteps` (room for a later subscription step). Migration: `LocalProfileStore.migrate` and
+  `LiveSession.syncProfileName` keep a username-only guest's username as the name. Changed kit:
+  `LocalProfile.swift`, `LiveSession.swift`, `PrivateName.swift`, `ProfileImages.swift`,
+  `LiveProfileImages.swift`, `DataExport.swift` (`local_name`), new `SignupSteps.swift`; app:
+  `GuestSession.swift` (`-SHLegacyUsername`), `LocalProfileSheet.swift`, `PrivateNameViews.swift`,
+  `ProfileImageViews.swift` (`privateFromGuest` preview), `AppModel.swift`, `AppModel+Privacy.swift`,
+  `AppShell.swift`. Tests: kit `LocalProfileTests` (migration, step order), `LiveSessionTests`
+  (guest_start with the name, rename via `profile_private_name_set`, migration, no `#u=` for guests),
+  `PrivateNameTests`; UI `GuestSocialUITests` (name sheet, `testUsernameOnlyGuestKeepsItAsTheName`,
+  screenshot `<device>-light-guest-legacy-name`), `LiveGuestUITests`, `PrivacyUITests`,
+  `PrivateNameUITests` (`privateFromGuest`, guest form). Web reference states: `guest-consent-sheet`,
+  `guest-own-profile`, `guest-share`, `profile-names-form-guest`, `profile-photos-step-privateFromGuest`
+  (`frontend/scripts/apple-reference.mjs`). Kit compiled (`swift build --build-tests`), app and UI test
+  files syntax-checked. Parity differences: none beyond allowed ones.
 - Voice recording while you move around (30 Nov 2026, mirrors web `voice-session.ts`,
   `VoiceRecordingPill.tsx`; docs/specs/chat-files.md "Recording while you move around"). New:
   `VoiceSession.swift` (app-level recording owned by `AppModel.voice`: start/pause/resume/stop/cancel,

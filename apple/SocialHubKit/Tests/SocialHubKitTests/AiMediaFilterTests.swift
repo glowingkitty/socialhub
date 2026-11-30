@@ -85,7 +85,7 @@ final class LivePreferencesTests: XCTestCase {
     func testTheAccountsChoiceIsSyncedThroughTheCore() async throws {
         let bridge = FakeBridge()
         let store = LocalProfileStore(defaults: UserDefaults(suiteName: "LivePreferencesTests-\(UUID().uuidString)")!)
-        store.accept(username: "ari")
+        store.accept(name: "ari")
         let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: MemoryJournalStore(), masterStore: MemoryMasterKeyStore())
         let session = LiveSession(client: client, profileStore: store, autoPoll: false, sleep: { _ in })
         // Guests keep the choice on the device: no core call.

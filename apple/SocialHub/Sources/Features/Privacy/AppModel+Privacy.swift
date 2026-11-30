@@ -44,9 +44,9 @@ extension AppModel {
             }
         }
         let journal = Self.applicationSupport.map { FileManager.default.fileExists(atPath: $0.appendingPathComponent("SocialHub/core-journal.json").path) } ?? false
-        let input = DataExport.Input(state: state, settings: settings, localUsername: guest.username, consent: guest.consent,
+        let input = DataExport.Input(state: state, settings: settings, localUsername: guest.store.username, consent: guest.consent,
                                      defaults: DeviceWipe.defaultsSnapshot(), contactPhotos: photos, postMedia: media,
-                                     hasDeviceJournal: journal, server: server, serverMedia: serverMedia)
+                                     hasDeviceJournal: journal, server: server, serverMedia: serverMedia, localName: guest.name)
         progress(0.6, "Packing the archive")
         let url = try await Task.detached {
             try DataExport.write(input, to: work) { _ in }

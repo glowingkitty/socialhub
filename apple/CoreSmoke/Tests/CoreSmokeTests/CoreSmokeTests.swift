@@ -62,7 +62,7 @@ final class CoreSmokeTests: XCTestCase {
         let core = try FFICore(apiURL: Self.offline)
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "CoreSmoke-\(UUID().uuidString)"))
         let store = LocalProfileStore(defaults: defaults)
-        store.accept(username: "noa_smoke")
+        store.accept(name: "noa_smoke")
         let session = LiveSession(client: CoreClient(apiURL: Self.offline, bridge: core, journal: MemoryJournalStore(),
                                                      masterStore: MemoryMasterKeyStore()),
                                   profileStore: store, autoPoll: false)

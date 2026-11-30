@@ -30,18 +30,18 @@ final class LiveGuestUITests: SocialHubUITestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    /// A fresh valid username per run (local usernames need not be unique; this keeps logs clear).
-    private var username: String { "live_ui_" + String(UUID().uuidString.lowercased().filter(\.isLetter).prefix(8)) }
+    /// A fresh private name per run (guests enter only their name since 30 Nov 2026).
+    private var username: String { "Live UI " + String(UUID().uuidString.lowercased().filter(\.isLetter).prefix(8)) }
 
     private func acceptConsent(_ app: XCUIApplication, name: String) {
-        let field = app.textFields["local-profile-username"]
+        let field = app.textFields["local-profile-name"]
         waitFor(field)
         typeText(into: field, name)
         app.buttons["local-profile-consent"].tap()
         app.buttons["local-profile-continue"].tap()
     }
 
-    func testConsentThenOwnProfileShowsTheUsername() {
+    func testConsentThenOwnProfileShowsTheName() {
         let app = liveApp()
         let name = username
         app.buttons["my-profile"].tap()
@@ -84,7 +84,8 @@ final class LiveGuestUITests: SocialHubUITestCase {
         waitFor(qr, timeout: 30)
         XCTAssertEqual(qr.label, "Your SocialHub connection QR code")
         XCTAssertEqual(qr.value as? String, "Code 1")
-        XCTAssertEqual(any(app, "share-connection-name").label, "socialhub / @\(name)")
+        // A guest's QR names no username (the name is only in the encrypted profile).
+        XCTAssertEqual(any(app, "share-connection-name").label, "socialhub")
         snapshot(app, "\(device)-light-live-guest-share")
         // The server-signed code rotates after `refresh_in_ms` (well under two minutes).
         let refreshed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Code 2"), object: qr)

@@ -109,7 +109,7 @@ final class DeviceWipeTests: XCTestCase {
 final class LivePrivacyTests: XCTestCase {
     func session(_ bridge: FakeBridge, journal: MemoryJournalStore, keys: MemoryMasterKeyStore, defaults: UserDefaults) -> LiveSession {
         let store = LocalProfileStore(defaults: defaults)
-        store.accept(username: "ari")
+        store.accept(name: "ari")
         return LiveSession(client: CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: journal, masterStore: keys),
                            profileStore: store, autoPoll: false, sleep: { _ in })
     }
@@ -163,7 +163,7 @@ final class LiveContactsTests: XCTestCase {
         let bridge = FakeBridge(), journal = MemoryJournalStore(), keys = MemoryMasterKeyStore()
         let defaults = UserDefaults(suiteName: "contacts-\(UUID().uuidString)")!
         let store = LocalProfileStore(defaults: defaults)
-        store.accept(username: "ari")
+        store.accept(name: "ari")
         let live = LiveSession(client: CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: journal, masterStore: keys),
                                profileStore: store, autoPoll: false, sleep: { _ in })
         try await live.ensureGuestIdentity(.contact)
@@ -198,7 +198,7 @@ final class LiveContactsTests: XCTestCase {
         let bridge = FakeBridge(), journal = MemoryJournalStore(), keys = MemoryMasterKeyStore()
         let defaults = UserDefaults(suiteName: "expiry-\(UUID().uuidString)")!
         let store = LocalProfileStore(defaults: defaults)
-        store.accept(username: "ari")
+        store.accept(name: "ari")
         let live = LiveSession(client: CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: journal, masterStore: keys),
                                profileStore: store, autoPoll: false, sleep: { _ in })
         try await live.connectDevice(.connect)

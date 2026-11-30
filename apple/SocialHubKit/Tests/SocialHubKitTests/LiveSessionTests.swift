@@ -92,6 +92,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "guest_start":
                 signedIn = true; anonymous = true; masterKey = "master-1"
                 profileName = args["username"].string
+                if let name = args["name"].string { ownShared = ["name": .string(name)] }
                 return status
             case "guest_connect": guestOnline = true; return status
             case "profile": return ["username": profileName.map(JSONValue.string) ?? .null, "shared": ownShared]
@@ -323,7 +324,7 @@ final class LiveSessionTests: XCTestCase {
 
     func makeSession(profile: String? = nil) -> LiveSession {
         let store = LocalProfileStore(defaults: defaults)
-        if let profile { store.accept(username: profile) }
+        if let profile { store.accept(name: profile) }
         let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: journal, masterStore: keys)
         return LiveSession(client: client, profileStore: store, autoPoll: false, sleep: { _ in })
     }
@@ -355,12 +356,14 @@ final class LiveSessionTests: XCTestCase {
         XCTAssertNil(journal.saves.first { $0["after"] == "guest_start" })
 
         let accepted = Date(timeIntervalSince1970: 1_796_000_000)
-        session.acceptProfile(username: "ari_apple", now: accepted)
+        session.acceptProfile(name: "Ari Apple", now: accepted)
         try await task.value
-        XCTAssertEqual(bridge.args(of: "guest_start")?["username"], "ari_apple")
+        // The private name, no username (guests have none since 30 Nov 2026).
+        XCTAssertEqual(bridge.args(of: "guest_start"), ["name": "Ari Apple"])
         XCTAssertEqual(session.phase, .guest)
         let stored = LocalProfileStore(defaults: defaults)
-        XCTAssertEqual(stored.username, "ari_apple")
+        XCTAssertEqual(stored.name, "Ari Apple")
+        XCTAssertEqual(stored.username, "")
         XCTAssertEqual(stored.consent?.acceptedAt, LocalProfileStore.isoString(accepted))
         XCTAssertEqual(stored.consent?.terms, LegalVersions.terms)
         XCTAssertEqual(stored.consent?.privacy, LegalVersions.privacy)
@@ -390,17 +393,50 @@ final class LiveSessionTests: XCTestCase {
         let task = Task { try await session.ensureGuestIdentity(.profile) }
         await waitUntil { session.prompt != nil }
         XCTAssertEqual(session.prompt?.renewal, true)
-        session.acceptProfile(username: "mika_42")
+        session.acceptProfile(name: "mika_42")
         try await task.value
-        XCTAssertEqual(bridge.args(of: "guest_start")?["username"], "mika_42")
+        // A guest from before private names: the old username is the name.
+        XCTAssertEqual(bridge.args(of: "guest_start")?["name"], "mika_42")
     }
 
     func testExistingIdentitySyncsARenamedProfileInsteadOfStartingAgain() async throws {
         let session = try await onlineGuest()
-        try await session.rename("ari_new")
+        try await session.rename("Ari N.")
         XCTAssertEqual(bridge.ops().filter { $0 == "guest_start" }.count, 1)
-        XCTAssertEqual(bridge.args(of: "profile_set")?["username"], "ari_new")
-        XCTAssertEqual(LocalProfileStore(defaults: defaults).username, "ari_new")
+        XCTAssertEqual(bridge.args(of: "profile_private_name_set"), ["name": "Ari N."])
+        XCTAssertFalse(bridge.ops().contains("profile_set"), "guests have no username")
+        XCTAssertEqual(LocalProfileStore(defaults: defaults).name, "Ari N.")
+        XCTAssertEqual(session.ownPrivateName, "Ari N.")
+    }
+
+    /// Migration (30 Nov 2026): a guest identity with only a username gets it as its private
+    /// name on load, until edited; a name already in the core wins.
+    func testUsernameOnlyGuestKeepsTheUsernameAsItsName() async throws {
+        _ = try await onlineGuest()
+        bridge.ownShared = [:]
+        bridge.profileName = "ari_old"
+        let store = LocalProfileStore(defaults: defaults)
+        store.forget()
+        store.storeConsent(LocalConsent(acceptedAt: "2026-11-29T09:00:00.000Z", terms: LegalVersions.terms, privacy: LegalVersions.privacy))
+        let session = makeSession()
+        await session.start()
+        try await session.syncProfileName()
+        XCTAssertEqual(bridge.args(of: "profile_private_name_set"), ["name": "ari_old"])
+        XCTAssertEqual(session.name, "ari_old")
+        XCTAssertEqual(LocalProfileStore(defaults: defaults).name, "ari_old")
+        XCTAssertTrue(session.hasProfile)
+        bridge.ownShared = ["name": "Ari"]
+        try await session.syncProfileName()
+        XCTAssertEqual(session.name, "Ari")
+    }
+
+    func testAGuestQRCarriesNoUsername() async throws {
+        let session = try await onlineGuest()
+        let task = Task { await session.runConnectionCodes() }
+        await waitUntil { session.connectionQRText != nil }
+        task.cancel()
+        XCTAssertFalse(session.connectionQRText?.contains("#u=") ?? true, session.connectionQRText ?? "")
+        XCTAssertFalse(session.connectionQRText?.contains("ari") ?? true)
     }
 
     // MARK: Journal

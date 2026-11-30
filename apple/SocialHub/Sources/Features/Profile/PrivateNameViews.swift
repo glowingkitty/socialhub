@@ -1,7 +1,7 @@
 // The private name (how you introduce yourself, end-to-end encrypted in the private profile):
 // the labelled field used by signup step 1 ("Introduce yourself", with the private photo) and
-// Edit profile, and the Edit profile form that shows the public username next to it (guests can
-// rename both; an account's username is shown, not changed). Saving goes through the shared Rust
+// Edit profile, and the Edit profile form that shows an account's public username next to it
+// (shown, not changed; guests have no username since 30 Nov 2026 and edit only the name). Saving goes through the shared Rust
 // core (`LiveSession.setPrivateName`); copy and rules are SocialHubKit `PrivateName`.
 //
 // Bare-preview states (UI tests): `-SHUITest -SHProfileNamesPreview <variant>` shows the form
@@ -54,30 +54,26 @@ struct PrivateNameField: View {
     }
 }
 
-/// Edit profile: the username next to the private name; only changed values are saved
-/// (web ProfileNamesForm).
+/// Edit profile: an account's username next to the private name; only a changed name is saved
+/// (web ProfileNamesForm). `username` is empty for a guest: no username row, the name required.
 struct ProfileNamesFormView: View {
     @Environment(\.theme) private var theme
     let username: String
-    let usernameEditable: Bool
+    var nameRequired = false
     let savedPrivateName: String
     /// Saves the change; a thrown error is shown under the form.
     let onSave: (PrivateName.Change) async throws -> Void
     var onCancel: (() -> Void)?
 
-    @State private var name = ""
     @State private var personal = ""
-    @State private var usernameError = ""
+    @State private var saveError = ""
     @State private var nameError = ""
     @State private var saving = false
     @State private var saved = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if usernameEditable {
-                LocalUsernameField(text: Binding(get: { name }, set: { name = $0; usernameError = ""; saved = false }),
-                                   invalid: !usernameError.isEmpty, identifier: "profile-names-username", onSubmit: save)
-            } else {
+            if !username.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(PrivateName.usernameLabel).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
                     Text(username)
@@ -91,15 +87,22 @@ struct ProfileNamesFormView: View {
                         .accessibilityValue(username)
                         .accessibilityIdentifier("profile-names-username")
                 }
+                Text(PrivateName.usernameHelpAccount)
+                    .font(.lexend(13.6))
+                    .foregroundStyle(theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text(usernameEditable ? PrivateName.usernameHelpGuest : PrivateName.usernameHelpAccount)
-                .font(.lexend(13.6))
-                .foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
             PrivateNameField(text: Binding(get: { personal }, set: { personal = $0; nameError = ""; saved = false }),
                              error: nameError, disabled: saving, identifier: "profile-names-private", onSubmit: save)
-            if !usernameError.isEmpty {
-                Text(usernameError)
+            if username.isEmpty {
+                Text(PrivateName.guestUsernameNote)
+                    .font(.lexend(13.6))
+                    .foregroundStyle(theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("profile-names-guest-note")
+            }
+            if !saveError.isEmpty {
+                Text(saveError)
                     .font(.lexend(13.6, .semibold))
                     .foregroundStyle(theme.accent)
                     .accessibilityIdentifier("profile-names-error")
@@ -121,7 +124,7 @@ struct ProfileNamesFormView: View {
             }
             .padding(.top, 4)
         }
-        .onAppear { name = username; personal = savedPrivateName }
+        .onAppear { personal = savedPrivateName }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(PrivateName.formLabel)
         .accessibilityIdentifier("profile-names-form")
@@ -129,10 +132,8 @@ struct ProfileNamesFormView: View {
 
     private func save() {
         guard !saving else { return }
-        switch PrivateName.change(username: name, savedUsername: username, usernameEditable: usernameEditable,
-                                  privateName: personal, savedPrivateName: savedPrivateName) {
+        switch PrivateName.change(privateName: personal, savedPrivateName: savedPrivateName, required: nameRequired) {
         case .failure(let error):
-            usernameError = error.username
             nameError = error.privateName
         case .success(let change):
             saving = true
@@ -141,7 +142,7 @@ struct ProfileNamesFormView: View {
                     try await onSave(change)
                     saved = true
                 } catch {
-                    usernameError = CoreErrors.message(error)
+                    saveError = CoreErrors.message(error)
                 }
                 saving = false
             }
@@ -149,20 +150,20 @@ struct ProfileNamesFormView: View {
     }
 }
 
-/// Edit profile wired to the live session: loads the private name, then saves the change
-/// (a guest rename first, then the private name) through the core.
+/// Edit profile wired to the live session: loads the private name, then saves a change through
+/// the core. A guest has no username and cannot clear the name.
 struct LiveProfileNamesForm: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let live: LiveSession
-    let usernameEditable: Bool
+    var guest = false
     var onDone: (() -> Void)?
     @State private var savedPrivateName: String?
 
     var body: some View {
         Group {
             if let savedPrivateName {
-                ProfileNamesFormView(username: live.username, usernameEditable: usernameEditable,
+                ProfileNamesFormView(username: guest ? "" : live.username, nameRequired: guest,
                                      savedPrivateName: savedPrivateName, onSave: save, onCancel: onDone)
             } else {
                 Text("Loading your profile…")
@@ -171,11 +172,13 @@ struct LiveProfileNamesForm: View {
                     .accessibilityIdentifier("profile-names-loading")
             }
         }
-        .task { savedPrivateName = (try? await live.privateName()) ?? "" }
+        .task {
+            let saved = (try? await live.privateName()) ?? ""
+            savedPrivateName = saved.isEmpty && guest ? live.name : saved
+        }
     }
 
     private func save(_ change: PrivateName.Change) async throws {
-        if let username = change.username { try await live.rename(username) }
         if let name = change.privateName { savedPrivateName = try await live.setPrivateName(name) }
         if !change.isEmpty { model.notify(PrivateName.savedNotice) }
         onDone?()
@@ -186,17 +189,17 @@ struct LiveProfileNamesForm: View {
 enum ProfileNamesPreviews {
     struct Variant {
         let username: String
-        let usernameEditable: Bool
         let privateName: String
         let failing: Bool
     }
 
     static func variant(_ name: String) -> Variant? {
         switch name {
-        case "default": return Variant(username: "chris_k", usernameEditable: false, privateName: "Christopher", failing: false)
-        case "noPrivateName": return Variant(username: "chris_k", usernameEditable: false, privateName: "", failing: false)
-        case "guest": return Variant(username: "mika_42", usernameEditable: true, privateName: "Mika", failing: false)
-        case "failing": return Variant(username: "chris_k", usernameEditable: false, privateName: "Christopher", failing: true)
+        case "default": return Variant(username: "chris_k", privateName: "Christopher", failing: false)
+        case "noPrivateName": return Variant(username: "chris_k", privateName: "", failing: false)
+        // A guest: no username, the name required (30 Nov 2026).
+        case "guest": return Variant(username: "", privateName: "Mika", failing: false)
+        case "failing": return Variant(username: "chris_k", privateName: "Christopher", failing: true)
         default: return nil
         }
     }
@@ -221,11 +224,11 @@ struct ProfileNamesPreviewLayer: View {
             theme.page.ignoresSafeArea()
             ScrollView {
                 if let preview = ProfileNamesPreviews.variant(variant) {
-                    ProfileNamesFormView(username: preview.username, usernameEditable: preview.usernameEditable,
+                    ProfileNamesFormView(username: preview.username, nameRequired: preview.username.isEmpty,
                                          savedPrivateName: preview.privateName,
                                          onSave: { change in
                                              if preview.failing { throw CoreError("transport_failed") }
-                                             action = "save:\(change.username ?? "-"):\(change.privateName ?? "-")"
+                                             action = "save:\(change.privateName ?? "-")"
                                          },
                                          onCancel: { action = "cancel" })
                         .frame(maxWidth: 700)

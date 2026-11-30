@@ -403,6 +403,8 @@ private struct LiveSignupPhotoStep: View {
                                                               prepare: { try await ProfileImageProcessing.prepare($0) }))
         self.live = live
         self.onNext = onNext
+        // The private name entered as a guest is kept (already in the private profile), editable.
+        _name = State(initialValue: live.name)
     }
 
     var body: some View {
@@ -488,7 +490,7 @@ struct ProfileImagesSheet: View {
                 .foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             // The username next to the private name (web ProfilePage `OwnNamesEditor`).
-            LiveProfileNamesForm(live: live, usernameEditable: false)
+            LiveProfileNamesForm(live: live)
             VStack(spacing: 12) {
                 LiveProfileImagePicker(kind: .private, backend: live)
                 LiveProfileImagePicker(kind: .public, backend: live)
@@ -620,6 +622,8 @@ enum ProfileImagePreviews {
         switch name {
         case "default": return StepVariant(kind: .private, state: .empty)
         case "privateNamed": return StepVariant(kind: .private, state: .empty, name: "Christopher")
+        // After signing up as a guest: the name entered then is kept (web `privateFromGuest`).
+        case "privateFromGuest": return StepVariant(kind: .private, state: .empty, name: "Marco")
         case "privateNameMissing": return StepVariant(kind: .private, state: .empty, nameError: PrivateName.missing)
         case "privateSaving": return StepVariant(kind: .private, state: .empty, name: "Christopher", saving: true)
         case "privateChosen": return StepVariant(kind: .private, state: .chosen(preview: portrait), name: "Christopher")

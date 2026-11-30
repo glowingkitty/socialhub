@@ -90,7 +90,7 @@ final class LiveRemindersTests: XCTestCase {
     func signedIn() async throws -> (LiveSession, FakeBridge) {
         let bridge = FakeBridge()
         let store = LocalProfileStore(defaults: UserDefaults(suiteName: "LiveRemindersTests-\(UUID().uuidString)")!)
-        store.accept(username: "ari")
+        store.accept(name: "ari")
         let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: MemoryJournalStore(), masterStore: MemoryMasterKeyStore())
         let session = LiveSession(client: client, profileStore: store, autoPoll: false, sleep: { _ in })
         try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")

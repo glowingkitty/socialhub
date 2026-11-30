@@ -1,4 +1,4 @@
-// Using SocialHub without an account: the local username and Terms/Privacy consent
+// Using SocialHub without an account: the private name (no username since 30 Nov 2026) and Terms/Privacy consent
 // (`LocalProfileStore`, UserDefaults), the gate that asks for them before a device identity
 // exists, incoming connection requests, the in-app banner queue and the legal page being read.
 //
@@ -8,8 +8,9 @@
 // - fixture mode (`-SHFixtures`, with `-SHGuestPreview` for the guest screens): local stand-ins.
 //
 // Launch arguments (UI tests and previews):
-//   -SHLocalProfile <name>  start with an accepted local profile
-//   -SHStaleConsent         start with "mika_42" and an outdated consent ("Updated terms")
+//   -SHLocalProfile <name>  start with an accepted local profile (that private name)
+//   -SHLegacyUsername <u>   start with a pre-30-Nov-2026 record: username only (migration)
+//   -SHStaleConsent         start with "Mika" and an outdated consent ("Updated terms")
 //   -SHKeepLocalProfile     keep the stored profile between UI test launches
 //   -SHGuestRequests        three fixture connection requests (fixture mode)
 //   -SHGuestBanners request|accepted|message|stack   banners shown after launch (fixture mode)
@@ -28,7 +29,7 @@ final class GuestSession {
     /// Fixture guest mode (`-SHGuestPreview`).
     @ObservationIgnored private let fixtureGuest: Bool
     @ObservationIgnored let store: LocalProfileStore
-    private var fixtureUsername: String
+    private var fixtureName: String
     private var fixtureConsent: LocalConsent?
     /// When the fixture device identity was created (only after the consent sheet's Continue).
     private(set) var identityCreatedAt: Date?
@@ -59,7 +60,7 @@ final class GuestSession {
     var signupOpen = false
     /// The tab the account sheet opens on (Settings → Account and profile → Log in opens "Log in").
     var signupTab = "Sign up"
-    /// The guest's "Edit profile" username sheet.
+    /// The guest's "Edit profile" sheet (the private name; guests have no username).
     var renameOpen = false
     /// An account's "Edit profile" sheet with the private and public photo.
     var profileImagesOpen = false
@@ -70,14 +71,17 @@ final class GuestSession {
     /// No account: guest screens, the local profile and the attach lock.
     var active: Bool { live.map { !$0.isSignedIn } ?? fixtureGuest }
     var isLive: Bool { live != nil }
-    var username: String { live?.username ?? fixtureUsername }
+    /// The private name (how the guest introduces themselves).
+    var name: String { live?.name ?? fixtureName }
+    /// The account username (empty for guests).
+    var username: String { live?.username ?? "" }
     var consent: LocalConsent? { live?.consent ?? fixtureConsent }
-    /// Set while the username and consent sheet is open.
+    /// Set while the name and consent sheet is open.
     var prompt: ProfilePrompt? { live?.prompt ?? fixturePrompt }
     var requests: [PendingRequest] { live?.incoming ?? fixtureRequests }
     var banners: BannerQueue { live?.banners ?? fixtureBanners }
 
-    var hasProfile: Bool { !username.isEmpty && consent?.isCurrent == true }
+    var hasProfile: Bool { !name.isEmpty && consent?.isCurrent == true }
 
     /// The defaults the local profile lives in (a cleared suite in UI tests).
     static func profileStore(arguments: [String] = ProcessInfo.processInfo.arguments) -> LocalProfileStore {
@@ -94,9 +98,14 @@ final class GuestSession {
             defaults = .standard
         }
         let store = LocalProfileStore(defaults: defaults)
-        if testing, let name = value("-SHLocalProfile") { store.accept(username: LocalUsername.normalize(name)) }
+        if testing, let name = value("-SHLocalProfile") { store.accept(name: name) }
+        if testing, let legacy = value("-SHLegacyUsername") {
+            // The record a guest had before private names (web localStorage `{"username"}`).
+            defaults.set("{\"username\":\"\(legacy)\"}", forKey: LocalProfileStore.profileKey)
+            store.storeConsent(LocalConsent(acceptedAt: "2026-11-29T09:00:00.000Z", terms: LegalVersions.terms, privacy: LegalVersions.privacy))
+        }
         if testing, arguments.contains("-SHStaleConsent") {
-            store.setUsername("mika_42")
+            store.setName("Mika")
             store.storeConsent(LocalConsent(acceptedAt: "2026-11-01T09:00:00.000Z", terms: "2026-11-01-draft", privacy: "2026-11-01-draft"))
         }
         return store
@@ -114,7 +123,7 @@ final class GuestSession {
         let testing = arguments.contains("-SHUITest")
         // Seeded banners wait for the shell (`seedBanners` from AppShell's first appearance).
         pendingBannerSeed = live == nil && active && testing ? value("-SHGuestBanners") : nil
-        fixtureUsername = store.username
+        fixtureName = store.name
         fixtureConsent = store.consent
         identityCreatedAt = store.hasProfile ? Date() : nil
         if live == nil, active, testing, arguments.contains("-SHGuestRequests") {
@@ -129,7 +138,7 @@ final class GuestSession {
 
     // MARK: Local profile gate
 
-    /// Runs `action` once a username exists and the current documents are accepted; otherwise
+    /// Runs `action` once a name exists and the current documents are accepted; otherwise
     /// opens the sheet first ("Not now" drops the action, like the web's `profile_required`).
     func require(_ reason: ProfileReason, then action: @escaping @MainActor () -> Void) {
         if let live {
@@ -146,7 +155,7 @@ final class GuestSession {
             return
         }
         guard active, !hasProfile else { action(); return }
-        if fixturePrompt == nil { fixturePrompt = ProfilePrompt(reason: reason, renewal: !username.isEmpty && consent != nil) }
+        if fixturePrompt == nil { fixturePrompt = ProfilePrompt(reason: reason, renewal: !name.isEmpty && consent != nil) }
         waiting.append(action)
     }
 
@@ -156,10 +165,10 @@ final class GuestSession {
         onError?(CoreErrors.message(error, fallback: fallback))
     }
 
-    /// After "Delete account": no local username, consent record or fixture identity remain.
+    /// After "Delete account": no local name, consent record or fixture identity remain.
     func forgetLocalProfile() {
         store.forget()
-        fixtureUsername = ""
+        fixtureName = ""
         fixtureConsent = nil
         identityCreatedAt = nil
         fixtureRequests = []
@@ -167,10 +176,10 @@ final class GuestSession {
         legalDoc = nil
     }
 
-    func accept(username name: String) {
-        if let live { live.acceptProfile(username: name); return }
-        fixtureConsent = store.accept(username: name)
-        fixtureUsername = name
+    func accept(name: String) {
+        if let live { live.acceptProfile(name: name); return }
+        fixtureConsent = store.accept(name: name)
+        fixtureName = store.name
         fixturePrompt = nil
         // The fixture stand-in for the core's device key: created only now.
         if identityCreatedAt == nil { identityCreatedAt = Date() }
@@ -192,17 +201,16 @@ final class GuestSession {
             }
             return
         }
-        store.setUsername(name)
-        fixtureUsername = name
+        store.setName(name)
+        fixtureName = store.name
     }
 
     /// Connection QR text: the live, server-signed rotating code (empty until the first one
-    /// arrives), or in fixture mode a token in the server's format, then `#u=<username>` (web
-    /// `connectionQrText`).
+    /// arrives), or in fixture mode a token in the server's format. A guest's QR carries no
+    /// username and never the name (web `connectionQrText`).
     var connectionQRText: String {
         if let live { return live.connectionQRText ?? "" }
-        let token = "v1.fixture.0." + String(repeating: "0", count: 64) + "." + String(repeating: "A", count: 43)
-        return username.isEmpty ? token : "\(token)#u=\(username)"
+        return "v1.fixture.0." + String(repeating: "0", count: 64) + "." + String(repeating: "A", count: 43)
     }
 
     /// Names a signup check treats as taken (fixture people and the reserved app name).

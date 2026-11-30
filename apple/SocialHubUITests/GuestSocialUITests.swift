@@ -30,8 +30,8 @@ final class GuestSocialUITests: SocialHubUITestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
-    private func acceptConsent(_ app: XCUIApplication, name: String = "mika_42") {
-        let field = app.textFields["local-profile-username"]
+    private func acceptConsent(_ app: XCUIApplication, name: String = "Mika") {
+        let field = app.textFields["local-profile-name"]
         waitFor(field)
         typeText(into: field, name)
         app.buttons["local-profile-consent"].tap()
@@ -61,7 +61,10 @@ final class GuestSocialUITests: SocialHubUITestCase {
         app.buttons["share-profile"].tap()
         waitFor(any(app, "local-profile-title"))
         XCTAssertEqual(any(app, "local-profile-title").label, "Your profile")
-        XCTAssertTrue(any(app, "local-profile-note").label.contains("Choose a username before you share your QR code."))
+        XCTAssertTrue(any(app, "local-profile-note").label.contains("Add your name before you share your QR code."))
+        // Guests enter only their name (30 Nov 2026): no username field.
+        XCTAssertFalse(app.textFields["local-profile-username"].exists)
+        XCTAssertEqual(app.textFields["local-profile-name"].placeholderValue, "e.g. Marco")
         snapshot(app, "\(device)-light-guest-consent-sheet")
 
         // "Not now": nothing is created and the share panel stays closed.
@@ -69,13 +72,13 @@ final class GuestSocialUITests: SocialHubUITestCase {
         XCTAssertTrue(any(app, "local-profile-title").waitForNonExistence(timeout: 3))
         XCTAssertFalse(any(app, "share-profile-page").exists)
 
-        // Validation: username first, then the required consent.
+        // Validation: the name first, then the required consent.
         app.buttons["share-profile"].tap()
         app.buttons["local-profile-continue"].tap()
-        XCTAssertEqual(any(app, "local-profile-username-help").label, "Use at least 3 characters.")
-        let field = app.textFields["local-profile-username"]
-        typeText(into: field, "Mika 42")
-        XCTAssertEqual(field.value as? String, "mika_42")
+        XCTAssertEqual(any(app, "local-profile-name-help").label, "Add the name you introduce yourself with.")
+        let field = app.textFields["local-profile-name"]
+        typeText(into: field, "Mika K.")
+        XCTAssertEqual(field.value as? String, "Mika K.", "typed as is, no username rules")
         app.buttons["local-profile-continue"].tap()
         waitFor(any(app, "local-profile-consent-error"))
         XCTAssertFalse(any(app, "share-profile-page").exists, "No identity or QR before consent")
@@ -98,7 +101,7 @@ final class GuestSocialUITests: SocialHubUITestCase {
         stale.buttons["my-profile"].tap()
         waitFor(any(stale, "local-profile-title"))
         XCTAssertEqual(any(stale, "local-profile-title").label, "Updated terms")
-        XCTAssertEqual(stale.textFields["local-profile-username"].value as? String, "mika_42")
+        XCTAssertEqual(stale.textFields["local-profile-name"].value as? String, "Mika")
     }
 
     func testTermsAndPrivacyAreReachable() {
@@ -135,10 +138,10 @@ final class GuestSocialUITests: SocialHubUITestCase {
         // Remove this skip when that is fixed.
         try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPad own-profile/share navigation: known pre-existing failure")
         for appearance in ["light", "dark"] {
-            let app = guest(appearance, ["-SHLocalProfile", "mika_42"])
+            let app = guest(appearance, ["-SHLocalProfile", "Mika"])
             app.buttons["my-profile"].tap()
             waitFor(any(app, "own-profile"))
-            XCTAssertEqual(any(app, "profile-name").label, "mika_42")
+            XCTAssertEqual(any(app, "profile-name").label, "Mika")
             waitFor(app.buttons["profile-tab-Posts"])
             waitFor(any(app, "post-composer"))
             XCTAssertFalse(text(app, "Guest profile").exists)
@@ -150,7 +153,8 @@ final class GuestSocialUITests: SocialHubUITestCase {
             waitFor(any(app, "share-qr"))
             XCTAssertEqual(any(app, "share-qr").label, "Your SocialHub connection QR code")
             waitFor(text(app, "Scan this code to connect"))
-            XCTAssertEqual(any(app, "share-connection-name").label, "socialhub / @mika_42")
+            // A guest has no username: no handle under the QR (and none in it).
+            XCTAssertEqual(any(app, "share-connection-name").label, "socialhub")
             waitFor(any(app, "share-portrait-glyph"))
             XCTAssertFalse(app.buttons["share-select"].exists)
             XCTAssertFalse(app.buttons["share-copy-link"].exists)
@@ -161,15 +165,15 @@ final class GuestSocialUITests: SocialHubUITestCase {
             app.terminate()
         }
 
-        // Edit profile renames the local username.
-        let app = guest("light", ["-SHLocalProfile", "mika_42"])
+        // Edit profile changes the private name (guests have no username).
+        let app = guest("light", ["-SHLocalProfile", "Mika"])
         app.buttons["my-profile"].tap()
         waitFor(any(app, "own-profile"))
         app.buttons["edit-profile"].tap()
         waitFor(any(app, "rename-help"))
-        XCTAssertEqual(any(app, "rename-help").label, "Your connections receive the new name end-to-end encrypted.")
-        let field = app.textFields["rename-username"]
-        // Focus the field (wait for the keyboard), clear "mika_42" and type the new name.
+        XCTAssertEqual(any(app, "rename-help").label, "You choose a public username when you create an account.")
+        let field = app.textFields["rename-name"]
+        // Focus the field (wait for the keyboard), clear "Mika" and type the new name.
         waitFor(field)
         // Works with the software or a hardware keyboard: wait for the field's own focus.
         var focused = false
@@ -180,10 +184,10 @@ final class GuestSocialUITests: SocialHubUITestCase {
         }
         XCTAssertTrue(focused, "the rename field did not take keyboard focus")
         let current = (field.value as? String) ?? ""
-        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2) + "mika_99")
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2) + "Mika K.")
         app.buttons["rename-save"].tap()
         waitFor(any(app, "toast"))
-        XCTAssertEqual(any(app, "profile-name").label, "mika_99")
+        XCTAssertEqual(any(app, "profile-name").label, "Mika K.")
     }
 
     func testRequestsRowBadgeAndSheetKeepTheGridVisible() {
@@ -293,12 +297,14 @@ final class GuestSocialUITests: SocialHubUITestCase {
         XCTAssertNotEqual(accountAttach.value as? String, "Not available")
     }
 
-    func testSignupUsernameStartsFromTheLocalNameAndSuggestsFreeOnes() {
-        let app = guest("light", ["-SHLocalProfile", "lena"])
+    func testSignupUsernameIsChosenThereAndSuggestsFreeOnes() {
+        let app = guest("light", ["-SHLocalProfile", "Lena"])
         app.buttons["guest-signup"].tap()
         let field = app.textFields["signup-username"]
         waitFor(field)
-        XCTAssertEqual(field.value as? String, "lena")
+        // Guests have no username to carry over (30 Nov 2026): it is chosen here.
+        XCTAssertEqual(field.value as? String ?? "", "")
+        typeText(into: field, "lena")
         let status = any(app, "signup-username-status")
         XCTAssertTrue(status.waitForExistence(timeout: 3))
         let taken = NSPredicate(format: "label == %@", "lena is already taken.")
@@ -310,5 +316,17 @@ final class GuestSocialUITests: SocialHubUITestCase {
         suggestion.tap()
         expectation(for: NSPredicate(format: "label == %@", "lena_2 is available."), evaluatedWith: status)
         waitForExpectations(timeout: 3)
+    }
+
+    /// Migration (30 Nov 2026): a guest stored before private names (username only) keeps the
+    /// username as their name, with no sheet, until they edit it.
+    func testUsernameOnlyGuestKeepsItAsTheName() throws {
+        try XCTSkipIf(UIDevice.current.userInterfaceIdiom == .pad, "iPad own-profile/share navigation: known pre-existing failure")
+        let app = guest("light", ["-SHLegacyUsername", "mika_old"])
+        app.buttons["my-profile"].tap()
+        waitFor(any(app, "own-profile"))
+        XCTAssertFalse(any(app, "local-profile-title").exists)
+        XCTAssertEqual(any(app, "profile-name").label, "mika_old")
+        snapshot(app, "\(device)-light-guest-legacy-name")
     }
 }

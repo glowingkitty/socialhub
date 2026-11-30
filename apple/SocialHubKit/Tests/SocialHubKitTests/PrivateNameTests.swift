@@ -19,22 +19,20 @@ final class PrivateNameTests: XCTestCase {
 
     func testEditProfileSavesOnlyWhatChanged() {
         // Account: the username is shown, not changed.
-        XCTAssertEqual(PrivateName.change(username: "chris_k", savedUsername: "chris_k", usernameEditable: false,
-                                          privateName: "  Chris ", savedPrivateName: "Christopher"),
+        // Account: the username is shown, not changed; the name may be cleared.
+        XCTAssertEqual(PrivateName.change(privateName: "  Chris ", savedPrivateName: "Christopher"),
                        .success(PrivateName.Change(privateName: "Chris")))
-        XCTAssertEqual(PrivateName.change(username: "chris_k", savedUsername: "chris_k", usernameEditable: false,
-                                          privateName: "", savedPrivateName: "Christopher"),
+        XCTAssertEqual(PrivateName.change(privateName: "", savedPrivateName: "Christopher"),
                        .success(PrivateName.Change(privateName: "")))
-        XCTAssertEqual(PrivateName.change(username: "chris_k", savedUsername: "chris_k", usernameEditable: false,
-                                          privateName: "Christopher", savedPrivateName: "Christopher"),
+        XCTAssertEqual(PrivateName.change(privateName: "Christopher", savedPrivateName: "Christopher"),
                        .success(PrivateName.Change()))
-        // Guest: both, validated together.
-        XCTAssertEqual(PrivateName.change(username: "mika_renamed", savedUsername: "mika_42", usernameEditable: true,
-                                          privateName: "Mika K.", savedPrivateName: "Mika"),
-                       .success(PrivateName.Change(username: "mika_renamed", privateName: "Mika K.")))
-        XCTAssertEqual(PrivateName.change(username: "ab", savedUsername: "mika_42", usernameEditable: true,
-                                          privateName: String(repeating: "x", count: 81), savedPrivateName: ""),
-                       .failure(PrivateName.ChangeError(username: "Use at least 3 characters.", privateName: "Use at most 80 characters.")))
+        // Guest (no username since 30 Nov 2026): the name only, required.
+        XCTAssertEqual(PrivateName.change(privateName: "Mika K.", savedPrivateName: "Mika", required: true),
+                       .success(PrivateName.Change(privateName: "Mika K.")))
+        XCTAssertEqual(PrivateName.change(privateName: " ", savedPrivateName: "Mika", required: true),
+                       .failure(PrivateName.ChangeError(privateName: "Add the name you introduce yourself with.")))
+        XCTAssertEqual(PrivateName.change(privateName: String(repeating: "x", count: 81), savedPrivateName: ""),
+                       .failure(PrivateName.ChangeError(privateName: "Use at most 80 characters.")))
     }
 
     func testDisplayPrefersThePrivateName() {

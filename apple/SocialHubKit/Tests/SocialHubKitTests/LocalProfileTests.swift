@@ -25,24 +25,51 @@ final class LocalProfileTests: XCTestCase {
     func testConsentStoresCurrentVersionsUnderTheWebKeys() throws {
         let (store, defaults) = makeStore()
         XCTAssertFalse(store.hasProfile)
-        let consent = store.accept(username: "mika_42", now: Date(timeIntervalSince1970: 0))
+        let consent = store.accept(name: " Mika ", now: Date(timeIntervalSince1970: 0))
         XCTAssertEqual(consent.acceptedAt, "1970-01-01T00:00:00.000Z")
         XCTAssertTrue(store.hasProfile)
-        XCTAssertEqual(store.username, "mika_42")
+        XCTAssertEqual(store.name, "Mika")
+        XCTAssertEqual(store.username, "", "guests have no username")
         let raw = try XCTUnwrap(defaults.string(forKey: "socialhub-consent"))
         let decoded = try JSONDecoder().decode(LocalConsent.self, from: Data(raw.utf8))
         XCTAssertEqual(decoded.terms, "2026-11-29-draft")
         XCTAssertEqual(decoded.privacy, "2026-11-29-draft")
-        XCTAssertTrue(try XCTUnwrap(defaults.string(forKey: "socialhub-local-profile")).contains("\"username\":\"mika_42\""))
+        XCTAssertTrue(try XCTUnwrap(defaults.string(forKey: "socialhub-local-profile")).contains("\"name\":\"Mika\""))
+    }
+
+    /// Migration (30 Nov 2026), web `migrateStoredProfile`: an old record with only a username
+    /// keeps it as the name until edited; nothing is dropped.
+    func testUsernameOnlyRecordBecomesTheName() {
+        let (store, defaults) = makeStore()
+        defaults.set(#"{"username":"ari_a"}"#, forKey: LocalProfileStore.profileKey)
+        XCTAssertEqual(store.name, "ari_a")
+        XCTAssertEqual(store.username, "ari_a")
+        store.setName("Ari")
+        XCTAssertEqual(store.name, "Ari")
+        XCTAssertEqual(store.username, "ari_a")
+        XCTAssertTrue(LocalProfileStore.migrate(name: "  ", username: "ari_a") == ("ari_a", "ari_a"))
+        XCTAssertTrue(LocalProfileStore.migrate(name: nil, username: nil) == ("", ""))
+    }
+
+    func testSignupStepsAreOrderedInOnePlace() {
+        XCTAssertEqual(SignupSteps.order, [.account, .privateProfile, .publicPhoto, .interests])
+        XCTAssertEqual(SignupSteps.next(after: .account), .privateProfile)
+        XCTAssertEqual(SignupSteps.next(after: .privateProfile), .publicPhoto)
+        XCTAssertEqual(SignupSteps.next(after: .publicPhoto), .interests)
+        XCTAssertNil(SignupSteps.next(after: .interests))
+        XCTAssertTrue(SignupSteps.progress(.privateProfile) == (1, 3))
+        XCTAssertEqual(PrivateName.stepProgress, "Step 1 of 3 · photo optional")
+        XCTAssertEqual(ProfileImageCopy.stepProgress(.public), "Step 2 of 3 · optional")
     }
 
     func testStaleVersionAsksAgain() {
         let (store, _) = makeStore()
-        store.setUsername("sam_1")
+        store.setName("Sam")
         store.storeConsent(LocalConsent(acceptedAt: "2026-01-01T00:00:00.000Z", terms: "2026-01-01-draft", privacy: LegalVersions.privacy))
         XCTAssertFalse(store.hasProfile)
         XCTAssertTrue(store.needsRenewal)
         store.forget()
+        XCTAssertEqual(store.name, "")
         XCTAssertEqual(store.username, "")
         XCTAssertNil(store.consent)
     }

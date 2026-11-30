@@ -1,8 +1,10 @@
-// The local profile of someone using SocialHub without an account: a chosen username and the
-// record of accepting the Terms of Use and Privacy Policy. Both live only on this device
-// (UserDefaults, the same keys and JSON as the web's localStorage) and exist before any device
-// key: the fixture identity is created only after the consent sheet's "Continue".
-// Local usernames need not be unique; signup checks that.
+// The local profile of someone using SocialHub without an account: their private name (how they
+// introduce themselves, e.g. "Marco") and the record of accepting the Terms of Use and Privacy
+// Policy. Guests have no public username (owner, 30 Nov 2026); the name travels only inside the
+// end-to-end encrypted private profile and peer cards, and the username is chosen at signup.
+// Both records live only on this device (UserDefaults, the same keys and JSON as the web's
+// localStorage) and exist before any device key: the identity is created only after the consent
+// sheet's "Continue", with this name as its private name.
 //
 // Web counterparts: frontend/src/lib/local-profile.ts, frontend/src/lib/backend/AccountGate.tsx
 // (username check), crates/socialhub-server/src/api.rs (username_candidates)
@@ -24,23 +26,23 @@ public struct LocalConsent: Codable, Equatable, Sendable {
     public var isCurrent: Bool { terms == LegalVersions.terms && privacy == LegalVersions.privacy }
 }
 
-/// Why the username and consent sheet opened (decides its note).
+/// Why the name and consent sheet opened (decides its note).
 public enum ProfileReason: String, Sendable, CaseIterable {
     case profile, share, connect, chat, contact
 
     public var note: String {
         switch self {
-        case .profile: "Create your profile on this device."
-        case .share: "Choose a username before you share your QR code."
-        case .connect: "Choose a username before you connect with someone."
-        case .chat: "Choose a username before you start chatting."
-        case .contact: "Choose a username before you save contacts."
+        case .profile: "Tell people you meet who you are."
+        case .share: "Add your name before you share your QR code."
+        case .connect: "Add your name before you connect with someone."
+        case .chat: "Add your name before you start chatting."
+        case .contact: "Add your name before you save contacts."
         }
     }
 }
 
 public enum LocalUsername {
-    /// Same rules as account usernames, so a local name can be kept when signing up.
+    /// The account username rules (checked at signup).
     public static func problem(_ value: String) -> String {
         if value.count < 3 { return "Use at least 3 characters." }
         if value.count > 40 { return "Use at most 40 characters." }
@@ -110,30 +112,55 @@ public struct LocalProfileStore {
     private let defaults: UserDefaults
     public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
-    private struct StoredProfile: Codable { var username: String }
+    /// `name`: the private name. `username`: the account username after signup, or the local
+    /// username a guest chose before 30 Nov 2026 (web `StoredProfile`).
+    private struct StoredProfile: Codable { var name: String?; var username: String? }
 
-    public var username: String {
-        read(StoredProfile.self, Self.profileKey)?.username ?? ""
+    /// Migration (30 Nov 2026): a guest from before private names has only a local username; it
+    /// becomes their name until they edit it. Nothing is dropped (web `migrateStoredProfile`).
+    public static func migrate(name: String?, username: String?) -> (name: String, username: String) {
+        let username = username ?? ""
+        let trimmed = (name ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return (trimmed.isEmpty ? username : trimmed, username)
     }
+
+    private var stored: (name: String, username: String) {
+        let raw = read(StoredProfile.self, Self.profileKey)
+        return Self.migrate(name: raw?.name, username: raw?.username)
+    }
+
+    /// The private name (required for a guest identity).
+    public var name: String { stored.name }
+    /// The account username, or a pre-30-Nov-2026 guest's local username; empty for new guests.
+    public var username: String { stored.username }
 
     public var consent: LocalConsent? { read(LocalConsent.self, Self.consentKey) }
 
-    public var hasProfile: Bool { !username.isEmpty && consent?.isCurrent == true }
+    public var hasProfile: Bool { !name.isEmpty && consent?.isCurrent == true }
 
-    /// A username and an older consent: the sheet asks again as "Updated terms".
-    public var needsRenewal: Bool { !username.isEmpty && consent != nil && consent?.isCurrent != true }
+    /// A name and an older consent: the sheet asks again as "Updated terms".
+    public var needsRenewal: Bool { !name.isEmpty && consent != nil && consent?.isCurrent != true }
 
     @discardableResult
-    public func accept(username: String, now: Date = Date()) -> LocalConsent {
+    public func accept(name: String, now: Date = Date()) -> LocalConsent {
         let consent = LocalConsent(acceptedAt: Self.isoString(now), terms: LegalVersions.terms, privacy: LegalVersions.privacy)
-        write(StoredProfile(username: username), Self.profileKey)
+        save(name: name.trimmingCharacters(in: .whitespacesAndNewlines), username: username)
         write(consent, Self.consentKey)
         return consent
     }
 
-    /// A renamed local profile (or the account username after signup).
+    /// The private name changed (Edit profile, signup step 1, or read back from the core).
+    public func setName(_ name: String) {
+        save(name: name.trimmingCharacters(in: .whitespacesAndNewlines), username: username)
+    }
+
+    /// The account username after signup or login.
     public func setUsername(_ username: String) {
-        write(StoredProfile(username: username), Self.profileKey)
+        save(name: name, username: username)
+    }
+
+    private func save(name: String, username: String) {
+        write(StoredProfile(name: name, username: username.isEmpty ? nil : username), Self.profileKey)
     }
 
     /// Writes a consent record as is (tests and previews of an outdated acceptance).

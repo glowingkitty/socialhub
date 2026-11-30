@@ -68,9 +68,12 @@ public enum ProfileImageCopy {
             : "Your public photo is what everyone sees. It can be anything that feels like you."
     }
 
-    /// Photos are steps 1 and 2; the interests step follows (ProfileInterestsStep).
+    /// Photos are steps 1 and 2; the interests step follows (ProfileInterestsStep). Numbered
+    /// from `SignupSteps.order`.
     public static func stepProgress(_ kind: ProfileImageKind) -> String {
-        kind == .private ? PrivateName.stepProgress : "Step 2 of 3 · optional"
+        if kind == .private { return PrivateName.stepProgress }
+        let step = SignupSteps.progress(.publicPhoto)
+        return "Step \(step.index) of \(step.total) · optional"
     }
 
     public static func stepLater(_ kind: ProfileImageKind) -> String {

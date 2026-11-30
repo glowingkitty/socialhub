@@ -29,7 +29,7 @@ final class FakeAuthorizer: PasskeyAuthorizer, @unchecked Sendable {
 final class PasskeysTests: XCTestCase {
     func session(_ bridge: FakeBridge) -> LiveSession {
         let store = LocalProfileStore(defaults: UserDefaults(suiteName: "passkeys-\(UUID().uuidString)")!)
-        store.accept(username: "ari")
+        store.accept(name: "ari")
         return LiveSession(client: CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: MemoryJournalStore(),
                                               masterStore: MemoryMasterKeyStore()),
                            profileStore: store, autoPoll: false, sleep: { _ in })

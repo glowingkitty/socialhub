@@ -179,7 +179,7 @@ final class PostSharingTests: XCTestCase {
         let bridge = FakeBridge()
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "PostSharingTests-\(UUID().uuidString)"))
         let store = LocalProfileStore(defaults: defaults)
-        store.accept(username: "ari")
+        store.accept(name: "ari")
         let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: MemoryJournalStore(), masterStore: MemoryMasterKeyStore())
         let session = LiveSession(client: client, profileStore: store, autoPoll: false, sleep: { _ in })
 

@@ -49,6 +49,11 @@ final class PrivateNameUITests: SocialHubUITestCase {
             app.buttons["profile-photos-continue"].tap()
             XCTAssertEqual(element(app, "preview-action").label, "continue")
         }
+        // Signing up after the guest phase: the name entered then is kept (30 Nov 2026).
+        screens("-SHProfilePhotosStepPreview", "privateFromGuest", ready: "profile-image-preview", name: "profile-photos-step") { app in
+            XCTAssertEqual(app.textFields["signup-private-name"].value as? String, "Marco")
+            XCTAssertTrue(text(app, containing: "Step 1 of 3 · photo optional").exists)
+        }
         screens("-SHProfilePhotosStepPreview", "privateNameMissing", ready: "profile-image-preview", name: "profile-photos-step") { app in
             XCTAssertEqual(element(app, "signup-private-name-help").label, "Add the name you introduce yourself with.")
         }
@@ -68,14 +73,22 @@ final class PrivateNameUITests: SocialHubUITestCase {
             field.tap()
             field.typeText(XCUIKeyboardKey.delete.rawValue.repeated(6))
             app.buttons["profile-names-save"].tap()
-            XCTAssertEqual(element(app, "preview-action").label, "save:-:Chris")
+            XCTAssertEqual(element(app, "preview-action").label, "save:Chris")
             XCTAssertTrue(element(app, "profile-names-saved").waitForExistence(timeout: 5))
         }
         screens("-SHProfileNamesPreview", "noPrivateName", ready: "profile-names-preview", name: "profile-names-form") { app in
             XCTAssertEqual(app.textFields["profile-names-private"].placeholderValue, "e.g. Christopher")
         }
         screens("-SHProfileNamesPreview", "guest", ready: "profile-names-preview", name: "profile-names-form") { app in
-            XCTAssertTrue(app.textFields["profile-names-username"].exists, "a guest can rename the username here")
+            // Guests have no username (30 Nov 2026): the name only, required.
+            XCTAssertFalse(element(app, "profile-names-username").exists, "a guest has no username")
+            XCTAssertTrue(element(app, "profile-names-guest-note").exists)
+            let field = app.textFields["profile-names-private"]
+            XCTAssertEqual(field.value as? String, "Mika")
+            field.tap()
+            field.typeText(XCUIKeyboardKey.delete.rawValue.repeated(4))
+            app.buttons["profile-names-save"].tap()
+            XCTAssertEqual(element(app, "profile-names-private-help").label, "Add the name you introduce yourself with.")
             XCTAssertTrue(app.buttons["profile-names-cancel"].exists)
             app.buttons["profile-names-cancel"].tap()
             XCTAssertEqual(element(app, "preview-action").label, "cancel")

@@ -205,7 +205,7 @@ final class InterestsTests: XCTestCase {
         bridge = FakeBridge()
         let defaults = UserDefaults(suiteName: "InterestsTests-\(UUID().uuidString)")!
         let profileStore = LocalProfileStore(defaults: defaults)
-        profileStore.accept(username: "ari")
+        profileStore.accept(name: "ari")
         let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: MemoryJournalStore(), masterStore: MemoryMasterKeyStore())
         return LiveSession(client: client, profileStore: profileStore, autoPoll: false, sleep: { _ in }, profileImageStore: ProfileImageStore())
     }

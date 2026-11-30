@@ -52,7 +52,7 @@ final class PrivacyUITests: SocialHubUITestCase {
     }
 
     func testGuestExportsTheDeviceDataAsAZip() {
-        let app = launch(extra: ["-SHGuestPreview", "-SHLocalProfile", "mika_42"])
+        let app = launch(extra: ["-SHGuestPreview", "-SHLocalProfile", "Mika"])
         app.buttons["open-menu"].tap()
         tapMenuItem(app, "menu-export-data")
         waitFor(any(app, "export-sheet"))
@@ -68,7 +68,7 @@ final class PrivacyUITests: SocialHubUITestCase {
     }
 
     func testGuestDeletesEverythingOnTheDeviceAfterConfirming() {
-        let app = launch(extra: ["-SHGuestPreview", "-SHKeepLocalProfile", "-SHLocalProfile", "mika_42"])
+        let app = launch(extra: ["-SHGuestPreview", "-SHKeepLocalProfile", "-SHLocalProfile", "Mika"])
         app.buttons["open-menu"].tap()
         tapMenuItem(app, "menu-delete-account")
         waitFor(any(app, "delete-account-sheet"))
@@ -85,10 +85,10 @@ final class PrivacyUITests: SocialHubUITestCase {
         waitFor(any(app, "delete-done-title"), timeout: 10)
         XCTAssertEqual(any(app, "delete-done-title").label, "Your data was deleted")
         app.buttons["delete-start-over"].tap()
-        // The local profile is gone: the person glyph asks for a username and consent again.
+        // The local profile is gone: the person glyph asks for a name and consent again.
         app.buttons["my-profile"].tap()
         waitFor(any(app, "local-profile-sheet"))
-        XCTAssertEqual(app.textFields["local-profile-username"].value as? String ?? "", "")
+        XCTAssertEqual(app.textFields["local-profile-name"].value as? String ?? "", "")
     }
 
     func testExportFirstStartsTheExportFromTheDeleteSheet() {

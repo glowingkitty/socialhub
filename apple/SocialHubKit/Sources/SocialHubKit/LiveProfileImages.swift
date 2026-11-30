@@ -153,9 +153,12 @@ extension LiveSession: ProfileImageBackend {
         verification = nil
     }
 
-    /// The next signup step: private photo → public photo → interests (LiveInterests.swift).
+    /// The next signup step in `SignupSteps.order`: private photo → public photo → interests
+    /// (LiveInterests.swift).
     public func nextSignupPhotoStep() {
-        if signupPhotoStep == .public { signupInterestsStep = true }
-        signupPhotoStep = signupPhotoStep == .private ? .public : nil
+        let current: SignupStep = signupPhotoStep == .public ? .publicPhoto : .privateProfile
+        let next = SignupSteps.next(after: current)
+        signupPhotoStep = next == .publicPhoto ? .public : next == .privateProfile ? .private : nil
+        if next == .interests { signupInterestsStep = true }
     }
 }

@@ -1,5 +1,6 @@
-// The compact username and consent sheet (opened by `GuestSession.require`), the guest's
-// "Edit profile" rename sheet, and the small sheet container both use: bottom-anchored on
+// The compact name and consent sheet (opened by `GuestSession.require`; guests enter only their
+// private name since 30 Nov 2026, no username), the guest's "Edit profile" sheet (the name), and
+// the small sheet container both use: bottom-anchored on
 // phones, centred from 700pt, over a dimmed backdrop that closes it.
 //
 // Web counterparts: frontend/src/lib/components/LocalProfileForm.tsx, LocalProfileSheet.tsx,
@@ -79,6 +80,38 @@ struct LocalUsernameField: View {
     }
 }
 
+/// The guest sheet's name field (web LocalProfileForm "Your name"): free text, no username rules.
+struct LocalNameField: View {
+    @Environment(\.theme) private var theme
+    @Binding var text: String
+    var invalid = false
+    var identifier: String
+    var onSubmit: () -> Void = {}
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(PrivateName.sheetLabel).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
+            TextField("", text: Binding(get: { text }, set: { text = String($0.prefix(PrivateName.maxLength)) }),
+                      prompt: Text(PrivateName.sheetPlaceholder).foregroundStyle(theme.muted))
+                .font(.lexend(16))
+                .foregroundStyle(theme.ink)
+                .textFieldStyle(.plain)
+                #if os(iOS)
+                .textInputAutocapitalization(.words)
+                .textContentType(.givenName)
+                #endif
+                .submitLabel(.continue)
+                .onSubmit(onSubmit)
+                .padding(.vertical, 11).padding(.horizontal, 12)
+                .background(RoundedRectangle(cornerRadius: 12).fill(theme.surface))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(invalid ? theme.accent : theme.line, lineWidth: 1))
+                .accessibilityLabel(PrivateName.sheetLabel)
+                .accessibilityValue(text)
+                .accessibilityIdentifier(identifier)
+        }
+    }
+}
+
 struct LocalProfileSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -88,7 +121,7 @@ struct LocalProfileSheet: View {
     @State private var agreed = false
     @State private var touched = false
 
-    private var problem: String { LocalUsername.problem(name) }
+    private var problem: String { PrivateName.problem(name, required: true) }
 
     var body: some View {
         CompactSheet(label: prompt.renewal ? "Updated terms" : "Your profile", onClose: model.guest.dismissPrompt) {
@@ -103,11 +136,12 @@ struct LocalProfileSheet: View {
                 .foregroundStyle(theme.muted)
                 .lineSpacing(3)
                 .accessibilityIdentifier("local-profile-note")
-            LocalUsernameField(text: $name, invalid: touched && !problem.isEmpty, identifier: "local-profile-username", onSubmit: submit)
-            Text(touched && !problem.isEmpty ? problem : "Others see this name after you connect.")
+            LocalNameField(text: $name, invalid: touched && !problem.isEmpty, identifier: "local-profile-name", onSubmit: submit)
+            Text(touched && !problem.isEmpty ? problem : PrivateName.sheetHelp)
                 .font(.lexend(13.6, touched && !problem.isEmpty ? .semibold : .regular))
                 .foregroundStyle(touched && !problem.isEmpty ? theme.accent : theme.muted)
-                .accessibilityIdentifier("local-profile-username-help")
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("local-profile-name-help")
             consentRow
             if touched && !agreed {
                 Text("Accept the Terms of Use and the Privacy Policy to continue.")
@@ -134,7 +168,7 @@ struct LocalProfileSheet: View {
             }
             .padding(.top, 4)
         }
-        .onAppear { name = model.guest.username }
+        .onAppear { name = model.guest.name }
         .accessibilityIdentifier("local-profile-sheet")
     }
 
@@ -168,7 +202,7 @@ struct LocalProfileSheet: View {
         touched = true
         guard problem.isEmpty, agreed else { return }
         Haptics.success()
-        model.guest.accept(username: name)
+        model.guest.accept(name: name.trimmingCharacters(in: .whitespacesAndNewlines))
     }
 }
 
@@ -198,7 +232,7 @@ enum LegalLink {
     }
 }
 
-/// A guest's "Edit profile": the local username and (live) the private name.
+/// A guest's "Edit profile": the private name only (guests have no username, 30 Nov 2026).
 struct LocalRenameSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -213,8 +247,8 @@ struct LocalRenameSheet: View {
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
             if let live = model.guest.live {
-                // Live: the username next to the private name (web ProfilePage `OwnNamesEditor`).
-                LiveProfileNamesForm(live: live, usernameEditable: true, onDone: close)
+                // Live: the private name, required (web ProfilePage `OwnNamesEditor`, guest).
+                LiveProfileNamesForm(live: live, guest: true, onDone: close)
                 // A live guest's interests are private only (no public profile without an account).
                 InterestsEditorView()
                     .padding(.top, 8)
@@ -222,18 +256,19 @@ struct LocalRenameSheet: View {
                 fixtureRename
             }
         }
-        .onAppear { name = model.guest.username }
+        .onAppear { name = model.guest.name }
         .accessibilityIdentifier("rename-sheet")
     }
 
-    /// The fixtures demo: the local username only (it has no encrypted private profile).
+    /// The fixtures demo: the local name only (it has no encrypted private profile).
     @ViewBuilder
     private var fixtureRename: some View {
-            LocalUsernameField(text: Binding(get: { name }, set: { name = $0; error = "" }),
-                               invalid: !error.isEmpty, identifier: "rename-username", onSubmit: save)
-            Text(error.isEmpty ? "Your connections receive the new name end-to-end encrypted." : error)
-                .font(.lexend(13.6, error.isEmpty ? .regular : .semibold))
-                .foregroundStyle(error.isEmpty ? theme.muted : theme.accent)
+            PrivateNameField(text: Binding(get: { name }, set: { name = $0; error = "" }),
+                             error: error, identifier: "rename-name", onSubmit: save)
+            Text(PrivateName.guestUsernameNote)
+                .font(.lexend(13.6))
+                .foregroundStyle(theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("rename-help")
             HStack(spacing: 10) {
                 Spacer(minLength: 0)
@@ -244,10 +279,10 @@ struct LocalRenameSheet: View {
     }
 
     private func save() {
-        let problem = LocalUsername.problem(name)
+        let problem = PrivateName.problem(name, required: true)
         guard problem.isEmpty else { error = problem; return }
-        model.guest.rename(name)
+        model.guest.rename(name.trimmingCharacters(in: .whitespacesAndNewlines))
         close()
-        model.notify("Username saved. Your connections see it too.")
+        model.notify(PrivateName.savedNotice)
     }
 }

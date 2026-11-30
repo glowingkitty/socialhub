@@ -156,9 +156,12 @@ public final class LiveSession {
     public var notice: String?
 
     // Local profile (UserDefaults, the web's localStorage keys).
+    /// The private name (guests have no username since 30 Nov 2026; web `localProfile.name`).
+    public private(set) var name: String
+    /// The account username (empty for a guest; a pre-30-Nov-2026 guest's local username).
     public private(set) var username: String
     public private(set) var consent: LocalConsent?
-    /// Set while the username and consent sheet is open.
+    /// Set while the name and consent sheet is open.
     public private(set) var prompt: ProfilePrompt?
 
     // Social state (web `social`).
@@ -269,6 +272,7 @@ public final class LiveSession {
         self.autoPoll = autoPoll
         self.sleep = sleep
         self.clock = clock
+        name = profileStore.name
         username = profileStore.username
         consent = profileStore.consent
         uploads = PostUploadQueue(files: postFiles, core: { [client] op, args, bytes in
@@ -279,7 +283,7 @@ public final class LiveSession {
 
     // MARK: Derived
 
-    public var hasProfile: Bool { !username.isEmpty && consent?.isCurrent == true }
+    public var hasProfile: Bool { !name.isEmpty && consent?.isCurrent == true }
     public var isSignedIn: Bool { phase == .signedIn }
     /// Files are for accounts only (the server refuses guest uploads as well).
     public var canAttachFiles: Bool { phase == .signedIn }
@@ -324,7 +328,11 @@ public final class LiveSession {
             let current = CoreStatus(json)
             if current.signedIn {
                 adopt(current)
-                if current.anonymous { try? await refreshConnections(); _ = try? await refreshChats() }
+                if current.anonymous {
+                    // Migration of a username-only guest, and the name read back from the core.
+                    try? await syncProfileName()
+                    try? await refreshConnections(); _ = try? await refreshChats()
+                }
             } else {
                 phase = .signedOut
             }
@@ -395,6 +403,7 @@ public final class LiveSession {
         status = nil
         phase = .signedOut
         profileStore.forget()
+        name = ""
         username = ""
         consent = nil
         onChange?()
@@ -402,20 +411,20 @@ public final class LiveSession {
 
     // MARK: Local profile gate
 
-    /// Resolves once a username exists and the current documents are accepted. Opens the sheet
+    /// Resolves once a name exists and the current documents are accepted. Opens the sheet
     /// when needed; throws `profile_required` if it is dismissed.
     public func requireLocalProfile(_ reason: ProfileReason) async throws {
         if hasProfile { return }
-        if prompt == nil { prompt = ProfilePrompt(reason: reason, renewal: !username.isEmpty && consent != nil) }
+        if prompt == nil { prompt = ProfilePrompt(reason: reason, renewal: !name.isEmpty && consent != nil) }
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             waiting.append(continuation)
         }
     }
 
-    /// "Continue" in the sheet: stores the username and the acceptance (date + versions).
-    public func acceptProfile(username name: String, now: Date? = nil) {
-        consent = profileStore.accept(username: name, now: now ?? clock())
-        username = name
+    /// "Continue" in the sheet: stores the name and the acceptance (date + versions).
+    public func acceptProfile(name: String, now: Date? = nil) {
+        consent = profileStore.accept(name: name, now: now ?? clock())
+        self.name = profileStore.name
         prompt = nil
         let done = waiting
         waiting = []
@@ -434,24 +443,45 @@ public final class LiveSession {
         username = name
     }
 
-    /// The guest's device identity exists only after the username and consent sheet: create it
-    /// now (or store a newly chosen username in an identity from before the sheet existed).
+    private func setLocalName(_ value: String) {
+        profileStore.setName(value)
+        name = profileStore.name
+    }
+
+    /// The guest's device identity exists only after the name and consent sheet: create it now
+    /// with the name as its private name (end-to-end encrypted; no username), or give an identity
+    /// from before the sheet existed its name.
     public func ensureGuestIdentity(_ reason: ProfileReason) async throws {
         await start()
         if phase == .signedIn { return }
         try await requireLocalProfile(reason)
         if phase == .signedOut {
-            adopt(CoreStatus(try await call("guest_start", ["username": .string(username)])))
+            adopt(CoreStatus(try await call("guest_start", ["name": .string(name)])))
+            ownPrivateName = name
         } else {
             try await syncProfileName()
         }
     }
 
-    /// Keep the core's profile (sent end-to-end to connections) in step with the local one.
+    /// Keep the guest's private name (sent end-to-end to connections) and the local copy in step
+    /// (web real.ts `syncProfileName`). The core's private profile wins once it has a name.
+    /// Migration (30 Nov 2026): a guest from before private names has only a username (here or
+    /// in the core); it becomes the private name until they edit it.
     public func syncProfileName() async throws {
-        guard phase == .guest, !username.isEmpty else { return }
-        let current = (try? await call("profile"))?["username"].string
-        if current != username { try await call("profile_set", ["username": .string(username)]) }
+        guard phase == .guest else { return }
+        let current = try await call("profile")
+        let saved = (current["shared"]["name"].text ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if !saved.isEmpty {
+            setLocalName(saved)
+            ownPrivateName = saved
+            return
+        }
+        let legacy = name.isEmpty ? (current["username"].text ?? "") : name
+        guard !legacy.isEmpty else { return }
+        setLocalName(legacy)
+        try await call("profile_private_name_set", ["name": .string(legacy)])
+        ownPrivateName = legacy
+        onChange?()
     }
 
     /// Registers the guest device with the server (needed for codes, requests and chats).
@@ -469,10 +499,9 @@ public final class LiveSession {
     /// Web real.ts `GUEST_EXPIRY_NOTICE`.
     public static let guestExpiryNotice = "Your guest identity is on our server now. It is deleted if this device doesn’t connect for 3 months."
 
-    /// "Edit profile": a new local username, sent end-to-end to connections.
+    /// "Edit profile" of a guest: a new private name, sent end-to-end to connections.
     public func rename(_ name: String) async throws {
-        setUsername(name)
-        try await syncProfileName()
+        try await setPrivateName(name)
     }
 
     // MARK: Poll loop
@@ -721,7 +750,9 @@ public final class LiveSession {
             var wait = Duration.seconds(5)
             do {
                 let code = try await connectionCode()
-                connectionQRText = ConnectionQR.text(token: code.token, username: username, key: code.profileKey)
+                // Only an account has a username for the QR text; a guest's name stays in the
+                // encrypted private profile (the QR's key opens it), never in the QR in clear text.
+                connectionQRText = ConnectionQR.text(token: code.token, username: isSignedIn ? username : "", key: code.profileKey)
                 connectionCodeError = nil
                 wait = .milliseconds(max(1_000, code.refreshInMs))
             } catch {
@@ -772,6 +803,7 @@ public final class LiveSession {
         let saved = stored["name"].text ?? ""
         let shown = (saved.isEmpty ? trimmed : saved).trimmingCharacters(in: .whitespacesAndNewlines)
         ownPrivateName = shown.isEmpty ? nil : shown
+        setLocalName(saved)
         onChange?()
         return saved
     }
@@ -1211,8 +1243,8 @@ public final class LiveSession {
             "email": .string(email), "username": .string(name), "password": .string(password),
             "verification_id": .string(verificationId), "code": .string(code.trimmingCharacters(in: .whitespaces)),
         ]))
-        // A new account: the optional photo steps (private, then public), then interests.
-        if next.signedIn, !next.anonymous { signupPhotoStep = .private }
+        // A new account: the steps after "Create account" (SignupSteps), private photo first.
+        if next.signedIn, !next.anonymous, SignupSteps.next(after: .account) == .privateProfile { signupPhotoStep = .private }
         adopt(next)
         setUsername(name)
     }

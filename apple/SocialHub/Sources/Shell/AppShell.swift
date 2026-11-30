@@ -274,7 +274,7 @@ struct AppShell: View {
                 }
                 // After the photo steps: interests, step 3 of 3 (Features/Interests).
                 if let live = model.guest.live, live.signupInterestsStep, live.signupPhotoStep == nil, !model.guest.signupOpen {
-                    SignupInterestsSheet(step: (index: 3, total: 3), close: { withAnimation(Motion.fade) { live.signupInterestsStep = false } })
+                    SignupInterestsSheet(step: SignupSteps.progress(.interests), close: { withAnimation(Motion.fade) { live.signupInterestsStep = false } })
                         .zIndex(31)
                 }
                 if model.signupInterestsOpen {

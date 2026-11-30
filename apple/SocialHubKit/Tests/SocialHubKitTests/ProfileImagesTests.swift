@@ -21,7 +21,7 @@ final class ProfileImagesTests: XCTestCase {
     func session(profile: String? = "ari") -> LiveSession {
         let defaults = UserDefaults(suiteName: "ProfileImagesTests-\(UUID().uuidString)")!
         let profileStore = LocalProfileStore(defaults: defaults)
-        if let profile { profileStore.accept(username: profile) }
+        if let profile { profileStore.accept(name: profile) }
         let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: MemoryJournalStore(), masterStore: MemoryMasterKeyStore())
         return LiveSession(client: client, profileStore: profileStore, autoPoll: false, sleep: { _ in }, profileImageStore: store)
     }

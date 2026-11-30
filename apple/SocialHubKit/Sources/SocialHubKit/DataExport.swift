@@ -15,6 +15,8 @@ public enum DataExport {
         public var state: DemoState?
         public var settings: DemoSettings?
         public var localUsername: String
+        /// The guest's private name (web `local_name`).
+        public var localName: String
         public var consent: LocalConsent?
         /// UserDefaults values under `socialhub-…` keys.
         public var defaults: [String: JSONValue]
@@ -29,8 +31,9 @@ public enum DataExport {
         public init(state: DemoState?, settings: DemoSettings?, localUsername: String, consent: LocalConsent?,
                     defaults: [String: JSONValue] = [:], contactPhotos: [(id: String, url: URL)] = [],
                     postMedia: [(post: String, urls: [URL])] = [], hasDeviceJournal: Bool = false,
-                    server: JSONValue? = nil, serverMedia: [(post: String, index: Int, url: URL)] = []) {
+                    server: JSONValue? = nil, serverMedia: [(post: String, index: Int, url: URL)] = [], localName: String = "") {
             self.state = state; self.settings = settings; self.localUsername = localUsername; self.consent = consent
+            self.localName = localName
             self.defaults = defaults; self.contactPhotos = contactPhotos; self.postMedia = postMedia
             self.hasDeviceJournal = hasDeviceJournal; self.server = server; self.serverMedia = serverMedia
         }
@@ -113,7 +116,8 @@ public enum DataExport {
             "generated_at": .string(LocalProfileStore.isoString(now)),
             "kind": .string(kind),
             "device": [
-                "profile": ["local_username": input.localUsername.isEmpty ? .null : .string(input.localUsername), "me": json(state?.me)],
+                "profile": ["local_name": input.localName.isEmpty ? .null : .string(input.localName),
+                            "local_username": input.localUsername.isEmpty ? .null : .string(input.localUsername), "me": json(state?.me)],
                 "consent": json(input.consent),
                 "contacts": json(state?.contacts ?? []),
                 "contact_photos": .object(photos),
