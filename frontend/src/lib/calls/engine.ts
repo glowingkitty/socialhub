@@ -126,6 +126,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   const early = new Map<string, Opened[]>();
   let worker: Worker | null = null;
   const taps: { participant: string; kind: string; frameType: string | null; frame: string }[] = [];
+  const countWaiters: ((counts: Record<string, number>) => void)[] = [];
 
   function frames(): Worker {
     if (!worker) {
@@ -136,6 +137,8 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
           let text = "";
           for (const b of bytes) text += String.fromCharCode(b);
           taps.push({ participant: event.data.participant, kind: event.data.kind, frameType: event.data.frameType ?? null, frame: btoa(text) });
+        } else if (event.data?.type === "counts") {
+          for (const resolve of countWaiters.splice(0)) resolve(event.data.counts);
         }
       };
     }
@@ -144,6 +147,8 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   if (TEST && typeof window !== "undefined") {
     (window as unknown as Record<string, unknown>).__socialhubCalls = {
       tap: (count: number) => frames().postMessage({ type: "tap", count }),
+      /** Test builds only: frames encrypted, decrypted or dropped, by direction, kind and type. */
+      counts: () => new Promise<Record<string, number>>((resolve) => { countWaiters.push(resolve); frames().postMessage({ type: "counts" }); }),
       taps,
       session: () => session && { id: session.view.id, chat: session.view.chatId, epoch: session.epoch, me: session.me, peer: session.peer, level: session.level },
       stats: async () => {

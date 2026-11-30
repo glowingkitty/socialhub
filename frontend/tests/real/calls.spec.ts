@@ -95,6 +95,7 @@ type Hook = {
   taps: { participant: string; kind: string; frameType: string | null; frame: string }[];
   stats(): Promise<Record<string, unknown>[]>;
   keys(): Promise<{ me: string; peer: string; media: Record<string, string> } | null>;
+  counts(): Promise<Record<string, number>>;
 };
 const hook = <T>(page: Page, run: (h: Hook) => T | Promise<T>) =>
   page.evaluate(`(${run.toString()})(window.__socialhubCalls)`) as Promise<T>;
@@ -301,6 +302,21 @@ test('video: encrypted camera and screen frames, camera off and on, a shared scr
       const remote = callScreen(page).getByLabel(`${other.username}’s camera`);
       await expect(remote).toBeVisible(LONG);
       await expect.poll(() => remote.evaluate((v: HTMLVideoElement) => v.videoWidth), LONG).toBeGreaterThan(0);
+    }
+    // Both directions decode real pictures: key frames open, nothing fails to decrypt, and the
+    // decoders keep up (a dropped key frame would leave the other side decoding garbage).
+    await caller.waitForTimeout(6000);
+    for (const page of [caller, callee]) {
+      const counts = await hook(page, (h) => h.counts());
+      const inbound = (await hook(page, (h) => h.stats())).filter((e) => e.type === 'inbound-rtp' && e.kind === 'video');
+      const decoded = inbound.reduce((n, e) => n + Number(e.framesDecoded ?? 0), 0);
+      const keyDecoded = inbound.reduce((n, e) => n + Number(e.keyFramesDecoded ?? 0), 0);
+      console.log(`${page === caller ? 'caller' : 'callee'} frames ${JSON.stringify(counts)} decoded ${decoded} (key ${keyDecoded}) pli ${inbound.map((e) => e.pliCount).join(',')}`);
+      expect(counts['receive:video:key:fail'] ?? 0, 'no key frame fails to decrypt').toBe(0);
+      expect(counts['receive:video:delta:fail'] ?? 0, 'no delta frame fails to decrypt').toBe(0);
+      expect(counts['receive:video:key:ok'] ?? 0).toBeGreaterThan(0);
+      expect(keyDecoded).toBeGreaterThan(0);
+      expect(decoded).toBeGreaterThan(60);
     }
     captions.endStep('A video call: both cameras, encrypted end to end.');
 

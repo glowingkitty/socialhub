@@ -38,6 +38,12 @@ const keys = new Map<string, Map<number, CryptoKey>>();
 const current = new Map<string, number>();
 const waiters: (() => void)[] = [];
 let tapLeft = 0;
+/** What happened to frames, per direction, kind and outcome (test builds read it; no frame content). */
+const counts: Record<string, number> = {};
+const count = (options: Options, what: string, frame: RTCEncodedAudioFrame | RTCEncodedVideoFrame) => {
+  const name = `${options.direction}:${options.kind}:${(frame as RTCEncodedVideoFrame).type ?? "audio"}:${what}`;
+  counts[name] = (counts[name] ?? 0) + 1;
+};
 
 async function frameKey(material: ArrayBuffer): Promise<CryptoKey> {
   const base = await crypto.subtle.importKey("raw", material, "HKDF", false, ["deriveKey"]);
@@ -67,7 +73,7 @@ async function encrypt(options: Options, frame: RTCEncodedAudioFrame | RTCEncode
   const index = current.get(options.participant);
   const key = index === undefined ? undefined : keys.get(options.participant)?.get(index);
   // No key yet: send nothing rather than anything readable.
-  if (!key || index === undefined) return;
+  if (!key || index === undefined) return count(options, "nokey", frame);
   const data = new Uint8Array(frame.data);
   const header = Math.min(headerLength(options.kind, frame), data.length);
   const ssrc = frame.getMetadata().synchronizationSource ?? 0;
@@ -89,6 +95,7 @@ async function encrypt(options: Options, frame: RTCEncodedAudioFrame | RTCEncode
   out[out.length - 1] = index;
   frame.data = out.buffer;
   controller.enqueue(frame);
+  count(options, "ok", frame);
 }
 
 async function decrypt(options: Options, frame: RTCEncodedAudioFrame | RTCEncodedVideoFrame, controller: TransformStreamDefaultController) {
@@ -98,10 +105,10 @@ async function decrypt(options: Options, frame: RTCEncodedAudioFrame | RTCEncode
     self.postMessage({ type: "tap", participant: options.participant, kind: options.kind, frameType: (frame as RTCEncodedVideoFrame).type ?? null, frame: data.slice().buffer });
   }
   const header = headerLength(options.kind, frame);
-  if (data.length < header + TAG_LENGTH + IV_LENGTH + 2 || data[data.length - 2] !== IV_LENGTH) return;
+  if (data.length < header + TAG_LENGTH + IV_LENGTH + 2 || data[data.length - 2] !== IV_LENGTH) return count(options, "short", frame);
   const index = data[data.length - 1];
   const key = keys.get(options.participant)?.get(index);
-  if (!key) return;
+  if (!key) return count(options, "nokey", frame);
   const ivStart = data.length - 2 - IV_LENGTH;
   try {
     const plain = new Uint8Array(
@@ -116,8 +123,10 @@ async function decrypt(options: Options, frame: RTCEncodedAudioFrame | RTCEncode
     out.set(plain, header);
     frame.data = out.buffer;
     controller.enqueue(frame);
+    count(options, "ok", frame);
   } catch {
     // Not encrypted for this call, or tampered with: dropped.
+    count(options, "fail", frame);
   }
 }
 
@@ -151,6 +160,8 @@ self.onmessage = async (event: MessageEvent) => {
     pipe({ direction: m.direction, participant: m.participant, kind: m.kind }, m.readable, m.writable);
   } else if (m.type === "tap") {
     tapLeft = m.count;
+  } else if (m.type === "counts") {
+    self.postMessage({ type: "counts", counts: { ...counts } });
   } else if (m.type === "forget") {
     keys.clear();
     current.clear();
