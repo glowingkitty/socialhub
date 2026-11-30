@@ -843,7 +843,7 @@ export default function ChatsPage({
                 ) : null}
                 {selected.messages.length ? (
                   selected.messages.map((message, __index) => message.call ? (
-                    <CallLine key={message.id} message={message} disabled={isGroup(selected!) || (!!calls.current && calls.current.phase !== "ended")} onCall={() => void startCall(selected!.id)} />
+                    <CallLine key={message.id} message={message} />
                   ) : message.system ? (
                     <p key={message.id} className="sc-chatspage system-line" data-system={message.system.type}>
                       {systemText(message.system, message.authorId)}

@@ -9,7 +9,7 @@
 //! - Media: the platforms' frame cryptors get one key material per participant
 //!   (`account id:join id`) and derive their AES-128 frame keys from it.
 //! - History: the caller's device sends a normal encrypted chat message with a `call` body
-//!   when the call ends ("Voice call · 4:12", "Missed voice call").
+//!   when the call ends ("Voice call · 4 min", "Missed voice call").
 use crate::{
     canonical, crypto, decoded, encoded, purpose, text, uid, verify_packet, Client, Transport,
 };
@@ -52,34 +52,39 @@ fn signal_context(chat: &str, call: &str, epoch: &str) -> Value {
 }
 
 /// The history line of a finished call (the encrypted message's `text`, also what older apps
-/// show): "Voice call · 4:12", "Missed video call", "Declined voice call", …
+/// show): "Voice call · 4 min", "Missed video call", "Declined voice call", …
 pub fn call_line(media: &str, outcome: &str, seconds: u64) -> String {
     let kind = if media == "video" {
         "video call"
     } else {
         "voice call"
     };
+    let title = if media == "video" {
+        "Video call"
+    } else {
+        "Voice call"
+    };
     match outcome {
-        "completed" => {
-            let duration = if seconds >= 3600 {
-                format!(
-                    "{}:{:02}:{:02}",
-                    seconds / 3600,
-                    seconds / 60 % 60,
-                    seconds % 60
-                )
-            } else {
-                format!("{}:{:02}", seconds / 60, seconds % 60)
-            };
-            let mut k = kind.to_owned();
-            k[..1].make_ascii_uppercase();
-            format!("{k} · {duration}")
-        }
+        "completed" => format!("{title} · {}", call_duration(seconds)),
         "declined" => format!("Declined {kind}"),
-        "cancelled" => format!("Cancelled {kind}"),
-        "busy" => format!("Busy · {kind}"),
-        "failed" => format!("Failed {kind}"),
+        "cancelled" => "Call cancelled".into(),
+        "busy" => format!("{title} · busy"),
+        "failed" => "Call failed".into(),
         _ => format!("Missed {kind}"),
+    }
+}
+/// A call's length for the history line: "48 s", "4 min", "1 h 2 min" (whole minutes, rounded).
+pub fn call_duration(seconds: u64) -> String {
+    if seconds < 60 {
+        return format!("{seconds} s");
+    }
+    let minutes = (seconds + 30) / 60;
+    if minutes < 60 {
+        format!("{minutes} min")
+    } else if minutes % 60 == 0 {
+        format!("{} h", minutes / 60)
+    } else {
+        format!("{} h {} min", minutes / 60, minutes % 60)
     }
 }
 
@@ -288,7 +293,7 @@ impl<T: Transport> Client<T> {
     }
 
     /// The history line for a finished call, sent by the caller's device as an encrypted chat
-    /// message: `{"text": "Voice call · 4:12", "call": {id, media, outcome, seconds, caller}}`.
+    /// message: `{"text": "Voice call · 4 min", "call": {id, media, outcome, seconds, caller}}`.
     pub fn call_record(
         &mut self,
         chat_id: &str,
@@ -323,14 +328,18 @@ mod tests {
 
     #[test]
     fn history_lines() {
-        assert_eq!(call_line("audio", "completed", 252), "Voice call · 4:12");
-        assert_eq!(call_line("video", "completed", 48), "Video call · 0:48");
+        assert_eq!(call_line("audio", "completed", 252), "Voice call · 4 min");
+        assert_eq!(call_line("audio", "completed", 89), "Voice call · 1 min");
+        assert_eq!(call_line("video", "completed", 48), "Video call · 48 s");
         assert_eq!(
             call_line("audio", "completed", 3725),
-            "Voice call · 1:02:05"
+            "Voice call · 1 h 2 min"
         );
+        assert_eq!(call_line("audio", "completed", 3600), "Voice call · 1 h");
+        assert_eq!(call_line("audio", "busy", 0), "Voice call · busy");
+        assert_eq!(call_line("audio", "failed", 0), "Call failed");
         assert_eq!(call_line("audio", "missed", 0), "Missed voice call");
         assert_eq!(call_line("video", "declined", 0), "Declined video call");
-        assert_eq!(call_line("audio", "cancelled", 0), "Cancelled voice call");
+        assert_eq!(call_line("audio", "cancelled", 0), "Call cancelled");
     }
 }

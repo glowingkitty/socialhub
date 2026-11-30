@@ -42,9 +42,11 @@ final class CallsUITests: SocialHubUITestCase {
             waitFor(app.buttons["call-end"])
             app.buttons["call-end"].tap()
             waitFor(app.staticTexts["Call ended"])
-            let line = app.buttons["call-line"]
+            // A system line in the history, not a button (owner correction, 30 Nov 2026).
+            let line = app.descendants(matching: .any).matching(identifier: "call-line").firstMatch
             waitFor(line, timeout: 6)
-            XCTAssertTrue(line.label.hasPrefix("Voice call · 0:0"))
+            XCTAssertTrue(line.label.hasPrefix("Voice call · "))
+            XCTAssertFalse(app.buttons["call-line"].exists)
             app.terminate()
         }
     }
@@ -62,6 +64,26 @@ final class CallsUITests: SocialHubUITestCase {
         waitFor(again.buttons["call-accept"])
         again.buttons["call-accept"].tap()
         waitFor(again.descendants(matching: .any)["call-code"], timeout: 10)
+    }
+
+    func testSeveralCallsStackAsSystemLines() {
+        let app = launch(section: "chats")
+        app.buttons["chat-christopher"].tap()
+        for _ in 0..<2 {
+            waitFor(app.buttons["chat-call"])
+            app.buttons["chat-call"].tap()
+            waitFor(app.buttons["call-end"])
+            app.buttons["call-end"].tap()
+            waitFor(app.buttons["chat-call"], timeout: 6)
+        }
+        let lines = app.descendants(matching: .any).matching(identifier: "call-line")
+        XCTAssertEqual(lines.count, 2)
+        let first = lines.element(boundBy: 0).frame, second = lines.element(boundBy: 1).frame
+        XCTAssertGreaterThanOrEqual(second.minY, first.maxY - 1, "one below the other")
+        XCTAssertEqual(first.midX, second.midX, accuracy: 2, "both centred")
+        XCTAssertTrue(lines.element(boundBy: 0).label.hasPrefix("Call cancelled"))
+        XCTAssertFalse(app.buttons["call-line"].exists, "call lines are not buttons")
+        snapshot(app, "chat-call-lines-light")
     }
 
     func testAlwaysRelaySetting() {

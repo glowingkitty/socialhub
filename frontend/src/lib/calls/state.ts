@@ -148,3 +148,25 @@ export function saveRelaySetting(value: boolean) {
     /* Kept for this page only. */
   }
 }
+
+/** A call's length in the history: "48 s", "4 min", "1 h 2 min" (core `call_duration`). */
+export function callDuration(seconds: number) {
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return `${s} s`;
+  const minutes = Math.floor((s + 30) / 60);
+  if (minutes < 60) return `${minutes} min`;
+  return minutes % 60 ? `${Math.floor(minutes / 60)} h ${minutes % 60} min` : `${minutes / 60} h`;
+}
+/** The history line of a call, from its record (core `call_line`, same wording). */
+export function callLabel(call: { media: "audio" | "video"; outcome: string; seconds: number }) {
+  const kind = call.media === "video" ? "video call" : "voice call";
+  const title = call.media === "video" ? "Video call" : "Voice call";
+  switch (call.outcome) {
+    case "completed": return `${title} · ${callDuration(call.seconds)}`;
+    case "declined": return `Declined ${kind}`;
+    case "cancelled": return "Call cancelled";
+    case "busy": return `${title} · busy`;
+    case "failed": return "Call failed";
+    default: return `Missed ${kind}`;
+  }
+}

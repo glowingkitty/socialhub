@@ -194,10 +194,10 @@ fn a_voice_call_rings_connects_with_sealed_signals_and_leaves_a_history_line() {
         .unwrap();
     let history = bob.history(&chat).unwrap();
     let line = history.as_array().unwrap().last().unwrap().clone();
-    assert_eq!(line["body"]["text"], "Voice call · 4:12");
+    assert_eq!(line["body"]["text"], "Voice call · 4 min");
     assert_eq!(line["body"]["call"]["outcome"], "completed");
     assert_eq!(line["body"]["call"]["seconds"], 252);
-    assert!(!stored(&s).contains("4:12"));
+    assert!(!stored(&s).contains("4 min"));
 }
 
 #[test]

@@ -5,7 +5,7 @@
  * incoming call sheet for the open chat.
  */
 import { demo, saveDemo } from "#lib/demo";
-import { calls, type CallEnd, type CallEngine, type CallView } from "./state";
+import { callLabel, calls, type CallEnd, type CallEngine, type CallView } from "./state";
 import type { CallRecord } from "#lib/types";
 import { endTone, startTone, stopTone } from "./ringtone";
 
@@ -15,11 +15,7 @@ const ANSWER_MS = Number(import.meta.env.VITE_SOCIALHUB_DEMO_CALL_ANSWER_MS) || 
 const RING_MS = 1000;
 
 function callLine(media: "audio", outcome: string, seconds: number) {
-  const time = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-  if (outcome === "completed") return `Voice call · ${time}`;
-  if (outcome === "declined") return "Declined voice call";
-  if (outcome === "cancelled") return "Cancelled voice call";
-  return media === "audio" ? "Missed voice call" : "Missed call";
+  return callLabel({ media, outcome, seconds });
 }
 
 export function createDemoCallEngine(): CallEngine & { incoming(chatId: string): void } {

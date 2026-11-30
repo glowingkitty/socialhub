@@ -254,30 +254,16 @@
   .call-screen, .call-incoming, .call-pip { animation: call-in 120ms linear; }
 }
 
-/* History line in a chat ("Voice call · 4:12"). */
-.call-line {
-  align-self: center;
-  display: inline-flex;
+/* A call in the chat history: a system line (ChatsPage `.system-line`) with a small phone icon. */
+.call-line[data-component="CallLine"] {
+  display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 6px auto;
-  padding: 6px 12px 6px 8px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  background: var(--surface);
-  color: var(--ink);
-  font: inherit;
-  font-size: 0.875rem;
-  box-shadow: var(--button-shadow, var(--shadow));
-  cursor: pointer;
-  transition: transform 140ms ease, box-shadow 140ms ease;
+  justify-content: center;
+  gap: 0.35rem;
+  width: fit-content;
 }
-.call-line:hover { box-shadow: var(--button-shadow-hover, var(--shadow)); }
-.call-line:active { transform: scale(0.97); }
-.call-line:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
-.call-line .call-icon { width: 28px; height: 28px; padding: 6px; box-sizing: border-box; border-radius: 50%; background: var(--surface-soft); }
-.call-line.missed .call-icon { color: #d93636; }
-.call-line time { color: var(--muted); font-size: 0.75rem; }
+.call-line[data-component="CallLine"] .call-icon { flex: none; opacity: 0.8; }
+.call-line.missed[data-component="CallLine"] { color: var(--accent); }
 
 /* The bottom tab bar hides while the call view or the incoming sheet is open. */
 html.call-open .nav-position { visibility: hidden; }

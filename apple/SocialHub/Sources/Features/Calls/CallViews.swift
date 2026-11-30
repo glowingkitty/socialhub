@@ -297,32 +297,30 @@ struct ChatCallButton: View {
     }
 }
 
-/// A call in the chat history ("Voice call · 4:12"); tapping it calls back (web `CallLine`).
+/// A call in the chat history: a centred, muted system line like the group events ("Voice call ·
+/// 4 min", "Missed voice call", "Declined voice call", "Call cancelled") with the time (web
+/// `CallLine`, `.system-line`). Not a button: new calls start from the header's call button. A missed
+/// incoming call uses the accent colour.
 struct CallLineView: View {
-    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let message: Message
-    let conversation: Conversation
     var body: some View {
-        let missed = message.call?.missed ?? false
-        Button { model.startCall(conversation.id) } label: {
-            HStack(spacing: 8) {
-                Image(systemName: "phone.fill").font(.system(size: 12))
-                    .foregroundStyle(missed ? declineRed : theme.ink)
-                    .frame(width: 28, height: 28)
-                    .background(Circle().fill(theme.surfaceSoft))
-                Text(message.text).font(.lexend(14)).foregroundStyle(theme.ink)
-                Text(message.time).font(.lexend(12)).foregroundStyle(theme.muted)
-            }
-            .padding(.leading, 8).padding(.trailing, 12).padding(.vertical, 6)
-            .background(Capsule().fill(theme.surface))
-            .overlay(Capsule().strokeBorder(theme.line))
+        let record = message.call
+        let missed = record.map { $0.outcome == .missed && !$0.outgoing } ?? false
+        let text = record.map { CallText.line($0) } ?? message.text
+        HStack(spacing: 6) {
+            Image(systemName: "phone.fill").font(.system(size: 10)).opacity(0.8)
+            Text(text)
+            Text(message.time).opacity(0.75)
         }
-        .buttonStyle(.pressable)
-        .disabled(GroupChats.isGroup(conversation))
+        .font(.lexend(11.5))
+        .foregroundStyle(missed ? theme.accent : theme.muted)
+        .multilineTextAlignment(.center)
+        .padding(.horizontal, 12.8).padding(.vertical, 5.6)
+        .background(Capsule().fill(theme.surfaceSoft))
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 6)
-        .accessibilityLabel("\(message.text), \(message.time). Call back")
+        .padding(.vertical, 6.4)
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("call-line")
     }
 }

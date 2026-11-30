@@ -7,6 +7,7 @@ import { openSettings } from '../settings';
 
 const log = (page: Page) => page.getByRole('log', { name: 'Messages' });
 const screen = (page: Page) => page.getByRole('dialog', { name: 'Call with Lena' });
+const callLines = (page: Page) => log(page).locator('[data-system="call"]');
 
 async function openLena(page: Page) {
   await page.goto('/#chats');
@@ -48,13 +49,9 @@ test('call from the chat header: ringing, answered, security code, mute, minimis
   await expect(screen(page).getByRole('status')).toHaveText('Call ended');
   await expect(screen(page)).toHaveCount(0, { timeout: 5000 });
   await openLena(page);
-  const line = log(page).getByRole('button', { name: /^Voice call · 0:0\d, .*Call back$/ });
-  await expect(line).toBeVisible();
-  // The line calls back.
-  await line.click();
-  await expect(screen(page)).toBeVisible();
-  await screen(page).getByRole('button', { name: 'End call' }).click();
-  await expect(log(page).getByRole('button', { name: /^Cancelled voice call|^Voice call/ }).last()).toBeVisible();
+  // The call is a system line in the history, not a button.
+  await expect(callLines(page).last()).toHaveText(/^Voice call · \d+ s\s*\d/);
+  await expect(log(page).getByRole('button', { name: /call/i })).toHaveCount(0);
 });
 
 test('incoming call: the sheet, decline leaves a line; accept connects', async ({ page }) => {
@@ -68,7 +65,8 @@ test('incoming call: the sheet, decline leaves a line; accept connects', async (
   await sheet.getByRole('button', { name: 'Decline call from Lena' }).click();
   await expect(screen(page).getByRole('status')).toHaveText('Declined');
   await openLena(page);
-  await expect(log(page).getByRole('button', { name: /^Declined voice call/ })).toBeVisible();
+  await expect(callLines(page).last()).toContainText('Declined voice call');
+  await expect(callLines(page).last()).not.toHaveClass(/missed/);
 
   await page.goto('/?call=incoming&caller=Lena#chats');
   await page.getByRole('alertdialog').getByRole('button', { name: 'Accept call from Lena' }).click();
@@ -91,4 +89,49 @@ test('no call button in group chats; the relay setting is remembered', async ({ 
   await page.reload();
   await openSettings(page, 'Privacy and security');
   await expect(page.getByRole('switch', { name: 'Always relay calls to hide my IP address' })).toBeChecked();
+});
+
+test('several calls stack as system lines between the messages, in order', async ({ page }) => {
+  await openLena(page);
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Before the calls');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const call = page.getByRole('button', { name: 'Voice call with Lena' });
+  // 1. Completed: answered, then hung up.
+  await call.click();
+  await expect(screen(page).getByRole('status')).toHaveText(/^0:0\d$/, { timeout: 10_000 });
+  await screen(page).getByRole('button', { name: 'End call' }).click();
+  await expect(screen(page)).toHaveCount(0, { timeout: 5000 });
+  // 2. Cancelled while it was still ringing.
+  await call.click();
+  await expect(screen(page).getByRole('status')).toHaveText(/Calling…|Ringing…/);
+  await screen(page).getByRole('button', { name: 'End call' }).click();
+  await expect(screen(page)).toHaveCount(0, { timeout: 5000 });
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Between the calls');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  // 3. Incoming, declined; 4. incoming, not answered in time is covered by the real spec.
+  await page.goto('/?call=incoming&caller=Lena#chats');
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Decline call from Lena' }).click();
+  await expect(screen(page)).toHaveCount(0, { timeout: 5000 });
+  await openLena(page);
+
+  const lines = callLines(page);
+  await expect(lines).toHaveCount(3);
+  await expect(lines.nth(0)).toContainText(/^Voice call · \d+ s/);
+  await expect(lines.nth(1)).toContainText('Call cancelled');
+  await expect(lines.nth(2)).toContainText('Declined voice call');
+  // Chronological, between the messages: text, two calls, text, one call.
+  const order = await log(page).locator('[data-system="call"], [data-component="MessageBubble"].message-row').evaluateAll((nodes) =>
+    nodes.map((n) => (n.getAttribute('data-system') === 'call' ? 'call' : n.textContent?.includes('Before the calls') ? 'before' : n.textContent?.includes('Between the calls') ? 'between' : 'other')).filter((k) => k !== 'other'));
+  expect(order).toEqual(['before', 'call', 'call', 'between', 'call']);
+  // One below the other, centred: increasing tops, same centre, never side by side.
+  const boxes = await lines.evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect()).map((r) => ({ top: r.top, bottom: r.bottom, centre: r.left + r.width / 2 })));
+  for (let i = 1; i < boxes.length; i++) expect(boxes[i].top).toBeGreaterThanOrEqual(boxes[i - 1].bottom - 1);
+  expect(Math.abs(boxes[0].centre - boxes[1].centre)).toBeLessThan(2);
+  // Not interactive: no button or link role, nothing happens on a tap.
+  for (let i = 0; i < 3; i++) {
+    expect(await lines.nth(i).evaluate((n) => n.closest('button, a, [role="button"]'))).toBeNull();
+  }
+  await lines.nth(0).click();
+  await expect(screen(page)).toHaveCount(0);
+  await expect(log(page).getByRole('button', { name: /call/i })).toHaveCount(0);
 });

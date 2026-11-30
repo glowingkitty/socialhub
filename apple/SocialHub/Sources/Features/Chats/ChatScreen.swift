@@ -236,7 +236,7 @@ struct ChatMessageLog: View {
                     }
                     ForEach(conversation.messages) { message in
                         if message.call != nil {
-                            CallLineView(message: message, conversation: conversation)
+                            CallLineView(message: message)
                         } else if let system = message.system {
                             // Group events: a centred line (web `.system-line`).
                             HStack(spacing: 6) {

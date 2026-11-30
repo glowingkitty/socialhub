@@ -200,9 +200,11 @@ test('remote connections: ring on two devices, answered elsewhere, relay only, e
     await pip.getByRole('button', { name: /^Return to call with/ }).click();
     await callScreen(caller).getByRole('button', { name: 'End call' }).click();
     await expect(callScreen(callee).getByRole('status')).toHaveText('Call ended', LONG);
-    await expect(messages(callee).getByRole('button', { name: /^Voice call · 0:\d\d/ })).toBeVisible(LONG);
+    await expect(messages(callee).locator('[data-system="call"]').filter({ hasText: /^Voice call · \d+ s/ })).toBeVisible(LONG);
     await openChat(caller, bob.username);
-    await expect(messages(caller).getByRole('button', { name: /^Voice call · 0:\d\d/ })).toBeVisible(LONG);
+    await expect(messages(caller).locator('[data-system="call"]').filter({ hasText: /^Voice call · \d+ s/ })).toBeVisible(LONG);
+    // A system line in the history, not a button (owner correction, 30 Nov 2026).
+    await expect(messages(caller).getByRole('button', { name: /voice call/i })).toHaveCount(0);
     captions.endStep('Hang up: both chats show “Voice call” with its length.');
 
     // Nothing readable about the call went to the server.
@@ -232,7 +234,7 @@ test('met in person: decline, missed, and "Always relay" hides the address', asy
     await owner.getByRole('button', { name: `Voice call with ${friendName}` }).click();
     await friend.getByRole('button', { name: `Decline call from ${a.username}` }).click(LONG);
     await expect(callScreen(owner).getByRole('status')).toHaveText('Declined', LONG);
-    await expect(messages(owner).getByRole('button', { name: /^Declined voice call/ })).toBeVisible(LONG);
+    await expect(messages(owner).locator('[data-system="call"]').filter({ hasText: 'Declined voice call' })).toBeVisible(LONG);
     captions.endStep('The guest declines; the chat says so.');
 
     // Missed: nobody answers within the ring time (12 s in the test stack).
@@ -242,7 +244,7 @@ test('met in person: decline, missed, and "Always relay" hides the address', asy
     await expect(callScreen(owner).getByRole('status')).toHaveText('No answer', { timeout: 60_000 });
     await expect(incoming(friend)).toHaveCount(0, LONG);
     await openChat(friend, a.username);
-    await expect(messages(friend).getByRole('button', { name: /^Missed voice call/ })).toBeVisible(LONG);
+    await expect(messages(friend).locator('[data-system="call"].missed').filter({ hasText: 'Missed voice call' })).toBeVisible(LONG);
     captions.endStep('Nobody answers: “Missed voice call” for the guest.');
 
     // "Always relay" on: even someone met in person never learns the owner's address.

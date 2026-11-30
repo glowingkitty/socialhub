@@ -1,14 +1,14 @@
 import type { Message } from "#lib/types";
 
-const onCall = () => document.dispatchEvent(new CustomEvent("preview-action", { detail: "call back" }));
-const line = (text: string, call: NonNullable<Message["call"]>): { message: Message; onCall: () => void } => ({
-  message: { id: `call-${text}`, authorId: call.outgoing ? "me" : "lena", text, time: "14:05", call },
-  onCall,
+const line = (call: NonNullable<Message["call"]>, time = "14:05"): { message: Message } => ({
+  message: { id: `call-${call.outcome}-${call.seconds}`, authorId: call.outgoing ? "me" : "lena", text: "", time, call },
 });
-export default line("Voice call · 4:12", { media: "audio", outcome: "completed", seconds: 252, outgoing: true });
+export default line({ media: "audio", outcome: "completed", seconds: 252, outgoing: true });
 export const variants = {
-  completed: line("Voice call · 4:12", { media: "audio", outcome: "completed", seconds: 252, outgoing: true }),
-  missed: line("Missed voice call", { media: "audio", outcome: "missed", seconds: 0, outgoing: false }),
-  noAnswer: line("Missed voice call", { media: "audio", outcome: "missed", seconds: 0, outgoing: true }),
-  declined: line("Declined voice call", { media: "audio", outcome: "declined", seconds: 0, outgoing: true }),
+  completed: line({ media: "audio", outcome: "completed", seconds: 252, outgoing: true }),
+  short: line({ media: "audio", outcome: "completed", seconds: 48, outgoing: false }),
+  missed: line({ media: "audio", outcome: "missed", seconds: 0, outgoing: false }),
+  noAnswer: line({ media: "audio", outcome: "missed", seconds: 0, outgoing: true }),
+  declined: line({ media: "audio", outcome: "declined", seconds: 0, outgoing: true }),
+  cancelled: line({ media: "audio", outcome: "cancelled", seconds: 0, outgoing: true }),
 };

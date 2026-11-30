@@ -1,26 +1,27 @@
 /**
- * A call in the chat history ("Voice call · 4:12", "Missed voice call"); tapping it calls back.
- * Mirrors `CallLineView` in the Apple app.
+ * A call in the chat history: a centred, muted system line like the group events ("Voice call ·
+ * 4 min", "Missed voice call", "Declined voice call", "Call cancelled") with the time. Not a
+ * button: new calls start from the call button in the chat's header. A missed incoming call is
+ * shown in the accent colour. Mirrors `CallLineView` in the Apple app.
  */
 import CallIcon from "./CallIcons";
+import { callLabel } from "#lib/calls/state";
 import type { Message } from "#lib/types";
 import "./CallScreen.css";
 
-export default function CallLine({ message, onCall, disabled }: { message: Message; onCall(): void; disabled?: boolean }) {
+export default function CallLine({ message }: { message: Message }) {
   const call = message.call!;
-  const missed = call.outcome !== "completed" && !call.outgoing;
+  const missed = call.outcome === "missed" && !call.outgoing;
   return (
-    <button
-      type="button"
-      className={["call-line", missed ? "missed" : ""].filter(Boolean).join(" ")}
-      onClick={onCall}
-      disabled={disabled}
-      aria-label={`${message.text}, ${message.time}. Call back`}
+    <p
+      className={["sc-chatspage", "system-line", "call-line", missed ? "missed" : ""].filter(Boolean).join(" ")}
+      data-system="call"
+      data-outcome={call.outcome}
       data-component="CallLine"
     >
-      <CallIcon name="phone" size={16} />
-      <span>{message.text}</span>
-      <time>{message.time}</time>
-    </button>
+      <CallIcon name="phone" size={13} />
+      <span>{callLabel(call)}</span>
+      <time className="sc-chatspage">{message.time}</time>
+    </p>
   );
 }

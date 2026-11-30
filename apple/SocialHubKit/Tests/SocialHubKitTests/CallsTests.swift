@@ -72,7 +72,12 @@ final class CallsTests: XCTestCase {
     func testTexts() {
         XCTAssertEqual(CallText.duration(252), "4:12")
         XCTAssertEqual(CallText.duration(3725), "1:02:05")
-        XCTAssertEqual(CallText.line(.completed, seconds: 252), "Voice call · 4:12")
+        XCTAssertEqual(CallText.line(.completed, seconds: 252), "Voice call · 4 min")
+        XCTAssertEqual(CallText.line(.completed, seconds: 48), "Voice call · 48 s")
+        XCTAssertEqual(CallText.line(.completed, seconds: 3725), "Voice call · 1 h 2 min")
+        XCTAssertEqual(CallText.line(.completed, seconds: 3600), "Voice call · 1 h")
+        XCTAssertEqual(CallText.line(.cancelled, seconds: 0), "Call cancelled")
+        XCTAssertEqual(CallText.line(.declined, seconds: 0), "Declined voice call")
         XCTAssertEqual(CallText.line(.missed, seconds: 0), "Missed voice call")
         XCTAssertEqual(CallText.end(.answeredElsewhere), "Answered on another device")
         XCTAssertEqual(CallText.codeLabel(CallCode(emoji: [], names: ["dog", "moon"])), "Security code: dog, moon")

@@ -34,8 +34,13 @@ migration `0027_calls.sql`, web `frontend/src/lib/calls/`, Apple
   derived from the call's keys. Both sides see the same four; "Compare these with Lena. If they
   match, nobody else can listen in." Different emoji mean the call is not the one the other side
   sees (end the call).
-- **History**: every call leaves a line in the chat: "Voice call · 4:12", "Video call · 0:48",
-  "Missed voice call", "Declined", "Cancelled", "No answer". Tapping the line calls back.
+- **History** (owner correction, 30 Nov 2026): every call is a **system event** in the chat, one
+  centred, muted line like the group events, in time order between the messages, never a button:
+  a phone icon, "Voice call · 4 min" (under a minute "48 s", over an hour "1 h 2 min"), "Missed voice
+  call", "Declined voice call", "Call cancelled", with the time. Several calls stack one below the
+  other. A missed incoming call uses the accent colour. Tapping a line does nothing; new calls start
+  from the header's call button. The line is an end-to-end encrypted chat message, so it shows on
+  every device of both people; the apps build the text from its record.
 - **Settings → Privacy → "Always relay calls to hide my IP address"**. Calls with people you
   have not met in person are always relayed (see Privacy).
 - Accessibility: every control has a label, the timer is announced only on change of state
@@ -133,7 +138,7 @@ signature), then posted as opaque envelopes:
 
 The server sees the envelope sizes and times and the opaque ids of caller, callee, call and
 chat; never SDP, candidates, IP addresses from candidates, or keys. The call history line is a
-normal end-to-end encrypted chat message (`{"text":"Voice call · 4:12","call":{...}}`) that
+normal end-to-end encrypted chat message (`{"text":"Voice call · 4 min","call":{...}}`) that
 the caller's device sends when the call ends.
 
 ### One-to-one: peer to peer with a TURN relay

@@ -99,16 +99,28 @@ public enum CallText {
     public static func codeLabel(_ code: CallCode) -> String { "Security code: \(code.names.joined(separator: ", "))" }
     public static func compare(_ name: String) -> String { "Compare these with \(name). If they match, nobody else can listen in." }
     /// The history line (core `call_line`, web demo): "Voice call · 4:12", "Missed voice call".
+    /// A call's length in the history: "48 s", "4 min", "1 h 2 min" (core `call_duration`).
+    public static func historyDuration(_ seconds: Int) -> String {
+        let s = max(0, seconds)
+        if s < 60 { return "\(s) s" }
+        let minutes = (s + 30) / 60
+        if minutes < 60 { return "\(minutes) min" }
+        return minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60) min"
+    }
+    /// The history line (core `call_line`, web `callLabel`): "Voice call · 4 min", "Missed voice call",
+    /// "Declined voice call", "Call cancelled".
     public static func line(_ outcome: CallRecord.Outcome, seconds: Int) -> String {
         switch outcome {
-        case .completed: return "Voice call · \(duration(seconds))"
+        case .completed: return "Voice call · \(historyDuration(seconds))"
         case .declined: return "Declined voice call"
-        case .cancelled: return "Cancelled voice call"
-        case .busy: return "Busy · voice call"
-        case .failed: return "Failed voice call"
+        case .cancelled: return "Call cancelled"
+        case .busy: return "Voice call · busy"
+        case .failed: return "Call failed"
         case .missed: return "Missed voice call"
         }
     }
+    /// A history line's text from its record (also for lines saved with older wording).
+    public static func line(_ record: CallRecord) -> String { line(record.outcome, seconds: record.seconds) }
     public static let relayed = "Relayed · your IP address is hidden"
     public static let encrypted = "End-to-end encrypted"
     public static let relaySetting = "Always relay calls to hide my IP address"
