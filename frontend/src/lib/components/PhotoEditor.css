@@ -198,3 +198,19 @@
 .photo-editor-slider[data-icon] input[type="range"] { grid-column: auto; grid-row: 1; }
 .photo-editor-slider[data-icon] output { grid-column: 3; grid-row: 1; min-width: 3.2em; text-align: end; }
 .photo-editor-slider-icon { display: grid; place-items: center; width: 32px; height: 32px; color: rgb(255 255 255 / 0.85); }
+/* Dark editor buttons: translucent with white icons; the selected tool, crop shape and Done are white. */
+.photo-editor-bar .photo-editor-icon,
+.photo-editor-tabs button,
+.photo-editor-chips button {
+  color: #fff;
+  background: rgb(255 255 255 / 0.14);
+  box-shadow: none;
+}
+.photo-editor-bar .photo-editor-done,
+.photo-editor-tabs button[aria-selected="true"],
+.photo-editor-chips button[aria-pressed="true"] {
+  color: #101010;
+  background: #fff;
+}
+.photo-editor-slider[data-icon] .photo-editor-slider-icon { grid-column: 1; grid-row: 1; }
+.photo-editor-slider[data-icon] input[type="range"] { grid-column: 2; grid-row: 1; }
