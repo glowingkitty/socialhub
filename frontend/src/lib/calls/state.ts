@@ -5,6 +5,7 @@
  * (simulated, nothing leaves the browser) for the demo.
  */
 import { observable } from "#lib/store";
+import { callAllowed } from "#lib/voice-session";
 
 export type CallMedia = "audio";
 export type CallPhase = "calling" | "ringing" | "incoming" | "connecting" | "active" | "ended";
@@ -100,10 +101,12 @@ export function codeLabel(code: CallCode) {
 
 export async function startCall(chatId: string) {
   if (!engine || (calls.current && calls.current.phase !== "ended")) return;
+  // A voice message is being recorded: finish it first (voice-session.ts).
+  if (!callAllowed()) return;
   calls.minimized = false;
   await engine.start(chatId);
 }
-export const acceptCall = () => engine?.accept();
+export const acceptCall = () => (callAllowed() ? engine?.accept() : undefined);
 export const declineCall = () => engine?.decline();
 export const hangUp = () => engine?.hangUp();
 export function toggleMute() {

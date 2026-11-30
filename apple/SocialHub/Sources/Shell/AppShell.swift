@@ -67,6 +67,8 @@ struct AppShell: View {
     @State private var pointerAtEdge = false
     @State private var hoveredControls: Set<String> = []
     @FocusState private var focusedControl: String?
+    /// The shell is at least `wideBreakpoint` wide (the recording pill floats instead of insetting).
+    @State private var shellWide = false
 
     static let wideBreakpoint: CGFloat = 900
     static let listColumn: CGFloat = 430
@@ -241,6 +243,12 @@ struct AppShell: View {
                 InAppBannerStack()
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .zIndex(25)
+                // Wide screens: the recording pill floats in the free middle of the top edge.
+                if wide {
+                    VoiceRecordingPill()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                        .zIndex(26)
+                }
                 // The current call: full screen, the incoming sheet or the floating tile (Features/Calls).
                 CallLayer()
                     .zIndex(model.calls?.current != nil && model.calls?.minimized == false ? 40 : 24)
@@ -430,7 +438,15 @@ struct AppShell: View {
             .onChange(of: chromeHidden || collapsedControls != nil) { _, anyHidden in
                 if anyHidden { idle.arm { revealControls() } } else { idle.cancel() }
             }
+            .onChange(of: wide, initial: true) { _, isWide in shellWide = isWide }
         }
+        // Phones: the recording pill sits above the screen, which moves down to make room
+        // (docs/specs/chat-files.md "Recording while you move around"; web body padding).
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if !shellWide { VoiceRecordingPill() }
+        }
+        .modifier(VoiceBlockAlert())
+        .animation(Motion.small(reduced: reduced), value: model.voice.pillVisible)
         #if os(iOS)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in keyboardOpen = true }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in keyboardOpen = false }

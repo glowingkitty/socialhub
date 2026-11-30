@@ -26,6 +26,10 @@ struct MessageComposer: View {
     var onSendMedia: ((String, [PostAttachSource], [PreparedChatItem]?, [ChatFileUpload]) -> Void)? = nil
     /// A recorded voice message (docs/specs/chat-files.md); voice messages count as files.
     var onSendVoice: ((ChatFileUpload) -> Void)? = nil
+    /// The chat this composer writes to and the app-level recording (VoiceSession): a recording
+    /// keeps running while you move around the app, and its draft comes back here.
+    var voiceChat: (id: String, title: String)? = nil
+    var voiceSession: VoiceSession? = nil
     /// Prepares a chosen photo or video at once (the tile's thumbnail, progress 0…1).
     var prepareMedia: ((PostAttachSource, @escaping @MainActor @Sendable (Double) -> Void) async throws -> PreparedChatItem)? = nil
     /// A tile removed before sending.
@@ -51,11 +55,13 @@ struct MessageComposer: View {
     private var mediaSources: [PostAttachSource] { mediaItems.map(\.source) }
     /// Any other chosen files (up to 100 MB each), sent with the photos and videos.
     @State private var fileItems: [ChatFileUpload] = []
-    /// Recording a voice message, then its preview before sending.
-    @State private var recorder: VoiceRecorder?
-    @State private var levels: [Double] = []
-    @State private var elapsed: TimeInterval = 0
-    @State private var voice: ChatFileUpload?
+    /// This chat's recording (app level, VoiceSession), then its preview before sending.
+    private var live: VoiceSession.Live? {
+        guard let id = voiceChat?.id, let live = voiceSession?.live, live.chatId == id else { return nil }
+        return live
+    }
+    private var preview: VoiceSession.Preview? { voiceChat.flatMap { voiceSession?.previews[$0.id] } }
+    private var voice: ChatFileUpload? { preview?.upload }
     @State private var previewPlayer: AVAudioPlayer?
     @State private var previewPlaying = false
     private let meter = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
@@ -120,14 +126,10 @@ struct MessageComposer: View {
             }
             HStack(alignment: .bottom, spacing: 7.2) {
                 attachButton
-                if recorder != nil || voice != nil { voiceStrip } else { inputWrap }
+                if live != nil || voice != nil { voiceStrip } else { inputWrap }
                 sendSlot
             }
             .onReceive(meter) { _ in
-                guard let recorder else { return }
-                elapsed = recorder.elapsed
-                levels = Array((levels + [recorder.level()]).suffix(40))
-                if elapsed >= ChatFilesLogic.maxVoiceSeconds { stopRecording() }
                 if let previewPlayer, previewPlaying, !previewPlayer.isPlaying { previewPlaying = false }
             }
 
@@ -141,14 +143,25 @@ struct MessageComposer: View {
         .padding(.horizontal, 4)
         .padding(.bottom, panelOpen ? 0 : 4.8)
         .clipped()
-        .holdsShellControls(when: focused || panelOpen || pickingFile || recorder != nil)
+        .holdsShellControls(when: focused || panelOpen || pickingFile || live != nil)
         .alert(fileError ?? "", isPresented: Binding(get: { fileError != nil }, set: { if !$0 { fileError = nil } })) {
             Button("OK", role: .cancel) {}
         }
         .alert("You can send up to \(ChatMediaLogic.maxItems) photos, videos and files at once.", isPresented: $fileTooMany) {
             Button("OK", role: .cancel) {}
         }
-        .onDisappear { recorder?.cancel() }
+        // The recording runs on when the chat closes; the pill shows it elsewhere.
+        .onAppear {
+            guard let id = voiceChat?.id else { return }
+            voiceSession?.showing(id)
+            voiceSession?.restoreDraft(id)
+        }
+        .onDisappear { if let id = voiceChat?.id { voiceSession?.hidden(id) } }
+        .onChange(of: voice, initial: true) { _, upload in
+            previewPlayer?.stop()
+            previewPlaying = false
+            previewPlayer = upload.flatMap { try? AVAudioPlayer(data: $0.data) }
+        }
         .fileImporter(isPresented: $pickingFile, allowedContentTypes: [.item]) { result in
             attachChoices = false
             guard case .success(let url) = result else { return }
@@ -298,16 +311,39 @@ struct MessageComposer: View {
                 .accessibilityIdentifier("voice-preview-play")
                 bars((voice.waveform ?? []).map { Double($0) / 255 })
                 Text(ChatMediaLogic.clock(voice.duration)).font(.lexend(12)).monospacedDigit().foregroundStyle(theme.muted)
-            } else {
-                Circle().fill(Color.hex(0xc0392b)).frame(width: 9, height: 9).accessibilityHidden(true)
-                bars(levels).accessibilityLabel("Recording level")
-                Text(ChatMediaLogic.clock(elapsed)).font(.lexend(12)).monospacedDigit().foregroundStyle(theme.muted)
-                    .accessibilityLabel("Recording time").accessibilityIdentifier("voice-timer")
+                if preview?.recovered == true {
+                    Text("Recovered").font(.lexend(11, .semibold)).foregroundStyle(theme.muted)
+                        .accessibilityIdentifier("voice-recovered")
+                }
+            } else if let live {
+                let paused = live.phase == .paused
+                Circle().fill(Color.hex(0xc0392b)).frame(width: 9, height: 9).opacity(paused ? 0.45 : 1).accessibilityHidden(true)
+                if paused {
+                    Text(live.interrupted ? "Paused: microphone interrupted" : "Paused")
+                        .font(.lexend(12)).foregroundStyle(theme.muted).lineLimit(1)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("voice-paused")
+                } else {
+                    bars(live.levels).accessibilityLabel("Recording level")
+                }
+                Text(ChatMediaLogic.clock(live.elapsed)).font(.lexend(12)).monospacedDigit().foregroundStyle(theme.muted)
+                    .accessibilityLabel("Recording time").accessibilityValue(ChatMediaLogic.clock(live.elapsed))
+                    .accessibilityIdentifier("voice-timer")
+                if live.phase == .recording || paused {
+                    Button { paused ? voiceSession?.resume() : voiceSession?.pause() } label: {
+                        Image(systemName: paused ? "record.circle" : "pause.fill").font(.system(size: 13)).foregroundStyle(paused ? Color.hex(0xc0392b) : theme.ink)
+                            .frame(width: 34, height: 34).background(Circle().fill(theme.ink.opacity(0.09)))
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(paused ? "Resume recording" : "Pause recording")
+                    .accessibilityIdentifier("voice-pause")
+                }
                 Button(action: stopRecording) {
                     Image(systemName: "stop.fill").font(.system(size: 13)).foregroundStyle(.white)
                         .frame(width: 34, height: 34).background(Circle().fill(Color.hex(0xc0392b)))
                 }
                 .buttonStyle(.pressable)
+                .disabled(!(live.phase == .recording || paused))
                 .accessibilityLabel("Stop recording")
                 .accessibilityIdentifier("voice-stop")
             }
@@ -334,42 +370,19 @@ struct MessageComposer: View {
             animate(reduced, Motion.small(reduced:)) { attachHint = true }
             return
         }
-        // UI tests: a synthetic recording (the simulator has no microphone to drive).
-        if ProcessInfo.processInfo.arguments.contains("-SHTestVoice") {
-            voice = ChatFileUpload(kind: .audio, data: Data(repeating: 1, count: 4000), filename: "Voice message.m4a", mime: "audio/mp4",
-                                   duration: 2.4, waveform: (0..<64).map { ($0 * 37) % 256 })
-            return
-        }
+        guard let voiceChat, let voiceSession, live == nil, voice == nil else { return }
         if panelOpen { panelOpen = false }
-        let recorder = VoiceRecorder()
-        self.recorder = recorder
-        levels = []
-        elapsed = 0
-        Task { @MainActor in
-            do { try await recorder.start() } catch {
-                self.recorder = nil
-                fileError = (error as? LocalizedError)?.errorDescription ?? "Recording didn’t start."
-            }
-        }
+        voiceSession.start(chatId: voiceChat.id, title: voiceChat.title)
     }
     private func stopRecording() {
-        guard let recorder else { return }
-        self.recorder = nil
-        do {
-            let recorded = try recorder.stop()
-            voice = recorded
-            previewPlayer = try? AVAudioPlayer(data: recorded.data)
-        } catch {
-            fileError = "The recording couldn’t be prepared."
-        }
+        guard let voiceSession else { return }
+        Task { await voiceSession.stop() }
     }
     private func discardVoice() {
-        recorder?.cancel()
-        recorder = nil
         previewPlayer?.stop()
         previewPlayer = nil
         previewPlaying = false
-        voice = nil
+        if voice != nil, let id = voiceChat?.id { voiceSession?.clearPreview(id) } else { voiceSession?.cancel() }
     }
     private func togglePreview() {
         guard let previewPlayer else { return }

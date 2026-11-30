@@ -85,6 +85,7 @@ There are two builds. The public demo (`VITE_BACKEND_MODE` unset) uses browser-l
 | Preferences: appearance, palette, demo settings, recent emoji, people view, video muted | localStorage `socialhub-appearance`, `socialhub-palette`, `socialhub-demo-settings-v1`, `socialhub-recent-emoji`, `socialhub-people-view`, `socialhub-video-muted` | no | nothing |
 | Reminder snapshot for the service worker (chat names, reminder id → chat) | IndexedDB `socialhub-reminders` (AES-GCM, non-extractable key) | yes (wrapped by a non-extractable key) | sign-out, account deletion |
 | Reminder service worker, push subscription id, reply reminder delay | service worker `/reminder-sw.js`; localStorage `socialhub-push-subscription-v1`, `socialhub-reply-reminders-v1` | no (no personal data) | sign-out (subscription); nothing (delay) |
+| Voice message drafts: the recording so far (every second, and when the page is hidden or closed) and a stopped recording not yet sent, with the chat id and name | IndexedDB `socialhub-voice-drafts` (`lib/voice-session.ts`) | no (device only, like the composer's preview) | sending or deleting it, sign-out, account deletion |
 | Session-only: people order seed, media mode | sessionStorage `socialhub-circle-order-v1`, `socialhub-media` | no | tab close |
 
 Legal basis for all of it: § 25(2) TDDDG (strictly necessary) and Contract. Nothing is used for
@@ -102,6 +103,7 @@ tracking.
 | Contact photos | `SocialHubDemo/ContactPhotos/` | iOS `completeFileProtection` | per-contact delete only |
 | Local username, consent record, recent emoji, video muted | UserDefaults `socialhub-local-profile`, `socialhub-consent`, `socialhub-recent-emoji`, `socialhub-video-muted` | app container | nothing |
 | Chat reminder notifications (manual and reply reminders) | UNUserNotificationCenter; title/body name the chat or person only, never message text (`ChatReminders.swift`) | lock screen | when delivered, withdrawn on sync, sign-out and account deletion |
+| Voice message drafts: the recording as it is made (CAF) and a stopped one not yet sent, with a JSON note of the chat | Application Support `VoiceDrafts/` (`VoiceSession.swift`) | iOS file protection | sending or deleting it, sign-out, account deletion |
 | System caches (MapKit tiles, AVFoundation) | Caches | system | system |
 
 There is no `PrivacyInfo.xcprivacy` (required-reason API: UserDefaults) **(F6)**.

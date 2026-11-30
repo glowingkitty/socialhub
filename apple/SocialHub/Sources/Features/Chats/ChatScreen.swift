@@ -57,6 +57,7 @@ struct ChatScreen: View {
                                         Haptics.tap()
                                         model.sendChatMedia("", sources: [], attachments: [voice], in: conversationId)
                                     },
+                                    voiceChat: (id: chat.id, title: chat.title), voiceSession: model.voice,
                                     prepareMedia: { source, progress in try await model.prepareChatItem(source, progress: progress) },
                                     discardMedia: { model.discardChatItem($0) })
                         .id(chat.id)

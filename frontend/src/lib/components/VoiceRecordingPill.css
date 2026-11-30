@@ -1,0 +1,131 @@
+/* The recording pill and the "finish first" dialog (VoiceRecordingPill.tsx). Above the bars that
+   hide while scrolling (they never take it with them), below dialogs. */
+.voice-pill[data-component="VoiceRecordingPill"] {
+  position: fixed;
+  top: calc(env(safe-area-inset-top, 0px) + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 250;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: min(19rem, calc(100vw - 7.5rem));
+  height: 34px;
+  padding: 0 3px 0 4px;
+  border-radius: 17px;
+  background: #1d1d1f;
+  color: #fff;
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.22);
+}
+.voice-pill-open[data-component="VoiceRecordingPill"] {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  padding: 0 6px 0 8px;
+  color: #fff;
+  background: transparent;
+  box-shadow: none;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: 15px;
+}
+.voice-pill-dot[data-component="VoiceRecordingPill"] {
+  width: 9px;
+  height: 9px;
+  flex: 0 0 auto;
+  border-radius: 50%;
+  background: #ff453a;
+  animation: voice-pill-pulse 1.2s ease-in-out infinite;
+}
+.voice-pill[data-phase="paused"][data-component="VoiceRecordingPill"] .voice-pill-dot {
+  animation: none;
+  opacity: 0.5;
+}
+@keyframes voice-pill-pulse { 50% { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) {
+  .voice-pill-dot[data-component="VoiceRecordingPill"] { animation: none; }
+}
+.voice-pill-time[data-component="VoiceRecordingPill"] {
+  font-variant-numeric: tabular-nums;
+  flex: 0 0 auto;
+}
+.voice-pill-name[data-component="VoiceRecordingPill"] {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  opacity: 0.85;
+}
+.voice-pill-button[data-component="VoiceRecordingPill"] {
+  width: 28px;
+  height: 28px;
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  background: rgb(255 255 255 / 0.14);
+  box-shadow: none;
+}
+.voice-pill-button.stop[data-component="VoiceRecordingPill"] {
+  background: #ff453a;
+}
+.voice-pill-open[data-component="VoiceRecordingPill"]:focus-visible,
+.voice-pill-button[data-component="VoiceRecordingPill"]:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 1px;
+}
+/* Banners make room below the pill. */
+html[data-voice-pill] .notification-stack {
+  top: calc(env(safe-area-inset-top, 0px) + 48px);
+}
+dialog.voice-block[data-component="VoiceRecordingPill"] {
+  max-width: min(24rem, calc(100vw - 2rem));
+  border: none;
+  border-radius: 1.2rem;
+  padding: 1.25rem;
+  background: var(--surface, var(--page));
+  color: var(--ink);
+}
+dialog.voice-block[data-component="VoiceRecordingPill"] h2 {
+  margin: 0 0 0.5rem;
+  font-size: 1.05rem;
+}
+dialog.voice-block[data-component="VoiceRecordingPill"] p {
+  margin: 0 0 1rem;
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.voice-block-actions[data-component="VoiceRecordingPill"] {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+.voice-block-actions[data-component="VoiceRecordingPill"] button {
+  padding: 0.55rem 1rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+  color: var(--ink);
+  font-weight: 600;
+}
+.voice-block-actions[data-component="VoiceRecordingPill"] button.primary {
+  background: var(--accent);
+  color: var(--inverse, #fff);
+}
+/* Phones and tablets: the top bar has no free middle, so the screen moves down to make room for
+   the pill (like a phone's in-call bar) instead of the pill covering the ••• or share buttons. */
+@media (max-width: 899px) {
+  html[data-voice-pill] body {
+    padding-top: 44px;
+  }
+  html[data-voice-pill] .app-header.sc-appshell {
+    top: 44px;
+  }
+  html[data-voice-pill] .context-pane.sc-appshell {
+    top: 44px;
+  }
+}

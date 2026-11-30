@@ -178,6 +178,23 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Voice recording while you move around (30 Nov 2026, mirrors web `voice-session.ts`,
+  `VoiceRecordingPill.tsx`; docs/specs/chat-files.md "Recording while you move around"). New:
+  `VoiceSession.swift` (app-level recording owned by `AppModel.voice`: start/pause/resume/stop/cancel,
+  one at a time, previews per chat, drafts in Application Support/VoiceDrafts restored as
+  "Recovered", interruptions pause it, `callAllowed()` for starting or answering calls),
+  `VoiceRecordingPill.swift` (the pill: red dot, time, name, Pause/Resume, Stop, Cancel; a top
+  safe-area inset on phones, floating from 900 pt; the "Finish your voice message first" alert),
+  kit `VoiceSessionLogic` with `VoiceSessionLogicTests`. Changed: `VoiceRecorder.swift` (CAF drafts,
+  pause/resume, `.m4a` on Stop, `SyntheticVoiceSource` for `-SHTestVoice`), `MessageComposer.swift`
+  (reads the session; pause button, "Paused", "Recovered"), `ChatScreen.swift`, `AppShell.swift`,
+  `AppModel.swift`, `AppModel+Calls.swift`, `CallViews.swift`, `AppModel+Privacy.swift` (wipe).
+  UI tests `VoiceBackgroundUITests` (screenshot `<device>-light-voice-pill`; web reference
+  `frontend/scripts/proof-steps/voice-background.mjs`) and the updated `ChatFilesUITests` (the
+  synthetic recording now needs Stop). Kit compiled (`swift build --build-tests`); app and UI test
+  files syntax-checked (`swiftc -parse`). Parity differences: none beyond allowed ones (iOS keeps
+  recording in the background with its system indicator; a CallKit answer from the lock screen
+  pauses the recording through the system interruption instead of showing the alert).
 - Moderation UI (30 Nov 2026, mirrors web `da3f1dd`, `6c27ef5`; docs/specs/posting.md "Strikes",
   "Reports", "Editing", "Comments", "Paid partnership"). New: `ReportSheet.swift` (six categories,
   picking one sends it, "Checking…", the three answers and the stored-answer note, then Hide this

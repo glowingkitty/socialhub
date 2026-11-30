@@ -378,6 +378,10 @@ textarea[data-component="MessageComposer"]::placeholder {
   background: #c0392b;
   animation: voice-pulse 1.2s ease-in-out infinite;
 }
+.voice-dot[data-paused][data-component="MessageComposer"] {
+  animation: none;
+  opacity: 0.45;
+}
 @keyframes voice-pulse { 50% { opacity: 0.35; } }
 @media (prefers-reduced-motion: reduce) {
   .voice-dot[data-component="MessageComposer"] { animation: none; }
@@ -398,6 +402,23 @@ textarea[data-component="MessageComposer"]::placeholder {
   flex: 0 0 3px;
   border-radius: 2px;
   background: color-mix(in srgb, var(--accent) 75%, transparent);
+}
+.voice-paused[data-component="MessageComposer"] {
+  flex: 1;
+  min-width: 0;
+  font-size: 0.75rem;
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.voice-strip[data-component="MessageComposer"] .voice-pause {
+  background: color-mix(in srgb, var(--ink) 9%, transparent);
+}
+.voice-recovered[data-component="MessageComposer"] {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--muted);
 }
 .voice-time[data-component="MessageComposer"] {
   font-size: 0.75rem;

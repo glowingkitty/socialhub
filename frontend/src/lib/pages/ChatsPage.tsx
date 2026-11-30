@@ -901,7 +901,7 @@ export default function ChatsPage({
                 )}
               </div>
               <Fragment key={selected.id}>
-                <MessageComposer onSend={send} onSendFile={sendFiles} onSendVoice={sendVoice}
+                <MessageComposer onSend={send} onSendFile={sendFiles} onSendVoice={sendVoice} voiceChat={{ id: selected.id, title: selected.title }}
                   prepareMedia={(file, progress) => prepareChatMedia([file], progress).then(([item]) => item)}
                   attachLockedReason={REAL_BACKEND && !(backend().canAttachFiles?.() ?? true) ? "Create an account to send files" : undefined} onSticker={(sticker) => (remoteChats?.sendSticker ? void sendSticker(sticker) : send(`Sticker: ${sticker.alt}`, sticker))}></MessageComposer>
               </Fragment>

@@ -56,6 +56,7 @@ import PersonIcon from "./PersonIcon";
 import { AiLabel } from "./MediaBadges";
 import NotificationBanners from "./NotificationBanner";
 import CallLayer from "./CallLayer";
+import VoiceRecordingPill from "./VoiceRecordingPill";
 import CallRelaySetting from "./CallRelaySetting";
 import LocalProfileSheet from "./LocalProfileSheet";
 import { LegalDialog, LegalLinks, type LegalDoc } from "#lib/legal/LegalDocument";
@@ -1067,6 +1068,7 @@ export default function AppShell({
         </button>
         <NotificationBanners />
         <CallLayer />
+        <VoiceRecordingPill />
         <LocalProfileSheet />
         {legalDoc ? <LegalDialog doc={legalDoc} onClose={() => setLegalDoc(null)} /> : null}
         <VerificationFlowHost />

@@ -107,48 +107,98 @@ export function voiceMime() {
   return options.find((type) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported(type)) ?? "";
 }
 
-/** A running recording: live level (0…1) and elapsed time; stop() returns the prepared message. */
+/**
+ * A running recording: live level (0…1), the recorded time (pauses not counted), pause/resume,
+ * and stop() returning the prepared message. `chunks()` is what was recorded so far (the draft
+ * kept on the device in case the page closes, voice-session.ts).
+ */
 export interface VoiceRecording {
+  mime: string;
   level(): number;
   elapsed(): number;
+  paused(): boolean;
+  pause(): void;
+  resume(): void;
+  chunks(): Blob[];
   stop(): Promise<PreparedChatFile>;
   cancel(): void;
 }
 
-export async function startVoice(): Promise<VoiceRecording> {
+export interface VoiceOptions {
+  /** New audio arrived (every quarter second while recording). */
+  onData?: () => void;
+  /**
+   * The browser took the microphone away (another app, a locked screen, Safari in the
+   * background): the recording pauses so the message has no silent gap; it can be resumed.
+   */
+  onInterrupted?: () => void;
+}
+
+/** Recorded audio as a message: length and waveform decoded on this device. */
+export async function prepareVoice(chunks: Blob[], mime: string, fallbackSeconds: number): Promise<PreparedChatFile> {
+  const type = (mime || "audio/webm").split(";")[0];
+  const file = new Blob(chunks, { type });
+  const { duration, waveform } = await analyseVoice(file);
+  const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
+  return { id: crypto.randomUUID(), kind: "audio", file, filename: `Voice message.${ext}`, mime: type, size: file.size,
+    duration: duration && Number.isFinite(duration) ? duration : fallbackSeconds, waveform };
+}
+
+export async function startVoice(options: VoiceOptions = {}): Promise<VoiceRecording> {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") throw new Error("This browser can't record audio.");
   const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
   const mime = voiceMime();
   const recorder = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 48_000 } : undefined);
   const chunks: Blob[] = [];
-  recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+  recorder.ondataavailable = (event) => { if (event.data.size) { chunks.push(event.data); options.onData?.(); } };
   const context = new AudioContext();
   const analyser = context.createAnalyser();
   analyser.fftSize = 512;
   context.createMediaStreamSource(stream).connect(analyser);
   const buffer = new Float32Array(analyser.fftSize);
   const started = performance.now();
+  let pausedAt: number | null = null;
+  let pausedTotal = 0;
+  const elapsed = () => (performance.now() - started - pausedTotal - (pausedAt === null ? 0 : performance.now() - pausedAt)) / 1000;
   recorder.start(250);
   const release = () => { for (const track of stream.getTracks()) track.stop(); void context.close(); };
+  const pause = () => {
+    if (recorder.state !== "recording") return;
+    recorder.pause();
+    recorder.requestData();
+    pausedAt = performance.now();
+  };
+  for (const track of stream.getAudioTracks()) {
+    track.addEventListener("mute", () => { if (recorder.state === "recording") { pause(); options.onInterrupted?.(); } });
+    track.addEventListener("ended", () => { if (recorder.state === "recording") { pause(); options.onInterrupted?.(); } });
+  }
   return {
+    mime: recorder.mimeType || mime,
     level() {
+      if (pausedAt !== null) return 0;
       analyser.getFloatTimeDomainData(buffer);
       let sum = 0;
       for (const v of buffer) sum += v * v;
       return Math.min(1, Math.sqrt(sum / buffer.length) * 4);
     },
-    elapsed: () => (performance.now() - started) / 1000,
+    elapsed,
+    paused: () => recorder.state === "paused",
+    pause,
+    resume() {
+      if (recorder.state !== "paused") return;
+      if (stream.getAudioTracks().some((track) => track.readyState === "ended")) throw new Error("The microphone was turned off. Send what was recorded, or start again.");
+      recorder.resume();
+      if (pausedAt !== null) pausedTotal += performance.now() - pausedAt;
+      pausedAt = null;
+    },
+    chunks: () => chunks.slice(),
     cancel() { recorder.onstop = null; if (recorder.state !== "inactive") recorder.stop(); release(); },
     stop: () => new Promise<PreparedChatFile>((resolve, reject) => {
+      const seconds = elapsed();
       recorder.onstop = async () => {
         release();
         try {
-          const type = (recorder.mimeType || mime || "audio/webm").split(";")[0];
-          const file = new Blob(chunks, { type });
-          const { duration, waveform } = await analyseVoice(file);
-          const ext = type.includes("mp4") ? "m4a" : type.includes("ogg") ? "ogg" : "webm";
-          resolve({ id: crypto.randomUUID(), kind: "audio", file, filename: `Voice message.${ext}`, mime: type, size: file.size,
-            duration: duration && Number.isFinite(duration) ? duration : (performance.now() - started) / 1000, waveform });
+          resolve(await prepareVoice(chunks, recorder.mimeType || mime, seconds));
         } catch (error) {
           reject(error);
         }

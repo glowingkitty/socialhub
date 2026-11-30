@@ -76,6 +76,9 @@ final class AppModel: DemoStateHolder {
     /// The unfinished post and its prepared media (Application Support on a live device; a
     /// temporary folder for the fixture demo and UI tests). Posts/PostComposerModel.swift.
     let postDraft: PostDraftStore
+    /// The voice message being recorded, kept at app level so it runs on while you move around
+    /// (Features/Chats/VoiceSession.swift; web voice-session.ts).
+    let voice: VoiceSession
     /// Bumped when the draft was discarded elsewhere (signed out): open composers clear.
     var postDraftDiscarded = 0
     /// Bumped when a live post's feed size, full photo or video arrived (images reload).
@@ -212,6 +215,9 @@ final class AppModel: DemoStateHolder {
         let draft = DataMode.live && !testing ? PostDraftStore.standard() : PostDraftStore.temporary()
         draft.pruneOrphans()
         self.postDraft = draft
+        let voiceFolder = DataMode.live && !testing ? Self.applicationSupport?.appendingPathComponent("VoiceDrafts", isDirectory: true) : nil
+        self.voice = VoiceSession(folder: voiceFolder ?? FileManager.default.temporaryDirectory
+            .appendingPathComponent("SocialHubVoiceDrafts-" + UUID().uuidString, isDirectory: true))
         let live = LiveCore.makeSession(profileStore: profileStore, postFiles: draft.files)
         self.guest = GuestSession(active: GuestPreviewLabel.fixtureGuest, store: profileStore, live: live)
         guest.onError = { [weak self] message in self?.notify(message) }
@@ -222,6 +228,7 @@ final class AppModel: DemoStateHolder {
         }
         // Deleted on another device: clear this one too (Features/Privacy/AppModel+Privacy.swift).
         live?.onAccountDeleted = { [weak self] in self?.wipeDeletedElsewhere() }
+        voice.notify = { [weak self] message in self?.notify(message) }
         if Self.stickerFixtureRequested { Task { await self.seedStickerFixture() } }
     }
 

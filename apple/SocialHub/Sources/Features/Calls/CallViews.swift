@@ -16,7 +16,7 @@ struct CallLayer: View {
     var body: some View {
         if let calls = model.calls, let call = calls.current {
             CallScreenView(call: call, minimized: calls.minimized, partner: model.person(call.personId),
-                           accept: { Task { await calls.accept() } }, decline: { Task { await calls.decline() } },
+                           accept: { if model.voice.callAllowed() { Task { await calls.accept() } } }, decline: { Task { await calls.decline() } },
                            hangUp: { Task { await calls.hangUp() } }, toggleMute: { calls.toggleMute() },
                            minimize: { calls.minimize() }, restore: { calls.restore() }, dismiss: { calls.dismiss() })
         }

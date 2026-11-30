@@ -16,6 +16,44 @@ Owner request: Marco, 29 Nov 2026. Web first, then Apple; parity.
   (the microphone shows "Create an account to send files", like the attach button; the core and
   the server refuse a guest's upload).
 
+## Recording while you move around
+Owner request: Marco, 30 Nov 2026. Web (`frontend/src/lib/voice-session.ts`,
+`VoiceRecordingPill.tsx`) and Apple (`VoiceSession.swift`, `VoiceRecordingPill.swift`).
+- The recording lives at app level, not in the chat screen: once started in a chat it keeps running
+  while you switch tabs (People, Posts, Events, Spaces), open other chats or profiles.
+- **The pill**: while recording and the recording's chat isn't on screen, a compact dark pill at the
+  top of every screen: red dot, running time, the chat or person ("● 0:42 · Anna"), then Pause/Resume,
+  Stop and Cancel. Tapping the time or name goes back to that chat with the recording controls
+  (bin, Pause/Resume, Stop). Stop from the pill keeps the recording in that chat, ready to send ("Your
+  voice message for Anna is ready to send in the chat."). It sits above the bars that hide while
+  scrolling and never hides with them.
+  - Phones (below 900 px/pt): the screen moves down 44 px to make room (web `body` padding and the
+    sticky top bar / detail panes; Apple a top safe-area inset), so the pill never covers the ••• or
+    share buttons. Wide screens: it floats in the free middle of the top edge. Notification banners
+    move below it.
+- **Pause**: the composer strip and the pill pause and resume (the time leaves pauses out). The
+  system taking the microphone away pauses the recording by itself ("Paused: microphone
+  interrupted"), so the message never has a silent gap; Resume continues if the microphone is back,
+  else send what was recorded.
+- **One at a time**: the microphone in another chat, or starting or answering a call, shows "Finish
+  your voice message first" (Not now / Go to recording; just OK when you're already in that chat).
+  A call answered from the iOS lock screen (CallKit) can't show it: the system's interruption pauses
+  the recording and keeps it.
+- **Drafts**: what was recorded is kept on the device as it goes (web: IndexedDB
+  `socialhub-voice-drafts`, every second and when the page is hidden or closed; Apple: the CAF file the
+  recorder writes in Application Support/VoiceDrafts with a small JSON note). A stopped recording stays
+  there until it is sent or deleted. After a reload or a closed app, opening that chat shows it as the
+  preview, marked "Recovered". Drafts never leave the device unencrypted (sending encrypts them like
+  any voice message); signing out and "Delete account" remove them. If a browser can't read an
+  unfinished recording back (some AAC recorders), the draft is dropped with a note.
+- **Background**: Apple keeps recording with the app in the background (the `audio` background mode;
+  iOS shows its red recording indicator). Browsers: desktop browsers keep recording in a background
+  tab. iOS Safari (checked 30 Nov 2026 against WebKit's bug tracker and Apple's developer forums; not
+  yet on a device): a page in a Safari tab can usually keep the microphone in the background, but a
+  web app added to the Home Screen loses it as soon as it goes to the background or the screen locks,
+  and other capture or a phone call can mute it. SocialHub notices the muted or ended track, pauses
+  and saves the draft; the in-app navigation case works fully everywhere.
+
 ## Any file type
 - Accounts can send any file up to **100 MB** (`limits.chat_file_bytes`, core `MAX_CHAT_FILE`),
   up to 10 items per message together with photos and videos. The old single-blob attachment
@@ -65,6 +103,11 @@ transcribed on the sender's side or sent with the audio.
   `frontend/tests/real/chat-files.spec.ts` (two accounts, 50 and 100 MB chunked, identical
   download, above-limit refusal, archive warning, the transcript note, no plaintext in requests,
   guests blocked).
+- Recording while you move around: `frontend/tests/flows/chat-voice-background.spec.ts` (the timer
+  runs on across Posts, People and another chat; the pill on every tab covering no control; tapping it
+  returns to the right chat still recording; Stop sends the whole length; Cancel and Stop from the
+  pill; one recording at a time; a call waits; a draft after a reload, gone once sent). Apple:
+  `VoiceSessionLogicTests` (kit) and `VoiceBackgroundUITests` (written, not run on the Mac).
 - Apple: kit tests `ChatFilesLogicTests`, `TranscriptionTests` (the model mocked; no network
   request; the transcript saved through the core) and `ChatFilesUITests` (written, not run on the
   Mac: owner rule).

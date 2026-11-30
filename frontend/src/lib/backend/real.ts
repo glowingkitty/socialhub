@@ -26,6 +26,7 @@ import type { EventItem, Project } from "../types";
 import { itemProjects, linkHost, toEventItem, toProject, type CoreItemView } from "../gatherings";
 import { createMediaUploads } from "./post-uploads";
 import { discardPostDraft } from "../post-draft-store";
+import { discardVoiceDrafts } from "../voice-session";
 import { dropPush } from "../web-push";
 import { videoMinutes, type PostQuota } from "../post-quota";
 import { shareUrl } from "../share-link";
@@ -860,6 +861,7 @@ export async function signOut() {
   // An unfinished post belongs to this account: drop its uploads and the stored draft.
   uploads.discardAll();
   await discardPostDraft().catch(() => {});
+  await discardVoiceDrafts().catch(() => {});
   stopSyncLoop();
   stopSocial();
   ++feedRevision;

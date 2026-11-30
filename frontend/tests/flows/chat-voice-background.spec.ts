@@ -1,0 +1,178 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// Marco, 30 Nov 2026 (docs/specs/chat-files.md "Recording while you move around"): a voice
+// recording started in a chat keeps running while you switch tabs and open other chats; a pill
+// at the top of every screen shows it ("● 0:42 · Anna") and takes you back; one recording at a
+// time (another recording or a call asks to finish first); a page closed mid-recording leaves
+// the recorded part as a draft in that chat.
+
+async function fakeMicrophone(page: Page) {
+  await page.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = async () => {
+      const ctx = new AudioContext();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.frequency.value = 220; gain.gain.value = 0.5;
+      const dest = ctx.createMediaStreamDestination();
+      osc.connect(gain).connect(dest);
+      osc.start();
+      return dest.stream;
+    };
+  });
+}
+const log = (page: Page) => page.getByRole('log', { name: 'Messages' });
+const tabBar = (page: Page) => page.getByRole('navigation', { name: 'Main navigation' });
+const pill = (page: Page) => page.getByRole('group', { name: /^Recording a voice message for / });
+const seconds = (clock: string | null) => { const [m, s] = (clock ?? '0:0').split(':').map(Number); return m * 60 + s; };
+const pillTime = (page: Page) => pill(page).getByRole('timer', { name: 'Recording time' }).textContent().then(seconds);
+
+async function openChat(page: Page, chat: RegExp) {
+  await tabBar(page).getByRole('link', { name: 'Chats', exact: true }).click();
+  await page.getByRole('button', { name: chat }).first().click();
+  await log(page).waitFor();
+}
+async function startRecording(page: Page) {
+  await page.getByRole('button', { name: 'Record a voice message' }).click();
+  await expect(page.getByRole('timer', { name: 'Recording time' })).toBeVisible();
+}
+
+/** The pill covers no other control (buttons and links) on the screen. */
+async function coversNothing(page: Page) {
+  const overlaps = await page.evaluate(() => {
+    const own = document.querySelector('.voice-pill')!;
+    const box = own.getBoundingClientRect();
+    return [...document.querySelectorAll('button, a[href], input, textarea, [role="button"]')]
+      .filter((el) => !own.contains(el) && (el as HTMLElement).offsetParent !== null)
+      .filter((el) => {
+        const r = el.getBoundingClientRect();
+        if (!r.width || !r.height || getComputedStyle(el).visibility === 'hidden') return false;
+        const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (!hit || !el.contains(hit) && !hit.contains(el) && !own.contains(hit)) return false;
+        return r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
+      })
+      .map((el) => el.getAttribute('aria-label') || el.textContent?.trim().slice(0, 30));
+  });
+  expect(overlaps).toEqual([]);
+}
+
+test.beforeEach(async ({ page }) => {
+  await fakeMicrophone(page);
+  await page.goto('/#chats');
+});
+
+test('recording keeps running across tabs and chats; the pill returns to it; stop sends the whole recording', async ({ page }) => {
+  await openChat(page, /^Open conversation with Christopher/);
+  await startRecording(page);
+  // In its own chat the composer shows the controls: no pill.
+  await expect(pill(page)).toHaveCount(0);
+  // Another chat (on wide screens it stays open beside the tabs below).
+  await openChat(page, /^Open conversation with Friday Makers, group/);
+  await expect(pill(page)).toBeVisible();
+  await coversNothing(page);
+
+  await tabBar(page).getByRole('link', { name: 'Posts', exact: true }).click();
+  await expect(pill(page)).toBeVisible();
+  await expect(pill(page)).toContainText('Christopher');
+  await coversNothing(page);
+  const first = await pillTime(page);
+
+  await tabBar(page).getByRole('link', { name: 'People', exact: true }).click();
+  await expect(pill(page)).toBeVisible();
+  await coversNothing(page);
+  await expect.poll(() => pillTime(page), { timeout: 5_000 }).toBeGreaterThan(first);
+
+  // Scrolling (the bars hide on People) leaves the pill in place.
+  await page.mouse.wheel(0, 600);
+  await expect(pill(page)).toBeInViewport();
+
+  // Another chat: the pill stays; a second recording asks to finish this one first.
+  await openChat(page, /^Open conversation with Friday Makers, group/);
+  await expect(pill(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Record a voice message' }).click();
+  const ask = page.getByRole('alertdialog', { name: 'Finish your voice message first' });
+  await expect(ask).toContainText('recording another one');
+  await ask.getByRole('button', { name: 'Go to recording' }).click();
+
+  // Back in Christopher's chat, still recording.
+  await expect(page.getByRole('button', { name: 'Voice call with Christopher' })).toBeVisible();
+  const timer = page.getByRole('timer', { name: 'Recording time' });
+  await expect(timer).toBeVisible();
+  await expect(pill(page)).toHaveCount(0);
+  await expect.poll(async () => seconds(await timer.textContent()), { timeout: 6_000 }).toBeGreaterThanOrEqual(4);
+  const recorded = seconds(await timer.textContent());
+
+  // Pause and resume from the composer.
+  await page.getByRole('button', { name: 'Pause recording' }).click();
+  await expect(page.getByText('Paused', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Resume recording' }).click();
+
+  await page.getByRole('button', { name: 'Stop recording' }).click();
+  await expect(page.getByRole('button', { name: 'Play recording' })).toBeVisible({ timeout: 10_000 });
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  // The whole recording went out: its length covers the time spent on the other screens.
+  const slider = log(page).locator('.cf-voice').last().getByRole('slider', { name: 'Voice message position' });
+  await expect.poll(() => slider.getAttribute('aria-valuemax').then(Number)).toBeGreaterThanOrEqual(recorded);
+});
+
+test('cancel and stop from the pill without going back', async ({ page }) => {
+  await openChat(page, /^Open conversation with Christopher/);
+  await startRecording(page);
+  await openChat(page, /^Open conversation with Friday Makers, group/);
+  await tabBar(page).getByRole('link', { name: 'Posts', exact: true }).click();
+  await pill(page).getByRole('button', { name: 'Cancel recording' }).click();
+  await expect(pill(page)).toHaveCount(0);
+  await openChat(page, /^Open conversation with Christopher/);
+  await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play recording' })).toHaveCount(0);
+
+  await startRecording(page);
+  await openChat(page, /^Open conversation with Friday Makers, group/);
+  await tabBar(page).getByRole('link', { name: 'People', exact: true }).click();
+  await page.waitForTimeout(1200);
+  await pill(page).getByRole('button', { name: 'Stop recording' }).click();
+  await expect(pill(page)).toHaveCount(0);
+  await expect(page.getByText(/voice message for Christopher.* is ready to send/)).toBeVisible();
+  // The chat holds the stopped recording, ready to send.
+  await openChat(page, /^Open conversation with Christopher/);
+  await expect(page.getByRole('button', { name: 'Play recording' })).toBeVisible();
+});
+
+test('tapping the pill returns to the right chat; a call asks to finish the recording first', async ({ page }) => {
+  await openChat(page, /^Open conversation with Christopher/);
+  await startRecording(page);
+  await openChat(page, /^Open conversation with Friday Makers, group/);
+  await tabBar(page).getByRole('link', { name: 'Events', exact: true }).click();
+  await expect(pill(page)).toBeVisible();
+  await pill(page).getByRole('button', { name: /^Back to the recording for Christopher/ }).click();
+  await expect(page.getByRole('timer', { name: 'Recording time' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Stop recording' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cancel recording' })).toBeVisible();
+
+  await page.getByRole('button', { name: /^Voice call with Christopher/ }).click();
+  const ask = page.getByRole('alertdialog', { name: 'Finish your voice message first' });
+  await expect(ask).toContainText('starting a call');
+  // Already in that chat: just OK (its controls are right there).
+  await expect(ask.getByRole('button', { name: 'Go to recording' })).toHaveCount(0);
+  await ask.getByRole('button', { name: 'OK' }).click();
+  await expect(page.getByRole('dialog', { name: /^Call with/ })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Cancel recording' }).click();
+});
+
+test('a reload mid-recording keeps the recorded part as a draft in that chat', async ({ page }) => {
+  await openChat(page, /^Open conversation with Christopher/);
+  await startRecording(page);
+  await page.waitForTimeout(2500);
+  await page.reload();
+  await expect(pill(page)).toHaveCount(0);
+  await openChat(page, /^Open conversation with Christopher/);
+  await expect(page.getByRole('button', { name: 'Play recording' })).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole('status').filter({ hasText: 'Recovered' })).toBeVisible();
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const slider = log(page).locator('.cf-voice').last().getByRole('slider', { name: 'Voice message position' });
+  await expect.poll(() => slider.getAttribute('aria-valuemax').then(Number)).toBeGreaterThanOrEqual(1);
+  // Sent: the draft is gone after another reload.
+  await page.reload();
+  await openChat(page, /^Open conversation with Christopher/);
+  await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Play recording' })).toHaveCount(0);
+});

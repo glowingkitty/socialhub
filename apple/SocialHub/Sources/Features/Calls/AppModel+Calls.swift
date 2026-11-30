@@ -49,6 +49,8 @@ extension AppModel {
 
     func startCall(_ chatId: String) {
         guard let calls else { return }
+        // A voice message is being recorded: finish it first (VoiceSession).
+        guard voice.callAllowed() else { return }
         Task {
             await calls.start(chatId: chatId)
             #if os(iOS)
