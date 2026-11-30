@@ -167,7 +167,7 @@ test('invite link: reusable, sign-up first, encrypted intro, silent reject and u
       await cy.page.goto(link);
       await opened(cy.page);
       await expect(cy.page.getByRole('dialog', { name: 'Invite link' }).getByRole('alert')).toContainText('expired or was reset', { timeout: 30_000 });
-      await cy.page.getByRole('button', { name: 'Close' }).click();
+      await cy.page.getByRole('dialog', { name: 'Invite link' }).getByRole('button', { name: 'Close', exact: true }).click();
       await ask(cy.page, fresh, ownerName);
       await expect(page.getByRole('button', { name: '1 person says you’ve met' })).toBeVisible({ timeout: 45_000 });
     } finally {
