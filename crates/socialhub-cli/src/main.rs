@@ -316,6 +316,10 @@ enum Command {
         fingerprint: Option<String>,
     },
     Requests,
+    /// Follow an account (see its public posts in the feed).
+    Follow {
+        account_id: String,
+    },
     Accept {
         request_id: String,
     },
@@ -1466,6 +1470,7 @@ fn run() -> Result<()> {
             fingerprint,
         } => c.request_connection(&account_id, fingerprint.as_deref())?,
         Command::Requests => c.get("/connections/requests")?,
+        Command::Follow { account_id } => c.follow(&account_id)?,
         Command::Accept { request_id } => c.accept_connection(&request_id)?,
         Command::ShareKeys => json!(c
             .share_audiences()?

@@ -162,7 +162,13 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
     await expect(header(bp).getByRole('button', { name: /Change (background|profile pictures)/ })).toHaveCount(0);
     await bp.screenshot({ path: info.outputPath('friend-sees-private.png') });
 
-    // C has not met A: A's public background (AI labelled), reached through A's public post.
+    // C has not met A but follows them (CLI device of C): A's public background (AI labelled),
+    // reached through A's public post.
+    const cliC = cliDevice();
+    await cliC.login(c.email);
+    cliC.run(['development-entitlement']);
+    const found = cliC.run(['people', '--query', a.username]) as { people: { id: string; username: string }[] };
+    cliC.run(['follow', found.people.find((p) => p.username === a.username)!.id]);
     await page.goto('/#posts');
     await page.getByRole('button', { name: 'Create post', exact: true }).click();
     const composer = page.getByRole('form', { name: 'Create a post' });
