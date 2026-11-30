@@ -100,7 +100,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
   await expect(header(page).locator('.header-ai')).toHaveCount(0);
 
   // Tapping the own picture opens the pictures sheet with both slots; Escape closes it.
-  await header(page).getByRole('button', { name: 'Edit profile pictures' }).click();
+  await header(page).getByRole('button', { name: 'Change profile pictures' }).click();
   const pictures = page.getByRole('dialog', { name: 'Profile pictures' });
   await expect(pictures.getByRole('heading', { name: 'Private · seen by people you’ve met' })).toBeVisible();
   await expect(pictures.getByRole('heading', { name: 'Public · seen by everyone' })).toBeVisible();
@@ -108,18 +108,18 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
   await expect(pictures.getByLabel('Choose a public photo')).toBeAttached();
   await page.keyboard.press('Escape');
   await expect(pictures).toHaveCount(0);
-  await expect(header(page).getByRole('button', { name: 'Edit profile pictures' })).toBeFocused();
+  await expect(header(page).getByRole('button', { name: 'Change profile pictures' })).toBeFocused();
 
   // Tapping the background opens the backgrounds sheet: replace the public one with an
   // AI-generated picture (allowed, labelled); the private slot stays as it was.
-  await header(page).getByRole('button', { name: 'Edit background' }).click();
+  await header(page).getByRole('button', { name: 'Change background' }).click();
   const sheet = page.getByRole('dialog', { name: 'Backgrounds' });
-  const privateImg = sheet.getByRole('img', { name: 'Your private background' }).locator('img');
+  const privateImg = sheet.getByRole('img', { name: 'Your private background' }).locator('.background-image img');
   const privateSrc = await privateImg.getAttribute('src');
-  const publicBefore = await sheet.getByRole('img', { name: 'Your public background' }).locator('img').getAttribute('src');
+  const publicBefore = await sheet.getByRole('img', { name: 'Your public background' }).locator('.background-image img').getAttribute('src');
   const slot = await chooseBackground(page, sheet, 'public', 'cyan');
   await expect(slot.getByRole('status')).toHaveText('Saved. It’s labelled “AI generated”.', { timeout: 30_000 });
-  await expect(sheet.getByRole('img', { name: 'Your public background' }).locator('img')).not.toHaveAttribute('src', publicBefore!);
+  await expect(sheet.getByRole('img', { name: 'Your public background' }).locator('.background-image img')).not.toHaveAttribute('src', publicBefore!);
   await expect(privateImg).toHaveAttribute('src', privateSrc!);
   // A rejected picture is explained in the sheet and nothing changes (no strike for an attempt).
   await sheet.getByLabel('Choose a private background').setInputFiles(await picture(page, 'pink'));
@@ -159,7 +159,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
     await expect(header(bp).locator('.header-bg img')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
     await expect(header(bp).locator('.header-ai')).toHaveCount(0);
     // Someone else's picture and background open no editor.
-    await expect(header(bp).getByRole('button', { name: /Edit (background|profile pictures)/ })).toHaveCount(0);
+    await expect(header(bp).getByRole('button', { name: /Change (background|profile pictures)/ })).toHaveCount(0);
     await bp.screenshot({ path: info.outputPath('friend-sees-private.png') });
 
     // C has not met A: A's public background (AI labelled), reached through A's public post.
@@ -177,7 +177,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
     await post.locator('button.author').click();
     await expect(header(cp).locator('.header-bg img')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
     await expect(header(cp).locator('.header-ai')).toBeVisible();
-    await expect(header(cp).getByRole('button', { name: /Edit (background|profile pictures)/ })).toHaveCount(0);
+    await expect(header(cp).getByRole('button', { name: /Change (background|profile pictures)/ })).toHaveCount(0);
     await cp.screenshot({ path: info.outputPath('stranger-sees-public.png') });
     const withBackground = await geometry(cp);
 
@@ -185,7 +185,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
     // private one. Nothing moves when the background is there or not (no layout shift).
     await page.goto('/#people');
     await page.getByRole('button', { name: 'Your profile', exact: true }).click();
-    await header(page).getByRole('button', { name: 'Edit background' }).click();
+    await header(page).getByRole('button', { name: 'Change background' }).click();
     await page.getByRole('dialog', { name: 'Backgrounds' }).getByRole('button', { name: 'Remove public background' }).click();
     await expect(page.getByRole('dialog', { name: 'Backgrounds' }).getByLabel('Choose a public background')).toBeAttached();
     await page.getByRole('button', { name: 'Close backgrounds' }).click();
@@ -201,7 +201,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
     // Removing the private one too: B falls back (no public one left: the default style).
     await page.goto('/#people');
     await page.getByRole('button', { name: 'Your profile', exact: true }).click();
-    await header(page).getByRole('button', { name: 'Edit background' }).click();
+    await header(page).getByRole('button', { name: 'Change background' }).click();
     await page.getByRole('dialog', { name: 'Backgrounds' }).getByRole('button', { name: 'Remove private background' }).click();
     await expect(page.getByRole('dialog', { name: 'Backgrounds' }).getByLabel('Choose a private background')).toBeAttached();
     await page.getByRole('button', { name: 'Close backgrounds' }).click();
@@ -226,5 +226,5 @@ test('guests have no background controls', async ({ page }) => {
   await acceptProfileSheet(page, guestName('nobg'));
   await expect(page.getByRole('region', { name: 'Profile details' })).toBeVisible();
   await expect(page.getByLabel(/Choose a (private|public) background/)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Edit (background|profile pictures)/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Change (background|profile pictures)/ })).toHaveCount(0);
 });

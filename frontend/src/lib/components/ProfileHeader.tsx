@@ -365,7 +365,7 @@ export default function ProfileHeader(props: Props) {
       ) : null}
       {background?.ai ? <AiLabel compact className="header-ai" /> : null}
       {own && onEditBackground ? (
-        <button type="button" className="header-bg-edit" onClick={onEditBackground} aria-label="Edit background" title="Change background" data-component="ProfileHeader">
+        <button type="button" className="header-bg-edit" onClick={onEditBackground} aria-label="Change background" title="Change background" data-component="ProfileHeader">
           <span className="edit-badge" aria-hidden="true" data-component="ProfileHeader">{icons.pencil}</span>
         </button>
       ) : null}
@@ -385,7 +385,7 @@ export default function ProfileHeader(props: Props) {
         )}
         {photo && !contact && person?.avatarAi ? <AiLabel compact className="portrait-ai" /> : null}
         {own && onEditPicture ? (
-          <button type="button" className="portrait-edit" onClick={onEditPicture} aria-label="Edit profile pictures" title="Change profile pictures" data-component="ProfileHeader">
+          <button type="button" className="portrait-edit" onClick={onEditPicture} aria-label="Change profile pictures" title="Change profile pictures" data-component="ProfileHeader">
             <span className="edit-badge" aria-hidden="true" data-component="ProfileHeader">{icons.camera}</span>
           </button>
         ) : null}
