@@ -57,8 +57,15 @@ export default async function moderation(page, { caption, checkpoint }) {
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(pin.locator("[data-edited]")).toBeVisible();
   caption("Saved: the post shows an “edited” mark next to the time.");
+  await pin.locator("header").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(500);
+  await checkpoint("edited-label");
   await pin.locator('[data-post-action="comments"]').click();
-  await expect(pin.getByRole("region", { name: "Comments" })).toBeVisible();
+  const comments = pin.getByRole("region", { name: "Comments" });
+  await expect(comments).toBeVisible();
+  await page.waitForTimeout(800);
+  await comments.scrollIntoViewIfNeeded();
+  await page.waitForTimeout(400);
   caption("Links from people who haven’t met the author stay plain text; the author can delete any comment.");
   await checkpoint("edited-comments");
   await page.waitForTimeout(1200);
