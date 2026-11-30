@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
+import "#lib/leaflet-focus";
 import "leaflet/dist/leaflet.css";
 import "./PlaceMap.css";
 import "#lib/map-pin.css";

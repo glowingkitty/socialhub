@@ -244,20 +244,7 @@ export default function AppShell({
       ? demo.contacts.find((contact) => contact.id === panel.id)
       : undefined;
 
-  useEffect(() => {
-    const key = panel
-      ? panel.kind === "share"
-        ? "share"
-        : `${panel.kind}:${panel.id}`
-      : "";
-    if (key !== refs.previousPanel) {
-      refs.previousPanel = key;
-      if (key && !ownPostTarget(page.url))
-        tick().then(() =>
-          refs.paneNode?.scrollTo({ top: 0, behavior: "instant" }),
-        );
-    }
-  }, [panel?.kind, panel && "id" in panel ? panel.id : undefined]);
+  // (A newly opened panel's scroll position: see `panelScroll` below.)
 
 
   useMount(() => {
@@ -432,6 +419,73 @@ export default function AppShell({
       document.removeEventListener("keydown", tab, true);
     };
   }, [refs, restoreChrome, state]);
+  // Every newly opened panel starts at its own top and never inherits the scroll offset of the
+  // panel shown before it in the same pane (owner report, 30 Nov 2026); arriving by Back
+  // (browser history) restores where that panel was left. Anchored panels (an own post opened by
+  // a link) scroll to their anchor afterwards, in their own effects.
+  const panelScroll = useRef(new Map<string, number>()).current;
+  // The section list's scroll position while no panel is open.
+  const listScrollRef = useRef(0);
+  const prevPanelKeyRef = useRef("");
+  const noPanel = !panel;
+  // A layout effect, so the listener is gone before a collapsing list fires its clamped scroll.
+  useLayoutEffect(() => {
+    if (!noPanel) return;
+    const remember = () => { listScrollRef.current = window.scrollY; };
+    remember();
+    window.addEventListener("scroll", remember, { passive: true });
+    return () => window.removeEventListener("scroll", remember);
+  }, [noPanel]);
+  // Back is a step down in the in-app history depth that lib/panels.ts records per entry.
+  const depthRef = useRef(0);
+  const panelKey = panel ? (panel.kind === "share" ? "share" : `${panel.kind}:${panel.id}`) : "";
+  useLayoutEffect(() => {
+    const pane = document.getElementById("context-pane");
+    const depth = (history.state as { appDepth?: number } | null)?.appDepth ?? 0;
+    const back = depth < depthRef.current;
+    depthRef.current = depth;
+    // The last panel closed: the list behind it comes back where it was (its layout may have
+    // collapsed while the panel covered it, clamping the page scroll).
+    const hadPanel = prevPanelKeyRef.current !== "";
+    prevPanelKeyRef.current = panelKey;
+    if (!panelKey) {
+      if (!hadPanel) return;
+      const top = listScrollRef.current;
+      let tries = 0;
+      const restore = () => {
+        if (Math.abs(window.scrollY - top) <= 1 || tries++ > 30) return;
+        window.scrollTo({ top, behavior: "instant" });
+        listFrame = requestAnimationFrame(restore);
+      };
+      let listFrame = requestAnimationFrame(restore);
+      return () => cancelAnimationFrame(listFrame);
+    }
+    if (!pane) return;
+    // An own post opened by a link scrolls to its anchor in its own effect.
+    const target = back ? panelScroll.get(panelKey) ?? 0 : ownPostTarget(page.url) ? pane.scrollTop : 0;
+    pane.scrollTop = target;
+    // The panel's content may still be filling in (a freshly mounted pane is short at first):
+    // keep restoring for a few frames until it is tall enough, unless the user scrolls first.
+    let frames = 0;
+    let frame = 0;
+    const settle = () => {
+      if (pane.scrollTop === target || frames++ > 30) return;
+      pane.scrollTop = target;
+      frame = requestAnimationFrame(settle);
+    };
+    if (target) frame = requestAnimationFrame(settle);
+    const save = () => { panelScroll.set(panelKey, pane.scrollTop); };
+    const stop = () => cancelAnimationFrame(frame);
+    pane.addEventListener("scroll", save, { passive: true });
+    pane.addEventListener("wheel", stop, { passive: true });
+    pane.addEventListener("touchstart", stop, { passive: true });
+    return () => {
+      cancelAnimationFrame(frame);
+      pane.removeEventListener("scroll", save);
+      pane.removeEventListener("wheel", stop);
+      pane.removeEventListener("touchstart", stop);
+    };
+  }, [panelKey, panelScroll]);
   // Phones: scrolling a detail screen hides the bars like scrolling a list does; they come back
   // once scrolling stops (watchScrollIdle above).
   useEffect(() => {

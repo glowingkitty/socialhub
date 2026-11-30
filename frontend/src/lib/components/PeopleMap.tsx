@@ -1,6 +1,7 @@
 import { formatPostTime, usePostClock } from "#lib/post-time";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import L from "leaflet";
+import "#lib/leaflet-focus";
 import "leaflet/dist/leaflet.css";
 import Supercluster, { type ClusterProperties } from "supercluster";
 import "./PeopleMap.css";

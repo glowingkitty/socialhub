@@ -178,6 +178,12 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Scroll state (30 Nov 2026, web scroll-state.spec.ts): checked, no Apple change needed. Every
+  route (profile, Edit profile, event, space, share) is a fresh `RouteView` keyed by its route
+  (`.id(route)`) with its own scroll view, so it starts at its top; the list underneath keeps its
+  offset and Back pops back to it; sheets are presented against the screen. The web bugs were a
+  `position: relative` override on modal dialogs and Leaflet scrolling the page on focus.
+
 - Generated default avatars (30 Nov 2026, Marco; mirrors web `generated-avatar.ts` / `media.ts`
   `avatarSrc`; docs/specs/generated-avatars.md). New: kit `GeneratedAvatar.swift` (byte-for-byte
   port of the Rust core `avatar`: SHA-256 of the domain-separated public signing key, palette

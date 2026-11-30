@@ -1,0 +1,17 @@
+/*
+ * Sheets and overlays sit against the viewport, never the scrolled document (owner report,
+ * 30 Nov 2026: Edit profile opened at the top of a long, scrolled Posts page, out of view).
+ * `.modal { position: relative }` (styles.css, shared with the non-dialog cards) overrode the
+ * browser's `position: fixed` for modal dialogs, which then behaved as absolute and were laid
+ * out from the document's top. While any modal dialog is open the page behind it does not
+ * scroll; its scroll position is kept and comes back unchanged on close.
+ */
+dialog.modal:modal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+}
+html:has(dialog:modal) {
+  overflow: hidden;
+}

@@ -4,6 +4,7 @@ import "@fontsource/lexend-deca/500.css";
 import "@fontsource/lexend-deca/700.css";
 import "@fontsource/lexend-deca/600.css";
 import "#lib/styles.css";
+import "#lib/overlays.css";
 import "#lib/themes.css";
 import "#lib/compact.css";
 import "#lib/test-motion.css";
