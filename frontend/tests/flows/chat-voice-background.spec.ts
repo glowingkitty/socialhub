@@ -29,16 +29,22 @@ const pillTime = (page: Page) => pill(page).getByRole('timer', { name: 'Recordin
 async function openChat(page: Page, chat: RegExp) {
   await tabBar(page).getByRole('link', { name: 'Chats', exact: true }).click();
   await page.getByRole('button', { name: chat }).first().click();
-  await log(page).waitFor();
+  // Wait for this chat (the one closing may still be on screen for a moment).
+  const name = chat.source.match(/with (\w+)/)![1];
+  await expect(log(page)).toHaveCount(1);
+  await expect(page.locator('.chat-header .partner strong')).toContainText(name);
 }
 async function startRecording(page: Page) {
   await page.getByRole('button', { name: 'Record a voice message' }).click();
   await expect(page.getByRole('timer', { name: 'Recording time' })).toBeVisible();
 }
 
-/** The pill covers no other control (buttons and links) on the screen. */
+/** The pill covers no other control (buttons and links) on the screen, once it has settled. */
 async function coversNothing(page: Page) {
-  const overlaps = await page.evaluate(() => {
+  await expect.poll(() => overlapping(page), { timeout: 5_000 }).toEqual([]);
+}
+function overlapping(page: Page) {
+  return page.evaluate(() => {
     const own = document.querySelector('.voice-pill')!;
     const box = own.getBoundingClientRect();
     return [...document.querySelectorAll('button, a[href], input, textarea, [role="button"]')]
@@ -52,7 +58,6 @@ async function coversNothing(page: Page) {
       })
       .map((el) => el.getAttribute('aria-label') || el.textContent?.trim().slice(0, 30));
   });
-  expect(overlaps).toEqual([]);
 }
 
 test.beforeEach(async ({ page }) => {
