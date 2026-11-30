@@ -326,6 +326,7 @@ pub async fn moderate_post(state: &AppState, id: &str) -> Result<(String, Value)
             provider: "server".into(),
             latency_ms: 0,
             calls: 0,
+            paid_promotion: None,
         }),
     };
     // Explicit nudity in public media (swimwear and the like are fine): not allowed.
@@ -341,6 +342,7 @@ pub async fn moderate_post(state: &AppState, id: &str) -> Result<(String, Value)
                     provider: "sightengine".into(),
                     latency_ms: v.latency_ms,
                     calls: v.calls,
+                    paid_promotion: v.paid_promotion,
                 }),
                 _ => Ok(v),
             }

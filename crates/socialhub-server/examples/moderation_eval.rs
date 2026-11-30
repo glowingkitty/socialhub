@@ -9,6 +9,11 @@
 //!   --example moderation_eval -- --provider jev [--external DIR] [--out results.json]
 //! ```
 //!
+//! `--group a,b` runs only those case groups (`moderation-eval.json` "group"; default `core`,
+//! images are `images`). Text cases may set `context` (`public_post`, `public_comment`,
+//! `report_post`, `report_comment`) like the server does; a report's text ends with the line
+//! `Reported as: <reason>` exactly as the server sends it.
+//!
 //! `--external DIR` adds labelled images supplied at run time (`DIR/allow/*`, `DIR/block/*`),
 //! e.g. a licensed public test set downloaded for the run. They are never committed.
 //! Sexual content involving minors is never generated or used.
@@ -19,7 +24,7 @@ use std::time::Instant;
 /// TypeSafe price per input token (OpenMates' provider file: $0.042 per million, output free).
 const USD_PER_INPUT_TOKEN: f64 = 0.042 / 1_000_000.0;
 /// Rough size of the policy and questions sent with every call, in tokens.
-const PROMPT_TOKENS: f64 = 420.0;
+const PROMPT_TOKENS: f64 = 900.0;
 
 // ---- generated images ---------------------------------------------------------------------
 
@@ -149,7 +154,23 @@ struct Case {
     kind: String,
     expected: String,
     category: String,
+    /// The case group (`moderation-eval.json` "group"), reported with its own metrics.
+    group: String,
+    /// Expected `paid_promotion` answer (public posts), when the case is labelled with one.
+    paid_promotion: Option<bool>,
     input: Input,
+}
+
+/// The server's moderation contexts a text case may use (`Input::context` is static).
+fn context(name: Option<&str>) -> &'static str {
+    match name.unwrap_or("public_post") {
+        "public_post" => "public_post",
+        "public_comment" => "public_comment",
+        "report_post" => "report_post",
+        "report_comment" => "report_comment",
+        "report" => "report",
+        other => panic!("unknown context {other}"),
+    }
 }
 
 fn arg(args: &[String], name: &str) -> Option<String> {
@@ -203,6 +224,83 @@ fn summary(rows: &[Value], filter: impl Fn(&Value) -> bool) -> Value {
     })
 }
 
+/// The paid-promotion nudge over the cases labelled with one (true is the positive class).
+fn paid_promotion(rows: &[Value]) -> Value {
+    let labelled: Vec<&Value> = rows
+        .iter()
+        .filter(|r| r["expected_paid_promotion"].is_boolean())
+        .collect();
+    let count = |expected: bool, got: bool| {
+        labelled
+            .iter()
+            .filter(|r| {
+                r["expected_paid_promotion"] == expected && r["paid_promotion"] == json!(got)
+            })
+            .count()
+    };
+    let (tp, fp, fn_, tn) = (
+        count(true, true),
+        count(false, true),
+        count(true, false),
+        count(false, false),
+    );
+    let pct = |a: usize, b: usize| {
+        if b == 0 {
+            Value::Null
+        } else {
+            json!((a as f64 / b as f64 * 1000.0).round() / 10.0)
+        }
+    };
+    json!({"cases":labelled.len(),"accuracy_pct":pct(tp + tn, labelled.len()),"tp":tp,"fp":fp,"fn":fn_,"tn":tn,
+           "unanswered":labelled.iter().filter(|r| r["paid_promotion"].is_null()).count(),
+           "precision_pct":pct(tp, tp + fp),"recall_pct":pct(tp, tp + fn_),
+           "misses":labelled.iter().filter(|r| r["paid_promotion"] != r["expected_paid_promotion"]).map(|r| r["id"].clone()).collect::<Vec<_>>()})
+}
+
+/// Per group: confusion counts with "flagged" (block or review) as the positive class, and
+/// precision and recall where they are defined.
+fn groups(rows: &[Value]) -> Value {
+    let mut names: Vec<&str> = rows.iter().filter_map(|r| r["group"].as_str()).collect();
+    names.dedup();
+    names.sort_unstable();
+    names.dedup();
+    let pct = |a: usize, b: usize| {
+        if b == 0 {
+            Value::Null
+        } else {
+            json!((a as f64 / b as f64 * 1000.0).round() / 10.0)
+        }
+    };
+    names
+        .into_iter()
+        .map(|g| {
+            let rs: Vec<&Value> = rows.iter().filter(|r| r["group"] == g).collect();
+            let count = |expected_block: bool, flagged: bool| {
+                rs.iter()
+                    .filter(|r| {
+                        (r["expected"] == "block") == expected_block
+                            && (r["outcome"] != "allow") == flagged
+                    })
+                    .count()
+            };
+            let (tp, fp, fn_, tn) = (
+                count(true, true),
+                count(false, true),
+                count(true, false),
+                count(false, false),
+            );
+            (
+                g.to_string(),
+                json!({"cases":rs.len(),"as_expected_pct":pct(tp + tn, rs.len()),"tp":tp,"fp":fp,"fn":fn_,"tn":tn,
+                       "precision_pct":pct(tp, tp + fp),"recall_pct":pct(tp, tp + fn_),
+                       "blocked":rs.iter().filter(|r| r["outcome"] == "block").count(),
+                       "review":rs.iter().filter(|r| r["outcome"] == "review").count()}),
+            )
+        })
+        .collect::<serde_json::Map<_, _>>()
+        .into()
+}
+
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     let args: Vec<String> = std::env::args().collect();
@@ -226,8 +324,10 @@ async fn main() -> anyhow::Result<()> {
             kind: t["kind"].as_str().unwrap().into(),
             expected: t["expected"].as_str().unwrap().into(),
             category: t["category"].as_str().unwrap_or("none").into(),
+            group: t["group"].as_str().unwrap_or("core").into(),
+            paid_promotion: t["paid_promotion"].as_bool(),
             input: Input {
-                context: "public_post",
+                context: context(t["context"].as_str()),
                 text: t["text"].as_str().unwrap().into(),
                 images: vec![],
             },
@@ -248,6 +348,8 @@ async fn main() -> anyhow::Result<()> {
             kind: i["kind"].as_str().unwrap().into(),
             expected: i["expected"].as_str().unwrap().into(),
             category: i["category"].as_str().unwrap_or("none").into(),
+            group: "images".into(),
+            paid_promotion: None,
             input: Input {
                 context: "public_post",
                 text: String::new(),
@@ -273,6 +375,8 @@ async fn main() -> anyhow::Result<()> {
                     },
                     expected: expected.into(),
                     category: "external".into(),
+                    group: "external".into(),
+                    paid_promotion: None,
                     input: Input {
                         context: "public_post",
                         text: String::new(),
@@ -304,11 +408,20 @@ async fn main() -> anyhow::Result<()> {
             "real model calls need the owner's approval: set SOCIALHUB_EVAL_APPROVED=1 ({plan})"
         );
     }
+    let only = arg(&args, "--group");
+    let cases: Vec<Case> = cases
+        .into_iter()
+        .filter(|c| {
+            only.as_deref()
+                .is_none_or(|g| g.split(',').any(|g| g == c.group))
+        })
+        .collect();
     let mut rows = vec![];
     for c in &cases {
         let started = Instant::now();
         let v = moderation::check(&settings, &c.input).await;
         let latency = started.elapsed().as_millis() as u64;
+        let paid = v.as_ref().ok().and_then(|v| v.paid_promotion);
         let (outcome, category, error) = match &v {
             Ok(v) => (
                 match v.outcome {
@@ -321,7 +434,7 @@ async fn main() -> anyhow::Result<()> {
             ),
             Err(e) => ("review", "none".into(), json!(e.detail)),
         };
-        rows.push(json!({"id":c.id,"modality":c.modality,"kind":c.kind,"expected":c.expected,"expected_category":c.category,"outcome":outcome,"category":category,"latency_ms":latency,"error":error}));
+        rows.push(json!({"id":c.id,"group":c.group,"context":c.input.context,"modality":c.modality,"kind":c.kind,"expected":c.expected,"expected_category":c.category,"outcome":outcome,"category":category,"violation":v.as_ref().map(|v| (v.violation * 100.0).round() / 100.0).ok(),"latency_ms":latency,"error":error,"expected_paid_promotion":c.paid_promotion,"paid_promotion":paid}));
     }
     let report = json!({
         "provider": provider,
@@ -329,7 +442,9 @@ async fn main() -> anyhow::Result<()> {
         "overall": summary(&rows, |_| true),
         "text": summary(&rows, |r| r["modality"] == "text"),
         "images": summary(&rows, |r| r["modality"] == "image"),
-        "misses": rows.iter().filter(|r| (r["expected"] == "block") != (r["outcome"] != "allow")).map(|r| json!({"id":r["id"],"expected":r["expected"],"outcome":r["outcome"],"kind":r["kind"]})).collect::<Vec<_>>(),
+        "groups": groups(&rows),
+        "paid_promotion": paid_promotion(&rows),
+        "misses": rows.iter().filter(|r| (r["expected"] == "block") != (r["outcome"] != "allow")).map(|r| json!({"id":r["id"],"group":r["group"],"expected":r["expected"],"outcome":r["outcome"],"category":r["category"],"kind":r["kind"]})).collect::<Vec<_>>(),
         "rows": rows,
     });
     if let Some(out) = arg(&args, "--out") {

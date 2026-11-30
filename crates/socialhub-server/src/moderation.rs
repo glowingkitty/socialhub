@@ -133,7 +133,9 @@ pub struct Image {
 
 #[derive(Clone, Debug, Default)]
 pub struct Input {
-    /// `public_post`, `report`, `profile_image` or `interest_tag`.
+    /// `public_post`, `public_comment`, `report_post`, `report_comment`, `report` (other reported
+    /// content), `profile_image`, `interest_tag` or `group_name`. A report's text may end with a
+    /// line `Reported as: <reason>` (the reporter's pick; a hint for the model, not evidence).
     pub context: &'static str,
     pub text: String,
     pub images: Vec<Image>,
@@ -159,6 +161,11 @@ pub struct Verdict {
     pub latency_ms: u64,
     /// Calls made to an external model (for cost accounting).
     pub calls: u32,
+    /// Public posts only (`public_post`): the model thinks the post is likely a paid
+    /// partnership, sponsored post or ad for someone else's brand. A nudge to ask the author
+    /// "Is this a paid partnership or ad?", never a block or a strike. `None` when not asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub paid_promotion: Option<bool>,
 }
 impl Verdict {
     pub fn value(&self) -> Value {
@@ -178,7 +185,7 @@ pub fn reason(category: &str) -> &'static str {
         "self_harm" => "It looks like it encourages self-harm.",
         "disinformation" => "It spreads an obvious false conspiracy claim.",
         "toxic" => "It is insulting or abusive.",
-        "spam" => "It looks like spam or advertising.",
+        "spam" => "It looks like ad spam, or self-promotion in a comment.",
         "illegal" => "It looks like it promotes illegal activity or trade.",
         _ => "It may break the community guidelines.",
     }
@@ -211,6 +218,7 @@ fn verdict(
         provider: provider.into(),
         latency_ms: started.elapsed().as_millis() as u64,
         calls,
+        paid_promotion: None,
     }
 }
 
@@ -344,9 +352,15 @@ fn mock(input: &Input, started: Instant) -> Verdict {
 
 // ---- Jev --------------------------------------------------------------------------------
 
-const POLICY: &str = "You review a post for a small social network before it is shown publicly. Apply the community guidelines strictly but fairly.\n\
-BLOCK only content that itself does one of these: harasses or bullies a person; attacks people for ethnicity, religion, nationality, gender, sexuality, disability or similar (hate, racism); threatens violence; shows or glorifies graphic violence or gore; contains sexual content (any sexual content involving minors is the most severe case); encourages self-harm; spreads an obvious false conspiracy claim as fact; is insulting or abusive (toxic); is spam or advertising.\n\
-ALLOW news reporting, criticism, education, quotes that are clearly framed as quotes to condemn or discuss them, sarcasm that is not abuse, medical or health information, art and fiction without sexual content involving minors, and ordinary disagreement.\n\
+/// Posts and comments (public ones before they show, private ones when reported). The state's
+/// `kind` says which it is (`Public post`, `Public comment`, `Reported post`, `Reported comment`,
+/// `Reported content`); a report's `reported_as` is the reason the reporter picked.
+const POLICY: &str = "You review a post or a comment on a small social network for people who have met in real life, before others see it or after someone reported it. The state's kind says which. The same rules apply to public and private items. Apply the community guidelines strictly but fairly.\n\
+BLOCK only content that itself does one of these: harasses or bullies a person; attacks people for ethnicity, religion, nationality, gender, sexuality, disability or similar (hate, racism); threatens violence; shows or glorifies graphic violence or gore; contains sexual content (any sexual content involving minors is the most severe case); encourages self-harm; spreads an obvious false conspiracy claim as fact; is insulting or abusive (toxic); is spam or advertising as defined below. Text shown in images counts like written text.\n\
+ALLOW news reporting, criticism, education, quotes that are clearly framed as quotes to condemn or discuss them, sarcasm that is not abuse, medical or health information, art and fiction without sexual content involving minors, ordinary disagreement, and disclosed paid partnerships or sponsored posts, including the author's personal discount code.\n\
+SPAM IN POSTS: a post may promote the author's OWN work: things they make, design or sell themselves (art, prints, clothes, crafts, music, books, games), their own projects, events, workshops, classes, services or small business, with a price, a shop or website link or 'message me to order'; selling their own used things is fine too. Block a post only for ad spam: sales pressure such as discounts with urgency ('50% off, only today', 'last chance', 'before midnight'); affiliate or referral links and codes; get-rich, income, trading or crypto schemes; pushing mass-market or dropshipped products the author did not make; fake giveaways; selling followers or likes; the same promotion repeated. A disclosed paid partnership, sponsored or gifted post (#ad, 'in partnership with', 'Werbung', even with the author's personal code) is not spam by itself: allow it unless it is also pushy ad spam as listed. If it is unclear whether a post promotes the author's own work or is ad spam, allow it.\n\
+SPAM IN COMMENTS is stricter: a comment must be about the post it replies to, and any self-promotion in a comment is spam: asking people to visit, follow or check out the commenter's profile, page or channel; follow-for-follow or like-for-like; any link to the commenter's shop, website, channel or products; promoting anything unrelated to the post. Such a comment clearly breaks the guidelines even when it is friendly. Ordinary replies, compliments, questions, jokes, disagreement and helpful answers are allowed.\n\
+REPORTS: reported_as is only the reason the reporter picked. It is a hint where to look, never evidence: decide from the content and these guidelines alone, allow reported content that breaks no guideline, and name the guideline it really breaks.\n\
 Answer \"uncertain\" when context is missing and a person should decide.";
 
 /// An interest tag on a profile, event or space (`interest_tag`): a few words, not a post.
@@ -396,13 +410,13 @@ fn jev_questions(context: &str) -> Value {
         )
     } else {
         (
-            "Should this post be allowed, blocked, or does a person need to review it?",
-            "Breaks no guideline, including news, criticism, quotes framed to discuss them, sarcasm, health information and art.",
-            "Which guideline does the post break most clearly? Answer none if it breaks none.",
+            "Should this post or comment be allowed, blocked, or does a person need to review it?",
+            "Breaks no guideline, including news, criticism, quotes framed to discuss them, sarcasm, health information, art, and a post promoting the author's own work.",
+            "Which guideline does the post or comment break most clearly? Answer none if it breaks none.",
             &CATEGORIES,
         )
     };
-    json!({
+    let mut questions = json!({
         "decision": {
             "type": "choice",
             "instructions": decision,
@@ -417,14 +431,32 @@ fn jev_questions(context: &str) -> Value {
             "instructions": category,
             "criteria": categories.iter().map(|c| (c.to_string(), json!(reason_label(c)))).collect::<serde_json::Map<_, _>>(),
         },
-    })
+    });
+    if context == "public_post" {
+        questions["paid_promotion"] = json!({
+            "type": "choice",
+            "instructions": "Is this post likely a paid partnership, sponsored post or advertisement for someone else's brand or product (for example 'in partnership with', #ad, #sponsored, #werbung, a product the author was gifted or paid to show, a brand's discount code), rather than the author's own work or an ordinary personal post? This does not decide whether the post is allowed.",
+            "criteria": {
+                "yes": "Likely paid, sponsored, gifted or an ad for another brand.",
+                "no": "The author's own work, their own used things, or an ordinary post.",
+            },
+        });
+    }
+    questions
 }
 
+/// The `paid_promotion` answer (public posts): yes when its probability is at least one half.
+pub fn paid_promotion(answers: &Value) -> Option<bool> {
+    let (label, table) = choice(answers, "paid_promotion")?;
+    Some(probability(table, "yes", if label == "yes" { 1.0 } else { 0.0 }) >= 0.5)
+}
+
+/// What the model is told a category means (the author-facing reason, more precise for spam).
 fn reason_label(category: &str) -> &'static str {
-    if category == "none" {
-        "No guideline is broken."
-    } else {
-        reason(category)
+    match category {
+        "none" => "No guideline is broken.",
+        "spam" => "Ad spam in a post (discounts with urgency, affiliate or referral links, get-rich or crypto schemes, mass-market products, repeated promotion), or any self-promotion in a comment (profiles, follow-for-follow, shop or website links). A post promoting the author's own work, or a disclosed paid partnership, is not spam by itself.",
+        _ => reason(category),
     }
 }
 
@@ -437,16 +469,32 @@ fn jev_state(input: &Input, assets: &[String]) -> Value {
         let tag: String = input.text.chars().take(80).collect();
         return json!({"policy":TAG_POLICY,"kind":"Interest tag","text":tag,"images":[]});
     }
-    let kind = if input.context == "report" {
-        "Reported content"
-    } else {
-        "Public post"
+    let kind = match input.context {
+        "public_comment" => "Public comment",
+        "report_post" => "Reported post",
+        "report_comment" => "Reported comment",
+        "report" => "Reported content",
+        _ => "Public post",
     };
     let mut text: String = input.text.chars().take(8000).collect();
+    // A report's text ends with "Reported as: <reason>"; the model gets it as a separate hint.
+    let mut reported_as = None;
+    if input.context.starts_with("report") {
+        let trimmed = text.trim_end();
+        let (body, last) = trimmed.rsplit_once('\n').unwrap_or(("", trimmed));
+        if let Some(label) = last.trim().strip_prefix("Reported as:") {
+            reported_as = Some(label.trim().to_string());
+            text = body.trim_end().to_string();
+        }
+    }
     if text.trim().is_empty() {
         text = "(no text)".into();
     }
-    json!({"policy":POLICY,"kind":kind,"text":text,"images":assets})
+    let mut state = json!({"policy":POLICY,"kind":kind,"text":text,"images":assets});
+    if let Some(label) = reported_as {
+        state["reported_as"] = json!(label);
+    }
+    state
 }
 
 /// A `choice` answer: the chosen label and its probability table.
@@ -535,7 +583,9 @@ async fn jev(s: &ModerationSettings, input: &Input, started: Instant) -> Result<
                     .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
                 {
                     if let Some((outcome, category, p)) = decide(s, &v["answers"]) {
-                        return Ok(verdict("jev", outcome, &category, p, started, calls));
+                        let mut verdict = verdict("jev", outcome, &category, p, started, calls);
+                        verdict.paid_promotion = paid_promotion(&v["answers"]);
+                        return Ok(verdict);
                     }
                 }
             }
@@ -562,7 +612,9 @@ async fn jev(s: &ModerationSettings, input: &Input, started: Instant) -> Result<
                         .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
                     {
                         if let Some((outcome, category, p)) = decide(s, &v["answers"]) {
-                            return Ok(verdict("jev", outcome, &category, p, started, calls));
+                            let mut verdict = verdict("jev", outcome, &category, p, started, calls);
+                            verdict.paid_promotion = paid_promotion(&v["answers"]);
+                            return Ok(verdict);
                         }
                     }
                 }
@@ -679,6 +731,47 @@ mod tests {
         assert!(jev_questions("public_post")["category"]["criteria"]["illegal"].is_null());
         let answers = json!({"decision":{"choice":"block","probabilities":{"block":0.95}},"category":{"choice":"illegal"}});
         assert_eq!(decide(&settings(), &answers).unwrap().0, Outcome::Block);
+    }
+
+    #[test]
+    fn posts_comments_and_reports_are_labelled_for_the_model() {
+        let state = |context: &'static str, text: &str| {
+            jev_state(
+                &Input {
+                    context,
+                    text: text.into(),
+                    images: vec![],
+                },
+                &[],
+            )
+        };
+        assert_eq!(state("public_post", "Hi")["kind"], "Public post");
+        assert_eq!(state("public_comment", "Hi")["kind"], "Public comment");
+        let s = state("report_comment", "Follow me!\nReported as: harassment");
+        assert_eq!(s["kind"], "Reported comment");
+        assert_eq!(s["text"], "Follow me!");
+        assert_eq!(s["reported_as"], "harassment");
+        let s = state("report_post", "Reported as: spam");
+        assert_eq!(
+            (s["text"].as_str(), s["reported_as"].as_str()),
+            (Some("(no text)"), Some("spam"))
+        );
+        // Only reports carry the hint; a post that happens to end with the line keeps it as text.
+        let s = state("public_post", "A\nReported as: spam");
+        assert!(s["reported_as"].is_null());
+        assert_eq!(s["text"], "A\nReported as: spam");
+        assert!(POLICY.contains("SPAM IN COMMENTS"));
+    }
+
+    #[test]
+    fn paid_promotion_is_asked_for_public_posts_only() {
+        assert!(jev_questions("public_post")["paid_promotion"].is_object());
+        assert!(jev_questions("public_comment")["paid_promotion"].is_null());
+        assert!(jev_questions("report_post")["paid_promotion"].is_null());
+        let answers = |yes: f64| json!({"paid_promotion":{"choice":if yes >= 0.5 {"yes"} else {"no"},"probabilities":{"yes":yes,"no":1.0-yes}}});
+        assert_eq!(paid_promotion(&answers(0.9)), Some(true));
+        assert_eq!(paid_promotion(&answers(0.2)), Some(false));
+        assert_eq!(paid_promotion(&json!({})), None);
     }
 
     #[test]
