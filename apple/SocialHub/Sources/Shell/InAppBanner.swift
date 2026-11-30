@@ -61,7 +61,15 @@ struct InAppBannerItem: View {
         HStack(spacing: 4) {
             Button(action: open) {
                 HStack(spacing: 10) {
-                    PersonPhotoOrGlyph(person: nil, size: 40)
+                    if let personId = banner.personId {
+                        // Their photo, else their generated avatar (web NotificationBanner img).
+                        PersonPhotoFill(id: personId, name: "", avatar: banner.avatar)
+                            .frame(width: 40, height: 40)
+                            .clipShape(Circle())
+                            .accessibilityHidden(true)
+                    } else {
+                        PersonPhotoOrGlyph(person: nil, size: 40)
+                    }
                     VStack(alignment: .leading, spacing: 1) {
                         Text(banner.kind.label).font(.lexend(11.5, .semibold)).foregroundStyle(theme.muted)
                         Text(banner.title).font(.lexend(13.6, .bold)).foregroundStyle(theme.ink)

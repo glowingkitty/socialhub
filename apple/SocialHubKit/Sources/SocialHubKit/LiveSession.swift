@@ -548,7 +548,8 @@ public final class LiveSession {
                     if id == openChatId { try? await readChat(id); continue }
                     if isChatMuted?(id) == true { try? await readChat(id); continue }
                     if let latest = try? await latestMessage(id), !latest.own {
-                        push(.message(id: "\(id)-\(sequence)", sender: latest.sender, text: latest.text, conversationId: id))
+                        push(.message(id: "\(id)-\(sequence)", sender: latest.sender, text: latest.text, conversationId: id,
+                                      avatar: latest.personId.flatMap { person($0)?.picture } ?? "", personId: latest.personId))
                     }
                 }
             }
@@ -903,7 +904,7 @@ public final class LiveSession {
     }
 
     /// Newest message of a chat for the banner (web `socialSource.latest`).
-    func latestMessage(_ id: String) async throws -> (sender: String, text: String, own: Bool)? {
+    func latestMessage(_ id: String) async throws -> (sender: String, text: String, own: Bool, personId: String?)? {
         try await readChat(id)
         guard let found = chat(id), let message = found.messages.last else { return nil }
         let name = person(message.authorId)?.name ?? found.title
@@ -915,7 +916,8 @@ public final class LiveSession {
         } else {
             text = message.attachment.map { "Sent \($0)" } ?? message.text
         }
-        return (sender, text, message.authorId == "me")
+        // One-to-one chats show the sender's picture; groups the glyph.
+        return (sender, text, message.authorId == "me", found.group == nil ? message.authorId : nil)
     }
 
     /// The existing one-to-one chat with a person, or a new one.

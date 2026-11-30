@@ -187,7 +187,9 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   digests, distinctness, key vs stand-in key, status key) and the app's `GeneratedAvatarView.swift`
   (`GeneratedAvatarFill`/`GeneratedAvatarView`, cover-fit like the web `<img>`). Changed:
   `PersonPhotoFill`/`PersonPhotoState` ("generated"), `Avatar`, `PersonPhotoOrGlyph`, `RequestAvatar`,
-  `TopBar`, `ProfileHeaderView`, `ShareProfileScreen`, `ProfileAvatar` (`.generated` replaces
+  `TopBar`, `ProfileHeaderView`, `ShareProfileScreen`, `InAppBanner` (banners now carry `personId`
+  and show the photo or generated avatar like the web; group message banners keep the glyph where
+  the web shows the group picture, an older difference), `ProfileAvatar` (`.generated` replaces
   `.initials`; `ProfileImagesTests` updated), `LiveSession` (`CoreStatus.signingPublicKey`),
   `LivePosts`, `LiveItems`, `PostSharing`, `PublicPreview`. UI test
   `LiveGuestUITests.testAGuestWithoutAPhotoShowsItsGeneratedAvatar` (screenshots

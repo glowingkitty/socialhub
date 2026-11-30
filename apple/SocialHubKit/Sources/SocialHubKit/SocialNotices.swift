@@ -32,24 +32,30 @@ public struct InAppBanner: Identifiable, Equatable, Sendable {
     public var body: String?
     public var avatar: String
     public var target: BannerTarget?
+    /// Whose picture the banner shows: their photo (`avatar`), else their generated avatar
+    /// (web real.ts resolves the same with `avatarSrc`); nil shows the person glyph.
+    public var personId: String?
 
-    public init(id: String, kind: BannerKind, title: String, body: String? = nil, avatar: String = "", target: BannerTarget? = nil) {
+    public init(id: String, kind: BannerKind, title: String, body: String? = nil, avatar: String = "", target: BannerTarget? = nil,
+                personId: String? = nil) {
         self.id = id; self.kind = kind; self.title = title; self.body = body; self.avatar = avatar; self.target = target
+        self.personId = personId
     }
 
     public static func request(_ request: PendingRequest) -> InAppBanner {
         InAppBanner(id: "request-\(request.id)", kind: .request, title: "\(request.name) wants to connect",
-                    body: "Tap to review the request", avatar: request.avatar, target: .requests)
+                    body: "Tap to review the request", avatar: request.avatar, target: .requests, personId: request.personId)
     }
 
     public static func accepted(id: String, name: String, personId: String, avatar: String = "") -> InAppBanner {
         InAppBanner(id: "accepted-\(id)", kind: .accepted, title: "\(name) accepted your request",
-                    body: "You can chat now", avatar: avatar, target: .person(personId))
+                    body: "You can chat now", avatar: avatar, target: .person(personId), personId: personId)
     }
 
-    public static func message(id: String, sender: String, text: String, conversationId: String, avatar: String = "") -> InAppBanner {
+    public static func message(id: String, sender: String, text: String, conversationId: String, avatar: String = "",
+                               personId: String? = nil) -> InAppBanner {
         InAppBanner(id: "message-\(id)", kind: .message, title: sender, body: text.isEmpty ? "Sent a message" : text,
-                    avatar: avatar, target: .chat(conversationId))
+                    avatar: avatar, target: .chat(conversationId), personId: personId)
     }
 
     /// What the banner's button and the VoiceOver announcement say.

@@ -68,6 +68,13 @@ final class GeneratedAvatarTests: XCTestCase {
         XCTAssertFalse(keys.has("acct:x"))
     }
 
+    func testBannersNameThePersonWhoseAvatarTheyShow() {
+        let request = PendingRequest(id: "r1", personId: "acct:a1", name: "river_jo")
+        XCTAssertEqual(InAppBanner.request(request).personId, "acct:a1")
+        XCTAssertEqual(InAppBanner.accepted(id: "1", name: "sam", personId: "acct:a3").personId, "acct:a3")
+        XCTAssertNil(InAppBanner.message(id: "1", sender: "Supper club", text: "", conversationId: "g").personId)
+    }
+
     func testLiveStatusAndPeopleRegisterTheirPublicKeys() {
         let status = CoreStatus(["signed_in": true, "account": ["id": "a1", "username": "ari", "signing_public_key": "AAAA"]])
         XCTAssertEqual(status.signingPublicKey, "AAAA")
