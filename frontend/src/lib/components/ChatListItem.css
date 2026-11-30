@@ -224,7 +224,6 @@ time[data-component="ChatListItem"] {
   color: #e07b1a;
 }
 
-<<<<<<< HEAD
 /* A call is running in this chat (docs/specs/calls.md): a pulsing phone next to the time. */
 .row-call[data-component="ChatListItem"] {
   display: inline-grid;
@@ -242,7 +241,7 @@ time[data-component="ChatListItem"] {
 }
 @media (prefers-reduced-motion: reduce) {
   .row-call[data-component="ChatListItem"] { animation: none; }
-=======
+}
 /* Where you met (lib/chat-met.ts): a muted "· X-Sign" after the name, one line, truncated first;
    the name keeps its room and the time stays at the end. */
 .name[data-component="ChatListItem"] {
@@ -290,5 +289,4 @@ time[data-component="ChatListItem"] {
 .met[data-component="ChatListItem"] {
   flex: 0 1 auto;
   min-width: 0;
->>>>>>> a44c0d6 (Chats show where you met (Marco): a muted "· place" after the name in the list, "Met at … · View profile" in the header, search matches it; one-to-one only, read on the device only; web and Apple)
 }

@@ -38,11 +38,7 @@ export default function ChatListItem(props: Props) {
       <button
         data-pinch-open
         onClick={onOpen}
-<<<<<<< HEAD
-        aria-label={`Open conversation with ${conversation.title}${isGroup(conversation) ? ", group" : ""}${conversation.unread ? `, ${conversation.unread} unread messages` : ""}${unanswered ? ", waiting for your reply" : ""}${pinned ? ", pinned" : ""}${muted ? ", muted" : ""}${inCall ? ", call in progress" : ""}`}
-=======
-        aria-label={`Open conversation with ${conversation.title}${isGroup(conversation) ? ", group" : ""}${met ? `, met at ${met}` : ""}${conversation.unread ? `, ${conversation.unread} unread messages` : ""}${unanswered ? ", waiting for your reply" : ""}${pinned ? ", pinned" : ""}${muted ? ", muted" : ""}`}
->>>>>>> a44c0d6 (Chats show where you met (Marco): a muted "· place" after the name in the list, "Met at … · View profile" in the header, search matches it; one-to-one only, read on the device only; web and Apple)
+        aria-label={`Open conversation with ${conversation.title}${isGroup(conversation) ? ", group" : ""}${met ? `, met at ${met}` : ""}${conversation.unread ? `, ${conversation.unread} unread messages` : ""}${unanswered ? ", waiting for your reply" : ""}${pinned ? ", pinned" : ""}${muted ? ", muted" : ""}${inCall ? ", call in progress" : ""}`}
         aria-current={selected ? "true" : undefined}
         className={[
           "chat-item",
