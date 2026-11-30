@@ -37,7 +37,7 @@ fn picture(w: u32, h: u32, bg: [u8; 3], fg: [u8; 3], share: f64) -> Vec<u8> {
 /// Vertical black and white stripes: a different picture from any centred block.
 fn stripes(w: u32, h: u32) -> Vec<u8> {
     let img = image::RgbImage::from_fn(w, h, |x, _| {
-        image::Rgb(if (x * 8 / w) % 2 == 0 {
+        image::Rgb(if (x * 8 / w).is_multiple_of(2) {
             [0, 0, 0]
         } else {
             [255, 255, 255]
