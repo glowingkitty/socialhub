@@ -148,7 +148,7 @@ export async function logIn(page: Page, a: Account, secret: string) {
   await signedIn(page, a);
 }
 export async function openGuestLogin(page: Page) {
-  await page.getByRole('button', { name: 'Sign up', exact: true }).click();
+  await page.getByRole('button', { name: /^Sign up(?: to sync)?$/ }).click();
   await page.getByRole('tab', { name: 'Log in' }).click();
 }
 export async function signedIn(page: Page, a: Account) {
