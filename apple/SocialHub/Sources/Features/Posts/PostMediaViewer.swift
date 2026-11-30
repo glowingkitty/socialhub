@@ -25,6 +25,8 @@ struct PostMediaViewer: View {
     @Environment(\.theme) private var theme
     @Environment(\.searchHighlight) private var query
     @Environment(\.reducedMotion) private var reduced
+    /// The dialog holding the card this viewer came from (map "posts here"): it closes too.
+    @Environment(\.closePostContainer) private var closeContainer
     let posts: [Post]
     let initialIndex: Int
     let close: () -> Void
@@ -883,6 +885,7 @@ struct PostMediaViewer: View {
             Button {
                 dismiss {
                     close()
+                    closeContainer?()
                     animate(reduced, Motion.page(reduced:)) { model.openPostAuthor(item.authorId) }
                 }
             } label: {

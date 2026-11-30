@@ -435,12 +435,15 @@ struct PostsMapDialog: View {
                 VStack(spacing: 21) {
                     ForEach(posts) { post in PostCard(post: post) }
                 }
+                // The name and avatar close the dialog, then open the author's profile (web pin sheet).
+                .environment(\.closePostContainer, close)
             }
         } else {
             PostsDialog(label: label, closeLabel: "Close post", identifier: "post-dialog", padding: 18, close: close) {
                 VStack(spacing: 21) {
                     ForEach(posts) { post in PostCard(post: post) }
                 }
+                .environment(\.closePostContainer, close)
                 .padding(.top, 36)
             }
         }

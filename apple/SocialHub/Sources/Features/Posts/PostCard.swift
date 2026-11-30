@@ -96,6 +96,13 @@ private struct PostViewerLandingKey: EnvironmentKey {
     static let defaultValue: ((PostViewerExit) -> Void)? = nil
 }
 
+/// A dialog or sheet holding the card (the map's "posts here" dialog): it closes before the
+/// author's profile opens (web ProfilePosts / PostsPage pin sheet `onAuthor`), also from the
+/// card's full-screen viewer. Nil in lists and pages.
+private struct ClosePostContainerKey: EnvironmentKey {
+    static let defaultValue: (() -> Void)? = nil
+}
+
 /// The list a card is in (web `PostListScopeContext`): its place opens that list's map.
 private struct PostListScopeKey: EnvironmentKey {
     static let defaultValue: PostListScope = .feed
@@ -112,6 +119,11 @@ extension EnvironmentValues {
         set { self[PostListScopeKey.self] = newValue }
     }
 
+    var closePostContainer: (() -> Void)? {
+        get { self[ClosePostContainerKey.self] }
+        set { self[ClosePostContainerKey.self] = newValue }
+    }
+
     var postViewerLanding: ((PostViewerExit) -> Void)? {
         get { self[PostViewerLandingKey.self] }
         set { self[PostViewerLandingKey.self] = newValue }
@@ -122,6 +134,7 @@ struct PostCard: View {
     @Environment(\.centerPostPanel) private var centerPanel
     @Environment(\.postListScope) private var listScope
     @Environment(\.postViewerLanding) private var viewerLanding
+    @Environment(\.closePostContainer) private var closeContainer
     @Environment(\.searchHighlight) private var query
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -133,6 +146,9 @@ struct PostCard: View {
     /// Opened by share link (SharedVisitPost.swift, pinned on the author's profile): shown
     /// plainly, without audience, likes, comments, share or options (web PostCard `sharedLink`).
     var sharedAuthor: SharedPostAuthor? = nil
+    /// The profile the shared post's author row opens ("me" or the author's id; empty when the
+    /// link named no author). Web SharedVisitPost `openPanel({ kind: "profile", id: authorId })`.
+    var sharedAuthorId: String? = nil
 
     private enum Panel: Equatable { case comments, share }
     @State private var panel: Panel?
@@ -143,11 +159,13 @@ struct PostCard: View {
     @State private var viewerExit: PostViewerExit?
     @State private var transitionTask: Task<Void, Never>?
 
-    init(post: Post, gallery: [Post] = [], startsWithComments: Bool = false, sharedAuthor: SharedPostAuthor? = nil) {
+    init(post: Post, gallery: [Post] = [], startsWithComments: Bool = false, sharedAuthor: SharedPostAuthor? = nil,
+         sharedAuthorId: String? = nil) {
         self.post = post
         self.gallery = gallery
         self.startsWithComments = startsWithComments
         self.sharedAuthor = sharedAuthor
+        self.sharedAuthorId = sharedAuthorId
     }
 
     private var shared: Bool { sharedAuthor != nil }
@@ -164,6 +182,17 @@ struct PostCard: View {
     /// Your own post: the audience (and link) icons beside the name (web PostCard `own`).
     private var ownIcons: Bool { PostOwnIcons.shows(own: model.isOwnPost(current), sharedLink: shared) }
     private var hasMedia: Bool { PostsMediaGrid.hasMedia(current) }
+    /// Whose profile the name and avatar open (owner, 30 Nov 2026: always the author's, in every
+    /// list, dialog, viewer and on shared-link posts); empty only for a link without an author.
+    private func authorTarget(_ item: Post) -> String { shared ? (sharedAuthorId ?? "") : item.authorId }
+
+    /// The name or avatar: a dialog holding the card closes first, then the profile opens.
+    private func openAuthor(_ item: Post) {
+        let id = authorTarget(item)
+        guard !id.isEmpty else { return }
+        closeContainer?()
+        model.openPostAuthor(id)
+    }
 
     var body: some View {
         let item = current
@@ -236,6 +265,7 @@ struct PostCard: View {
                 .environment(\.theme, theme)
                 .environment(\.searchHighlight, query)
                 .environment(\.reducedMotion, reduced)
+                .environment(\.closePostContainer, closeContainer)
         }
     }
 
@@ -246,7 +276,7 @@ struct PostCard: View {
         // only, the audience and link icons, never part of the name's tap area.
         HStack(spacing: 6) {
             Button {
-                if !shared { model.openPostAuthor(item.authorId) }
+                openAuthor(item)
             } label: {
                 HStack(spacing: 10) {
                     if let sharedAuthor {
@@ -265,9 +295,9 @@ struct PostCard: View {
             }
             .buttonStyle(PlainAuthorRowStyle())
             .layoutPriority(1)
-            .disabled(shared)
+            .disabled(authorTarget(item).isEmpty)
             .accessibilityLabel(headerLabel(item, time: time))
-            .accessibilityHint(shared ? "" : "Opens the author's profile")
+            .accessibilityHint(authorTarget(item).isEmpty ? "" : "Opens the author's profile")
             .accessibilityIdentifier("post-author-\(item.id)")
             if ownIcons { PostOwnIconButtons(post: item, openShare: { if panel != .share { toggle(.share) } }) }
             Spacer(minLength: 0)

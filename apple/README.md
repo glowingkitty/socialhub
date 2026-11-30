@@ -178,6 +178,19 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Author name and avatar always open the author's profile (30 Nov 2026, mirrors web `e788ea1`;
+  `PostCard.swift`, `PostMediaViewer.swift`, `PostsScreen.swift` `PostsMapDialog`,
+  `SharedVisitPost.swift`, `AppModel+Posts.swift`). The map's "posts here" dialog (feed and
+  profile Posts tab) closes before the profile opens (`closePostContainer` environment, also from
+  the card's full-screen viewer, which closes both); the shared-link post pinned on the author's
+  profile is no longer disabled and opens that profile (`sharedAuthorId`); `openPostAuthor` does
+  not push the profile already on top again (a profile's own Posts tab, the pinned shared post).
+  Only the audience icon and the share-link icon keep their own actions; the place still opens the
+  map; guest preview sample cards are unchanged. New XCUITests `PostAuthorTapUITests`: name and
+  avatar in the feed (Marco, Lena), the map's post dialog, the viewer, a profile's Posts tab (list,
+  viewer, map), the audience and link icons open their panels and not the profile, and a
+  shared-link post's author. Kit compiled (`swift build --build-tests`, kit unchanged); app and UI
+  test files syntax-checked (`swiftc -parse`). No Apple tests run (owner rule).
 - Icon-based photo editor and plain post author row (30 Nov 2026, mirrors web `50be550`, `fd510bc`;
   `PhotoEditorView.swift`, `PostCard.swift`). Editor: top bar X (Cancel), `arrow.counterclockwise`
   (Reset, disabled and 45 % opacity when unchanged), `checkmark` (Done, white filled circle), all

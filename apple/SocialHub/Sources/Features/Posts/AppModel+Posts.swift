@@ -68,9 +68,10 @@ extension AppModel {
 
     /// Open an author: your own posts go to your profile, everyone else's profile slides in.
     func openPostAuthor(_ id: String) {
-        if id == state.me.id {
+        if id == state.me.id || id == "me" {
             openOwnProfile()
-        } else {
+        } else if topRoute != .person(id) {
+            // Already on that profile (a shared-link post pinned there, its Posts tab): stays.
             push(.person(id))
         }
     }

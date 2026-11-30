@@ -43,7 +43,7 @@ struct SharedVisitPostView: View {
                     Text(ShareLinkCopy.sharedWithYou)
                         .font(.lexend(13)).foregroundStyle(theme.muted).padding(.horizontal, 3)
                         .accessibilityIdentifier("shared-visit-note")
-                    PostCard(post: shown.post, sharedAuthor: shown.author)
+                    PostCard(post: shown.post, sharedAuthor: shown.author, sharedAuthorId: shown.authorId)
                         .modifier(OwnPostHighlight(active: visit.highlight, seconds: SharedVisit.highlightSeconds))
                         .id(shown.post.id)
                 }
