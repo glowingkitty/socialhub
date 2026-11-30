@@ -177,8 +177,11 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
     await b.getByRole('button', { name: 'Add contact', exact: true }).click();
     await expect(b.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(ana, { timeout: 30_000 });
     // Where they met, typed (docs/specs/chat-where-met.md): Ben's private note about Ana.
-    await b.getByRole('button', { name: /Add where you met/ }).click();
+    // After a scan the picker may already be open (it tries the location by itself).
+    const addPlace = b.getByRole('button', { name: /Add where you met/ });
     const place = b.getByRole('textbox', { name: 'Where did you meet?' });
+    await expect(addPlace.or(place).first()).toBeVisible({ timeout: 15_000 });
+    if (await addPlace.isVisible()) await addPlace.click();
     await place.fill('Zebra Loft Testplace');
     await place.press('Enter');
     await b.getByRole('button', { name: 'Save and send request' }).click();
