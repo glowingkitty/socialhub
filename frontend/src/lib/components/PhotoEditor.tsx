@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
+import { AspectIcon, EditorIconSvg, type EditorIcon } from "./PhotoEditorIcons";
 import Modal from "#lib/Modal";
 import {
   ADJUSTMENTS, ASPECTS, FILTERS, FULL_CROP, ORIGINAL_EDIT, STRAIGHTEN_LIMIT, aspectRatio, frameSize, isOriginal,
@@ -20,7 +21,8 @@ export interface PhotoEditorProps {
 }
 
 type Tab = "crop" | "adjust" | "filters";
-const TABS: readonly [Tab, string][] = [["crop", "Crop and rotate"], ["adjust", "Adjust"], ["filters", "Filters"]];
+const TABS: readonly [Tab, string, EditorIcon][] = [["crop", "Crop and rotate", "crop"], ["adjust", "Adjust", "adjust"], ["filters", "Filters", "filters"]];
+const ADJUST_ICON: Record<string, EditorIcon> = { brightness: "brightness", contrast: "contrast", saturation: "saturation", warmth: "warmth" };
 /** Live previews are drawn from a copy at most this long (the result uses the original). */
 const PREVIEW_EDGE = 1200;
 const SWATCH_EDGE = 96;
@@ -126,12 +128,13 @@ export default function PhotoEditor({ source, initial, fallbackSize, onCancel, o
   return (
     <Modal aria-label="Edit photo" className="photo-editor" data-component="PhotoEditor" onClose={onCancel}>
       <header className="photo-editor-bar">
-        <button type="button" className="photo-editor-text" onClick={onCancel}>Cancel</button>
-        <h2>Edit photo</h2>
-        <button type="button" className="photo-editor-text" disabled={isOriginal(edit)}
-          onClick={() => setEdit(ORIGINAL_EDIT)}>Reset</button>
-        <button type="button" className="photo-editor-done" disabled={!photo}
-          onClick={() => onDone(isOriginal(edit) ? null : edit)}>Done</button>
+        <button type="button" className="photo-editor-icon" aria-label="Cancel" title="Cancel" onClick={onCancel}><EditorIconSvg name="cancel" /></button>
+        <h2 className="sr-only">Edit photo</h2>
+        <span className="photo-editor-spacer" />
+        <button type="button" className="photo-editor-icon" aria-label="Reset" title="Reset to the original" disabled={isOriginal(edit)}
+          onClick={() => setEdit(ORIGINAL_EDIT)}><EditorIconSvg name="reset" /></button>
+        <button type="button" className="photo-editor-icon photo-editor-done" aria-label="Done" title="Done" disabled={!photo}
+          onClick={() => onDone(isOriginal(edit) ? null : edit)}><EditorIconSvg name="done" /></button>
       </header>
       <div className="photo-editor-stage">
         {error ? <p role="alert">{error}</p> : (
@@ -155,26 +158,24 @@ export default function PhotoEditor({ source, initial, fallbackSize, onCancel, o
       </div>
       <div className="photo-editor-controls">
         <div role="tablist" aria-label="Editing tools" className="photo-editor-tabs" onKeyDown={tabKeys}>
-          {TABS.map(([value, label], index) => <button key={value} ref={(node) => { tabs.current[index] = node; }}
+          {TABS.map(([value, label, icon], index) => <button key={value} ref={(node) => { tabs.current[index] = node; }}
             type="button" role="tab" id={`${id}-tab-${value}`} aria-controls={`${id}-panel`} aria-selected={tab === value}
-            tabIndex={tab === value ? 0 : -1} onClick={() => setTab(value)}>{label}</button>)}
+            aria-label={label} title={label}
+            tabIndex={tab === value ? 0 : -1} onClick={() => setTab(value)}><EditorIconSvg name={icon} /></button>)}
         </div>
         <div id={`${id}-panel`} role="tabpanel" aria-labelledby={`${id}-tab-${tab}`} className="photo-editor-panel">
           {tab === "crop" && <>
             <div className="photo-editor-chips" role="group" aria-label="Crop shape">
               {ASPECTS.map(({ id: aspect, label }) => <button key={aspect} type="button" aria-pressed={edit.aspect === aspect}
-                disabled={!photo} onClick={() => photo && setEdit(withAspect(edit, aspect, photo.width, photo.height))}>{label}</button>)}
-              <button type="button" disabled={!photo} onClick={() => photo && setEdit(turnClockwise(edit, photo.width, photo.height))}>
-                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                  <path d="M20 11a8 8 0 1 0-2.3 5.7" /><path d="M20 4v7h-7" />
-                </svg>
-                Rotate 90°
-              </button>
+                aria-label={label} title={aspect === "free" ? "Free crop" : `Crop ${label}`}
+                disabled={!photo} onClick={() => photo && setEdit(withAspect(edit, aspect, photo.width, photo.height))}><AspectIcon aspect={aspect} /></button>)}
+              <button type="button" aria-label="Rotate 90°" title="Rotate 90°" disabled={!photo}
+                onClick={() => photo && setEdit(turnClockwise(edit, photo.width, photo.height))}><EditorIconSvg name="rotate" /></button>
             </div>
-            <Slider label="Straighten" min={-STRAIGHTEN_LIMIT} max={STRAIGHTEN_LIMIT} step={0.5} value={edit.straighten}
+            <Slider label="Straighten" icon="straighten" min={-STRAIGHTEN_LIMIT} max={STRAIGHTEN_LIMIT} step={0.5} value={edit.straighten}
               text={`${edit.straighten}°`} onChange={(straighten) => update({ straighten })} />
           </>}
-          {tab === "adjust" && ADJUSTMENTS.map(({ id: key, label }) => <Slider key={key} label={label} min={-100} max={100} step={1}
+          {tab === "adjust" && ADJUSTMENTS.map(({ id: key, label }) => <Slider key={key} label={label} icon={ADJUST_ICON[key]} min={-100} max={100} step={1}
             value={Math.round(edit[key] * 100)} text={String(Math.round(edit[key] * 100))}
             onChange={(value) => update({ [key]: value / 100 })} />)}
           {tab === "filters" && <>
@@ -195,12 +196,13 @@ export default function PhotoEditor({ source, initial, fallbackSize, onCancel, o
   );
 }
 
-function Slider({ label, min, max, step, value, text, onChange }: {
-  label: string; min: number; max: number; step: number; value: number; text: string; onChange: (value: number) => void;
+function Slider({ label, icon, min, max, step, value, text, onChange }: {
+  label: string; icon?: EditorIcon; min: number; max: number; step: number; value: number; text: string; onChange: (value: number) => void;
 }) {
   const id = useId();
-  return <div className="photo-editor-slider">
-    <label htmlFor={id}>{label}</label>
+  return <div className="photo-editor-slider" data-icon={icon ? "" : undefined} title={label}>
+    {icon ? <label htmlFor={id} className="photo-editor-slider-icon"><EditorIconSvg name={icon} size={20} /><span className="sr-only">{label}</span></label>
+      : <label htmlFor={id}>{label}</label>}
     <output htmlFor={id} aria-hidden="true">{text}</output>
     <input id={id} type="range" min={min} max={max} step={step} value={value} aria-valuetext={text}
       onChange={(event) => onChange(event.currentTarget.valueAsNumber)}

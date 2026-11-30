@@ -182,3 +182,19 @@
 @media (prefers-reduced-motion: reduce) {
   .photo-editor button { transition: none; }
 }
+
+/* Icon-based controls (owner, 30 Nov 2026): round 44px icon buttons with labels and tooltips. */
+.photo-editor-spacer { flex: 1; }
+.photo-editor-bar .photo-editor-icon {
+  display: grid; place-items: center; width: 44px; padding: 0;
+  color: var(--ink); background: var(--surface);
+}
+.photo-editor-bar .photo-editor-done { color: #101010; background: #fff; }
+.photo-editor-bar .photo-editor-icon:disabled { opacity: 0.45; }
+.photo-editor-tabs button, .photo-editor-chips button {
+  display: inline-grid; place-items: center; min-width: 52px; padding: 0 12px;
+}
+.photo-editor-slider[data-icon] { grid-template-columns: auto 1fr auto; }
+.photo-editor-slider[data-icon] input[type="range"] { grid-column: auto; grid-row: 1; }
+.photo-editor-slider[data-icon] output { grid-column: 3; grid-row: 1; min-width: 3.2em; text-align: end; }
+.photo-editor-slider-icon { display: grid; place-items: center; width: 32px; height: 32px; color: rgb(255 255 255 / 0.85); }

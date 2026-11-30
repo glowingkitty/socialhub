@@ -384,3 +384,14 @@ header[data-component="PostCard"]:has(.post-options) {
 .post-own-icons[data-component="PostCard"] button:hover { background: var(--accent-soft); color: var(--ink); }
 .post-own-icons[data-component="PostCard"] button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .post-own-icons[data-component="PostCard"] .post-audience-icon[data-audience="close"] { color: var(--accent); }
+/* The author row sits on the post like plain text: no surface, no shadow, also when it can't be
+   tapped (guest previews, share links) (owner, 30 Nov 2026). */
+.post-card .author[data-component="PostCard"],
+.post-card .author[data-component="PostCard"]:is(:hover, :active, :disabled) {
+  background: transparent;
+  box-shadow: none;
+  filter: none;
+  opacity: 1;
+  scale: none;
+}
+.post-card .author[data-component="PostCard"]:disabled { cursor: default; }

@@ -1,7 +1,8 @@
 import {test,expect,type Locator} from '../motion';
 import {preview} from '../helpers';
 import {settled} from '../settle';
-const selector='button:visible,[role="button"]:visible,a.button:visible,.bottom-nav a:visible,.my-profile:visible';
+// The post author row reads as plain text (owner, 30 Nov 2026): no surface or shadow.
+const selector='button:visible:not(.post-card .author),[role="button"]:visible,a.button:visible,.bottom-nav a:visible,.my-profile:visible';
 async function buttonStyles(locator:Locator){return locator.evaluateAll(elements=>elements.map(element=>{const style=getComputedStyle(element);return {label:element.getAttribute('aria-label')||element.textContent?.trim().slice(0,60),shadow:style.filter,properties:style.transitionProperty};}));}
 async function elevated(locator: Locator) {
   await expect.poll(async () => {
