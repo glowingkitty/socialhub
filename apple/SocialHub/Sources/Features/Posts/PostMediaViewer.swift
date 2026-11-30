@@ -7,6 +7,13 @@
 // AudienceIcon.tsx (the author's own posts only).
 // Draft mode (`draft`, composer attachments before posting; ComposerMediaPreview.swift): the same
 // viewer and gestures without likes, comments, the AI label or the author; photos get Edit.
+// Owner requests (29 Nov 2026, web a59d08d): the comments drawer eases in and out (a fade with
+// Reduce Motion); "show full text" only when the caption is really cut, never over the comments;
+// like and comment on the right, centred, the arrows 28pt clear of them; no flicker when swiping
+// (the current item and its neighbours keep their views, overlays fade with the slide, a video
+// crossfades from its poster on its first frame); past the last post the viewer closes onto what
+// follows (`closesPastEnd`); `onExit` tells the list which post was viewed last; the author's
+// name follows the audience (SocialHubKit DisplayName). Logic: SocialHubKit PostViewerFlow.
 import SwiftUI
 import SocialHubKit
 #if os(macOS)
@@ -24,6 +31,11 @@ struct PostMediaViewer: View {
     var onPost: ((String) -> Void)? = nil
     /// Composer attachments that are not posted yet (web `DraftViewerMedia`).
     var draft: DraftViewerMedia? = nil
+    /// Past the last post the viewer closes (eased) and the list shows what follows (web `onEnd`).
+    var closesPastEnd = false
+    /// Closing (not by the author or "View post"): the post last viewed, and whether it closed
+    /// past the last post, so the list can land there (web PostsOverview `closeMedia`).
+    var onExit: ((PostViewerExit) -> Void)? = nil
 
     @State private var index: Int?
     @State private var attachmentIndex = 0
@@ -34,6 +46,13 @@ struct PostMediaViewer: View {
     @State private var immersive = false
     @State private var captionOpen = false
     @State private var commentsOpen = false
+    /// The drawer is sliding out: the caption's expand button stays away until it is gone.
+    @State private var commentsClosing = false
+    /// The overlays (caption, buttons, labels, arrows) fade out with a slide and back in on the
+    /// next item, so nothing pops when the item changes (web `data-sliding` / `data-entering`).
+    @State private var overlaysFaded = false
+    /// Measured per post: its two-line caption preview is really cut.
+    @State private var captionCut: [String: Bool] = [:]
     @AppStorage("socialhub-video-muted") private var muted = true
     @State private var playback = PostVideoPlayback()
     @State private var scrubTime: Double?
@@ -63,6 +82,13 @@ struct PostMediaViewer: View {
     private var canGoBack: Bool { attachmentIndex > 0 || currentIndex > 0 }
     private var canGoForward: Bool {
         attachmentIndex + 1 < attachmentCount(post) || currentIndex + 1 < posts.count
+    }
+    /// The last item, where going down closes the viewer instead (web: Next shows for `onEnd` too).
+    private var endsHere: Bool { closesPastEnd && draft == nil && !canGoForward }
+    private func step(_ direction: Int) -> PostViewerStep {
+        PostViewerFlow.step(direction, post: currentIndex, attachment: attachmentIndex, posts: posts.count,
+                            count: { $0 == currentIndex ? attachmentCount(post) : attachmentCount(posts[$0]) },
+                            closesPastEnd: closesPastEnd && draft == nil)
     }
     /// A post's attachments in this viewer (draft mode: the composer's).
     private func attachmentCount(_ item: Post) -> Int { draft?.items.count ?? item.attachments?.count ?? 0 }
@@ -149,41 +175,28 @@ struct PostMediaViewer: View {
         let translation = boundedOffset(CGSize(width: offset.width + drag.width, height: offset.height + drag.height),
                                         scale: zoom, viewport: size, fitted: fit)
         let movement = slide ?? (zoom == 1 && pinchFactor == 1 ? browseOffset(drag) : .zero)
+        // Pulling up on the last item follows the finger and shrinks it (web viewer-gestures `end`).
+        let endPull = endsHere && slide == nil && movement.height < 0 ? min(1, -movement.height / max(1, size.height)) : 0
         return ZStack {
-            if movement != .zero {
-                ForEach([-1, 1], id: \.self) { direction in
-                    if let neighbor = neighbor(direction) {
-                        poster(neighbor.0, attachment: neighbor.1, draftItem: neighbor.2)
-                            .frame(width: size.width, height: size.height)
-                            .offset(y: CGFloat(direction) * size.height)
-                            .accessibilityHidden(true)
-                            .allowsHitTesting(false)
-                    }
-                }
-            }
-            ZStack {
-                Color.clear.contentShape(Rectangle())
-            if !playback.ready || playback.inPiP {
-                poster(item, attachment: local, draftItem: draftItem)
-                    .id(draftItem?.id ?? local?.id.uuidString ?? item.id)
-                    .transition(.opacity)
-            }
-            if playback.active {
-                PostVideoSurface(playerLayer: playback.layer)
-                    .opacity(playback.ready && !playback.inPiP ? 1 : 0)
-                    .accessibilityElement(children: .ignore)
-                    .accessibilityLabel(item.imageAlt ?? "Post video")
-                    .accessibilityIdentifier("post-video")
-                    .accessibilityHidden(!playback.ready || playback.inPiP)
+            Color.clear.contentShape(Rectangle())
+            // The current item and its neighbours, always rendered (so the next one's image is
+            // loaded and decoded before it slides in) and keyed by what they show, so the next
+            // item's view becomes the current one without being rebuilt (no blank frame).
+            ForEach(strip(item)) { entry in
+                let current = entry.position == 0
+                slot(entry, current: current)
+                    .frame(width: size.width, height: size.height)
+                    .scaleEffect(current ? zoom : 1)
+                    .offset(current ? translation : .zero)
+                    .offset(y: CGFloat(entry.position) * size.height)
+                    .accessibilityHidden(!current)
                     .allowsHitTesting(false)
             }
-            }
-            .frame(width: size.width, height: size.height)
-            .scaleEffect(zoom)
-            .offset(translation)
         }
         .frame(width: size.width, height: size.height)
         .offset(movement)
+        .scaleEffect(1 - endPull * 0.18)
+        .opacity(1 - endPull * 0.5)
         .frame(width: size.width, height: size.height)
         .clipped()
         .contentShape(Rectangle())
@@ -205,6 +218,64 @@ struct PostMediaViewer: View {
         .accessibilityAction(named: Text(scale > 1 ? "Reset zoom" : "Zoom in")) { toggleZoom() }
         .accessibilityAction(named: Text("Close fullscreen media")) { leave() }
     }
+
+    /// One item of the strip: -1 above, 0 current, 1 below.
+    private struct StripItem: Identifiable {
+        let id: String
+        let post: Post
+        let attachment: PostAttachment?
+        let draftItem: PreparedPostMedia?
+        let position: Int
+    }
+
+    private func stripKey(_ item: Post, _ attachment: PostAttachment?, _ draftItem: PreparedPostMedia?) -> String {
+        if let draftItem { return "draft-\(draftItem.id)" }
+        if let attachment { return "attachment-\(attachment.id.uuidString)" }
+        return "post-\(item.id)"
+    }
+
+    private func strip(_ item: Post) -> [StripItem] {
+        var entries: [StripItem] = []
+        for position in [-1, 0, 1] {
+            let entry: StripItem
+            if position == 0 {
+                entry = StripItem(id: stripKey(item, local, draftItem), post: item, attachment: local, draftItem: draftItem, position: 0)
+            } else if let next = neighbor(position) {
+                entry = StripItem(id: stripKey(next.0, next.1, next.2), post: next.0, attachment: next.1, draftItem: next.2, position: position)
+            } else {
+                continue
+            }
+            if !entries.contains(where: { $0.id == entry.id }) { entries.append(entry) }
+        }
+        return entries
+    }
+
+    /// The poster stays underneath until the video's first frame is on screen, then the video
+    /// fades in over it (web: poster until `loadeddata`, then a 120 ms fade; no size jump).
+    private func slot(_ entry: StripItem, current: Bool) -> some View {
+        let videoShown = current && playback.active && playback.ready && !playback.inPiP
+        return ZStack {
+            poster(entry.post, attachment: entry.attachment, draftItem: entry.draftItem)
+                .opacity(videoShown ? 0 : 1)
+                .accessibilityHidden(videoShown)
+            if current && playback.active {
+                PostVideoSurface(playerLayer: playback.layer)
+                    .opacity(videoShown ? 1 : 0)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(entry.post.imageAlt ?? "Post video")
+                    .accessibilityIdentifier("post-video")
+                    .accessibilityHidden(!videoShown)
+            }
+        }
+        .animation(reduced ? nil : Self.overlayFade, value: videoShown)
+        // Tests check the media, caption and buttons always belong to the same post.
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier(current ? "media-item-\(entry.post.id)" : "media-neighbour")
+    }
+
+    /// 120 ms out (with a slide, and the video's fade-in), 160 ms back in (web `--viewer-easing`).
+    static let overlayFade = Animation.timingCurve(0.65, 0, 0.35, 1, duration: 0.12)
+    static let overlayReturn = Animation.timingCurve(0.65, 0, 0.35, 1, duration: 0.16)
 
     private func mediaFit(in size: CGSize) -> CGSize {
         let ratio = playback.aspectRatio ?? posterRatio
@@ -299,6 +370,8 @@ struct PostMediaViewer: View {
         // Like web: the item follows the finger only when there is a neighbour that way.
         // Pulling down with no previous item is the close gesture (handled on release).
         let allowed = distance < 0 ? canGoForward : canGoBack
+        // On the last item a pull up follows at 0.72 (and shrinks): letting go closes onto what follows.
+        if distance < 0 && endsHere { return CGSize(width: 0, height: distance * 0.72) }
         return CGSize(width: 0, height: allowed ? distance : distance * 0.18)
     }
 
@@ -347,15 +420,23 @@ struct PostMediaViewer: View {
 
     @discardableResult
     private func move(_ direction: Int, size: CGSize, from: CGSize = .zero) -> Bool {
-        guard slide == nil, !commentsOpen, !captionOpen, direction < 0 ? canGoBack : canGoForward else { return false }
+        guard slide == nil, shown, !commentsOpen, !captionOpen else { return false }
+        let target = step(direction)
+        switch target {
+        case .none: return false
+        case .end:
+            // Past the last post: close (eased) and let the list show what follows.
+            leave(pastEnd: true)
+            return true
+        case .attachment, .post: break
+        }
         func select() {
-            let nextAttachment = attachmentIndex + direction
-            if nextAttachment >= 0 && nextAttachment < attachmentCount(post) {
-                attachmentIndex = nextAttachment
-            } else {
-                let next = currentIndex + direction
+            switch target {
+            case .attachment(let next): attachmentIndex = next
+            case .post(let next, let attachment):
                 index = next
-                attachmentIndex = direction < 0 ? max(0, attachmentCount(posts[next]) - 1) : 0
+                attachmentIndex = attachment
+            case .end, .none: break
             }
             // `immersive` is deliberately left alone: hidden controls stay hidden on the next item.
             scale = 1
@@ -371,12 +452,15 @@ struct PostMediaViewer: View {
         } else {
             slide = from
             let sign = -CGFloat(direction)
+            // The overlays fade out with the slide and the next item's fade in (no pop).
+            withAnimation(Self.overlayFade) { overlaysFaded = true }
             withAnimation(Motion.page(reduced: false), completionCriteria: .logicallyComplete) {
                 slide = CGSize(width: 0, height: size.height * sign)
             } completion: {
                 var transaction = Transaction()
                 transaction.disablesAnimations = true
                 withTransaction(transaction) { select() }
+                withAnimation(Self.overlayReturn) { overlaysFaded = false }
             }
         }
         return true
@@ -412,6 +496,12 @@ struct PostMediaViewer: View {
         posterRatio = imageRatio(post)
         // A live post's full photo or video loads only now (web `loadFullMedia`).
         if draft == nil { model.loadFullLiveMedia(post.id) }
+        // The neighbours' images are read ahead too (web: the next item is decoded before it slides in).
+        for direction in [-1, 1] {
+            if let attachment = neighbor(direction)?.1 {
+                LocalPostImage.prefetch(model.postMedia, attachment, attachment.isVideo ? .poster : .full)
+            }
+        }
         loadedVideo = nil
         loadVideoIfReady()
     }
@@ -443,10 +533,16 @@ struct PostMediaViewer: View {
         }
     }
 
-    private func leave(postId: String? = nil) {
+    private func leave(postId: String? = nil, pastEnd: Bool = false) {
+        let opened = posts.indices.contains(initialIndex) ? posts[initialIndex].id : post.id
+        let last = post.id
         dismiss {
             if let postId, let onPost { onPost(postId) }
-            else { close() }
+            else {
+                // The list lands on the post last viewed, or past the end on what follows it.
+                if draft == nil { onExit?(PostViewerExit(opened: opened, last: last, ended: pastEnd)) }
+                close()
+            }
         }
     }
 
@@ -461,6 +557,8 @@ struct PostMediaViewer: View {
 
     private func chrome(_ item: Post, size: CGSize) -> some View {
         let wide = size.width >= AppShell.wideBreakpoint
+        let arrowOffset = CGFloat(PostViewerLayout.arrowCentreOffset(draft: draft != nil))
+        let faded = overlaysFaded ? 0.0 : 1.0
         return ZStack(alignment: .topLeading) {
             if captionOpen || commentsOpen {
                 Color.black.opacity(0.48)
@@ -473,38 +571,68 @@ struct PostMediaViewer: View {
                     circleButton("xmark", label: "Close fullscreen media", identifier: "close-media") { leave() }
                     Spacer()
                     // "AI generated" for this item only, level with the close button (web `.viewer-ai`).
-                    if draft == nil, PostAI.mediaIsAi(item, position: attachmentIndex) { AiLabel() }
+                    if draft == nil, PostAI.mediaIsAi(item, position: attachmentIndex) { AiLabel().opacity(faded) }
                 }
                 .padding(18)
                 Spacer(minLength: 0)
-                if !commentsOpen && draft == nil {
-                    HStack(alignment: .bottom) {
-                        Spacer()
-                        actions(item)
-                    }
-                    .padding(.horizontal, 18)
-                    .padding(.bottom, 10)
-                }
                 footer(item, height: size.height)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("media-footer-\(item.id)")
+                    .opacity(faded)
             }
-            if (canGoBack || canGoForward) && !commentsOpen && !captionOpen {
-                HStack {
-                    Spacer()
-                    VStack(spacing: 10) {
-                        chevronButton("chevron.up", label: "Previous media", identifier: "media-previous") { move(-1, size: size) }
-                            .opacity(canGoBack ? 1 : 0).disabled(!canGoBack).accessibilityHidden(!canGoBack)
-                        chevronButton("chevron.down", label: "Next media", identifier: "media-next") { move(1, size: size) }
-                            .opacity(canGoForward ? 1 : 0).disabled(!canGoForward).accessibilityHidden(!canGoForward)
-                    }
+            // Like and comment on the right, stacked and vertically centred (web `.media-actions`).
+            // Under an open caption they give way (web: the caption shade covers them), so they
+            // never sit on the expanded caption's collapse button.
+            if draft == nil {
+                actions(item)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("media-actions-\(item.id)")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                    .padding(.trailing, 18)
+                    .opacity(captionOpen ? 0 : faded)
+                    .allowsHitTesting(!captionOpen)
+                    .accessibilityHidden(captionOpen)
+            }
+            // Up and down keep a 28pt gap above and below that stack (web `--viewer-actions-half` + 28px).
+            if (canGoBack || canGoForward || endsHere) && !commentsOpen && !captionOpen {
+                let forward = canGoForward || endsHere
+                ZStack {
+                    chevronButton("chevron.up", label: "Previous media", identifier: "media-previous") { move(-1, size: size) }
+                        .opacity(canGoBack ? 1 : 0).disabled(!canGoBack).accessibilityHidden(!canGoBack)
+                        .offset(y: -arrowOffset)
+                    chevronButton("chevron.down", label: "Next media", identifier: "media-next") { move(1, size: size) }
+                        .opacity(forward ? 1 : 0).disabled(!forward).accessibilityHidden(!forward)
+                        .offset(y: arrowOffset)
                 }
-                .padding(.horizontal, 12)
-                .frame(maxHeight: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
+                .padding(.trailing, 18 + CGFloat(PostViewerLayout.actionWidth - PostViewerLayout.arrowSize) / 2)
+                .opacity(faded)
             }
+            // Above the like and comment buttons (web z-index 3); it eases in and out (220 ms
+            // ease-in-out; a side drawer on wide windows), a fade with Reduce Motion.
             if commentsOpen {
                 drawer(item, wide: wide, height: size.height)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-                    .transition(reduced ? .opacity : .move(edge: .bottom))
+                    .transition(reduced ? .opacity : .move(edge: wide ? .trailing : .bottom))
+                    .zIndex(3)
             }
+        }
+    }
+
+    private func openComments() {
+        commentsClosing = false
+        animate(reduced, Motion.small(reduced:)) {
+            captionOpen = false
+            commentsOpen = true
+        }
+    }
+
+    private func closeComments() {
+        commentsClosing = true
+        withAnimation(Motion.small(reduced: reduced), completionCriteria: .removed) {
+            commentsOpen = false
+        } completion: {
+            if !commentsOpen { commentsClosing = false }
         }
     }
 
@@ -544,7 +672,7 @@ struct PostMediaViewer: View {
     }
 
     private func actions(_ item: Post) -> some View {
-        VStack(spacing: 12) {
+        VStack(spacing: CGFloat(PostViewerLayout.actionGap)) {
             Button {
                 if !item.liked { Haptics.like() }
                 model.togglePostLike(item.id)
@@ -556,10 +684,7 @@ struct PostMediaViewer: View {
             .accessibilityValue("\(item.likes) likes")
             .accessibilityIdentifier("media-like")
             Button {
-                animate(reduced, Motion.page(reduced:)) {
-                    captionOpen = false
-                    commentsOpen = true
-                }
+                if commentsOpen { closeComments() } else { openComments() }
             } label: {
                 actionTile(icon: .comment, count: item.comments.count, highlighted: false)
             }
@@ -576,7 +701,7 @@ struct PostMediaViewer: View {
             Text("\(count)").font(.lexend(11.2))
         }
         .foregroundStyle(highlighted ? theme.accent : .white)
-        .frame(width: 60, height: 44)
+        .frame(width: CGFloat(PostViewerLayout.actionWidth), height: CGFloat(PostViewerLayout.actionHeight))
         .background(.black.opacity(0.66), in: RoundedRectangle(cornerRadius: 14))
     }
 
@@ -592,7 +717,7 @@ struct PostMediaViewer: View {
                 draftRow(draft)
             } else {
                 if !item.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    caption(item.text, height: height)
+                    caption(item, height: height)
                 }
                 authorRow(item)
             }
@@ -676,11 +801,14 @@ struct PostMediaViewer: View {
     }
 
     @ViewBuilder
-    private func caption(_ text: String, height: CGFloat) -> some View {
+    private func caption(_ item: Post, height: CGFloat) -> some View {
+        let text = SearchHighlight.text(item.text, query: query, theme: theme)
+        let toggle = PostViewerCaption.showsToggle(truncated: captionCut[item.id] ?? false, captionOpen: captionOpen,
+                                                   commentsOpen: commentsOpen, commentsClosing: commentsClosing)
         if captionOpen {
             HStack(alignment: .top, spacing: 8) {
                 ScrollView {
-                    Text(SearchHighlight.text(text, query: query, theme: theme))
+                    Text(text)
                         .font(.lexend(15))
                         .lineSpacing(4)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -688,18 +816,15 @@ struct PostMediaViewer: View {
                 .scrollIndicators(.visible)
                 .frame(height: min(height * 0.48, 350))
                 .accessibilityIdentifier("media-caption-expanded")
-                captionButton
+                if toggle { captionButton }
             }
         } else {
-            HStack(alignment: .center, spacing: 8) {
-                Text(SearchHighlight.text(text, query: query, theme: theme))
-                    .font(.lexend(15))
-                    .lineSpacing(4)
-                    .lineLimit(2)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("media-caption")
-                captionButton
+            // "Show full text" only when the two lines really cut the caption (measured, and again
+            // whenever the width changes), and never while the comments are open or closing.
+            ViewerCaptionPreview(text: text, report: { cut in captionCut[item.id] = cut }) {
+                if toggle { captionButton }
             }
+            .id(item.id)
         }
     }
 
@@ -750,6 +875,8 @@ struct PostMediaViewer: View {
 
     private func authorRow(_ item: Post, time: String) -> some View {
         let author = model.person(item.authorId)
+        // The name the post's audience sees (web `postAuthorName`): public posts the username.
+        let name = author.map { DisplayName.postAuthor($0, post: item) } ?? ""
         // Only the author sees who a post is for, as its icon (web viewer, 29 Nov 2026).
         let ownAudience = model.isOwnPost(item) ? AudienceKind(audience: item.audience) : nil
         return HStack(spacing: 8) {
@@ -762,7 +889,7 @@ struct PostMediaViewer: View {
                 HStack(spacing: 10) {
                     Avatar(path: author?.avatar, size: 40, id: author?.id, name: author?.name)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(SearchHighlight.text(author?.name ?? "", query: query, theme: theme)).font(.lexend(15, .bold)).lineLimit(1)
+                        Text(SearchHighlight.text(name, query: query, theme: theme)).font(.lexend(15, .bold)).lineLimit(1)
                         HStack(spacing: 4) {
                             Text(ownAudience == nil ? time : "\(time) ·")
                             if let ownAudience { AudienceIconView(kind: ownAudience, size: 14) }
@@ -773,7 +900,8 @@ struct PostMediaViewer: View {
                 }
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel([author?.name ?? "", time, ownAudience?.postLabel].compactMap { $0 }.joined(separator: ", "))
+            .accessibilityLabel([name, time, ownAudience?.postLabel].compactMap { $0 }.joined(separator: ", "))
+            .accessibilityIdentifier("media-author")
             .accessibilityHint("Opens the author's profile")
             Spacer(minLength: 0)
             if onPost != nil {
@@ -799,13 +927,48 @@ struct PostMediaViewer: View {
             .background(theme.surface.ignoresSafeArea(edges: .bottom))
             .clipShape(UnevenRoundedRectangle(topLeadingRadius: wide ? 0 : 23, topTrailingRadius: wide ? 0 : 23))
             .overlay(alignment: .topTrailing) {
-                circleButton("xmark", label: "Close comments", identifier: "media-close-comments") {
-                    animate(reduced, Motion.page(reduced:)) { commentsOpen = false }
-                }
+                circleButton("xmark", label: "Close comments", identifier: "media-close-comments") { closeComments() }
                 .padding(.trailing, 12)
                 .padding(.top, 8)
             }
             .environment(\.colorScheme, theme.isDark ? .dark : .light)
+    }
+}
+
+/// The caption's two-line preview, measured against its full height (web `truncated`: the
+/// paragraph's scroll height against its client height, on every resize). Keyed by the post, so a
+/// new post never shows the previous one's button.
+private struct ViewerCaptionPreview<Toggle: View>: View {
+    let text: AttributedString
+    let report: (Bool) -> Void
+    @ViewBuilder let toggle: () -> Toggle
+    @State private var full: CGFloat = 0
+    @State private var shown: CGFloat = 0
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            Text(text)
+                .font(.lexend(15))
+                .lineSpacing(4)
+                .lineLimit(2)
+                .accessibilityIdentifier("media-caption")
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(alignment: .topLeading) {
+                    // The whole caption at the same width, unseen: its height says whether two lines cut it.
+                    Text(text)
+                        .font(.lexend(15))
+                        .lineSpacing(4)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .hidden()
+                        .accessibilityHidden(true)
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { full = $0 }
+                }
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shown = $0 }
+            toggle()
+        }
+        .onChange(of: PostViewerCaption.isCut(full: Double(full), shown: Double(shown)), initial: true) { _, cut in
+            report(cut)
+        }
     }
 }
 

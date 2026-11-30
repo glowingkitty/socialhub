@@ -89,6 +89,13 @@ private struct CenterPostPanelKey: EnvironmentKey {
     static let defaultValue: (String) -> Void = { _ in }
 }
 
+/// The list hosting the full-screen viewer (web PostsOverview: the feed and the profile Posts
+/// tab): past the last post the viewer closes onto what follows, and closing lands on the post
+/// last viewed. Nil elsewhere (post detail, dialogs): the viewer just closes.
+private struct PostViewerLandingKey: EnvironmentKey {
+    static let defaultValue: ((PostViewerExit) -> Void)? = nil
+}
+
 /// The list a card is in (web `PostListScopeContext`): its place opens that list's map.
 private struct PostListScopeKey: EnvironmentKey {
     static let defaultValue: PostListScope = .feed
@@ -104,11 +111,17 @@ extension EnvironmentValues {
         get { self[PostListScopeKey.self] }
         set { self[PostListScopeKey.self] = newValue }
     }
+
+    var postViewerLanding: ((PostViewerExit) -> Void)? {
+        get { self[PostViewerLandingKey.self] }
+        set { self[PostViewerLandingKey.self] = newValue }
+    }
 }
 
 struct PostCard: View {
     @Environment(\.centerPostPanel) private var centerPanel
     @Environment(\.postListScope) private var listScope
+    @Environment(\.postViewerLanding) private var viewerLanding
     @Environment(\.searchHighlight) private var query
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -126,6 +139,8 @@ struct PostCard: View {
     @State private var visiblePanel: Panel?
     @State private var expanded = false
     @State private var fullscreen = false
+    /// How the viewer was left, applied once it is gone (the list lands on the post last viewed).
+    @State private var viewerExit: PostViewerExit?
     @State private var transitionTask: Task<Void, Never>?
 
     init(post: Post, gallery: [Post] = [], startsWithComments: Bool = false, sharedAuthor: SharedPostAuthor? = nil) {
@@ -207,10 +222,16 @@ struct PostCard: View {
                 expanded = true
             }
         }
-        .coverPresentation(isPresented: $fullscreen) {
+        .coverPresentation(isPresented: $fullscreen, onDismiss: {
+            guard let exit = viewerExit else { return }
+            viewerExit = nil
+            viewerLanding?(exit)
+        }) {
             let index = gallery.firstIndex { $0.id == item.id }
             PostMediaViewer(posts: index == nil ? [item] : gallery, initialIndex: index ?? 0,
-                            close: { presentMedia(false) })
+                            close: { presentMedia(false) },
+                            closesPastEnd: viewerLanding != nil && index != nil,
+                            onExit: { viewerExit = $0 })
                 .environment(model)
                 .environment(\.theme, theme)
                 .environment(\.searchHighlight, query)
@@ -533,7 +554,8 @@ struct PostOwnIconButtons: View {
                     .frame(width: 36, height: 36)
                     .contentShape(Circle())
             }
-            .buttonStyle(.pressableFlat)
+            // The shared button shadow and press feedback (web b65c972).
+            .buttonStyle(.pressable)
             .help(kind.postLabel)
             .accessibilityLabel(PostOwnIcons.audienceLabel(post.audience))
             .audienceGlyphHook(kind)
@@ -545,7 +567,7 @@ struct PostOwnIconButtons: View {
                         .frame(width: 36, height: 36)
                         .contentShape(Circle())
                 }
-                .buttonStyle(.pressableFlat)
+                .buttonStyle(.pressable)
                 .help(PostOwnIcons.linkHint)
                 .accessibilityLabel(PostOwnIcons.linkLabel)
                 .accessibilityIdentifier("post-link-icon-\(post.id)")

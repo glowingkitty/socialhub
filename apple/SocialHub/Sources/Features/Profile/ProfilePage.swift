@@ -187,6 +187,12 @@ struct ProfilePage: View {
             .environment(\.centerPostPanel, { id in
                 withAnimation(reduced ? nil : .easeInOut(duration: 0.3)) { reader.scrollTo(id, anchor: .center) }
             })
+            // The full-screen viewer: closing (also past the last post; profiles have no breaks)
+            // lands on the post last viewed (web PostsOverview `closeMedia`).
+            .environment(\.postViewerLanding, { exit in
+                guard case .post(let id) = PostViewerFlow.landing(exit, shownIDs: [], hasMore: false, paged: false) else { return }
+                reader.scrollTo(id, anchor: .center)
+            })
             .collapsesViewOptions(onCollapse: collapseControls)
             .environment(\.scrollActivity, {
                 shellScrollActivity?()

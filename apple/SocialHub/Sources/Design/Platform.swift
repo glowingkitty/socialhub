@@ -93,14 +93,15 @@ extension View {
     /// iOS: `fullScreenCover(isPresented:)`. macOS: a sheet sized like a large window.
     func coverPresentation<Content: View>(
         isPresented: Binding<Bool>,
+        onDismiss: (() -> Void)? = nil,
         @ViewBuilder content: @escaping () -> Content
     ) -> some View {
         #if os(iOS)
-        return fullScreenCover(isPresented: isPresented) {
+        return fullScreenCover(isPresented: isPresented, onDismiss: onDismiss) {
             content().holdsShellControls()
         }
         #else
-        return sheet(isPresented: isPresented) {
+        return sheet(isPresented: isPresented, onDismiss: onDismiss) {
             content().frame(minWidth: 720, idealWidth: 1000, minHeight: 600, idealHeight: 760).holdsShellControls()
         }
         #endif

@@ -69,11 +69,14 @@ final class PostMediaViewerUITests: SocialHubUITestCase {
         point(stage).tap()
         waitFor(close)
 
-        caption.tap()
-        waitFor(element(app, "media-caption-expanded"))
-        XCTAssertEqual(caption.label, "Collapse caption")
-        caption.tap()
-        XCTAssertTrue(element(app, "media-caption-expanded").waitForNonExistence(timeout: 4))
+        // The expand button exists only when two lines cut the caption (a phone; a wide iPad may fit it).
+        if caption.waitForExistence(timeout: 2) {
+            caption.tap()
+            waitFor(element(app, "media-caption-expanded"))
+            XCTAssertEqual(caption.label, "Collapse caption")
+            caption.tap()
+            XCTAssertTrue(element(app, "media-caption-expanded").waitForNonExistence(timeout: 4))
+        }
 
         stage.pinch(withScale: 1.8, velocity: 1)
         expectation(for: NSPredicate(format: "value == %@", "Zoomed in"), evaluatedWith: stage)
@@ -286,9 +289,11 @@ final class PostMediaViewerUITests: SocialHubUITestCase {
             snapshot(app, "\(device)-\(appearance)-post-image-viewer-focus")
             point(stage).tap()
             waitFor(app.buttons["close-media"])
-            app.buttons["media-caption-toggle"].tap()
-            waitFor(element(app, "media-caption-expanded"))
-            snapshot(app, "\(device)-\(appearance)-post-image-caption")
+            if app.buttons["media-caption-toggle"].waitForExistence(timeout: 2) {
+                app.buttons["media-caption-toggle"].tap()
+                waitFor(element(app, "media-caption-expanded"))
+                snapshot(app, "\(device)-\(appearance)-post-image-caption")
+            }
             app.buttons["close-media"].tap()
             XCTAssertTrue(element(app, "media-viewer").waitForNonExistence(timeout: 5))
 

@@ -178,6 +178,45 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Full-screen viewer fixes (30 Nov 2026, mirrors web `a59d08d`, `2eb4d53`, `b65c972`;
+  `PostMediaViewer.swift`, `PostCard.swift`, `PostsMediaGrid.swift`, `PostsScreen.swift`,
+  `ProfilePage.swift`, `Platform.swift` `coverPresentation(isPresented:onDismiss:)`). Kit:
+  `PostViewerFlow.swift` (`PostViewerFlow.step`/`.landing`, `PostViewerExit`, `PostViewerLanding`,
+  `PostViewerLayout`, `PostViewerCaption`, `PostPaging.breakEnd`); kit test `PostViewerFlowTests`
+  (7), compiled with `swift build --build-tests`, not run. What changed: the comments drawer eases
+  in and out (220 ms ease-in-out; from the bottom, from the right on windows ≥ 900 pt; a fade with
+  Reduce Motion) and sits above like/comment; "show full text" only when the two-line preview is
+  really cut (the full caption measured at the same width, again on every size change, kept per
+  post) and never while the comments are open or still closing; like and comment on the right,
+  stacked (56 × 44 pt, 8 pt gap) and vertically centred, the arrows 28 pt above and below them
+  (centre ± 98 pt; ± 50 pt in draft mode), 44 pt targets, hidden with the controls on tap.
+  Flicker: the viewer keeps the current item and both neighbours rendered in one strip keyed by
+  attachment/post id, so the next item's image is loaded and decoded before it slides in and its
+  view becomes the current one without a rebuild (before, the neighbour was only built once a
+  drag began and the main poster was re-created by `.id` after each move, so `LocalPostImage` and
+  `DraftViewerImage` could show a blank frame); neighbours' files are also prefetched; the
+  caption, author row, like/comment, arrows and AI label fade out (120 ms) with the slide and in
+  (160 ms) on the next item; a video keeps its poster until `isReadyForDisplay`, then crossfades
+  (120 ms) instead of swapping. Past the last post (Next, the Down key, or a pull up that follows
+  the finger and shrinks) the viewer closes eased and the feed scrolls to the "Around you" break
+  after that batch (or "Show more posts"); closing otherwise lands on the post last viewed
+  (centred, only when it differs from the one opened); profile Posts tab: on the post last viewed.
+  The viewer's author name follows `DisplayName.postAuthor` (public posts: the username). The
+  post's own audience/link icons use `.pressable` (the shared button shadow and press feedback,
+  web `b65c972`). New UI tests `PostViewerFixesUITests` (7: actions geometry; caption button and
+  comments; drawer with and without Reduce Motion; stepping through posts with the media, footer
+  and like/comment always of the same post, the stand-in for the web frame test; landing on the
+  last viewed post; past the end onto `around-you`; author name by audience; screenshots
+  `post-viewer-actions`, `post-viewer-comments`, `post-viewer-end`; web states
+  `post-viewer-actions`, `post-viewer-comments` in `apple-reference.mjs`). Changed:
+  `PostMediaViewerUITests.testPhotoFocusCaptionZoomAndSwipe` and `testMediaViewerScreenshots` tap
+  the expand button only when it exists (a wide iPad may fit the caption in two lines). Parity
+  differences (defects to review, not allowed exceptions): under an expanded caption like/comment
+  fade out on Apple (the web dims them under its caption shade), because Apple's collapse button
+  sits at the expanded caption's top right; landing scrolls whenever the post last viewed differs
+  from the one opened (the web scrolls only when it is not fully in view); the like/comment tiles
+  keep Apple's dark fill (pre-existing). App files syntax-checked (`swiftc -parse`).
+
 - Map fixes (29 Nov 2026, mirrors web PostSheet.tsx): tapping a post pin on the Posts map or a
   profile map opens a bottom sheet on iPhone (`Features/Posts/PostSheet.swift`: fully in view,
   grabber, Close top right, swipe down to close, the whole sheet scrolls only when the posts are
@@ -1392,6 +1431,11 @@ reminder cancelled on another device before this device syncs) will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Viewer fixes (web `a59d08d`, ported 30 Nov 2026; see "Written but unrun"). Follow-ups: like and
+  comment under an expanded caption (Apple fades them out, the web dims them under its shade);
+  closing lands with a centred scroll even when the post last viewed is already fully in view
+  (the web checks first).
 
 - Composer place picker and photo editing (web `695b88a`, ported 29 Nov 2026; see "Written but
   unrun"). Parity pass: the web diff (`PlacePicker.tsx`, `post-location.ts`, `PostComposer.tsx`,

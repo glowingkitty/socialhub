@@ -57,7 +57,7 @@ struct PostsScreen: View {
         let focus = model.postMapFocus?.forScope(.feed)
         ZStack(alignment: .topLeading) {
             ScrollViewReader { reader in
-                list(discovery, pinned: pinned, aiHidden: ai.hidden)
+                list(discovery, pinned: pinned, aiHidden: ai.hidden, reader: reader)
                     .environment(\.centerPostPanel, { id in
                         withAnimation(reduced ? nil : .easeInOut(duration: 0.3)) { reader.scrollTo(id, anchor: .center) }
                     })
@@ -147,7 +147,7 @@ struct PostsScreen: View {
         return media
     }
 
-    private func list(_ posts: [Post], pinned: Post?, aiHidden: Int) -> some View {
+    private func list(_ posts: [Post], pinned: Post?, aiHidden: Int, reader: ScrollViewProxy) -> some View {
         let grid = model.postsGrid
         let groups = feedGroups(posts, pinned: pinned, grid: grid)
         let ordered = groups.flatMap(\.items)
@@ -224,11 +224,12 @@ struct PostsScreen: View {
                                                       latestID: grid ? pinned?.id : nil, revealFocus: $revealFocus)
                                     if PostPaging.breakAfter(end: end, shown: page.shown, hasMore: hasMore) {
                                         AroundYouSection(picks: nearbyPicks(block: PostPaging.block(end: end)), width: columnWidth)
-                                        if end >= page.shown { more }
+                                            .id(Self.breakID(end))
+                                        if end >= page.shown { more.id(Self.moreID) }
                                     }
                                 }
                             }
-                            if hasMore && !PostPaging.endsAtBreak(shown: page.shown) { more }
+                            if hasMore && !PostPaging.endsAtBreak(shown: page.shown) { more.id(Self.moreID) }
                         }
                     }
                     .id(grid)
@@ -238,12 +239,42 @@ struct PostsScreen: View {
                 .animation(Motion.small(reduced: reduced), value: grid)
             }
         }
+        // The full-screen viewer: past the last post it closes onto the "Around you" break (or
+        // "Show more posts") after that batch; closing lands on the post last viewed (web
+        // PostsOverview `closeMedia`).
+        .environment(\.postViewerLanding, { exit in
+            let target = PostViewerFlow.landing(exit, shownIDs: shownPosts.map(\.id), pinnedID: grid ? nil : pinned?.id,
+                                                hasMore: hasMore, paged: true)
+            land(target, near: exit.last, reader: reader)
+        })
         // Fetch the next few images before they scroll in, including the ones behind the button.
         .environment(\.prefetchPostsAfter, { id in
             guard let index = shownPosts.firstIndex(where: { $0.id == id }) else { return }
             model.prefetchPostImages(PostPaging.prefetch(ordered, after: index, shown: page.shown, hasMore: hasMore),
                                      grid: grid)
         })
+    }
+
+    static func breakID(_ end: Int) -> String { "posts-break-\(end)" }
+    static let moreID = "posts-show-more"
+
+    /// After the viewer closed: the post last viewed in view at once (it may be far from where the
+    /// viewer opened), then past the end the break or button after it, eased.
+    private func land(_ target: PostViewerLanding, near last: String, reader: ScrollViewProxy) {
+        let after: String
+        switch target {
+        case .stay: return
+        case .post(let id):
+            reader.scrollTo(id, anchor: .center)
+            return
+        case .pageBreak(let end): after = Self.breakID(end)
+        case .showMore: after = Self.moreID
+        }
+        reader.scrollTo(last, anchor: .center)
+        Task { @MainActor in
+            await Task.yield()
+            withAnimation(reduced ? nil : Motion.page) { reader.scrollTo(after, anchor: .top) }
+        }
     }
 
     /// "Public posts" from the server for live guests (web PostsPage `guest-public-posts`).

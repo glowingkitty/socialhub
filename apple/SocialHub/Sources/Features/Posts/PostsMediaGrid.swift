@@ -50,8 +50,11 @@ struct PostsMediaGrid: View {
     var latestID: String? = nil
     var revealFocus: AccessibilityFocusState<String?>.Binding? = nil
     @Environment(\.prefetchPostsAfter) private var prefetch
+    @Environment(\.postViewerLanding) private var viewerLanding
     @State private var selection: Post?
     @State private var pendingDetail: String?
+    /// How the viewer was left, applied once it is gone (the grid lands on the post last viewed).
+    @State private var viewerExit: PostViewerExit?
 
     static func hasMedia(_ post: Post) -> Bool {
         post.attachments?.isEmpty == false || post.image != nil || post.video != nil || post.pendingMediaCount > 0
@@ -67,6 +70,7 @@ struct PostsMediaGrid: View {
                     .modifier(OwnPostHighlight(active: model.publishedPostID == post.id, radius: 12))
                     .modifier(RevealFocus(focus: revealFocus, id: post.id))
                     .onAppear { prefetch(post.id) }
+                    .id(post.id)
             }
         }
         .coverPresentation(item: $selection, onDismiss: openDetail) { post in
@@ -75,7 +79,9 @@ struct PostsMediaGrid: View {
                             close: { present(nil) }, onPost: { id in
                                 pendingDetail = id
                                 present(nil)
-                            })
+                            },
+                            closesPastEnd: viewerLanding != nil && index != nil,
+                            onExit: { viewerExit = $0 })
                 .environment(model)
                 .environment(\.theme, theme)
                 .environment(\.searchHighlight, query)
@@ -90,6 +96,10 @@ struct PostsMediaGrid: View {
     }
 
     private func openDetail() {
+        if let exit = viewerExit {
+            viewerExit = nil
+            viewerLanding?(exit)
+        }
         guard let id = pendingDetail else { return }
         pendingDetail = nil
         animate(reduced, Motion.page(reduced:)) { model.push(.post(id)) }
