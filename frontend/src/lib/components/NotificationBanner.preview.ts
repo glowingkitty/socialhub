@@ -1,7 +1,7 @@
 import type { Banner } from "#lib/notifications";
 
 const list: Banner[] = [
-  { id: "preview-request", kind: "request", title: "river_jo wants to connect", body: "Tap to review the request" },
+  { id: "preview-request", kind: "request", title: "river_jo says you’ve met", body: "Tap to see the request in People" },
   { id: "preview-message", kind: "message", title: "mika_42", body: "See you at the repair café tomorrow?" },
 ];
 export default { list };

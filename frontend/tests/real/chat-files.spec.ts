@@ -9,7 +9,7 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { open as openFile, readFile, stat } from 'node:fs/promises';
 import { mockPlaces } from '../contact-helpers';
-import { account, acceptProfileSheet, cliDevice, guestName, openAccount, opened, showToCamera, signUp, type Account } from './backend';
+import { account, acceptProfileSheet, cliDevice, guestName, openAccount, opened, showToCamera, signUp, type Account, acceptRequest } from './backend';
 
 const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
 
@@ -187,10 +187,7 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
     await b.getByRole('button', { name: 'Save and send request' }).click();
     await showToCamera(b, null);
     await a.goto('/#people');
-    const row = a.getByRole('button', { name: `${ben} wants to connect`, exact: true });
-    await expect(row).toBeVisible({ timeout: 30_000 });
-    await row.click();
-    await a.getByRole('dialog', { name: 'Connection requests' }).getByRole('button', { name: `Accept ${ben}` }).click();
+    await acceptRequest(a, ben);
 
     await a.goto('/#chats');
     await opened(a);

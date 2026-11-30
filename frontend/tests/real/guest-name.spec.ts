@@ -62,7 +62,6 @@ test('guests connect by their private name, then one signs up and keeps it @phon
     await page.getByRole('button', { name: 'Close share profile' }).click();
     await page.goto('/#people');
     await acceptRequest(page, lena, 60_000);
-    await page.getByRole('button', { name: 'Close connection requests' }).click();
     await expect(page.locator('.people-grid').getByText(lena, { exact: true }).first()).toBeVisible({ timeout: 60_000 });
 
     // Lena sees Marco by his name.

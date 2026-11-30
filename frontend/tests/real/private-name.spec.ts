@@ -61,7 +61,6 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
 
     await page.goto('/#people');
     await acceptRequest(page, guest);
-    await page.getByRole('button', { name: 'Close connection requests' }).click();
 
     // B sees A by the private name (from A's encrypted peer card), not by the username.
     await other.goto('/#people');

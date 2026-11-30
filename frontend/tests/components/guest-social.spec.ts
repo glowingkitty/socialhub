@@ -12,7 +12,7 @@ test("banners stack in a polite live region and open, dismiss and swipe away", a
   await page.clock.pauseAt(Date.now() + 1000);
   await expect(region).toHaveAttribute("aria-live", "polite");
   await expect(region.locator(".notification-banner")).toHaveCount(3);
-  await expect(region.getByRole("button", { name: /Connection request: river_jo wants to connect/ })).toBeVisible();
+  await expect(region.getByRole("button", { name: /Connection request: river_jo says you’ve met/ })).toBeVisible();
   // Inside the safe area at the top, never wider than the viewport.
   const box = (await region.boundingBox())!;
   expect(box.y).toBeGreaterThanOrEqual(0);

@@ -73,7 +73,6 @@ async function connectByQr(owner: Page, friend: Page, friendName: string) {
   await expect(friend.getByRole('heading', { name: 'Connection request sent.' })).toBeVisible({ timeout: 30_000 });
   await owner.goto('/#people');
   await acceptRequest(owner, friendName);
-  await owner.getByRole('button', { name: 'Close connection requests' }).click();
 }
 async function startChat(page: Page, name: string) {
   await page.goto('/#chats');

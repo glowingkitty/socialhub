@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
-import { acceptProfileSheet, guestName, opened, showToCamera } from './backend';
+import { acceptProfileSheet, guestName, opened, showToCamera, acceptRequest } from './backend';
 
 // Three guests in three browser contexts, connected by QR: "You've both met" shows only real
 // shared connections, computed from end-to-end encrypted peer cards; private messengers stay in
@@ -33,13 +33,7 @@ async function connect(scanner: Page, shower: Page, scannerName: string, showerN
   await showToCamera(scanner, null);
   await expect(scanner.getByRole('heading', { name: 'Connection request sent.' })).toBeVisible({ timeout: 30_000 });
   await shower.goto('/#people');
-  const row = shower.getByRole('button', { name: `${scannerName} wants to connect`, exact: true });
-  await expect(row).toBeVisible({ timeout: 30_000 });
-  await row.click();
-  const requests = shower.getByRole('dialog', { name: 'Connection requests' });
-  await requests.getByRole('button', { name: `Accept ${scannerName}` }).click();
-  await expect(requests.getByRole('status')).toHaveText(`Connected with ${scannerName}.`);
-  await requests.getByRole('button', { name: 'Close connection requests' }).click();
+  await acceptRequest(shower, scannerName);
 }
 
 async function openProfile(page: Page, name: string) {
