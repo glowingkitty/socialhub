@@ -32,7 +32,8 @@ async function openChat(page: Page, chat: RegExp) {
   // Wait for this chat (the one closing may still be on screen for a moment).
   const name = chat.source.match(/with (\w+)/)![1];
   await expect(log(page)).toHaveCount(1);
-  await expect(page.locator('.chat-header .partner strong')).toContainText(name);
+  // Only that chat's header (the closing chat's panel goes away).
+  await expect(page.locator('.chat-header .partner strong')).toHaveText([new RegExp(name)]);
 }
 async function startRecording(page: Page) {
   await page.getByRole('button', { name: 'Record a voice message' }).click();
