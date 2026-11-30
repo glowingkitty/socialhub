@@ -129,3 +129,10 @@ dialog.voice-block[data-component="VoiceRecordingPill"] p {
     top: 44px;
   }
 }
+/* Wide screens: the page's own top bar has a free middle, but an open chat or profile pane would sit
+   under the pill: the pane moves down too. */
+@media (min-width: 900px) {
+  html[data-voice-pill] .context-pane.sc-appshell {
+    margin-top: 30px;
+  }
+}
