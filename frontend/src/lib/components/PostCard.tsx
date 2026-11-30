@@ -173,7 +173,8 @@ export default function PostCard(props: Props) {
           <div className="post-head-row" data-component="PostCard">
           <button
             onClick={() => onAuthor(author.id)}
-            disabled={!!props.author}
+            // Only the guest preview's sample cards have no profile to open.
+            disabled={!!props.guestPublic}
             className={["author"].filter(Boolean).join(" ")}
             data-component="PostCard"
           >

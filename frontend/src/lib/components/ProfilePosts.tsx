@@ -110,7 +110,8 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
         map={posts.length > 0 && map}
         onCollapse={() => { view.map = false; }}
         onOpen={open}
-        onAuthor={() => {}}
+        // The name and avatar always open the author's profile (owner, 30 Nov 2026), here too.
+        onAuthor={(id) => void openPanel({ kind: "profile", id })}
         onPins={(ids) => setCluster(ids)}
         empty={!posts.length ? <p className="empty">No posts to show yet.</p> : undefined}
       />
@@ -118,7 +119,7 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
         <PostSheet label={cluster.length === 1 ? "Post" : "Posts at this location"} closeLabel={cluster.length === 1 ? "Close post" : "Close posts"}
           onClose={() => setCluster([])}>
           {filtered.filter((post) => cluster.includes(post.id)).map((post) => (
-            <PostCard key={post.id} post={post} dummy={dummy} query={query} onAuthor={() => setCluster([])} />
+            <PostCard key={post.id} post={post} dummy={dummy} query={query} onAuthor={(id) => { setCluster([]); void openPanel({ kind: "profile", id }); }} />
           ))}
         </PostSheet>
       ) : null}

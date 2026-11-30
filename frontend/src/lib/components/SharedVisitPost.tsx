@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { dismissSharedVisit, sharedVisit, startSharedVisit } from "#lib/shared-visit";
 import { useStore } from "#lib/store";
 import PostCard from "./PostCard";
+import { openPanel } from "#lib/panels";
 
 /**
  * A post opened by share link (lib/shared-visit.ts). In the Posts feed: opening it, or the note
@@ -27,7 +28,7 @@ export default function SharedVisitPost({ where }: { where: "feed" | "profile" }
     <div className="sc-postspage post-entry shared-visit-post" data-shared-visit data-post-id={post.id}
       data-post-highlight={sharedVisit.highlight || undefined}>
       <p className="latest-own-label" data-shared-note>Shared with you via link</p>
-      <PostCard post={post} author={author} sharedLink onAuthor={() => {}} />
+      <PostCard post={post} author={author} sharedLink onAuthor={() => void openPanel({ kind: "profile", id: sharedVisit.authorId })} />
     </div>
   );
 }
