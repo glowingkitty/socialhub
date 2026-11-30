@@ -127,6 +127,8 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   let worker: Worker | null = null;
   const taps: { participant: string; kind: string; frameType: string | null; frame: string }[] = [];
   const countWaiters: ((counts: Record<string, number>) => void)[] = [];
+  /** Test builds read it: each history line send (outcome, attempt, error). */
+  const records: { outcome: string; attempt: number; error: string | null }[] = [];
 
   function frames(): Worker {
     if (!worker) {
@@ -147,6 +149,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   if (TEST && typeof window !== "undefined") {
     (window as unknown as Record<string, unknown>).__socialhubCalls = {
       tap: (count: number) => frames().postMessage({ type: "tap", count }),
+      records,
       /** Test builds only: frames encrypted, decrypted or dropped, by direction, kind and type. */
       counts: () => new Promise<Record<string, number>>((resolve) => { countWaiters.push(resolve); frames().postMessage({ type: "counts" }); }),
       taps,
@@ -452,8 +455,10 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     for (let attempt = 0; attempt < 4; attempt++) {
       try {
         await deps.core("call_record", { chat_id: s.view.chatId, call_id: s.view.id, media: s.view.media, outcome, seconds });
+        records.push({ outcome, attempt, error: null });
         break;
-      } catch {
+      } catch (error) {
+        records.push({ outcome, attempt, error: String(error) });
         await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
       }
     }

@@ -388,7 +388,12 @@ test('video: encrypted camera and screen frames, camera off and on, a shared scr
 
     await callScreen(caller).getByRole('button', { name: 'End call' }).click();
     await expect(callScreen(callee).getByRole('status')).toHaveText('Call ended', LONG);
-    for (const page of [callee]) {
+    await callee.waitForTimeout(3000);
+    for (const [name, page] of [['caller', caller], ['callee', callee]] as const) {
+      const lines = await messages(page).locator('[data-system="call"]').allTextContents().catch(() => ['(no log)']);
+      console.log(`${name} records ${JSON.stringify(await page.evaluate(() => (window as unknown as { __socialhubCalls: { records: unknown } }).__socialhubCalls.records))} lines ${JSON.stringify(lines)} url ${page.url()}`);
+    }
+    for (const page of [callee, caller]) {
       await expect(messages(page).locator('[data-system="call"]').filter({ hasText: 'Video call started' })).toBeVisible(LONG);
       await expect(messages(page).locator('[data-system="call"]').filter({ hasText: /^Call ended · \d+ s/ })).toBeVisible(LONG);
     }
