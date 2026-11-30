@@ -2,6 +2,7 @@ import type { FormEvent } from "react";
 import type { ProfileImagePickerState } from "#lib/profile-images";
 import ProfileImagePicker from "./ProfileImagePicker";
 import PrivateNameField from "./PrivateNameField";
+import { signupProgress } from "#lib/signup-steps";
 import "./ProfilePhotosStep.css";
 
 interface Common {
@@ -11,7 +12,7 @@ interface Common {
   onRemove: () => void;
   /** Next step (or finish). The private step saves the name first. */
   onContinue: () => void;
-  /** Position in the signup steps (lib/signup-steps.ts); defaults to 1 or 2 of 3. */
+  /** Position in the signup steps (lib/signup-steps.ts); defaults to this kind's place there. */
   step?: { index: number; total: number };
 }
 /**
@@ -30,7 +31,7 @@ type Props = Common & (
  */
 export default function ProfilePhotosStep(props: Props) {
   const { state, onChoose, onSave, onRemove, onContinue } = props;
-  const step = props.step ?? { index: props.kind === "private" ? 1 : 2, total: 3 };
+  const step = props.step ?? signupProgress(props.kind);
   const busy = state.step === "preparing" || state.step === "checking";
   if (props.kind === "private") {
     function submit(event: FormEvent) {

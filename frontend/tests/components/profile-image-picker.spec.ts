@@ -78,7 +78,7 @@ test('signup photo steps: continue with the private name, skip the public photo 
   await preview(page, 'ProfilePhotosStep', 'privateNamed');
   await listen(page);
   await expect(page.getByRole('heading', { name: 'Introduce yourself' })).toBeVisible();
-  await expect(page.getByText('Step 1 of 3 · photo optional')).toBeVisible();
+  await expect(page.getByText('Step 1 of 4 · photo optional')).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
   await expect.poll(() => events(page)).toEqual(['continue']);
 
@@ -87,7 +87,7 @@ test('signup photo steps: continue with the private name, skip the public photo 
 
   await preview(page, 'ProfilePhotosStep', 'public');
   await listen(page);
-  await expect(page.getByText('Step 2 of 3 · optional')).toBeVisible();
+  await expect(page.getByText('Step 2 of 4 · optional')).toBeVisible();
   await page.getByRole('button', { name: 'Skip for now' }).click();
   await expect.poll(() => events(page)).toEqual(['skip']);
 

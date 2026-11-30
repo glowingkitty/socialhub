@@ -49,6 +49,8 @@ import HomeAddressInput from "#lib/components/HomeAddressInput";
 import ProfileCards from "#lib/components/ProfileCards";
 import OwnSharedProfile from "#lib/components/OwnSharedProfile";
 import ProfileImagesEditor from "#lib/components/ProfileImagesEditor";
+import ProfileBackgroundsEditor from "#lib/components/ProfileBackgroundsEditor";
+import ProfileMediaSheet, { type ProfileMediaKind } from "#lib/components/ProfileMediaSheet";
 import InterestChips from "#lib/components/InterestChips";
 import InterestPicker from "#lib/components/InterestPicker";
 import InterestsEditor from "#lib/components/InterestsEditor";
@@ -124,6 +126,8 @@ export default function ProfilePage({
     renaming: null as string | null,
     /** Signed-up account: the Edit profile sheet with the private and public photo. */
     editingImages: false,
+    /** Own profile: the picture or background sheet opened by tapping it. */
+    mediaSheet: null as ProfileMediaKind | null,
   }));
   const guestAccount = useGuestAccount();
   // Own profile: the verification state for the recommendation card and the badge.
@@ -150,6 +154,9 @@ export default function ProfilePage({
   // Real account, own public view: the public photo (what everyone sees), not the private one.
   if (own && publicProfile && person.publicAvatar !== undefined)
     displayPerson = { ...displayPerson, avatar: person.publicAvatar, avatarAi: person.publicAvatarAi };
+  // …and the public background.
+  if (own && publicProfile && person.publicBackground !== undefined)
+    displayPerson = { ...displayPerson, background: person.publicBackground };
   // The verified badge belongs to the private photo: never on a public profile.
   if (publicProfile && displayPerson.verified) displayPerson = { ...displayPerson, verified: undefined };
 
@@ -420,7 +427,14 @@ export default function ProfilePage({
               : own && backend().profileImages?.available() ? () => (state.editingImages = true) : undefined
             : edit}
           onMetAt={showMetHere}
+          {...(REAL_BACKEND && own && !publicProfile && !contact && backend().profileImages?.available() ? {
+            onEditPicture: () => (state.mediaSheet = "picture"),
+            onEditBackground: backend().profileBackgrounds?.available() ? () => (state.mediaSheet = "background") : undefined,
+          } : {})}
         ></ProfileHeader>
+        {state.mediaSheet ? (
+          <ProfileMediaSheet kind={state.mediaSheet} name={displayPerson.privateName || displayPerson.name} onClose={() => (state.mediaSheet = null)} />
+        ) : null}
         <p role="status" className="sc-profilepage sr-only">
           {state.closeFriendNote}
         </p>
@@ -766,6 +780,7 @@ export default function ProfilePage({
             <p className="sc-profilepage muted">Your private name and photo are for people you meet; your username and public photo are what everyone sees.</p>
             <OwnNamesEditor guest={false} />
             <ProfileImagesEditor />
+            <ProfileBackgroundsEditor />
             <InterestsEditor />
           </Modal>
         ) : null}

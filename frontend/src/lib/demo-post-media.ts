@@ -358,6 +358,33 @@ export async function prepareProfilePhoto(file: File): Promise<{ thumb: Blob; la
   }
 }
 
+/** Profile background sizes (docs/specs/profile-images.md "Backgrounds"). */
+export const BACKGROUND_CARD_EDGE = 640;
+export const BACKGROUND_HEADER_EDGE = 1600;
+const BACKGROUND_MAX_BYTES = 3_500_000;
+
+/**
+ * A profile background, prepared on this device like a profile photo (orientation applied,
+ * EXIF and location dropped by re-encoding): the whole picture at ≈640 px for People cards and
+ * ≈1600 px for the profile header. The visible areas are chosen afterwards (crops), so the
+ * check sees the whole picture and repositioning needs no new upload.
+ */
+export async function prepareProfileBackground(file: File): Promise<{ card: Blob; header: Blob; width: number; height: number }> {
+  if (!/^image\/(jpeg|png|webp|hei[cf])$/.test(file.type.toLowerCase()) && !/\.(jpe?g|png|webp|hei[cf])$/i.test(file.name))
+    throw new Error("Choose a JPEG, PNG, WebP or HEIC picture.");
+  if (file.size > MAX_POST_FILE_BYTES) throw new Error("A picture can be up to 40 MB.");
+  const { source, width, height, dispose } = await openImage(file);
+  try {
+    const [header, card] = await Promise.all([
+      renderFrame(source, width, height, BACKGROUND_HEADER_EDGE, "image/jpeg", BACKGROUND_MAX_BYTES),
+      renderFrame(source, width, height, BACKGROUND_CARD_EDGE, "image/jpeg", THUMB_MAX_BYTES),
+    ]);
+    return { card, header, ...dimensions(width, height, BACKGROUND_HEADER_EDGE) };
+  } finally {
+    dispose();
+  }
+}
+
 export function mediaDuration(seconds: number) {
   const total = Math.max(1, Math.round(seconds));
   return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;

@@ -2,7 +2,7 @@ import InterestsEditor from "./InterestsEditor";
 import "./ProfileInterestsStep.css";
 
 interface Props {
-  /** "Step 3 of 3" after the photo steps; the demo signup has only this step. */
+  /** "Step 4 of 4" after the photo and background steps; the demo signup has only this step. */
   step?: { index: number; total: number };
   onDone: () => void;
 }

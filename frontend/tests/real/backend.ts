@@ -102,8 +102,9 @@ export async function signUp(page: Page, a: Account) {
 export async function skipProfilePhotos(page: Page, privateName: string) {
   await fillPrivateName(page, privateName);
   await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
-  await expect(page.getByRole('dialog', { name: /^(Introduce yourself|Add a public photo|What are you into\?)$/ })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: /^(Introduce yourself|Add a public photo|Add a background|What are you into\?)$/ })).toHaveCount(0);
 }
 /** Signup step 1: type the private name and continue (the private photo is optional). */
 export async function fillPrivateName(page: Page, privateName: string) {

@@ -101,6 +101,7 @@ test('signup photos: rejections, a private and a public photo, edit profile and 
   await page.screenshot({ path: info.outputPath('signup-public-photo.png') });
   await second.getByRole('button', { name: 'Continue' }).click();
   await expect(second).toHaveCount(0);
+  await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
 
   // The own avatar shows the private photo (decrypted on this device).

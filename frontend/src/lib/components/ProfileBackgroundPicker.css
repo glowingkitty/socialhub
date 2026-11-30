@@ -1,0 +1,87 @@
+/* One profile background: title, the header-shaped preview (or the crop editor), status, actions, note. */
+.profile-background-picker[data-component="ProfileBackgroundPicker"] {
+  display: grid;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+  color: var(--ink);
+  text-align: left;
+  min-width: 0;
+}
+.profile-background-picker.compact[data-component="ProfileBackgroundPicker"] {
+  padding: 12px;
+  align-content: start;
+}
+.profile-background-picker[data-component="ProfileBackgroundPicker"] h3 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+.profile-background-picker[data-component="ProfileBackgroundPicker"] h3.pbp-audience {
+  font-size: 0.82rem;
+}
+.pbp-preview[data-component="ProfileBackgroundPicker"] {
+  position: relative;
+  aspect-ratio: 390 / 247;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--accent-soft, var(--surface-strong));
+}
+.pbp-image[data-component="ProfileBackgroundPicker"] {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.pbp-empty[data-component="ProfileBackgroundPicker"] {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  font-size: 0.85rem;
+  border: 2px dashed color-mix(in srgb, var(--muted) 45%, transparent);
+  border-radius: 14px;
+}
+.pbp-ai[data-component="MediaBadges"] {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+}
+.pbp-status[data-component="ProfileBackgroundPicker"] {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+.pbp-status[data-component="ProfileBackgroundPicker"]:empty {
+  display: none;
+}
+.pbp-error[data-component="ProfileBackgroundPicker"] {
+  color: var(--danger, #b3261e);
+  font-size: 0.85rem;
+  line-height: 1.45;
+}
+.pbp-link[data-component="ProfileBackgroundPicker"] {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.pbp-actions[data-component="ProfileBackgroundPicker"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pbp-actions[data-component="ProfileBackgroundPicker"] .button {
+  min-height: 40px;
+}
+.pbp-choose.disabled[data-component="ProfileBackgroundPicker"] {
+  opacity: 0.5;
+  pointer-events: none;
+}
+.pbp-note[data-component="ProfileBackgroundPicker"] {
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}

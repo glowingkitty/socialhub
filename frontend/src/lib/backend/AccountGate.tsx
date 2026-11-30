@@ -9,6 +9,7 @@ import Modal from "../Modal";
 import { GuestAccount, type GuestAccountTab } from "./guest";
 import { observable, useStore } from "../store";
 import ProfilePhotosStep from "../components/ProfilePhotosStep";
+import ProfileBackgroundsEditor from "../components/ProfileBackgroundsEditor";
 import ProfileInterestsStep from "../components/ProfileInterestsStep";
 import { privateNameProblem } from "../components/PrivateNameField";
 import { backend } from ".";
@@ -230,6 +231,24 @@ function SignupPhotoStep({ kind, onNext }: { kind: ProfileImageKind; onNext: () 
       onNameChange={(value) => { setName(value); setNameError(""); }} onContinue={() => void saveName()} />
   );
 }
+/** The optional backgrounds step (private and public), after the profile pictures. */
+function SignupBackgroundStep({ onNext }: { onNext: () => void }) {
+  useStore();
+  const progress = signupProgress("background");
+  const any = !!backend().profileBackgrounds?.current("private") || !!backend().profileBackgrounds?.current("public");
+  return (
+    <div className="profile-photos-step" data-component="ProfilePhotosStep">
+      <p className="pps-progress" data-component="ProfilePhotosStep">Step {progress.index} of {progress.total} · optional</p>
+      <h2 id="profile-photos-title" data-component="ProfilePhotosStep">Add a background</h2>
+      <p className="pps-lead" data-component="ProfilePhotosStep">A picture behind your profile header and your card in People. No face needed.</p>
+      <ProfileBackgroundsEditor name={localProfile.name || undefined} />
+      <p className="pps-later" data-component="ProfilePhotosStep">You can change, reposition or remove them any time.</p>
+      <div className="pps-actions" data-component="ProfilePhotosStep">
+        <button type="button" className={any ? "button primary" : "button outline"} onClick={onNext} data-component="ProfilePhotosStep">{any ? "Continue" : "Skip for now"}</button>
+      </div>
+    </div>
+  );
+}
 function SignupPhotos() {
   const step = signupPhotos.step;
   if (!step) return null;
@@ -238,7 +257,9 @@ function SignupPhotos() {
     <Modal className="ag-card ag-guest-dialog ag-photos-dialog" aria-labelledby={step === "interests" ? "profile-interests-title" : "profile-photos-title"} onClose={() => (signupPhotos.step = null)}>
       {step === "interests"
         ? <ProfileInterestsStep step={signupProgress("interests")} onDone={next} />
-        : <SignupPhotoStep key={step} kind={step} onNext={next} />}
+        : step === "background"
+          ? <SignupBackgroundStep onNext={next} />
+          : <SignupPhotoStep key={step} kind={step} onNext={next} />}
     </Modal>
   );
 }

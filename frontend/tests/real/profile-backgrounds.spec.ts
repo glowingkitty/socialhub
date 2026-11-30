@@ -1,0 +1,230 @@
+import { expect, test, type Page, type Locator } from '@playwright/test';
+import { acceptProfileSheet, account, cliDevice, guestName, opened, openAccount, startSignUp, type Account } from './backend';
+
+// Profile backgrounds against the real server (WASM core), docs/specs/profile-images.md
+// "Backgrounds". The E2B stack runs mock moderation, AI detection and CSAM matching, which read
+// generated colour markers: a mostly cyan picture is "AI generated", a mostly pink one
+// "explicit". Every picture is drawn on a canvas here (nothing sexual).
+
+type Kind = 'landscape' | 'sea' | 'cyan' | 'pink';
+async function picture(page: Page, kind: Kind) {
+  const data = await page.evaluate((kind) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 800;
+    const g = canvas.getContext('2d')!;
+    const fill = (color: string, y = 0, h = 800) => { g.fillStyle = color; g.fillRect(0, y, 1200, h); };
+    if (kind === 'cyan') fill('rgb(0,255,255)');
+    else if (kind === 'pink') fill('rgb(255,20,147)');
+    else if (kind === 'sea') { fill('rgb(120,180,230)'); fill('rgb(20,80,140)', 420, 380); fill('rgb(230,210,160)', 680, 120); }
+    else { fill('rgb(240,184,128)'); fill('rgb(111,143,90)', 480, 320); fill('rgb(69,102,62)', 640, 160); }
+    return canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
+  }, kind);
+  return { name: `${kind}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(data, 'base64') };
+}
+
+/** Choose a picture in a background picker, move the card area a little and save it. */
+async function chooseBackground(page: Page, scope: Locator, kind: 'private' | 'public', picture_: Kind) {
+  await scope.getByLabel(`Choose a ${kind} background`).setInputFiles(await picture(page, picture_));
+  const slot = scope.locator(`.profile-background-picker.${kind}`);
+  await expect(slot.getByRole('group', { name: 'People card' })).toBeVisible();
+  await slot.getByRole('group', { name: 'People card' }).focus();
+  await page.keyboard.press('ArrowDown');
+  await slot.getByRole('button', { name: 'Use this picture' }).click();
+  return slot;
+}
+const EXPLICIT = 'This picture can’t be used: nudity and sexual content aren’t allowed. Swimwear is fine.';
+
+async function connections(page: Page) {
+  await openAccount(page);
+  const sheet = page.getByRole('dialog', { name: 'Account' });
+  await sheet.getByText('Connections and sharing', { exact: true }).click();
+  return sheet;
+}
+async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
+  for (const person of [a, b]) {
+    const cli = cliDevice();
+    await cli.login(person.email);
+    cli.run(['development-entitlement']);
+  }
+  const sending = await connections(sender);
+  await sending.getByLabel('Find by username').fill(b.username);
+  await sending.getByRole('button', { name: 'Find people' }).click();
+  await sending.getByRole('button', { name: `Connect with ${b.username}` }).click();
+  await expect(sender.getByText(`Connection request sent to ${b.username}.`)).toBeVisible();
+  await sending.getByRole('button', { name: 'Close', exact: true }).click();
+  const receiving = await connections(recipient);
+  await receiving.getByRole('button', { name: `Accept ${a.username}` }).click();
+  await expect(receiving.getByRole('button', { name: `Add ${a.username} to close friends` })).toBeVisible();
+  await receiving.getByRole('button', { name: 'Close', exact: true }).click();
+}
+async function signUpSkipping(page: Page, a: Account) {
+  await startSignUp(page, a);
+  const first = page.getByRole('dialog', { name: 'Introduce yourself' });
+  await first.getByRole('textbox', { name: 'Private name' }).fill(a.username);
+  await first.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
+}
+const header = (page: Page) => page.getByRole('region', { name: 'Profile details' }).locator('.profile-header');
+async function geometry(page: Page) {
+  const h = header(page);
+  const [box, portrait] = await Promise.all([h.boundingBox(), h.locator('.portrait-wrap').boundingBox()]);
+  return { height: Math.round(box!.height), portraitY: Math.round(portrait!.y - box!.y) };
+}
+
+test('backgrounds: signup step, own-profile sheets, rejections, who sees which background, removal', async ({ page, browser }, info) => {
+  test.setTimeout(420_000);
+  const a = account('bgowner');
+  await startSignUp(page, a);
+  const first = page.getByRole('dialog', { name: 'Introduce yourself' });
+  await first.getByRole('textbox', { name: 'Private name' }).fill(a.username);
+  await first.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
+
+  // The optional backgrounds step: a private and a public one, each positioned for both shapes.
+  const step = page.getByRole('dialog', { name: 'Add a background' });
+  await expect(step.getByText('Step 3 of 4 · optional')).toBeVisible();
+  const priv = await chooseBackground(page, step, 'private', 'landscape');
+  await expect(priv.getByRole('status')).toHaveText('Saved.', { timeout: 30_000 });
+  const pub = await chooseBackground(page, step, 'public', 'sea');
+  await expect(pub.getByRole('status')).toHaveText('Saved.', { timeout: 30_000 });
+  await page.screenshot({ path: info.outputPath('signup-backgrounds.png') });
+  await step.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
+
+  // Own profile: the private background in the circle (what people you've met see).
+  await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+  await expect(header(page).locator('.header-bg img')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
+  await expect(header(page).locator('.header-ai')).toHaveCount(0);
+
+  // Tapping the own picture opens the pictures sheet with both slots; Escape closes it.
+  await header(page).getByRole('button', { name: 'Edit profile pictures' }).click();
+  const pictures = page.getByRole('dialog', { name: 'Profile pictures' });
+  await expect(pictures.getByRole('heading', { name: 'Private · seen by people you’ve met' })).toBeVisible();
+  await expect(pictures.getByRole('heading', { name: 'Public · seen by everyone' })).toBeVisible();
+  await expect(pictures.getByLabel('Choose a private photo')).toBeAttached();
+  await expect(pictures.getByLabel('Choose a public photo')).toBeAttached();
+  await page.keyboard.press('Escape');
+  await expect(pictures).toHaveCount(0);
+  await expect(header(page).getByRole('button', { name: 'Edit profile pictures' })).toBeFocused();
+
+  // Tapping the background opens the backgrounds sheet: replace the public one with an
+  // AI-generated picture (allowed, labelled); the private slot stays as it was.
+  await header(page).getByRole('button', { name: 'Edit background' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Backgrounds' });
+  const privateImg = sheet.getByRole('img', { name: 'Your private background' }).locator('img');
+  const privateSrc = await privateImg.getAttribute('src');
+  const publicBefore = await sheet.getByRole('img', { name: 'Your public background' }).locator('img').getAttribute('src');
+  const slot = await chooseBackground(page, sheet, 'public', 'cyan');
+  await expect(slot.getByRole('status')).toHaveText('Saved. It’s labelled “AI generated”.', { timeout: 30_000 });
+  await expect(sheet.getByRole('img', { name: 'Your public background' }).locator('img')).not.toHaveAttribute('src', publicBefore!);
+  await expect(privateImg).toHaveAttribute('src', privateSrc!);
+  // A rejected picture is explained in the sheet and nothing changes (no strike for an attempt).
+  await sheet.getByLabel('Choose a private background').setInputFiles(await picture(page, 'pink'));
+  await sheet.locator('.profile-background-picker.private').getByRole('button', { name: 'Use this picture' }).click();
+  await expect(sheet.getByRole('alert')).toHaveText(EXPLICIT, { timeout: 30_000 });
+  await page.screenshot({ path: info.outputPath('sheet-rejected.png') });
+  await sheet.locator('.profile-background-picker.private').getByRole('button', { name: 'Cancel' }).click();
+  await expect(privateImg).toHaveAttribute('src', privateSrc!);
+  // Reposition the private one: only its crops change.
+  await sheet.getByRole('button', { name: 'Reposition private background' }).click();
+  await sheet.locator('.profile-background-picker.private').getByRole('slider', { name: 'Profile header zoom' }).fill('180');
+  await sheet.getByRole('button', { name: 'Save position' }).click();
+  await expect(sheet.locator('.profile-background-picker.private').getByRole('status')).toHaveText('Saved.', { timeout: 30_000 });
+  await page.screenshot({ path: info.outputPath('sheet-backgrounds.png') });
+  await sheet.getByRole('button', { name: 'Close backgrounds' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(header(page).locator('.header-bg img')).toHaveAttribute('style', /scale\(1\.8\)/);
+  const publicPost = 'Out by the water today.';
+
+  const b = account('bgfriend');
+  const c = account('bgstranger');
+  const bContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const cContext = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+  try {
+    const bp = await bContext.newPage();
+    const cp = await cContext.newPage();
+    await signUpSkipping(bp, b);
+    await signUpSkipping(cp, c);
+    await connect(page, bp, a, b);
+
+    // B has met A: the private background, on A's People card and in A's profile header.
+    await bp.goto('/#people');
+    const card = bp.getByRole('button', { name: new RegExp(`^View ${a.username}'s profile`) }).first();
+    await expect(card.locator('img.cover').first()).toHaveAttribute('src', /^blob:/, { timeout: 90_000 });
+    await bp.screenshot({ path: info.outputPath('friend-people-card.png') });
+    await card.click();
+    await expect(header(bp).locator('.header-bg img')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
+    await expect(header(bp).locator('.header-ai')).toHaveCount(0);
+    // Someone else's picture and background open no editor.
+    await expect(header(bp).getByRole('button', { name: /Edit (background|profile pictures)/ })).toHaveCount(0);
+    await bp.screenshot({ path: info.outputPath('friend-sees-private.png') });
+
+    // C has not met A: A's public background (AI labelled), reached through A's public post.
+    await page.goto('/#posts');
+    await page.getByRole('button', { name: 'Create post', exact: true }).click();
+    const composer = page.getByRole('form', { name: 'Create a post' });
+    await composer.getByRole('textbox', { name: 'Your post' }).fill(publicPost);
+    await composer.getByRole('button', { name: /^Audience:/ }).click();
+    await composer.getByRole('button', { name: 'Everyone', exact: true }).click();
+    await composer.getByRole('button', { name: 'Post', exact: true }).click();
+    await expect(page.locator('[data-pinned-post]')).toContainText(publicPost);
+    await cp.goto('/#posts');
+    const post = cp.locator('article').filter({ hasText: publicPost });
+    await expect(post).toBeVisible({ timeout: 60_000 });
+    await post.locator('button.author').click();
+    await expect(header(cp).locator('.header-bg img')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
+    await expect(header(cp).locator('.header-ai')).toBeVisible();
+    await expect(header(cp).getByRole('button', { name: /Edit (background|profile pictures)/ })).toHaveCount(0);
+    await cp.screenshot({ path: info.outputPath('stranger-sees-public.png') });
+    const withBackground = await geometry(cp);
+
+    // Removing the public background: C falls back to the default style at once; B keeps the
+    // private one. Nothing moves when the background is there or not (no layout shift).
+    await page.goto('/#people');
+    await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+    await header(page).getByRole('button', { name: 'Edit background' }).click();
+    await page.getByRole('dialog', { name: 'Backgrounds' }).getByRole('button', { name: 'Remove public background' }).click();
+    await expect(page.getByRole('dialog', { name: 'Backgrounds' }).getByLabel('Choose a public background')).toBeAttached();
+    await page.getByRole('button', { name: 'Close backgrounds' }).click();
+    await cp.reload();
+    await cp.locator('article').filter({ hasText: publicPost }).locator('button.author').click();
+    await expect(header(cp)).toBeVisible();
+    await expect(header(cp).locator('.header-bg')).toHaveCount(0, { timeout: 30_000 });
+    expect(await geometry(cp)).toEqual(withBackground);
+    await bp.reload();
+    await bp.getByRole('button', { name: new RegExp(`^View ${a.username}'s profile`) }).first().click();
+    await expect(header(bp).locator('.header-bg img')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
+
+    // Removing the private one too: B falls back (no public one left: the default style).
+    await page.goto('/#people');
+    await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+    await header(page).getByRole('button', { name: 'Edit background' }).click();
+    await page.getByRole('dialog', { name: 'Backgrounds' }).getByRole('button', { name: 'Remove private background' }).click();
+    await expect(page.getByRole('dialog', { name: 'Backgrounds' }).getByLabel('Choose a private background')).toBeAttached();
+    await page.getByRole('button', { name: 'Close backgrounds' }).click();
+    await expect(header(page).locator('.header-bg')).toHaveCount(0);
+    await expect.poll(async () => {
+      await bp.reload();
+      await bp.getByRole('button', { name: new RegExp(`^View ${a.username}'s profile`) }).first().click();
+      await header(bp).waitFor();
+      await bp.waitForTimeout(1500);
+      return header(bp).locator('.header-bg').count();
+    }, { timeout: 120_000, intervals: [2_000] }).toBe(0);
+  } finally {
+    await bContext.close();
+    await cContext.close();
+  }
+});
+
+test('guests have no background controls', async ({ page }) => {
+  await page.goto('/#people');
+  await opened(page);
+  await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+  await acceptProfileSheet(page, guestName('nobg'));
+  await expect(page.getByRole('region', { name: 'Profile details' })).toBeVisible();
+  await expect(page.getByLabel(/Choose a (private|public) background/)).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /Edit (background|profile pictures)/ })).toHaveCount(0);
+});

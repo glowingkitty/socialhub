@@ -443,6 +443,8 @@ export interface Backend {
    * server before they are saved; errors carry the server's code (`422: image_no_face`, …).
    */
   profileImages?: ProfileImagesBackend;
+  /** Profile backgrounds (accounts only), the same checked pipeline as profile images. */
+  profileBackgrounds?: ProfileBackgroundsBackend;
   /**
    * Your interests (docs/specs/interests.md): public ones on your public profile, private ones in
    * the end-to-end encrypted private profile. Custom tags are checked before they're added.
@@ -504,6 +506,21 @@ export interface ProjectsBackend {
 }
 
 export type ProfileImageKind = "public" | "private";
+export interface ProfileBackgroundsBackend {
+  /** True for a signed-up account (guests can't have backgrounds). */
+  available(): boolean;
+  /** The own background of that kind on this device (object URLs), if any. */
+  current(kind: import("../profile-backgrounds").BackgroundKind): import("../profile-backgrounds").ProfileBackground | null;
+  /** Check and save a picture prepared on this device (card ≈640 px, header ≈1600 px). */
+  set(kind: import("../profile-backgrounds").BackgroundKind, picture: { card: Blob; header: Blob }, crop: import("../profile-backgrounds").BackgroundCrop): Promise<{ ai: boolean }>;
+  /** Move the visible areas only (no new check). */
+  reposition(kind: import("../profile-backgrounds").BackgroundKind, crop: import("../profile-backgrounds").BackgroundCrop): Promise<void>;
+  /** Delete it (the server deletes the stored blobs at once). */
+  remove(kind: import("../profile-backgrounds").BackgroundKind): Promise<void>;
+  /** Fetch the sharp header size of a person's background once their profile opens. */
+  loadHeader?(personId: string): void;
+}
+
 export interface ProfileImagesBackend {
   /** True for a signed-up account (guests can't have profile images). */
   available(): boolean;

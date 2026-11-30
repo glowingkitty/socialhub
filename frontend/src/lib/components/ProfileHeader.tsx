@@ -5,7 +5,7 @@ import { AiLabel } from "./MediaBadges";
 import DummyLabel, { DummyHint } from "./DummyLabel";
 import { FILLER_HINT } from "#lib/demo-filler";
 import PersonIcon from "./PersonIcon";
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useStore } from "#lib/store";
 import Modal from "#lib/Modal";
@@ -17,6 +17,9 @@ import { photoUrl } from "#lib/photo-store";
 import type { Person, SavedContact } from "#lib/types";
 import { avatarSrc } from "#lib/media";
 import { relationOf } from "#lib/circle-order";
+import { backgroundOf } from "#lib/profile-backgrounds";
+import { backend } from "#lib/backend";
+import BackgroundImage from "./BackgroundImage";
 
 /** How you're connected once you've met: plain "Met" or "Close friend". */
 export type Relation = "met" | "close-friend";
@@ -46,6 +49,9 @@ interface Props {
   onEdit?: () => void;
   /** "You met at …": scroll to the We met here card. */
   onMetAt?: () => void;
+  /** Own profile (accounts): tapping the picture or the background opens its edit sheet. */
+  onEditPicture?: () => void;
+  onEditBackground?: () => void;
 }
 
 const icon = (children: ReactNode) => (
@@ -96,6 +102,18 @@ const icons = {
   chevron: (
     <svg className="chevron" width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
       <path d="M2.5 4.5 6 8l3.5-3.5" />
+    </svg>
+  ),
+  camera: (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.4-2h5l1.4 2h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z" />
+      <circle cx="12" cy="12.5" r="3.4" />
+    </svg>
+  ),
+  pencil: (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" />
+      <path d="m13.5 6.5 4 4" />
     </svg>
   ),
   check: (
@@ -284,7 +302,37 @@ function ConfirmSheet({ title, body, confirm, danger = false, onConfirm, onCance
  */
 export default function ProfileHeader(props: Props) {
   useStore();
-  const { person, contact, own = false, readOnly = false, pending = false, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onEdit, onMetAt } = props;
+  const { person, contact, own = false, readOnly = false, pending = false, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onEdit, onMetAt, onEditPicture, onEditBackground } = props;
+  // The background fills the visible part of the big circle (real accounts: the one this viewer
+  // sees; demo people: their cover). None: the plain accent circle.
+  const background = contact ? null : backgroundOf(person);
+  const personId = person?.id;
+  useEffect(() => {
+    if (personId && !own) backend().profileBackgrounds?.loadHeader?.(personId);
+  }, [personId, own]);
+  // The visible part of the circle as laid out (breakpoints and page layouts move it).
+  const section = useRef<HTMLElement>(null);
+  const [circle, setCircle] = useState<CSSProperties>({});
+  const shaped = !!background || !!onEditBackground;
+  useLayoutEffect(() => {
+    const node = section.current?.querySelector<HTMLElement>(".header-circle");
+    if (!shaped || !node) return;
+    const measure = () => {
+      const top = node.offsetTop;
+      const w = node.offsetWidth;
+      const h = node.offsetHeight;
+      setCircle({ "--visible-h": `${Math.max(0, top + h)}px`, "--circle-rx": `${w / 2}px`, "--circle-ry": `${h / 2}px`, "--circle-cy": `${top + h / 2}px` } as CSSProperties);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(section.current!);
+    observer.observe(node);
+    addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      removeEventListener("resize", measure);
+    };
+  }, [shaped]);
   const [sheet, setSheet] = useState<"meet" | "remove" | null>(null);
   // Own profile: the private name large, @username small below (lib/display-name.ts).
   const name = contact ? contactDisplayName(contact) : person ? (own ? privateNameOf(person) : person.name) : "";
@@ -308,8 +356,19 @@ export default function ProfileHeader(props: Props) {
   const relation: Relation = (contact ? contact.closeFriend : person?.closeFriend) ? "close-friend" : "met";
 
   return (
-    <section data-node-id="144:1577" className={["profile-header", contact ? "contact-header" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
+    <section ref={section} style={circle} data-node-id="144:1577" className={["profile-header", contact ? "contact-header" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
       <div aria-hidden="true" className="header-circle" data-component="ProfileHeader"></div>
+      {background ? (
+        <div className="header-bg" data-has-background="true" aria-hidden="true" data-component="ProfileHeader">
+          <BackgroundImage src={background.header} crop={background.crop.header} />
+        </div>
+      ) : null}
+      {background?.ai ? <AiLabel compact className="header-ai" /> : null}
+      {own && onEditBackground ? (
+        <button type="button" className="header-bg-edit" onClick={onEditBackground} aria-label="Edit background" title="Change background" data-component="ProfileHeader">
+          <span className="edit-badge" aria-hidden="true" data-component="ProfileHeader">{icons.pencil}</span>
+        </button>
+      ) : null}
       <div className="portrait-wrap" data-component="ProfileHeader">
         {photo ? (
           <img src={photo} alt={contact ? `Photo of ${name}` : name} width={170} height={170} className="portrait" data-component="ProfileHeader" />
@@ -325,6 +384,11 @@ export default function ProfileHeader(props: Props) {
           )
         )}
         {photo && !contact && person?.avatarAi ? <AiLabel compact className="portrait-ai" /> : null}
+        {own && onEditPicture ? (
+          <button type="button" className="portrait-edit" onClick={onEditPicture} aria-label="Edit profile pictures" title="Change profile pictures" data-component="ProfileHeader">
+            <span className="edit-badge" aria-hidden="true" data-component="ProfileHeader">{icons.camera}</span>
+          </button>
+        ) : null}
         {props.dummy ? <DummyLabel overlay /> : null}
       </div>
       <h1 id={contact ? "saved-contact-name" : undefined} data-component="ProfileHeader">

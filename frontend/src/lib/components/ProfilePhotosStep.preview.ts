@@ -15,7 +15,7 @@ export default { kind: "private", state: { step: "empty" }, ...callbacks, ...nam
 export const variants = {
   privateNamed: { name: "Christopher" },
   /** After signing up as a guest: the name entered then is kept and editable. */
-  privateFromGuest: { name: "Marco", step: { index: 1, total: 3 } },
+  privateFromGuest: { name: "Marco", step: { index: 1, total: 4 } },
   privateNameMissing: { nameError: "Add the name you introduce yourself with." },
   privateSaving: { name: "Christopher", saving: true },
   privateChosen: { name: "Christopher", state: { step: "chosen", preview: portraitPicture } },

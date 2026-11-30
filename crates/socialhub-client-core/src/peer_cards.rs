@@ -215,7 +215,7 @@ impl<T: Transport> Client<T> {
     }
 
     /// Ids of the active connections in the local cache (sorted).
-    fn active_connection_ids(&self) -> Vec<String> {
+    pub(crate) fn active_connection_ids(&self) -> Vec<String> {
         self.state["connections"]["rows"]
             .as_object()
             .map(|rows| rows.keys().cloned().collect())

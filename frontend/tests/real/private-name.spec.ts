@@ -37,6 +37,7 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
   await page.screenshot({ path: info.outputPath('signup-private-name-missing.png') });
   await fillPrivateName(page, privateName);
   await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
 
   // A shows the QR; B (a guest) scans it: the contact form is prefilled with A's private name.

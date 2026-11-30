@@ -16,7 +16,8 @@ import { useLocalValue } from "./component-state";
 import "./ProfileCard.css";
 import type { Person } from "#lib/types";
 import { demoSettings } from "#lib/demo-settings";
-import { avatarSrc, coverSrc } from "#lib/media";
+import { avatarSrc } from "#lib/media";
+import { backgroundOf, cropStyle } from "#lib/profile-backgrounds";
 interface Props {
   query?: string;
   dummy?: boolean;
@@ -31,6 +32,7 @@ export default function ProfileCard(props: Props) {
   let displayName =
     variant === "private" ? person.privateName || person.name : person.name;
   let portraitReveal = (mode ?? demoSettings.profileCards) === "portrait";
+  const background = backgroundOf(person);
   return (
     <>
       <button
@@ -48,24 +50,30 @@ export default function ProfileCard(props: Props) {
           .join(" ")}
         data-component="ProfileCard"
       >
-        <img
-          loading={"lazy"}
-          decoding={"async"}
-          src={coverSrc(person)}
-          alt={""}
-          className={["cover"].filter(Boolean).join(" ")}
-          data-component="ProfileCard"
-        />
-        {!portraitReveal ? (
+        {/* The background (real accounts: the one this viewer sees, with its card crop; demo
+            people: their cover). None: the card's surface colour. */}
+        {background ? (
           <>
             <img
               loading={"lazy"}
               decoding={"async"}
-              src={coverSrc(person)}
+              src={background.card}
               alt={""}
-              className={["cover cover-monochrome"].filter(Boolean).join(" ")}
+              style={cropStyle(background.crop.card)}
+              className={["cover"].filter(Boolean).join(" ")}
               data-component="ProfileCard"
             />
+            {!portraitReveal ? (
+              <img
+                loading={"lazy"}
+                decoding={"async"}
+                src={background.card}
+                alt={""}
+                style={cropStyle(background.crop.card)}
+                className={["cover cover-monochrome"].filter(Boolean).join(" ")}
+                data-component="ProfileCard"
+              />
+            ) : null}
           </>
         ) : null}
         <div

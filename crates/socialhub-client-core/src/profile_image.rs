@@ -385,10 +385,13 @@ impl<T: Transport> Client<T> {
             person.to_owned()
         };
         let meta = self.get(&format!("/people/{id}/profile-image/meta"))?;
+        // A card from someone this device is no longer connected to is not shown.
         let b = if own {
             self.state["profile"]["background"].clone()
-        } else {
+        } else if self.active_connection_ids().iter().any(|c| *c == id) {
             self.state["peer_backgrounds"][&id].clone()
+        } else {
+            Value::Null
         };
         let private = if valid_private_background(&b) {
             let ai = if own {

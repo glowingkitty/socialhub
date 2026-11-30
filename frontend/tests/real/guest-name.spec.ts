@@ -90,11 +90,12 @@ test('guests connect by their private name, then one signs up and keeps it @phon
     await expect(page.locator('html')).toHaveAttribute('data-signed-in', a.username, { timeout: 30_000 });
     // Step 1 keeps the name from the guest phase (editable).
     const first = page.getByRole('dialog', { name: 'Introduce yourself' });
-    await expect(first.getByText('Step 1 of 3 · photo optional')).toBeVisible();
+    await expect(first.getByText('Step 1 of 4 · photo optional')).toBeVisible();
     await expect(first.getByRole('textbox', { name: 'Private name' })).toHaveValue(marco);
     await page.screenshot({ path: info.outputPath('signup-keeps-guest-name-phone.png') });
     await first.getByRole('button', { name: 'Continue' }).click();
     await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
+    await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
     await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
 
     // The connection still sees the name, not the new username.

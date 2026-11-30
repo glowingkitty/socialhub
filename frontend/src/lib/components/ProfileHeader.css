@@ -362,3 +362,95 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
 }
 /* Own profile: @username small under the private name (lib/display-name.ts). */
 .profile-handle[data-component="ProfileHeader"] { margin: -6px 0 8px; color: var(--muted); font-size: 0.85rem; text-align: center; }
+/* Profile background (docs/specs/profile-images.md "Backgrounds"): it fills the visible part of the
+   big circle (the header box down to the circle's bottom, cut by the circle), on top of the accent
+   colour, which shows while the picture loads. */
+/* The geometry comes from the circle as laid out (ProfileHeader.tsx measures it), since page
+   layouts move the circle (AppShell.css). */
+.header-bg[data-component="ProfileHeader"],
+.header-bg-edit[data-component="ProfileHeader"] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--visible-h, 167px);
+  clip-path: ellipse(var(--circle-rx, 293.5px) var(--circle-ry, 293.5px) at 50% var(--circle-cy, -126.5px));
+}
+.header-bg[data-component="ProfileHeader"] {
+  z-index: -1;
+  pointer-events: none;
+}
+.header-bg[data-component="ProfileHeader"] .background-image[data-component="BackgroundImage"] {
+  background: transparent;
+}
+/* "AI generated", small, in the header's left corner below the back button. */
+.profile-header[data-component="ProfileHeader"] > .header-ai[data-component="MediaBadges"] {
+  position: absolute;
+  z-index: 1;
+  left: 16px;
+  top: 72px;
+}
+@media (max-width: 260px) {
+  .profile-header[data-component="ProfileHeader"] > .header-ai[data-component="MediaBadges"] { top: 8px; left: auto; right: 8px; }
+}
+/* Own profile: the background and the picture open their edit sheets (a small badge hints at it;
+   wide screens also get a pointer and a soft highlight on hover). */
+.header-bg-edit[data-component="ProfileHeader"] {
+  z-index: 0;
+  display: block;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  border-radius: 0;
+}
+.header-bg-edit[data-component="ProfileHeader"]:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 3px var(--ink);
+}
+.header-bg-edit[data-component="ProfileHeader"] .edit-badge[data-component="ProfileHeader"] {
+  position: absolute;
+  right: 16px;
+  top: 84px;
+}
+@media (max-width: 260px) {
+  .header-bg-edit[data-component="ProfileHeader"] .edit-badge[data-component="ProfileHeader"] { display: none; }
+}
+.edit-badge[data-component="ProfileHeader"] {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--page) 88%, transparent);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  pointer-events: none;
+}
+.portrait-edit[data-component="ProfileHeader"] {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+}
+.portrait-edit[data-component="ProfileHeader"]:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 3px;
+}
+.portrait-edit[data-component="ProfileHeader"] .edit-badge[data-component="ProfileHeader"] {
+  position: absolute;
+  right: 6%;
+  bottom: 6%;
+}
+@media (hover: hover) {
+  .portrait-edit[data-component="ProfileHeader"]:hover {
+    background: #0000001f;
+  }
+  .header-bg-edit[data-component="ProfileHeader"]:hover {
+    background: #0000000f;
+  }
+}

@@ -8,13 +8,14 @@
  * - `private`: the private name (prefilled from the guest phase, editable, required) and the
  *   optional private photo (face and AI checks).
  * - `public`: the optional public photo (AI check).
+ * - `background`: the optional private and public profile backgrounds (same checks, no face).
  * - `interests`: optional interests.
  *
  * Later, once payments exist (after the first 100 free-month accounts), a `subscription` step
  * (€2 a month) slots in here, e.g. right after `account`. Add it to `SIGNUP_STEPS` and render it
  * in the signup dialog; the numbering ("Step 1 of 3") follows from this list.
  */
-export const SIGNUP_STEPS = ["account", "private", "public", "interests"] as const;
+export const SIGNUP_STEPS = ["account", "private", "public", "background", "interests"] as const;
 export type SignupStepId = (typeof SIGNUP_STEPS)[number];
 /** The steps shown after "Create account", in the dialog that follows it. */
 export type ProfileStepId = Exclude<SignupStepId, "account">;

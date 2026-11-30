@@ -10,6 +10,7 @@ import { forgetIdentityKey, rememberIdentityKey } from "../generated-avatar";
 import { avatarSrc } from "../media";
 import { observable } from "../store";
 import { refreshVerification } from "../verification/state";
+import { forgetBackgrounds, profileBackgrounds, refreshOwnBackgrounds, refreshPeerBackgrounds } from "./real-backgrounds";
 import type { CallRecord, Conversation, GroupEvent, GroupMeta, MessageSticker, OwnMessageSticker, Post, PostLocation, PostStatus, SavedContact } from "../types";
 import { groupAvatar, messagePreview } from "../group-chats";
 import { STICKER_PACKS } from "../stickers";
@@ -139,6 +140,7 @@ export async function refreshConnections() {
     person.closeFriend = connections.get(person.id) ?? false;
   }
   void refreshPeerImages();
+  void refreshPeerBackgrounds();
   schedulePeerInterests();
 }
 
@@ -335,6 +337,7 @@ function refreshPeerImages(): Promise<void> {
   return peerImageRefresh;
 }
 function forgetProfileImages() {
+  forgetBackgrounds();
   for (const kind of ["private", "public"] as const) setOwnImage(kind, null);
   for (const { url } of peerImages.values()) if (url) URL.revokeObjectURL(url);
   peerImages.clear();
@@ -725,6 +728,9 @@ function signedIn(status: CoreStatus) {
   demo.me.about = "";
   demo.me.tagline = "";
   demo.me.cover = "";
+  // Never the fixture cover: no background until the own ones are loaded (accounts only).
+  demo.me.background = null;
+  demo.me.publicBackground = null;
   demo.me.interests = [];
   demo.me.privateInterests = [];
   delete demo.me.homeAddress;
@@ -738,6 +744,7 @@ function signedIn(status: CoreStatus) {
     startRealCalls({ core, self: () => session.status?.account?.id ?? null, refreshChat: readChat, preferences: realBackend.preferences }),
   );
   void refreshOwnImages().catch(() => {});
+  void refreshOwnBackgrounds().catch(() => {});
   // The own private name (the profile shows it large, @username below; lib/display-name.ts).
   void core<{ shared?: SharedProfile }>("profile").then(({ shared }) => {
     if (session.phase !== "signed_in" || session.status?.account?.id !== status.account?.id) return;
@@ -769,6 +776,9 @@ export function applyGuestMe() {
   demo.me.about = "";
   demo.me.tagline = "";
   demo.me.cover = "";
+  // Never the fixture cover: no background until the own ones are loaded (accounts only).
+  demo.me.background = null;
+  demo.me.publicBackground = null;
   demo.me.interests = [];
   demo.me.privateInterests = [];
   delete demo.me.homeAddress;
@@ -1374,6 +1384,7 @@ const realBackend: Backend = {
   canAttachFiles: () => session.phase === "signed_in",
   canCreateGroups: () => session.phase === "signed_in",
   profileImages,
+  profileBackgrounds,
   interests,
   verification,
   checkUsername: (name) => core<{ valid: boolean; available: boolean; suggestions: string[] }>("username_check", { username: name }),
