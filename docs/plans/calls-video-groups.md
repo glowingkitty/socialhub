@@ -1,8 +1,16 @@
 # Plan: video calls and group calls (phases 2 and 3)
 
-Status: postponed by Marco on 29 Nov 2026 for 7 days (pick up from 6 Dec 2026). Phase 1,
-one-to-one voice, is live; see [docs/specs/calls.md](../specs/calls.md). Nothing here is
-implemented or deployed yet, and LiveKit is not set up.
+Status: phase 2 (one-to-one video) and screen sharing were built on 30 Nov 2026 (Marco expanded
+the scope after voice worked); see [docs/specs/calls.md](../specs/calls.md). The phase 2 section
+below is kept as the record of the plan; the spec describes what was built (camera and screen as
+two fixed transceivers switched with `replaceTrack`, so no renegotiation). Group calls (phase 3)
+stay postponed until the 6 December 2026 reminder; LiveKit is not set up.
+
+Still open from phase 2: **iPhone and iPad screen sharing** needs a ReplayKit Broadcast Upload
+Extension (a second target in `apple/project.yml`, `RPBroadcastSampleHandler` that writes frames
+into an App Group shared-memory ring buffer, the app reading them into its screencast source,
+`RPSystemBroadcastPickerView` as the button). Blocked on Marco: an App ID for the extension and
+the App Group capability on both App IDs.
 
 ## What phase 1 already provides (no rework needed)
 

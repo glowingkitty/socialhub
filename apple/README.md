@@ -482,12 +482,34 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   `RTCFrameCryptor`, `CallKitController` with CallKit + PushKit VoIP on iOS, `CallViews`,
   `AppModel+Calls`), header button in `ChatScreen`, history line, relay setting in Settings >
   Privacy and security, tab bar hidden under the call screen. UI test `CallsUITests.swift`
-  (named screenshots call-active, call-pip, call-incoming). `project.yml`: the LiveKitWebRTC
+  (named screenshots call-active, call-incoming; the PiP tile was replaced on 30 Nov 2026). `project.yml`: the LiveKitWebRTC
   package, `voip` background mode, `aps-environment`, the macOS audio-input entitlement and
   microphone texts. **First compile of this code happens in the TestFlight archive.** Needs
   Marco for live incoming calls on iOS: enable Push Notifications for the App ID
   dev.socialhub.app and create an APNs auth key (.p8) for the server (`SOCIALHUB_APNS_KEY`,
   `_KEY_ID`, `_TEAM_ID` in Vault); until then iOS rings only while the app is open.
+- Video calls, screen sharing, history events and running-call indicators (30 Nov 2026, web
+  `9a6a570`, docs/specs/calls.md). Kit `Calls.swift`: `CallView` camera/facing/screen/remote
+  fields and `videoAllowed`, `CallRecord.Outcome.started`, new lines ("Voice call started",
+  "Call ended · 4 min 12 s"), `CallVideoLevels` (web `VIDEO_LEVELS`), `CallMedia` camera, flip,
+  screen, encoder level and bitrate APIs, `media` signals, the started line on connect, bandwidth
+  adaptation every 4 s, the camera paused in the background (iOS), `CallSurface.inChat` and
+  `minimizedCall`; `DemoCallEngine` with video and `-SHIncomingVideo` / `-SHIncomingScreen`. Tests
+  in `CallsTests.swift` (video, camera, flip, screen, background pause, lines, levels; compiled
+  on Linux, unrun). App: `WebRTCCallMedia` with three transceivers (audio, camera, screen; VP8 only),
+  frame cryptors on every sender and receiver, `RTCCameraVideoCapturer`, macOS ScreenCaptureKit
+  (`SCContentSharingPicker` → `SCStream` → screencast source); `CallViews` video layout with
+  `RTCMTLVideoView`/`RTCMTLNSVideoView`, own mirrored preview, zoomable shared screen, sharing
+  bar, incoming "Answer without video", the header's voice and video buttons and compact control,
+  the top pill (`CallPillView`) and the chat list's `ChatRowCallIndicator`; CallKit `supportsVideo`,
+  `hasVideo`, hold for interruptions. UI tests in `CallsUITests.swift` (named screenshots
+  call-video, call-remote-screen, call-incoming-video, call-header-control, call-pill). Camera
+  usage text mentions video calls. **Unverified until the TestFlight archive compiles it** (the
+  LiveKitWebRTC calls were checked against the 150.7871.06 headers). iPhone/iPad screen sharing
+  needs a ReplayKit broadcast extension with an App Group: Marco has to add the extension App ID
+  and the App Group capability; until then iOS shows "Screen sharing works from a computer."
+  Parity differences (allowed): system screen picker; iOS pauses the camera in the background;
+  CallKit hold; SF Symbols; the Apple demo's video is drawn in SwiftUI instead of canvases.
 - TestFlight 0.2.0 (202611292125, commit 6507d20, 29 Nov 2026): the iOS and macOS archives
   succeed with the sticker work (first compile of that SwiftUI code). The iOS export/upload fails:
   "Provisioning profile iOS Team Store … dev.socialhub.app doesn't include the Associated Domains

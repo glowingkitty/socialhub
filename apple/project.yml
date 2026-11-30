@@ -115,7 +115,7 @@ targets:
           - UIInterfaceOrientationPortraitUpsideDown
           - UIInterfaceOrientationLandscapeLeft
           - UIInterfaceOrientationLandscapeRight
-        NSCameraUsageDescription: SocialHub uses the camera to take photos and videos for posts, scan contact QR codes and, if you choose, check that your private photo is you. Nothing is recorded during that check.
+        NSCameraUsageDescription: SocialHub uses the camera to take photos and videos for posts, scan contact QR codes and, if you choose, check that your private photo is you (nothing is recorded during that check), and for video calls, which are end-to-end encrypted.
         NSMicrophoneUsageDescription: SocialHub uses the microphone for voice calls, records voice messages for your chats and sound with the videos you take for posts. Recordings are encrypted on this device.
         NFCReaderUsageDescription: SocialHub reads a contact when you tap phones together.
         NSLocationWhenInUseUsageDescription: SocialHub suggests the place where you met.
@@ -196,7 +196,7 @@ targets:
         LSMinimumSystemVersion: $(MACOSX_DEPLOYMENT_TARGET)
         LSApplicationCategoryType: public.app-category.social-networking
         ATSApplicationFontsPath: "."
-        NSCameraUsageDescription: SocialHub uses the camera to take photos for posts, scan contact QR codes and, if you choose, check that your private photo is you. Nothing is recorded during that check.
+        NSCameraUsageDescription: SocialHub uses the camera to take photos for posts, scan contact QR codes and, if you choose, check that your private photo is you (nothing is recorded during that check), and for video calls, which are end-to-end encrypted.
         NSLocationWhenInUseUsageDescription: SocialHub suggests the place where you met.
         NSLocationUsageDescription: SocialHub suggests the place where you met.
         NSPhotoLibraryUsageDescription: SocialHub uses the photos and videos you choose for posts or contact photos.

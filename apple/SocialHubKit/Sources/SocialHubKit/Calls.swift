@@ -1,12 +1,10 @@
-// One-to-one voice calls (docs/specs/calls.md): models, the texts the call screen shows, and the
-// call engine. The engine mirrors the web's `frontend/src/lib/calls/engine.ts` step for step:
-// the shared Rust core (through `CallCore`: the same ops as the web worker) starts calls, seals
-// and opens every signal with the chat's MLS-derived call key and derives the media key
-// material and the security code; the app's `CallMedia` (LiveKit's WebRTC with its frame
-// cryptor, AES-GCM frame encryption in the same format as the web worker) moves the audio.
-//
-// Generic on purpose (video and group calls later, docs/plans/calls-video-groups.md): signals
-// name participants (`account:join`), keys are per participant and key index.
+// One-to-one voice and video calls with screen sharing (docs/specs/calls.md): models, the texts
+// the call screen shows, and the call engine. The engine mirrors the web's
+// `frontend/src/lib/calls/engine.ts` step for step: the shared Rust core (through `CallCore`: the
+// same ops as the web worker) starts calls, seals and opens every signal with the chat's
+// MLS-derived call key and derives the media key material and the security code; the app's
+// `CallMedia` (LiveKit's WebRTC with its frame cryptor, AES-GCM frame encryption in the same
+// format as the web worker) moves audio, camera and screen on three fixed transceivers.
 //
 // Web counterparts: frontend/src/lib/calls/state.ts, frontend/src/lib/calls/engine.ts,
 // frontend/src/lib/calls/demo.ts
@@ -16,7 +14,7 @@ import Observation
 /// A call in the chat history (`{"call": {media, outcome, seconds, caller}}` in the encrypted
 /// message; web `CallRecord`).
 public struct CallRecord: Codable, Hashable, Sendable {
-    public enum Outcome: String, Codable, Sendable { case completed, declined, missed, cancelled, busy, failed }
+    public enum Outcome: String, Codable, Sendable { case started, completed, declined, missed, cancelled, busy, failed }
     public var media: String
     public var outcome: Outcome
     public var seconds: Int
@@ -31,10 +29,12 @@ public struct CallRecord: Codable, Hashable, Sendable {
         return CallRecord(media: json["media"].string ?? "audio", outcome: outcome, seconds: json["seconds"].int ?? 0,
                           outgoing: selfId != nil && json["caller"].string == selfId)
     }
-    /// "Missed" styling: a call this account did not make and did not take.
-    public var missed: Bool { outcome != .completed && !outgoing }
+    /// The accent colour: a call to this account that nobody took.
+    public var missed: Bool { outcome == .missed && !outgoing }
 }
 
+public enum CallMediaKind: String, Sendable { case audio, video }
+public enum CameraFacing: String, Sendable { case front, back }
 public enum CallPhase: String, Sendable { case calling, ringing, incoming, connecting, active, ended }
 public enum CallEnd: String, Sendable {
     case completed, declined, missed, cancelled, busy, failed
@@ -53,15 +53,33 @@ public struct CallView: Equatable, Sendable, Identifiable {
     public var personId: String
     public var title: String
     public var incoming: Bool
+    public var media: CallMediaKind
     public var phase: CallPhase
     public var startedAt: Date?
     public var muted = false
     public var relayed: Bool?
     public var code: CallCode?
     public var ended: CallEnd?
+    /// This device's camera, which one, and whether there is another to switch to.
+    public var camera = false
+    public var facing: CameraFacing = .front
+    public var canSwitch = false
+    /// This device shares its screen.
+    public var screen = false
+    /// The other side's camera, screen and microphone (their `media` signals).
+    public var remoteCamera = false
+    public var remoteScreen = false
+    public var remoteMuted = false
+    /// Camera and screen sharing are allowed (no guest in the call; the server says).
+    public var videoAllowed = false
     public var demo = false
-    public init(id: String, chatId: String, personId: String, title: String, incoming: Bool, phase: CallPhase) {
+    public init(id: String, chatId: String, personId: String, title: String, incoming: Bool, phase: CallPhase, media: CallMediaKind = .audio) {
         self.id = id; self.chatId = chatId; self.personId = personId; self.title = title; self.incoming = incoming; self.phase = phase
+        self.media = media
+    }
+    /// Video fills the screen: their camera or screen, or your own camera.
+    public var videoLayout: Bool {
+        phase != .ended && (remoteScreen || remoteCamera || camera)
     }
 }
 
@@ -78,7 +96,7 @@ public enum CallText {
         case .ended: return end(call.ended)
         case .calling: return "Calling…"
         case .ringing: return "Ringing…"
-        case .incoming: return "Incoming voice call"
+        case .incoming: return call.media == .video ? "Incoming video call" : "Incoming voice call"
         case .connecting: return "Connecting…"
         case .active: return duration(Int(now.timeIntervalSince(call.startedAt ?? now)))
         }
@@ -98,33 +116,65 @@ public enum CallText {
     }
     public static func codeLabel(_ code: CallCode) -> String { "Security code: \(code.names.joined(separator: ", "))" }
     public static func compare(_ name: String) -> String { "Compare these with \(name). If they match, nobody else can listen in." }
-    /// The history line (core `call_line`, web demo): "Voice call · 4:12", "Missed voice call".
-    /// A call's length in the history: "48 s", "4 min", "1 h 2 min" (core `call_duration`).
+    /// A call's length in the history: "48 s", "4 min 12 s", "4 min", "1 h 2 min" (core `call_duration`).
     public static func historyDuration(_ seconds: Int) -> String {
         let s = max(0, seconds)
         if s < 60 { return "\(s) s" }
-        let minutes = (s + 30) / 60
-        if minutes < 60 { return "\(minutes) min" }
-        return minutes % 60 == 0 ? "\(minutes / 60) h" : "\(minutes / 60) h \(minutes % 60) min"
+        if s < 3600 { return s % 60 == 0 ? "\(s / 60) min" : "\(s / 60) min \(s % 60) s" }
+        let m = s % 3600 / 60
+        return m == 0 ? "\(s / 3600) h" : "\(s / 3600) h \(m) min"
     }
-    /// The history line (core `call_line`, web `callLabel`): "Voice call · 4 min", "Missed voice call",
-    /// "Declined voice call", "Call cancelled".
-    public static func line(_ outcome: CallRecord.Outcome, seconds: Int) -> String {
+    /// The history line (core `call_line`, web `callLabel`): "Voice call started", "Call ended ·
+    /// 4 min 12 s", "Missed voice call", "Declined voice call", "Call cancelled".
+    public static func line(_ outcome: CallRecord.Outcome, seconds: Int, media: String = "audio") -> String {
+        let kind = media == "video" ? "video call" : "voice call"
+        let title = media == "video" ? "Video call" : "Voice call"
         switch outcome {
-        case .completed: return "Voice call · \(historyDuration(seconds))"
-        case .declined: return "Declined voice call"
+        case .started: return "\(title) started"
+        case .completed: return "Call ended · \(historyDuration(seconds))"
+        case .declined: return "Declined \(kind)"
         case .cancelled: return "Call cancelled"
-        case .busy: return "Voice call · busy"
+        case .busy: return "\(title) · busy"
         case .failed: return "Call failed"
-        case .missed: return "Missed voice call"
+        case .missed: return "Missed \(kind)"
         }
     }
     /// A history line's text from its record (also for lines saved with older wording).
-    public static func line(_ record: CallRecord) -> String { line(record.outcome, seconds: record.seconds) }
+    public static func line(_ record: CallRecord) -> String { line(record.outcome, seconds: record.seconds, media: record.media) }
     public static let relayed = "Relayed · your IP address is hidden"
     public static let encrypted = "End-to-end encrypted"
+    public static let sharing = "You are sharing your screen"
+    public static let shareOnComputer = "Screen sharing works from a computer."
+    public static let guestVoiceOnly = "Calls with guests are voice only."
     public static let relaySetting = "Always relay calls to hide my IP address"
     public static let relayNote = "Calls with people you haven’t met in person always go through SocialHub’s relay, so neither of you learns the other’s IP address. Turn this on to relay every call. Relayed calls stay end-to-end encrypted; the relay only passes on scrambled audio."
+}
+
+/// Encoder limits per bandwidth level (web `VIDEO_LEVELS`, same numbers): the camera trades
+/// resolution and frame rate for smoothness; a shared screen keeps its resolution.
+public enum CallVideoLevels {
+    public struct Limits: Equatable, Sendable {
+        public var maxBitrate: Int
+        public var scaleResolutionDownBy: Double
+        public var maxFramerate: Int
+    }
+    public static let camera: [Limits] = [
+        Limits(maxBitrate: 1_200_000, scaleResolutionDownBy: 1, maxFramerate: 30),
+        Limits(maxBitrate: 450_000, scaleResolutionDownBy: 2, maxFramerate: 24),
+        Limits(maxBitrate: 180_000, scaleResolutionDownBy: 4, maxFramerate: 15),
+    ]
+    public static let screen: [Limits] = [
+        Limits(maxBitrate: 1_500_000, scaleResolutionDownBy: 1, maxFramerate: 15),
+        Limits(maxBitrate: 700_000, scaleResolutionDownBy: 1, maxFramerate: 8),
+        Limits(maxBitrate: 300_000, scaleResolutionDownBy: 1.5, maxFramerate: 4),
+    ]
+    /// The level for an available outgoing bitrate (bits per second).
+    public static func level(available: Double?) -> Int {
+        guard let available, available > 0 else { return 0 }
+        if available >= 700_000 { return 0 }
+        if available >= 280_000 { return 1 }
+        return 2
+    }
 }
 
 /// The DTLS fingerprint of an SDP (both go into the security code; web `fingerprint`).
@@ -173,10 +223,14 @@ public enum CallMediaEvent: Sendable {
     case connected
     case disconnected
     case failed
+    /// The other side's camera or screen track arrived (the views redraw).
+    case tracks
+    /// The system ended this device's screen sharing (the picker's stop, a window closed).
+    case screenStopped
 }
-/// The platform's WebRTC side (the app: LiveKit's WebRTC with `RTCFrameCryptor`). Frames are
-/// encrypted with AES-GCM keys derived (HKDF-SHA256, salt `frameSalt`, 128 zero bytes of info)
-/// from the key material `setKey` gets; the receiver decrypts with the peer's.
+/// The platform's WebRTC side (the app: LiveKit's WebRTC with `RTCFrameCryptor`). Three fixed
+/// transceivers: audio, camera, screen (VP8). Frames are encrypted with AES-GCM keys derived
+/// (HKDF-SHA256, salt `frameSalt`, 128 zero bytes of info) from the key material `setKey` gets.
 @MainActor
 public protocol CallMedia: AnyObject {
     var onEvent: ((CallMediaEvent) -> Void)? { get set }
@@ -193,6 +247,17 @@ public protocol CallMedia: AnyObject {
     func accept(answer: String) async throws
     func add(candidate: CallCandidate) async
     func setMuted(_ muted: Bool)
+    /// The camera on or off (false: no permission or no camera).
+    func setCamera(_ on: Bool, facing: CameraFacing) async -> Bool
+    /// Front ↔ back (phones) or the next camera (Macs); nil when there is no other.
+    func switchCamera() async -> CameraFacing?
+    var canSwitchCamera: Bool { get }
+    /// Screen sharing on or off (macOS: the system picker; false when cancelled or unsupported).
+    func setScreen(_ on: Bool) async -> Bool
+    var supportsScreenShare: Bool { get }
+    /// Encoder limits for a bandwidth level (`CallVideoLevels`).
+    func setVideoLevel(_ level: Int)
+    func availableOutgoingBitrate() async -> Double?
     var localDescription: String? { get }
     var remoteDescription: String? { get }
     /// Whether the selected candidate pair goes through the relay.
@@ -213,13 +278,48 @@ public protocol CallCore: AnyObject {
     func callRefreshChat(_ id: String) async
 }
 
+/// What the call screen drives: the live engine or the demo's simulation.
+@MainActor
+public protocol CallSurface: AnyObject {
+    var current: CallView? { get }
+    var minimized: Bool { get set }
+    var alwaysRelay: Bool { get set }
+    /// Bumped when video tracks change (the views redraw).
+    var mediaRevision: Int { get }
+    var supportsScreenShare: Bool { get }
+    func start(chatId: String, media: CallMediaKind) async
+    func accept(video: Bool) async
+    func decline() async
+    func hangUp() async
+    func toggleMute()
+    func setCamera(_ on: Bool) async
+    func switchCamera() async
+    func setScreen(_ on: Bool) async
+    func minimize()
+    func restore()
+    func dismiss()
+}
+public extension CallSurface {
+    /// A call is running or ringing in this chat (the chat list's indicator, the header control).
+    func inChat(_ chatId: String) -> Bool {
+        guard let c = current else { return false }
+        return c.chatId == chatId && c.phase != .ended && c.phase != .incoming
+    }
+    /// The call is minimised and still running or ringing.
+    var minimizedCall: CallView? {
+        guard minimized, let c = current, c.phase != .ended, c.phase != .incoming else { return nil }
+        return c
+    }
+}
+
 @MainActor
 @Observable
-public final class CallEngine {
+public final class CallEngine: CallSurface {
     public private(set) var current: CallView?
     public var minimized = false
     /// Settings → Privacy and security: "Always relay calls to hide my IP address".
     public var alwaysRelay = false
+    public private(set) var mediaRevision = 0
 
     /// The app: CallKit and tones (iOS), sounds (macOS).
     @ObservationIgnored public var onIncoming: ((CallView) -> Void)?
@@ -236,6 +336,10 @@ public final class CallEngine {
     @ObservationIgnored var early: [String: [JSONValue]] = [:]
     @ObservationIgnored var pollTask: Task<Void, Never>?
     @ObservationIgnored var active = true
+    /// The camera was paused because the app went to the background (iOS can't film then).
+    @ObservationIgnored var cameraPaused = false
+    /// iOS can't film in the background; a Mac window can (false there).
+    @ObservationIgnored public var pausesCameraInBackground = true
 
     final class Session {
         var view: CallView
@@ -251,7 +355,10 @@ public final class CallEngine {
         var answerSent: Bool
         var keysFor = Set<String>()
         var recorded: Bool
+        var startedRecorded = false
+        var level = 0
         var ringTask: Task<Void, Never>?
+        var adaptTask: Task<Void, Never>?
         init(view: CallView, caller: Bool, epoch: String, me: String, callerId: String, answerSent: Bool, recorded: Bool) {
             self.view = view; self.caller = caller; self.epoch = epoch; self.me = me; self.callerId = callerId
             self.answerSent = answerSent; self.recorded = recorded
@@ -263,6 +370,10 @@ public final class CallEngine {
         self.makeMedia = media
         self.sleep = sleep
     }
+
+    /// The running call's media (the views draw its video tracks).
+    public var currentMedia: CallMedia? { session?.media }
+    public var supportsScreenShare: Bool { session?.media?.supportsScreenShare ?? false }
 
     // MARK: polling
 
@@ -283,7 +394,21 @@ public final class CallEngine {
         pollTask?.cancel()
         pollTask = nil
     }
-    public func setAppActive(_ value: Bool) { active = value }
+    /// The app went to the background or came back: polling slows down, and the camera pauses
+    /// while the app can't film (iOS), then resumes.
+    public func setAppActive(_ value: Bool) {
+        active = value
+        guard pausesCameraInBackground, let s = session, s.view.phase == .active else { return }
+        Task {
+            if !value, s.view.camera {
+                cameraPaused = true
+                await setCamera(false)
+            } else if value, cameraPaused {
+                cameraPaused = false
+                await setCamera(true)
+            }
+        }
+    }
 
     @ObservationIgnored var polling = false
     public func poll() async {
@@ -303,6 +428,12 @@ public final class CallEngine {
         body["from"] = .string(s.me)
         _ = try? await core.callOp("call_signal", ["chat_id": .string(s.view.chatId), "call_id": .string(s.view.id),
                                                   "epoch_id": .string(s.epoch), "signal": .object(body)])
+    }
+    private func sendMedia(_ s: Session) {
+        guard let peer = s.peer, s.view.phase != .ended else { return }
+        let signal: [String: JSONValue] = ["kind": "media", "to": .string(peer), "muted": .bool(s.view.muted),
+                                           "camera": .bool(s.view.camera), "screen": .bool(s.view.screen)]
+        Task { await send(s, signal) }
     }
     private func setState(_ id: String, _ state: String, _ reason: String? = nil) async throws {
         var args: [String: JSONValue] = ["call_id": .string(id), "state": .string(state)]
@@ -341,14 +472,12 @@ public final class CallEngine {
                             names: r["code"]["names"].array?.compactMap(\.string) ?? [])
         if session === s, code.emoji.count == 4 { update(s) { $0.code = code } }
     }
-    private func connectMedia(_ s: Session, _ servers: [CallIceServer], relay: Bool) throws {
-        let media = makeMedia()
+    private func attach(_ media: CallMedia, to s: Session) {
         s.media = media
         media.onEvent = { [weak self, weak s] event in
             guard let self, let s else { return }
             Task { @MainActor in await self.mediaEvent(s, event) }
         }
-        try media.prepare(iceServers: servers, relayOnly: relay || alwaysRelay, me: s.me)
     }
     private func mediaEvent(_ s: Session, _ event: CallMediaEvent) async {
         guard session === s, s.view.phase != .ended else { return }
@@ -362,6 +491,9 @@ public final class CallEngine {
             if s.view.phase != .active {
                 update(s) { $0.phase = .active; $0.startedAt = Date() }
                 onConnected?(s.view)
+                sendMedia(s)
+                startAdapting(s)
+                await recordStarted(s)
                 await securityCode(s)
             }
             if let relayed = await s.media?.relayed() { update(s) { $0.relayed = relayed } }
@@ -373,6 +505,13 @@ public final class CallEngine {
             }
         case .failed:
             await finish(s, .failed, tell: true)
+        case .tracks:
+            mediaRevision += 1
+        case .screenStopped:
+            if s.view.screen {
+                update(s) { $0.screen = false }
+                sendMedia(s)
+            }
         }
     }
     private func addCandidates(_ s: Session) async {
@@ -381,6 +520,31 @@ public final class CallEngine {
         s.candidates.removeAll { $0.from == peer }
         for c in ready { await s.media?.add(candidate: c.candidate) }
     }
+    /// The caller's device writes "Voice call started" once the call connects.
+    private func recordStarted(_ s: Session) async {
+        guard s.caller, !s.startedRecorded else { return }
+        s.startedRecorded = true
+        _ = try? await core.callOp("call_record", [
+            "chat_id": .string(s.view.chatId), "call_id": .string(s.view.id), "media": .string(s.view.media.rawValue),
+            "outcome": "started", "seconds": 0,
+        ])
+        await core.callRefreshChat(s.view.chatId)
+    }
+    private func startAdapting(_ s: Session) {
+        s.adaptTask?.cancel()
+        s.adaptTask = Task { [weak self, weak s] in
+            while !Task.isCancelled {
+                try? await self?.sleep(.seconds(4))
+                guard let self, let s, self.session === s, s.view.phase == .active else { return }
+                guard s.view.camera || s.view.screen else { continue }
+                let level = CallVideoLevels.level(available: await s.media?.availableOutgoingBitrate())
+                if level != s.level {
+                    s.level = level
+                    s.media?.setVideoLevel(level)
+                }
+            }
+        }
+    }
 
     /// End the call on this device; `tell` sends hang up or decline to the other side first.
     func finish(_ s: Session, _ reason: CallEnd, tell: Bool) async {
@@ -388,10 +552,12 @@ public final class CallEngine {
         let wasActive = s.view.phase == .active
         let seconds = s.view.startedAt.map { Int(Date().timeIntervalSince($0).rounded()) } ?? 0
         s.ringTask?.cancel()
-        update(s) { $0.phase = .ended; $0.ended = reason }
+        s.adaptTask?.cancel()
+        update(s) { $0.phase = .ended; $0.ended = reason; $0.camera = false; $0.screen = false }
         s.media?.close()
         handled.insert(s.view.id)
         onEnded?(s.view)
+        cameraPaused = false
         let server: String = switch reason {
         case .completed, .declined, .missed, .cancelled, .busy: reason.rawValue
         default: "failed"
@@ -405,7 +571,7 @@ public final class CallEngine {
         if s.caller, !s.recorded, ![.notAllowed, .microphone].contains(reason) {
             s.recorded = true
             _ = try? await core.callOp("call_record", [
-                "chat_id": .string(s.view.chatId), "call_id": .string(s.view.id), "media": "audio",
+                "chat_id": .string(s.view.chatId), "call_id": .string(s.view.id), "media": .string(s.view.media.rawValue),
                 "outcome": .string(wasActive ? "completed" : server), "seconds": .number(Double(wasActive ? seconds : 0)),
             ])
             await core.callRefreshChat(s.view.chatId)
@@ -434,7 +600,7 @@ public final class CallEngine {
         }
         for c in list {
             guard let id = c["id"].string, let chat = c["conversation_id"].string, c["caller_id"].string != me,
-                  !handled.contains(id), c["state"].string == "ringing", c["media"].string == "audio" else { continue }
+                  !handled.contains(id), c["state"].string == "ringing" else { continue }
             handled.insert(id)
             let participant = (try? await core.callOp("call_participant", [:]))?["participant"].string ?? ""
             let epoch = early[id]?.first?["epoch_id"].string ?? ""
@@ -449,7 +615,9 @@ public final class CallEngine {
                 continue
             }
             guard let info = core.callChat(chat) else { continue }
-            let view = CallView(id: id, chatId: chat, personId: info.personId, title: info.title, incoming: true, phase: .incoming)
+            var view = CallView(id: id, chatId: chat, personId: info.personId, title: info.title, incoming: true, phase: .incoming,
+                                media: c["media"].string == "video" ? .video : .audio)
+            view.videoAllowed = c["video_allowed"].bool ?? true
             let next = Session(view: view, caller: false, epoch: epoch, me: participant, callerId: c["caller_id"].string ?? "",
                                answerSent: false, recorded: false)
             show(next)
@@ -470,6 +638,15 @@ public final class CallEngine {
         if s.epoch.isEmpty { s.epoch = o["epoch_id"].string ?? "" }
         let own = o["sender_id"].string == core.callSelfId
         let kind = sig["kind"].string ?? ""
+        // The other side's microphone, camera and screen.
+        if kind == "media", !own, s.peer == nil || from == s.peer {
+            update(s) {
+                $0.remoteMuted = sig["muted"].bool ?? false
+                $0.remoteCamera = sig["camera"].bool ?? false
+                $0.remoteScreen = sig["screen"].bool ?? false
+            }
+            return
+        }
         if !s.caller {
             if own {
                 if s.view.phase == .incoming, kind == "accept" || kind == "answer" { await finish(s, .answeredElsewhere, tell: false) }
@@ -522,18 +699,18 @@ public final class CallEngine {
 
     // MARK: actions
 
-    public func start(chatId: String) async {
+    public func start(chatId: String, media kind: CallMediaKind) async {
         if let s = session, s.view.phase != .ended { return }
         guard let info = core.callChat(chatId) else { return }
         let draft = CallView(id: "pending-\(UUID().uuidString)", chatId: chatId, personId: info.personId, title: info.title,
-                             incoming: false, phase: .calling)
+                             incoming: false, phase: .calling, media: kind)
         let s = Session(view: draft, caller: true, epoch: "", me: "", callerId: core.callSelfId ?? "", answerSent: true, recorded: true)
         show(s)
         let media = makeMedia()
         guard await media.requestMicrophone() else { return await finish(s, .microphone, tell: false) }
         let started: JSONValue
         do {
-            started = try await core.callOp("call_start", ["chat_id": .string(chatId), "media": "audio"])
+            started = try await core.callOp("call_start", ["chat_id": .string(chatId), "media": .string(kind.rawValue)])
         } catch {
             let text = String(describing: error)
             let reason: CallEnd = ["not_connected", "guest_voice_only", "account_suspended"].contains { text.contains($0) }
@@ -541,17 +718,13 @@ public final class CallEngine {
             return await finish(s, reason, tell: false)
         }
         guard session === s, let id = started["id"].string else { return }
-        update(s) { $0.id = id }
+        update(s) { $0.id = id; $0.videoAllowed = started["video_allowed"].bool ?? true }
         s.epoch = started["epoch_id"].string ?? ""
         s.me = started["participant"].string ?? ""
         s.recorded = false
         handled.insert(id)
         do {
-            s.media = media
-            media.onEvent = { [weak self, weak s] event in
-                guard let self, let s else { return }
-                Task { @MainActor in await self.mediaEvent(s, event) }
-            }
+            attach(media, to: s)
             try media.prepare(iceServers: CallIceServer.list(started["ice_servers"]),
                               relayOnly: (started["relay_required"].bool ?? true) || alwaysRelay, me: s.me)
             // Our own key first, so the first frames already leave encrypted.
@@ -561,8 +734,9 @@ public final class CallEngine {
                 media.setKey(participant: s.me, material: material, index: 0)
                 s.keysFor.insert(s.me)
             }
+            if kind == .video, s.view.videoAllowed { await setCamera(true) }
             let offer = try await media.offer()
-            await send(s, ["kind": "offer", "sdp": .string(offer), "media": "audio"])
+            await send(s, ["kind": "offer", "sdp": .string(offer), "media": .string(kind.rawValue)])
         } catch {
             return await finish(s, .failed, tell: true)
         }
@@ -574,7 +748,7 @@ public final class CallEngine {
         }
     }
 
-    public func accept() async {
+    public func accept(video: Bool) async {
         guard let s = session, !s.caller, s.view.phase == .incoming else { return }
         update(s) { $0.phase = .connecting }
         do { try await setState(s.view.id, "answered") } catch { return await finish(s, .answeredElsewhere, tell: false) }
@@ -583,6 +757,7 @@ public final class CallEngine {
         guard let turn = try? await core.callOp("call_turn", ["call_id": .string(s.view.id)]) else {
             return await finish(s, .failed, tell: true)
         }
+        update(s) { $0.videoAllowed = (turn["video_allowed"].bool ?? true) && $0.videoAllowed }
         // The offer may still be on its way.
         for _ in 0..<40 where s.offer == nil && session === s {
             await poll()
@@ -590,17 +765,14 @@ public final class CallEngine {
         }
         guard let offer = s.offer, let peer = s.peer else { return await finish(s, .failed, tell: true) }
         do {
-            s.media = media
-            media.onEvent = { [weak self, weak s] event in
-                guard let self, let s else { return }
-                Task { @MainActor in await self.mediaEvent(s, event) }
-            }
+            attach(media, to: s)
             try media.prepare(iceServers: CallIceServer.list(turn["ice_servers"]),
                               relayOnly: (turn["relay_required"].bool ?? true) || alwaysRelay, me: s.me)
             media.setPeer(peer)
             await keys(s)
             await send(s, ["kind": "accept", "to": .string(peer)])
             let answer = try await media.answer(offer: offer)
+            if video, s.view.media == .video, s.view.videoAllowed { await setCamera(true) }
             await addCandidates(s)
             await send(s, ["kind": "answer", "to": .string(peer), "sdp": .string(answer)])
             s.answerSent = true
@@ -624,9 +796,32 @@ public final class CallEngine {
         guard let s = session, s.view.phase != .ended else { return }
         update(s) { $0.muted.toggle() }
         s.media?.setMuted(s.view.muted)
-        var signal: [String: JSONValue] = ["kind": "media", "muted": .bool(s.view.muted)]
-        if let peer = s.peer { signal["to"] = .string(peer) }
-        Task { await send(s, signal) }
+        sendMedia(s)
+    }
+    public func setCamera(_ on: Bool) async {
+        guard let s = session, s.view.phase != .ended, let media = s.media else { return }
+        if on && !s.view.videoAllowed { return }
+        let ok = await media.setCamera(on, facing: s.view.facing)
+        update(s) {
+            $0.camera = on && ok
+            $0.canSwitch = media.canSwitchCamera
+        }
+        if on, ok { media.setVideoLevel(s.level) }
+        mediaRevision += 1
+        sendMedia(s)
+    }
+    public func switchCamera() async {
+        guard let s = session, s.view.camera, let facing = await s.media?.switchCamera() else { return }
+        update(s) { $0.facing = facing }
+        mediaRevision += 1
+    }
+    public func setScreen(_ on: Bool) async {
+        guard let s = session, s.view.phase == .active, let media = s.media, s.view.videoAllowed || !on else { return }
+        let ok = await media.setScreen(on)
+        update(s) { $0.screen = on && ok }
+        if on, ok { media.setVideoLevel(s.level) }
+        mediaRevision += 1
+        sendMedia(s)
     }
     public func minimize() { if current != nil, current?.phase != .incoming { minimized = true } }
     public func restore() { minimized = false }
@@ -652,41 +847,28 @@ extension LiveSession: CallCore {
     public func callRefreshChat(_ id: String) async { try? await readChat(id) }
 }
 
-/// What the call screen drives: the live engine or the demo's simulation.
-@MainActor
-public protocol CallSurface: AnyObject {
-    var current: CallView? { get }
-    var minimized: Bool { get set }
-    var alwaysRelay: Bool { get set }
-    func start(chatId: String) async
-    func accept() async
-    func decline() async
-    func hangUp() async
-    func toggleMute()
-    func minimize()
-    func restore()
-    func dismiss()
-}
-extension CallEngine: CallSurface {}
-
-/// The demo's calls: simulated on this device (no microphone, nothing sent). The person
-/// "answers" after a moment; hanging up leaves the same history line a live call does
-/// (web `frontend/src/lib/calls/demo.ts`). `-SHIncomingCall <chat id>` shows the incoming sheet.
+/// The demo's calls: simulated on this device (no microphone or camera, nothing sent). The person
+/// "answers" after a moment; the history gets the same lines a live call writes (web
+/// `frontend/src/lib/calls/demo.ts`). Video shows generated views (the app draws them for
+/// `demo` calls). `-SHIncomingCall <chat id>` rings at launch (`-SHIncomingVideo`, `-SHIncomingScreen`).
 @MainActor
 @Observable
 public final class DemoCallEngine: CallSurface {
     public private(set) var current: CallView?
     public var minimized = false
     public var alwaysRelay = false
+    public private(set) var mediaRevision = 0
+    public var supportsScreenShare: Bool
     @ObservationIgnored let chat: (String) -> (title: String, personId: String)?
     @ObservationIgnored let record: (CallView, CallRecord) -> Void
     @ObservationIgnored let sleep: LiveSleep
     @ObservationIgnored var run = 0
+    @ObservationIgnored var remoteScreenOnConnect = false
     public static let code = CallCode(emoji: ["🐼", "🚲", "🌙", "🔑"], names: ["panda", "bicycle", "moon", "key"])
 
     public init(chat: @escaping (String) -> (title: String, personId: String)?, record: @escaping (CallView, CallRecord) -> Void,
-                sleep: @escaping LiveSleep = { try await Task.sleep(for: $0) }) {
-        self.chat = chat; self.record = record; self.sleep = sleep
+                supportsScreenShare: Bool = false, sleep: @escaping LiveSleep = { try await Task.sleep(for: $0) }) {
+        self.chat = chat; self.record = record; self.sleep = sleep; self.supportsScreenShare = supportsScreenShare
     }
     private func later(_ ms: Int, _ body: @escaping @MainActor () -> Void) {
         let token = run
@@ -696,15 +878,19 @@ public final class DemoCallEngine: CallSurface {
             body()
         }
     }
-    private func connect() {
+    private func connect(camera: Bool) {
         guard current != nil else { return }
         current?.phase = .connecting
         later(600) { [weak self] in
-            guard let self, self.current?.phase == .connecting else { return }
-            self.current?.phase = .active
-            self.current?.startedAt = Date()
-            self.current?.code = Self.code
-            self.current?.relayed = self.alwaysRelay
+            guard let self, var c = self.current, c.phase == .connecting else { return }
+            c.phase = .active
+            c.startedAt = Date()
+            c.code = Self.code
+            c.relayed = self.alwaysRelay
+            if c.media == .video { c.remoteCamera = true; c.camera = camera }
+            if self.remoteScreenOnConnect { c.remoteScreen = true }
+            self.current = c
+            self.record(c, CallRecord(media: c.media.rawValue, outcome: .started, seconds: 0, outgoing: !c.incoming))
         }
     }
     private func finish(_ reason: CallEnd) {
@@ -714,41 +900,51 @@ public final class DemoCallEngine: CallSurface {
         let seconds = call.startedAt.map { Int(Date().timeIntervalSince($0).rounded()) } ?? 0
         call.phase = .ended
         call.ended = reason
+        call.camera = false
+        call.screen = false
         current = call
         let outcome = CallRecord.Outcome(rawValue: wasActive ? "completed" : reason.rawValue) ?? .missed
-        record(call, CallRecord(outcome: outcome, seconds: wasActive ? seconds : 0, outgoing: !call.incoming))
+        record(call, CallRecord(media: call.media.rawValue, outcome: outcome, seconds: wasActive ? seconds : 0, outgoing: !call.incoming))
         later(2500) { [weak self] in
             if self?.current?.id == call.id { self?.current = nil }
             self?.minimized = false
         }
     }
-    public func start(chatId: String) async {
-        if let c = current, c.phase != .ended { return }
-        guard let info = chat(chatId) else { return }
-        run += 1
-        var view = CallView(id: "demo-call-\(UUID().uuidString)", chatId: chatId, personId: info.personId, title: info.title, incoming: false, phase: .calling)
+    private func view(_ chatId: String, incoming: Bool, phase: CallPhase, media: CallMediaKind) -> CallView? {
+        guard let info = chat(chatId) else { return nil }
+        var view = CallView(id: "demo-call-\(UUID().uuidString)", chatId: chatId, personId: info.personId, title: info.title,
+                            incoming: incoming, phase: phase, media: media)
         view.demo = true
+        view.videoAllowed = true
+        view.canSwitch = true
+        return view
+    }
+    public func start(chatId: String, media: CallMediaKind) async {
+        if let c = current, c.phase != .ended { return }
+        guard var view = view(chatId, incoming: false, phase: .calling, media: media) else { return }
+        run += 1
+        remoteScreenOnConnect = false
+        view.camera = media == .video
         current = view
         minimized = false
         later(1000) { [weak self] in if self?.current?.phase == .calling { self?.current?.phase = .ringing } }
         later(2400) { [weak self] in
-            if self?.current?.phase == .ringing || self?.current?.phase == .calling { self?.connect() }
+            if self?.current?.phase == .ringing || self?.current?.phase == .calling { self?.connect(camera: media == .video) }
         }
     }
-    public func incoming(chatId: String) {
+    public func incoming(chatId: String, video: Bool = false, screen: Bool = false) {
         if let c = current, c.phase != .ended { return }
-        guard let info = chat(chatId) else { return }
+        guard let view = view(chatId, incoming: true, phase: .incoming, media: video ? .video : .audio) else { return }
         run += 1
-        var view = CallView(id: "demo-call-\(UUID().uuidString)", chatId: chatId, personId: info.personId, title: info.title, incoming: true, phase: .incoming)
-        view.demo = true
+        remoteScreenOnConnect = screen
         current = view
         minimized = false
         later(45_000) { [weak self] in self?.finish(.missed) }
     }
-    public func accept() async {
+    public func accept(video: Bool) async {
         guard current?.phase == .incoming else { return }
         run += 1
-        connect()
+        connect(camera: video && current?.media == .video)
     }
     public func decline() async { if current?.phase == .incoming { finish(.declined) } }
     public func hangUp() async {
@@ -757,6 +953,13 @@ public final class DemoCallEngine: CallSurface {
         finish(call.phase == .active ? .completed : call.phase == .incoming ? .declined : .cancelled)
     }
     public func toggleMute() { if current?.phase != .ended { current?.muted.toggle() } }
+    public func setCamera(_ on: Bool) async { if current?.phase != .ended { current?.camera = on; mediaRevision += 1 } }
+    public func switchCamera() async {
+        guard current?.camera == true else { return }
+        current?.facing = current?.facing == .front ? .back : .front
+        mediaRevision += 1
+    }
+    public func setScreen(_ on: Bool) async { if current?.phase == .active, supportsScreenShare { current?.screen = on } }
     public func minimize() { if current != nil, current?.phase != .incoming { minimized = true } }
     public func restore() { minimized = false }
     public func dismiss() {

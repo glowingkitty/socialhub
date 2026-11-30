@@ -59,6 +59,16 @@ final class FakeCallMedia: CallMedia {
     func accept(answer: String) async throws { remote = answer }
     func add(candidate: CallCandidate) async {}
     func setMuted(_ muted: Bool) { self.muted = muted }
+    var cameraOn = false
+    var screenOn = false
+    var level = -1
+    func setCamera(_ on: Bool, facing: CameraFacing) async -> Bool { cameraOn = on; return true }
+    func switchCamera() async -> CameraFacing? { .back }
+    var canSwitchCamera: Bool { true }
+    func setScreen(_ on: Bool) async -> Bool { screenOn = on; return true }
+    var supportsScreenShare: Bool { true }
+    func setVideoLevel(_ level: Int) { self.level = level }
+    func availableOutgoingBitrate() async -> Double? { 200_000 }
     var localDescription: String? { "v=0\r\na=fingerprint:sha-256 AA:BB\r\n" }
     var remoteDescription: String? { remote }
     func relayed() async -> Bool? { true }
@@ -72,10 +82,15 @@ final class CallsTests: XCTestCase {
     func testTexts() {
         XCTAssertEqual(CallText.duration(252), "4:12")
         XCTAssertEqual(CallText.duration(3725), "1:02:05")
-        XCTAssertEqual(CallText.line(.completed, seconds: 252), "Voice call · 4 min")
-        XCTAssertEqual(CallText.line(.completed, seconds: 48), "Voice call · 48 s")
-        XCTAssertEqual(CallText.line(.completed, seconds: 3725), "Voice call · 1 h 2 min")
-        XCTAssertEqual(CallText.line(.completed, seconds: 3600), "Voice call · 1 h")
+        XCTAssertEqual(CallText.line(.started, seconds: 0), "Voice call started")
+        XCTAssertEqual(CallText.line(.started, seconds: 0, media: "video"), "Video call started")
+        XCTAssertEqual(CallText.line(.completed, seconds: 252), "Call ended · 4 min 12 s")
+        XCTAssertEqual(CallText.line(.completed, seconds: 240), "Call ended · 4 min")
+        XCTAssertEqual(CallText.line(.completed, seconds: 48), "Call ended · 48 s")
+        XCTAssertEqual(CallText.line(.completed, seconds: 3725), "Call ended · 1 h 2 min")
+        XCTAssertEqual(CallVideoLevels.level(available: 200_000), 2)
+        XCTAssertEqual(CallVideoLevels.level(available: 500_000), 1)
+        XCTAssertEqual(CallVideoLevels.camera[2].maxBitrate, 180_000)
         XCTAssertEqual(CallText.line(.cancelled, seconds: 0), "Call cancelled")
         XCTAssertEqual(CallText.line(.declined, seconds: 0), "Declined voice call")
         XCTAssertEqual(CallText.line(.missed, seconds: 0), "Missed voice call")
@@ -92,7 +107,7 @@ final class CallsTests: XCTestCase {
         let core = FakeCallCore()
         let media = FakeCallMedia()
         let engine = CallEngine(core: core, media: { media }, sleep: noSleep)
-        await engine.start(chatId: "chat")
+        await engine.start(chatId: "chat", media: .audio)
         XCTAssertEqual(engine.current?.id, "call-1")
         XCTAssertEqual(engine.current?.phase, .calling)
         // Not met in person: relay only; our own key is set before the offer leaves.
@@ -127,8 +142,9 @@ final class CallsTests: XCTestCase {
         XCTAssertEqual(engine.current?.phase, .ended)
         XCTAssertTrue(media.closed)
         XCTAssertEqual(core.signals("hangup").count, 1)
-        let record = core.ops.first { $0.0 == "call_record" }?.1
+        let record = core.ops.last { $0.0 == "call_record" }?.1
         XCTAssertEqual(record?["outcome"].string, "completed")
+        XCTAssertEqual(core.ops.first { $0.0 == "call_record" }?.1["outcome"].string, "started", "started first, then ended")
         XCTAssertEqual(core.refreshed, ["chat"])
     }
 
@@ -148,7 +164,7 @@ final class CallsTests: XCTestCase {
         XCTAssertEqual(engine.current?.phase, .incoming)
         XCTAssertEqual(core.signals("ringing").count, 1)
 
-        await engine.accept()
+        await engine.accept(video: true)
         XCTAssertEqual(core.ops.first { $0.0 == "call_state" }?.1["state"].string, "answered")
         XCTAssertEqual(media.peer, "lena:ll")
         XCTAssertEqual(core.signals("answer").first?["to"].string, "lena:ll")
@@ -166,6 +182,47 @@ final class CallsTests: XCTestCase {
         XCTAssertEqual(otherEngine.current?.ended, .answeredElsewhere)
     }
 
+    func testVideoCallCameraScreenAndTheOtherSidesMedia() async throws {
+        let core = FakeCallCore()
+        let media = FakeCallMedia()
+        let engine = CallEngine(core: core, media: { media }, sleep: noSleep)
+        await engine.start(chatId: "chat", media: .video)
+        XCTAssertEqual(engine.current?.media, .video)
+        XCTAssertTrue(media.cameraOn, "a video call starts with the camera")
+        XCTAssertEqual(engine.current?.camera, true)
+        XCTAssertEqual(core.signals("offer").first?["media"].string, "video")
+        func signal(_ kind: String, _ extra: [String: JSONValue] = [:]) -> JSONValue {
+            var s: [String: JSONValue] = ["kind": .string(kind), "from": "lena:ll", "to": "alice:aa"]
+            s.merge(extra) { $1 }
+            return ["call_id": "call-1", "conversation_id": "chat", "epoch_id": "e1", "sender_id": "lena", "signal": .object(s)]
+        }
+        let live: JSONValue = [["id": "call-1", "conversation_id": "chat", "caller_id": "alice", "media": "video", "state": "answered"]]
+        core.poll = ["cursor": 5, "signals": [signal("answer", ["sdp": "v=0\r\na=fingerprint:sha-256 CC:DD\r\n"]), signal("media", ["camera": true, "screen": true])], "calls": live]
+        await engine.poll()
+        XCTAssertEqual(engine.current?.remoteCamera, true)
+        XCTAssertEqual(engine.current?.remoteScreen, true)
+        media.onEvent?(.connected)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(core.ops.first { $0.0 == "call_record" }?.1["media"].string, "video")
+        // Camera off and on, flip, screen.
+        await engine.setCamera(false)
+        XCTAssertFalse(media.cameraOn)
+        XCTAssertEqual(core.signals("media").last?["camera"].bool, false)
+        await engine.setCamera(true)
+        await engine.switchCamera()
+        XCTAssertEqual(engine.current?.facing, .back)
+        await engine.setScreen(true)
+        XCTAssertTrue(media.screenOn)
+        XCTAssertEqual(core.signals("media").last?["screen"].bool, true)
+        // The app goes to the background: the camera pauses and comes back.
+        engine.setAppActive(false)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertFalse(media.cameraOn)
+        engine.setAppActive(true)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(media.cameraOn)
+    }
+
     func testDeclineAndNotAllowed() async {
         let core = FakeCallCore()
         core.selfId = "bob"
@@ -180,13 +237,13 @@ final class CallsTests: XCTestCase {
         let caller = FakeCallCore()
         caller.startError = CoreError("403: not_connected")
         let refused = CallEngine(core: caller, media: { FakeCallMedia() }, sleep: noSleep)
-        await refused.start(chatId: "chat")
+        await refused.start(chatId: "chat", media: .audio)
         XCTAssertEqual(refused.current?.ended, .notAllowed)
 
         let noMic = FakeCallMedia()
         noMic.microphone = false
         let silent = CallEngine(core: FakeCallCore(), media: { noMic }, sleep: noSleep)
-        await silent.start(chatId: "chat")
+        await silent.start(chatId: "chat", media: .audio)
         XCTAssertEqual(silent.current?.ended, .microphone)
     }
 }

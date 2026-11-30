@@ -1,53 +1,210 @@
-// The call layer (docs/specs/calls.md): full-screen call view, incoming sheet, the floating
-// picture-in-picture tile when minimised, the call button in a chat's header, the history line
-// and the "Always relay calls" setting. Same states, wording and controls as the web.
+// The call layer (docs/specs/calls.md): the full-screen call view (voice or video, the shared
+// screen at full size with pinch to zoom), the incoming sheet, the chat header's voice and video
+// buttons, the compact header control and the top pill of a minimised call, the chat list's
+// indicator, the history line and the "Always relay calls" setting. Same states, wording and
+// controls as the web.
 //
-// Web counterparts: frontend/src/lib/components/CallScreen.tsx, CallScreen.css, CallLayer.tsx,
-// CallLine.tsx, CallRelaySetting.tsx, CallIcons.tsx, frontend/src/lib/pages/ChatsPage.tsx (.chat-call)
+// Web counterparts: frontend/src/lib/components/CallScreen.tsx, CallScreen.css, CallVideo.tsx,
+// CallPill.tsx, CallLayer.tsx, CallLine.tsx, CallRelaySetting.tsx, CallIcons.tsx,
+// frontend/src/lib/pages/ChatsPage.tsx (.chat-calls), ChatListItem.tsx (.row-call)
 import SwiftUI
 import SocialHubKit
+import LiveKitWebRTC
 
 private let declineRed = Color(red: 0.851, green: 0.212, blue: 0.212)
 private let acceptGreen = Color(red: 0.122, green: 0.616, blue: 0.333)
+private let pillDark = Color(red: 0.114, green: 0.114, blue: 0.122)
 
-/// Above every section (AppShell): the current call, if any.
+/// Above every section (AppShell): the current call full screen or the incoming sheet; the top
+/// pill while it is minimised and its chat is not on screen.
 struct CallLayer: View {
     @Environment(AppModel.self) private var model
     var body: some View {
         if let calls = model.calls, let call = calls.current {
-            CallScreenView(call: call, minimized: calls.minimized, partner: model.person(call.personId),
-                           accept: { if model.voice.callAllowed() { Task { await calls.accept() } } }, decline: { Task { await calls.decline() } },
-                           hangUp: { Task { await calls.hangUp() } }, toggleMute: { calls.toggleMute() },
-                           minimize: { calls.minimize() }, restore: { calls.restore() }, dismiss: { calls.dismiss() })
+            if calls.minimized {
+                CallPillView()
+            } else {
+                CallScreenView(call: call, calls: calls, partner: model.person(call.personId))
+            }
         }
     }
 }
 
+// MARK: - Video
+
+#if os(iOS)
+typealias CallPlatformViewRepresentable = UIViewRepresentable
+#else
+typealias CallPlatformViewRepresentable = NSViewRepresentable
+#endif
+
+/// A WebRTC video track drawn with Metal (`RTCMTLVideoView`); `fill` crops like a camera, otherwise
+/// the whole frame shows (a shared screen).
+struct CallTrackView: CallPlatformViewRepresentable {
+    let track: LKRTCVideoTrack?
+    var fill = true
+    var mirrored = false
+    #if os(iOS)
+    func makeUIView(context: Context) -> LKRTCMTLVideoView {
+        let view = LKRTCMTLVideoView(frame: .zero)
+        view.videoContentMode = fill ? .scaleAspectFill : .scaleAspectFit
+        return view
+    }
+    func updateUIView(_ view: LKRTCMTLVideoView, context: Context) {
+        view.videoContentMode = fill ? .scaleAspectFill : .scaleAspectFit
+        view.transform = mirrored ? CGAffineTransform(scaleX: -1, y: 1) : .identity
+        swap(view, context.coordinator)
+    }
+    #else
+    func makeNSView(context: Context) -> LKRTCMTLNSVideoView { LKRTCMTLNSVideoView(frame: .zero) }
+    func updateNSView(_ view: LKRTCMTLNSVideoView, context: Context) { swap(view, context.coordinator) }
+    #endif
+    func makeCoordinator() -> Coordinator { Coordinator() }
+    final class Coordinator { var track: LKRTCVideoTrack? }
+    private func swap(_ renderer: LKRTCVideoRenderer, _ c: Coordinator) {
+        guard c.track !== track else { return }
+        c.track?.remove(renderer)
+        track?.add(renderer)
+        c.track = track
+    }
+}
+
+/// The demo's generated video (no camera): the person's initial on a drifting gradient.
+private struct DemoVideoView: View {
+    let name: String
+    var seed = 0
+    private var colors: [Color] {
+        [[Color(red: 0.68, green: 0.32, blue: 0.21), Color(red: 0.9, green: 0.65, blue: 0.49)],
+         [Color(red: 0.09, green: 0.48, blue: 0.5), Color(red: 0.62, green: 0.83, blue: 0.81)],
+         [Color(red: 0.42, green: 0.36, blue: 0.65), Color(red: 0.85, green: 0.8, blue: 0.95)]][seed % 3]
+    }
+    var body: some View {
+        TimelineView(.animation) { context in
+            let t = context.date.timeIntervalSinceReferenceDate
+            ZStack {
+                RadialGradient(colors: [colors[1], colors[0]], center: UnitPoint(x: 0.5 + cos(t * 0.4) * 0.25, y: 0.5 + sin(t * 0.3) * 0.2),
+                               startRadius: 20, endRadius: 520)
+                Text(String(name.prefix(1)).uppercased()).font(.system(size: 120, weight: .semibold)).foregroundStyle(.white.opacity(0.92))
+            }
+        }
+    }
+}
+
+/// The demo's shared screen: a simple document (headings, lines, bars), readable when zoomed.
+private struct DemoScreenView: View {
+    let title: String
+    var body: some View {
+        ZStack {
+            Color(red: 0.96, green: 0.95, blue: 0.93)
+            VStack(alignment: .leading, spacing: 10) {
+                Text(title).font(.system(size: 28, weight: .bold))
+                ForEach(["Plan for Saturday: meet at the bakery at 10,", "walk along the river to the market,",
+                         "lunch at the long table near the fountain,", "and the photo walk in the old town afterwards."], id: \.self) {
+                    Text($0).font(.system(size: 14))
+                }
+                HStack(alignment: .bottom, spacing: 18) {
+                    ForEach([0.5, 0.8, 0.35, 0.65, 0.9], id: \.self) { h in
+                        RoundedRectangle(cornerRadius: 3).fill(Color(red: 0.85, green: 0.72, blue: 0.65)).frame(width: 30, height: 120 * h)
+                    }
+                }
+                .padding(.top, 12)
+                Text("Small print stays readable: pinch or use the + button.").font(.system(size: 10)).foregroundStyle(.secondary)
+            }
+            .foregroundStyle(Color(white: 0.17))
+            .padding(28)
+            .background(Color.white)
+            .aspectRatio(16 / 10, contentMode: .fit)
+            .padding(12)
+        }
+    }
+}
+
+/// A shared screen at full size: pinch (or the trackpad), drag to pan when zoomed, double-tap to
+/// toggle 2.5×, and the + / − / fit buttons (web `ZoomableScreen`).
+private struct ZoomableScreenView<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+    @State private var scale: CGFloat = 1
+    @State private var base: CGFloat = 1
+    @State private var offset: CGSize = .zero
+    @State private var drag: CGSize = .zero
+    private func set(_ value: CGFloat) {
+        scale = min(5, max(1, value))
+        base = scale
+        if scale == 1 { offset = .zero }
+    }
+    var body: some View {
+        ZStack(alignment: .bottomTrailing) {
+            content
+                .scaleEffect(scale)
+                .offset(x: offset.width + drag.width, y: offset.height + drag.height)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
+                .contentShape(Rectangle())
+                .gesture(MagnifyGesture().onChanged { scale = min(5, max(1, base * $0.magnification)) }.onEnded { _ in set(scale) })
+                .simultaneousGesture(DragGesture().onChanged { if scale > 1 { drag = $0.translation } }.onEnded { _ in
+                    offset.width += drag.width; offset.height += drag.height; drag = .zero
+                })
+                .onTapGesture(count: 2) { set(scale > 1 ? 1 : 2.5) }
+                .accessibilityElement()
+                .accessibilityLabel("\(title)’s shared screen, \(Int(scale * 100)) percent")
+                .accessibilityAdjustableAction { direction in
+                    switch direction {
+                    case .increment: set(scale * 1.5)
+                    case .decrement: set(scale / 1.5)
+                    @unknown default: break
+                    }
+                }
+                .accessibilityIdentifier("call-shared-screen")
+            VStack(spacing: 6) {
+                zoomButton("plus.magnifyingglass", "Zoom in", disabled: scale >= 5) { set(scale * 1.5) }
+                zoomButton("minus.magnifyingglass", "Zoom out", disabled: scale <= 1) { set(scale / 1.5) }
+                zoomButton("arrow.down.right.and.arrow.up.left", "Fit the screen", disabled: scale == 1) { set(1) }
+            }
+            .padding(.trailing, 12)
+            .padding(.bottom, 150)
+        }
+    }
+    private func zoomButton(_ symbol: String, _ label: String, disabled: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(.white)
+                .frame(width: 40, height: 40)
+                .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.black.opacity(0.55)))
+        }
+        .buttonStyle(.pressable)
+        .disabled(disabled)
+        .opacity(disabled ? 0.4 : 1)
+        .accessibilityLabel(label)
+    }
+}
+
+// MARK: - Call screen
+
 struct CallScreenView: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     let call: CallView
-    let minimized: Bool
+    let calls: any CallSurface
     let partner: Person?
-    let accept: () -> Void
-    let decline: () -> Void
-    let hangUp: () -> Void
-    let toggleMute: () -> Void
-    let minimize: () -> Void
-    let restore: () -> Void
-    let dismiss: () -> Void
     @AccessibilityFocusState private var focusPrimary: Bool
+
+    private var media: WebRTCCallMedia? { (calls as? CallEngine)?.currentMedia as? WebRTCCallMedia }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             let status = CallText.status(call, now: context.date)
             Group {
-                if call.phase == .incoming { incoming }
-                else if minimized { pip(status) }
-                else { full(status) }
+                if call.phase == .incoming { incoming } else { full(status) }
             }
         }
         .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+    }
+
+    private func accept(video: Bool) {
+        // A voice message being recorded asks first (VoiceSession).
+        guard model.voice.callAllowed() else { return }
+        Task { await calls.accept(video: video) }
     }
 
     private func avatar(_ size: CGFloat) -> some View {
@@ -61,23 +218,34 @@ struct CallScreenView: View {
     // MARK: incoming
 
     private var incoming: some View {
-        ZStack(alignment: .bottom) {
+        let video = call.media == .video
+        return ZStack(alignment: .bottom) {
             theme.page.opacity(0.55).ignoresSafeArea()
             VStack(spacing: 8) {
                 avatar(96)
                 Text(call.title).font(.lexend(28, .bold)).foregroundStyle(theme.ink).multilineTextAlignment(.center)
-                Label { Text("End-to-end encrypted voice call") } icon: { Image(systemName: "lock") }
+                Label { Text("End-to-end encrypted \(video ? "video" : "voice") call") } icon: { Image(systemName: "lock") }
                     .font(.lexend(14)).foregroundStyle(theme.muted)
                 HStack(spacing: 40) {
                     RoundCallButton(label: "Decline", systemImage: "phone.down.fill", fill: declineRed, ink: .white,
-                                    accessibility: "Decline call from \(call.title)", action: decline)
+                                    accessibility: "Decline call from \(call.title)") { Task { await calls.decline() } }
                         .accessibilityIdentifier("call-decline")
-                    RoundCallButton(label: "Accept", systemImage: "phone.fill", fill: acceptGreen, ink: .white,
-                                    accessibility: "Accept call from \(call.title)", action: accept)
+                    RoundCallButton(label: "Accept", systemImage: video ? "video.fill" : "phone.fill", fill: acceptGreen, ink: .white,
+                                    accessibility: "Accept \(video ? "video " : "")call from \(call.title)") { accept(video: true) }
                         .accessibilityIdentifier("call-accept")
                         .accessibilityFocused($focusPrimary)
                 }
                 .padding(.top, 16)
+                if video {
+                    Button { accept(video: false) } label: {
+                        Text("Answer without video").font(.lexend(14)).foregroundStyle(theme.ink)
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .background(Capsule().fill(theme.surfaceSoft))
+                    }
+                    .buttonStyle(.pressable)
+                    .padding(.top, 10)
+                    .accessibilityIdentifier("call-accept-voice")
+                }
             }
             .padding(.horizontal, 20).padding(.top, 28).padding(.bottom, 24)
             .frame(maxWidth: 420)
@@ -94,85 +262,135 @@ struct CallScreenView: View {
 
     // MARK: full screen
 
+    @ViewBuilder private var stage: some View {
+        let _ = calls.mediaRevision
+        if call.remoteScreen {
+            ZoomableScreenView(title: call.title) {
+                if call.demo { DemoScreenView(title: "\(call.title)’s weekend plan") } else { CallTrackView(track: media?.remoteScreenTrack, fill: false) }
+            }
+        } else if call.remoteCamera {
+            if call.demo { DemoVideoView(name: call.title, seed: 1) } else { CallTrackView(track: media?.remoteCameraTrack) }
+        } else {
+            avatar(160).frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+    }
+
     private func full(_ status: String) -> some View {
         let ended = call.phase == .ended
-        return VStack(spacing: 16) {
-            HStack {
-                if !ended {
-                    Button(action: minimize) {
-                        Image(systemName: "chevron.down").font(.system(size: 18, weight: .semibold))
-                            .frame(width: 44, height: 44)
-                            .background(Circle().fill(theme.surface))
-                            .overlay(Circle().strokeBorder(theme.line))
+        let video = call.videoLayout
+        let ink: Color = video ? .white : theme.ink
+        let muted: Color = video ? .white.opacity(0.78) : theme.muted
+        return ZStack {
+            if video {
+                Color(red: 0.05, green: 0.05, blue: 0.06).ignoresSafeArea()
+                stage.ignoresSafeArea()
+                VStack {
+                    LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom).frame(height: 160)
+                    Spacer()
+                    LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom).frame(height: 220)
+                }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
+            } else {
+                ZStack {
+                    theme.page
+                    RadialGradient(colors: [theme.accentSoft, .clear], center: .top, startRadius: 0, endRadius: 520)
+                }
+                .ignoresSafeArea()
+            }
+            VStack(spacing: 16) {
+                HStack {
+                    if !ended {
+                        Button { calls.minimize() } label: {
+                            Image(systemName: "chevron.down").font(.system(size: 18, weight: .semibold))
+                                .frame(width: 44, height: 44)
+                                .background(Circle().fill(theme.surface))
+                                .overlay(Circle().strokeBorder(theme.line))
+                        }
+                        .buttonStyle(.pressable)
+                        .foregroundStyle(theme.ink)
+                        .accessibilityLabel("Minimise call")
+                        .accessibilityIdentifier("call-minimize")
+                    } else { Color.clear.frame(width: 44, height: 44) }
+                    Spacer()
+                    Label { Text(CallText.encrypted) } icon: { Image(systemName: "lock") }.font(.lexend(14)).foregroundStyle(muted)
+                    Spacer()
+                    Color.clear.frame(width: 44, height: 44)
+                }
+                if call.screen, !ended {
+                    HStack(spacing: 8) {
+                        Circle().fill(.white).frame(width: 8, height: 8)
+                        Text(CallText.sharing).font(.lexend(14, .semibold))
+                        Button("Stop sharing") { Task { await calls.setScreen(false) } }
+                            .font(.lexend(13))
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(Capsule().fill(.white)).foregroundStyle(declineRed)
+                            .buttonStyle(.pressableFlat)
+                            .accessibilityIdentifier("call-stop-sharing")
                     }
-                    .buttonStyle(.pressable)
-                    .foregroundStyle(theme.ink)
-                    .accessibilityLabel("Minimise call")
-                    .accessibilityIdentifier("call-minimize")
-                } else { Color.clear.frame(width: 44, height: 44) }
-                Spacer()
-                Label { Text(CallText.encrypted) } icon: { Image(systemName: "lock") }
-                    .font(.lexend(14)).foregroundStyle(theme.muted)
-                Spacer()
-                Color.clear.frame(width: 44, height: 44)
-            }
-            Spacer(minLength: 0)
-            VStack(spacing: 8) {
-                avatar(128)
-                Text(call.title).font(.lexend(28, .bold)).foregroundStyle(theme.ink).multilineTextAlignment(.center)
-                    .padding(.top, 8)
-                Text(status).font(.lexend(18)).monospacedDigit().foregroundStyle(theme.muted)
-                    .accessibilityIdentifier("call-status")
-                    .accessibilityAddTraits(.updatesFrequently)
-                if call.phase == .active, call.relayed == true {
-                    Label { Text(CallText.relayed) } icon: { Image(systemName: "point.3.connected.trianglepath.dotted") }
-                        .font(.lexend(13)).foregroundStyle(theme.muted)
-                        .padding(.horizontal, 10).padding(.vertical, 4)
-                        .background(Capsule().fill(theme.surfaceSoft))
-                        .accessibilityIdentifier("call-relayed")
+                    .foregroundStyle(.white)
+                    .padding(.leading, 12).padding(.trailing, 6).padding(.vertical, 6)
+                    .background(Capsule().fill(declineRed))
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("call-sharing")
+                }
+                VStack(spacing: video ? 2 : 8) {
+                    if !video { avatar(128) }
+                    Text(call.title).font(.lexend(video ? 20 : 28, .bold)).foregroundStyle(ink).multilineTextAlignment(.center)
+                        .padding(.top, video ? 0 : 8)
+                    Text(call.remoteMuted && call.phase == .active ? "\(status) · muted" : status)
+                        .font(.lexend(18)).monospacedDigit().foregroundStyle(muted)
+                        .accessibilityIdentifier("call-status")
+                        .accessibilityAddTraits(.updatesFrequently)
+                    if call.phase == .active, call.relayed == true {
+                        Label { Text(CallText.relayed) } icon: { Image(systemName: "point.3.connected.trianglepath.dotted") }
+                            .font(.lexend(13)).foregroundStyle(muted)
+                            .padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(Capsule().fill(video ? Color.black.opacity(0.35) : theme.surfaceSoft))
+                            .accessibilityIdentifier("call-relayed")
+                    }
+                }
+                .shadow(color: video ? .black.opacity(0.5) : .clear, radius: 4)
+                Spacer(minLength: 0)
+                if let code = call.code, !ended {
+                    VStack(spacing: 6) {
+                        HStack(spacing: 14) { ForEach(Array(code.emoji.enumerated()), id: \.offset) { Text($0.element).font(.system(size: video ? 22 : 32)) } }
+                            .accessibilityHidden(true)
+                        if !video {
+                            Text(CallText.compare(call.title)).font(.lexend(14)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
+                        }
+                    }
+                    .padding(.horizontal, video ? 12 : 16).padding(.vertical, video ? 6 : 12)
+                    .frame(maxWidth: 360)
+                    .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(video ? Color.black.opacity(0.45) : theme.surface))
+                    .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(video ? Color.white.opacity(0.2) : theme.line))
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(CallText.codeLabel(code))
+                    .accessibilityIdentifier("call-code")
+                }
+                controls(ended: ended, video: video)
+                if !ended, call.videoAllowed, !calls.supportsScreenShare, call.phase == .active {
+                    Text(CallText.shareOnComputer).font(.lexend(13)).foregroundStyle(muted)
+                } else if !ended, !call.videoAllowed, call.phase != .calling {
+                    Text(CallText.guestVoiceOnly).font(.lexend(13)).foregroundStyle(muted)
                 }
             }
-            Spacer(minLength: 0)
-            if let code = call.code, !ended {
-                VStack(spacing: 6) {
-                    HStack(spacing: 14) { ForEach(Array(code.emoji.enumerated()), id: \.offset) { Text($0.element).font(.system(size: 32)) } }
-                        .accessibilityHidden(true)
-                    Text(CallText.compare(call.title)).font(.lexend(14)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
+            .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 28)
+            if call.camera, !ended {
+                Group {
+                    if call.demo { DemoVideoView(name: "You", seed: call.facing == .front ? 2 : 0) }
+                    else { CallTrackView(track: media?.localCameraTrack, mirrored: call.facing == .front) }
                 }
-                .padding(.horizontal, 16).padding(.vertical, 12)
-                .frame(maxWidth: 360)
-                .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(theme.surface))
-                .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(theme.line))
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(CallText.codeLabel(code))
-                .accessibilityIdentifier("call-code")
-            }
-            HStack(spacing: 40) {
-                if ended {
-                    RoundCallButton(label: "Close", systemImage: "xmark", fill: theme.surface, ink: theme.ink,
-                                    accessibility: "Close", action: dismiss)
-                } else {
-                    RoundCallButton(label: call.muted ? "Unmute" : "Mute", systemImage: call.muted ? "mic.slash.fill" : "mic",
-                                    fill: call.muted ? theme.ink : theme.surface, ink: call.muted ? theme.page : theme.ink,
-                                    accessibility: call.muted ? "Unmute" : "Mute", action: toggleMute)
-                        .accessibilityAddTraits(call.muted ? [.isToggle, .isSelected] : [.isToggle])
-                        .accessibilityIdentifier("call-mute")
-                    RoundCallButton(label: "End", systemImage: "phone.down.fill", fill: declineRed, ink: .white,
-                                    accessibility: "End call", action: hangUp)
-                        .accessibilityIdentifier("call-end")
-                        .accessibilityFocused($focusPrimary)
-                }
+                .frame(width: 112, height: 150)
+                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.65), lineWidth: 2))
+                .shadow(color: .black.opacity(0.35), radius: 9, y: 6)
+                .padding(.top, 132).padding(.trailing, 12)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                .accessibilityLabel("Your camera")
+                .accessibilityIdentifier("call-preview")
             }
         }
-        .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 28)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(
-            ZStack {
-                theme.page
-                RadialGradient(colors: [theme.accentSoft, .clear], center: .top, startRadius: 0, endRadius: 520)
-            }
-            .ignoresSafeArea()
-        )
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
         .accessibilityLabel("Call with \(call.title)")
@@ -180,40 +398,45 @@ struct CallScreenView: View {
         .onAppear { focusPrimary = true }
     }
 
-    // MARK: picture in picture
-
-    private func pip(_ status: String) -> some View {
-        HStack(spacing: 6) {
-            Button(action: restore) {
-                HStack(spacing: 8) {
-                    avatar(40)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(call.title).font(.lexend(14, .bold)).foregroundStyle(theme.ink).lineLimit(1)
-                        Text(call.muted ? "Muted · \(status)" : status).font(.lexend(12)).monospacedDigit()
-                            .foregroundStyle(theme.muted).lineLimit(1)
+    @ViewBuilder private func controls(ended: Bool, video: Bool) -> some View {
+        let size: CGFloat = video ? 56 : 68
+        let labelInk: Color? = video ? .white : nil
+        HStack(spacing: video ? 14 : 28) {
+            if ended {
+                RoundCallButton(label: "Close", systemImage: "xmark", fill: theme.surface, ink: theme.ink, accessibility: "Close", size: size) { calls.dismiss() }
+            } else {
+                RoundCallButton(label: call.muted ? "Unmute" : "Mute", systemImage: call.muted ? "mic.slash.fill" : "mic",
+                                fill: call.muted ? theme.ink : theme.surface, ink: call.muted ? theme.page : theme.ink,
+                                accessibility: call.muted ? "Unmute" : "Mute", size: size, labelInk: labelInk) { calls.toggleMute() }
+                    .accessibilityAddTraits(call.muted ? [.isToggle, .isSelected] : [.isToggle])
+                    .accessibilityIdentifier("call-mute")
+                if call.videoAllowed {
+                    RoundCallButton(label: "Camera", systemImage: call.camera ? "video" : "video.slash",
+                                    fill: call.camera ? theme.surface : theme.ink, ink: call.camera ? theme.ink : theme.page,
+                                    accessibility: call.camera ? "Turn camera off" : "Turn camera on", size: size, labelInk: labelInk) {
+                        Task { await calls.setCamera(!call.camera) }
                     }
+                    .accessibilityIdentifier("call-camera")
                 }
-                .padding(.trailing, 8)
-            }
-            .buttonStyle(.pressableFlat)
-            .accessibilityLabel("Return to call with \(call.title), \(status)")
-            .accessibilityIdentifier("call-pip-open")
-            if call.phase != .ended {
-                SmallCallButton(systemImage: call.muted ? "mic.slash.fill" : "mic", fill: call.muted ? theme.ink : theme.surfaceSoft,
-                                ink: call.muted ? theme.page : theme.ink, accessibility: call.muted ? "Unmute" : "Mute", action: toggleMute)
-                SmallCallButton(systemImage: "phone.down.fill", fill: declineRed, ink: .white, accessibility: "End call", action: hangUp)
+                if call.camera && call.canSwitch {
+                    RoundCallButton(label: "Flip", systemImage: "arrow.triangle.2.circlepath.camera", fill: theme.surface, ink: theme.ink,
+                                    accessibility: "Switch camera", size: size, labelInk: labelInk) { Task { await calls.switchCamera() } }
+                        .accessibilityIdentifier("call-flip")
+                }
+                if call.videoAllowed && call.phase == .active && calls.supportsScreenShare {
+                    RoundCallButton(label: "Share", systemImage: "rectangle.on.rectangle", fill: call.screen ? theme.ink : theme.surface,
+                                    ink: call.screen ? theme.page : theme.ink,
+                                    accessibility: call.screen ? "Stop sharing your screen" : "Share your screen", size: size, labelInk: labelInk) {
+                        Task { await calls.setScreen(!call.screen) }
+                    }
+                    .accessibilityIdentifier("call-share")
+                }
+                RoundCallButton(label: "End", systemImage: "phone.down.fill", fill: declineRed, ink: .white,
+                                accessibility: "End call", size: size, labelInk: labelInk) { Task { await calls.hangUp() } }
+                    .accessibilityIdentifier("call-end")
+                    .accessibilityFocused($focusPrimary)
             }
         }
-        .padding(6)
-        .background(Capsule().fill(theme.surface))
-        .overlay(Capsule().strokeBorder(theme.line))
-        .shadow(color: .black.opacity(0.15), radius: 14, y: 4)
-        .padding(.trailing, 12)
-        .padding(.bottom, BottomNav.height + 24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel("Call with \(call.title)")
-        .accessibilityIdentifier("call-pip")
     }
 }
 
@@ -237,17 +460,19 @@ struct RoundCallButton: View {
     let fill: Color
     let ink: Color
     let accessibility: String
+    var size: CGFloat = 68
+    var labelInk: Color? = nil
     let action: () -> Void
     var body: some View {
         Button(action: action) {
             VStack(spacing: 8) {
-                Image(systemName: systemImage).font(.system(size: 26, weight: .semibold))
+                Image(systemName: systemImage).font(.system(size: size * 0.38, weight: .semibold))
                     .foregroundStyle(ink)
-                    .frame(width: 68, height: 68)
+                    .frame(width: size, height: size)
                     .background(Circle().fill(fill))
                     .overlay(Circle().strokeBorder(theme.line))
                     .shadow(color: .black.opacity(0.14), radius: 6, y: 3)
-                Text(label).font(.lexend(14)).foregroundStyle(theme.ink)
+                Text(label).font(.lexend(14)).foregroundStyle(labelInk ?? theme.ink)
             }
         }
         .buttonStyle(.pressable)
@@ -255,34 +480,28 @@ struct RoundCallButton: View {
     }
 }
 
-private struct SmallCallButton: View {
-    @Environment(\.theme) private var theme
-    let systemImage: String
-    let fill: Color
-    let ink: Color
-    let accessibility: String
-    let action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: systemImage).font(.system(size: 16, weight: .semibold)).foregroundStyle(ink)
-                .frame(width: 40, height: 40)
-                .background(Circle().fill(fill))
-                .overlay(Circle().strokeBorder(theme.line))
-        }
-        .buttonStyle(.pressable)
-        .accessibilityLabel(accessibility)
-    }
-}
+// MARK: - Minimised call: header control, top pill, list indicator
 
-/// The voice call button at the end of a one-to-one chat's header (web `.chat-call`).
+/// The voice and video call buttons at the end of a one-to-one chat's header (web `.chat-calls`);
+/// while this chat's call is minimised, the compact control with the running time and end call.
 struct ChatCallButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let conversation: Conversation
     var body: some View {
-        let busy = model.calls?.current.map { $0.phase != .ended } ?? false
-        Button { model.startCall(conversation.id) } label: {
-            Image(systemName: "phone.fill").font(.system(size: 18))
+        if let calls = model.calls, let call = calls.minimizedCall, call.chatId == conversation.id {
+            CallHeaderControl(call: call, calls: calls)
+        } else {
+            let busy = model.calls?.current.map { $0.phase != .ended } ?? false
+            HStack(spacing: 8) {
+                button("phone.fill", "Voice call with \(conversation.title)", busy: busy, id: "chat-call") { model.startCall(conversation.id, media: .audio) }
+                button("video.fill", "Video call with \(conversation.title)", busy: busy, id: "chat-video-call") { model.startCall(conversation.id, media: .video) }
+            }
+        }
+    }
+    private func button(_ symbol: String, _ label: String, busy: Bool, id: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 17))
                 .foregroundStyle(theme.accent)
                 .frame(width: 44, height: 44)
                 .background(Circle().fill(theme.surface))
@@ -292,24 +511,132 @@ struct ChatCallButton: View {
         .buttonStyle(.pressable)
         .disabled(busy)
         .opacity(busy ? 0.45 : 1)
-        .accessibilityLabel("Voice call with \(conversation.title)")
-        .accessibilityIdentifier("chat-call")
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
     }
 }
 
-/// A call in the chat history: a centred, muted system line like the group events ("Voice call ·
-/// 4 min", "Missed voice call", "Declined voice call", "Call cancelled") with the time (web
-/// `CallLine`, `.system-line`). Not a button: new calls start from the header's call button. A missed
-/// incoming call uses the accent colour.
+/// In the call's chat while it is minimised: the running time (tap: back to the call) and end call.
+struct CallHeaderControl: View {
+    let call: CallView
+    let calls: any CallSurface
+    var body: some View {
+        TimelineView(.periodic(from: .now, by: 1)) { context in
+            let status = CallText.status(call, now: context.date)
+            HStack(spacing: 4) {
+                Button { calls.restore() } label: {
+                    HStack(spacing: 6) {
+                        PulsingDot(color: Color(red: 0.19, green: 0.82, blue: 0.35))
+                        Text(status).font(.lexend(13.6, .semibold)).monospacedDigit()
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .frame(height: 36)
+                }
+                .buttonStyle(.pressableFlat)
+                .accessibilityLabel("Return to the call, \(status)")
+                .accessibilityIdentifier("call-header-time")
+                Button { Task { await calls.hangUp() } } label: {
+                    Image(systemName: "phone.down.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
+                        .frame(width: 36, height: 36).background(Circle().fill(declineRed))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("End call")
+                .accessibilityIdentifier("call-header-end")
+            }
+            .padding(3)
+            .background(Capsule().fill(pillDark))
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Call with \(call.title)")
+            .accessibilityIdentifier("call-header-control")
+        }
+    }
+}
+
+/// Everywhere except the call's chat: a pill centred at the top (between ••• and the share and
+/// profile buttons) with a pulsing dot and the running time; tapping it opens the chat.
+struct CallPillView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.reducedMotion) private var reduced
+    var body: some View {
+        if let calls = model.calls, let call = calls.minimizedCall, !model.isChatOnScreen(call.chatId) {
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                let status = CallText.status(call, now: context.date)
+                Button { model.openCallChat(call.chatId) } label: {
+                    HStack(spacing: 6) {
+                        PulsingDot(color: Color(red: 0.19, green: 0.82, blue: 0.35))
+                        Text(status).font(.lexend(12.8, .semibold)).monospacedDigit()
+                        Text("· \(call.title)").font(.lexend(12.8)).lineLimit(1)
+                        if call.screen {
+                            Text("Sharing").font(.lexend(11, .semibold)).padding(.horizontal, 6).padding(.vertical, 1)
+                                .background(RoundedRectangle(cornerRadius: 6).fill(declineRed))
+                        }
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.leading, 10).padding(.trailing, 12)
+                    .frame(height: 34)
+                    .background(Capsule().fill(pillDark))
+                    .shadow(color: .black.opacity(0.22), radius: 7, y: 4)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Call with \(call.title), \(status). Open the chat")
+                .accessibilityIdentifier("call-pill")
+            }
+            .frame(maxWidth: 304)
+            .padding(.top, 6)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            .transition(reduced ? .opacity : .move(edge: .top).combined(with: .opacity))
+        }
+    }
+}
+
+private struct PulsingDot: View {
+    @Environment(\.reducedMotion) private var reduced
+    let color: Color
+    @State private var dim = false
+    var body: some View {
+        Circle().fill(color).frame(width: 9, height: 9).opacity(dim ? 0.35 : 1)
+            .onAppear {
+                guard !reduced else { return }
+                withAnimation(.easeInOut(duration: 0.6).repeatForever(autoreverses: true)) { dim = true }
+            }
+            .accessibilityHidden(true)
+    }
+}
+
+/// The chat list's sign of a running call (web `.row-call`): a pulsing green phone.
+struct ChatRowCallIndicator: View {
+    @Environment(\.reducedMotion) private var reduced
+    @State private var pulse = false
+    var body: some View {
+        Image(systemName: "phone.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(.white)
+            .frame(width: 22, height: 22)
+            .background(Circle().fill(acceptGreen))
+            .background(Circle().stroke(acceptGreen.opacity(pulse ? 0 : 0.45), lineWidth: pulse ? 6 : 0).scaleEffect(pulse ? 1.4 : 1))
+            .onAppear {
+                guard !reduced else { return }
+                withAnimation(.easeOut(duration: 1.4).repeatForever(autoreverses: false)) { pulse = true }
+            }
+            .accessibilityHidden(true)
+            .accessibilityIdentifier("chat-row-call")
+    }
+}
+
+// MARK: - History and settings
+
+/// A call in the chat history: a centred, muted system line like the group events ("Voice call
+/// started", "Call ended · 4 min 12 s", "Missed voice call", "Declined voice call", "Call
+/// cancelled") with the time (web `CallLine`, `.system-line`). Not a button. A missed incoming
+/// call uses the accent colour.
 struct CallLineView: View {
     @Environment(\.theme) private var theme
     let message: Message
     var body: some View {
         let record = message.call
-        let missed = record.map { $0.outcome == .missed && !$0.outgoing } ?? false
+        let missed = record?.missed ?? false
         let text = record.map { CallText.line($0) } ?? message.text
         HStack(spacing: 6) {
-            Image(systemName: "phone.fill").font(.system(size: 10)).opacity(0.8)
+            Image(systemName: record?.media == "video" ? "video.fill" : "phone.fill").font(.system(size: 10)).opacity(0.8)
             Text(text)
             Text(message.time).opacity(0.75)
         }

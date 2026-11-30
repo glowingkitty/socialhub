@@ -190,14 +190,14 @@ test('remote connections: ring on two devices, answered elsewhere, relay only, e
     }
     captions.endStep('Every audio frame from the relay is end-to-end encrypted.');
 
-    // Mute, minimise to the floating tile, back, hang up.
+    // Mute, minimise to the header's compact control, back, hang up.
     await callScreen(caller).getByRole('button', { name: 'Mute' }).click();
     await expect(callScreen(caller).getByRole('button', { name: 'Unmute' })).toHaveAttribute('aria-pressed', 'true');
     await callScreen(caller).getByRole('button', { name: 'Minimise call' }).click();
     const pip = caller.getByRole('group', { name: `Call with ${bob.username}` });
     await expect(pip).toBeVisible();
     await expect(caller.locator('html.call-open')).toHaveCount(0);
-    await pip.getByRole('button', { name: /^Return to call with/ }).click();
+    await pip.getByRole('button', { name: /^Return to the call, / }).click();
     await callScreen(caller).getByRole('button', { name: 'End call' }).click();
     await expect(callScreen(callee).getByRole('status')).toHaveText('Call ended', LONG);
     await expect(messages(callee).locator('[data-system="call"]').filter({ hasText: 'Voice call started' })).toBeVisible(LONG);

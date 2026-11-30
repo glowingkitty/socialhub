@@ -138,7 +138,10 @@ struct RootView: View {
             .task { ChatReminders.shared.start(model) }
             // The live core: reopen this device, then poll every 3 s while the app is active.
             .task { await model.startLive() }
-            .onChange(of: scenePhase) { _, phase in model.guest.live?.setAppActive(phase == .active) }
+            .onChange(of: scenePhase) { _, phase in
+                model.guest.live?.setAppActive(phase == .active)
+                (model.calls as? CallEngine)?.setAppActive(phase == .active)
+            }
             // Own post links, `/p/<id>` and share links `/s/<token>#k=<key>` (they open the
             // author's profile with the post pinned); universal links arrive as a browsing
             // activity whose webpageURL keeps the fragment (the key).

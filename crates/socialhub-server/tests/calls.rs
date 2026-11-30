@@ -203,7 +203,10 @@ fn a_voice_call_rings_connects_with_sealed_signals_and_leaves_a_history_line() {
     assert_eq!(started["body"]["text"], "Voice call started");
     assert_eq!(started["body"]["call"]["outcome"], "started");
     let line = lines.last().unwrap().clone();
-    fail(alice.call_record(&chat, &call_id, "audio", "ringing", 0), "invalid_reason");
+    fail(
+        alice.call_record(&chat, &call_id, "audio", "ringing", 0),
+        "invalid_reason",
+    );
     assert_eq!(line["body"]["text"], "Call ended · 4 min 12 s");
     assert_eq!(line["body"]["call"]["outcome"], "completed");
     assert_eq!(line["body"]["call"]["seconds"], 252);
@@ -337,7 +340,10 @@ fn guests_call_their_connections_by_voice_only() {
     fail(guest.call_start(&chat, "video"), "guest_voice_only");
     fail(account.call_start(&chat, "video"), "guest_voice_only");
     let call = guest.call_start(&chat, "audio").unwrap();
-    assert_eq!(call["video_allowed"], false, "no camera or screen in a call with a guest");
+    assert_eq!(
+        call["video_allowed"], false,
+        "no camera or screen in a call with a guest"
+    );
     let (_, _, calls) = signals(&mut account, 0);
     assert_eq!(calls[0]["id"], call["id"]);
 }

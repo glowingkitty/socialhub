@@ -1,8 +1,11 @@
-// Voice calls UI tests (docs/specs/calls.md), demo mode: the call button in a chat's header,
-// calling → ringing → the running call with its security code, mute, minimise to the floating
-// tile and back, hang up and the history line; the incoming sheet (`-SHIncomingCall`) with
-// decline and accept; the relay setting. Named screenshots call-active / call-incoming /
-// call-pip in light and dark (web previews CallScreen?variant=active|incoming|minimized).
+// Calls UI tests (docs/specs/calls.md), demo mode: the voice and video buttons in a chat's
+// header, calling → ringing → the running call with its security code, mute, minimise to the
+// header's compact control and the top pill, the chat list's indicator, hang up and the started /
+// ended history lines; video with camera off/on and flip; the incoming video sheet
+// (`-SHIncomingCall`, `-SHIncomingVideo`, `-SHIncomingScreen`) with the shared screen and zoom;
+// the relay setting. Named screenshots call-active / call-video / call-remote-screen /
+// call-incoming / call-header-control / call-pill in light and dark (web previews
+// CallScreen?variant=active|video|remoteScreen|incomingVideo).
 //
 // Web counterparts: frontend/tests/flows/calls.spec.ts, frontend/src/lib/components/CallScreen.preview.ts
 // Written but unrun: Apple tests are not run on the Mac (owner rule, 28 Nov 2026); listed in
@@ -35,17 +38,28 @@ final class CallsUITests: SocialHubUITestCase {
             app.buttons["call-mute"].tap()
             XCTAssertEqual(app.buttons["call-mute"].label, "Unmute")
             app.buttons["call-minimize"].tap()
-            let pip = app.descendants(matching: .any)["call-pip"]
-            waitFor(pip)
-            snapshot(app, "call-pip-\(appearance)")
-            app.buttons["call-pip-open"].tap()
+            // In the call's chat: the header's compact control (no floating window).
+            let control = app.descendants(matching: .any)["call-header-control"]
+            waitFor(control)
+            XCTAssertFalse(app.descendants(matching: .any)["call-pill"].exists, "no pill while the chat is open")
+            snapshot(app, "call-header-control-\(appearance)")
+            // Elsewhere: the pill at the top and the chat list's indicator.
+            app.buttons["‹ Chats"].firstMatch.tap()
+            let pill = app.buttons["call-pill"]
+            waitFor(pill)
+            XCTAssertTrue(app.buttons["chat-christopher"].label.hasSuffix(", call in progress"))
+            snapshot(app, "call-pill-\(appearance)")
+            pill.tap()
+            waitFor(app.buttons["call-header-time"])
+            app.buttons["call-header-time"].tap()
             waitFor(app.buttons["call-end"])
             app.buttons["call-end"].tap()
             waitFor(app.staticTexts["Call ended"])
-            // A system line in the history, not a button (owner correction, 30 Nov 2026).
-            let line = app.descendants(matching: .any).matching(identifier: "call-line").firstMatch
-            waitFor(line, timeout: 6)
-            XCTAssertTrue(line.label.hasPrefix("Voice call · "))
+            // System lines in the history, not buttons: started, then ended with its length.
+            let lines = app.descendants(matching: .any).matching(identifier: "call-line")
+            waitFor(lines.element(boundBy: 1), timeout: 6)
+            XCTAssertTrue(lines.element(boundBy: 0).label.hasPrefix("Voice call started"))
+            XCTAssertTrue(lines.element(boundBy: 1).label.hasPrefix("Call ended · "))
             XCTAssertFalse(app.buttons["call-line"].exists)
             app.terminate()
         }
@@ -64,6 +78,57 @@ final class CallsUITests: SocialHubUITestCase {
         waitFor(again.buttons["call-accept"])
         again.buttons["call-accept"].tap()
         waitFor(again.descendants(matching: .any)["call-code"], timeout: 10)
+    }
+
+    func testVideoCallCameraFlipAndUpgrade() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "chats")
+            app.buttons["chat-christopher"].tap()
+            waitFor(app.buttons["chat-video-call"])
+            app.buttons["chat-video-call"].tap()
+            waitFor(app.descendants(matching: .any)["call-preview"])
+            waitFor(app.descendants(matching: .any)["call-code"], timeout: 10)
+            XCTAssertEqual(app.buttons["call-camera"].label, "Turn camera off")
+            snapshot(app, "call-video-\(appearance)")
+            app.buttons["call-flip"].tap()
+            app.buttons["call-camera"].tap()
+            XCTAssertEqual(app.buttons["call-camera"].label, "Turn camera on")
+            XCTAssertFalse(app.descendants(matching: .any)["call-preview"].exists)
+            XCTAssertFalse(app.buttons["call-flip"].exists)
+            app.buttons["call-end"].tap()
+            let lines = app.descendants(matching: .any).matching(identifier: "call-line")
+            waitFor(lines.element(boundBy: 0), timeout: 6)
+            XCTAssertTrue(lines.element(boundBy: 0).label.hasPrefix("Video call started"))
+            app.terminate()
+        }
+        // A voice call turns into video with the camera button.
+        let app = launch(section: "chats")
+        app.buttons["chat-christopher"].tap()
+        app.buttons["chat-call"].tap()
+        waitFor(app.descendants(matching: .any)["call-code"], timeout: 10)
+        XCTAssertFalse(app.descendants(matching: .any)["call-preview"].exists)
+        app.buttons["call-camera"].tap()
+        waitFor(app.descendants(matching: .any)["call-preview"])
+    }
+
+    func testIncomingVideoWithSharedScreenAndZoom() {
+        let app = launch(section: "chats", extra: ["-SHIncomingCall", "christopher", "-SHIncomingVideo", "-SHIncomingScreen"])
+        waitFor(app.buttons["call-accept-voice"])
+        snapshot(app, "call-incoming-video-light")
+        app.buttons["call-accept"].tap()
+        let screen = app.descendants(matching: .any)["call-shared-screen"]
+        waitFor(screen, timeout: 10)
+        XCTAssertTrue(screen.label.hasSuffix("100 percent"))
+        app.buttons["Zoom in"].tap()
+        XCTAssertTrue(screen.label.hasSuffix("150 percent"))
+        snapshot(app, "call-remote-screen-light")
+        #if os(iOS)
+        // iPhone and iPad: no Share button, a short note instead.
+        XCTAssertFalse(app.buttons["call-share"].exists)
+        XCTAssertTrue(app.staticTexts["Screen sharing works from a computer."].exists)
+        #else
+        XCTAssertTrue(app.buttons["call-share"].exists)
+        #endif
     }
 
     func testSeveralCallsStackAsSystemLines() {

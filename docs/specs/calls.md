@@ -5,17 +5,18 @@ for the App ID capabilities; the relay needs the host firewall opened, docs/spec
 "Calls relay").
 
 Status: owner decision of 29 Nov 2026 (voice call): end-to-end encrypted calls in three phases,
-(1) one-to-one voice, (2) one-to-one video, (3) group calls. Scope change the same day (Marco):
-**phase 1 only** now; video and group calls are postponed by 7 days and planned in
-[docs/plans/calls-video-groups.md](../plans/calls-video-groups.md). Phase 1 is implemented on the
-server, the shared Rust core, web and Apple (iOS, iPadOS, macOS). Wherever this spec mentions
-video or groups, that is the design for later phases, not implemented.
+(1) one-to-one voice, (2) one-to-one video, (3) group calls. Phase 1 (voice) shipped on 30 Nov
+2026. Expansion the same day (Marco, voice call): **one-to-one video, screen sharing, the started
+and ended history lines and the running-call indicators** (this spec). Group calls stay planned
+for the 6 December reminder in [docs/plans/calls-video-groups.md](../plans/calls-video-groups.md);
+wherever this spec mentions groups, that is the design, not implemented.
 
 Code: `crates/socialhub-crypto/src/calls.rs` (key derivation, frame format reference, SAS),
-`crates/socialhub-client-core/src/calls.rs` (call ops: start, encrypted signalling, keys),
-`crates/socialhub-server/src/calls.rs` (rules, signal relay, TURN credentials, pushes),
-migration `0027_calls.sql`, web `frontend/src/lib/calls/`, Apple
-`apple/SocialHub/Sources/Features/Calls/` and `apple/SocialHubKit/Sources/SocialHubKit/Calls.swift`.
+`crates/socialhub-client-core/src/calls.rs` (call ops: start, encrypted signalling, keys, history
+lines), `crates/socialhub-server/src/calls.rs` (rules, signal relay, TURN credentials, pushes,
+`video_allowed`), migration `0027_calls.sql`, web `frontend/src/lib/calls/` and
+`frontend/src/lib/components/Call*.tsx`, Apple `apple/SocialHub/Sources/Features/Calls/` and
+`apple/SocialHubKit/Sources/SocialHubKit/Calls.swift`.
 
 ## What people can do
 
@@ -23,29 +24,63 @@ migration `0027_calls.sql`, web `frontend/src/lib/calls/`, Apple
   them to group chats.
 - **Calling**: a full-screen call view with the person's avatar and name, "Calling…", then
   "Ringing…" once one of their devices has the call, then the running time. Controls: mute,
-  camera on/off and switch camera (video), speaker (phones), hang up, and **minimise** to a
-  floating picture-in-picture tile that stays above every section and returns to the call view
-  on tap. The bottom tab bar is hidden while the call view is open.
-- **Incoming call**: a sheet with the caller, "Voice call" or "Video call", **Decline** and
-  **Accept** (video calls also **Accept without video**). Web rings (a generated tone, no media
-  file) while the page is open; on Apple, CallKit shows the system call screen, also when the app
-  is closed or the phone is locked.
+  camera on/off (any call: a voice call turns into video with the camera button), switch camera
+  (front/back on phones, the next camera on computers), share screen (computers), hang up, and
+  **minimise**. The bottom tab bar is hidden while the call view is open.
+- **Video**: the other person's camera fills the screen, your own camera is a small mirrored
+  preview at the top right ("Your camera"); the name, time and security code sit on soft scrims.
+  When the network gets worse the camera trades resolution and frame rate for smoothness
+  (1.2 Mbit/s full 720p at 30 fps → 450 kbit/s half size at 24 fps → 180 kbit/s quarter size at
+  15 fps, chosen every 4 s from the connection's available outgoing bitrate); a shared screen keeps
+  its resolution and lowers the frame rate first (15 → 8 → 4 fps). Same levels on web and Apple
+  (`VIDEO_LEVELS`, `CallVideoLevels`).
+- **Screen sharing**: desktop browsers (`getDisplayMedia`) and the Mac app (ScreenCaptureKit's
+  system picker: a screen, a window or an app). While sharing, a red bar says "You are sharing your
+  screen" with **Stop sharing**; the top pill shows "Sharing". The screen travels as its own video
+  track, encrypted exactly like the camera. The other side sees it at full size and can zoom
+  (pinch, trackpad or wheel, drag to pan, double-tap, and + / − / fit buttons; screen readers get
+  "Lena's shared screen, 150 percent" and adjustable actions). Phones and tablets: mobile Safari
+  can't share a screen, so the web hides the button and says "Screen sharing works from a
+  computer."; iPhone and iPad would need a ReplayKit broadcast extension (an extra app target with
+  an App Group, see the plan), so the iOS app shows the same note for now.
+- **Guests**: calls with a guest are voice only (no camera or screen; the server says
+  `video_allowed: false`, the call view says "Calls with guests are voice only.").
+- **Incoming call**: a sheet with the caller, "Incoming voice call" or "Incoming video call",
+  **Decline** and **Accept** (video calls also **Answer without video**). Web rings (a generated
+  tone, no media file) while the page is open; on Apple, CallKit shows the system call screen, also
+  when the app is closed or the phone is locked.
+- **A running call while you do other things** (owner, 30 Nov 2026): no floating window.
+  - In the call's chat, minimised: the header's call buttons become a compact control with a
+    pulsing dot and the running time (tap: back to the full-screen call) and a red end button.
+    Messages and files can be sent as usual during the call.
+  - Anywhere else: an animated pill centred at the top, between ••• and the share and profile
+    buttons, with a pulsing dot, the running time and the person; tapping it opens the chat.
+    Hidden while that chat is on screen. When a voice message is being recorded too, the call pill
+    sits below the recording pill.
+  - The chat list shows a pulsing green phone on the chat with the call (", call in progress" for
+    screen readers).
 - **Security code**: the call view shows four emoji (and their names for screen readers),
   derived from the call's keys. Both sides see the same four; "Compare these with Lena. If they
   match, nobody else can listen in." Different emoji mean the call is not the one the other side
   sees (end the call).
-- **History** (owner correction, 30 Nov 2026): every call is a **system event** in the chat, one
+- **History** (owner, 30 Nov 2026): every call event is a **system event** in the chat, one
   centred, muted line like the group events, in time order between the messages, never a button:
-  a phone icon, "Voice call · 4 min" (under a minute "48 s", over an hour "1 h 2 min"), "Missed voice
-  call", "Declined voice call", "Call cancelled", with the time. Several calls stack one below the
-  other. A missed incoming call uses the accent colour. Tapping a line does nothing; new calls start
-  from the header's call button. The line is an end-to-end encrypted chat message, so it shows on
-  every device of both people; the apps build the text from its record.
+  "Voice call started" / "Video call started" when the call connects, "Call ended · 4 min 12 s"
+  (under a minute "48 s", whole minutes "4 min", over an hour "1 h 2 min") when it ends, and as
+  before "Missed voice call", "Declined voice call", "Call cancelled". Several lines stack one below
+  the other. A missed incoming call uses the accent colour. Each line is an end-to-end encrypted
+  chat message written by the caller's device, so it shows on every device of both people; the
+  apps build the text from its record (`{"call": {media, outcome, seconds, caller}}`, outcome
+  `started` or the end).
 - **Settings → Privacy → "Always relay calls to hide my IP address"**. Calls with people you
   have not met in person are always relayed (see Privacy).
 - Accessibility: every control has a label, the timer is announced only on change of state
   (not every second), the incoming sheet is a dialog with focus on Accept, reduced motion turns
-  the pulsing avatar and the PiP spring into plain fades.
+  the pulsing dots and avatar into still ones.
+- **Interruptions** (Apple): a phone call or another app's call puts this one on hold through
+  CallKit: the microphone and camera pause and come back when you return. iOS can't film in the
+  background, so the camera pauses while the app is in the background and resumes when it comes
+  back (the other side sees the avatar meanwhile); the Mac keeps filming.
 
 ## Who can call whom (limits)
 
@@ -187,28 +222,37 @@ sees the IP addresses of the two devices it relays for (not their accounts) and 
 media; coturn is run without traffic logs. Plain-language text: `docs/legal/privacy-policy.md`
 "Calls".
 
-## Costs (estimate, 29 Nov 2026)
+## Costs (estimate, 29 Nov 2026; video and screen sharing 30 Nov 2026)
 
 Assumptions: Opus voice about 50 kbit/s per direction including packet overhead; one-to-one
-video (VP8, 720p, adaptive) about 1.3 Mbit/s per direction; half the users active on a day;
-an active user spends 6 minutes in voice and 2 in video calls a day; a relayed call costs the
-relay its two streams in and out. "Relayed share" 30% (non-met connections, people who turn
-the setting on, and the 10–20% of networks where direct paths fail) and a worst case of 100%.
+video (VP8, 720p, adaptive) about 1.3 Mbit/s per direction at the top level, so **a minute of
+video costs the relay about 26 times a minute of voice** (≈ 19.5 MB against ≈ 0.75 MB of relay egress
+per relayed minute, both directions); a shared screen about 0.5–1.5 Mbit/s (mostly still pictures, 15 fps at
+most). Half the users active on a day; an active user spends 6 minutes in voice and 2 in video
+calls a day; a relayed call costs the relay its two streams in and out. "Relayed share" 30%
+(non-met connections, people who turn the setting on, and the 10–20% of networks where direct
+paths fail) and a worst case of 100%.
 
 | | 100 users | 1,000 users |
 |---|---|---|
 | Call minutes per day (voice / video) | 150 / 50 | 1,500 / 500 |
-| TURN egress per month, 30% relayed | ≈ 10 GB | ≈ 100 GB |
-| TURN egress per month, all relayed | ≈ 33 GB | ≈ 330 GB |
+| Voice only: TURN egress per month, 30% / all relayed | ≈ 1 / 3.4 GB | ≈ 10 / 34 GB |
+| Video: TURN egress per month, 30% / all relayed | ≈ 9 / 29 GB | ≈ 88 / 293 GB |
+| With video, total, 30% relayed | ≈ 10 GB | ≈ 100 GB |
+| With video, total, all relayed | ≈ 33 GB | ≈ 330 GB |
 | Peak concurrent relayed video calls | 1–2 | 5–10 (≈ 15–30 Mbit/s) |
 | Group calls (SFU, phase 3), 20% of call minutes, 5 people | ≈ 40 GB | ≈ 400 GB |
 | Server | coturn and LiveKit fit on the staging VM (2 vCPU) | a separate 2–4 vCPU VM for coturn + LiveKit |
 
+
+Video multiplies the relay traffic about 9× over voice alone at these habits (2 video minutes ×
+26 against 6 voice minutes); bad networks use less (the adaptation drops to 180 kbit/s).
+
 Bandwidth is the main cost. EU VPS offers usually include 20 TB of traffic a month (about €1 per
 further TB at Hetzner; check current prices), so even the worst case at 1,000 users stays inside
-the included traffic; the extra cost is the 2–4 vCPU VM (≈ €5–15 a month) once calls outgrow the
-staging VM. CPU: coturn relays hundreds of Mbit/s on 2 vCPU; LiveKit needs about one vCPU per
-~100 forwarded video tracks.
+the included traffic: video adds no cost at these sizes. The extra cost is the 2–4 vCPU VM
+(≈ €5–15 a month) once calls outgrow the staging VM. CPU: coturn relays hundreds of Mbit/s on
+2 vCPU; LiveKit needs about one vCPU per ~100 forwarded video tracks.
 
 ## Tests
 
@@ -228,19 +272,41 @@ tests written but not run on the Mac):
   `a=fingerprint`, `candidate:`, `a=ice-ufrag`).
 - Ringing, accept, decline, missed and answered-elsewhere in two and three browser contexts with
   fake media devices; call history lines; the security code matches on both sides.
-- Rules: not connected, guest video, rate limits, one ringing call per caller.
+- Rules: not connected, guest video, rate limits, one ringing call per caller; `video_allowed`
+  for accounts, not with a guest.
+- Video (real backend, fake camera): every VP8 frame from the relay has the trailer, decrypts
+  only with the sender's key and keeps only the VP8 header (10 bytes key frames, 3 delta) in
+  the clear; camera off and on; bandwidth adaptation (`adapt(200_000)` → 180 kbit/s, quarter
+  size); a shared screen (an injected canvas in the test build) at full size with zoom; "Video
+  call started" and "Call ended" lines.
+- Demo flows: voice with the header control, the top pill and the list indicator; video; voice
+  → video; incoming video with the remote screen zoom; stacked lines; iPhone (WebKit): no Share
+  button, the note instead.
 
-## Apple (phase 1)
+## Apple
 
 - Kit: `apple/SocialHubKit/Sources/SocialHubKit/Calls.swift`: `CallEngine` (the web engine's logic,
-  same core ops), `DemoCallEngine` (the demo), models and texts; tests `CallsTests.swift`.
+  same core ops and signals, including `media` signals, the started line, bandwidth levels and the
+  background camera pause), `DemoCallEngine` (the demo, with generated video), models and texts;
+  tests `CallsTests.swift`.
 - App: `apple/SocialHub/Sources/Features/Calls/`: `WebRTCCallMedia` (LiveKitWebRTC 150.7871.06,
-  `RTCFrameCryptor` with a per-participant key provider: HKDF, salt `SocialHubCallFrameKey`, no
-  ratchet, frames without a key dropped), `CallKitController` (iOS: CallKit and PushKit VoIP;
-  calls are not added to the phone's recents), `CallViews` (call screen, incoming sheet, PiP tile,
-  header button, history line, relay setting), `AppModel+Calls`. UI test `CallsUITests.swift`.
+  three transceivers in the web's order, VP8 only, `RTCFrameCryptor` on every sender and receiver
+  with a per-participant key provider: HKDF, salt `SocialHubCallFrameKey`, no ratchet, frames
+  without a key dropped; `RTCCameraVideoCapturer`; macOS screen sharing through
+  `SCContentSharingPicker` and `SCStream` into a screencast video source), `CallKitController`
+  (iOS: CallKit with video and hold, PushKit VoIP; calls are not added to the phone's recents),
+  `CallViews` (call screen, video, zoomable shared screen, incoming sheet, header buttons and
+  compact control, top pill, list indicator, history line, relay setting), `AppModel+Calls`. UI
+  test `CallsUITests.swift`.
 - macOS: no CallKit or VoIP push (Apple supports neither for this on the Mac); the app rings
   while it runs, like the web page.
+- iOS screen sharing (assessed 30 Nov 2026): possible only with a ReplayKit **Broadcast Upload
+  Extension** (a second app target running in its own process, 50 MB memory limit) that hands
+  frames to the app through an App Group (shared memory or a socket), plus the system broadcast
+  picker. It needs a new App ID and provisioning profile for the extension and the App Group
+  capability on both, which only Marco can add in the developer account (like the Push and
+  Associated Domains capabilities still pending). Not built yet; the iPhone and iPad apps show
+  "Screen sharing works from a computer." like mobile Safari. Plan: docs/plans/calls-video-groups.md.
 
 ## Web and Apple differences (allowed)
 
@@ -251,3 +317,10 @@ tests written but not run on the Mac):
 - Speaker/earpiece: iOS routes audio through CallKit's system controls; the web has no speaker
   toggle (the browser and OS choose the output).
 - Icons: web draws original inline SVG icons; Apple uses SF Symbols for the same controls.
+- Screen picker: the browser's own sharing dialog on the web; the macOS system picker on the Mac
+  (both OS-owned flows).
+- Camera in the background: iOS pauses it (the OS does not allow filming in the background); the
+  web keeps sending while the tab is hidden, as browsers allow.
+- Hold: iOS uses CallKit's hold for interruptions by other calls; browsers have no such signal.
+- Demo video: the web demo draws generated canvases; the Apple demo draws the same idea with
+  SwiftUI gradients and initials (no camera or media files on either).

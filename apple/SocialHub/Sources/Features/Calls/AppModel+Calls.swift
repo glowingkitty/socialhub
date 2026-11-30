@@ -17,6 +17,9 @@ extension AppModel {
         if let live = guest.live {
             let engine = CallEngine(core: live, media: { WebRTCCallMedia() })
             engine.alwaysRelay = alwaysRelayCalls
+            #if os(macOS)
+            engine.pausesCameraInBackground = false
+            #endif
             calls = engine
             engine.startPolling()
             #if os(iOS)
@@ -32,7 +35,7 @@ extension AppModel {
                 guard let chat = self?.state.conversations.first(where: { $0.id == id }), !GroupChats.isGroup(chat),
                       let person = chat.personIds.first else { return nil }
                 return (chat.title, person)
-            }, record: { [weak self] call, record in self?.recordDemoCall(call, record) })
+            }, record: { [weak self] call, record in self?.recordDemoCall(call, record) }, supportsScreenShare: Self.screenShareSupported)
             demo.alwaysRelay = alwaysRelayCalls
             calls = demo
             // UI tests and screenshots: `-SHIncomingCall <chat id>` rings at launch.
@@ -41,18 +44,35 @@ extension AppModel {
                 let chat = arguments[index + 1]
                 Task { @MainActor in
                     try? await Task.sleep(for: .milliseconds(300))
-                    demo.incoming(chatId: chat)
+                    demo.incoming(chatId: chat, video: arguments.contains("-SHIncomingVideo"), screen: arguments.contains("-SHIncomingScreen"))
                 }
             }
         }
     }
 
-    func startCall(_ chatId: String) {
+    /// Screen sharing: the Mac (ScreenCaptureKit); iPhone and iPad would need a broadcast extension.
+    static var screenShareSupported: Bool {
+        #if os(macOS)
+        true
+        #else
+        false
+        #endif
+    }
+
+    /// The chat is on screen (the top pill hides; web `useVoice().shown`).
+    func isChatOnScreen(_ chatId: String) -> Bool { voice.shown.contains(chatId) }
+
+    /// The top pill: open the call's chat (the header shows the compact call control there).
+    func openCallChat(_ chatId: String) {
+        if !isChatOnScreen(chatId) { openChat(chatId) }
+    }
+
+    func startCall(_ chatId: String, media: CallMediaKind = .audio) {
         guard let calls else { return }
         // A voice message is being recorded: finish it first (VoiceSession).
         guard voice.callAllowed() else { return }
         Task {
-            await calls.start(chatId: chatId)
+            await calls.start(chatId: chatId, media: media)
             #if os(iOS)
             if let engine = calls as? CallEngine, let view = engine.current, view.phase != .ended {
                 CallKitController.shared.startOutgoing(view)
@@ -74,7 +94,7 @@ extension AppModel {
         guard let index = state.conversations.firstIndex(where: { $0.id == call.chatId }) else { return }
         let now = Date()
         var message = Message(id: "call-\(call.id)", authorId: call.incoming ? call.personId : "me",
-                              text: CallText.line(record.outcome, seconds: record.seconds),
+                              text: CallText.line(record),
                               time: ChatMessages.clock(now, timeZone: .current), sentAt: now)
         message.call = record
         state.conversations[index].messages.append(message)

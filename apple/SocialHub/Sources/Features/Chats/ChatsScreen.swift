@@ -186,7 +186,7 @@ struct ChatsScreen: View {
             menuShown: menuChat == chat.id
         ) {
             ChatListItem(conversation: chat, partner: model.chatPartner(chat),
-                         selected: model.topRoute == .chat(chat.id), large: large, muted: muted) {
+                         selected: model.topRoute == .chat(chat.id), large: large, muted: muted, inCall: model.calls?.inChat(chat.id) ?? false) {
                 // While a row is open or the menu shows, a tap only closes them.
                 if openRow != nil { closeOpenRow(); return }
                 if menuChat != nil { return }
@@ -375,6 +375,8 @@ struct ChatListItem: View {
     var large = false
     /// Indicators from the chat actions (web `pinned`/`muted` props).
     var muted = false
+    /// A call is running in this chat (web `.row-call`).
+    var inCall = false
     let open: () -> Void
 
     /// Someone else wrote last: a slim bar on the leading edge and a reply arrow by the time, in
@@ -388,6 +390,7 @@ struct ChatListItem: View {
                     GroupAvatar(conversation: conversation, size: large ? 80.4 : 67)
                 } else {
                     Avatar(path: partner?.avatar, size: large ? 80.4 : 67, id: partner?.id, name: partner?.name)
+                        .overlay(alignment: .bottomTrailing) { if inCall { ChatRowCallIndicator() } }
                 }
                 copy
             }
@@ -399,7 +402,7 @@ struct ChatListItem: View {
         }
         .buttonStyle(.pressableFlat)
         .onPinchOpen(open)
-        .accessibilityLabel(ChatList.accessibilityLabel(conversation, muted: muted))
+        .accessibilityLabel(ChatList.accessibilityLabel(conversation, muted: muted) + (inCall ? ", call in progress" : ""))
         .accessibilityAddTraits(selected ? [.isSelected] : [])
         .accessibilityIdentifier("chat-\(conversation.id)")
     }

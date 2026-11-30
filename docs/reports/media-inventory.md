@@ -229,6 +229,8 @@ No audio files are tracked; the only audio is the AAC track inside `studio-momen
 | `frontend/src/lib/components/CallIcons.tsx` (inline SVG) | call icons (handset, hang up, microphone, minimise, lock, relay), drawn for SocialHub on 29 Nov 2026; the Apple app uses SF Symbols for the same controls | code | original (project code) | keep |
 | `frontend/src/lib/components/CallScreen.preview.ts` | SVG data-URI initials avatar for the call previews | code | generated-by-project-code | keep |
 | `frontend/src/lib/calls/ringtone.ts` | ring, ringback and end tones synthesised with Web Audio oscillators (no audio files); Apple uses the system CallKit ringtone | code | generated-by-project-code | keep |
+| `frontend/src/lib/calls/demo-media.ts` | the demo's video: a canvas camera (initial on a drifting gradient) and a canvas shared screen (a drawn document), generated at runtime; the Apple demo draws the same in SwiftUI (`CallViews.swift` `DemoVideoView`, `DemoScreenView`) | code | generated-by-project-code | keep |
+| `frontend/src/lib/components/CallIcons.tsx` additions (30 Nov 2026) | video, video off, flip camera, share screen, zoom in/out/fit icons, drawn for SocialHub | code | original (project code) | keep |
 
 No other `data:image` occurrences in `frontend/src`, `frontend/scripts`, `frontend/tests`,
 `apple/`, `web/`, `crates/`, `tests/`, `infra/` or `scripts/`.

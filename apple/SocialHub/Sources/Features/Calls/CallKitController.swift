@@ -31,7 +31,7 @@ final class CallKitController: NSObject {
 
     private override init() {
         let config = CXProviderConfiguration()
-        config.supportsVideo = false
+        config.supportsVideo = true
         config.maximumCallGroups = 1
         config.maximumCallsPerCallGroup = 1
         config.supportedHandleTypes = [.generic]
@@ -70,6 +70,7 @@ final class CallKitController: NSObject {
     func startOutgoing(_ view: CallView) {
         let uuid = uuid(view.id)
         let action = CXStartCallAction(call: uuid, handle: CXHandle(type: .generic, value: view.title))
+        action.isVideo = view.media == .video
         controller.request(CXTransaction(action: action)) { _ in }
     }
 
@@ -85,8 +86,9 @@ final class CallKitController: NSObject {
         let update = CXCallUpdate()
         update.remoteHandle = CXHandle(type: .generic, value: view.title)
         update.localizedCallerName = view.title
-        update.hasVideo = false
-        update.supportsHolding = false
+        update.hasVideo = view.media == .video
+        // Holding: a phone call (or another app's call) interrupts this one.
+        update.supportsHolding = true
         update.supportsGrouping = false
         update.supportsUngrouping = false
         update.supportsDTMF = false
@@ -95,6 +97,21 @@ final class CallKitController: NSObject {
         } else {
             reported.insert(view.id)
             provider.reportNewIncomingCall(with: uuid, update: update) { _ in }
+        }
+    }
+
+    private var heldState: (muted: Bool, camera: Bool)?
+    func hold(_ on: Bool) async {
+        guard let engine, let current = engine.current, current.phase != .ended else { return }
+        if on {
+            guard heldState == nil else { return }
+            heldState = (current.muted, current.camera)
+            if !current.muted { engine.toggleMute() }
+            if current.camera { await engine.setCamera(false) }
+        } else if let held = heldState {
+            heldState = nil
+            if engine.current?.muted != held.muted { engine.toggleMute() }
+            if held.camera { await engine.setCamera(true) }
         }
     }
 
@@ -164,7 +181,7 @@ extension CallKitController: CXProviderDelegate {
     }
     nonisolated func provider(_ provider: CXProvider, perform action: CXAnswerCallAction) {
         Task { @MainActor in
-            await self.engine?.accept()
+            await self.engine?.accept(video: true)
             action.fulfill()
         }
     }
@@ -176,6 +193,15 @@ extension CallKitController: CXProviderDelegate {
             action.fulfill()
         }
     }
+    /// Interruptions: on hold (a phone call came in) the microphone and the camera pause; taking
+    /// the call back restores them.
+    nonisolated func provider(_ provider: CXProvider, perform action: CXSetHeldCallAction) {
+        Task { @MainActor in
+            await self.hold(action.isOnHold)
+            action.fulfill()
+        }
+    }
+
     nonisolated func provider(_ provider: CXProvider, perform action: CXSetMutedCallAction) {
         Task { @MainActor in
             if let engine = self.engine, engine.current?.muted != action.isMuted { engine.toggleMute() }
