@@ -521,6 +521,10 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   and the App Group capability; until then iOS shows "Screen sharing works from a computer."
   Parity differences (allowed): system screen picker; iOS pauses the camera in the background;
   CallKit hold; SF Symbols; the Apple demo's video is drawn in SwiftUI instead of canvases.
+- TestFlight 0.2.0 (202611301327, commit 4c8e855, 30 Nov 2026): the iOS and macOS archives succeed
+  with the video calls code (first compile; two fixes on the way: `setCodecPreferences(_:error:)`
+  and `LKRTCMTLVideoView` on macOS, whose slice has no `LKRTCMTLNSVideoView`). Export/upload still
+  fails on the App ID capabilities (Associated Domains, Push Notifications, cloud signing): Marco.
 - TestFlight 0.2.0 (202611292125, commit 6507d20, 29 Nov 2026): the iOS and macOS archives
   succeed with the sticker work (first compile of that SwiftUI code). The iOS export/upload fails:
   "Provisioning profile iOS Team Store … dev.socialhub.app doesn't include the Associated Domains
