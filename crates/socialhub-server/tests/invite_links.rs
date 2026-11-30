@@ -204,7 +204,9 @@ fn accepting_a_link_request_connects_like_a_qr_scan() {
     // The met audience key reached the requester (they read a met-only post), and private
     // names travel in peer cards.
     let post = id(&owner.post("Met-only hello", "met", None).unwrap());
-    assert!(post_body(&mut requester, &post).to_string().contains("Met-only hello"));
+    assert!(post_body(&mut requester, &post)
+        .to_string()
+        .contains("Met-only hello"));
     owner.sync_peer_cards().unwrap();
     requester.sync_peer_cards().unwrap();
     let owner_id = id(&owner.account);
