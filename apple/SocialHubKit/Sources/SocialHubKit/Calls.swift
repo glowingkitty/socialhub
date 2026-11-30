@@ -356,6 +356,7 @@ public final class CallEngine: CallSurface {
         var keysFor = Set<String>()
         var recorded: Bool
         var startedRecorded = false
+        var startedLine: Task<Void, Never>?
         var level = 0
         var ringTask: Task<Void, Never>?
         var adaptTask: Task<Void, Never>?
@@ -524,10 +525,24 @@ public final class CallEngine: CallSurface {
     private func recordStarted(_ s: Session) async {
         guard s.caller, !s.startedRecorded else { return }
         s.startedRecorded = true
-        _ = try? await core.callOp("call_record", [
-            "chat_id": .string(s.view.chatId), "call_id": .string(s.view.id), "media": .string(s.view.media.rawValue),
-            "outcome": "started", "seconds": 0,
-        ])
+        let task = Task { await self.record(s, outcome: "started", seconds: 0) }
+        s.startedLine = task
+        await task.value
+    }
+    /// A history line is an ordinary encrypted message: a send that fails (a sync racing it, a
+    /// short network drop) is retried a few times so the line is not lost (web `record`).
+    private func record(_ s: Session, outcome: String, seconds: Int) async {
+        for attempt in 0..<4 {
+            do {
+                _ = try await core.callOp("call_record", [
+                    "chat_id": .string(s.view.chatId), "call_id": .string(s.view.id), "media": .string(s.view.media.rawValue),
+                    "outcome": .string(outcome), "seconds": .number(Double(seconds)),
+                ])
+                break
+            } catch {
+                try? await sleep(.milliseconds(800 * (attempt + 1)))
+            }
+        }
         await core.callRefreshChat(s.view.chatId)
     }
     private func startAdapting(_ s: Session) {
@@ -570,11 +585,9 @@ public final class CallEngine: CallSurface {
         // The caller's device writes the history line (an ordinary encrypted chat message).
         if s.caller, !s.recorded, ![.notAllowed, .microphone].contains(reason) {
             s.recorded = true
-            _ = try? await core.callOp("call_record", [
-                "chat_id": .string(s.view.chatId), "call_id": .string(s.view.id), "media": .string(s.view.media.rawValue),
-                "outcome": .string(wasActive ? "completed" : server), "seconds": .number(Double(wasActive ? seconds : 0)),
-            ])
-            await core.callRefreshChat(s.view.chatId)
+            // "Started" goes first, so the lines stay in order.
+            await s.startedLine?.value
+            await record(s, outcome: wasActive ? "completed" : server, seconds: wasActive ? seconds : 0)
         }
         Task { [weak self] in
             try? await self?.sleep(.milliseconds(2500))

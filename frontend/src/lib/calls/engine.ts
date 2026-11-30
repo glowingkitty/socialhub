@@ -70,6 +70,7 @@ interface Session {
   keysFor: Set<string>;
   recorded: boolean;
   startedRecorded: boolean;
+  startedLine?: Promise<void>;
 }
 
 /** End-to-end encryption needs encoded transforms; without them nothing is sent. */
@@ -426,7 +427,20 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
   async function recordStarted(s: Session) {
     if (s.role !== "caller" || s.startedRecorded) return;
     s.startedRecorded = true;
-    await deps.core("call_record", { chat_id: s.view.chatId, call_id: s.view.id, media: s.view.media, outcome: "started", seconds: 0 }).catch(() => {});
+    s.startedLine = record(s, "started", 0);
+    await s.startedLine;
+  }
+  /** A history line is an ordinary encrypted message: a send that fails (a sync racing it, a
+   *  short network drop) is retried a few times so the line is not lost. */
+  async function record(s: Session, outcome: string, seconds: number) {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      try {
+        await deps.core("call_record", { chat_id: s.view.chatId, call_id: s.view.id, media: s.view.media, outcome, seconds });
+        break;
+      } catch {
+        await new Promise((r) => setTimeout(r, 800 * (attempt + 1)));
+      }
+    }
     await deps.refreshChat(s.view.chatId).catch(() => {});
   }
   function stopTracks(s: Session) {
@@ -462,8 +476,9 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     if (s.role === "caller" && !s.recorded && reason !== "unsupported" && reason !== "microphone" && reason !== "not_allowed") {
       s.recorded = true;
       const outcome = wasActive ? "completed" : serverReason;
-      await deps.core("call_record", { chat_id: s.view.chatId, call_id: s.view.id, media: s.view.media, outcome, seconds: wasActive ? seconds : 0 }).catch(() => {});
-      await deps.refreshChat(s.view.chatId).catch(() => {});
+      // "Started" goes first, so the lines stay in order.
+      await s.startedLine;
+      await record(s, outcome, wasActive ? seconds : 0);
     }
     setTimeout(() => {
       if (session === s) session = null;

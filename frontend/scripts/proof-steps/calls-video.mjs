@@ -1,0 +1,61 @@
+// Proof of video calls, the running-call indicators and the started/ended history lines
+// (docs/specs/calls.md, 30 Nov 2026). Demo mode: generated video, nothing sent.
+const pause = (page, ms) => page.waitForTimeout(ms);
+const screen = (page) => page.getByRole("dialog", { name: "Call with Lena" });
+
+export default async function steps(page, { caption, checkpoint }) {
+  await page.getByRole("button", { name: /^Open conversation with Lena(,|$)/ }).first().click();
+  await page.getByRole("log", { name: "Messages" }).waitFor();
+  caption("The chat header has a voice and a video call button");
+  await pause(page, 1400);
+  await page.getByRole("button", { name: "Video call with Lena" }).click();
+  caption("A video call: your camera in the corner, Lena's full screen");
+  await screen(page).getByRole("status").filter({ hasText: /^0:0\d$/ }).waitFor({ timeout: 10_000 });
+  await pause(page, 2200);
+  await checkpoint?.("video");
+  await screen(page).getByRole("button", { name: "Turn camera off" }).click();
+  caption("Camera off and on again");
+  await pause(page, 1200);
+  await screen(page).getByRole("button", { name: "Turn camera on" }).click();
+  await pause(page, 1200);
+  await screen(page).getByRole("button", { name: "Minimise call" }).click();
+  caption("Minimised: the header becomes the running time and end call");
+  await pause(page, 2000);
+  await checkpoint?.("header-control");
+  const message = page.getByRole("textbox", { name: "Message", exact: true });
+  await message.fill("Sending a message during the call");
+  await page.getByRole("button", { name: "Send", exact: true }).click();
+  caption("Messages still send during the call");
+  await pause(page, 1400);
+  await page.getByRole("button", { name: "Back to chats" }).click();
+  caption("Elsewhere: a pill at the top and a pulsing call in the chat list");
+  await pause(page, 2400);
+  await checkpoint?.("pill");
+  await page.locator('[data-component="CallPill"].call-pill').click();
+  caption("The pill opens the chat; the time returns to the call");
+  await pause(page, 1400);
+  await page.getByRole("group", { name: "Call with Lena" }).getByRole("button", { name: /^Return to the call/ }).click();
+  await pause(page, 1000);
+  await screen(page).getByRole("button", { name: "End call" }).click();
+  caption("Hang up: “Video call started” and “Call ended · N s” in the history");
+  await pause(page, 3600);
+  await page.getByRole("button", { name: /^Open conversation with Lena(,|$)/ }).first().click().catch(() => {});
+  await pause(page, 1600);
+  await checkpoint?.("history");
+  await page.goto(page.url().replace(/[?#].*$/, "") + "?call=incoming&caller=Lena&video=1&screen=1#chats");
+  await page.getByRole("alertdialog").waitFor();
+  caption("An incoming video call: accept, decline or answer without video");
+  await pause(page, 1800);
+  await checkpoint?.("incoming-video");
+  await page.getByRole("button", { name: "Accept video call from Lena" }).click();
+  await page.locator(".call-zoom").waitFor({ timeout: 10_000 });
+  caption("Lena shares her screen: full size, zoom with pinch or the buttons");
+  await pause(page, 1600);
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await pause(page, 800);
+  await page.getByRole("button", { name: "Zoom in" }).click();
+  await pause(page, 1600);
+  await checkpoint?.("remote-screen");
+  await page.getByRole("button", { name: "Fit the screen" }).click();
+  await pause(page, 1200);
+}
