@@ -198,6 +198,19 @@ pub struct Limits {
     /// Voice and video calls (docs/specs/calls.md): calls started, signals, ringing time,
     /// group call sizes.
     pub calls: crate::calls::CallLimits,
+    /// Invite links created or reset per account (docs/specs/invite-links.md).
+    #[serde(default = "default_invite_link_resets")]
+    pub invite_link_resets: Window,
+    /// Connection requests arriving through one person's invite link (all requesters together);
+    /// each requester's own `connection_requests` limit applies as well.
+    #[serde(default = "default_invite_link_requests")]
+    pub invite_link_requests: Window,
+}
+fn default_invite_link_resets() -> Window {
+    Window::new(Some(5), Some(20), Some(50))
+}
+fn default_invite_link_requests() -> Window {
+    Window::new(Some(10), Some(60), Some(200))
 }
 fn default_chat_file_bytes() -> u64 {
     100 * 1024 * 1024
@@ -302,6 +315,8 @@ impl Default for Limits {
             chat_file_bytes: default_chat_file_bytes(),
             transcripts: default_transcripts(),
             calls: crate::calls::CallLimits::default(),
+            invite_link_resets: default_invite_link_resets(),
+            invite_link_requests: default_invite_link_requests(),
         }
     }
 }

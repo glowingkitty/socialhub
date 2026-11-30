@@ -583,11 +583,17 @@ impl<T: Transport + Clone> Session<T> {
                 // username); accounts send theirs to connections only.
                 let private_names = self.client.peer_private_names();
                 let mut requests = Vec::new();
+                // `{"rejected":true}`: the incoming requests this account silently rejected
+                // (Settings, to review or undo); otherwise the pending ones.
+                let wanted = if args["rejected"] == true { "rejected" } else { "pending" };
                 for row in data["requests"].as_array().context("invalid_requests")? {
-                    if row["state"] != "pending" {
+                    if row["state"] != wanted {
                         continue;
                     }
                     let incoming = row["recipient_id"] == account_id;
+                    if wanted == "rejected" && !incoming {
+                        continue;
+                    }
                     let other = if incoming {
                         arg(row, "sender_id")?
                     } else {
@@ -599,8 +605,16 @@ impl<T: Transport + Clone> Session<T> {
                     } else {
                         &names[other]
                     };
+                    // The sealed introduction (private name and photo) of incoming requests.
+                    let intro = if incoming && row["intro"].is_object() {
+                        self.client.open_intro(row).unwrap_or(Value::Null)
+                    } else {
+                        Value::Null
+                    };
+                    let name = if intro["name"].is_string() { &intro["name"] } else { name };
                     let mut item = json!({"id":row["id"],"peer":peer,"name":name,
-                        "direction":if incoming {"incoming"} else {"outgoing"}});
+                        "direction":if incoming {"incoming"} else {"outgoing"},
+                        "via":row["via"],"created_at":row["created_at"],"intro":intro});
                     item[if incoming { "sender" } else { "recipient" }] = peer;
                     requests.push(item);
                 }
@@ -608,6 +622,39 @@ impl<T: Transport + Clone> Session<T> {
                 json!(requests)
             }
             "connection_decline" => self.authed(|c| c.decline_connection(arg(args, "id")?))?,
+            // Invite links and silent rejects (docs/specs/invite-links.md).
+            "invite_link" => self.authed(|c| c.invite_link(args["reset"] == true))?,
+            "invite_link_inspect" => {
+                let r = self.authed(|c| {
+                    c.invite_link_inspect(arg(args, "token")?, arg(args, "fingerprint")?)
+                })?;
+                json!({"peer":r["peer"],"connected":r["connected"],"pending":r["pending"]})
+            }
+            "invite_link_request" => {
+                let r = self.authed(|c| {
+                    c.invite_link_request(arg(args, "token")?, arg(args, "fingerprint")?)
+                })?;
+                json!({"id":r["id"],"state":r["state"],"peer":r["peer"]})
+            }
+            "connection_reject" => self.authed(|c| c.reject_connection(arg(args, "id")?))?,
+            "connection_restore" => self.authed(|c| c.restore_connection(arg(args, "id")?))?,
+            "email_settings" => self.authed(|c| c.get("/settings/email"))?,
+            "email_settings_set" => self.authed(|c| {
+                c.call(
+                    "PUT",
+                    "/settings/email",
+                    Some(json!({"connection_requests":args["connection_requests"] == true})),
+                    BTreeMap::new(),
+                )
+            })?,
+            "alert_token" => self.authed(|c| {
+                c.call(
+                    "PUT",
+                    "/push/apns-alert",
+                    Some(json!({"token":arg(args,"token")?,"platform":arg(args,"platform")?,"environment":arg(args,"environment")?})),
+                    BTreeMap::new(),
+                )
+            })?,
             "following" => self.authed(|c| c.get("/following"))?,
             "follow" => {
                 let id = arg(args, "id")?;

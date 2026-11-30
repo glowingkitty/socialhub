@@ -240,6 +240,9 @@ async fn inspect(
 struct Scan {
     token: String,
     request: SignedPacket,
+    /// The scanner's private name and photo, sealed to the code owner (docs/specs/invite-links.md).
+    #[serde(default)]
+    intro: Option<Value>,
 }
 async fn scan(
     State(s): State<AppState>,
@@ -260,9 +263,16 @@ async fn scan(
     if crate::social::connected(&mut tx, &actor.id, &peer.id).await? {
         return Err(ApiError::new(409, "already_connected"));
     }
+    if scan
+        .intro
+        .as_ref()
+        .is_some_and(|i| !crate::invite_links::valid_intro(i))
+    {
+        return Err(ApiError::invalid("invalid_intro"));
+    }
     crate::social::charge_request(&s, &actor, &ip).await?;
-    sqlx::query("INSERT INTO connection_requests(id,sender_id,recipient_id,signed_request,code_expires_at) VALUES($1,$2,$3,$4,$5)")
-        .bind(id).bind(&actor.id).bind(&peer.id).bind(scan.request.value()).bind(token.expires_at)
+    sqlx::query("INSERT INTO connection_requests(id,sender_id,recipient_id,signed_request,code_expires_at,via,intro) VALUES($1,$2,$3,$4,$5,'qr',$6)")
+        .bind(id).bind(&actor.id).bind(&peer.id).bind(scan.request.value()).bind(token.expires_at).bind(&scan.intro)
         .execute(&mut *tx).await?;
     sqlx::query("UPDATE connection_codes SET uses=$3 WHERE issuer_id=$1 AND expires_at=$2")
         .bind(&peer.id)
@@ -271,6 +281,7 @@ async fn scan(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    crate::invite_links::notify_request(&s, &peer.id);
     Ok(Json(json!({"id":id,"state":"pending"})))
 }
 

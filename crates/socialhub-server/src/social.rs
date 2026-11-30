@@ -593,13 +593,22 @@ async fn request(
         }
         return Ok(Json(json!({"id":id,"state":r.get::<String,_>("state")})));
     }
+    // Silently rejected before: the same request, still "pending" to them.
+    let rejected: Option<String> = sqlx::query_scalar("SELECT id FROM connection_requests WHERE sender_id=$1 AND recipient_id=$2 AND state='rejected' LIMIT 1")
+        .bind(&a.id).bind(peer).fetch_optional(&mut *c).await?;
+    if let Some(rejected) = rejected {
+        return Ok(Json(json!({"id":rejected,"state":"pending"})));
+    }
     charge_request(&s, &a, &ip).await?;
-    sqlx::query("INSERT INTO connection_requests(id,sender_id,recipient_id,signed_request)VALUES($1,$2,$3,$4)").bind(id).bind(a.id).bind(peer).bind(d.value()).execute(&mut *c).await?;
+    sqlx::query("INSERT INTO connection_requests(id,sender_id,recipient_id,signed_request)VALUES($1,$2,$3,$4)").bind(id).bind(&a.id).bind(peer).bind(d.value()).execute(&mut *c).await?;
+    crate::invite_links::notify_request(&s, peer);
     Ok(Json(json!({"id":id,"state":"pending"})))
 }
 async fn requests(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let a = current_device(&s, &h).await?;
-    let r:Vec<Value>=sqlx::query_scalar("SELECT json_build_object('id',id,'sender_id',sender_id,'recipient_id',recipient_id,'state',state,'request',signed_request,'acceptance',signed_acceptance)FROM connection_requests WHERE sender_id=$1 OR recipient_id=$1").bind(a.id).fetch_all(&s.pool).await?;
+    // A silent reject stays "pending" for the requester (docs/specs/invite-links.md); only the
+    // recipient sees `rejected`, and the sealed introduction travels only to the recipient.
+    let r:Vec<Value>=sqlx::query_scalar("SELECT json_build_object('id',id,'sender_id',sender_id,'recipient_id',recipient_id,'state',CASE WHEN state='rejected' AND sender_id=$1 THEN 'pending' ELSE state END,'request',signed_request,'acceptance',signed_acceptance,'via',via,'intro',CASE WHEN recipient_id=$1 THEN intro END,'created_at',created_at)FROM connection_requests WHERE sender_id=$1 OR recipient_id=$1 ORDER BY created_at").bind(a.id).fetch_all(&s.pool).await?;
     Ok(Json(json!({"requests":r})))
 }
 async fn accept(
@@ -639,7 +648,10 @@ async fn accept(
     ids.sort();
     for i in &ids {
         let actor = account(&mut tx, i, true).await?;
-        if r.get::<Option<i64>, _>("code_expires_at").is_none() {
+        // People who met in person (QR) or through an invite link need no paid plan.
+        if r.get::<Option<i64>, _>("code_expires_at").is_none()
+            && r.get::<Option<String>, _>("via").is_none()
+        {
             paid(&s.settings, &actor)?;
         }
         crate::anonymous::charge_connection(
@@ -733,8 +745,9 @@ async fn decline(
 /// direction) or while they are connected.
 pub(crate) const CARD_RELATION: &str =
     "(EXISTS(SELECT 1 FROM connections WHERE owner_id=$1 AND peer_id=$2 AND active)
-     OR EXISTS(SELECT 1 FROM connection_requests WHERE state='pending'
-               AND ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1))))";
+     OR EXISTS(SELECT 1 FROM connection_requests WHERE (state='pending'
+               AND ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)))
+               OR (state='rejected' AND sender_id=$1 AND recipient_id=$2)))";
 /// Publish an end-to-end encrypted peer card (the sender's chosen name, sealed to the peer's
 /// receiving key). The server checks the signature, addressing, size and version only.
 async fn card_put(

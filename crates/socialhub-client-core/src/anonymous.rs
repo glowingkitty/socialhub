@@ -151,11 +151,15 @@ impl<T: Transport> Client<T> {
             "verification_failed"
         );
         let peer = self.pin(&response["peer"])?;
-        let request = self.connection_request_packet(&peer, uid())?;
-        let result = self.post_json(
-            "/connections/code/scan",
-            json!({"token":token,"request":request}),
-        )?;
+        let request_id = uid();
+        let request = self.connection_request_packet(&peer, request_id.clone())?;
+        // The scanner's private name and photo, sealed to the code owner: they see who scanned
+        // before accepting (docs/specs/invite-links.md).
+        let mut body = json!({"token":token,"request":request});
+        if let Ok(intro) = self.seal_intro(&peer, &request_id) {
+            body["intro"] = intro;
+        }
+        let result = self.post_json("/connections/code/scan", body)?;
         self.persist()?;
         Ok((result, peer))
     }

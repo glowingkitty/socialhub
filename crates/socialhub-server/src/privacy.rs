@@ -121,7 +121,7 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("key_releases", "SELECT method, outcome, client, created_at FROM key_material_audit WHERE account_id=$1 ORDER BY created_at"),
         ("encrypted_records", "SELECT id, purpose, revision, seq, deleted, updated_at, envelope FROM encrypted_records WHERE owner_id=$1 ORDER BY seq"),
         ("connections", "SELECT c.peer_id, p.username AS peer_username, c.active, c.min_met_version, c.min_close_version, c.request_id FROM connections c LEFT JOIN accounts p ON p.id=c.peer_id WHERE c.owner_id=$1"),
-        ("connection_requests", "SELECT id, sender_id, recipient_id, state, created_at, decided_at, CASE WHEN sender_id=$1 THEN 'sent' ELSE 'received' END AS direction FROM connection_requests WHERE sender_id=$1 OR recipient_id=$1"),
+        ("connection_requests", "SELECT id, sender_id, recipient_id, CASE WHEN state='rejected' AND sender_id=$1 THEN 'pending' ELSE state END AS state, CASE WHEN state='rejected' AND sender_id=$1 THEN NULL ELSE decided_at END AS decided_at, created_at, CASE WHEN sender_id=$1 THEN 'sent' ELSE 'received' END AS direction FROM connection_requests WHERE sender_id=$1 OR recipient_id=$1"),
         ("connection_codes", "SELECT expires_at, one_use, uses FROM connection_codes WHERE issuer_id=$1"),
         ("peer_removals", "SELECT peer_id, removed_at FROM peer_removals WHERE owner_id=$1"),
         ("private_profile", "SELECT version, updated_at, packet FROM private_profiles WHERE owner_id=$1"),
@@ -148,6 +148,9 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("push_subscriptions", "SELECT id, endpoint, created_at, last_sent_at FROM push_subscriptions WHERE account_id=$1"),
         ("calls", "SELECT k.id, k.conversation_id, (k.caller_id=$1) AS you_called, k.media, k.created_at, k.answered_at, k.ended_at, k.end_reason FROM calls k JOIN conversation_members m ON m.conversation_id=k.conversation_id AND m.account_id=$1 ORDER BY k.created_at"),
         ("voip_tokens", "SELECT platform, environment, created_at FROM voip_tokens WHERE account_id=$1"),
+        ("alert_tokens", "SELECT platform, environment, created_at FROM alert_tokens WHERE account_id=$1"),
+        ("invite_link", "SELECT version, expires_at, created_at FROM invite_links WHERE owner_id=$1"),
+        ("email_settings", "SELECT connection_requests, updated_at FROM email_settings WHERE account_id=$1"),
         ("chat_messages_on_server", "SELECT conversation_id, kind, created_at, expires_at, length(packet::text) AS bytes FROM chat_messages WHERE sender_id=$1 ORDER BY created_at"),
         ("reports_filed", "SELECT id, target_kind, target_id, reason, category, note, status, decision, review_requested_at, created_at, decided_at FROM reports WHERE reporter_id=$1"),
         // Reports about you: never who reported or their note (Art. 15(4): rights of others).
@@ -494,6 +497,19 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         id,
     )
     .await?;
+    for (name, sql) in [
+        (
+            "alert_tokens",
+            "DELETE FROM alert_tokens WHERE account_id=$1",
+        ),
+        ("invite_links", "DELETE FROM invite_links WHERE owner_id=$1"),
+        (
+            "email_settings",
+            "DELETE FROM email_settings WHERE account_id=$1",
+        ),
+    ] {
+        step(c, &mut counts, name, sql, id).await?;
+    }
     step(c, &mut counts, "chat_messages", &format!("DELETE FROM chat_messages WHERE conversation_id IN ({own}) OR sender_id=$1 OR destination_id=$1"), id).await?;
     step(
         c,

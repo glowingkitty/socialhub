@@ -10,6 +10,7 @@ pub mod csam;
 pub mod error;
 pub mod gatherings;
 pub mod interests;
+pub mod invite_links;
 pub mod key_release;
 pub mod limits;
 pub mod media;
@@ -56,6 +57,7 @@ pub fn app(state: AppState) -> Router {
         .merge(api::router())
         .merge(anonymous::router())
         .merge(connection_codes::router())
+        .merge(invite_links::router())
         .merge(private_profile::router())
         .merge(verification::router())
         .merge(key_release::router())

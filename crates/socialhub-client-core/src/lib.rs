@@ -20,6 +20,7 @@ pub mod groups;
 pub mod import;
 pub mod instrument;
 pub mod interests;
+pub mod invite_links;
 pub mod items;
 pub mod links;
 pub mod media;
@@ -589,7 +590,11 @@ impl<T: Transport> Client<T> {
             self.connection_request_packet(&person, uid())?,
         )
     }
-    fn connection_request_packet(&self, person: &Value, request_id: String) -> Result<Value> {
+    pub(crate) fn connection_request_packet(
+        &self,
+        person: &Value,
+        request_id: String,
+    ) -> Result<Value> {
         let message = purpose(
             "met-request",
             json!({"v":1,"request_id":request_id,"sender_id":self.account["id"],"recipient_id":person["id"],"recipient_key":person["receiving_public_key"]}),

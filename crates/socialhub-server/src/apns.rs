@@ -102,6 +102,72 @@ pub async fn voip_pushes(s: &AppState, account: &str, call: &str, chat: &str) ->
     Ok(())
 }
 
+/// Visible notifications (new connection requests) to the account's Apple devices that
+/// registered an alert token. The text is fixed and names no one; the app loads the request
+/// itself. The topic is the app's bundle id (the VoIP topic without `.voip`).
+pub async fn alert_pushes(s: &AppState, account: &str, body: &str) -> Result<()> {
+    let (Some(key), Some(key_id), Some(team)) = (
+        s.settings.apns_key.as_deref(),
+        s.settings.apns_key_id.as_deref(),
+        s.settings.apns_team_id.as_deref(),
+    ) else {
+        return Ok(());
+    };
+    let tokens = sqlx::query("SELECT token, environment FROM alert_tokens WHERE account_id=$1")
+        .bind(account)
+        .fetch_all(&s.pool)
+        .await?;
+    if tokens.is_empty() {
+        return Ok(());
+    }
+    let jwt = provider_token(key, key_id, team, s.now().timestamp())?;
+    let client = reqwest::Client::builder()
+        .http2_prior_knowledge()
+        .timeout(std::time::Duration::from_secs(10))
+        .build()?;
+    let topic = s.settings.calls.apns_topic.trim_end_matches(".voip");
+    let payload =
+        json!({"aps": {"alert": {"body": body}, "sound": "default"}, "kind": "connection_request"});
+    for row in tokens {
+        let token: String = row.get("token");
+        let host = if row.get::<String, _>("environment") == "sandbox" {
+            "api.sandbox.push.apple.com"
+        } else {
+            "api.push.apple.com"
+        };
+        let response = client
+            .post(format!("https://{host}/3/device/{token}"))
+            .header("authorization", format!("bearer {jwt}"))
+            .header("apns-topic", topic)
+            .header("apns-push-type", "alert")
+            .header("apns-priority", "10")
+            .header("content-type", "application/json")
+            .body(serde_json::to_vec(&payload)?)
+            .send()
+            .await;
+        match response {
+            Ok(r) if r.status().is_success() => {}
+            Ok(r) if matches!(r.status().as_u16(), 400 | 410) => {
+                let text = r.text().await.unwrap_or_default();
+                if text.contains("BadDeviceToken")
+                    || text.contains("Unregistered")
+                    || text.contains("DeviceTokenNotForTopic")
+                {
+                    sqlx::query("DELETE FROM alert_tokens WHERE token=$1")
+                        .bind(&token)
+                        .execute(&s.pool)
+                        .await?;
+                } else {
+                    eprintln!("apns: refused: {text}");
+                }
+            }
+            Ok(r) => eprintln!("apns: answered {}", r.status()),
+            Err(e) => eprintln!("apns: delivery failed: {e:#}"),
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
