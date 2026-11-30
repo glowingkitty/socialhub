@@ -115,6 +115,7 @@ struct PostComposer: View {
     private var picker: Picker? { composer.picker }
     private var canPost: Bool {
         composer.hasDraft && !composer.overText && !composer.publishing && composer.locating.isEmpty && !composer.suspended
+            && composer.paidQuestion == nil
             && !(composer.paused && composer.audience == "public") && composer.overQuota == nil
     }
     /// The quota note while a post is being written, only near the limit (2 or fewer posts left;
@@ -147,10 +148,8 @@ struct PostComposer: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if !composer.restriction.isEmpty {
-                notice { Text(composer.restriction) }
-                    .accessibilityIdentifier("post-restriction")
-            }
+            if !composer.restriction.isEmpty { restrictionNotice }
+            if let standing = composer.standing, !standing.strikes.isEmpty { StrikesPanel(standing: standing) { await composer.loadStanding() } }
             if composer.restored { restoredRow }
             textArea
             if !composer.media.isEmpty || !composer.preparing.isEmpty { previews.transition(.opacity) }
@@ -192,6 +191,7 @@ struct PostComposer: View {
                 notice { Text(QuotaCopy.limitMessage(over, quota: composer.quota, hasVideo: composer.hasVideo)) }
                     .accessibilityIdentifier("post-quota-reached")
             }
+            if composer.paidQuestion != nil { paidQuestion }
             if composer.held {
                 status(ComposerCopy.held).accessibilityIdentifier("post-held")
             }
@@ -248,6 +248,8 @@ struct PostComposer: View {
         .onChange(of: composer.aiSyncKey, initial: true) { _, _ in composer.syncAiChecks() }
         .onChange(of: model.livePostsActive) { _, _ in composer.activate() }
         .onChange(of: model.postDraftDiscarded) { _, _ in composer.reset() }
+        // A strike or an appeal elsewhere (a blocked edit or comment): the standing again.
+        .onChange(of: model.standingRevision) { _, _ in Task { await composer.loadStanding() } }
         .onChange(of: model.guest.live?.uploads.busy ?? false, initial: true) { _, busy in
             model.postingBackground.uploads(running: busy)
         }
@@ -280,6 +282,73 @@ struct PostComposer: View {
             .background(RoundedRectangle(cornerRadius: 16).fill(theme.accentSoft))
             .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(theme.accent, lineWidth: 1))
             .accessibilityElement(children: .combine)
+    }
+
+    /// Suspended: the sentence, and while a person reviews it the statement of reasons (web
+    /// `.composer-restriction` with `data-suspended-notice`).
+    private var restrictionNotice: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(composer.restriction).font(.lexend(14, .bold))
+                .accessibilityIdentifier("post-restriction-text")
+            if let statement = composer.standing?.restrictions.first {
+                StatementOfReasonsView(statement: statement, noun: .account, title: StrikesCopy.suspendedTitle,
+                                       identifier: "post-restriction-statement")
+            }
+        }
+        .font(.lexend(14))
+        .foregroundStyle(theme.ink)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 16).fill(theme.accentSoft))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(theme.accent, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("post-restriction")
+    }
+
+    /// The rejected post's appeal (nil when the server gave no id).
+    private var blockedAppeal: (() async throws -> Void)? {
+        let id = composer.blockedId
+        guard !id.isEmpty else { return nil }
+        return { try await model.appealPost(id) }
+    }
+
+    /// "Is this a paid partnership or ad?" after Post (a public post that looks like promotion;
+    /// web `.composer-paid`): yes adds the label, no posts it unlabelled.
+    private var paidQuestion: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(PaidPartnershipCopy.question).font(.lexend(14, .bold))
+            Text(PaidPartnershipCopy.composerNote)
+            HStack(spacing: 6) {
+                Button { answerPaid(true) } label: { chip(title: PaidPartnershipCopy.yes) }
+                    .buttonStyle(.pressable)
+                    .disabled(composer.answeringPaid)
+                    .accessibilityIdentifier("post-paid-yes")
+                Button { answerPaid(false) } label: { chip(title: PaidPartnershipCopy.no) }
+                    .buttonStyle(.pressable)
+                    .disabled(composer.answeringPaid)
+                    .accessibilityIdentifier("post-paid-no")
+            }
+        }
+        .font(.lexend(14))
+        .foregroundStyle(theme.ink)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 16).fill(theme.accentSoft))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(theme.accent, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(PaidPartnershipCopy.question)
+        .accessibilityIdentifier("post-paid-question")
+    }
+
+    private func answerPaid(_ paid: Bool) {
+        Task { @MainActor in
+            await composer.answerPaid(paid) { hasMedia in
+                textFocused = false
+                onPublished(hasMedia)
+            }
+        }
     }
 
     private var guidelinesLink: some View {
@@ -335,6 +404,10 @@ struct PostComposer: View {
                 if !strike.isEmpty {
                     Text(strike).font(.lexend(14, .semibold)).accessibilityIdentifier("post-strike")
                 }
+            }
+            if let statement = blocked.statement {
+                StatementOfReasonsView(statement: statement, noun: .post, onAppeal: blockedAppeal,
+                                       title: StrikesCopy.blockedTitle, identifier: "post-blocked-statement")
             }
             guidelinesLink
             HStack(spacing: 6) {
@@ -765,6 +838,77 @@ struct PostComposer: View {
                 onPublished(hasMedia)
             }
         }
+    }
+}
+
+/// "1 active strike on your account", opening to each strike with its statement of reasons and
+/// Appeal (web `.composer-standing` `<details>`).
+private struct StrikesPanel: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+    let standing: ModerationStanding
+    let reload: () async -> Void
+    @State private var open = false
+
+    private func appeal(_ strike: ModerationStrike) -> (() async throws -> Void)? {
+        guard let id = strike.postId else { return nil }
+        return {
+            try await model.appealPost(id)
+            await reload()
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button {
+                withAnimation(reduced ? nil : .easeInOut(duration: 0.2)) { open.toggle() }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 12, weight: .semibold))
+                        .rotationEffect(.degrees(open ? 90 : 0))
+                        .accessibilityHidden(true)
+                    Text(StrikesCopy.summary(standing.strikes.count)).font(.lexend(14, .semibold))
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(theme.ink)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.pressableFlat)
+            .accessibilityValue(open ? "Expanded" : "Collapsed")
+            .accessibilityIdentifier("post-standing-summary")
+            if open {
+                VStack(alignment: .leading, spacing: 14) {
+                    let message = ComposerCopy.strikeMessage(standing)
+                    if !message.isEmpty {
+                        Text(message).font(.lexend(14, .semibold)).accessibilityIdentifier("post-standing-message")
+                    }
+                    ForEach(Array(standing.strikes.enumerated()), id: \.offset) { index, strike in
+                        if let statement = strike.statement {
+                            StatementOfReasonsView(statement: statement, noun: .account, appeal: strike.appeal,
+                                                   onAppeal: appeal(strike),
+                                                   title: StrikesCopy.title(strike), identifier: "post-strike-\(index)")
+                        } else {
+                            Text(StrikesCopy.plain(strike)).font(.lexend(14)).accessibilityIdentifier("post-strike-\(index)")
+                        }
+                    }
+                }
+                .padding(.top, 4)
+                .padding(.bottom, 4)
+                .transition(.opacity)
+            }
+        }
+        .foregroundStyle(theme.ink)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 4)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16).fill(theme.surfaceSoft))
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(theme.line, lineWidth: 1))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("post-standing")
     }
 }
 

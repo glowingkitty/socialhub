@@ -137,6 +137,9 @@ struct PostMediaViewer: View {
             .onKeyPress(.upArrow) { move(-1, size: proxy.size) ? .handled : .ignored }
             .onKeyPress(.downArrow) { move(1, size: proxy.size) ? .handled : .ignored }
         }
+        // The comments drawer's options menu, report sheet and delete dialog show over the viewer
+        // (the shell's layers sit under the cover; web ActionsMenu/ReportSheet inside the viewer).
+        .modifier(PostActionsHost())
         .environment(\.colorScheme, .dark)
         .presentationBackground(Self.stageColor)
         .accessibilityElement(children: .contain)

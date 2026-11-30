@@ -45,6 +45,12 @@ struct SocialHubApp: App {
             if arguments.contains("-SHHideAiMedia") { UserDefaults.standard.set(true, forKey: AiMediaFilter.storageKey) }
             else { UserDefaults.standard.removeObject(forKey: AiMediaFilter.storageKey) }
         }
+        // UI tests: the demo's report answers, strikes and blocked people start empty unless a test
+        // relaunches to check they were kept (`-SHKeepModeration`; ModerationPreviewStates.swift).
+        if testing, !arguments.contains("-SHKeepModeration") {
+            UserDefaults.standard.removeObject(forKey: DemoModeration.storageKey)
+            UserDefaults.standard.removeObject(forKey: BlockedPeople.storageKey)
+        }
         if testing, !arguments.contains("-SHKeepVerification") {
             UserDefaults.standard.removeObject(forKey: VerifyCard.hiddenKey)
             DemoVerificationStore().remove()
@@ -94,6 +100,8 @@ struct SocialHubApp: App {
         }
         // UI tests: the web preview posts with AI labels (PostsPreviewStates.swift).
         if testing, let variant = value("-SHPostsPreview") { model.applyPostsPreview(variant) }
+        // UI tests: the moderation flows' seeded posts, strikes and card states (ModerationPreviewStates.swift).
+        if testing, let variant = value("-SHModerationPreview") { model.applyModerationPreview(variant) }
         _model = State(initialValue: model)
     }
 

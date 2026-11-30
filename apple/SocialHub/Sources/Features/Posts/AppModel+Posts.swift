@@ -1,6 +1,8 @@
 // Posts actions on the app model: like, comment, publish, and the visible posts by circle.
 // State changes go to `state` (saved automatically, like the web's saveDemo()).
 //
+// Moderation (report, edit, comments with the check, paid partnership): AppModel+Moderation.swift.
+//
 // Web counterparts: frontend/src/lib/components/PostCard.tsx (like), PostComments.tsx (comment),
 // frontend/src/lib/pages/PostsPage.tsx (publish, visiblePosts call), frontend/src/lib/circles.ts
 import SwiftUI
@@ -29,16 +31,23 @@ extension AppModel {
     func addPostComment(_ id: String, text: String) {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty, let index = state.posts.firstIndex(where: { $0.id == id }) else { return }
-        state.posts[index].comments.append(Comment(id: UUID().uuidString, author: state.me.name, text: String(clean.prefix(1000))))
+        state.posts[index].comments.append(Comment(id: UUID().uuidString, author: state.me.name, text: String(clean.prefix(1000)),
+                                                   authorId: state.me.id))
     }
 
     /// Fixture demo: the prepared media are copied beside the fixture JSON and the post is saved
     /// on this device (web `addLocalPost`).
-    func publishPost(text: String, audience: String, location: PostLocation?, media: [PreparedPostMedia]) throws -> Post {
+    /// `paidPartnership`: the answer to "Is this a paid partnership or ad?" (the label).
+    func publishPost(text: String, audience: String, location: PostLocation?, media: [PreparedPostMedia],
+                     paidPartnership: Bool = false) throws -> Post {
         let attachments = try postMedia.write(media, from: postDraft.files)
         let post = NewPost(text: text, audience: audience, location: location, attachments: attachments)
         do {
-            let published = try backend.posts.publish(post)
+            var published = try backend.posts.publish(post)
+            if paidPartnership, let index = state.posts.firstIndex(where: { $0.id == published.id }) {
+                state.posts[index].paidPartnership = true
+                published.paidPartnership = true
+            }
             do {
                 try repository.save(state)
             } catch {
@@ -46,7 +55,7 @@ extension AppModel {
                 throw error
             }
             markPostPublished(published.id)
-            notify(ComposerCopy.shared)
+            notify(paidPartnership ? PaidPartnershipCopy.sharedLabelled : ComposerCopy.shared)
             return published
         } catch {
             postMedia.remove(attachments)
@@ -61,7 +70,8 @@ extension AppModel {
         // Demo filler has no relationship with anyone: Nearby and Discover only, and only after the
         // complete real feed (no older live page left to load; web PostsPage).
         let fillerShown = (filter == .all || filter == .discover) && !liveHasOlderPosts
-        return PostCircles.visiblePosts(state.posts.filter { ($0.authorId != state.me.id || $0.id == latest?.id) && (fillerShown || !isFiller(post: $0)) },
+        // People you blocked are left out (web PostsPage `isBlocked`, AppModel+Moderation.swift).
+        return PostCircles.visiblePosts(withoutBlocked(state.posts).filter { ($0.authorId != state.me.id || $0.id == latest?.id) && (fillerShown || !isFiller(post: $0)) },
                                         people: shownPeople, me: state.me, filter: filter,
                                         audience: audience, search: searchOverride ?? searches[.posts] ?? "")
     }

@@ -116,8 +116,17 @@ public struct Comment: Codable, Hashable, Identifiable, Sendable {
     public var id: String
     public var author: String
     public var text: String
-    public init(id: String, author: String, text: String) {
+    /// The commenter's person id (live accounts; demo comments by you). Web `authorId`.
+    public var authorId: String? = nil
+    /// Whether the commenter has met the post's author (computed by the core). Links from people
+    /// who have not are shown as plain text; nil: the demo's own sample network (met). Web `metAuthor`.
+    public var metAuthor: Bool? = nil
+    /// When an edit applied (web `editedAt`).
+    public var editedAt: Date? = nil
+    public init(id: String, author: String, text: String, authorId: String? = nil, metAuthor: Bool? = nil,
+                editedAt: Date? = nil) {
         self.id = id; self.author = author; self.text = text
+        self.authorId = authorId; self.metAuthor = metAuthor; self.editedAt = editedAt
     }
 }
 
@@ -183,6 +192,14 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     /// Own met or close-friends posts: share links are active (web `sharedByLink`,
     /// docs/specs/posting.md "Share links").
     public var sharedByLink: Bool? = nil
+    /// Edits (docs/specs/posting.md "Editing"): the revision (0 = original) and when it was edited.
+    public var revision: Int? = nil
+    public var editedAt: Date? = nil
+    /// The "Paid partnership" label under the author row (web `paidPartnership`).
+    public var paidPartnership: Bool? = nil
+    /// Own posts: the statement of reasons for a removal or hold, and the appeal against it.
+    public var statement: ModerationStatement? = nil
+    public var appeal: PostAppeal? = nil
 }
 
 public struct EventItem: Codable, Hashable, Identifiable, Sendable {

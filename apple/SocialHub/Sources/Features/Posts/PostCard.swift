@@ -1,8 +1,12 @@
 // A post card: author row (photo, the name the post's audience sees, time, place; on your own
 // posts the audience and share-link icons beside it, each its own tap target), text, photo or video
 // (opens the fullscreen viewer), AI note, and the footer with like (pop + ring burst, rolling
-// count), a comments summary and an inline share panel. The "Post options" button, its menu and
-// dialogs and the moderation note of own posts are in PostActions.swift. Both panels expand below the row.  `PostFeed` stacks cards with the web spacing.
+// count), a comments summary and an inline share panel; the "· edited" mark beside the time and
+// the "Paid partnership" label under the author row; on your own posts the statement of reasons of
+// a removal (StatementOfReasons.swift) and "Is this a paid partnership or ad?" while a post waits
+// for that answer. Comments have an options menu (Report / Delete), "Checking…" for your own
+// public comments and plain-text links from people who haven't met the author. The "Post options"
+// button, its menu and dialogs and the moderation note of own posts are in PostActions.swift. Both panels expand below the row.  `PostFeed` stacks cards with the web spacing.
 // Profile pages reuse both.
 //
 // Web counterparts: frontend/src/lib/components/PostCard.tsx, PostCard.css (.author: plain, no surface or shadow; .post-options,
@@ -200,14 +204,21 @@ struct PostCard: View {
             TimelineView(.periodic(from: .now, by: 60)) { _ in
                 header(item, time: PostTime.label(item, now: Date()))
             }
+            if item.paidPartnership == true {
+                // Under the name, past the avatar (web `.post-paid-label`).
+                Text(PaidPartnershipCopy.label)
+                    .font(.lexend(13, .semibold))
+                    .foregroundStyle(theme.muted)
+                    .padding(.leading, (metrics.wide ? 15 : 9) + 57)
+                    .padding(.top, 2)
+                    .accessibilityIdentifier("post-paid-\(item.id)")
+            }
             if !shared, GuestPreviewLabel.enabled, model.fixtures.posts.contains(where: { $0.id == item.id }) {
                 GuestPreviewLabel()
                     .padding(.horizontal, 16)
                     .padding(.top, 6)
             }
-            if !shared, let note = PostStatusNote.make(item, own: model.isOwnPost(item)) {
-                PostStatusNoteView(note: note, postId: item.id)
-            }
+            if !shared, model.isOwnPost(item) { ownStatus(item) }
             Text(SearchHighlight.text(item.text, query: query, theme: theme))
                 .font(.lexend(16, .medium))
                 .lineSpacing(metrics.wide ? 6 : 0)
@@ -357,10 +368,20 @@ struct PostCard: View {
     }
 
     private func timeLabel(_ item: Post, time: String) -> some View {
-        Text(time).accessibilityIdentifier("post-time-\(item.id)")
-            .font(.lexend(14))
-            .foregroundStyle(theme.ink)
-            .lineLimit(1)
+        HStack(spacing: 0) {
+            Text(time).accessibilityIdentifier("post-time-\(item.id)")
+            if let edited = item.editedAt {
+                // "· edited", the edit time as its tooltip (web `.post-edited` title).
+                Text(" \(EditedMark.text)")
+                    .help(EditedMark.title(edited))
+                    .accessibilityLabel("edited")
+                    .accessibilityValue(EditedMark.title(edited))
+                    .accessibilityIdentifier("post-edited-\(item.id)")
+            }
+        }
+        .font(.lexend(14))
+        .foregroundStyle(theme.ink)
+        .lineLimit(1)
     }
 
     /// The place, underlined: a tap opens the Posts map centred there (web `.post-location`
@@ -381,6 +402,27 @@ struct PostCard: View {
         .contentShape(Rectangle())
         .highPriorityGesture(TapGesture().onEnded { model.showPostOnMap(item, scope: listScope) }, including: shared ? .subviews : .all)
         .help(shared ? "Shared from: \(text)" : "Show \(text) on the map")
+    }
+
+    // MARK: Own post status
+
+    /// Your own post that isn't published: "Is this a paid partnership or ad?" while it waits for
+    /// that answer, the statement of reasons of a removal or hold (with Appeal), else the note.
+    @ViewBuilder
+    private func ownStatus(_ item: Post) -> some View {
+        let status = PostStatus.unpublished(item.status)
+        if status == .awaitingPaidAnswer {
+            PaidQuestionCard(postId: item.id)
+        } else if let statement = item.statement, status == .restricted || status == .removed || status == .held {
+            StatementOfReasonsView(statement: statement, noun: .post, appeal: item.appeal?.status,
+                                   onAppeal: { try await model.appealPost(item.id) }, identifier: "post-statement-\(item.id)")
+                .padding(.vertical, 10).padding(.horizontal, 12)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.accentSoft))
+                .padding(.horizontal, 12)
+                .padding(.top, 12)
+        } else if let note = PostStatusNote.make(item, own: true) {
+            PostStatusNoteView(note: note, postId: item.id)
+        }
     }
 
     // MARK: Media
@@ -702,11 +744,64 @@ struct PostLikeButton: View {
     }
 }
 
+// MARK: Paid partnership question
+
+/// "Is this a paid partnership or ad?" on your own post while it waits for that answer (the check
+/// found it looks like paid promotion; a nudge, never a block). Web PostCard `.post-paid-question`.
+struct PaidQuestionCard: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let postId: String
+    @State private var answering = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(question)
+                .font(.lexend(13.6))
+                .foregroundStyle(theme.ink)
+                .lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                ChatDialogButton(title: PaidPartnershipCopy.yes, identifier: "post-paid-yes-\(postId)") { answer(true) }
+                    .disabled(answering)
+                ChatDialogButton(title: PaidPartnershipCopy.no, identifier: "post-paid-no-\(postId)") { answer(false) }
+                    .disabled(answering)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 10).padding(.horizontal, 12)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.accentSoft))
+        .padding(.horizontal, 12)
+        .padding(.top, 12)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(PaidPartnershipCopy.question)
+        .accessibilityIdentifier("post-paid-question-\(postId)")
+    }
+
+    private var question: AttributedString {
+        var bold = AttributedString(PaidPartnershipCopy.question)
+        bold.font = Font.lexend(13.6, .bold)
+        return bold + AttributedString(" \(PaidPartnershipCopy.cardNote)")
+    }
+
+    private func answer(_ paid: Bool) {
+        guard !answering else { return }
+        answering = true
+        Task { @MainActor in
+            await model.answerPaidQuestion(postId, paid: paid)
+            answering = false
+        }
+    }
+}
+
 // MARK: Comments
 
-/// "Comments · N", each comment, and the add-comment row. Live posts read their replies from
-/// the core (`post_replies`) and reply through it; a guest's public posts read the server's
-/// public replies (web PostComments.tsx).
+/// "Comments · N", each comment with its options (Report / Delete), your own comments while they
+/// are checked or after the check stopped them, and the add-comment row. Live posts read their
+/// replies from the core (`post_replies`) and reply through it; a guest's public posts read the
+/// server's public replies; the demo checks public comments on this device (web PostComments.tsx).
+/// Blocked people's comments are left out; links from people who haven't met the post's author
+/// are plain text.
 struct PostComments: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -717,6 +812,8 @@ struct PostComments: View {
     /// Replies read from the server (live or public posts); nil while loading.
     @State private var loaded: [Comment]?
     @State private var loadFailed = false
+    /// Your comments that aren't in the list (yet): being checked, held or stopped.
+    @State private var local: [LocalComment] = []
     @FocusState private var focused: Bool
 
     private var canPost: Bool { !sending && !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
@@ -724,11 +821,13 @@ struct PostComments: View {
     private var isGuest: Bool { GuestPreviewLabel.fixtureGuest || (model.guest.isLive && model.guest.active) }
     private var isPublicPreviewPost: Bool { PublicPreviewAPI.isPublicAuthor(post.authorId) }
     private var isLivePost: Bool { model.livePostsActive && post.live == true }
+    /// Report and Delete are offered (not for guests, sample or filler posts; web `canMenu`).
+    private var canMenu: Bool { !isGuest && !model.isFiller(post: post) && model.canManagePost(post) }
     /// nil while a public post's replies load (web `publicReplies`).
     private var comments: [Comment]? {
-        if isPublicPreviewPost { return loaded }
-        if isLivePost { return loaded ?? post.comments }
-        return post.comments
+        let all: [Comment]?
+        if isPublicPreviewPost { all = loaded } else if isLivePost { all = loaded ?? post.comments } else { all = post.comments }
+        return all.map(model.shownComments)
     }
 
     var body: some View {
@@ -738,22 +837,16 @@ struct PostComments: View {
                 .font(.lexend(14.4, .bold))
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("comments-heading-\(post.id)")
             if comments == nil {
                 Text(loadFailed ? "Comments couldn’t load." : "Loading comments…")
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.muted)
                     .accessibilityIdentifier("comments-status-\(post.id)")
             }
-            ForEach(comments ?? []) { comment in
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(comment.author).font(.lexend(13.6, .bold))
-                    Text(comment.text).font(.lexend(13.6))
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                .foregroundStyle(theme.ink)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            if comments?.isEmpty == true {
+            ForEach(comments ?? []) { comment in row(comment) }
+            ForEach(local) { entry in localRow(entry) }
+            if comments?.isEmpty == true && local.isEmpty {
                 Text(isGuest ? "No comments yet." : "Start the conversation.")
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.muted)
@@ -816,6 +909,97 @@ struct PostComments: View {
         .task(id: post.id) { await load() }
     }
 
+    // MARK: Rows
+
+    private func row(_ comment: Comment) -> some View {
+        let actions = canMenu ? PostMenuItem.items(for: comment, postId: post.id, model: model) : []
+        return HStack(alignment: .top, spacing: 8) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(comment.author).font(.lexend(13.6, .bold))
+                Text(commentText(comment)).font(.lexend(13.6))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("comment-text-\(comment.id)")
+            }
+            .foregroundStyle(theme.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !actions.isEmpty { CommentOptionsButton(postId: post.id, comment: comment) }
+        }
+        .tint(theme.accent)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("comment-\(comment.id)")
+    }
+
+    /// The text with its links: opening for people who have met the post's author, plain otherwise.
+    private func commentText(_ comment: Comment) -> AttributedString {
+        let opens = CommentLinks.opens(comment)
+        var out = AttributedString()
+        for segment in CommentLinks.segments(comment.text) {
+            var part = AttributedString(segment.text)
+            if segment.isLink && opens, let url = segment.url {
+                part.link = url
+                part.underlineStyle = Text.LineStyle.single
+                part.foregroundColor = theme.accent
+            }
+            out.append(part)
+        }
+        if comment.editedAt != nil {
+            var mark = AttributedString(" \(EditedMark.text)")
+            mark.foregroundColor = theme.muted
+            mark.font = Font.lexend(12.8)
+            out.append(mark)
+        }
+        return out
+    }
+
+    private func localRow(_ entry: LocalComment) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(entry.comment.author).font(.lexend(13.6, .bold))
+                Text(entry.comment.text).font(.lexend(13.6)).fixedSize(horizontal: false, vertical: true)
+                if entry.state != .blocked {
+                    Text(entry.state == .pending ? CommentCopy.checking : CommentCopy.held)
+                        .font(.lexend(12.8)).foregroundStyle(theme.muted)
+                        .accessibilityIdentifier("comment-state-\(entry.state.rawValue)")
+                }
+            }
+            .foregroundStyle(theme.ink)
+            .opacity(entry.state == .pending ? 0.7 : 1)
+            if entry.state == .blocked {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let statement = entry.statement {
+                        StatementOfReasonsView(statement: statement, noun: .comment, onAppeal: commentAppeal(entry.id),
+                                               identifier: "comment-statement")
+                    } else {
+                        Text(CommentCopy.notPublished).font(.lexend(13.6)).foregroundStyle(theme.ink)
+                    }
+                    Button {
+                        local.removeAll { $0.id == entry.id }
+                    } label: {
+                        Text(CommentCopy.dismiss).font(.lexend(14)).underline().foregroundStyle(theme.accent)
+                            .frame(minHeight: 44)
+                    }
+                    .buttonStyle(.pressableFlat)
+                    .accessibilityIdentifier("comment-dismiss")
+                }
+                .padding(.vertical, 10).padding(.horizontal, 12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.accentSoft))
+                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(theme.accent, lineWidth: 1))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("comment-local-\(entry.state.rawValue)")
+    }
+
+    /// A stopped comment's appeal (not before the server named it).
+    private func commentAppeal(_ id: String) -> (() async throws -> Void)? {
+        guard !id.hasPrefix("pending-") else { return nil }
+        return { try await model.appealPost(id) }
+    }
+
+    // MARK: Loading and sending
+
     private func load() async {
         if isPublicPreviewPost {
             guard isGuest else { return }
@@ -830,23 +1014,60 @@ struct PostComments: View {
     private func send() {
         guard canPost, !isGuest, !model.isFiller(post: post) else { return }
         let text = reply.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard isLivePost, let live = model.guest.live else {
-            model.addPostComment(post.id, text: text)
-            reply = ""
-            return
-        }
         sending = true
-        let id = post.id, audience = post.audience
-        Task {
+        // Public posts: the comment appears only after its check; until then it shows "Checking…".
+        let pending = LocalComment(comment: Comment(id: "pending-\(UUID().uuidString)", author: model.state.me.name, text: text,
+                                                    authorId: model.state.me.id), state: .pending)
+        if post.audience == "public" { local.append(pending) }
+        let id = post.id, live = isLivePost ? model.guest.live : nil
+        Task { @MainActor in
             defer { sending = false }
             do {
-                try await live.reply(to: id, audience: audience, text: text)
+                let result = try await model.sendComment(id, text: text)
                 reply = ""
-                loaded = try await live.replies(id)
+                local = LocalComment.settle(local, pendingId: pending.id, result: result)
+                if result.status == "published", let live { loaded = try await live.replies(id) }
             } catch {
-                model.notify(CoreErrors.message(error))
+                local.removeAll { $0.id == pending.id }
+                model.notify(CommentCopy.failure(error))
             }
         }
+    }
+}
+
+/// The round 44pt three-dot button at the end of a comment (web `.comment-options`).
+struct CommentOptionsButton: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let postId: String
+    let comment: Comment
+
+    var body: some View {
+        let open = model.commentMenu?.comment.id == comment.id
+        Button {
+            Haptics.tap()
+            withAnimation(.easeOut(duration: 0.16)) {
+                model.postMenu = nil
+                model.commentMenu = open ? nil : CommentMenuTarget(postId: postId, comment: comment)
+            }
+        } label: {
+            HStack(spacing: 2.3) {
+                ForEach(0..<3, id: \.self) { _ in Circle().frame(width: 3.2, height: 3.2) }
+            }
+            .frame(width: 16, height: 16)
+            .foregroundStyle(open ? theme.ink : theme.muted)
+            .frame(width: 44, height: 44)
+            .background(Circle().fill(open ? theme.surfaceSoft : Color.clear))
+            .shadow(color: theme.shadow, radius: 4, x: 0, y: 3)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.pressable)
+        .padding(.vertical, -10)
+        .padding(.trailing, -10)
+        .anchorPreference(key: PostMenuAnchorKey.self, value: .bounds) { open ? $0 : nil }
+        .accessibilityLabel(CommentCopy.options(comment.author))
+        .accessibilityValue(open ? "Expanded" : "Collapsed")
+        .accessibilityIdentifier("comment-options-\(comment.id)")
     }
 }
 

@@ -40,6 +40,19 @@ final class GuestSession {
     private var fixtureBanners = BannerQueue()
     /// The Terms of Use or Privacy Policy shown over the app (menu or consent sheet).
     var legalDoc: LegalDoc?
+    /// The Community Guidelines section to open at (a category such as "harassment", from a
+    /// statement of reasons; web LegalDialog `section`).
+    var legalSection: String?
+
+    func openLegal(_ doc: LegalDoc, section: String? = nil) {
+        legalSection = section
+        legalDoc = doc
+    }
+
+    func closeLegal() {
+        legalDoc = nil
+        legalSection = nil
+    }
     /// "Export my data" or "Delete account" from the settings menu (Features/Privacy).
     var privacySheet: PrivacySheetKind?
     /// The compact account sheet (signup) opened from a guest-only action.

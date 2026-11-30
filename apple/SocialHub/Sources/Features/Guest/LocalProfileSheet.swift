@@ -192,6 +192,10 @@ struct LegalLinksText: View {
 enum LegalLink {
     static let scheme = "socialhub-legal"
     static func url(_ doc: LegalDoc) -> URL { URL(string: "\(scheme)://\(doc.rawValue)")! }
+    /// The Community Guidelines at a category's section (`socialhub-legal://guidelines#harassment`).
+    static func url(_ doc: LegalDoc, section: String) -> URL {
+        URL(string: "\(scheme)://\(doc.rawValue)#\(section)") ?? url(doc)
+    }
 }
 
 /// A guest's "Edit profile": the local username and (live) the private name.

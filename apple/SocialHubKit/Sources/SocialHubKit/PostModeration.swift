@@ -8,64 +8,83 @@
 // (ModerationStanding, PostModeration, PublishProgress, MediaUploadState)
 import Foundation
 
-public struct ModerationStrike: Equatable, Sendable {
+public struct ModerationStrike: Codable, Hashable, Sendable {
+    public var id: String?
+    /// The post or comment the strike is for (its appeal goes there).
+    public var postId: String?
     public var category: String
     public var reason: String
     public var createdAt: Date?
     public var expiresAt: Date?
+    /// The latest appeal's state ("pending", "upheld", "rejected"), if any.
+    public var appeal: String?
+    public var statement: ModerationStatement?
 
-    public init(category: String, reason: String, createdAt: Date? = nil, expiresAt: Date? = nil) {
-        self.category = category; self.reason = reason; self.createdAt = createdAt; self.expiresAt = expiresAt
+    public init(id: String? = nil, postId: String? = nil, category: String, reason: String, createdAt: Date? = nil,
+                expiresAt: Date? = nil, appeal: String? = nil, statement: ModerationStatement? = nil) {
+        self.id = id; self.postId = postId; self.category = category; self.reason = reason
+        self.createdAt = createdAt; self.expiresAt = expiresAt; self.appeal = appeal; self.statement = statement
+    }
+
+    public init(_ json: JSONValue) {
+        self.init(id: json["id"].text, postId: json["post_id"].text, category: json["category"].string ?? "",
+                  reason: json["reason"].string ?? "", createdAt: json["created_at"].string.flatMap(LivePosts.date),
+                  expiresAt: json["expires_at"].string.flatMap(LivePosts.date), appeal: json["appeal"].string,
+                  statement: ModerationStatement(json["statement"]))
     }
 }
 
-/// An account's strikes and restrictions.
 public struct ModerationStanding: Equatable, Sendable {
     public var activeStrikes: Int
     public var strikes: [ModerationStrike]
     public var publicPostsUntil: Date?
     public var suspendedUntil: Date?
-    /// What one more rejected public post would lead to: "warning" | "public_pause" | "suspension".
     public var next: String
+    /// Suspended after a third strike, until a person has reviewed it (`suspended`).
+    public var suspendedFlag: Bool
+    public var reviewPending: Bool
+    /// Statements of reasons for the account's restrictions (public pause, suspension).
+    public var restrictions: [ModerationStatement]
 
     public init(activeStrikes: Int, strikes: [ModerationStrike] = [], publicPostsUntil: Date? = nil,
-                suspendedUntil: Date? = nil, next: String = "warning") {
+                suspendedUntil: Date? = nil, next: String = "warning", suspendedFlag: Bool = false,
+                reviewPending: Bool = false, restrictions: [ModerationStatement] = []) {
         self.activeStrikes = activeStrikes; self.strikes = strikes; self.publicPostsUntil = publicPostsUntil
         self.suspendedUntil = suspendedUntil; self.next = next
+        self.suspendedFlag = suspendedFlag; self.reviewPending = reviewPending; self.restrictions = restrictions
     }
 
-    /// nil for anything that is not a standing object.
     public init?(_ json: JSONValue) {
         guard json.object != nil else { return nil }
         activeStrikes = json["active_strikes"].int ?? 0
-        strikes = (json["strikes"].array ?? []).map {
-            ModerationStrike(category: $0["category"].string ?? "", reason: $0["reason"].string ?? "",
-                             createdAt: $0["created_at"].string.flatMap(LivePosts.date),
-                             expiresAt: $0["expires_at"].string.flatMap(LivePosts.date))
-        }
+        strikes = (json["strikes"].array ?? []).map(ModerationStrike.init)
         publicPostsUntil = json["public_posts_until"].string.flatMap(LivePosts.date)
         suspendedUntil = json["suspended_until"].string.flatMap(LivePosts.date)
         next = json["next"].string ?? "warning"
+        suspendedFlag = json["suspended"].bool ?? false
+        reviewPending = json["review_pending"].bool ?? false
+        restrictions = (json["restrictions"].array ?? []).compactMap(ModerationStatement.init)
     }
 
-    public func suspended(now: Date = Date()) -> Bool { suspendedUntil.map { $0 > now } ?? false }
-    /// Public posting is paused (and the account isn't suspended).
+    public func suspended(now: Date = Date()) -> Bool { suspendedFlag || (suspendedUntil.map { $0 > now } ?? false) }
     public func publicPaused(now: Date = Date()) -> Bool {
         !suspended(now: now) && (publicPostsUntil.map { $0 > now } ?? false)
     }
 }
 
-/// The automatic check of a public post, as `post` returns it.
 public struct PostModeration: Equatable, Sendable {
     public var outcome: String?
     public var category: String?
     public var reason: String?
     public var violation: Bool?
     public var strikes: ModerationStanding?
+    /// The statement of reasons for a rejected post or edit.
+    public var statement: ModerationStatement?
 
     public init(outcome: String? = nil, category: String? = nil, reason: String? = nil, violation: Bool? = nil,
-                strikes: ModerationStanding? = nil) {
+                strikes: ModerationStanding? = nil, statement: ModerationStatement? = nil) {
         self.outcome = outcome; self.category = category; self.reason = reason; self.violation = violation; self.strikes = strikes
+        self.statement = statement
     }
 
     public init?(_ json: JSONValue) {
@@ -75,10 +94,10 @@ public struct PostModeration: Equatable, Sendable {
         reason = json["reason"].string
         violation = json["violation"].bool
         strikes = ModerationStanding(json["strikes"])
+        statement = ModerationStatement(json["statement"])
     }
 }
 
-/// One attachment's background upload.
 public struct MediaUploadState: Equatable, Sendable {
     public enum Phase: String, Sendable { case waiting, uploading, uploaded, failed }
     public var phase: Phase
@@ -190,6 +209,9 @@ public enum ComposerCopy {
     /// The composer's sentence while suspended ("" otherwise).
     public static func restriction(_ standing: ModerationStanding?, now: Date = Date(), timeZone: TimeZone = .current) -> String {
         guard let standing, standing.suspended(now: now) else { return "" }
+        if standing.reviewPending {
+            return "Your account is suspended until a person has reviewed it. You can’t post or comment meanwhile; you can still read posts and chat."
+        }
         return "Your account is suspended until \(date(standing.suspendedUntil, timeZone: timeZone)). You can still read posts and chat."
     }
 

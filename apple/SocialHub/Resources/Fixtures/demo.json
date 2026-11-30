@@ -1626,7 +1626,19 @@
       "text": "Trying a sardine dish for the supper club and looking for a good use for the last of these lemons.",
       "likes": 15,
       "liked": false,
-      "comments": [],
+      "comments": [
+        {
+          "id": "demo-post-school-of-sardines-reply-1",
+          "author": "Lena",
+          "text": "Lemon zest and parsley! I wrote it down at https://example.org/sardines"
+        },
+        {
+          "id": "demo-post-school-of-sardines-reply-2",
+          "author": "Rowan",
+          "text": "Great idea. My version is on example.org/sardine-toast",
+          "metAuthor": false
+        }
+      ],
       "time": "Oct 13, 10:15",
       "location": {
         "precision": "city",

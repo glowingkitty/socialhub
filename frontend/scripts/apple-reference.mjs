@@ -473,6 +473,8 @@ STATES.push(
 STATES.push(
   { id: "post-options-menu", path: "/dev/preview/PostCard", query: { chrome: "0" }, devices: guestSocialDevices, explicit: true,
     click: ".post-options", measure: [".post-options", ".chat-actions-menu", ".chat-menu-item"] },
+  // The older report dialog (profiles, messages, events and projects); posts and comments use the
+  // report sheet since 30 Nov 2026 (post-report-sheet-* below).
   { id: "post-report-dialog", path: "/dev/preview/ReportDialog", query: { chrome: "0" }, devices: guestSocialDevices, explicit: true,
     steps: [{ click: '.report-reason input[value="spam"]' }],
     measure: [".report-dialog", ".report-dialog h2", ".report-dialog legend", ".report-reason", ".report-note textarea", ".report-disclosure", ".report-actions .button"] },
@@ -483,6 +485,43 @@ STATES.push(
     measure: [".post-status", ".post-status strong", ".post-status a", ".post-options"] },
   { id: "legal-guidelines", path: "/legal/guidelines", devices: guestSocialDevices, explicit: true,
     measure: [".legal-document", ".legal-document h1", ".legal-document h2", ".legal-document p"] },
+);
+
+// Moderation UI (30 Nov 2026; docs/specs/posting.md "Strikes", "Reports", "Editing", "Comments",
+// "Paid partnership"; tests/components/moderation-ui.spec.ts, tests/flows/moderation.spec.ts).
+// Bare component previews (local dev server, ReportSheet/PostEditDialog/PostCard.preview.ts
+// variants) and the own school-of-sardines post with its comments; the native ModerationUITests
+// and PostActionsUITests take the same names (report sheets from the fixture demo's flows, card
+// states with `-SHModerationPreview card|removed`, comments with `-SHOpenURL`).
+const reportSheetMeasure = [".report-sheet", ".report-sheet h2", ".report-sheet-hint", ".report-sheet-category", ".report-sheet-note",
+  ".report-sheet-answer", ".report-sheet-stored", ".report-sheet-actions .button", ".report-sheet-done"];
+const editDialogMeasure = [".post-edit-dialog", ".post-edit-dialog h2", ".post-edit-dialog textarea", ".post-edit-place-label",
+  ".post-edit-place .button", ".report-disclosure", ".report-actions .button"];
+const statementMeasure = [".statement", ".statement-decision", ".statement dt", ".statement dd", ".statement a", ".statement-appeal"];
+STATES.push(
+  ...["encrypted", "removed", "allowed", "stored"].map((variant) => ({
+    id: `post-report-sheet-${variant}`, path: "/dev/preview/ReportSheet", query: { chrome: "0", variant },
+    devices: guestSocialDevices, explicit: true, measure: reportSheetMeasure,
+  })),
+  { id: "post-edit-dialog", path: "/dev/preview/PostEditDialog", query: { chrome: "0" }, devices: guestSocialDevices, explicit: true,
+    measure: editDialogMeasure },
+  { id: "post-edit-dialog-blocked", path: "/dev/preview/PostEditDialog", query: { chrome: "0", variant: "blocked" },
+    devices: guestSocialDevices, explicit: true, measure: [...editDialogMeasure, ".post-edit-blocked", ...statementMeasure] },
+  { id: "post-card-edited-paid", path: "/dev/preview/PostCard", query: { chrome: "0", variant: "editedPaid" }, devices: guestSocialDevices,
+    explicit: true, measure: [".post-card .author", ".post-edited", ".post-paid-label", ".post-options"] },
+  { id: "post-card-own-removed", path: "/dev/preview/PostCard", query: { chrome: "0", variant: "ownRemoved" }, devices: guestSocialDevices,
+    explicit: true, measure: [".post-status", ...statementMeasure] },
+  { id: "post-card-own-paid-question", path: "/dev/preview/PostCard", query: { chrome: "0", variant: "ownPaidQuestion" },
+    devices: guestSocialDevices, explicit: true, measure: [".post-paid-question", ".post-paid-question strong", ".post-status-actions .button"] },
+  { id: "post-comments-moderation", path: "/profile/own/posts/demo-post-school-of-sardines", query: { comments: "1" }, hash: "posts",
+    devices: guestSocialDevices, fresh: true, explicit: true,
+    measure: [".comments", ".comments .comment", ".comments .comment-options", ".comments a[data-comment-link]", ".comments .comment-link-plain"] },
+  ...["strikes", "suspendedReview", "paidQuestion"].map((variant) => ({
+    id: `post-composer-${variant}`, path: "/dev/preview/PostComposer", query: { chrome: "0", variant },
+    devices: guestSocialDevices, explicit: true, ...(variant === "strikes" ? { click: ".composer-standing summary" } : {}),
+    measure: [".post-composer", ".post-composer textarea", ".composer-restriction", ".composer-standing", ".composer-standing summary",
+      ".composer-paid", ".composer-paid button", ".composer-submit", ...statementMeasure],
+  })),
 );
 
 // Composer states for posting with media and moderation (28 Nov 2026). Bare component previews

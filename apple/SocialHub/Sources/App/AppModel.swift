@@ -148,6 +148,15 @@ final class AppModel: DemoStateHolder {
     var hideAiMedia = UserDefaults.standard.bool(forKey: AiMediaFilter.storageKey)
     /// Covers showing post cards (they host post menus, dialogs and legal pages themselves).
     var postActionCovers = 0
+    /// People blocked from a report sheet: their posts and comments are left out on this device
+    /// (synced for accounts; Features/Posts/AppModel+Moderation.swift, Kit `BlockedPeople`).
+    var blockedPeople: [String] = AppModel.storedBlockedPeople()
+    /// The comment whose options menu is open (Report / Delete; PostComments in PostCard.swift).
+    var commentMenu: CommentMenuTarget?
+    /// Comments hidden, removed after a report or deleted this launch (live lists drop them too).
+    var goneComments: Set<String> = []
+    /// Bumped when a strike or appeal may have changed the account's standing (the composer reloads it).
+    var standingRevision = 0
     /// Live guests without an account: public profiles and posts from the server (web
     /// GuestBrowse `/public/preview`); nil until loaded. `publicPreviewFailed`: the last load failed.
     var publicPreview: PublicPreview?

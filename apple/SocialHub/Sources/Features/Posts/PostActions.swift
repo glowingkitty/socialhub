@@ -1,25 +1,34 @@
-// Post options: the round "Post options" button on a card, its menu (your own post: "Delete
-// post"; anyone else's: "Report post"), the delete confirmation, the report dialog and the
-// moderation note on your own posts that were not published. Plus the app-model actions behind
+// Post options: the round "Post options" button on a card, its menu (your own post: "Edit post",
+// "Mark as paid partnership", "Change who can see this", "Delete post"; anyone else's: "Report
+// post"), the comment options menu (Report / Delete), the delete confirmations, the report sheet
+// (ReportSheet.swift), Edit post (PostEditSheet.swift) and the moderation note on your own posts
+// that were not published. Plus the app-model actions behind
 // them, on the live core when signed in (Kit LivePosts.swift) or on the demo fixtures (a deleted
 // sample post is removed on this device, a reported one is hidden).
 //
 // Web counterparts: frontend/src/lib/components/PostCard.tsx (options button, status note,
 // delete dialog), PostCard.css (.post-options, .post-status), ActionsMenu.tsx (styled like
 // ChatActionsMenu.css), ReportDialog.tsx, ReportDialog.css, frontend/src/lib/backend/real.ts and
-// fixtures.ts (posts.remove, report, authorPosts), frontend/src/lib/pages/ProfilePage.tsx
+// fixtures.ts (posts.remove, report, authorPosts), PostComments.tsx (comment options, delete
+// dialog), frontend/src/lib/pages/ProfilePage.tsx
 // (author page), frontend/src/lib/demo-post-store.ts (registerRemoteMedia)
 import SwiftUI
 import SocialHubKit
 
 /// A post dialog over the shell.
 enum PostDialog: Identifiable, Equatable {
+    /// The report sheet (ReportSheet.swift).
     case report(String)
     case delete(String)
     /// "Who can see this post?" (PostAudienceDialog.swift).
     case audience(String)
     /// "Stop sharing this post by link?".
     case stopSharing(String)
+    /// Edit post (PostEditSheet.swift).
+    case edit(String)
+    /// A comment under a post: the report sheet, or "Delete this comment?".
+    case reportComment(String, Comment)
+    case deleteComment(String, Comment)
 
     var id: String {
         switch self {
@@ -27,14 +36,24 @@ enum PostDialog: Identifiable, Equatable {
         case .delete(let post): "delete-\(post)"
         case .audience(let post): "audience-\(post)"
         case .stopSharing(let post): "stop-sharing-\(post)"
+        case .edit(let post): "edit-\(post)"
+        case .reportComment(_, let comment): "report-comment-\(comment.id)"
+        case .deleteComment(_, let comment): "delete-comment-\(comment.id)"
         }
     }
 
     var postId: String {
         switch self {
-        case .report(let post), .delete(let post), .audience(let post), .stopSharing(let post): post
+        case .report(let post), .delete(let post), .audience(let post), .stopSharing(let post), .edit(let post),
+             .reportComment(let post, _), .deleteComment(let post, _): post
         }
     }
+}
+
+/// A menu row that acts at once instead of opening a dialog.
+enum PostMenuAction: Equatable {
+    /// "Mark as paid partnership" / "Remove paid partnership label".
+    case togglePaid(String)
 }
 
 /// One row of the post options menu (web PostCard `actions`).
@@ -42,21 +61,49 @@ struct PostMenuItem: Identifiable, Equatable {
     let id: String
     let title: String
     var danger = false
-    let dialog: PostDialog
+    var dialog: PostDialog? = nil
+    var action: PostMenuAction? = nil
 
-    /// Own posts: change who can see it, stop sharing (shared met or close-friends posts) and
-    /// delete; someone else's: report.
+    /// Own posts: edit, the paid partnership label, change who can see it, stop sharing (shared
+    /// met or close-friends posts) and delete; someone else's: report (web PostCard `actions`).
     @MainActor
     static func items(for post: Post, model: AppModel) -> [PostMenuItem] {
         guard model.isOwnPost(post) else {
             return [PostMenuItem(id: "report", title: "Report post", danger: true, dialog: .report(post.id))]
         }
-        var items = [PostMenuItem(id: "audience", title: PostAudienceCopy.menuItem, dialog: .audience(post.id))]
+        var items = [
+            PostMenuItem(id: "edit", title: EditCopy.menuItem, dialog: .edit(post.id)),
+            PostMenuItem(id: "paid", title: PaidPartnershipCopy.menuItem(paid: post.paidPartnership == true), action: .togglePaid(post.id)),
+            PostMenuItem(id: "audience", title: PostAudienceCopy.menuItem, dialog: .audience(post.id)),
+        ]
         if post.sharedByLink == true && post.audience != "public" {
             items.append(PostMenuItem(id: "stop-sharing", title: ShareLinkCopy.menuItem, dialog: .stopSharing(post.id)))
         }
         items.append(PostMenuItem(id: "delete", title: "Delete post", danger: true, dialog: .delete(post.id)))
         return items
+    }
+
+    /// A comment's options (web PostComments `actionsFor`): Report (others' comments) and Delete
+    /// (the post's author any comment, a commenter their own).
+    @MainActor
+    static func items(for comment: Comment, postId: String, model: AppModel) -> [PostMenuItem] {
+        let ownPost = model.postById(postId).map(model.isOwnPost) ?? false
+        return CommentCopy.actions(own: model.isOwnComment(comment), ownPost: ownPost).map { id in
+            id == "report"
+                ? PostMenuItem(id: "report-comment", title: CommentCopy.report, danger: true, dialog: .reportComment(postId, comment))
+                : PostMenuItem(id: "delete-comment", title: CommentCopy.delete, danger: true, dialog: .deleteComment(postId, comment))
+        }
+    }
+
+    @MainActor
+    func run(_ model: AppModel) {
+        model.postMenu = nil
+        model.commentMenu = nil
+        if let dialog { model.postDialog = dialog }
+        switch action {
+        case .togglePaid(let id): model.togglePaidPartnership(id)
+        case nil: break
+        }
     }
 }
 
@@ -127,6 +174,8 @@ extension AppModel {
     }
 
     /// Sends a post report; the post disappears from this person's feed.
+    /// The older report dialog's path (eleven reasons and a note), kept for the core's `reason`
+    /// reports; posts and comments now use the report sheet (AppModel+Moderation.swift `reportAs`).
     func reportPost(_ id: String, reason: ReportReason, note: String) async throws {
         let request = ReportRequest(kind: .post, id: id, reason: reason, note: note)
         let restricted: Bool
@@ -145,13 +194,15 @@ extension AppModel {
     /// isn't stored and shows no toast (the composer keeps it with the warning); a held one says
     /// so in the composer; a shared one shows "Post shared.".
     func publishLivePost(text: String, audience: String, location: PostLocation?, media: [PreparedPostMedia],
+                         paidPartnership: Bool? = nil,
                          progress: @escaping @MainActor (PostingStage) -> Void) async throws -> PublishOutcome {
         guard let live = guest.live else { throw CoreError.accountRequired }
         let clean = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(5000))
         let outcome = try await live.publishPost(text: clean, audience: audience, location: location, media: media,
-                                                 progress: progress)
+                                                 paidPartnership: paidPartnership, progress: progress)
         mirrorLive()
-        if outcome.blocked { return outcome }
+        // Blocked: the composer keeps it; looks like paid promotion: the composer asks first.
+        if outcome.blocked || outcome.needsPaidAnswer { return outcome }
         if !outcome.id.isEmpty { markPostPublished(outcome.id) }
         if !outcome.held { notify(ComposerCopy.shared) }
         return outcome
@@ -174,9 +225,10 @@ extension AppModel {
 
     /// The posts a profile's Posts tab chooses from: the feed plus that person's posts page.
     func profilePosts(_ personId: String) -> [Post] {
-        guard let extra = authorPosts[personId], !extra.isEmpty else { return state.posts }
+        // People you blocked are left out (web ProfilePosts `isBlocked`).
+        guard let extra = authorPosts[personId], !extra.isEmpty else { return withoutBlocked(state.posts) }
         let known = Set(state.posts.map(\.id))
-        return state.posts + extra.filter { !known.contains($0.id) }.map { post in
+        return withoutBlocked(state.posts) + withoutBlocked(extra).filter { !known.contains($0.id) }.map { post in
             var copy = post
             if let media = liveMedia[post.id], !media.isEmpty { copy.attachments = media }
             return copy
@@ -281,7 +333,10 @@ struct PostOptionsButton: View {
         let open = model.postMenu == post.id
         Button {
             Haptics.tap()
-            withAnimation(.easeOut(duration: 0.16)) { model.postMenu = open ? nil : post.id }
+            withAnimation(.easeOut(duration: 0.16)) {
+                model.commentMenu = nil
+                model.postMenu = open ? nil : post.id
+            }
         } label: {
             HStack(spacing: 2.3) {
                 ForEach(0..<3, id: \.self) { _ in Circle().frame(width: 3.2, height: 3.2) }
@@ -305,6 +360,7 @@ struct PostOptionsButton: View {
 struct PostActionsMenu: View {
     @Environment(\.theme) private var theme
     let items: [PostMenuItem]
+    var label = "Post options"
     let choose: (PostMenuItem) -> Void
 
     static let width: CGFloat = 220
@@ -338,7 +394,7 @@ struct PostActionsMenu: View {
         .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
         .shadow(color: theme.ink.opacity(0.22), radius: 20, x: 0, y: 12)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Post options")
+        .accessibilityLabel(label)
         .accessibilityIdentifier("post-actions-menu")
     }
 }
@@ -347,22 +403,27 @@ struct PostMenuLayer: View {
     @Environment(AppModel.self) private var model
     let anchor: Anchor<CGRect>?
 
+    /// The open menu's rows: a post's, or a comment's (web ActionsMenu "Comment options").
+    private var items: [PostMenuItem]? {
+        if let id = model.postMenu, let post = model.postById(id) { return PostMenuItem.items(for: post, model: model) }
+        if let target = model.commentMenu { return PostMenuItem.items(for: target.comment, postId: target.postId, model: model) }
+        return nil
+    }
+
     var body: some View {
-        if let anchor, let id = model.postMenu, let post = model.postById(id) {
+        if let anchor, let items, !items.isEmpty {
             GeometryReader { proxy in
                 let button = proxy[anchor]
-                let items = PostMenuItem.items(for: post, model: model)
                 let height = PostActionsMenu.height(items.count)
                 let x = min(max(8, button.maxX - PostActionsMenu.width), proxy.size.width - PostActionsMenu.width - 8)
                 let below = button.maxY + 6
                 let y = below + height + 8 <= proxy.size.height ? below : max(8, button.minY - height - 6)
                 ZStack(alignment: .topLeading) {
                     Color.clear.contentShape(Rectangle())
-                        .onTapGesture { model.postMenu = nil }
+                        .onTapGesture { model.postMenu = nil; model.commentMenu = nil }
                         .accessibilityHidden(true)
-                    PostActionsMenu(items: items) { item in
-                        model.postMenu = nil
-                        model.postDialog = item.dialog
+                    PostActionsMenu(items: items, label: model.commentMenu == nil ? "Post options" : "Comment options") { item in
+                        item.run(model)
                     }
                     .offset(x: x, y: y)
                     .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
@@ -371,6 +432,7 @@ struct PostMenuLayer: View {
             }
             .onKeyPress(.escape) {
                 model.postMenu = nil
+                model.commentMenu = nil
                 return .handled
             }
         }
@@ -392,8 +454,8 @@ struct PostActionsHost: ViewModifier {
                         PostDialogLayer(dialog: dialog).id(dialog.id).transition(.opacity)
                     }
                     if let doc = model.guest.legalDoc {
-                        LegalDocumentView(doc: doc, open: { model.guest.legalDoc = $0 }, close: {
-                            withAnimation(Motion.small(reduced: reduced)) { model.guest.legalDoc = nil }
+                        LegalDocumentView(doc: doc, section: model.guest.legalSection, open: { model.guest.openLegal($0) }, close: {
+                            withAnimation(Motion.small(reduced: reduced)) { model.guest.closeLegal() }
                         })
                         .id(doc)
                         .zIndex(1)
@@ -406,6 +468,7 @@ struct PostActionsHost: ViewModifier {
             .onDisappear {
                 model.postActionCovers = max(0, model.postActionCovers - 1)
                 model.postMenu = nil
+                model.commentMenu = nil
             }
     }
 }
@@ -454,7 +517,7 @@ enum LegalLinkRun {
     static func action(_ model: AppModel) -> OpenURLAction {
         OpenURLAction { url in
             guard url.scheme == LegalLink.scheme, let doc = LegalDoc(rawValue: url.host ?? "") else { return .systemAction }
-            model.guest.legalDoc = doc
+            model.guest.openLegal(doc, section: url.fragment)
             return .handled
         }
     }
@@ -471,9 +534,36 @@ struct PostDialogLayer: View {
         let close = { model.postDialog = nil }
         switch dialog {
         case .report(let id):
-            let encrypted = model.postById(id).map { $0.audience != "public" } ?? true
-            ReportPostDialog(encrypted: encrypted, close: close) { reason, note in
-                try await model.reportPost(id, reason: reason, note: note)
+            if let post = model.postById(id) {
+                let author = model.person(post.authorId).map { DisplayName.postAuthor($0, post: post) } ?? ""
+                ReportSheet(noun: .post, encrypted: post.audience != "public", authorName: author,
+                            canBlock: model.canManagePost(post) && !model.isOwnPost(post),
+                            report: { try await model.reportAs(id, parent: nil, text: post.text, revision: post.revision, category: $0) },
+                            humanReview: { try await model.requestHumanReview($0, postId: id) },
+                            hide: { try await model.hideReported(id, parent: nil) },
+                            onClose: { gone, block in
+                                close()
+                                model.finishReport(id, parent: nil, gone: gone, block: block ? post.authorId : nil)
+                            })
+            }
+        case .reportComment(let postId, let comment):
+            let post = model.postById(postId)
+            ReportSheet(noun: .comment, encrypted: post.map { $0.audience != "public" } ?? true, authorName: comment.author,
+                        canBlock: comment.authorId != nil && !model.isOwnComment(comment),
+                        report: { try await model.reportAs(comment.id, parent: postId, text: comment.text, revision: nil, category: $0) },
+                        humanReview: { try await model.requestHumanReview($0, postId: postId) },
+                        hide: { try await model.hideReported(comment.id, parent: postId) },
+                        onClose: { gone, block in
+                            close()
+                            model.finishReport(comment.id, parent: postId, gone: gone, block: block ? comment.authorId : nil)
+                        })
+        case .deleteComment(let postId, let comment):
+            DeleteCommentDialog(own: model.isOwnComment(comment), author: comment.author, close: close) {
+                try await model.deleteComment(postId, comment)
+            }
+        case .edit(let id):
+            if let post = model.postById(id) {
+                PostEditSheet(post: post, close: close)
             }
         case .delete(let id):
             DeletePostDialog(close: close) { try await model.deletePost(id) }
@@ -591,6 +681,46 @@ struct DeletePostDialog: View {
                         // The dialog stays open; the toast says it failed (web notify).
                         deleting = false
                         model.notify(DeletePostCopy.failed)
+                    }
+                }
+            }
+            .disabled(deleting)
+            .opacity(deleting ? 0.6 : 1)
+        }
+    }
+}
+
+/// "Delete this comment?" with "Keep comment" / "Delete comment" (web PostComments delete dialog).
+struct DeleteCommentDialog: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let own: Bool
+    let author: String
+    let close: () -> Void
+    let confirm: () async throws -> Void
+    @State private var deleting = false
+
+    var body: some View {
+        PostDialogCard(label: CommentCopy.delete, identifier: "comment-delete-dialog", close: { if !deleting { close() } }) {
+            PostDialogTitle(text: CommentCopy.deleteTitle)
+            Text(CommentCopy.deleteBody(own: own, author: author))
+                .font(.lexend(13.6)).foregroundStyle(theme.muted).lineSpacing(4)
+                .fixedSize(horizontal: false, vertical: true)
+        } actions: {
+            ChatDialogButton(title: CommentCopy.keep, identifier: "comment-delete-keep", action: close)
+                .disabled(deleting)
+            ChatDialogButton(title: deleting ? CommentCopy.deleting : CommentCopy.delete, kind: .primary,
+                             identifier: "comment-delete-confirm") {
+                guard !deleting else { return }
+                deleting = true
+                Task { @MainActor in
+                    do {
+                        try await confirm()
+                        close()
+                        model.notify(CommentCopy.deleted)
+                    } catch {
+                        deleting = false
+                        model.notify(CommentCopy.deleteFailed)
                     }
                 }
             }

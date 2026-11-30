@@ -178,6 +178,64 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Moderation UI (30 Nov 2026, mirrors web `da3f1dd`, `6c27ef5`; docs/specs/posting.md "Strikes",
+  "Reports", "Editing", "Comments", "Paid partnership"). New: `ReportSheet.swift` (six categories,
+  picking one sends it, "Checking…", the three answers and the stored-answer note, then Hide this
+  post/comment, Block <author> with its confirmation applied on close, Request human review, Done;
+  bottom sheet on phones, centred card from 900 pt), `PostEditSheet.swift` (text and place with the
+  shared `PlacePicker`; "Checking…" for public edits, a blocked edit's statement with Appeal, a held
+  edit's note), `StatementOfReasons.swift` (decision, Why with "Read the guideline: …" opening the
+  Community Guidelines at that section, highlighted; How it was decided; the appeal text or state;
+  Appeal), `AppModel+Moderation.swift`, `ModerationPreviewStates.swift`
+  (`-SHModerationPreview flows|removed|card`, `-SHKeepModeration`). Changed: `PostCard.swift`
+  ("· edited" with the edit time as tooltip and VoiceOver value, "Paid partnership" under the
+  author, a removed/held own post's statement, "Is this a paid partnership or ad?" on an own post
+  waiting for it; comments with an options button and menu, Delete for the post's author and the
+  commenter, Report for others, "Checking…"/held/stopped own comments with Dismiss, plain-text links
+  from people who haven't met the author, blocked people left out), `PostActions.swift` (menu: Edit
+  post, Mark as / Remove paid partnership label; comment menu; delete-comment dialog; the post report
+  now opens the sheet), `PostComposer.swift`/`PostComposerModel.swift` (strikes panel with each
+  statement and Appeal, suspended-pending-review notice with its statement, a rejected post's "What
+  this means" statement, the paid question after Post; the demo loads its strikes),
+  `LegalDocumentView.swift` (section anchors and highlight), `PostMediaViewer.swift` (hosts the post
+  menus and dialogs for the comments drawer), feed/profile lists without blocked people. Kit:
+  `Moderation.swift` (statements, report answers and copy, edit/reply results, `CommentLinks`,
+  `EditedMark`, `BlockedPeople`, `GuidelineSections`, `DemoModeration` + `DemoModerationStore`, the
+  web's demo-moderation.ts rules), `LiveModeration.swift` (ops `report {category, hide}`,
+  `report_human_review`, `post_edit`, `comment_delete`, `post_appeal`, `post_paid_partnership`),
+  `LivePosts.swift` (views' `revision`, `edited_at`, `paid_partnership`, `appeal`,
+  `moderation.statement`, `awaiting_paid_answer`; replies' `author_id`, `met_author`, `edited_at`;
+  a comment inherits the post's audience; `post` with `paid_partnership`;
+  `needs_paid_promotion_answer`), `PostModeration.swift` (`/me/moderation` strikes with id, post,
+  appeal and statement; `suspended`, `review_pending`, `restrictions`). Kit test
+  `ModerationTests` (23). New XCUITests `ModerationUITests` (report sheet both ways and the stored
+  answer, blocking Amina hides her posts and survives a relaunch, a blocked public edit then an
+  edited mark and the strike in the composer, the edit dialog, comments delete/links/check, the
+  own sardines post's comments, reporting a comment, a removed post's statement with the guideline
+  section and Appeal plus the suspended notice, paid partnership toggle, the edited/paid card and
+  the waiting post's question, the composer's paid question, strikes, suspended-review and paid
+  question states); `PostActionsUITests` report tests now use the sheet. Screenshots match
+  `apple-reference.mjs` `post-report-sheet-{encrypted,removed,allowed,stored}`, `post-edit-dialog`,
+  `post-edit-dialog-blocked`, `post-card-edited-paid`, `post-card-own-removed`,
+  `post-card-own-paid-question`, `post-comments-moderation`, `post-composer-{strikes,suspendedReview,paidQuestion}`.
+  Kit compiled (`swift build --build-tests`); app and UI test files syntax-checked (`swiftc -parse`).
+  No Apple tests run (owner rule). Parity differences:
+  - Blocked people sync: like the web, the app sends `blocked_people` with `preference_set`, but the
+    core's preference keys (`crates/socialhub-client-core/src/preferences.rs` `KEYS`) allow only
+    `hide_ai_media` with a boolean, so the call fails quietly on both and the list stays on each
+    device. Defect shared with the web (follow-up in the core: allow `blocked_people` as a string
+    list), not an Apple difference.
+  - Tooltips: the "· edited" time is a pointer tooltip (`.help`, Mac/iPad pointer) and the VoiceOver
+    value; a comment's "· edited" has no tooltip on Apple (the web shows its edit time on hover).
+    Defect, follow-up in "Pending web changes".
+  - Haptic on picking a report category (allowed: haptics); comment links open in the default
+    browser (allowed: platform conventions); the demo's answers, strikes and blocks live in
+    UserDefaults ("this device"; allowed); the strikes panel is a disclosure button with a chevron
+    instead of `<details>` (same behaviour and text; platform convention).
+  - Reference screenshots: the Apple report sheet before an answer is taken on the fixture's
+    `craft-night` post (Marco), the web preview names Rowan; the Apple edit-dialog states come from
+    the seeded own post (fixture difference only).
+
 - Author name and avatar always open the author's profile (30 Nov 2026, mirrors web `e788ea1`;
   `PostCard.swift`, `PostMediaViewer.swift`, `PostsScreen.swift` `PostsMapDialog`,
   `SharedVisitPost.swift`, `AppModel+Posts.swift`). The map's "posts here" dialog (feed and
@@ -1490,6 +1548,10 @@ reminder cancelled on another device before this device syncs) will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Moderation UI (web `da3f1dd`, ported 30 Nov 2026; see "Written but unrun"). Follow-ups: a
+  comment's "· edited" mark has no edit-time tooltip on Apple; `blocked_people` does not sync on
+  either app until the core's preference keys accept it.
 
 - Viewer fixes (web `a59d08d`, ported 30 Nov 2026; see "Written but unrun"). Follow-ups: like and
   comment under an expanded caption (Apple fades them out, the web dims them under its shade);

@@ -1,9 +1,11 @@
 // Terms of Use, Privacy Policy and Community Guidelines over the current screen (from the consent
 // sheet links, the ••• menu, a post's moderation note, the composer and the report dialog). The text is the canonical markdown in docs/legal, bundled as
 // Resources/Legal/<name>.md by scripts/sync-legal.sh; `LegalMarkdown` splits it into blocks and
-// AttributedString renders the inline **bold** and [links](url).
+// AttributedString renders the inline **bold** and [links](url). A statement of reasons opens the
+// Community Guidelines at its category's section (`section`), scrolled to and highlighted.
 //
-// Web counterparts: frontend/src/lib/legal/LegalDocument.tsx, LegalDocument.css
+// Web counterparts: frontend/src/lib/legal/LegalDocument.tsx (LegalDialog `section`,
+// GUIDELINE_SECTIONS, slug), LegalDocument.css, StatementOfReasons.css (`[data-highlight]`)
 import SwiftUI
 import SocialHubKit
 
@@ -23,6 +25,8 @@ enum LegalText {
 struct LegalDocumentView: View {
     @Environment(\.theme) private var theme
     let doc: LegalDoc
+    /// A category or section to open at (Community Guidelines).
+    var section: String? = nil
     let open: (LegalDoc) -> Void
     let close: () -> Void
 
@@ -48,17 +52,24 @@ struct LegalDocumentView: View {
                         .accessibilityIdentifier("legal-close")
                     }
                     .padding(.top, 12).padding(.bottom, 8)
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 0) {
-                            ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
-                                view(block, first: index == 0)
+                    ScrollViewReader { reader in
+                        ScrollView {
+                            VStack(alignment: .leading, spacing: 0) {
+                                ForEach(Array(blocks.enumerated()), id: \.offset) { index, block in
+                                    view(block, first: index == 0)
+                                }
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.bottom, 18)
                         }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.bottom, 18)
+                        .scrollIndicators(.visible)
+                        .accessibilityIdentifier("legal-\(doc.rawValue)")
+                        .task(id: target) {
+                            guard let target else { return }
+                            await Task.yield()
+                            reader.scrollTo(target, anchor: .top)
+                        }
                     }
-                    .scrollIndicators(.visible)
-                    .accessibilityIdentifier("legal-\(doc.rawValue)")
                 }
                 .padding(.horizontal, 18)
                 .frame(maxWidth: min(720, proxy.size.width - 24))
@@ -87,15 +98,35 @@ struct LegalDocumentView: View {
         .accessibilityIdentifier("legal-document")
     }
 
+    /// The section id to scroll to and highlight (web `guidelineSection`), nil without one.
+    private var target: String? {
+        guard doc == .guidelines, let section, !section.isEmpty else { return nil }
+        return GuidelineSections.section(section)
+    }
+
+    /// Highlighted like the web's `[data-highlight]` (accent at 12 %, 8 pt corners).
+    @ViewBuilder
+    private func highlight<V: View>(_ content: V, id: String?) -> some View {
+        if let id {
+            content
+                .background(RoundedRectangle(cornerRadius: 8).fill(id == target ? theme.accent.opacity(0.12) : .clear))
+                .id(id)
+                .accessibilityIdentifier("legal-section-\(id)")
+                .accessibilityValue(id == target ? "Highlighted" : "")
+        } else {
+            content
+        }
+    }
+
     @ViewBuilder private func view(_ block: LegalBlock, first: Bool) -> some View {
         switch block {
         case .heading(let level, let text):
-            Text(LegalText.inline(text))
+            highlight(Text(LegalText.inline(text))
                 .font(.lexend(level == 1 ? 25.6 : level == 2 ? 19.2 : 16, .bold))
                 .foregroundStyle(theme.ink)
                 .padding(.top, level == 1 ? 18 : level == 2 ? 26 : 18)
                 .padding(.bottom, level == 1 ? 10 : level == 2 ? 8 : 6)
-                .accessibilityAddTraits(.isHeader)
+                .accessibilityAddTraits(.isHeader), id: GuidelineSections.slug(text))
         case .paragraph(let text):
             if first && text.hasPrefix("**") && text.hasSuffix("**") {
                 // The draft notice: a highlighted box (web `.legal-document > p:first-child strong`).
@@ -116,10 +147,11 @@ struct LegalDocumentView: View {
         case .list(let items):
             VStack(alignment: .leading, spacing: 4) {
                 ForEach(Array(items.enumerated()), id: \.offset) { _, item in
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    // Rules that start with a bold name ("**Hate.**") get an anchor of that name.
+                    highlight(HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text("•").font(.lexend(16)).foregroundStyle(theme.ink).accessibilityHidden(true)
                         Text(LegalText.inline(item)).font(.lexend(16)).foregroundStyle(theme.ink).lineSpacing(8)
-                    }
+                    }, id: GuidelineSections.itemAnchor(item))
                 }
             }
             .padding(.leading, 6)

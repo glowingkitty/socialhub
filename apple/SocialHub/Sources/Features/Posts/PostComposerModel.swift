@@ -4,7 +4,10 @@
 // - Post waits for preparation, then the uploads, then the public check, with one progress bar;
 // - a blocked public post stays in the composer with the category, the reason and the strike
 //   sentence; a held one clears with the "waiting for review" note;
-// - paused public posting disables "Everyone", a suspension disables the composer;
+// - paused public posting disables "Everyone", a suspension disables the composer (waiting for a
+//   person's review: its statement of reasons); the active strikes are listed with theirs;
+// - a public post that looks like paid promotion asks "Is this a paid partnership or ad?" first
+//   (live: `needs_paid_promotion_answer`; demo: Kit `DemoModeration.looksLikePaidPromotion`);
 // - the unfinished post is saved (live) and restored after the app was closed;
 // - the location comes from the shared place picker (PlacePicker.swift, purpose .post): a nearby
 //   venue or search result exactly ("Venue, City"), your own spot or a pin named on this device,
@@ -105,6 +108,12 @@ final class PostComposerModel {
     var posting: PostingStage?
     var error = ""
     var blocked: PostModeration?
+    /// The rejected post's id (its statement of reasons can be appealed).
+    var blockedId = ""
+    /// "Is this a paid partnership or ad?" after Post: the waiting post's id ("" in the demo, where
+    /// nothing was sent yet).
+    var paidQuestion: String?
+    var answeringPaid = false
     var held = false
     var restored = false
     var standing: ModerationStanding?
@@ -198,6 +207,8 @@ final class PostComposerModel {
             return
         }
         Task { await loadQuota() }
+        // The demo keeps its strikes on this device; accounts load theirs in `activate`.
+        if !live { Task { await loadStanding() } }
         activate()
     }
 
@@ -234,10 +245,12 @@ final class PostComposerModel {
         for item in media { uploads.add(item) }
     }
 
+    /// The account's strikes and restrictions; the demo's are kept on this device (Kit
+    /// `DemoModerationStore`, web demo-moderation.ts).
     func loadStanding() async {
-        guard live, let session = app?.guest.live else { return }
-        let standing = try? await session.moderationStatus()
-        self.standing = standing ?? nil
+        guard !isPreview, let app else { return }
+        if app.livePostsActive && app.guest.live == nil { return }
+        standing = await app.moderationStanding()
     }
 
     // MARK: Draft
@@ -286,6 +299,8 @@ final class PostComposerModel {
         location = nil
         locating = ""
         blocked = nil
+        blockedId = ""
+        paidQuestion = nil
         restored = false
         error = ""
     }
@@ -561,7 +576,7 @@ final class PostComposerModel {
 
     /// Press Post (web `publish`) with the chosen location.
     func publish(onPublished: @escaping (Bool) -> Void) async {
-        guard hasDraft, !overText, !publishing, locating.isEmpty, !suspended, overQuota == nil, let app else { return }
+        guard hasDraft, !overText, !publishing, locating.isEmpty, !suspended, paidQuestion == nil, overQuota == nil, let app else { return }
         if audience == "public" && paused {
             error = ComposerCopy.pausedError(standing)
             return
@@ -608,8 +623,15 @@ final class PostComposerModel {
                     self.posting = stage
                     if let bar = self.bar { background.report(bar) }
                 }
+                if outcome.needsPaidAnswer {
+                    // Looks like paid promotion: one quick question, then it is published as checked.
+                    paidQuestion = outcome.id
+                    background.finish(shared: false, notify: false)
+                    return
+                }
                 if outcome.blocked {
                     blocked = outcome.moderation ?? PostModeration(reason: outcome.reason)
+                    blockedId = outcome.id
                     if let strikes = outcome.moderation?.strikes { standing = strikes }
                     background.finish(shared: false)
                     return
@@ -628,16 +650,34 @@ final class PostComposerModel {
                 return
             }
         } else {
-            do {
-                _ = try app.publishPost(text: text, audience: audience, location: location, media: media)
-            } catch {
-                let underlying = error as NSError
-                self.error = underlying.domain == NSCocoaErrorDomain && underlying.code == CocoaError.fileWriteOutOfSpace.rawValue
-                    ? "This device is out of demo storage. Remove an attachment or reset demo data and try again."
-                    : "Couldn’t save this post on this device. Your draft is still here."
+            // The demo's stand-in for the check's paid-promotion hint (public drafts only).
+            if audience == "public" && DemoModeration.looksLikePaidPromotion(text) {
+                paidQuestion = ""
                 return
             }
+            guard addDemoPost(text: text, location: location, media: media) else { return }
         }
+        finished(live: live, media: media, onPublished: onPublished)
+    }
+
+    /// The demo keeps the post on this device (web `addDemoPost`).
+    private func addDemoPost(text: String, location: PostLocation?, media: [PreparedPostMedia], paidPartnership: Bool = false) -> Bool {
+        guard let app else { return false }
+        do {
+            _ = try app.publishPost(text: text, audience: audience, location: location, media: media, paidPartnership: paidPartnership)
+            return true
+        } catch {
+            let underlying = error as NSError
+            self.error = underlying.domain == NSCocoaErrorDomain && underlying.code == CocoaError.fileWriteOutOfSpace.rawValue
+                ? "This device is out of demo storage. Remove an attachment or reset demo data and try again."
+                : "Couldn’t save this post on this device. Your draft is still here."
+            return false
+        }
+    }
+
+    /// After a post went out (or waits for review): clear the draft and say so (web `finished`).
+    private func finished(live: Bool, media: [PreparedPostMedia], onPublished: (Bool) -> Void) {
+        guard let app else { return }
         posting = .done
         let wasHeld = held
         reset()
@@ -646,11 +686,35 @@ final class PostComposerModel {
         app.postDraft.forget()
         app.postDraft.remove(media.map(\.id))
         onPublished(!media.isEmpty)
-        if live {
-            background.finish(shared: true)
-            Task { await loadStanding() }
-        }
+        if live { app.postingBackground.finish(shared: true) }
+        Task { await loadStanding() }
         Task { await loadQuota() }
+    }
+
+    /// "Is this a paid partnership or ad?": yes adds the label, no posts it unlabelled (web `answerPaid`).
+    func answerPaid(_ paid: Bool, onPublished: @escaping (Bool) -> Void) async {
+        guard let question = paidQuestion, !answeringPaid, let app else { return }
+        answeringPaid = true
+        error = ""
+        defer { answeringPaid = false }
+        let media = self.media
+        if !question.isEmpty {
+            do {
+                let status = try await app.setPaidPartnership(question, paid: paid)
+                if let status, status != "published" { held = true }
+                app.markPostPublished(question)
+                if !held { app.notify(paid ? PaidPartnershipCopy.sharedLabelled : PaidPartnershipCopy.shared) }
+            } catch {
+                self.error = PaidPartnershipCopy.answerFailed
+                return
+            }
+            paidQuestion = nil
+            finished(live: false, media: media, onPublished: onPublished)
+            return
+        }
+        guard addDemoPost(text: trimmed, location: location, media: media, paidPartnership: paid) else { return }
+        paidQuestion = nil
+        finished(live: false, media: media, onPublished: onPublished)
     }
 
     // MARK: Previews
@@ -686,6 +750,21 @@ final class PostComposerModel {
                                       publicPostsUntil: count >= 2 ? Date(timeIntervalSinceNow: 7 * day) : nil,
                                       suspendedUntil: count >= 3 ? Date(timeIntervalSinceNow: 30 * day) : nil,
                                       next: count == 1 ? "public_pause" : "suspension")
+        }
+        func explained(_ count: Int, review: Bool = false) -> ModerationStanding {
+            let reason = "It looks like harassment or bullying of a person."
+            let strikes = (0..<count).map { index in
+                ModerationStrike(id: "strike-\(index)", postId: "post-\(index)", category: "harassment", reason: reason,
+                                 createdAt: Date(timeIntervalSinceNow: -Double(index) * day),
+                                 expiresAt: Date(timeIntervalSinceNow: Double(30 - index) * day),
+                                 statement: DemoModeration.statement("strike", category: "harassment", reason: reason, postId: "post-\(index)"))
+            }
+            return ModerationStanding(activeStrikes: count, strikes: strikes,
+                                      publicPostsUntil: count >= 2 ? Date(timeIntervalSinceNow: 7 * day) : nil,
+                                      suspendedUntil: count >= 3 ? Date(timeIntervalSinceNow: 30 * day) : nil,
+                                      next: count == 1 ? "public_pause" : "suspension",
+                                      suspendedFlag: review, reviewPending: review,
+                                      restrictions: review ? [DemoModeration.statement("suspended", category: "", reason: "Your account reached three strikes, so it is suspended until a person has reviewed it.")] : [])
         }
         func blocked(_ count: Int) {
             text = "I know where you live."
@@ -732,6 +811,22 @@ final class PostComposerModel {
             self.standing = standing(2)
         case "suspended":
             self.standing = standing(3)
+        // Strikes with their statements of reasons, and a suspension waiting for review (web
+        // PostComposer.preview.ts `strikes`, `suspendedReview`).
+        case "strikes":
+            self.standing = explained(1)
+        case "suspendedReview":
+            self.standing = explained(3, review: true)
+        // A public draft that looks like paid promotion, a normal one, and the question itself.
+        case "promoDraft", "paidQuestion":
+            text = "Sponsored by Lakeside Coffee: use my code LAKE10 for a free refill."
+            audience = "public"
+            previewPublic = true
+            if name == "paidQuestion" { paidQuestion = "" }
+        case "normalPublicDraft":
+            text = "Lovely morning at the market."
+            audience = "public"
+            previewPublic = true
         case "restored":
             text = "Half-written post about the picnic"
             media = Array(photos.prefix(1))

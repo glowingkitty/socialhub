@@ -317,8 +317,8 @@ struct AppShell: View {
                     .zIndex(35)
                 }
                 if let doc = model.guest.legalDoc, model.postActionCovers == 0 {
-                    LegalDocumentView(doc: doc, open: { model.guest.legalDoc = $0 }, close: {
-                        animate(reduced, Motion.small(reduced:)) { model.guest.legalDoc = nil }
+                    LegalDocumentView(doc: doc, section: model.guest.legalSection, open: { model.guest.openLegal($0) }, close: {
+                        animate(reduced, Motion.small(reduced:)) { model.guest.closeLegal() }
                     })
                     .id(doc)
                     .zIndex(40)
@@ -393,9 +393,9 @@ struct AppShell: View {
                                 || model.guest.profileImagesOpen || model.guest.live?.signupPhotoStep != nil
                                 || model.guest.live?.signupInterestsStep == true || model.signupInterestsOpen
                                 || model.guest.legalDoc != nil || model.postDialog != nil || model.postMenu != nil
-                                || model.itemSheet != nil)
-            .onChange(of: model.topRoute) { _, _ in model.postMenu = nil }
-            .onChange(of: model.section) { _, _ in model.postMenu = nil }
+                                || model.commentMenu != nil || model.itemSheet != nil)
+            .onChange(of: model.topRoute) { _, _ in model.postMenu = nil; model.commentMenu = nil }
+            .onChange(of: model.section) { _, _ in model.postMenu = nil; model.commentMenu = nil }
             .sheet(isPresented: Bindable(model.guest).signupOpen) {
                 GuestSignupPreview { model.guest.signupOpen = false }
                     .environment(model)
@@ -408,6 +408,8 @@ struct AppShell: View {
             .task(id: model.guest.live?.isSignedIn) { await model.refreshVerification() }
             // Private settings synced from the account's other devices (hide posts with AI media).
             .task(id: model.guest.live?.isSignedIn) { await model.syncAiFilter() }
+            // Blocked people from the account's other devices join this device's list (web syncBlocks).
+            .task(id: model.guest.live?.isSignedIn) { await model.syncBlocks() }
             .onAppear { if VerificationPreview.launch != nil { model.verificationOpen = true } }
             .task {
                 if let seed = model.guest.pendingBannerSeed {

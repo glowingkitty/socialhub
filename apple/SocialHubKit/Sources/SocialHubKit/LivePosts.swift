@@ -17,6 +17,8 @@ public enum PostStatus: String, CaseIterable, Sendable {
     case published
     case pendingModeration = "pending_moderation"
     case held, blocked, restricted, removed
+    /// A public post that looks like paid promotion waits for the author's yes or no (a nudge).
+    case awaitingPaidAnswer = "awaiting_paid_answer"
 
     /// A known state other than published (what an own post stores in `Post.status`).
     public static func unpublished(_ raw: String?) -> PostStatus? {
@@ -38,7 +40,7 @@ public struct PostStatusNote: Equatable, Sendable {
 
     /// The note for a post, nil for published posts and for other people's posts.
     public static func make(_ post: Post, own: Bool) -> PostStatusNote? {
-        guard own, let status = PostStatus.unpublished(post.status) else { return nil }
+        guard own, let status = PostStatus.unpublished(post.status), status != .awaitingPaidAnswer else { return nil }
         let title: String = switch status {
         case .blocked: "Not published."
         case .restricted: "Hidden while a person reviews a report."
@@ -69,8 +71,11 @@ public struct PublishOutcome: Equatable, Sendable {
     }
 
     public var blocked: Bool { status == PostStatus.blocked.rawValue }
+    /// Looks like paid promotion: the composer asks "Is this a paid partnership or ad?" first.
+    public var needsPaidAnswer: Bool { status == Self.needsPaidPromotionAnswer }
+    public static let needsPaidPromotionAnswer = "needs_paid_promotion_answer"
     /// Kept for review: the composer clears and says so (web `held`).
-    public var held: Bool { !status.isEmpty && status != PostStatus.published.rawValue && !blocked }
+    public var held: Bool { !status.isEmpty && status != PostStatus.published.rawValue && !blocked && !needsPaidAnswer }
 
     public var toast: String {
         if blocked {
@@ -250,18 +255,23 @@ public enum LivePosts {
 
     /// `post_replies` entries as comments: only readable text replies, oldest first (the core
     /// returns newest first; web real.ts `replies`).
-    public static func comments(_ entries: [JSONValue]) -> [Comment] {
+    /// `personId` maps the core's `author_id` to the app's person id ("me" or "acct:<id>"). The
+    /// core says whether the commenter has met the post's author (`met_author`); links from
+    /// others stay plain text.
+    public static func comments(_ entries: [JSONValue], personId: (String) -> String = { $0 }) -> [Comment] {
         entries.compactMap { entry -> Comment? in
             guard entry["body_access"].string == "available", let text = entry["text"].string,
                   let id = entry["id"].text else { return nil }
-            return Comment(id: id, author: entry["author"].text ?? "", text: text)
+            return Comment(id: id, author: entry["author"].text ?? "", text: text,
+                           authorId: entry["author_id"].text.map(personId), metAuthor: entry["met_author"].bool == true,
+                           editedAt: entry["edited_at"].string.flatMap(date))
         }.reversed()
     }
 
-    /// `post` arguments for a reply: public posts get public replies, every other audience "met".
+    /// `post` arguments for a reply: a comment inherits the post's audience (the core seals it for
+    /// the post's own audience; docs/specs/posting.md "Comments").
     public static func replyArgs(parent: String, audience: String, text: String) -> JSONValue {
-        ["text": .string(String(text.prefix(1000))), "audience": .string(audience == "public" ? "public" : "met"),
-         "parent": .string(parent)]
+        ["text": .string(String(text.prefix(1000))), "audience": .string(audience), "parent": .string(parent)]
     }
 
     static func date(_ text: String) -> Date? {
@@ -300,6 +310,12 @@ public enum LivePosts {
             post.moderationReason = json["moderation"]["reason"].text
         }
         if json["shared_by_link"].bool == true { post.sharedByLink = true }
+        // Edits, paid partnership, the statement of reasons and the appeal (posting.md "Editing", "Strikes").
+        if let revision = json["revision"].int, revision > 0 { post.revision = revision }
+        post.editedAt = json["edited_at"].string.flatMap(date)
+        if json["paid_partnership"].bool == true { post.paidPartnership = true }
+        post.statement = ModerationStatement(json["moderation"]["statement"])
+        if let status = json["appeal"]["status"].string { post.appeal = PostAppeal(id: json["appeal"]["id"].text, status: status) }
         return post
     }
 
@@ -315,15 +331,17 @@ public enum LivePosts {
 
     /// The `post` op's arguments (web real.ts `publish`).
     public static func publishArgs(text: String, audience: String, location: PostLocation?, handles: [String],
-                                   videoMinutes: Int = 0) -> JSONValue {
+                                   videoMinutes: Int = 0, paidPartnership: Bool? = nil) -> JSONValue {
         let place: JSONValue = location.map { location in
             [
                 "precision": .string(location.precision), "label": .string(location.label),
                 "lat_e6": .number((location.latitude * 1e6).rounded()), "lon_e6": .number((location.longitude * 1e6).rounded()),
             ]
         } ?? .null
-        return ["text": .string(text), "audience": .string(audience), "location": place, "media": .array(handles.map(JSONValue.string)),
-                "video_minutes": .number(Double(videoMinutes))]
+        var args: JSONValue = ["text": .string(text), "audience": .string(audience), "location": place,
+                               "media": .array(handles.map(JSONValue.string)), "video_minutes": .number(Double(videoMinutes))]
+        if let paidPartnership { args["paid_partnership"] = .bool(paidPartnership) }
+        return args
     }
 }
 
@@ -381,12 +399,14 @@ extension LiveSession {
     /// trying again doesn't send them again. A blocked post isn't stored: its media upload again
     /// because the draft stays in the composer.
     public func publishPost(text: String, audience: String, location: PostLocation?, media: [PreparedPostMedia],
+                            paidPartnership: Bool? = nil,
                             progress: (@MainActor (PostingStage) -> Void)? = nil) async throws -> PublishOutcome {
         guard phase == .signedIn else { throw CoreError.accountRequired }
         let handles = try await uploads.ready(media, progress: progress)
         progress?(audience == "public" ? .checking : .sending)
         let result = try await call("post", LivePosts.publishArgs(text: text, audience: audience, location: location, handles: handles,
-                                                                       videoMinutes: QuotaCopy.videoMinutes(media)))
+                                                                       videoMinutes: QuotaCopy.videoMinutes(media),
+                                                                       paidPartnership: paidPartnership))
         // `post` used the handles, whatever the outcome.
         uploads.consumed(media.map(\.id))
         let status = result["status"].text ?? PostStatus.published.rawValue
@@ -394,7 +414,7 @@ extension LiveSession {
                                      moderation: PostModeration(result["moderation"]))
         if outcome.blocked {
             for item in media { uploads.add(item) }
-        } else {
+        } else if !outcome.needsPaidAnswer {
             try? await refreshFeed()
         }
         return outcome
@@ -411,13 +431,14 @@ extension LiveSession {
     public func replies(_ id: String) async throws -> [Comment] {
         guard phase == .signedIn else { return [] }
         let page = try await call("post_replies", ["id": .string(id)])
-        return LivePosts.comments(page["posts"].array ?? [])
+        return LivePosts.comments(page["posts"].array ?? [], personId: personId)
     }
 
     /// Replies to a post with the post's audience (web real.ts `reply`).
-    public func reply(to id: String, audience: String, text: String) async throws {
+    @discardableResult
+    public func reply(to id: String, audience: String, text: String) async throws -> ReplyResult {
         guard phase == .signedIn else { throw CoreError.accountRequired }
-        try await call("post", LivePosts.replyArgs(parent: id, audience: audience, text: text))
+        return ReplyResult(try await call("post", LivePosts.replyArgs(parent: id, audience: audience, text: text)))
     }
 
     /// Deletes one's own post for everyone (with its media).

@@ -1,11 +1,11 @@
 // Post options UI tests (fixture demo): "Report post" on someone else's post opens the report
-// dialog and hides the post, "Delete post" on your own asks first and removes it, an own post
+// sheet and, once hidden, the post leaves the feed, "Delete post" on your own asks first and removes it, an own post
 // the public check blocked shows the moderation note, and the Community Guidelines open from
 // the note and the menu. Named screenshots match the web reference states in
-// frontend/scripts/apple-reference.mjs (post-options-menu, post-report-dialog,
+// frontend/scripts/apple-reference.mjs (post-options-menu, post-report-sheet-encrypted,
 // post-delete-dialog, post-blocked-note, legal-guidelines).
 //
-// Web counterparts: frontend/src/lib/components/PostCard.tsx, ReportDialog.tsx,
+// Web counterparts: frontend/src/lib/components/PostCard.tsx, ReportSheet.tsx,
 // frontend/src/lib/legal/LegalDocument.tsx, frontend/tests/real/posting.spec.ts
 // These run on simulators only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
 import XCTest
@@ -42,35 +42,34 @@ final class PostActionsUITests: SocialHubUITestCase {
             snapshot(app, "\(device)-\(appearance)-post-options-menu")
             report.tap()
 
-            waitFor(element(app, "report-dialog"))
+            // The report sheet (ReportSheet.swift): six categories, picking one sends it.
+            waitFor(element(app, "report-sheet"))
             waitFor(app.staticTexts["Report post"])
-            waitFor(app.staticTexts["What’s wrong with it?"])
-            for label in ["Harassment or bullying", "Endangers a child", "Something else"] {
-                XCTAssertTrue(app.buttons[label].exists, "Missing reason \(label)")
+            for label in ["Harassment", "Hate", "Violence", "Sexual content", "Spam or ads", "Other"] {
+                XCTAssertTrue(app.buttons[label].exists, "Missing category \(label)")
             }
-            let send = app.buttons["report-send"]
-            XCTAssertFalse(send.isEnabled)
-            app.buttons["report-reason-spam"].tap()
-            XCTAssertTrue(app.buttons["report-reason-spam"].isSelected)
-            XCTAssertTrue(send.isEnabled)
-            XCTAssertTrue(element(app, "report-disclosure").label.contains("This post is end-to-end encrypted."))
-            snapshot(app, "\(device)-\(appearance)-post-report-dialog")
-            send.tap()
-            waitFor(app.staticTexts["Thanks for reporting. The post is hidden for you."])
+            XCTAssertFalse(app.buttons["Send report"].exists)
+            XCTAssertTrue(element(app, "report-sheet-note").label.contains("This post is end-to-end encrypted."))
+            snapshot(app, "\(device)-\(appearance)-post-report-sheet-encrypted")
+            app.buttons["report-category-spam"].tap()
+            waitFor(app.staticTexts["This post doesn’t break the community guidelines"])
+            app.buttons["report-sheet-hide"].tap()
+            waitFor(app.buttons["Post hidden"])
+            app.buttons["report-sheet-done"].tap()
             XCTAssertTrue(element(app, "post-\(otherPost)").waitForNonExistence(timeout: 5))
             app.terminate()
         }
     }
 
-    func testReportCancelKeepsThePost() {
+    func testReportCloseKeepsThePost() {
         let app = launch(section: "posts")
         let options = app.buttons["post-options-\(otherPost)"]
         reveal(app, options)
         options.tap()
         app.buttons["post-menu-report"].tap()
-        waitFor(element(app, "report-dialog"))
-        app.buttons["report-cancel"].tap()
-        XCTAssertTrue(element(app, "report-dialog").waitForNonExistence(timeout: 3))
+        waitFor(element(app, "report-sheet"))
+        app.buttons["report-sheet-close"].tap()
+        XCTAssertTrue(element(app, "report-sheet").waitForNonExistence(timeout: 3))
         XCTAssertTrue(element(app, "post-\(otherPost)").exists)
     }
 

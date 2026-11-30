@@ -183,6 +183,9 @@ public final class LiveSession {
     /// `feed_page` cursor for older posts (nil: no more).
     public internal(set) var feedCursor: Int?
     @ObservationIgnored var feedRevision = 0
+    /// The category each reported post or comment was reported with (to hide it later with the
+    /// same, stored answer; LiveModeration.swift).
+    @ObservationIgnored var reportedAs: [String: ReportCategory] = [:]
     /// Media descriptors per post id (`{index, mime, size, preview, feed, poster}`; the keys stay in the core).
     public internal(set) var postMediaItems: [String: [LivePostMedia]] = [:]
     /// Upcoming events this account may see (LiveItems.swift); nil until loaded and for guests.
