@@ -27,9 +27,25 @@ struct GuestIntro: View {
             .buttonStyle(.pressable)
             .accessibilityIdentifier("guest-signup")
             if hasGuestData {
-                Text("Your data is saved on this device. Deleting the app removes your guest contacts and access to your chats. Sign up to sync across devices.")
-                    .font(.lexend(16))
-                    .frame(maxWidth: 464)
+                // Its own card (owner request 30 Nov 2026; web `.guest-sync-note`): the guest's data
+                // lives only on this device.
+                HStack(alignment: .top, spacing: 10) {
+                    StrokeGlyph(path: "M4 5.5h16v10H4zM2.5 18.5h19M12 8.5v3.5M12 14.2h.01", size: 20, lineWidth: 1.8)
+                        .foregroundStyle(theme.accent)
+                        .padding(.top, 1)
+                    Text("Saved only on this device: deleting the app removes your guest contacts and chats. Sign up to sync across devices.")
+                        .font(.lexend(13))
+                        .lineSpacing(2)
+                        .multilineTextAlignment(.leading)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .frame(maxWidth: 416)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceStrong.opacity(0.7)))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Guest data: saved only on this device. Deleting the app removes your guest contacts and chats. Sign up to sync across devices.")
+                .accessibilityIdentifier("guest-sync-note")
             }
             Button(expanded ? "Show less" : "Or learn more") { expanded.toggle() }
                 .font(.lexend(16, .semibold))

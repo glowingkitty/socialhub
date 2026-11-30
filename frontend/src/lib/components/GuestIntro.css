@@ -48,7 +48,18 @@
   .guest-intro button { transition: none; }
 }
 
-.guest-intro > .guest-sync-note { max-width: 29rem; font-weight: 400; }
-
-.guest-legal { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; margin-top: 18px; font-size: 0.8rem; }
-.guest-legal a { color: var(--muted); text-decoration: underline; text-underline-offset: 3px; }
+/* The guest notice: a subtle card with an icon and small text. */
+.guest-intro > .guest-sync-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  max-width: 26rem;
+  margin: 4px auto 0;
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--surface-strong) 70%, var(--page));
+  text-align: left;
+}
+.guest-sync-note svg { flex: none; margin-top: 1px; color: var(--accent); }
+.guest-intro .guest-sync-note p { font-size: 0.8125rem; line-height: 1.4; font-weight: 400; color: var(--ink); }

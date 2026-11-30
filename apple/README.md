@@ -178,6 +178,10 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Landing cleanup (30 Nov 2026, mirrors web GuestIntro): the guest notice is its own card with an
+  icon and short text (`guest-sync-note`); the Apple landing never showed the legal links (they are
+  in Settings → Legal). App file syntax-checked (`swiftc -parse`); no new Apple test.
+
 - Voice recording while you move around (30 Nov 2026, mirrors web `voice-session.ts`,
   `VoiceRecordingPill.tsx`; docs/specs/chat-files.md "Recording while you move around"). New:
   `VoiceSession.swift` (app-level recording owned by `AppModel.voice`: start/pause/resume/stop/cancel,
