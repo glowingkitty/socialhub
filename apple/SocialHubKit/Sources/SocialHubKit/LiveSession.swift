@@ -610,6 +610,9 @@ public final class LiveSession {
         if banners.push(banner) { onBanner?(banner) }
     }
 
+    /// A banner the app raises itself (a hidden-post notice), shown once like the poll's.
+    public func showBanner(_ banner: InAppBanner) { push(banner) }
+
     public func dismissBanner(_ id: String) { banners.dismiss(id) }
 
     // MARK: Names and connections

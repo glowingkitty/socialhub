@@ -160,6 +160,11 @@ final class AppModel: DemoStateHolder {
     var goneComments: Set<String> = []
     /// Bumped when a strike or appeal may have changed the account's standing (the composer reloads it).
     var standingRevision = 0
+    /// Settings should open at Account and profile → Moderation status (`?moderation=status`, a
+    /// hidden comment's notice; Shell/DemoMenu.swift takes it, Features/Posts/ModerationStatusView.swift).
+    var moderationStatusPending = false
+    /// Hidden-post notices announced this launch (each once; AppModel+Moderation.swift).
+    var announcedNotices: Set<String> = []
     /// Live guests without an account: public profiles and posts from the server (web
     /// GuestBrowse `/public/preview`); nil until loaded. `publicPreviewFailed`: the last load failed.
     var publicPreview: PublicPreview?
@@ -385,6 +390,11 @@ final class AppModel: DemoStateHolder {
         if let link = InviteLinks.parse(url) {
             inviteLink = link
             if section != .people { select(.people) }
+            return
+        }
+        // `/?moderation=status`: Settings → Account and profile → Moderation status.
+        if ModerationLink.opensStatus(url) {
+            openModerationStatus()
             return
         }
         // `/s/<token>#k=<key>`: a post shared by link (the key stays in memory only).

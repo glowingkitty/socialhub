@@ -522,6 +522,24 @@ STATES.push(
     measure: [".post-composer", ".post-composer textarea", ".composer-restriction", ".composer-media-preview[data-flagged]",
       ".composer-tile-flag-remove", ".composer-flag-note", ".composer-paid", ".composer-paid button", ".composer-submit", ...statementMeasure],
   })),
+  // Post answers like the server and flags the attached image or the text (PostComposerUITests
+  // `flagImageOnPost`, `flagTextOnPost`).
+  { id: "post-composer-flagImageOnPost", path: "/dev/preview/PostComposer", query: { chrome: "0", variant: "flagImageOnPost" },
+    devices: guestSocialDevices, explicit: true,
+    steps: [{ upload: '.post-composer input[type="file"][multiple]', generatedPost: true, waitFor: ".composer-media-preview" },
+      { click: ".composer-submit", waitFor: ".composer-media-preview[data-flagged]" }],
+    measure: [".post-composer", ".composer-media-preview[data-flagged]", ".composer-tile-flag-remove", ".composer-flag-note", ".composer-blocked", ".composer-submit"] },
+  { id: "post-composer-flagTextOnPost", path: "/dev/preview/PostComposer", query: { chrome: "0", variant: "flagTextOnPost" },
+    devices: guestSocialDevices, explicit: true, steps: [{ click: ".composer-submit", waitFor: "[data-flag-note=\"text\"]" }],
+    measure: [".post-composer", ".post-composer textarea", ".composer-flag-note", ".composer-blocked", ".composer-submit"] },
+  // Settings → Account and profile → Moderation status (strikes are private: only there;
+  // ModerationUITests `moderation-status`, `moderation-status-paused`).
+  ...[["moderation-status", undefined], ["moderation-status-paused", "paused"]].map(([id, variant]) => ({
+    id, path: "/dev/preview/ModerationStatus", query: { chrome: "0", ...(variant ? { variant } : {}) },
+    devices: guestSocialDevices, explicit: true,
+    measure: [".moderation-status", ".moderation-status h3", ".moderation-strikes > li", ".moderation-strike-head", ".moderation-next",
+      "[data-restriction]", ".moderation-notices > li", ".moderation-rules", ...statementMeasure],
+  })),
 );
 
 // Composer states for posting with media and moderation (28 Nov 2026). Bare component previews

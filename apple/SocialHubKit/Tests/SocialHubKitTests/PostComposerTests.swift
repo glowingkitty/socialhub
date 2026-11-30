@@ -180,36 +180,67 @@ final class PostComposerTests: XCTestCase {
                        "This post violates the community guidelines: threat of violence")
     }
 
-    func testStrikeSentencesMatchTheWeb() {
+    /// Strikes are private (owner decision, 30 Nov 2026): the composer only says when posting
+    /// works again while a restriction is active (web PostComposer `restriction`, `pausedNote`).
+    func testRestrictionSentencesMatchTheWebAndNameNoStrikes() {
         let utc = TimeZone(identifier: "UTC")!
         let now = LivePosts.date("2026-11-28T10:00:00Z")!
         let week = LivePosts.date("2026-12-05T10:00:00Z")!
         let month = LivePosts.date("2026-12-28T10:00:00Z")!
-        XCTAssertEqual(ComposerCopy.strikeMessage(nil), "")
-        XCTAssertEqual(ComposerCopy.strikeMessage(ModerationStanding(activeStrikes: 0), now: now), "")
-        XCTAssertEqual(ComposerCopy.strikeMessage(ModerationStanding(activeStrikes: 1), now: now),
-                       "This is a warning. Another violation within 30 days pauses public posting for 7 days.")
-        XCTAssertEqual(ComposerCopy.strikeMessage(ModerationStanding(activeStrikes: 2, publicPostsUntil: week), now: now, timeZone: utc),
-                       "Public posting is paused until 5 December 2026. One more violation within 30 days suspends your account.")
         let suspended = ModerationStanding(activeStrikes: 3, publicPostsUntil: week, suspendedUntil: month)
-        XCTAssertEqual(ComposerCopy.strikeMessage(suspended, now: now, timeZone: utc),
-                       "Your account is suspended until 28 December 2026 and will be reviewed.")
         XCTAssertEqual(ComposerCopy.restriction(suspended, now: now, timeZone: utc),
-                       "Your account is suspended until 28 December 2026. You can still read posts and chat.")
+                       "Posting is paused for your account. You can post again on 28 December 2026.")
+        let review = ModerationStanding(activeStrikes: 3, suspendedUntil: month, suspendedFlag: true, reviewPending: true)
+        XCTAssertEqual(ComposerCopy.restriction(review, now: now, timeZone: utc),
+                       "Posting is paused for your account. You can post again once a person has reviewed it, not before 28 December 2026.")
+        let reviewOnly = ModerationStanding(activeStrikes: 3, suspendedFlag: true, reviewPending: true)
+        XCTAssertEqual(ComposerCopy.restriction(reviewOnly, now: now, timeZone: utc),
+                       "Posting is paused for your account. You can post again once a person has reviewed it.")
         XCTAssertEqual(ComposerCopy.restriction(ModerationStanding(activeStrikes: 2, publicPostsUntil: week), now: now), "")
+        XCTAssertEqual(ComposerCopy.restriction(ModerationStanding(activeStrikes: 1), now: now), "", "one strike: nothing in the composer")
         let paused = ModerationStanding(activeStrikes: 2, publicPostsUntil: week)
         XCTAssertTrue(paused.publicPaused(now: now))
         XCTAssertFalse(suspended.publicPaused(now: now), "suspension wins over the pause")
-        XCTAssertEqual(ComposerCopy.pausedFirst(paused, timeZone: utc), "Public posting is paused until 5 December 2026 after two violations.")
-        XCTAssertEqual(ComposerCopy.pausedSecond, "One more violation within 30 days suspends your account.")
-        XCTAssertEqual(ComposerCopy.pausedError(paused, timeZone: utc), "Public posting is paused until 5 December 2026. Choose Met or Close friends.")
+        XCTAssertEqual(ComposerCopy.pausedFirst(paused, timeZone: utc),
+                       "Public posting is paused for your account. You can post publicly again on 5 December 2026.")
+        XCTAssertEqual(ComposerCopy.pausedSecond,
+                       "Met and Close friends posts work as usual. Details are in Settings → Account and profile → Moderation status.")
+        XCTAssertEqual(ComposerCopy.restrictionDetail,
+                       "You can still read posts and chat. Details are in Settings → Account and profile → Moderation status.")
+        XCTAssertEqual(ComposerCopy.pausedError(paused, timeZone: utc),
+                       "You can post publicly again on 5 December 2026. Choose Met or Close friends meanwhile.")
+        for text in [ComposerCopy.restriction(suspended, now: now), ComposerCopy.restriction(review, now: now), ComposerCopy.pausedFirst(paused),
+                     ComposerCopy.pausedSecond, ComposerCopy.restrictionDetail, ComposerCopy.pausedError(paused),
+                     ComposerCopy.blockedHint(media: true, text: true)] {
+            XCTAssertFalse(text.lowercased().contains("strike"), text)
+            XCTAssertFalse(text.lowercased().contains("violation"), text)
+        }
         XCTAssertEqual(ComposerCopy.restored, "Your post wasn’t finished. It’s still here.")
         XCTAssertEqual(ComposerCopy.held, "Your post is waiting for review. Only you can see it until then.")
     }
 
+    func testBlockedHintAndFlagNotes() {
+        XCTAssertEqual(ComposerCopy.blockedHint(media: true, text: true),
+                       "It wasn’t published. Change the highlighted text and remove the marked image, then post again.")
+        XCTAssertEqual(ComposerCopy.blockedHint(media: true, text: false), "It wasn’t published. Remove the marked image and post again.")
+        XCTAssertEqual(ComposerCopy.blockedHint(media: false, text: true), "It wasn’t published. Change the highlighted text and post again.")
+        XCTAssertEqual(ComposerCopy.blockedHint(media: false, text: false), "It wasn’t published. You can edit it and try again.")
+        let text = ComposerCopy.textFlagNote(category: "threat", reason: "It looks like a threat of violence.")
+        XCTAssertEqual(text.heading, "This text breaks the community guidelines: threat of violence.")
+        XCTAssertEqual(text.detail, "It looks like a threat of violence. Change it to post.")
+        let one = ComposerCopy.mediaFlagNote(count: 1, category: "violence", reason: "It shows or glorifies graphic violence.")
+        XCTAssertEqual(one.heading, "The marked image breaks the community guidelines: graphic violence.")
+        XCTAssertEqual(one.detail, "It shows or glorifies graphic violence. Remove it to post.")
+        let two = ComposerCopy.mediaFlagNote(count: 2, category: nil, reason: "")
+        XCTAssertEqual(two.heading, "The marked images break the community guidelines: content that isn’t allowed.")
+        XCTAssertEqual(two.detail, "Remove them to post.")
+        XCTAssertEqual(ComposerCopy.removeFlagged(video: false), "Remove this image")
+        XCTAssertEqual(ComposerCopy.removeFlagged(video: true), "Remove this video")
+    }
+
     func testFailureSentences() {
         XCTAssertEqual(ComposerCopy.failure(CoreError("403: public_posting_paused")),
-                       "Public posting is paused. Choose Met or Close friends, or post publicly later. Your draft is still here.")
+                       "Public posting is paused for now. Choose Met or Close friends, or post publicly later. Your draft is still here.")
         XCTAssertEqual(ComposerCopy.failure(CoreError("403: account_suspended")), "")
         XCTAssertEqual(ComposerCopy.failure(CoreError("429: post_rate_limited")),
                        "You’re posting a lot right now. Try again in a few minutes. Your draft is still here.")
@@ -521,6 +552,34 @@ final class LivePublishTests: XCTestCase {
         XCTAssertNotNil(session.uploads.state(photo.id), "the draft's media upload again")
         let handles = try await session.uploads.ready([photo])
         XCTAssertEqual(handles, ["h2"])
+    }
+
+    /// A blocked post names what was flagged; the flagged image is never uploaded again, the
+    /// others are (docs/specs/posting.md "Strikes").
+    func testRejectedPostNamesFlaggedItemsAndNeverUploadsAFlaggedImageAgain() async throws {
+        let session = try await signedIn()
+        bridge.postResult = [
+            "id": "rejected-1", "status": "blocked",
+            "moderation": ["outcome": "block", "category": "violence", "reason": "It shows or glorifies graphic violence.",
+                           "flagged": ["text": false, "media": [0]], "attempt": ["strike": false]],
+        ]
+        let flagged = try PostComposerTests.prepared(session.uploads.files, kind: .image)
+        let fine = try PostComposerTests.prepared(session.uploads.files, kind: .image)
+        let outcome = try await session.publishPost(text: "Evening sky.", audience: "public", location: nil, media: [flagged, fine])
+        XCTAssertTrue(outcome.blocked)
+        XCTAssertEqual(outcome.moderation?.flagged, ModerationFlagged(text: false, media: [0]))
+        XCTAssertEqual(outcome.moderation?.attemptStrike, false)
+        XCTAssertNil(session.uploads.state(flagged.id), "the flagged image is not sent again")
+        XCTAssertNotNil(session.uploads.state(fine.id), "the other item uploads again")
+        XCTAssertEqual(ComposerFlags.flaggedIndices(outcome.moderation, mediaCount: 2), [0])
+        XCTAssertNil(ComposerFlags.flaggedText(outcome.moderation, text: "Evening sky.", mediaCount: 2))
+    }
+
+    func testModerationNoticesSeenSendsTheIds() async throws {
+        let session = try await signedIn()
+        try await session.moderationNoticesSeen(["n-1", "n-2"])
+        let call = try XCTUnwrap(bridge.calls.last { $0.op == "moderation_notices_seen" })
+        XCTAssertEqual(call.args["ids"], ["n-1", "n-2"])
     }
 
     func testHeldPostIsWaitingForReview() async throws {

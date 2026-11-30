@@ -6,11 +6,18 @@
 // - `flows`: a public spam post by Lena (`seed-spam`) and your own public post with two comments,
 //   Lena's link (she has met you) and Rowan's (he hasn't) (`seed-own`, the pinned latest own post);
 // - `removed`: your own met post removed after a report, with its statement of reasons, and three
-//   demo strikes, so the composer shows the suspended-pending-review notice;
+//   demo strikes, so the composer shows the suspended-pending-review notice (no strike details);
+// - `notice`: your own met post hidden after a report, its strike (source report) and an unseen
+//   notice, so the "Moderation" banner shows and opens the post pinned on your profile
+//   (web moderation.spec.ts "a hidden-post notice opens the own profile …");
+// - `status`, `statusPaused`: Settings → Moderation status with one strike from a report (and a
+//   second from three stopped posts, public posting paused) and a seen notice
+//   (web ModerationStatus.preview.ts default, `paused`);
 // - `card`: Lena's drawing post edited (30 Nov 2026, 09:12 UTC) with the Paid partnership label,
 //   and your own public post waiting for "Is this a paid partnership or ad?".
 //
-// Web counterparts: frontend/tests/flows/moderation.spec.ts (seed), PostCard.preview.ts
+// Web counterparts: frontend/tests/flows/moderation.spec.ts (seed), PostCard.preview.ts,
+// ModerationStatus.preview.ts
 import Foundation
 import SocialHubKit
 
@@ -65,6 +72,37 @@ extension AppModel {
                                  createdAt: now.addingTimeInterval(-Double(index) * day),
                                  expiresAt: now.addingTimeInterval(Double(30 - index) * day))
             }
+            demoModeration = store
+        case "notice":
+            var hidden = post("seed-hidden", author: me, audience: "met", text: "A post someone reported.")
+            hidden.createdAt = now.addingTimeInterval(-3 * DemoModerationStore.day)
+            hidden.status = PostStatus.restricted.rawValue
+            hidden.moderationReason = "It looks like ad spam, or self-promotion in a comment."
+            hidden.statement = DemoModeration.statement("removed", category: "spam",
+                                                        reason: "It looks like ad spam, or self-promotion in a comment.", postId: "seed-hidden")
+            state.posts.insert(hidden, at: 0)
+            var store = DemoModerationStore()
+            store.hiddenByReport(postId: "seed-hidden", category: "spam", reason: "It looks like ad spam.",
+                                 now: now.addingTimeInterval(-DemoModerationStore.day), noticeId: "n-1")
+            demoModeration = store
+        case "status", "statusPaused":
+            let day = DemoModerationStore.day
+            let harassment = "It looks like harassment or bullying of a person."
+            let spam = "It looks like ad spam, or self-promotion in a comment."
+            var store = DemoModerationStore()
+            store.strikes = [
+                ModerationStrike(id: "strike-report", postId: "post-reported", category: "harassment", reason: harassment,
+                                 createdAt: now.addingTimeInterval(-2 * day), expiresAt: now.addingTimeInterval(28 * day),
+                                 statement: DemoModeration.statement("strike", category: "harassment", reason: harassment, postId: "post-reported"),
+                                 source: "report"),
+                ModerationStrike(id: "strike-attempts", postId: "post-stopped", category: "spam", reason: spam,
+                                 createdAt: now.addingTimeInterval(-day), expiresAt: now.addingTimeInterval(29 * day),
+                                 statement: DemoModeration.statement("strike", category: "spam", reason: spam, postId: "post-stopped"),
+                                 source: "attempt", attemptsCounted: 3),
+            ].prefix(variant == "status" ? 1 : 2).map { $0 }
+            store.notices = [ModerationNotice(id: "notice-1", postId: "post-reported", category: "harassment", reason: harassment,
+                                              createdAt: now.addingTimeInterval(-2 * day), seen: true,
+                                              link: "/profile/own/posts/post-reported?notice=notice-1#posts")]
             demoModeration = store
         case "card":
             if let index = state.posts.firstIndex(where: { $0.id == "drawing" }) {

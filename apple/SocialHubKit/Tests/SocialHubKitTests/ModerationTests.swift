@@ -16,7 +16,8 @@ final class ModerationTests: XCTestCase {
 
     func testDemoCheckFindsTheFixedPhrasesPerCategory() {
         XCTAssertEqual(DemoModeration.check("You idiot").category, "harassment")
-        XCTAssertEqual(DemoModeration.check("I KNOW WHERE YOU LIVE.").category, "violence")
+        XCTAssertEqual(DemoModeration.check("I KNOW WHERE YOU LIVE.").category, "threat")
+        XCTAssertEqual(DemoModeration.check("Watch him bleed.").category, "violence")
         XCTAssertEqual(DemoModeration.check("Limited offer: buy now").category, "spam")
         XCTAssertEqual(DemoModeration.check("Limited offer: buy now").reason, "It looks like ad spam, or self-promotion in a comment.")
         XCTAssertFalse(DemoModeration.check("Sardines with lemon tonight.").breaks)
@@ -67,16 +68,19 @@ final class ModerationTests: XCTestCase {
     func testStrikesPauseThenSuspendPendingReview() {
         var store = DemoModerationStore()
         let now = Date(timeIntervalSince1970: 1_800_000_000)
-        let one = store.strike(postId: "p1", category: "spam", reason: "r", now: now)
+        store.hiddenByReport(postId: "p1", category: "spam", reason: "r", now: now)
+        let one = store.standing(now: now)
         XCTAssertEqual(one.activeStrikes, 1)
         XCTAssertNil(one.publicPostsUntil)
         XCTAssertEqual(one.next, "public_pause")
         XCTAssertEqual(one.strikes.first?.statement?.decision, "strike")
-        let two = store.strike(postId: "p2", category: "spam", reason: "r", now: now)
+        store.hiddenByReport(postId: "p2", category: "spam", reason: "r", now: now)
+        let two = store.standing(now: now)
         XCTAssertEqual(two.publicPostsUntil, now.addingTimeInterval(7 * 86_400))
         XCTAssertTrue(two.publicPaused(now: now))
         XCTAssertEqual(two.restrictions.first?.decision, "public_pause")
-        let three = store.strike(postId: "p3", category: "spam", reason: "r", now: now)
+        store.hiddenByReport(postId: "p3", category: "spam", reason: "r", now: now)
+        let three = store.standing(now: now)
         XCTAssertTrue(three.suspended(now: now))
         XCTAssertTrue(three.reviewPending)
         XCTAssertNil(three.publicPostsUntil)
@@ -91,7 +95,8 @@ final class ModerationTests: XCTestCase {
     func testStoreRoundTripsThroughJSON() throws {
         var store = DemoModerationStore()
         _ = store.report(id: "a", text: "idiot", revision: nil, category: .harassment, reportId: "r")
-        store.strike(postId: "a", category: "harassment", reason: "x")
+        store.attempt(postId: "a", category: "threat", reason: "x")
+        store.hiddenByReport(postId: "b", category: "spam", reason: "y")
         let decoded = try JSONDecoder().decode(DemoModerationStore.self, from: JSONEncoder().encode(store))
         XCTAssertEqual(decoded, store)
     }
@@ -309,10 +314,10 @@ final class ModerationTests: XCTestCase {
         XCTAssertEqual(standing.strikes.first?.appeal, "pending")
         XCTAssertEqual(standing.restrictions.first?.decision, "suspended")
         XCTAssertEqual(ComposerCopy.restriction(standing),
-                       "Your account is suspended until a person has reviewed it. You can’t post or comment meanwhile; you can still read posts and chat.")
-        XCTAssertEqual(StrikesCopy.summary(1), "1 active strike on your account")
-        XCTAssertEqual(StrikesCopy.summary(3), "3 active strikes on your account")
-        XCTAssertEqual(StrikesCopy.title(standing.strikes[0], timeZone: utc), "Spam or ads · counts until 29 December 2026")
+                       "Posting is paused for your account. You can post again once a person has reviewed it.")
+        XCTAssertEqual(ModerationCopy.count(1), "1 active strike")
+        XCTAssertEqual(ModerationCopy.count(3), "3 active strikes")
+        XCTAssertEqual(ModerationCopy.dates(standing.strikes[0], timeZone: utc), "Given 29 November 2026 · Counts until 29 December 2026")
     }
 
     // MARK: Paid partnership, blocks, guidelines

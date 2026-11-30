@@ -269,6 +269,46 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   for invites; live guests get Sign up / Log in); not yet seen on a device: APNs registration and
   the macOS push entitlement on a TestFlight build.
 
+- Strikes v2 (30 Nov 2026, mirrors web `51c5aa5` and API `67ebac4`; docs/specs/posting.md
+  "Strikes"). Kit: `ModerationStatus.swift` (new: `FlaggedMedia`/`FlaggedText`/`ComposerFlags`,
+  `ContentHash` SHA-256 (CryptoKit, plain-Swift digest on Linux), `ModerationCopy` for Settings →
+  Moderation status, the hidden-post line, the banner and the next step, `ModerationLink`,
+  `HiddenPostPin`); `PostModeration.swift` (`moderation.flagged`, `attempt.strike`, strike `source`
+  and `attempts_counted`, `ModerationNotice`, standing `next_step` and `notices`; the composer's
+  restriction sentences say only when posting works again, `strikeMessage` removed); `Moderation.swift`
+  (demo attempt rule: one stopped post no strike, three within 7 days one, a threat at once; reports
+  give a strike and a notice; `threat` phrases); `LivePosts.swift` (`moderation_notices_seen`, a
+  blocked post re-uploads only the items that were not flagged); `PostDraftStore.swift` (flagged
+  hashes kept with the draft); `SocialNotices.swift` ("Moderation" banner and target). App:
+  `PostComposer(Model).swift` (strike panel removed; flagged tile "Remove this image" with the
+  reason, highlighted text with the reason, Post disabled while either is there, hashes of each
+  attachment's prepared file and chosen original so a re-attached flagged picture is marked at once
+  and never uploaded; previews `blockedText`, `flaggedImage`, `flagImageOnPost`, `flagTextOnPost`,
+  `suspendedReview`), `ModerationStatusView.swift` (new) in `DemoMenu.swift` (Account and profile →
+  Moderation status; `?moderation=status` opens it), `PostCard.swift` ("Hidden: this post was
+  reported and breaks the community guidelines: <category>"), `ProfileTabContent.swift` (the notice
+  link pins the hidden post on top with the next step and Appeal and marks the notice seen),
+  `AppModel+Moderation.swift` (notices: an in-app banner once; a local notification when one is
+  found as the app goes to the background, its tap opens the link), `InAppBanner.swift`,
+  `OwnPostDestination.swift` (`notice`), `ModerationPreviewStates.swift` (`notice`, `status`,
+  `statusPaused`). Legal consent versions `2026-11-30-draft` (`LocalProfile.swift`, synced legal
+  texts). Kit tests: `ModerationStatusTests` (hashes, flag matching, flagged text, attempt rule,
+  notices and links, Moderation status wording, never deletion), `PostComposerTests` (restriction
+  sentences without strikes, blocked hint and flag notes, a flagged image not re-uploaded,
+  `moderation_notices_seen`), `ModerationTests`, `LocalProfileTests` updated. UI tests:
+  `PostComposerUITests` (`testBlockedTextIsHighlightedWithoutStrikeInformation`,
+  `testFlaggedImageIsMarkedAndPostWaits`, `testFlagImageOnPostThenTheSameImageAgainIsMarked`,
+  `testFlagTextOnPostUntilItChanges`, paused and suspended copy), `ModerationUITests`
+  (`testStoppedAttemptsCountOnlyWhenRepeatedOrAThreat`, `testModerationStatusListsStrikesNextStepNoticesAndRules`,
+  `testModerationStatusLink`, `testHiddenPostNoticeOpensThePinnedPost`, updated removed-post and
+  composer states). Screenshots `<device>-<appearance>-post-composer-{blockedText,flaggedImage,
+  suspended,suspendedReview,publicPaused}`, `<device>-light-post-composer-{flagImageOnPost,flagTextOnPost}`,
+  `<device>-<appearance>-moderation-status`, `<device>-light-moderation-status-paused`,
+  `<device>-light-moderation-banner`, `<device>-light-own-profile-hidden-post` (web reference states
+  in `frontend/scripts/apple-reference.mjs` of the same names). Kit compiled (`swift build
+  --build-tests`); app and UI test files `swiftc -parse`. Parity differences: see "Pending web
+  changes" → Strikes v2.
+
 - Scroll state (30 Nov 2026, web scroll-state.spec.ts): checked, no Apple change needed. Every
   route (profile, Edit profile, event, space, share) is a fresh `RouteView` keyed by its route
   (`.id(route)`) with its own scroll view, so it starts at its top; the list underneath keeps its
@@ -1785,6 +1825,12 @@ the Apple change lands; a chat that hands work to an Apple chat adds it here.
   - Defect, follow-up: the core's `profile_image.rs` fails `cargo clippy -D warnings`
     (`manual_contains`, line 391, from the web commit); `socialhub-apple-core` itself is clean
     (`--no-deps`).
+
+- Strikes v2 (web `51c5aa5`, ported 30 Nov 2026; see "Written but unrun"). Allowed differences:
+  the web push for a hidden post (service worker, also while the browser is closed) is a local
+  notification on Apple, posted when a check finds a new notice as the app goes to the background
+  (no APNs yet, see "System notifications later"); with the app closed the notice shows as the
+  in-app banner on the next launch. "this browser"-only copy does not apply. Follow-up: none known.
 
 - Moderation UI (web `da3f1dd`, ported 30 Nov 2026; see "Written but unrun"). Follow-ups: a
   comment's "· edited" mark has no edit-time tooltip on Apple; `blocked_people` does not sync on

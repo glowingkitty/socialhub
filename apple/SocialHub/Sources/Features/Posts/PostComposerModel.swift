@@ -2,10 +2,14 @@
 // - attachments are prepared on this device as soon as they're chosen (a "Preparing video… N%"
 //   tile while a video is transcoded) and start uploading in the background right away (live);
 // - Post waits for preparation, then the uploads, then the public check, with one progress bar;
-// - a blocked public post stays in the composer with the category, the reason and the strike
-//   sentence; a held one clears with the "waiting for review" note;
-// - paused public posting disables "Everyone", a suspension disables the composer (waiting for a
-//   person's review: its statement of reasons); the active strikes are listed with theirs;
+// - a blocked public post stays in the composer with the category, the reason and what to change:
+//   a flagged image is marked "Remove this image" with the reason, flagged text is highlighted
+//   with the reason until it changes, and Post waits meanwhile. The SHA-256 hashes of flagged
+//   items are kept with the draft, so the same picture attached again is marked at once and never
+//   uploaded (docs/specs/posting.md "Strikes"). A held post clears with the "waiting for review" note;
+// - no strike information (strikes are private: Settings → Moderation status); paused public
+//   posting disables "Everyone" and a suspension disables the composer, each saying when posting
+//   works again;
 // - a public post that looks like paid promotion asks "Is this a paid partnership or ad?" first
 //   (live: `needs_paid_promotion_answer`; demo: Kit `DemoModeration.looksLikePaidPromotion`);
 // - the unfinished post is saved (live) and restored after the app was closed;
@@ -85,6 +89,7 @@ final class PostComposerModel {
         var location: PostLocation?
         var place: MeetingPlace?
         var media: [String]
+        var flagged: Int
     }
 
     var text = ""
@@ -116,6 +121,14 @@ final class PostComposerModel {
     var answeringPaid = false
     var held = false
     var restored = false
+    /// Items the check flagged in this draft, by content hash: never sent again.
+    var flagged: [FlaggedMedia] = []
+    /// The flagged text and why (highlighted until it changes).
+    var flaggedText: FlaggedText?
+    /// Each attachment's content hashes (prepared file and chosen original), once known.
+    var hashes: [String: [String]] = [:]
+    /// Bare previews: what pressing Post answers (instead of the demo's local post).
+    var previewPublish: PublishOutcome?
     var standing: ModerationStanding?
     /// The plan's posting quota (`post_quota`; demo mode derives one from this device's posts).
     var quota: PostQuota?
@@ -127,7 +140,7 @@ final class PostComposerModel {
     private(set) var isPreview = false
 
     @ObservationIgnored private weak var app: AppModel?
-    @ObservationIgnored private var preparations: [String: Task<(PreparedPostMedia, Data?), Error>] = [:]
+    @ObservationIgnored private var preparations: [String: Task<(PreparedPostMedia, Data?, [String]), Error>] = [:]
     @ObservationIgnored private var processing: Task<Void, Never>?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var draftReady = false
@@ -161,8 +174,21 @@ final class PostComposerModel {
     /// Above 2,200 characters (web `overText`): the counter turns into an alert, Post waits.
     var overText: Bool { PostTextLimit.isOver(text) }
     var draftKey: DraftKey {
-        DraftKey(text: text, audience: audience, location: location, place: place, media: media.map(\.id))
+        DraftKey(text: text, audience: audience, location: location, place: place, media: media.map(\.id), flagged: flagged.count)
     }
+
+    /// The flag of an attachment: flagged as this id, or the same bytes as a flagged item.
+    func flag(of id: String) -> FlaggedMedia? {
+        ComposerFlags.flag(of: id, hashes: hashes[id] ?? [], in: flagged)
+    }
+    /// Known and not flagged: only such an item is uploaded or checked (a flagged one is never sent).
+    func sendable(_ id: String) -> Bool { hashes[id] != nil && flag(of: id) == nil }
+    /// The flagged attachments in this draft.
+    var flaggedItems: [FlaggedMedia] { media.compactMap { flag(of: $0.id) } }
+    /// The flagged text is unchanged (Post waits).
+    var textFlagged: Bool { ComposerFlags.textFlagged(flaggedText, text: text) }
+    /// Something flagged is still here: Post waits.
+    var hasFlags: Bool { textFlagged || !flaggedItems.isEmpty }
 
     var bar: PostingBar? {
         posting.map {
@@ -187,14 +213,16 @@ final class PostComposerModel {
 
     /// Changes when the audience or an item's upload phase changes (web `uploadKey` effect).
     var aiSyncKey: String {
-        audience + "|" + media.map { "\($0.id):\(upload($0.id)?.phase.rawValue ?? "")" }.joined(separator: "|")
+        audience + "|" + media.map { "\($0.id):\(upload($0.id)?.phase.rawValue ?? ""):\(sendable($0.id))" }.joined(separator: "|")
     }
 
     /// Start each public draft item's AI check as soon as its upload is complete (in the
-    /// background; typing and adding media go on); a Met or close-friends draft forgets them.
+    /// background; typing and adding media go on); a Met or close-friends draft forgets them. A
+    /// flagged item is never checked again.
     func syncAiChecks() {
         guard live, let uploads = app?.guest.live?.uploads else { return }
-        uploads.syncAi(media.map(\.id), publicDraft: audience == "public")
+        uploads.syncAi(media.filter { sendable($0.id) }.map(\.id), publicDraft: audience == "public")
+        uploads.syncAi(media.filter { !sendable($0.id) }.map(\.id), publicDraft: false)
     }
 
     func connect(_ app: AppModel) {
@@ -233,16 +261,39 @@ final class PostComposerModel {
                 }
             }
             media = draft.media
+            flagged = draft.flagged ?? []
             restored = announce
         }
         draftReady = true
         ensureUploads()
     }
 
-    /// Every attachment is uploading or uploaded (restored drafts, a blocked post's media).
+    /// Every attachment that isn't flagged is uploading or uploaded (restored drafts, a blocked
+    /// post's media). Attachments whose hashes aren't known yet (a restored draft) are hashed first.
     func ensureUploads() {
+        let unknown = media.filter { hashes[$0.id] == nil }
+        if !unknown.isEmpty, let files = app?.postDraft.files {
+            Task { @MainActor [weak self] in
+                for item in unknown {
+                    let found = await Task.detached { Self.hashPrepared(item, files: files) }.value
+                    guard let self, self.media.contains(where: { $0.id == item.id }), self.hashes[item.id] == nil else { continue }
+                    self.hashes[item.id] = found
+                }
+                self?.startUploads()
+            }
+        }
+        startUploads()
+    }
+
+    private func startUploads() {
         guard live, let uploads = app?.guest.live?.uploads else { return }
-        for item in media { uploads.add(item) }
+        for item in media where sendable(item.id) { uploads.add(item) }
+    }
+
+    /// The content hashes of a prepared attachment (its full file), for a draft restored or
+    /// edited after its original is gone.
+    nonisolated static func hashPrepared(_ item: PreparedPostMedia, files: PostDraftFiles) -> [String] {
+        [ContentHash.hex(fileAt: files.url(item, .full))].compactMap { $0 }
     }
 
     /// The account's strikes and restrictions; the demo's are kept on this device (Kit
@@ -273,7 +324,7 @@ final class PostComposerModel {
     func scheduleSave() {
         guard live, draftReady, let store = app?.postDraft else { return }
         saveTask?.cancel()
-        let draft = StoredPostDraft(text: text, audience: audience, location: location, place: place, media: media)
+        let draft = StoredPostDraft(text: text, audience: audience, location: location, place: place, media: media, flagged: flagged)
         saveTask = Task {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
@@ -300,6 +351,9 @@ final class PostComposerModel {
         locating = ""
         blocked = nil
         blockedId = ""
+        flagged = []
+        flaggedText = nil
+        hashes = [:]
         paidQuestion = nil
         restored = false
         error = ""
@@ -349,13 +403,16 @@ final class PostComposerModel {
             let work = Task.detached { try await Self.processKeepingOriginal(source, id: id, files: files) { throttle($0) } }
             preparations[id] = work
             do {
-                let (item, original) = try await work.value
+                let (item, original, found) = try await work.value
                 if work.isCancelled {
                     files.remove(item.id)
                 } else {
+                    // Known content hashes first: an item the check flagged in this draft is
+                    // marked at once and never uploaded.
+                    hashes[item.id] = found
                     media.append(item)
                     if let original { originals[item.id] = PhotoEditOrigin(source: original) }
-                    if live { app?.guest.live?.uploads.add(item) }
+                    if live && sendable(item.id) { app?.guest.live?.uploads.add(item) }
                 }
             } catch {
                 files.remove(id)
@@ -375,19 +432,37 @@ final class PostComposerModel {
         preparing[index].progress = share
     }
 
-    /// `process`, keeping a photo's original bytes for editing (web `originals`).
+    /// `process`, keeping a photo's original bytes for editing (web `originals`), with the content
+    /// hashes of the prepared file and of the chosen original (web `hashItem`): how an item the
+    /// check flagged is recognised when it is attached again.
     nonisolated static func processKeepingOriginal(_ source: PostAttachSource, id: String, files: PostDraftFiles,
-                                                   progress: @escaping PostMediaProcessing.Progress) async throws -> (PreparedPostMedia, Data?) {
+                                                   progress: @escaping PostMediaProcessing.Progress) async throws -> (PreparedPostMedia, Data?, [String]) {
+        let prepared: PreparedPostMedia
+        var original: Data?
+        var sourceHash: String?
         switch source {
         case .photo(let data):
-            return (try PostMediaProcessing.photo(data, id: id, files: files), data)
+            prepared = try PostMediaProcessing.photo(data, id: id, files: files)
+            original = data
         case .picker(let item) where !source.isVideo:
             guard let photo = try await item.loadTransferable(type: PickerPostImage.self) else { throw PostMediaError.unreadableImage }
             try Task.checkCancellation()
-            return (try PostMediaProcessing.photo(photo.data, id: id, files: files), photo.data)
+            prepared = try PostMediaProcessing.photo(photo.data, id: id, files: files)
+            original = photo.data
+        case .picker(let item):
+            guard let file = try await item.loadTransferable(type: PickerPostVideo.self) else { throw PostMediaError.unreadableVideo }
+            defer { try? FileManager.default.removeItem(at: file.url) }
+            sourceHash = ContentHash.hex(fileAt: file.url)
+            prepared = try await PostMediaProcessing.video(file.url, id: id, files: files, progress: progress)
+        case .videoFile(let url):
+            sourceHash = ContentHash.hex(fileAt: url)
+            prepared = try await process(source, id: id, files: files, progress: progress)
         default:
-            return (try await process(source, id: id, files: files, progress: progress), nil)
+            prepared = try await process(source, id: id, files: files, progress: progress)
         }
+        var found = hashPrepared(prepared, files: files)
+        if let hash = original.map({ ContentHash.hex($0) }) ?? sourceHash, !found.contains(hash) { found.append(hash) }
+        return (prepared, original, found)
     }
 
     nonisolated static func process(_ source: PostAttachSource, id: String, files: PostDraftFiles,
@@ -424,6 +499,7 @@ final class PostComposerModel {
         edits[id]?.cancel()
         edits[id] = nil
         originals[id] = nil
+        hashes[id] = nil
         media.removeAll { $0.id == id }
         if !isPreview { app?.postDraft.remove([id]) }
         error = ""
@@ -545,7 +621,13 @@ final class PostComposerModel {
         let files = app.postDraft.files
         let newID = UUID().uuidString
         applying.append(id)
-        let work = Task.detached { try PhotoEditRenderer.prepare(original.source, edit: next, id: newID, files: files) }
+        let work = Task.detached { () throws -> (PreparedPostMedia, [String]) in
+            let prepared = try PhotoEditRenderer.prepare(original.source, edit: next, id: newID, files: files)
+            var found = Self.hashPrepared(prepared, files: files)
+            let source = ContentHash.hex(original.source)
+            if !found.contains(source) { found.append(source) }
+            return (prepared, found)
+        }
         edits[id] = Task { @MainActor [weak self] in
             let result = await work.result
             guard let self else { return }
@@ -554,18 +636,20 @@ final class PostComposerModel {
                 self.edits[id] = nil
             }
             switch result {
-            case .success(let prepared):
+            case .success(let (prepared, found)):
                 guard !Task.isCancelled, let index = self.media.firstIndex(where: { $0.id == id }) else {
                     files.remove(prepared.id)
                     return
                 }
+                self.hashes[id] = nil
+                self.hashes[prepared.id] = found
                 self.originals[id] = nil
                 self.originals[prepared.id] = PhotoEditOrigin(source: original.source, edit: next, kept: original.kept)
                 if self.live { app.guest.live?.uploads.discard(id) }
                 self.media[index] = prepared
                 if self.editing == id { self.editing = nil }
                 if !self.isPreview { app.postDraft.remove([id]) }
-                if self.live { app.guest.live?.uploads.add(prepared) }
+                if self.live && self.sendable(prepared.id) { app.guest.live?.uploads.add(prepared) }
             case .failure(let failure):
                 self.error = (failure as? LocalizedError)?.errorDescription ?? "Couldn’t apply your edits."
             }
@@ -576,7 +660,8 @@ final class PostComposerModel {
 
     /// Press Post (web `publish`) with the chosen location.
     func publish(onPublished: @escaping (Bool) -> Void) async {
-        guard hasDraft, !overText, !publishing, locating.isEmpty, !suspended, paidQuestion == nil, overQuota == nil, let app else { return }
+        guard hasDraft, !overText, !publishing, locating.isEmpty, !suspended, paidQuestion == nil, overQuota == nil, !hasFlags,
+              let app else { return }
         if audience == "public" && paused {
             error = ComposerCopy.pausedError(standing)
             return
@@ -611,29 +696,39 @@ final class PostComposerModel {
         let location = self.location
         let text = trimmed
         let media = self.media
-        // Attachments finished preparing meanwhile: check them against the quota too.
-        guard error.isEmpty, !text.isEmpty || !media.isEmpty, overQuota == nil else {
+        // Attachments finished preparing meanwhile: check them against the quota (and the flagged
+        // items: one attached meanwhile is never sent) too.
+        guard error.isEmpty, !text.isEmpty || !media.isEmpty, overQuota == nil, !hasFlags else {
             if live { background.finish(shared: false, notify: false) }
             return
         }
-        if live {
+        if live || previewPublish != nil {
             do {
-                let outcome = try await app.publishLivePost(text: text, audience: audience, location: location, media: media) { [weak self] stage in
-                    guard let self else { return }
-                    self.posting = stage
-                    if let bar = self.bar { background.report(bar) }
+                let outcome: PublishOutcome
+                if let preset = previewPublish {
+                    // Bare preview: answers like the server (web PostComposer.preview.ts `publishResult`).
+                    try? await Task.sleep(for: .milliseconds(150))
+                    outcome = preset
+                } else {
+                    outcome = try await app.publishLivePost(text: text, audience: audience, location: location, media: media) { [weak self] stage in
+                        guard let self else { return }
+                        self.posting = stage
+                        if let bar = self.bar { background.report(bar) }
+                    }
                 }
                 if outcome.needsPaidAnswer {
                     // Looks like paid promotion: one quick question, then it is published as checked.
                     paidQuestion = outcome.id
-                    background.finish(shared: false, notify: false)
+                    if live { background.finish(shared: false, notify: false) }
                     return
                 }
                 if outcome.blocked {
                     blocked = outcome.moderation ?? PostModeration(reason: outcome.reason)
                     blockedId = outcome.id
+                    // Strikes are never shown here; the standing only tells whether posting is restricted now.
                     if let strikes = outcome.moderation?.strikes { standing = strikes }
-                    background.finish(shared: false)
+                    await flagItems(outcome.moderation, text: text, media: media)
+                    if live { background.finish(shared: false) }
                     return
                 }
                 held = outcome.held
@@ -658,6 +753,22 @@ final class PostComposerModel {
             guard addDemoPost(text: text, location: location, media: media) else { return }
         }
         finished(live: live, media: media, onPublished: onPublished)
+    }
+
+    /// Marks what the check flagged: the text (highlighted until it changes) and each flagged item
+    /// by its content hashes, so the same picture is never sent again from this draft (web `flagItems`).
+    private func flagItems(_ moderation: PostModeration?, text: String, media: [PreparedPostMedia]) async {
+        flaggedText = ComposerFlags.flaggedText(moderation, text: text, mediaCount: media.count)
+        var added: [FlaggedMedia] = []
+        for index in ComposerFlags.flaggedIndices(moderation, mediaCount: media.count) {
+            let item = media[index]
+            var known = hashes[item.id]
+            if known == nil, let files = app?.postDraft.files {
+                known = await Task.detached { Self.hashPrepared(item, files: files) }.value
+            }
+            added.append(ComposerFlags.flagged(moderation, id: item.id, hashes: known ?? []))
+        }
+        if !added.isEmpty { flagged += added }
     }
 
     /// The demo keeps the post on this device (web `addDemoPost`).
@@ -743,39 +854,22 @@ final class PostComposerModel {
         let photoB = try? PostMediaPreparation.stripes(id: "photo-b", colours: [0x7b5ea7, 0xf2c14e, 0x3d9970, 0xe4572e], files: files)
         let photos = [photoA, photoB].compactMap { $0 }
         let day: TimeInterval = 86_400
-        func standing(_ count: Int) -> ModerationStanding {
-            let strike = ModerationStrike(category: "threat", reason: "It threatens a person.", createdAt: Date(),
-                                          expiresAt: Date(timeIntervalSinceNow: 30 * day))
-            return ModerationStanding(activeStrikes: count, strikes: Array(repeating: strike, count: count),
-                                      publicPostsUntil: count >= 2 ? Date(timeIntervalSinceNow: 7 * day) : nil,
-                                      suspendedUntil: count >= 3 ? Date(timeIntervalSinceNow: 30 * day) : nil,
-                                      next: count == 1 ? "public_pause" : "suspension")
+        // Restrictions only (strikes stay private: Settings → Moderation status).
+        func standing(_ count: Int, review: Bool = false) -> ModerationStanding {
+            ModerationStanding(activeStrikes: count, strikes: [],
+                               publicPostsUntil: count == 2 ? Date(timeIntervalSinceNow: 7 * day) : nil,
+                               suspendedUntil: count >= 3 ? Date(timeIntervalSinceNow: 30 * day) : nil,
+                               next: count == 1 ? "public_pause" : "suspension",
+                               suspendedFlag: count >= 3, reviewPending: count >= 3 && review)
         }
-        func explained(_ count: Int, review: Bool = false) -> ModerationStanding {
-            let reason = "It looks like harassment or bullying of a person."
-            let strikes = (0..<count).map { index in
-                ModerationStrike(id: "strike-\(index)", postId: "post-\(index)", category: "harassment", reason: reason,
-                                 createdAt: Date(timeIntervalSinceNow: -Double(index) * day),
-                                 expiresAt: Date(timeIntervalSinceNow: Double(30 - index) * day),
-                                 statement: DemoModeration.statement("strike", category: "harassment", reason: reason, postId: "post-\(index)"))
-            }
-            return ModerationStanding(activeStrikes: count, strikes: strikes,
-                                      publicPostsUntil: count >= 2 ? Date(timeIntervalSinceNow: 7 * day) : nil,
-                                      suspendedUntil: count >= 3 ? Date(timeIntervalSinceNow: 30 * day) : nil,
-                                      next: count == 1 ? "public_pause" : "suspension",
-                                      suspendedFlag: review, reviewPending: review,
-                                      restrictions: review ? [DemoModeration.statement("suspended", category: "", reason: "Your account reached three strikes, so it is suspended until a person has reviewed it.")] : [])
-        }
-        func blocked(_ count: Int) {
-            text = "I know where you live."
-            audience = "public"
-            previewPublic = true
-            media = Array(photos.prefix(1))
-            previewUploads = ["photo-a": MediaUploadState(phase: .uploaded, done: 1, total: 1)]
-            self.blocked = PostModeration(outcome: "blocked", category: "threat",
-                                          reason: "The post threatens another person with violence.", violation: true,
-                                          strikes: standing(count))
-            if count >= 2 { self.standing = standing(count) }
+        let threat = "It looks like a threat of violence."
+        let graphic = "It shows or glorifies graphic violence."
+        /// The check's answer to a public post: flagged text and/or media by index (posting.md "Strikes").
+        func blockedAnswer(_ category: String, _ reason: String, text flagText: Bool, media flagMedia: [Int]) -> PublishOutcome {
+            PublishOutcome(id: "rejected-post", status: PostStatus.blocked.rawValue, reason: reason,
+                           moderation: PostModeration(outcome: "block", category: category, reason: reason,
+                                                      statement: DemoModeration.statement("not_published", category: category, reason: reason, postId: "rejected-post"),
+                                                      flagged: ModerationFlagged(text: flagText, media: flagMedia), attemptStrike: false))
         }
         switch name {
         case "uploading":
@@ -801,9 +895,37 @@ final class PostComposerModel {
             previewUploads = ["photo-b": MediaUploadState(phase: .uploaded, done: 6, total: 6)]
             publishing = true
             posting = .checking
-        case "blockedWarning": blocked(1)
-        case "blockedPaused": blocked(2)
-        case "blockedSuspended": blocked(3)
+        // A rejected public post: the flagged text is highlighted, the flagged image marked (Post waits).
+        case "blockedText":
+            text = "I know where you live."
+            audience = "public"
+            previewPublic = true
+            flaggedText = FlaggedText(text: text, category: "threat", reason: threat)
+            let answer = blockedAnswer("threat", threat, text: true, media: [])
+            blocked = answer.moderation
+            blockedId = answer.id
+        case "flaggedImage":
+            text = "Evening sky."
+            audience = "public"
+            previewPublic = true
+            media = photos
+            previewUploads = ["photo-a": MediaUploadState(phase: .uploaded, done: 1, total: 1),
+                              "photo-b": MediaUploadState(phase: .uploaded, done: 1, total: 1)]
+            flagged = [FlaggedMedia(hashes: [], ids: ["photo-a"], category: "violence", reason: graphic)]
+            let answer = blockedAnswer("violence", graphic, text: false, media: [0])
+            blocked = answer.moderation
+            blockedId = answer.id
+        // Pressing Post answers like the server: the first image (or the text) is flagged.
+        case "flagImageOnPost":
+            text = "Evening sky."
+            audience = "public"
+            previewPublic = true
+            previewPublish = blockedAnswer("violence", graphic, text: false, media: [0])
+        case "flagTextOnPost":
+            text = "I know where you live."
+            audience = "public"
+            previewPublic = true
+            previewPublish = blockedAnswer("threat", threat, text: true, media: [])
         case "publicPaused":
             text = "Back at the market."
             previewPublic = true
@@ -811,12 +933,8 @@ final class PostComposerModel {
             self.standing = standing(2)
         case "suspended":
             self.standing = standing(3)
-        // Strikes with their statements of reasons, and a suspension waiting for review (web
-        // PostComposer.preview.ts `strikes`, `suspendedReview`).
-        case "strikes":
-            self.standing = explained(1)
         case "suspendedReview":
-            self.standing = explained(3, review: true)
+            self.standing = standing(3, review: true)
         // A public draft that looks like paid promotion, a normal one, and the question itself.
         case "promoDraft", "paidQuestion":
             text = "Sponsored by Lakeside Coffee: use my code LAKE10 for a free refill."

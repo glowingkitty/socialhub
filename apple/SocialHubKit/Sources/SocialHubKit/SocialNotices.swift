@@ -1,5 +1,6 @@
-// In-app notices for connection requests, accepted connections and new chat messages: the
-// banner queue (at most 3, 5 s each) and the People badge for pending requests. Presentation
+// In-app notices for connection requests, accepted connections, new chat messages and your hidden
+// posts (moderation; docs/specs/posting.md "Strikes"): the
+// banner queue (at most 3, 5 s each) and the pending-requests summary and badge. Presentation
 // state only; what to announce is decided by the caller.
 //
 // Web counterparts: frontend/src/lib/notifications.ts, frontend/src/lib/social.ts,
@@ -7,13 +8,14 @@
 import Foundation
 
 public enum BannerKind: String, Sendable, CaseIterable {
-    case request, accepted, message
+    case request, accepted, message, moderation
 
     public var label: String {
         switch self {
         case .request: "Connection request"
         case .accepted: "Connection accepted"
         case .message: "New message"
+        case .moderation: ModerationCopy.bannerKind
         }
     }
 }
@@ -23,6 +25,8 @@ public enum BannerTarget: Equatable, Sendable {
     case requests
     case person(String)
     case chat(String)
+    /// A hidden-post notice: its link (the own post pinned, or Settings → Moderation status) and id.
+    case moderation(link: String, notice: String)
 }
 
 public struct InAppBanner: Identifiable, Equatable, Sendable {
@@ -56,6 +60,13 @@ public struct InAppBanner: Identifiable, Equatable, Sendable {
                                personId: String? = nil) -> InAppBanner {
         InAppBanner(id: "message-\(id)", kind: .message, title: sender, body: text.isEmpty ? "Sent a message" : text,
                     avatar: avatar, target: .chat(conversationId), personId: personId)
+    }
+
+    /// Your post or comment was hidden (a confirmed report): no content of the post, never who
+    /// reported it (web moderation-notices.ts `announce`).
+    public static func moderation(_ notice: ModerationNotice) -> InAppBanner {
+        InAppBanner(id: "moderation-\(notice.id)", kind: .moderation, title: ModerationCopy.bannerTitle(notice),
+                    body: ModerationCopy.bannerBody, target: .moderation(link: notice.link, notice: notice.id))
     }
 
     /// What the banner's button and the VoiceOver announcement say.

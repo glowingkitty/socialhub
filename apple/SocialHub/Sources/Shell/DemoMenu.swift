@@ -4,16 +4,20 @@ import SocialHubKit
 // Settings behind ••• (owner request 28 Nov 2026): the groups with icons from
 // `SettingsGroup` (kit), each on its own page with one "‹ Settings" back button and a close
 // button; Delete account is the last row and opens its confirmation directly. The menu scrolls
-// when it is taller than the screen.
+// when it is taller than the screen. Account and profile → Moderation status is a page inside the
+// group (strikes are private and listed only there; `?moderation=status` opens it at once).
 //
-// Web counterparts: frontend/src/lib/components/SettingsMenu.tsx, AppShell.tsx (group contents),
-// ConnectionSettings.tsx (Rejected requests, Email notifications),
+// Web counterparts: frontend/src/lib/components/SettingsMenu.tsx (SettingsSubpage), AppShell.tsx
+// (group contents), ConnectionSettings.tsx (Rejected requests, Email notifications),
 // frontend/tests/flows/settings-menu.spec.ts
 struct DemoMenu: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     @State private var group: SettingsGroup?
+    /// Account and profile → Moderation status is open (its own state: leaving the group and
+    /// coming back starts at the group page, web `SettingsSubpage`).
+    @State private var moderation = false
     @AccessibilityFocusState private var backFocused: Bool
     let close: () -> Void
 
@@ -44,12 +48,25 @@ struct DemoMenu: View {
             .onExitCommand { if group != nil { show(nil) } else { close() } }
             #endif
         }
+        .onAppear(perform: takeModerationRequest)
+        .onChange(of: model.moderationStatusPending) { _, _ in takeModerationRequest() }
+    }
+
+    /// `?moderation=status` or a hidden comment's notice: Account and profile → Moderation status.
+    private func takeModerationRequest() {
+        guard model.moderationStatusPending else { return }
+        model.moderationStatusPending = false
+        group = .account
+        moderation = true
     }
 
     private var signedIn: Bool { model.guest.live?.isSignedIn == true }
 
     private func show(_ next: SettingsGroup?) {
-        animate(reduced, Motion.page(reduced:)) { group = next }
+        animate(reduced, Motion.page(reduced:)) {
+            group = next
+            moderation = false
+        }
         backFocused = next != nil
     }
 
@@ -147,6 +164,22 @@ struct DemoMenu: View {
     @ViewBuilder
     private func page(_ group: SettingsGroup, _ bound: Bindable<AppModel>) -> some View {
         switch group {
+        case .account where moderation:
+            VStack(alignment: .leading, spacing: 14) {
+                Button { animate(reduced, Motion.page(reduced:)) { moderation = false } } label: {
+                    Text(ModerationCopy.back).font(.lexend(13.3)).foregroundStyle(theme.ink)
+                        .padding(.vertical, 10)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressableFlat)
+                .accessibilityIdentifier("moderation-back")
+                Text(ModerationCopy.menuItem).font(.lexend(16, .bold)).accessibilityAddTraits(.isHeader)
+                ModerationStatusView(onNavigate: close)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(ModerationCopy.menuItem)
+            .accessibilityIdentifier("settings-subpage-moderation")
         case .account:
             VStack(spacing: 0) {
                 if model.guest.isLive && !signedIn {
@@ -163,6 +196,14 @@ struct DemoMenu: View {
                 if signedIn {
                     MenuRow(title: "Log out", trailing: "", accent: true) { close(); model.signOutLive() }
                         .accessibilityIdentifier("menu-sign-out")
+                }
+                // Strikes are private: only here, never on posts, the profile or the composer.
+                // Accounts and the fixture demo (which keeps its strikes on this device); not guests.
+                if signedIn || !model.guest.isLive {
+                    MenuRow(title: ModerationCopy.menuItem, trailing: "") {
+                        animate(reduced, Motion.page(reduced:)) { moderation = true }
+                    }
+                    .accessibilityIdentifier("menu-moderation-status")
                 }
             }
         case .privacy:

@@ -456,7 +456,7 @@ struct InterestPickerView: View {
     private func setVisibility(_ item: OwnInterest, _ visibility: InterestVisibility) async {
         message = nil
         if visibility == .public, Interests.isCustom(item.key), let checkTag {
-            // Making your own tag public checks it again for public use (a rejection counts as a strike).
+            // Making your own tag public checks it again for public use (repeated rejections can count against the account; see Settings → Moderation status).
             busy = item.key
             defer { busy = "" }
             do {

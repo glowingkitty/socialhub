@@ -1,17 +1,22 @@
 // Moderation actions on the app model (docs/specs/posting.md "Strikes", "Reports", "Editing",
 // "Comments", "Paid partnership"): reports with an immediate answer and the follow-ups (hide,
 // block, human review), editing a post, comments (send with the public check, delete), appeals,
-// the paid partnership label and answer, the account's standing, and blocked people. Signed in
+// the paid partnership label and answer, the account's standing, hidden-post notices (an in-app
+// banner once, a local notification while the app is in the background, the notice links), and
+// blocked people. Rejected attempts give a strike only when repeated (three within 7 days) or for
+// a threat of violence (Kit `DemoModerationStore.attempt`, like strikes.rs). Signed in
 // they go through the shared Rust core (Kit LiveModeration.swift, LivePosts.swift); the fixture
 // demo uses the same flows with the local stand-in for the check (Kit `DemoModeration`, answers
 // and strikes kept in UserDefaults like the web's localStorage).
 //
 // Web counterparts: frontend/src/lib/backend/fixtures.ts (reportPost, requestHumanReview, hide,
-// edit, reply, deleteComment, appeal, setPaidPartnership, moderation), frontend/src/lib/backend/real.ts
-// (the same on the core), frontend/src/lib/demo-moderation.ts, frontend/src/lib/blocks.ts,
+// edit, reply, deleteComment, appeal, setPaidPartnership, moderation, noticesSeen),
+// frontend/src/lib/backend/real.ts (the same on the core), frontend/src/lib/demo-moderation.ts,
+// frontend/src/lib/moderation-notices.ts, frontend/static/reminder-sw.js (moderation push), frontend/src/lib/blocks.ts,
 // frontend/src/lib/components/PostCard.tsx (togglePaid, answerPaid)
 import Foundation
 import SocialHubKit
+import UserNotifications
 
 /// The comment whose options menu is open.
 struct CommentMenuTarget: Equatable {
@@ -45,6 +50,61 @@ extension AppModel {
     func moderationStanding() async -> ModerationStanding? {
         if livePostsActive, let live = guest.live { return (try? await live.moderationStatus()) ?? nil }
         return demoModeration.standing()
+    }
+
+    /// The standing, throwing when the server can't be reached (Settings → Moderation status says so).
+    func loadModerationStanding() async throws -> ModerationStanding? {
+        if livePostsActive, let live = guest.live { return try await live.moderationStatus() }
+        return demoModeration.standing()
+    }
+
+    // MARK: Hidden-post notices
+
+    /// Marks hidden-post notices as seen (`moderation_notices_seen`; the demo's on this device).
+    func noticesSeen(_ ids: [String]) async {
+        guard !ids.isEmpty else { return }
+        announcedNotices.formUnion(ids)
+        if livePostsActive, let live = guest.live {
+            try? await live.moderationNoticesSeen(ids)
+            return
+        }
+        var store = demoModeration
+        store.noticesSeen(ids)
+        demoModeration = store
+    }
+
+    /// Looks for unseen notices (at launch, on sign-in and whenever the app becomes active): each
+    /// shows one "Moderation" banner; while the app is in the background, a local notification
+    /// instead (the allowed native equivalent of the web push). Never names who reported it.
+    func checkModerationNotices(background: Bool = false) async {
+        guard let standing = await moderationStanding() else { return }
+        for notice in ModerationCopy.toAnnounce(standing, announced: announcedNotices) {
+            announcedNotices.insert(notice.id)
+            if background {
+                ModerationNotifications.post(notice)
+            } else {
+                guest.push(InAppBanner.moderation(notice))
+            }
+        }
+    }
+
+    /// A notice link: the own profile's Posts tab with the post pinned, or Moderation status.
+    func openModerationLink(_ link: String, notice: String? = nil) {
+        if let notice { Task { await noticesSeen([notice]) } }
+        switch ModerationLink(link) {
+        case .ownPost(let id, let fromNotice)?:
+            overlay = .none
+            if !AppSection.tabs.contains(section) { select(.posts) }
+            openOwnPost(OwnPostDestination(id: id, comments: false, notice: fromNotice ?? notice))
+        case .status?, nil:
+            openModerationStatus()
+        }
+    }
+
+    /// Settings → Account and profile → Moderation status.
+    func openModerationStatus() {
+        moderationStatusPending = true
+        overlay = .menu
     }
 
     // MARK: Reports
@@ -131,7 +191,7 @@ extension AppModel {
     // MARK: Editing
 
     /// Edits one's post: text and place (`location` nil: unchanged; `.some(nil)` removes it). A
-    /// public edit is checked first; blocked, it keeps the previous version with a strike.
+    /// public edit is checked first; blocked, it keeps the previous version (a rejected attempt).
     func editPost(_ id: String, text: String?, location: PostLocation??) async throws -> EditResult {
         if moderatesLive(id), let live = guest.live {
             let result = try await live.editPost(id, text: text, location: location)
@@ -146,9 +206,10 @@ extension AppModel {
             await demoCheckDelay()
             let check = DemoModeration.check(next)
             if check.breaks {
-                // Never shown: the previous version stays, with a strike and the statement of reasons.
+                // Never shown: the previous version stays, with the statement of reasons. A rejected
+                // attempt counts only when repeated (or a threat).
                 var store = demoModeration
-                store.strike(postId: id, category: check.category, reason: check.reason)
+                store.attempt(postId: id, category: check.category, reason: check.reason)
                 demoModeration = store
                 standingRevision += 1
                 return EditResult(status: "blocked", applied: false, revision: post.revision ?? 0,
@@ -246,7 +307,7 @@ extension AppModel {
             let check = DemoModeration.check(clean, context: .comment)
             if check.breaks {
                 var store = demoModeration
-                store.strike(postId: comment.id, category: check.category, reason: check.reason)
+                store.attempt(postId: comment.id, category: check.category, reason: check.reason)
                 demoModeration = store
                 standingRevision += 1
                 return ReplyResult(id: comment.id, status: "blocked",
@@ -273,5 +334,50 @@ extension AppModel {
     /// Comments without blocked people's and the ones gone this launch.
     func shownComments(_ comments: [Comment]) -> [Comment] {
         comments.filter { !isBlocked($0.authorId) && !goneComments.contains($0.id) }
+    }
+}
+
+/// A local notification for a hidden post while the app is in the background (the native stand-in
+/// for the web push, root AGENTS.md allowed difference 3): ids only in the payload, the same words
+/// as the banner; tapping it opens the link (`ModerationNotifications.delegate`).
+@MainActor
+enum ModerationNotifications {
+    static let linkKey = "moderation-link"
+    static let noticeKey = "moderation-notice"
+
+    static func post(_ notice: ModerationNotice) {
+        let content = UNMutableNotificationContent()
+        content.title = ModerationCopy.bannerTitle(notice)
+        content.body = ModerationCopy.bannerBody
+        content.threadIdentifier = "moderation"
+        content.userInfo = [linkKey: notice.link, noticeKey: notice.id]
+        let request = UNNotificationRequest(identifier: "moderation-\(notice.id)", content: content, trigger: nil)
+        Task { try? await UNUserNotificationCenter.current().add(request) }
+    }
+
+    /// Opens a tapped moderation notification's link (other notifications are left alone).
+    final class Delegate: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
+        weak var model: AppModel?
+
+        func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                    withCompletionHandler completionHandler: @escaping () -> Void) {
+            let info = response.notification.request.content.userInfo
+            if let link = info[ModerationNotifications.linkKey] as? String {
+                let notice = info[ModerationNotifications.noticeKey] as? String
+                Task { @MainActor [weak self] in self?.model?.openModerationLink(link, notice: notice) }
+            }
+            completionHandler()
+        }
+
+        // No `willPresent`: as before, notifications are not shown while the app is open (the
+        // in-app banner and the chat reminders' own UI cover that).
+    }
+
+    static let delegate = Delegate()
+
+    /// Installed once at launch.
+    static func install(_ model: AppModel) {
+        delegate.model = model
+        UNUserNotificationCenter.current().delegate = delegate
     }
 }

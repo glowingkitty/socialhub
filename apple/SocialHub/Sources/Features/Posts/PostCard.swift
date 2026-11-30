@@ -407,15 +407,27 @@ struct PostCard: View {
     // MARK: Own post status
 
     /// Your own post that isn't published: "Is this a paid partnership or ad?" while it waits for
-    /// that answer, the statement of reasons of a removal or hold (with Appeal), else the note.
+    /// that answer, the statement of reasons of a removal or hold (with Appeal; a hidden post is
+    /// marked "Hidden: this post was reported and breaks the community guidelines: <category>",
+    /// web PostCard `post-hidden-notice`), else the note. No strike information (it is private).
     @ViewBuilder
     private func ownStatus(_ item: Post) -> some View {
         let status = PostStatus.unpublished(item.status)
         if status == .awaitingPaidAnswer {
             PaidQuestionCard(postId: item.id)
         } else if let statement = item.statement, status == .restricted || status == .removed || status == .held {
-            StatementOfReasonsView(statement: statement, noun: .post, appeal: item.appeal?.status,
-                                   onAppeal: { try await model.appealPost(item.id) }, identifier: "post-statement-\(item.id)")
+            VStack(alignment: .leading, spacing: 6) {
+                // Only the author sees this; it never says who reported it (owner decision, 30 Nov 2026).
+                if status == .restricted || status == .removed {
+                    Text(ModerationCopy.hiddenHeading(removed: status == .removed, category: statement.category))
+                        .font(.lexend(14, .bold))
+                        .foregroundStyle(theme.accent)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("post-hidden-notice-\(item.id)")
+                }
+                StatementOfReasonsView(statement: statement, noun: .post, appeal: item.appeal?.status,
+                                       onAppeal: { try await model.appealPost(item.id) }, identifier: "post-statement-\(item.id)")
+            }
                 .padding(.vertical, 10).padding(.horizontal, 12)
                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.accentSoft))
                 .padding(.horizontal, 12)

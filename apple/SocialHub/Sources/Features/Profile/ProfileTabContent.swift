@@ -4,7 +4,11 @@
 // live profile the messengers people see after scanning your QR), We both have met
 // ("Familiar faces": real mutual connections only), Events and Projects.
 //
-// Web counterparts: frontend/src/lib/pages/ProfilePage.tsx (tab panels),
+// A hidden-post notice's link pins that post (yours, hidden after a report) at the top of your own
+// Posts tab, marked, with the next step and Appeal, and marks the notice seen.
+//
+// Web counterparts: frontend/src/lib/pages/ProfilePage.tsx (tab panels), ProfilePosts.tsx (hiddenPost),
+// PostsOverview.css (.hidden-post-pin),
 // ProfilePage.css, frontend/src/lib/components/ProfileCards.tsx, ProfileCards.css,
 // frontend/src/lib/components/PrivateMessengers.tsx, OwnSharedProfile.tsx, frontend/src/lib/mutual.ts,
 // ProfileCard.tsx/.css (familiar faces), GatheringCard.tsx (events), ProjectCard.tsx/.css
@@ -31,6 +35,8 @@ struct ProfileTabContent: View {
     let expandEventsMap: () -> Void
     let destination: OwnPostDestination?
     let openProject: (String) -> Void
+    /// The standing for the pinned hidden post's next step (loaded when one is pinned).
+    @State private var hiddenStanding: ModerationStanding?
 
     var body: some View {
         Group {
@@ -53,7 +59,10 @@ struct ProfileTabContent: View {
         // A post opened by share link is pinned at the top of its author's tab and not listed
         // again (web ProfilePosts `sharedVisitFor`).
         let pinned = model.sharedVisit.pinned(for: person.id)
-        let items = model.sharedVisit.listed(ProfileInfo.posts(of: person, in: model.profilePosts(person.id), own: own), for: person.id)
+        let all = model.sharedVisit.listed(ProfileInfo.posts(of: person, in: model.profilePosts(person.id), own: own), for: person.id)
+        // A hidden post opened from its notice is pinned on top and not listed again.
+        let hidden = HiddenPostPin.pinned(in: all, target: destination?.id, own: own)
+        let items = all.filter { $0.id != hidden?.id }
         let query = views.postsSearch.trimmingCharacters(in: .whitespacesAndNewlines)
         let matching = destination != nil ? items : items.filter {
             (views.postsAudience == .all || $0.audience == views.postsAudience.rawValue)
@@ -69,12 +78,16 @@ struct ProfileTabContent: View {
             : ListGrouper.flatList(visibleItems)
         let gallery = groups.flatMap(\.items).filter(PostsMediaGrid.hasMedia)
         VStack(alignment: .leading, spacing: 0) {
-        if pinned != nil {
+        if let hidden {
+            hiddenPin(hidden)
+        } else if pinned != nil {
             SharedVisitPostView(place: .profile, personId: person.id)
                 .padding(.bottom, 12)
         }
         ZStack(alignment: .topLeading) {
-            if let destination, !items.contains(where: { $0.id == destination.id }) {
+            if hidden != nil && items.isEmpty {
+                EmptyView()
+            } else if let destination, hidden == nil, !items.contains(where: { $0.id == destination.id }) {
                 emptyLine("This post isn’t available on this device.")
             } else if !items.isEmpty && views.postsMap {
                 // The tapped post always has its pin, highlighted with its excerpt (web post-place.ts).
@@ -99,7 +112,8 @@ struct ProfileTabContent: View {
                     } else {
                         ForEach(Array(groups.enumerated()), id: \.element.id) { entry in
                             PostsGroupContent(heading: entry.element.heading, posts: entry.element.items, first: entry.offset == 0,
-                                              gridColumns: views.postsGrid ? gridColumns : nil, gallery: gallery, destination: destination)
+                                              gridColumns: views.postsGrid ? gridColumns : nil, gallery: gallery,
+                                              destination: hidden == nil ? destination : nil)
                         }
                     }
                 }
@@ -111,6 +125,35 @@ struct ProfileTabContent: View {
         }
         .animation(Motion.small(reduced: reduced), value: views.postsMap)
         .animation(Motion.small(reduced: reduced), value: views.postsGrid)
+        }
+    }
+
+    /// Your hidden post, pinned (web `.hidden-post-pin`): the next step, then the card with its
+    /// "Hidden: …" line, the statement of reasons and Appeal. Opening it marks its notices seen.
+    private func hiddenPin(_ post: Post) -> some View {
+        let next = ModerationCopy.nextStep(hiddenStanding)
+        return VStack(alignment: .leading, spacing: 8) {
+            if !next.isEmpty {
+                Text(next)
+                    .font(.lexend(14))
+                    .foregroundStyle(theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("hidden-post-next-step")
+            }
+            PostCard(post: post)
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(theme.surfaceSoft))
+        .overlay(RoundedRectangle(cornerRadius: 20, style: .continuous).strokeBorder(theme.accent, lineWidth: 1))
+        .padding(.bottom, 16)
+        .id(post.id)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Your hidden post")
+        .accessibilityIdentifier("hidden-post-\(post.id)")
+        .task(id: "\(post.id)|\(destination?.notice ?? "")") {
+            let standing = await model.moderationStanding()
+            hiddenStanding = standing
+            await model.noticesSeen(ModerationCopy.seenIds(standing, notice: destination?.notice, postId: post.id))
         }
     }
 

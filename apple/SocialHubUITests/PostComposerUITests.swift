@@ -1,14 +1,17 @@
 // Composer states for posting with media and moderation (fixture demo with the bare-preview
 // states of the web's PostComposer.preview.ts, launched with `-SHComposerPreview <variant>`):
 // background uploads per tile, a video being prepared, the posting bar, the guideline check,
-// a blocked public post with each strike sentence, paused public posting, a suspension, a
+// a blocked public post with the flagged text highlighted or the flagged image marked "Remove this
+// image" (Post waits; the same image attached again is marked by its content hash) and no strike
+// information, paused public posting and a suspension saying when posting works again, a
 // restored draft, a held post, the quota note near the limit with the limit-reached notes, the
 // Post button, the growing field, the 2,200-character counter, the photo-or-video camera and the
 // upload-time AI check of a public draft (checking dot, AI label with its hint). Named screenshots match the web reference states in
 // frontend/scripts/apple-reference.mjs (post-composer-<variant>).
 //
 // Web counterparts: frontend/src/lib/components/PostComposer.tsx, PostComposer.preview.ts,
-// frontend/src/lib/post-quota.ts, frontend/tests/components/post-composer-ai.spec.ts
+// frontend/src/lib/post-quota.ts, frontend/tests/components/post-composer-ai.spec.ts,
+// frontend/tests/components/composer-flagged.spec.ts
 // These run on simulators only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
 import XCTest
 
@@ -84,32 +87,77 @@ final class PostComposerUITests: SocialHubUITestCase {
         }
     }
 
-    func testBlockedPostStaysWithTheWarningStrike() {
-        snapshots("blockedWarning") { app in
+    /// A rejected public post names what to change and never mentions strikes (owner decisions,
+    /// 30 Nov 2026; web composer-flagged.spec.ts "static states").
+    func testBlockedTextIsHighlightedWithoutStrikeInformation() {
+        snapshots("blockedText") { app in
             waitFor(element(app, "post-blocked"))
             waitFor(app.staticTexts["This post violates the community guidelines: threat of violence"])
-            waitFor(app.staticTexts["The post threatens another person with violence."])
-            waitFor(app.staticTexts["This is a warning. Another violation within 30 days pauses public posting for 7 days."])
+            waitFor(app.staticTexts["It wasn’t published. Change the highlighted text and post again."])
+            XCTAssertEqual(element(app, "post-text-input").value as? String, "I know where you live.")
+            let note = element(app, "post-text-flag")
+            waitFor(note)
+            XCTAssertTrue(note.label.contains("This text breaks the community guidelines: threat of violence."))
+            XCTAssertTrue(note.label.contains("It looks like a threat of violence. Change it to post."))
+            XCTAssertFalse(app.buttons["share-post"].isEnabled, "Post waits until the text changes")
             XCTAssertTrue(app.links["Community Guidelines"].firstMatch.exists)
-            XCTAssertTrue(app.buttons["post-edit-retry"].isEnabled)
             XCTAssertEqual(app.buttons["post-edit-retry"].label, "Edit and try again")
-            XCTAssertEqual((element(app, "post-text-input").value as? String), "I know where you live.")
             XCTAssertFalse(element(app, "post-public-note").exists, "no general public-post note while posting")
+            XCTAssertNoStrikeText(app)
         }
-        let app = preview("blockedWarning")
+        let app = preview("blockedText")
         app.buttons["post-discard-post"].tap()
         XCTAssertTrue(element(app, "post-blocked").waitForNonExistence(timeout: 3))
-        XCTAssertFalse(element(app, "post-media-preview").exists)
     }
 
-    func testBlockedPostWithPausedPublicPosting() {
-        snapshots("blockedPaused") { app in
-            waitFor(element(app, "post-blocked"))
-            let strike = element(app, "post-strike")
-            waitFor(strike)
-            XCTAssertTrue(strike.label.hasPrefix("Public posting is paused until "))
-            XCTAssertTrue(strike.label.hasSuffix(". One more violation within 30 days suspends your account."))
+    func testFlaggedImageIsMarkedAndPostWaits() {
+        snapshots("flaggedImage") { app in
+            waitFor(element(app, "post-media-flagged"))
+            XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "post-media-flagged").count, 1)
+            XCTAssertEqual(app.descendants(matching: .any).matching(identifier: "post-media-preview").count, 2)
+            XCTAssertEqual(app.buttons["post-media-flag-remove"].label, "Remove this image")
+            let note = element(app, "post-media-flag")
+            XCTAssertTrue(note.label.contains("The marked image breaks the community guidelines: graphic violence."))
+            XCTAssertTrue(note.label.contains("Remove it to post."))
+            waitFor(app.staticTexts["It wasn’t published. Remove the marked image and post again."])
+            XCTAssertFalse(app.buttons["share-post"].isEnabled)
+            XCTAssertNoStrikeText(app)
         }
+    }
+
+    /// Post answers like the server: the attached image is flagged; removing it enables Post; the
+    /// same image attached again is marked at once (its content hash) and never sent.
+    func testFlagImageOnPostThenTheSameImageAgainIsMarked() {
+        let app = launch(appearance: "light", section: "posts", extra: ["-SHComposerPreview", "flagImageOnPost", "-SHTestPostPhoto"])
+        waitFor(element(app, "post-composer"))
+        app.buttons["post-add-media"].tap()
+        waitFor(element(app, "post-media-preview"))
+        app.buttons["share-post"].tap()
+        waitFor(element(app, "post-media-flagged"))
+        XCTAssertFalse(app.buttons["share-post"].isEnabled)
+        snapshot(app, "\(device)-light-post-composer-flagImageOnPost")
+        XCTAssertNoStrikeText(app)
+        app.buttons["post-media-flag-remove"].tap()
+        XCTAssertTrue(element(app, "post-media-preview").waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["share-post"].isEnabled)
+        app.buttons["post-add-media"].tap()
+        waitFor(element(app, "post-media-flagged"))
+        XCTAssertFalse(app.buttons["share-post"].isEnabled, "the same image is caught on this device")
+    }
+
+    func testFlagTextOnPostUntilItChanges() {
+        let app = preview("flagTextOnPost")
+        app.buttons["share-post"].tap()
+        let field = element(app, "post-text-input")
+        waitFor(element(app, "post-text-flag"))
+        XCTAssertEqual(field.value as? String, "I know where you live.")
+        XCTAssertFalse(app.buttons["share-post"].isEnabled)
+        snapshot(app, "\(device)-light-post-composer-flagTextOnPost")
+        XCTAssertNoStrikeText(app)
+        field.tap()
+        field.typeText(" See you at the market.")
+        XCTAssertTrue(element(app, "post-text-flag").waitForNonExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["share-post"].isEnabled)
     }
 
     func testPausedPublicPostingDisablesEveryone() {
@@ -120,21 +168,29 @@ final class PostComposerUITests: SocialHubUITestCase {
             XCTAssertTrue(app.buttons["audience-met"].isEnabled)
             let note = element(app, "post-paused-note")
             waitFor(note)
-            XCTAssertTrue(note.label.contains("after two violations."))
-            XCTAssertTrue(note.label.contains("One more violation within 30 days suspends your account."))
+            XCTAssertTrue(note.label.contains("Public posting is paused for your account. You can post publicly again on "))
+            XCTAssertTrue(note.label.contains("Details are in Settings → Account and profile → Moderation status."))
+            XCTAssertNoStrikeText(app)
         }
     }
 
     func testSuspendedAccountCannotPost() {
         snapshots("suspended") { app in
-            let restriction = element(app, "post-restriction")
+            let restriction = element(app, "post-restriction-text")
             waitFor(restriction)
-            XCTAssertTrue(restriction.label.hasPrefix("Your account is suspended until "))
-            XCTAssertTrue(restriction.label.hasSuffix(". You can still read posts and chat."))
+            XCTAssertTrue(restriction.label.hasPrefix("Posting is paused for your account. You can post again on "))
+            waitFor(app.staticTexts["You can still read posts and chat. Details are in Settings → Account and profile → Moderation status."])
             XCTAssertFalse(element(app, "post-text-input").isEnabled)
             XCTAssertFalse(app.buttons["post-add-media"].isEnabled)
             XCTAssertFalse(app.buttons["share-post"].isEnabled)
+            XCTAssertNoStrikeText(app)
         }
+    }
+
+    /// Strikes are private: the composer never names them.
+    private func XCTAssertNoStrikeText(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) {
+        let strike = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'strike' OR label CONTAINS[c] 'violation within'"))
+        XCTAssertEqual(strike.count, 0, "no strike information in the composer", file: file, line: line)
     }
 
     func testRestoredDraftCanBeDiscarded() {

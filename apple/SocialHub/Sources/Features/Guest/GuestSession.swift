@@ -246,6 +246,10 @@ final class GuestSession {
 
     /// Shows a banner once and announces it politely to VoiceOver.
     func push(_ banner: InAppBanner) {
+        if let live {
+            live.showBanner(banner)
+            return
+        }
         guard fixtureBanners.push(banner) else { return }
         Self.announce(banner)
     }

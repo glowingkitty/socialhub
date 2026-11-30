@@ -1,11 +1,13 @@
-// The composer's moderation and posting wording: the account's strikes and restrictions
-// (`moderation_status`, or `moderation.strikes` of a `post` result), the blocked-post warning,
-// the strike sentences, the paused/suspended notes, the error sentences and the single posting
-// progress bar (preparing → uploading → checking → done). Exact web strings.
+// The composer's moderation and posting wording: the account's standing (`moderation_status`,
+// or `moderation.strikes` of a `post` result; strikes themselves are private and never shown in
+// the composer, owner decision 30 Nov 2026), the blocked-post warning with what was flagged
+// (`moderation.flagged`), the paused/suspended notes ("You can post again on <date>" only while
+// restricted), the error sentences and the single posting progress bar (preparing → uploading →
+// checking → done). Exact web strings.
 //
-// Web counterparts: frontend/src/lib/components/PostComposer.tsx (VIOLATION_LABELS,
-// strikeMessage, postingBar, failure, restriction, pausedNote), frontend/src/lib/backend/types.ts
-// (ModerationStanding, PostModeration, PublishProgress, MediaUploadState)
+// Web counterparts: frontend/src/lib/components/PostComposer.tsx (VIOLATION_LABELS, flagLabel,
+// blockedHint, postingBar, failure, restriction, pausedNote), frontend/src/lib/backend/types.ts
+// (ModerationStanding, ModerationNotice, PostModeration, PublishProgress, MediaUploadState)
 import Foundation
 
 public struct ModerationStrike: Codable, Hashable, Sendable {
@@ -19,19 +21,57 @@ public struct ModerationStrike: Codable, Hashable, Sendable {
     /// The latest appeal's state ("pending", "upheld", "rejected"), if any.
     public var appeal: String?
     public var statement: ModerationStatement?
+    /// What it came from: repeated rejected posts (`attempt`), a confirmed report, or an interest tag.
+    public var source: String?
+    /// Attempt strikes: how many rejected posts it stands for (3 within 7 days, or 1 for a threat).
+    public var attemptsCounted: Int?
 
     public init(id: String? = nil, postId: String? = nil, category: String, reason: String, createdAt: Date? = nil,
-                expiresAt: Date? = nil, appeal: String? = nil, statement: ModerationStatement? = nil) {
+                expiresAt: Date? = nil, appeal: String? = nil, statement: ModerationStatement? = nil,
+                source: String? = nil, attemptsCounted: Int? = nil) {
         self.id = id; self.postId = postId; self.category = category; self.reason = reason
         self.createdAt = createdAt; self.expiresAt = expiresAt; self.appeal = appeal; self.statement = statement
+        self.source = source; self.attemptsCounted = attemptsCounted
     }
 
     public init(_ json: JSONValue) {
         self.init(id: json["id"].text, postId: json["post_id"].text, category: json["category"].string ?? "",
                   reason: json["reason"].string ?? "", createdAt: json["created_at"].string.flatMap(LivePosts.date),
                   expiresAt: json["expires_at"].string.flatMap(LivePosts.date), appeal: json["appeal"].string,
-                  statement: ModerationStatement(json["statement"]))
+                  statement: ModerationStatement(json["statement"]), source: json["source"].string,
+                  attemptsCounted: json["attempts_counted"].int)
     }
+}
+
+/// A post or comment of yours was reported and hidden (docs/specs/posting.md "Strikes"). Never
+/// names who reported it (web `ModerationNotice`).
+public struct ModerationNotice: Codable, Hashable, Sendable, Identifiable {
+    public var id: String
+    /// `post_hidden` or `comment_hidden`.
+    public var kind: String
+    public var postId: String
+    public var category: String
+    public var reason: String?
+    public var createdAt: Date?
+    public var seen: Bool
+    /// Where it opens: the own profile with the post pinned, or Settings → Moderation status.
+    public var link: String
+
+    public init(id: String, kind: String = "post_hidden", postId: String, category: String, reason: String? = nil,
+                createdAt: Date? = nil, seen: Bool = false, link: String) {
+        self.id = id; self.kind = kind; self.postId = postId; self.category = category; self.reason = reason
+        self.createdAt = createdAt; self.seen = seen; self.link = link
+    }
+
+    public init?(_ json: JSONValue) {
+        guard let id = json["id"].text, !id.isEmpty else { return nil }
+        self.init(id: id, kind: json["kind"].string ?? "post_hidden", postId: json["post_id"].text ?? "",
+                  category: json["category"].string ?? "", reason: json["reason"].string,
+                  createdAt: json["created_at"].string.flatMap(LivePosts.date), seen: json["seen"].bool ?? false,
+                  link: json["link"].string ?? "")
+    }
+
+    public var isComment: Bool { kind == "comment_hidden" }
 }
 
 public struct ModerationStanding: Equatable, Sendable {
@@ -45,13 +85,19 @@ public struct ModerationStanding: Equatable, Sendable {
     public var reviewPending: Bool
     /// Statements of reasons for the account's restrictions (public pause, suspension).
     public var restrictions: [ModerationStatement]
+    /// The next step for the active strikes in plain words (the server's; nil from older servers).
+    public var nextStep: String?
+    /// Hidden posts and comments of the last 30 days (a confirmed report): announced in-app once.
+    public var notices: [ModerationNotice]
 
     public init(activeStrikes: Int, strikes: [ModerationStrike] = [], publicPostsUntil: Date? = nil,
                 suspendedUntil: Date? = nil, next: String = "warning", suspendedFlag: Bool = false,
-                reviewPending: Bool = false, restrictions: [ModerationStatement] = []) {
+                reviewPending: Bool = false, restrictions: [ModerationStatement] = [],
+                nextStep: String? = nil, notices: [ModerationNotice] = []) {
         self.activeStrikes = activeStrikes; self.strikes = strikes; self.publicPostsUntil = publicPostsUntil
         self.suspendedUntil = suspendedUntil; self.next = next
         self.suspendedFlag = suspendedFlag; self.reviewPending = reviewPending; self.restrictions = restrictions
+        self.nextStep = nextStep; self.notices = notices
     }
 
     public init?(_ json: JSONValue) {
@@ -64,6 +110,8 @@ public struct ModerationStanding: Equatable, Sendable {
         suspendedFlag = json["suspended"].bool ?? false
         reviewPending = json["review_pending"].bool ?? false
         restrictions = (json["restrictions"].array ?? []).compactMap(ModerationStatement.init)
+        nextStep = json["next_step"].string
+        notices = (json["notices"].array ?? []).compactMap(ModerationNotice.init)
     }
 
     public func suspended(now: Date = Date()) -> Bool { suspendedFlag || (suspendedUntil.map { $0 > now } ?? false) }
@@ -72,19 +120,39 @@ public struct ModerationStanding: Equatable, Sendable {
     }
 }
 
+/// What the check flagged in a blocked post: the text and/or media by index in the order they
+/// were sent (`moderation.flagged`; each part checked on its own, only for blocked posts).
+public struct ModerationFlagged: Equatable, Sendable {
+    public var text: Bool
+    public var media: [Int]
+    public init(text: Bool, media: [Int] = []) { self.text = text; self.media = media }
+
+    public init?(_ json: JSONValue) {
+        guard json.object != nil else { return nil }
+        text = json["text"].bool ?? false
+        media = (json["media"].array ?? []).compactMap(\.int)
+    }
+}
+
 public struct PostModeration: Equatable, Sendable {
     public var outcome: String?
     public var category: String?
     public var reason: String?
     public var violation: Bool?
+    /// The account's standing (never shown in the composer: strikes are private, see Settings).
     public var strikes: ModerationStanding?
     /// The statement of reasons for a rejected post or edit.
     public var statement: ModerationStatement?
+    /// What was flagged (nil from older servers).
+    public var flagged: ModerationFlagged?
+    /// Whether this rejected attempt added a strike (`attempt.strike`; never shown in the composer).
+    public var attemptStrike: Bool?
 
     public init(outcome: String? = nil, category: String? = nil, reason: String? = nil, violation: Bool? = nil,
-                strikes: ModerationStanding? = nil, statement: ModerationStatement? = nil) {
+                strikes: ModerationStanding? = nil, statement: ModerationStatement? = nil,
+                flagged: ModerationFlagged? = nil, attemptStrike: Bool? = nil) {
         self.outcome = outcome; self.category = category; self.reason = reason; self.violation = violation; self.strikes = strikes
-        self.statement = statement
+        self.statement = statement; self.flagged = flagged; self.attemptStrike = attemptStrike
     }
 
     public init?(_ json: JSONValue) {
@@ -95,6 +163,8 @@ public struct PostModeration: Equatable, Sendable {
         violation = json["violation"].bool
         strikes = ModerationStanding(json["strikes"])
         statement = ModerationStatement(json["statement"])
+        flagged = ModerationFlagged(json["flagged"])
+        attemptStrike = json["attempt"]["strike"].bool
     }
 }
 
@@ -151,7 +221,10 @@ public enum ComposerCopy {
     public static let aiChecking = "Checking whether it is AI generated"
     public static let aiHint = "This looks AI-generated. It will be labelled as AI on your post."
     public static let guestDraft = "Create an account to share posts. Your draft stays here."
-    public static let pausedSecond = "One more violation within 30 days suspends your account."
+    /// Second line of the paused note (strikes stay private: only where the details are).
+    public static let pausedSecond = "Met and Close friends posts work as usual. Details are in Settings → Account and profile → Moderation status."
+    /// Second line of the suspended notice.
+    public static let restrictionDetail = "You can still read posts and chat. Details are in Settings → Account and profile → Moderation status."
     public static let waiting = "Waiting…"
     public static let uploading = "Uploading…"
     public static let uploadPaused = "Upload paused"
@@ -191,45 +264,58 @@ public enum ComposerCopy {
         return formatter.string(from: date)
     }
 
-    /// What the account's strikes mean, in one sentence (web `strikeMessage`).
-    public static func strikeMessage(_ standing: ModerationStanding?, now: Date = Date(), timeZone: TimeZone = .current) -> String {
-        guard let standing else { return "" }
-        if standing.activeStrikes >= 3 || standing.suspended(now: now) {
-            return "Your account is suspended until \(date(standing.suspendedUntil, timeZone: timeZone)) and will be reviewed."
-        }
-        if standing.activeStrikes == 2 || (standing.publicPostsUntil.map { $0 > now } ?? false) {
-            return "Public posting is paused until \(date(standing.publicPostsUntil, timeZone: timeZone)). One more violation within 30 days suspends your account."
-        }
-        if standing.activeStrikes == 1 {
-            return "This is a warning. Another violation within 30 days pauses public posting for 7 days."
-        }
-        return ""
-    }
-
-    /// The composer's sentence while suspended ("" otherwise).
+    /// The composer's sentence while suspended ("" otherwise). Strikes stay private (owner decision,
+    /// 30 Nov 2026): only when posting works again.
     public static func restriction(_ standing: ModerationStanding?, now: Date = Date(), timeZone: TimeZone = .current) -> String {
         guard let standing, standing.suspended(now: now) else { return "" }
         if standing.reviewPending {
-            return "Your account is suspended until a person has reviewed it. You can’t post or comment meanwhile; you can still read posts and chat."
+            let notBefore = (standing.suspendedUntil.map { $0 > now } ?? false) ? ", not before \(date(standing.suspendedUntil, timeZone: timeZone))" : ""
+            return "Posting is paused for your account. You can post again once a person has reviewed it\(notBefore)."
         }
-        return "Your account is suspended until \(date(standing.suspendedUntil, timeZone: timeZone)). You can still read posts and chat."
+        return "Posting is paused for your account. You can post again on \(date(standing.suspendedUntil, timeZone: timeZone))."
     }
 
     /// First line of the note under the audience choice while public posting is paused.
     public static func pausedFirst(_ standing: ModerationStanding?, timeZone: TimeZone = .current) -> String {
-        "Public posting is paused until \(date(standing?.publicPostsUntil, timeZone: timeZone)) after two violations."
+        "Public posting is paused for your account. You can post publicly again on \(date(standing?.publicPostsUntil, timeZone: timeZone))."
     }
 
     /// Pressing Post on an "Everyone" post while paused.
     public static func pausedError(_ standing: ModerationStanding?, timeZone: TimeZone = .current) -> String {
-        "Public posting is paused until \(date(standing?.publicPostsUntil, timeZone: timeZone)). Choose Met or Close friends."
+        "You can post publicly again on \(date(standing?.publicPostsUntil, timeZone: timeZone)). Choose Met or Close friends meanwhile."
+    }
+
+    /// The line under the blocked heading: what to change before posting again (web `blockedHint`).
+    public static func blockedHint(media: Bool, text: Bool) -> String {
+        if media && text { return "It wasn’t published. Change the highlighted text and remove the marked image, then post again." }
+        if media { return "It wasn’t published. Remove the marked image and post again." }
+        if text { return "It wasn’t published. Change the highlighted text and post again." }
+        return "It wasn’t published. You can edit it and try again."
+    }
+
+    /// The note under flagged text: the bold sentence and the rest (web `data-flag-note="text"`).
+    public static func textFlagNote(category: String?, reason: String) -> (heading: String, detail: String) {
+        ("This text breaks the community guidelines: \(violationLabel(category)).", joined(reason, "Change it to post."))
+    }
+
+    /// The note under the marked images (web `data-flag-note="media"`).
+    public static func mediaFlagNote(count: Int, category: String?, reason: String) -> (heading: String, detail: String) {
+        ("\(count == 1 ? "The marked image breaks" : "The marked images break") the community guidelines: \(violationLabel(category)).",
+         joined(reason, "Remove \(count == 1 ? "it" : "them") to post."))
+    }
+
+    /// The button on a flagged tile.
+    public static func removeFlagged(video: Bool) -> String { video ? "Remove this video" : "Remove this image" }
+
+    private static func joined(_ first: String, _ second: String) -> String {
+        first.isEmpty ? second : "\(first) \(second)"
     }
 
     /// The sentence for a failed live post (web `failure`); "" when the restriction note says it.
     public static func failure(_ error: Error) -> String {
         let raw = (error as? CoreError)?.raw ?? String(describing: error)
         if raw.contains("public_posting_paused") {
-            return "Public posting is paused. Choose Met or Close friends, or post publicly later. Your draft is still here."
+            return "Public posting is paused for now. Choose Met or Close friends, or post publicly later. Your draft is still here."
         }
         if raw.contains("account_suspended") { return "" }
         if raw.contains("post_rate_limited") || raw.contains("429") {

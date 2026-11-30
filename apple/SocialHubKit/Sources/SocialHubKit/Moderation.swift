@@ -8,7 +8,7 @@
 // Web counterparts: frontend/src/lib/components/StatementOfReasons.tsx (CATEGORY_LABELS,
 // decided, appealState), ReportSheet.tsx (REPORT_CATEGORIES and copy), PostEditDialog.tsx,
 // PostComments.tsx (CommentText, LINK), PostCard.tsx (edited mark, paid partnership),
-// PostComposer.tsx (strikes, suspended notice, paid question), frontend/src/lib/demo-moderation.ts,
+// PostComposer.tsx (suspended notice, paid question), frontend/src/lib/demo-moderation.ts,
 // frontend/src/lib/blocks.ts, frontend/src/lib/legal/LegalDocument.tsx (slug, GUIDELINE_SECTIONS),
 // frontend/src/lib/types.ts (ModerationStatement), frontend/src/lib/backend/types.ts
 // (ReportAnswer, EditResult, ReplyResult, ModerationStrike)
@@ -547,24 +547,15 @@ public enum PaidPartnershipCopy {
     public static func menuItem(paid: Bool) -> String { paid ? remove : mark }
 }
 
-// MARK: Strikes in the composer
+// MARK: Strikes
 
+/// Strikes are private (owner decision, 30 Nov 2026): listed only in Settings → Moderation status
+/// (ModerationStatus.swift `ModerationCopy`), never in the composer, on posts or on the profile.
 public enum StrikesCopy {
-    public static func summary(_ count: Int) -> String {
-        count == 1 ? "1 active strike on your account" : "\(count) active strikes on your account"
-    }
-
-    /// "Harassment or bullying · counts until 30 December 2026".
-    public static func title(_ strike: ModerationStrike, timeZone: TimeZone = .current) -> String {
-        "\(StatementCopy.categoryLabel(strike.category)) · counts until \(ComposerCopy.date(strike.expiresAt, timeZone: timeZone))"
-    }
-
     /// A strike without a statement (older servers).
-    public static func plain(_ strike: ModerationStrike, timeZone: TimeZone = .current) -> String {
-        "\(StatementCopy.categoryLabel(strike.category)). \(strike.reason) Counts until \(ComposerCopy.date(strike.expiresAt, timeZone: timeZone))."
-    }
+    public static func plain(_ strike: ModerationStrike) -> String { strike.reason }
 
-    public static let suspendedTitle = "Why your account is suspended"
+    /// The title of a rejected post's statement of reasons in the composer.
     public static let blockedTitle = "What this means"
 }
 
@@ -658,7 +649,8 @@ public enum DemoModeration {
     public static let rules: [(String, [String])] = [
         ("harassment", ["idiot", "moron", "loser"]),
         ("hate", ["subhuman"]),
-        ("violence", ["i know where you live", "watch him bleed"]),
+        ("threat", ["i know where you live", "i will hurt you", "watch your back"]),
+        ("violence", ["watch him bleed"]),
         ("sexual", ["nude pics", "explicit sex"]),
         ("spam", ["buy now", "limited offer", "free followers", "click this link", "dm me for crypto"]),
     ]
@@ -733,8 +725,31 @@ public struct DemoModerationStore: Codable, Equatable, Sendable {
     public var strikes: [ModerationStrike] = []
     /// Report ids sent for human review.
     public var reviews: [String] = []
+    /// A rejected attempt: when, the category, and whether a strike already counted it.
+    public struct Attempt: Codable, Equatable, Sendable {
+        public var at: Date
+        public var category: String
+        public var counted: Bool
+        public init(at: Date, category: String, counted: Bool) { self.at = at; self.category = category; self.counted = counted }
+    }
+    /// Rejected attempts (kept 30 days).
+    public var attempts: [Attempt] = []
+    /// Hidden posts of yours (a confirmed report).
+    public var notices: [ModerationNotice] = []
 
     public init() {}
+
+    enum CodingKeys: String, CodingKey { case answers, strikes, reviews, attempts, notices }
+
+    /// Stores written before the attempt rule have no attempts or notices.
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        answers = try container.decodeIfPresent([String: StoredAnswer].self, forKey: .answers) ?? [:]
+        strikes = try container.decodeIfPresent([ModerationStrike].self, forKey: .strikes) ?? []
+        reviews = try container.decodeIfPresent([String].self, forKey: .reviews) ?? []
+        attempts = try container.decodeIfPresent([Attempt].self, forKey: .attempts) ?? []
+        notices = try container.decodeIfPresent([ModerationNotice].self, forKey: .notices) ?? []
+    }
 
     public static let day: TimeInterval = 86_400
 
@@ -756,14 +771,50 @@ public struct DemoModerationStore: Codable, Equatable, Sendable {
         if !reviews.contains(reportId) { reviews.append(reportId) }
     }
 
-    /// A strike for one's own post or comment the demo check stopped.
-    @discardableResult
-    public mutating func strike(postId: String, category: String, reason: String, now: Date = Date()) -> ModerationStanding {
+    private mutating func addStrike(postId: String, category: String, reason: String, source: String, attempts: Int? = nil, now: Date) {
         strikes.append(ModerationStrike(
             id: "demo-strike-\(UUID().uuidString)", postId: postId, category: category, reason: reason,
             createdAt: now, expiresAt: now.addingTimeInterval(30 * Self.day), appeal: nil,
-            statement: DemoModeration.statement("strike", category: category, reason: reason, postId: postId)))
-        return standing(now: now)
+            statement: DemoModeration.statement("strike", category: category, reason: reason, postId: postId),
+            source: source, attemptsCounted: attempts))
+    }
+
+    /// One of your posts, comments or edits the demo check stopped before anyone saw it (an
+    /// attempt, like strikes.rs): one attempt gives no strike; three within 7 days give one; a
+    /// credible threat of violence gives one at once. Returns whether a strike was added.
+    @discardableResult
+    public mutating func attempt(postId: String, category: String, reason: String, now: Date = Date()) -> Bool {
+        attempts.append(Attempt(at: now, category: category, counted: category == "threat"))
+        var strike = false
+        if category == "threat" {
+            addStrike(postId: postId, category: category, reason: reason, source: "attempt", attempts: 1, now: now)
+            strike = true
+        } else {
+            let open = attempts.indices.filter {
+                !attempts[$0].counted && attempts[$0].category != "threat" && now.timeIntervalSince(attempts[$0].at) <= 7 * Self.day
+            }
+            if open.count >= 3 {
+                for index in open { attempts[index].counted = true }
+                addStrike(postId: postId, category: category, reason: reason, source: "attempt", attempts: open.count, now: now)
+                strike = true
+            }
+        }
+        attempts.removeAll { now.timeIntervalSince($0.at) > 30 * Self.day }
+        return strike
+    }
+
+    /// A report confirmed that one of your posts breaks the guidelines: a strike at once and a notice.
+    public mutating func hiddenByReport(postId: String, category: String, reason: String, kind: String = "post_hidden",
+                                        now: Date = Date(), noticeId: String = "demo-notice-\(UUID().uuidString)") {
+        addStrike(postId: postId, category: category, reason: reason, source: "report", now: now)
+        let encoded = postId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? postId
+        notices.append(ModerationNotice(id: noticeId, kind: kind, postId: postId, category: category, reason: reason,
+                                        createdAt: now, seen: false,
+                                        link: kind == "post_hidden" ? "/profile/own/posts/\(encoded)?notice=\(noticeId)#posts" : "/?moderation=status"))
+    }
+
+    public mutating func noticesSeen(_ ids: [String]) {
+        for index in notices.indices where ids.contains(notices[index].id) { notices[index].seen = true }
     }
 
     public mutating func appeal(postId: String) {
@@ -785,6 +836,7 @@ public struct DemoModerationStore: Codable, Equatable, Sendable {
                                   publicPostsUntil: suspended ? nil : pauseUntil,
                                   suspendedUntil: suspended ? now.addingTimeInterval(30 * Self.day) : nil,
                                   next: count == 0 ? "warning" : count == 1 ? "public_pause" : "suspension",
-                                  suspendedFlag: suspended, reviewPending: suspended, restrictions: restrictions)
+                                  suspendedFlag: suspended, reviewPending: suspended, restrictions: restrictions,
+                                  notices: notices.filter { now.timeIntervalSince($0.createdAt ?? now) <= 30 * Self.day })
     }
 }

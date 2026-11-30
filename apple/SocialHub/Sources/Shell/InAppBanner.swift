@@ -1,4 +1,5 @@
-// In-app banners for connection requests, accepted connections and new chat messages: a stack
+// In-app banners for connection requests, accepted connections, new chat messages and hidden
+// posts ("Moderation": opens the own post pinned or Moderation status and marks it seen): a stack
 // of at most three that slides in from the top inside the safe area. Each leaves after 5 s; a
 // touch or the Mac pointer over it pauses the countdown. Tapping opens its target, swiping up
 // (more than 32pt) or the × dismisses it. Reduce Motion fades instead of sliding. Each new
@@ -8,7 +9,7 @@
 // "System notifications later".
 //
 // Web counterparts: frontend/src/lib/components/NotificationBanner.tsx, NotificationBanner.css,
-// frontend/src/lib/notifications.ts
+// frontend/src/lib/notifications.ts, frontend/src/lib/moderation-notices.ts
 import SwiftUI
 import SocialHubKit
 
@@ -154,6 +155,8 @@ extension AppModel {
             if state.conversations.contains(where: { $0.id == id }) {
                 animate(reduced, Motion.page(reduced:)) { push(.chat(id)) }
             }
+        case .moderation(let link, let notice):
+            animate(reduced, Motion.page(reduced:)) { openModerationLink(link, notice: notice) }
         }
     }
 }

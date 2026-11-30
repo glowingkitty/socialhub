@@ -237,6 +237,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 return ["handle": args["handle"], "done": .number(Double(done)), "total": .number(Double(mediaChunks)),
                         "complete": .bool(done >= mediaChunks)]
             case "moderation_status": return moderation
+            case "moderation_notices_seen": return [:]
             case "post_quota": return quota
             case "media_preview", "media_feed", "media_poster", "media_keyframe", "media_discard", "post_delete": return [:]
             case "post": return postResult

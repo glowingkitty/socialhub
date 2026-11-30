@@ -12,8 +12,8 @@ import Foundation
 
 /// Bump a version when the document changes; an older stored version asks again.
 public enum LegalVersions {
-    public static let terms = "2026-11-29-draft"
-    public static let privacy = "2026-11-29-draft"
+    public static let terms = "2026-11-30-draft"
+    public static let privacy = "2026-11-30-draft"
 }
 
 public struct LocalConsent: Codable, Equatable, Sendable {

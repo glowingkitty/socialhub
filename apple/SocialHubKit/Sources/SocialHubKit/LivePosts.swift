@@ -388,6 +388,12 @@ extension LiveSession {
         return ModerationStanding(try await call("moderation_status"))
     }
 
+    /// Marks hidden-post notices as seen (`moderation_notices_seen {ids}`).
+    public func moderationNoticesSeen(_ ids: [String]) async throws {
+        guard phase == .signedIn, !ids.isEmpty else { return }
+        _ = try await call("moderation_notices_seen", ["ids": .array(ids.map(JSONValue.string))])
+    }
+
     /// What is left of the plan's posting quotas; nil without an account (web real.ts `quota`).
     public func postQuota() async throws -> PostQuota? {
         guard phase == .signedIn else { return nil }
@@ -397,7 +403,8 @@ extension LiveSession {
     /// Shares a post (web real.ts `publish`). The media usually uploaded already while the post
     /// was written; otherwise this starts or resumes them. On an error the uploads stay, so
     /// trying again doesn't send them again. A blocked post isn't stored: its media upload again
-    /// because the draft stays in the composer.
+    /// because the draft stays in the composer, except the items the check flagged (never sent
+    /// again; docs/specs/posting.md "Strikes").
     public func publishPost(text: String, audience: String, location: PostLocation?, media: [PreparedPostMedia],
                             paidPartnership: Bool? = nil,
                             progress: (@MainActor (PostingStage) -> Void)? = nil) async throws -> PublishOutcome {
@@ -413,7 +420,8 @@ extension LiveSession {
         let outcome = PublishOutcome(id: result["id"].text ?? "", status: status, reason: result["moderation"]["reason"].text,
                                      moderation: PostModeration(result["moderation"]))
         if outcome.blocked {
-            for item in media { uploads.add(item) }
+            let flagged = Set(outcome.moderation?.flagged?.media ?? [])
+            for (index, item) in media.enumerated() where !flagged.contains(index) { uploads.add(item) }
         } else if !outcome.needsPaidAnswer {
             try? await refreshFeed()
         }

@@ -3,8 +3,11 @@
 // upload in the background with progress per tile while the post is written. Post shows one bar
 // (preparing → uploading → "Publishing…" for public posts while they are checked → done)
 // and keeps going when the app goes to the background. A blocked public post stays here with the
-// guideline it broke, the reason and the strike; a held one says it waits for review. Paused
-// public posting disables "Everyone"; a suspension disables the composer. The unfinished post is
+// guideline it broke and the reason; a flagged image is marked "Remove this image" and flagged
+// text is highlighted, each with the reason, and Post waits until they are gone or changed (the
+// same picture attached again is marked at once by its content hash). No strike information
+// (strikes are private, Settings → Moderation status); paused public posting disables "Everyone"
+// and a suspension disables the composer, each saying when posting works again. The unfinished post is
 // restored after the app was closed. Each item of a PUBLIC draft is checked for AI generation
 // right after its upload (a quiet pulsing dot, then the AI label of published posts with a hint);
 // Met and close-friends drafts never are. The location uses the shared place picker (the same
@@ -117,7 +120,7 @@ struct PostComposer: View {
     private var picker: Picker? { composer.picker }
     private var canPost: Bool {
         composer.hasDraft && !composer.overText && !composer.publishing && composer.locating.isEmpty && !composer.suspended
-            && composer.paidQuestion == nil
+            && composer.paidQuestion == nil && !composer.hasFlags
             && !(composer.paused && composer.audience == "public") && composer.overQuota == nil
     }
     /// The quota note while a post is being written, only near the limit (2 or fewer posts left;
@@ -151,10 +154,16 @@ struct PostComposer: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !composer.restriction.isEmpty { restrictionNotice }
-            if let standing = composer.standing, !standing.strikes.isEmpty { StrikesPanel(standing: standing) { await composer.loadStanding() } }
             if composer.restored { restoredRow }
             textArea
+            if composer.textFlagged, let flag = composer.flaggedText {
+                flagNote(ComposerCopy.textFlagNote(category: flag.category, reason: flag.reason), identifier: "post-text-flag")
+            }
             if !composer.media.isEmpty || !composer.preparing.isEmpty { previews.transition(.opacity) }
+            if let first = composer.flaggedItems.first {
+                flagNote(ComposerCopy.mediaFlagNote(count: composer.flaggedItems.count, category: first.category, reason: first.reason),
+                         identifier: "post-media-flag")
+            }
             toolRow
             if let bar = composer.bar { postingBar(bar) }
             if picker == .camera {
@@ -176,7 +185,7 @@ struct PostComposer: View {
             if composer.pausedNote {
                 notice {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text(ComposerCopy.pausedFirst(composer.standing))
+                        Text(ComposerCopy.pausedFirst(composer.standing)).font(.lexend(14, .bold))
                         Text(ComposerCopy.pausedSecond)
                     }
                 }
@@ -286,16 +295,14 @@ struct PostComposer: View {
             .accessibilityElement(children: .combine)
     }
 
-    /// Suspended: the sentence, and while a person reviews it the statement of reasons (web
-    /// `.composer-restriction` with `data-suspended-notice`).
+    /// Suspended: when posting works again and where the details are (web `.composer-restriction`
+    /// with `data-suspended-notice`). No strike information.
     private var restrictionNotice: some View {
         VStack(alignment: .leading, spacing: 4) {
             Text(composer.restriction).font(.lexend(14, .bold))
                 .accessibilityIdentifier("post-restriction-text")
-            if let statement = composer.standing?.restrictions.first {
-                StatementOfReasonsView(statement: statement, noun: .account, title: StrikesCopy.suspendedTitle,
-                                       identifier: "post-restriction-statement")
-            }
+            Text(ComposerCopy.restrictionDetail)
+                .accessibilityIdentifier("post-restriction-detail")
         }
         .font(.lexend(14))
         .foregroundStyle(theme.ink)
@@ -391,10 +398,11 @@ struct PostComposer: View {
         .accessibilityIdentifier("post-discard-draft")
     }
 
-    /// "This post violates the community guidelines: …", the reason, the strike sentence, the
-    /// guidelines link and "Edit and try again" / "Discard post" (web `.composer-blocked`).
+    /// "This post violates the community guidelines: …", the reason, what to change (the marked
+    /// image, the highlighted text), the guidelines link and "Edit and try again" / "Discard post"
+    /// (web `.composer-blocked`). No strike information.
     private func blockedNotice(_ blocked: PostModeration) -> some View {
-        let strike = ComposerCopy.strikeMessage(blocked.strikes)
+        let hint = ComposerCopy.blockedHint(media: !composer.flaggedItems.isEmpty, text: composer.textFlagged)
         return VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(ComposerCopy.blockedHeading(blocked))
@@ -403,9 +411,7 @@ struct PostComposer: View {
                 if let reason = blocked.reason, !reason.isEmpty {
                     Text(reason).accessibilityIdentifier("post-blocked-reason")
                 }
-                if !strike.isEmpty {
-                    Text(strike).font(.lexend(14, .semibold)).accessibilityIdentifier("post-strike")
-                }
+                Text(hint).accessibilityIdentifier("post-blocked-hint")
             }
             if let statement = blocked.statement {
                 StatementOfReasonsView(statement: statement, noun: .post, onAppeal: blockedAppeal,
@@ -433,6 +439,23 @@ struct PostComposer: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Post not published")
         .accessibilityIdentifier("post-blocked")
+    }
+
+    /// What the check flagged, under the text or the attachments (web `.composer-flag-note`: a 3pt
+    /// accent edge on the soft surface, 8pt corners).
+    private func flagNote(_ note: (heading: String, detail: String), identifier: String) -> some View {
+        (Text(note.heading).font(.lexend(14, .bold)) + Text(" " + note.detail).font(.lexend(14)))
+            .foregroundStyle(theme.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 8).padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background {
+                RoundedRectangle(cornerRadius: 8).fill(theme.surfaceSoft)
+                    .overlay(alignment: .leading) { Rectangle().fill(theme.accent).frame(width: 3) }
+                    .clipShape(RoundedRectangle(cornerRadius: 8))
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier(identifier)
     }
 
     /// The single bar while posting: preparing → uploading → checking → done (web `.composer-posting`).
@@ -483,6 +506,7 @@ struct PostComposer: View {
     private var textArea: some View {
         @Bindable var bindable = composer
         let open = textFocused || composer.hasDraft
+        let flagged = composer.textFlagged
         return TextField("", text: $bindable.text, prompt: Text(ComposerCopy.placeholder).foregroundStyle(theme.muted), axis: .vertical)
             .font(.lexend(16))
             .lineSpacing(4)
@@ -496,11 +520,15 @@ struct PostComposer: View {
             .padding(12)
             .frame(minHeight: expanded ? 88 : 50, maxHeight: 168, alignment: .topLeading)
             .background(alignment: .topLeading) { textMeasure }
-            .background(RoundedRectangle(cornerRadius: 12).fill(theme.page))
+            .background(RoundedRectangle(cornerRadius: 12).fill(flagged ? theme.accentSoft : theme.page))
             .overlay(RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(composer.overText ? (theme.isDark ? Color.hex(0xf2b8b5) : Color.hex(0xb3261e)) : theme.line, lineWidth: 1))
+                .strokeBorder(composer.overText ? (theme.isDark ? Color.hex(0xf2b8b5) : Color.hex(0xb3261e)) : flagged ? theme.accent : theme.line, lineWidth: 1))
+            // Flagged text (web `textarea[data-flagged]`): accent border with a 2pt soft accent ring.
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(flagged ? theme.accentSoft : .clear, lineWidth: 2).padding(-2))
             .accessibilityLabel("Your post")
-            .accessibilityHint(composer.overText ? PostTextLimit.counter(composer.text) ?? "" : "")
+            .accessibilityValue(flagged ? "Flagged" : "")
+            .accessibilityHint(composer.overText ? PostTextLimit.counter(composer.text) ?? ""
+                               : flagged ? composer.flaggedText.map { ComposerCopy.textFlagNote(category: $0.category, reason: $0.reason).heading } ?? "" : "")
             .accessibilityIdentifier("post-text-input")
             .onChange(of: composer.text) { _, _ in composer.held = false }
     }
@@ -594,7 +622,60 @@ struct PostComposer: View {
         .accessibilityLabel("Attachments")
     }
 
-    private func attachmentTile(_ item: PreparedPostMedia) -> some View {
+    /// A flagged tile (or the same bytes as a flagged item; web `.composer-media-preview[data-flagged]`):
+    /// dimmed, an accent outline, and "Remove this image" across the bottom. Post waits until it goes.
+    private func flaggedTile(_ item: PreparedPostMedia, _ flag: FlaggedMedia) -> some View {
+        let noun = item.isVideo ? "video" : "photo"
+        return ZStack(alignment: .bottom) {
+            DraftMediaThumb(url: model.postDraft.files.url(item, .thumb))
+                .frame(width: 104, height: 104)
+                .grayscale(0.6)
+                .brightness(-0.3)
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+                .accessibilityLabel(item.isVideo ? "Video preview" : "Photo preview")
+                .accessibilityIdentifier("post-media-preview")
+            Button { openAttachment(item) } label: {
+                Color.clear
+                    .frame(width: 104, height: 104)
+                    .contentShape(RoundedRectangle(cornerRadius: 12))
+            }
+            .buttonStyle(.pressableFlat)
+            .accessibilityLabel("Open \(noun) preview")
+            .accessibilityIdentifier("post-media-open")
+            Button { composer.removeMedia(item.id) } label: {
+                Text(ComposerCopy.removeFlagged(video: item.isVideo))
+                    .font(.lexend(12, .semibold))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.center)
+                    .lineSpacing(1)
+                    .padding(.horizontal, 6).padding(.vertical, 4)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(RoundedRectangle(cornerRadius: 10).fill(theme.accent))
+                    .contentShape(RoundedRectangle(cornerRadius: 10))
+            }
+            .buttonStyle(.pressable)
+            .disabled(composer.locked)
+            .padding(4)
+            .accessibilityHint(ComposerCopy.mediaFlagNote(count: 1, category: flag.category, reason: flag.reason).heading)
+            .accessibilityIdentifier("post-media-flag-remove")
+        }
+        .frame(width: 104, height: 104)
+        // Web `outline: 3px; outline-offset: 2px`: drawn outside the tile, the layout unchanged.
+        .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(theme.accent, lineWidth: 3).padding(-5))
+        .accessibilityElement(children: .contain)
+        .accessibilityValue(flag.category.isEmpty ? "flagged" : flag.category)
+        .accessibilityIdentifier("post-media-flagged")
+    }
+
+    @ViewBuilder private func attachmentTile(_ item: PreparedPostMedia) -> some View {
+        if let flag = composer.flag(of: item.id) {
+            flaggedTile(item, flag)
+        } else {
+            plainTile(item)
+        }
+    }
+
+    private func plainTile(_ item: PreparedPostMedia) -> some View {
         let upload = composer.upload(item.id)
         let noun = item.isVideo ? "video" : "photo"
         let sending = upload?.sending == true
@@ -840,77 +921,6 @@ struct PostComposer: View {
                 onPublished(hasMedia)
             }
         }
-    }
-}
-
-/// "1 active strike on your account", opening to each strike with its statement of reasons and
-/// Appeal (web `.composer-standing` `<details>`).
-private struct StrikesPanel: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var theme
-    @Environment(\.reducedMotion) private var reduced
-    let standing: ModerationStanding
-    let reload: () async -> Void
-    @State private var open = false
-
-    private func appeal(_ strike: ModerationStrike) -> (() async throws -> Void)? {
-        guard let id = strike.postId else { return nil }
-        return {
-            try await model.appealPost(id)
-            await reload()
-        }
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button {
-                withAnimation(reduced ? nil : .easeInOut(duration: 0.2)) { open.toggle() }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 12, weight: .semibold))
-                        .rotationEffect(.degrees(open ? 90 : 0))
-                        .accessibilityHidden(true)
-                    Text(StrikesCopy.summary(standing.strikes.count)).font(.lexend(14, .semibold))
-                    Spacer(minLength: 0)
-                }
-                .foregroundStyle(theme.ink)
-                .frame(minHeight: 44)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.pressableFlat)
-            .accessibilityValue(open ? "Expanded" : "Collapsed")
-            .accessibilityIdentifier("post-standing-summary")
-            if open {
-                VStack(alignment: .leading, spacing: 14) {
-                    let message = ComposerCopy.strikeMessage(standing)
-                    if !message.isEmpty {
-                        Text(message).font(.lexend(14, .semibold)).accessibilityIdentifier("post-standing-message")
-                    }
-                    ForEach(Array(standing.strikes.enumerated()), id: \.offset) { index, strike in
-                        if let statement = strike.statement {
-                            StatementOfReasonsView(statement: statement, noun: .account, appeal: strike.appeal,
-                                                   onAppeal: appeal(strike),
-                                                   title: StrikesCopy.title(strike), identifier: "post-strike-\(index)")
-                        } else {
-                            Text(StrikesCopy.plain(strike)).font(.lexend(14)).accessibilityIdentifier("post-strike-\(index)")
-                        }
-                    }
-                }
-                .padding(.top, 4)
-                .padding(.bottom, 4)
-                .transition(.opacity)
-            }
-        }
-        .foregroundStyle(theme.ink)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(.horizontal, 12)
-        .padding(.vertical, 4)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16).fill(theme.surfaceSoft))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(theme.line, lineWidth: 1))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("post-standing")
     }
 }
 

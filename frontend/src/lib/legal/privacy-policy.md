@@ -1,6 +1,6 @@
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-Version: 2026-11-29-draft
+Version: 2026-11-30-draft
 
 Last updated: 30 November 2026
 

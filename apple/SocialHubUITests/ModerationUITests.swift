@@ -4,13 +4,17 @@
 // and a blocked public edit's statement of reasons, comments (options menu, the post author's
 // Delete, plain-text links from people who haven't met the author, "Checking…" for public
 // comments and a stopped one's statement), a removed post's statement with Appeal and the
-// guideline section, the suspended-pending-review notice, the paid partnership label, menu toggle
-// and question, and the composer's strikes. Posts are seeded with `-SHModerationPreview`
+// guideline section and the "Hidden: …" line, the suspended-pending-review notice without strike
+// details, the paid partnership label, menu toggle and question, Settings → Account and profile →
+// Moderation status (strikes are private: listed only there), the attempt rule (one stopped edit
+// gives no strike, three do) and a hidden-post notice (banner → the post pinned on your own
+// profile with the next step and Appeal). Posts are seeded with `-SHModerationPreview`
 // (ModerationPreviewStates.swift), composer states with `-SHComposerPreview`. Named screenshots
 // match the web reference states in frontend/scripts/apple-reference.mjs (post-report-sheet-*,
 // post-edit-dialog*, post-card-*, post-comments-moderation, post-composer-*).
 //
-// Web counterparts: frontend/tests/flows/moderation.spec.ts, frontend/tests/components/moderation-ui.spec.ts
+// Web counterparts: frontend/tests/flows/moderation.spec.ts, frontend/tests/components/moderation-ui.spec.ts,
+// frontend/src/lib/components/ModerationStatus.preview.ts
 // These run on simulators only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
 import XCTest
 
@@ -160,15 +164,143 @@ final class ModerationUITests: SocialHubUITestCase {
         waitFor(element(app, "post-edited-seed-own"))
         XCTAssertTrue((element(app, "post-edited-seed-own").value as? String ?? "").hasPrefix("Edited "))
 
-        // The strike from the blocked edit is listed in the composer with its statement.
-        let summary = app.buttons["post-standing-summary"]
-        for _ in 0..<6 where !summary.exists { app.swipeDown() }
-        waitFor(summary)
-        XCTAssertEqual(summary.label, "1 active strike on your account")
-        summary.tap()
-        waitFor(element(app, "post-strike-0"))
-        XCTAssertTrue(element(app, "post-strike-0-decision").label.hasPrefix("Spam or ads · counts until"))
-        XCTAssertEqual(element(app, "post-strike-0-appeal-how").label, "You appealed. A person is reviewing it.")
+        // One rejected attempt gives no strike, and strikes are never shown in the composer or on posts.
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'strike'")).count, 0)
+        openModerationStatus(app)
+        waitFor(element(app, "moderation-no-strikes"))
+        XCTAssertEqual(element(app, "moderation-no-strikes").label, "No active strikes.")
+    }
+
+    /// Settings → Account and profile → Moderation status (web `openSettings(page, 'Account and profile')`).
+    private func openModerationStatus(_ app: XCUIApplication) {
+        app.buttons["open-menu"].tap()
+        waitFor(element(app, "demo-menu"))
+        openSettingsGroup(app, "account")
+        app.buttons["menu-moderation-status"].tap()
+        waitFor(element(app, "moderation-status"))
+    }
+
+    private func closeSettings(_ app: XCUIApplication) {
+        app.buttons["Close settings"].firstMatch.tap()
+        XCTAssertTrue(element(app, "demo-menu").waitForNonExistence(timeout: 3))
+    }
+
+    /// One stopped edit gives no strike, three within 7 days give one, a threat counts at once
+    /// (only Settings shows it; web moderation.spec.ts "stopped attempts").
+    func testStoppedAttemptsCountOnlyWhenRepeatedOrAThreat() {
+        let app = seeded("flows")
+        waitFor(element(app, "post-seed-own"))
+        func blockedEdit(_ text: String) {
+            openMenu(app, post: "seed-own", item: "edit")
+            let field = element(app, "post-edit-text")
+            waitFor(field)
+            field.tap()
+            field.press(forDuration: 1.0)
+            if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
+            field.typeText(text)
+            app.buttons["post-edit-save"].tap()
+            waitFor(element(app, "post-edit-statement"))
+            XCTAssertEqual(element(app, "post-edit-statement-decision").label, "Your edit wasn’t published. Your post shows the previous version.")
+            app.buttons["post-edit-cancel"].tap()
+            XCTAssertTrue(element(app, "post-edit-dialog").waitForNonExistence(timeout: 3))
+        }
+        func strikes() -> Int {
+            openModerationStatus(app)
+            let count = element(app, "moderation-no-strikes").exists ? 0
+                : app.descendants(matching: .any).matching(NSPredicate(format: "identifier MATCHES 'moderation-strike-[0-9]+'")).count
+            closeSettings(app)
+            return count
+        }
+        blockedEdit("Buy now: limited offer on sardines!")
+        blockedEdit("Free followers for everyone who buys sardines.")
+        XCTAssertEqual(strikes(), 0)
+        blockedEdit("Click this link for a limited offer.")
+        XCTAssertEqual(strikes(), 1)
+        blockedEdit("I will hurt you if you take my sardines.")
+        XCTAssertEqual(strikes(), 2)
+        openModerationStatus(app)
+        waitFor(app.staticTexts["3 posts stopped before publishing within 7 days."])
+        XCTAssertTrue(text(app, containing: "Threat of violence").exists)
+        XCTAssertTrue(element(app, "moderation-restriction-text").label.hasPrefix("Public posting is paused until"))
+    }
+
+    /// Settings → Moderation status: strikes with when they end and Appeal, the next step, hidden
+    /// posts and the rules (web moderation-ui.spec.ts; ModerationStatus.preview.ts states).
+    func testModerationStatusListsStrikesNextStepNoticesAndRules() {
+        for appearance in ["light", "dark"] {
+            let app = seeded("status", appearance: appearance)
+            openModerationStatus(app)
+            let strike = element(app, "moderation-strike-0")
+            waitFor(strike)
+            XCTAssertTrue(element(app, "moderation-strike-0-head").label.contains("Harassment or bullying"))
+            XCTAssertTrue(element(app, "moderation-strike-0-head").label.contains("Counts until"))
+            XCTAssertEqual(element(app, "moderation-strike-0-source").label,
+                           "A post or comment of yours was reported and breaks the guidelines.")
+            XCTAssertTrue(element(app, "moderation-next-step").label.contains("A second strike within that time means 7 days without public posting"))
+            XCTAssertTrue(element(app, "moderation-next-step").label.contains("it is not deleted"))
+            XCTAssertTrue(element(app, "moderation-notice-notice-1").label.contains("A post of yours was hidden")
+                          || text(app, containing: "A post of yours was hidden").exists)
+            XCTAssertTrue(text(app, containing: "Three stopped posts within 7 days count as one strike").exists)
+            snapshot(app, "\(device)-\(appearance)-moderation-status")
+            if appearance == "light" {
+                app.buttons["moderation-strike-0-appeal"].tap()
+                waitFor(element(app, "moderation-strike-0-sent"))
+            }
+            app.terminate()
+        }
+        let paused = seeded("statusPaused")
+        openModerationStatus(paused)
+        waitFor(element(paused, "moderation-strike-1"))
+        XCTAssertTrue(element(paused, "moderation-restriction-text").label.hasPrefix("Public posting is paused until"))
+        waitFor(paused.staticTexts["3 posts stopped before publishing within 7 days."])
+        snapshot(paused, "\(device)-light-moderation-status-paused")
+        paused.terminate()
+
+        let none = launch(section: "posts")
+        openModerationStatus(none)
+        waitFor(element(none, "moderation-no-strikes"))
+        XCTAssertFalse(element(none, "moderation-restriction").exists)
+    }
+
+    /// `?moderation=status` (a hidden comment's notice) opens Settings at Moderation status.
+    func testModerationStatusLink() {
+        let app = launch(section: "posts", extra: ["-SHOpenURL", "https://socialhub-ui-demo.vercel.app/?moderation=status"])
+        waitFor(element(app, "settings-subpage-moderation"))
+        waitFor(element(app, "moderation-status"))
+        app.buttons["moderation-back"].tap()
+        waitFor(app.buttons["menu-moderation-status"])
+    }
+
+    /// A hidden-post notice: one "Moderation" banner (no content, never who reported it) that opens
+    /// the own profile's Posts tab with the post pinned on top, marked, the next step and Appeal;
+    /// seen, no banner after a relaunch (web moderation.spec.ts "a hidden-post notice opens …").
+    func testHiddenPostNoticeOpensThePinnedPost() {
+        let app = seeded("notice")
+        let banner = app.buttons["banner-open-moderation-n-1"]
+        waitFor(banner)
+        XCTAssertTrue(banner.label.hasPrefix("Moderation: Your post was hidden. It breaks the community guidelines. See why and appeal."))
+        XCTAssertFalse(banner.label.contains("A post someone reported."))
+        snapshot(app, "\(device)-light-moderation-banner")
+        banner.tap()
+        let pinned = element(app, "hidden-post-seed-hidden")
+        waitFor(pinned)
+        XCTAssertEqual(element(app, "post-hidden-notice-seed-hidden").label,
+                       "Hidden: this post was reported and breaks the community guidelines: Spam or ads")
+        let next = element(app, "hidden-post-next-step")
+        waitFor(next)
+        XCTAssertTrue(next.label.contains("A second strike within that time means 7 days without public posting"))
+        XCTAssertTrue(next.label.contains("not deleted"))
+        snapshot(app, "\(device)-light-own-profile-hidden-post")
+        app.buttons["post-statement-seed-hidden-appeal"].tap()
+        waitFor(element(app, "post-statement-seed-hidden-sent"))
+        // The profile header shows no strike information.
+        XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'strike' AND NOT (label CONTAINS[c] 'second strike')")).count, 0)
+        app.terminate()
+
+        // Seen: no banner after a relaunch.
+        let again = launch(section: "posts", extra: ["-SHKeepModeration"])
+        waitFor(element(again, "post-composer"))
+        XCTAssertTrue(again.buttons["banner-open-moderation-n-1"].waitForNonExistence(timeout: 3))
     }
 
     func testEditDialogShowsTextPlaceAndDisclosure() {
@@ -268,6 +400,9 @@ final class ModerationUITests: SocialHubUITestCase {
             XCTAssertEqual(element(app, "post-statement-seed-removed-decision").label, "Your post was removed. Only you can see it.")
             XCTAssertTrue(element(app, "post-statement-seed-removed-why").label.hasPrefix("Harassment or bullying."))
             XCTAssertTrue(element(app, "post-statement-seed-removed-how").label.hasPrefix("This decision was made automatically"))
+            XCTAssertEqual(element(app, "post-hidden-notice-seed-removed").label,
+                           "Hidden: this post was reported and breaks the community guidelines: Harassment or bullying")
+            XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'strike' OR label CONTAINS[c] 'reported by'")).count, 0)
             snapshot(app, "\(device)-\(appearance)-post-card-own-removed")
             guard appearance == "light" else { app.terminate(); continue }
 
@@ -284,8 +419,9 @@ final class ModerationUITests: SocialHubUITestCase {
 
             for _ in 0..<6 where !element(app, "post-restriction").exists { app.swipeDown() }
             waitFor(element(app, "post-restriction"))
-            XCTAssertTrue(element(app, "post-restriction-text").label.hasPrefix("Your account is suspended until a person has reviewed it."))
-            XCTAssertTrue(element(app, "post-restriction-text").label.contains("you can still read posts and chat"))
+            XCTAssertTrue(element(app, "post-restriction-text").label.hasPrefix("Posting is paused for your account. You can post again once a person has reviewed it"))
+            XCTAssertTrue(element(app, "post-restriction-detail").label.hasPrefix("You can still read posts and chat."))
+            XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] 'strike'")).count, 0)
             XCTAssertFalse(element(app, "post-text-input").isEnabled)
             app.terminate()
         }
@@ -370,21 +506,12 @@ final class ModerationUITests: SocialHubUITestCase {
 
     func testComposerModerationStates() {
         for appearance in ["light", "dark"] {
-            let strikes = composer("strikes", appearance: appearance)
-            let summary = strikes.buttons["post-standing-summary"]
-            waitFor(summary)
-            XCTAssertEqual(summary.label, "1 active strike on your account")
-            summary.tap()
-            waitFor(element(strikes, "post-strike-0"))
-            XCTAssertTrue(element(strikes, "post-strike-0-decision").label.hasPrefix("Harassment or bullying · counts until"))
-            XCTAssertTrue(strikes.buttons["post-strike-0-appeal"].exists)
-            snapshot(strikes, "\(device)-\(appearance)-post-composer-strikes")
-            strikes.terminate()
-
+            // No strike information; only a restriction says when posting works again.
             let review = composer("suspendedReview", appearance: appearance)
             waitFor(element(review, "post-restriction"))
-            XCTAssertTrue(element(review, "post-restriction-text").label.hasPrefix("Your account is suspended until a person has reviewed it."))
-            XCTAssertTrue(element(review, "post-restriction-statement").exists)
+            XCTAssertTrue(element(review, "post-restriction-text").label.hasPrefix("Posting is paused for your account. You can post again once a person has reviewed it"))
+            XCTAssertTrue(element(review, "post-restriction-detail").label.contains("Settings → Account and profile → Moderation status"))
+            XCTAssertFalse(element(review, "post-standing").exists)
             XCTAssertFalse(element(review, "post-text-input").isEnabled)
             snapshot(review, "\(device)-\(appearance)-post-composer-suspendedReview")
             review.terminate()

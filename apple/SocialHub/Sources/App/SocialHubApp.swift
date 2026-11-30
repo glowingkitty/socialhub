@@ -148,9 +148,21 @@ struct RootView: View {
             // Request pushes: the device token, sent again whenever an account signs in.
             .task { AlertPushes.shared.start(model) }
             .task(id: model.guest.live?.isSignedIn == true) { await AlertPushes.shared.sync() }
+            // Hidden-post notices (a confirmed report): an in-app banner once per notice, a local
+            // notification when one is found while the app goes to the background (web
+            // moderation-notices.ts and the service worker's push; AppModel+Moderation.swift).
+            .task {
+                ModerationNotifications.install(model)
+                await model.checkModerationNotices()
+            }
+            .onChange(of: model.livePostsActive) { _, active in
+                if active { Task { await model.checkModerationNotices() } }
+            }
             .onChange(of: scenePhase) { _, phase in
                 model.guest.live?.setAppActive(phase == .active)
                 (model.calls as? CallEngine)?.setAppActive(phase == .active)
+                if phase == .active { Task { await model.checkModerationNotices() } }
+                if phase == .background { Task { await model.checkModerationNotices(background: true) } }
             }
             // Own post links, `/p/<id>`, share links `/s/<token>#k=<key>` (they open the
             // author's profile with the post pinned) and invite links `/i/<token>#f=…&n=…` (the

@@ -19,13 +19,16 @@ public struct StoredPostDraft: Codable, Equatable, Sendable {
     public var locationChoice: String?
     public var exactSpot: GeoPoint?
     public var media: [PreparedPostMedia]
+    /// Items the check flagged in this draft (content hashes only): never sent again.
+    public var flagged: [FlaggedMedia]?
     public var savedAt: Date
 
     public init(text: String, audience: String, location: PostLocation? = nil, place: MeetingPlace? = nil,
                 locationChoice: String? = nil, exactSpot: GeoPoint? = nil, media: [PreparedPostMedia] = [],
-                savedAt: Date = Date()) {
+                flagged: [FlaggedMedia]? = nil, savedAt: Date = Date()) {
         self.text = text; self.audience = audience; self.location = location; self.place = place
-        self.locationChoice = locationChoice; self.exactSpot = exactSpot; self.media = media; self.savedAt = savedAt
+        self.locationChoice = locationChoice; self.exactSpot = exactSpot; self.media = media
+        self.flagged = flagged?.isEmpty == true ? nil : flagged; self.savedAt = savedAt
     }
 
     /// The location a restored draft carries (web PostComposer restore): a new draft's as saved;
