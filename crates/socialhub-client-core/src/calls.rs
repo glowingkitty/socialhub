@@ -81,7 +81,7 @@ pub fn call_duration(seconds: u64) -> String {
     let minutes = (seconds + 30) / 60;
     if minutes < 60 {
         format!("{minutes} min")
-    } else if minutes % 60 == 0 {
+    } else if minutes.is_multiple_of(60) {
         format!("{} h", minutes / 60)
     } else {
         format!("{} h {} min", minutes / 60, minutes % 60)
