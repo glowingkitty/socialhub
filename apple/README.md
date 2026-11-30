@@ -627,6 +627,11 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
   ConnectionSettingsView, AlertPushes, the new macOS `aps-environment` entitlement). Export/upload
   fails on the same App ID capabilities (Associated Domains, Push Notifications, cloud signing):
   Marco. Request pushes (APNs alerts) need Push Notifications on the App ID too.
+- TestFlight 0.2.0 (202611301604, commit 6af661d, 30 Nov 2026): the iOS and macOS archives succeed
+  with profile backgrounds and the own-profile picture/background sheets (first compile; one kit
+  fix on the way: `ProfileBackgrounds.swift` imports CoreGraphics on Darwin, where `.zero` and
+  `CGRect(x:y:width:height:)` live). Export/upload fails on the same App ID capabilities
+  (Associated Domains, Push Notifications, cloud signing): Marco.
 - Calls corrections (Marco, 30 Nov 2026, web `b01bfdd`): the security code is hidden until the call
   screen's ••• menu (`Menu`, "Call options") → **Verify encryption**, with the line "Compare these
   with Lena: if you both see the same four, nobody else can listen in." and Done; the guest
