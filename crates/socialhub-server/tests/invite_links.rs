@@ -232,8 +232,13 @@ fn a_silent_reject_looks_pending_to_the_requester_and_can_be_undone() {
     assert_eq!(again["id"], request_id.as_str());
     assert_eq!(again["state"], "pending");
     assert_eq!(s.count("SELECT count(*) FROM connection_requests"), 1);
+    // The owner can still look the requester up (Settings lists who they rejected), and the
+    // requester still sees the owner, as with any pending request.
+    let requester_id = id(&requester.account);
+    owner.person(&requester_id).unwrap();
+    requester.person(&id(&owner.account)).unwrap();
     // A rejected request cannot be accepted until it is restored.
-    assert!(owner.accept_connection(&request_id).is_err());
+    fail(owner.accept_connection(&request_id), "not_pending");
     assert_eq!(s.count("SELECT count(*) FROM connections"), 0);
     owner.restore_connection(&request_id).unwrap();
     assert_eq!(incoming(&mut owner)[0]["state"], "pending");

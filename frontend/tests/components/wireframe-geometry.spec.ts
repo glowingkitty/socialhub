@@ -97,7 +97,7 @@ for(const screen of [
 ])test(`${screen.route} phone retains its first-card reference position`,async({page},info)=>{
  test.skip(info.project.name!=='phone');await page.setViewportSize({width:390,height:812});await page.goto(`/${screen.route}`);
  // People: the demo's request cards sit above the grid (docs/specs/invite-links.md); the reference is the grid without them.
- if(screen.route==='people'){for(let i=0;i<3;i++)await page.getByRole('button',{name:/^Reject /}).click();await page.reload();}
+ if(screen.route==='people'){for(const name of ['Amina','Sofia','Ellie']){await page.getByRole('button',{name:`Reject ${name}`,exact:true}).click();}await expect(page.getByTestId('request-card')).toHaveCount(0);await page.reload();await expect(page.getByTestId('request-card')).toHaveCount(0);}
  await geometry(page.locator(screen.selector).first(),screen.box);await healthy(page);await screenshot(page,`${screen.route}-phone-390x812`);
 });
 test('desktop profile route retains People master list and original right-panel geometry',async({page},info)=>{

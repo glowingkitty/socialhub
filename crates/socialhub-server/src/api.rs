@@ -673,7 +673,7 @@ pub(crate) async fn peer_visible(
 ) -> Result<bool> {
     Ok(sqlx::query_scalar(
         "SELECT $1 = $2 OR EXISTS(SELECT 1 FROM connections WHERE owner_id=$1 AND peer_id=$2 AND active)
-         OR EXISTS(SELECT 1 FROM connection_requests WHERE state='pending'
+         OR EXISTS(SELECT 1 FROM connection_requests WHERE state IN ('pending','rejected')
                    AND ((sender_id=$2 AND recipient_id=$1) OR (sender_id=$1 AND recipient_id=$2)))
          OR EXISTS(SELECT 1 FROM conversation_members a JOIN conversation_members b USING(conversation_id)
                    WHERE a.account_id=$1 AND b.account_id=$2 AND a.active AND b.active)",
