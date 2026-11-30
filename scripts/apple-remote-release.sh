@@ -34,6 +34,9 @@ say() { printf '[apple-release] %s\n' "$*"; }
 die() { printf '[apple-release] FAILED: %s\n' "$*" >&2; exit 1; }
 
 config="${SOCIALHUB_APPLE_REMOTE_ENV:-$HOME/.config/socialhub/apple-remote.env}"
+# Upper bound for the Mac step (waiting for the Xcode lock, build, archive, upload): a hung step
+# fails with a message instead of waiting forever.
+mac_timeout_minutes="${SOCIALHUB_MAC_TIMEOUT_MINUTES:-180}"
 mac_args=() wait=1 wait_minutes=45 ios=1 mac=1 upload=1 tests_only=0 mac_tests=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -152,8 +155,11 @@ MAC
   # printf with no arguments would still print one empty quoted word.
   (( ${#mac_args[@]} )) && printf ' %q' "${mac_args[@]}"
   printf ' </dev/null\n'
-} | { say "waiting for the Mac's Xcode lock (another Apple run may be going)"; ssh "${ssh_opts[@]}" "$SSH_TARGET" "lockf -k -t 7200 $(printf %q "$SOCIALHUB_MAC_XCODE_LOCK") /bin/bash -s"; } 2>&1 | tee "$log"
+} | { say "waiting for the Mac's Xcode lock (another Apple run may be going)"
+      timeout --kill-after=60 "${mac_timeout_minutes}m" ssh "${ssh_opts[@]}" "$SSH_TARGET" "lockf -k -t 7200 $(printf %q "$SOCIALHUB_MAC_XCODE_LOCK") /bin/bash -s"; } 2>&1 | tee "$log"
 status=("${PIPESTATUS[@]}")
+(( status[1] == 124 || status[1] == 137 )) \
+  && die "the Mac step did not finish within ${mac_timeout_minutes} min (lock wait + build + upload; SOCIALHUB_MAC_TIMEOUT_MINUTES); last lines in $log. Check the Mac: pgrep -fl apple-testflight.sh"
 set -e
 # Copy the newest mac-check results back (small files only; build products and result bundles stay).
 results="$root/.local/apple-release/$build"
