@@ -82,7 +82,7 @@ final class WebRTCCallMedia: NSObject, CallMedia {
     private func preferVP8(_ transceiver: LKRTCRtpTransceiver) {
         let codecs = Self.factory.rtpSenderCapabilities(forKind: "video").codecs
             .filter { ["vp8", "rtx"].contains($0.name.lowercased()) }
-        if codecs.contains(where: { $0.name.lowercased() == "vp8" }) { try? transceiver.setCodecPreferences(codecs) }
+        if codecs.contains(where: { $0.name.lowercased() == "vp8" }) { try? transceiver.setCodecPreferences(codecs, error: ()) }
     }
     private func cryptor(sender: LKRTCRtpSender) {
         if let c = LKRTCFrameCryptor(factory: Self.factory, rtpSender: sender, participantId: me, algorithm: .aesGcm, keyProvider: keys) {
