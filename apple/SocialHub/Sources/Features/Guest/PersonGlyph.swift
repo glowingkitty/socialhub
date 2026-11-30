@@ -53,14 +53,15 @@ struct PersonGlyphCircle: View {
     }
 }
 
-/// A person's round photo, or the glyph when there is none (requests, banners, own profile).
+/// A person's round photo or generated avatar; the glyph without a person, or for your own
+/// profile before this device has an identity (banners, own profile).
 struct PersonPhotoOrGlyph: View {
     let person: Person?
     var size: CGFloat
     var ring: CGFloat = 0
 
     var body: some View {
-        if let person, !person.avatar.isEmpty {
+        if let person, !person.avatar.isEmpty || GeneratedAvatars.shows(person.id) {
             PersonPhoto(person: person, size: size, ring: ring)
         } else {
             PersonGlyphCircle(size: size, ring: ring, scale: 0.74, inset: 0)

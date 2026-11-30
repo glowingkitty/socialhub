@@ -330,21 +330,23 @@ public struct ProfileImageStatus: Equatable, Sendable {
 /// What an avatar shows: a saved picture (path, AI label), the initials, or the person icon.
 public enum ProfileAvatar: Equatable, Sendable {
     case picture(path: String, ai: Bool)
-    case initials
+    /// No photo: the generated avatar of the identity's public key (GeneratedAvatar.swift).
+    case generated
+    /// No identity on this device yet: the person glyph.
     case personIcon
 
-    /// The own avatar (web applyOwnAvatar): guests the person icon; accounts the private photo
-    /// (what people they met see), else the public one (with its AI label), else initials.
-    public static func own(signedIn: Bool, privatePath: String?, publicPath: String?, publicAi: Bool) -> ProfileAvatar {
-        guard signedIn else { return .personIcon }
-        if let privatePath { return .picture(path: privatePath, ai: false) }
-        if let publicPath { return .picture(path: publicPath, ai: publicAi) }
-        return .initials
+    /// The own avatar (web applyOwnAvatar + avatarSrc): accounts the private photo (what people
+    /// they met see), else the public one (with its AI label); without a photo the generated
+    /// avatar once this device has an identity (guests too), else the person icon.
+    public static func own(signedIn: Bool, hasIdentity: Bool, privatePath: String?, publicPath: String?, publicAi: Bool) -> ProfileAvatar {
+        if signedIn, let privatePath { return .picture(path: privatePath, ai: false) }
+        if signedIn, let publicPath { return .picture(path: publicPath, ai: publicAi) }
+        return hasIdentity ? .generated : .personIcon
     }
 
-    /// Someone else: the picture decrypted or fetched for them, else initials.
+    /// Someone else: the picture decrypted or fetched for them, else their generated avatar.
     public static func person(path: String?, ai: Bool) -> ProfileAvatar {
-        path.map { .picture(path: $0, ai: ai) } ?? .initials
+        path.map { .picture(path: $0, ai: ai) } ?? .generated
     }
 
     public var path: String? { if case .picture(let path, _) = self { path } else { nil } }

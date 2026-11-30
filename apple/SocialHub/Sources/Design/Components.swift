@@ -180,9 +180,9 @@ struct Avatar: View {
         Group {
             if let path, DemoMediaMode.replaces(path) {
                 DemoAvatar(id: id ?? path, name: name ?? "")
-            } else if (path ?? "").isEmpty, let id, id.hasPrefix(LiveMirror.personPrefix) {
-                // A real account without a profile picture: initials (web placeholderAvatar).
-                ContactInitials(name: name ?? "")
+            } else if (path ?? "").isEmpty, let id, GeneratedAvatars.shows(id) {
+                // No profile picture: the generated avatar of their public key (web avatarSrc).
+                GeneratedAvatarFill(personId: id)
             } else {
                 WebPhoto(path: path)
             }

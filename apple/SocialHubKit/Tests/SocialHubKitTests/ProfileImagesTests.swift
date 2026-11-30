@@ -180,12 +180,14 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertNotEqual(both.shownKey, publicAi.shownKey)
     }
 
-    func testOwnAvatarPrivateElsePublicElseInitialsGuestsPersonIcon() {
-        XCTAssertEqual(ProfileAvatar.own(signedIn: false, privatePath: "a", publicPath: "b", publicAi: true), .personIcon)
-        XCTAssertEqual(ProfileAvatar.own(signedIn: true, privatePath: "a", publicPath: "b", publicAi: true), .picture(path: "a", ai: false))
-        XCTAssertEqual(ProfileAvatar.own(signedIn: true, privatePath: nil, publicPath: "b", publicAi: true), .picture(path: "b", ai: true))
-        XCTAssertEqual(ProfileAvatar.own(signedIn: true, privatePath: nil, publicPath: nil, publicAi: false), .initials)
-        XCTAssertEqual(ProfileAvatar.person(path: nil, ai: true), .initials)
+    func testOwnAvatarPrivateElsePublicElseGeneratedPersonIconWithoutIdentity() {
+        XCTAssertEqual(ProfileAvatar.own(signedIn: false, hasIdentity: false, privatePath: nil, publicPath: nil, publicAi: false), .personIcon)
+        XCTAssertEqual(ProfileAvatar.own(signedIn: false, hasIdentity: true, privatePath: "a", publicPath: "b", publicAi: true), .generated,
+                       "a guest with an identity shows its generated avatar")
+        XCTAssertEqual(ProfileAvatar.own(signedIn: true, hasIdentity: true, privatePath: "a", publicPath: "b", publicAi: true), .picture(path: "a", ai: false))
+        XCTAssertEqual(ProfileAvatar.own(signedIn: true, hasIdentity: true, privatePath: nil, publicPath: "b", publicAi: true), .picture(path: "b", ai: true))
+        XCTAssertEqual(ProfileAvatar.own(signedIn: true, hasIdentity: true, privatePath: nil, publicPath: nil, publicAi: false), .generated)
+        XCTAssertEqual(ProfileAvatar.person(path: nil, ai: true), .generated)
         XCTAssertTrue(ProfileAvatar.person(path: "x", ai: true).ai)
     }
 

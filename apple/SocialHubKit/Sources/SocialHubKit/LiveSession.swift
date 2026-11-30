@@ -23,6 +23,8 @@ public struct CoreStatus: Equatable, Sendable {
     public var guestOnline: Bool
     public var accountId: String?
     public var accountUsername: String?
+    /// The identity's public signing key: the source of its generated avatar (GeneratedAvatar.swift).
+    public var signingPublicKey: String?
     public var email: String?
     public var deviceId: String?
 
@@ -32,6 +34,7 @@ public struct CoreStatus: Equatable, Sendable {
         guestOnline = json["guest_online"].bool ?? false
         accountId = json["account"]["id"].text
         accountUsername = json["account"]["username"].text
+        signingPublicKey = json["account"]["signing_public_key"].text
         email = json["email"].text
         deviceId = json["device_id"].text
     }
@@ -142,7 +145,12 @@ public final class LiveSession {
     @ObservationIgnored let clock: () -> Date
 
     public private(set) var phase: LivePhase = .starting
-    public private(set) var status: CoreStatus?
+    public private(set) var status: CoreStatus? {
+        // The own public key draws the own generated avatar (web real.ts `rememberOwnKey`).
+        didSet {
+            if let key = status?.signingPublicKey { IdentityKeys.shared.remember("me", key) } else { IdentityKeys.shared.forget("me") }
+        }
+    }
     public private(set) var error = ""
     /// A one-time message for the app to show (a journal that could not be reopened).
     public var notice: String?
@@ -614,6 +622,8 @@ public final class LiveSession {
         guard let coreId = json["id"].text else { return "" }
         let id = personId(coreId)
         guard id != "me" else { return id }
+        // Every server person view carries the public signing key: their generated avatar.
+        IdentityKeys.shared.remember(id, json["signing_public_key"].text)
         let username = json["username"].string ?? ""
         let cardName = json["card_name"].text
         let privateName = json["private_name"].text

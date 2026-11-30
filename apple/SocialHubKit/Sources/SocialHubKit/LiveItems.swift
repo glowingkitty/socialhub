@@ -26,7 +26,7 @@ extension LiveSession {
     func mapEvents(_ rows: [JSONValue]) -> [EventItem] {
         rows.compactMap { row in
             guard let author = row["author_id"].text else { return nil }
-            let host = remember(["id": .string(author), "username": row["author"]])
+            let host = remember(["id": .string(author), "username": row["author"], "signing_public_key": row["author_key"]])
             guard let event = ItemViews.event(row, ownId: status?.accountId, hostPerson: host, person: itemPerson) else { return nil }
             let media = LivePosts.media(row)
             if !media.isEmpty { postMediaItems[event.id] = media } else { postMediaItems[event.id] = nil }
@@ -169,7 +169,7 @@ extension LiveSession {
         let result = try await call("author_items", ["id": .string(author), "kind": "project"])
         let found: [Project] = (result["items"].array ?? []).compactMap { row in
             guard let owner = row["author_id"].text else { return nil }
-            let member = remember(["id": .string(owner), "username": row["author"]])
+            let member = remember(["id": .string(owner), "username": row["author"], "signing_public_key": row["author_key"]])
             guard let project = ItemViews.project(row, ownId: status?.accountId, memberId: member) else { return nil }
             let media = LivePosts.media(row)
             postMediaItems[project.id] = media.isEmpty ? nil : media

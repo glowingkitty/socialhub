@@ -178,6 +178,26 @@ Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the 
 
 ## Written but unrun
 
+- Generated default avatars (30 Nov 2026, Marco; mirrors web `generated-avatar.ts` / `media.ts`
+  `avatarSrc`; docs/specs/generated-avatars.md). New: kit `GeneratedAvatar.swift` (byte-for-byte
+  port of the Rust core `avatar`: SHA-256 of the domain-separated public signing key, palette
+  colour, mirrored 5×5 grid, the web SVG; `IdentityKeys` registry filled from every core person
+  view, post `author_key`, shared links, the public preview and the own status) with
+  `GeneratedAvatarTests` (the shared vectors in docs/specs/generated-avatars.vectors.json, SHA-256
+  digests, distinctness, key vs stand-in key, status key) and the app's `GeneratedAvatarView.swift`
+  (`GeneratedAvatarFill`/`GeneratedAvatarView`, cover-fit like the web `<img>`). Changed:
+  `PersonPhotoFill`/`PersonPhotoState` ("generated"), `Avatar`, `PersonPhotoOrGlyph`, `RequestAvatar`,
+  `TopBar`, `ProfileHeaderView`, `ShareProfileScreen`, `ProfileAvatar` (`.generated` replaces
+  `.initials`; `ProfileImagesTests` updated), `LiveSession` (`CoreStatus.signingPublicKey`),
+  `LivePosts`, `LiveItems`, `PostSharing`, `PublicPreview`. UI test
+  `LiveGuestUITests.testAGuestWithoutAPhotoShowsItsGeneratedAvatar` (screenshots
+  `<device>-light-live-guest-generated-avatar`, `<device>-light-live-guest-share-generated-avatar`;
+  web reference: tests/real/profile-images.spec.ts screenshots `own-generated-avatar.png`,
+  `connection-sees-generated-avatar.png`). Kit compiled (`swift build --build-tests`) and the Swift
+  port checked against all 20 shared vectors with a standalone Linux build (0 mismatches); app and
+  UI test files syntax-checked (`swiftc -parse`). Parity differences: none (contacts keep their
+  initials and the media-off photo stand-in keeps its gradient initials on both).
+
 - Landing cleanup (30 Nov 2026, mirrors web GuestIntro): the guest notice is its own card with an
   icon and short text (`guest-sync-note`); the Apple landing never showed the legal links (they are
   in Settings → Legal). App file syntax-checked (`swiftc -parse`); no new Apple test.

@@ -262,8 +262,16 @@ struct ShareProfileScreen: View {
     }
 
     @ViewBuilder private var portrait: some View {
-        if person.avatar.isEmpty {
-            // No profile photo: the person glyph in the same round portrait, without the tick.
+        if person.avatar.isEmpty, GeneratedAvatars.shows(person.id) {
+            // No profile photo: the generated avatar of this identity (web ShareProfile avatarSrc).
+            GeneratedAvatarView(personId: person.id, size: 170)
+                .shadow(color: .black.opacity(0.2), radius: 2, x: 0, y: 3)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(person.name)
+                .accessibilityAddTraits(.isImage)
+                .accessibilityIdentifier("share-portrait-generated")
+        } else if person.avatar.isEmpty {
+            // No identity yet: the person glyph in the same round portrait, without the tick.
             PersonGlyphCircle(size: 170, inset: 0.18)
                 .shadow(color: .black.opacity(0.2), radius: 2, x: 0, y: 3)
                 .accessibilityElement(children: .ignore)

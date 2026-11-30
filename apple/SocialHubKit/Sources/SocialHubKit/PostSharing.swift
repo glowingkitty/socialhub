@@ -509,6 +509,8 @@ extension LiveSession {
         guard var view = LivePosts.sharedPost(json) else { return nil }
         // The author's profile opens: "me" for your own post, else "acct:<id>".
         view.authorId = view.authorCoreId.map(personId)
+        // The verified author's public key draws their generated avatar (web real.ts `openShared`).
+        if let id = view.authorId, id != "me" { IdentityKeys.shared.remember(id, json["author_key"].text) }
         return view
     }
 }

@@ -369,7 +369,6 @@ struct ProfilePage: View {
                           dummy: !own && model.isFiller(person: person),
                           badge: own ? model.ownVerifiedBadge : model.verifiedBadge(for: person),
                           photoAi: person.avatarAi == true,
-                          ownInitials: own && model.guest.live?.isSignedIn == true,
                           lives: ProfileInfo.livesIn(person), metAt: ProfileInfo.metAt(person),
                           bio: person.tagline, topOffset: topOffset, wide: wide,
                           onMetAt: showMetHere) {

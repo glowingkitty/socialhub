@@ -46,7 +46,8 @@ struct PendingRequestsRow: View {
     }
 }
 
-/// A request's photo, or the person glyph; a 2pt surface ring separates the stacked avatars.
+/// A request's photo, else the person's generated avatar (web PendingRequests `Avatar`); a 2pt
+/// surface ring separates the stacked avatars.
 struct RequestAvatar: View {
     @Environment(\.theme) private var theme
     let request: PendingRequest
@@ -55,7 +56,7 @@ struct RequestAvatar: View {
     var body: some View {
         Group {
             if request.avatar.isEmpty {
-                PersonGlyphCircle(size: size, scale: 0.73, inset: 0)
+                GeneratedAvatarFill(personId: request.personId).frame(width: size, height: size).clipShape(Circle())
             } else {
                 WebPhoto(path: request.avatar).frame(width: size, height: size).clipShape(Circle())
             }

@@ -54,16 +54,12 @@ struct TopBar: View {
 
                     Button(action: openProfile) {
                         Group {
-                            // No profile photo: a guest the person glyph in the same 67pt circle,
-                            // an account its initials (web placeholderAvatar).
+                            // No profile photo: the generated avatar of this device's identity
+                            // (guests and accounts); the person glyph before an identity exists.
                             if let me = model.person("me"), !me.avatar.isEmpty {
                                 PersonPhoto(person: me, size: 67, ring: 3)
-                            } else if model.guest.live?.ownAvatar == .initials, let me = model.person("me") {
-                                ContactInitials(name: me.name)
-                                    .frame(width: 67, height: 67)
-                                    .clipShape(Circle())
-                                    .overlay(Circle().strokeBorder(theme.surface, lineWidth: 3))
-                                    .accessibilityHidden(true)
+                            } else if model.guest.live?.ownAvatar == .generated {
+                                GeneratedAvatarView(personId: "me", size: 67, ring: 3)
                             } else {
                                 PersonGlyphCircle(size: 67, ring: 3, inset: 0.14)
                             }

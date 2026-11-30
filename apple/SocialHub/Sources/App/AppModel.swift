@@ -500,14 +500,16 @@ final class AppModel: DemoStateHolder {
     }
 
     /// A guest's own profile (and in live mode an account's): the local or account username and
-    /// no photo (the person glyph; an account its own profile picture or initials), never the
+    /// no photo (the generated avatar once the device has an identity, else the person glyph; an
+    /// account its own profile picture), never the
     /// fixture person's picture or details (web real.ts `applyGuestMe` / `signedIn` /
     /// `applyOwnAvatar` set the same fields).
     var guestMe: Person {
         var me = state.me
         me.name = guest.username.isEmpty ? "You" : guest.username
         me.handle = guest.username
-        // An account's own profile picture: private, else public (AI label), else initials.
+        // An account's own profile picture: private, else public (AI label); "" shows the
+        // generated avatar (GeneratedAvatars.shows).
         let avatar = guest.live?.ownAvatar
         me.avatar = avatar?.path ?? ""
         me.avatarAi = avatar?.ai == true ? true : nil

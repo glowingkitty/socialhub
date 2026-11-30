@@ -350,7 +350,7 @@ extension LiveSession {
     func mapPosts(_ rows: [JSONValue]) -> [Post] {
         rows.compactMap { row in
             guard let author = row["author_id"].text else { return nil }
-            let authorId = remember(["id": .string(author), "username": row["author"]])
+            let authorId = remember(["id": .string(author), "username": row["author"], "signing_public_key": row["author_key"]])
             guard let post = LivePosts.post(row, authorId: authorId) else { return nil }
             let media = LivePosts.media(row)
             if !media.isEmpty { postMediaItems[post.id] = media }

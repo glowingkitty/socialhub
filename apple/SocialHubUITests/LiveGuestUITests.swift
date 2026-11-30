@@ -53,6 +53,24 @@ final class LiveGuestUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-live-guest-own-profile")
     }
 
+    /// docs/specs/generated-avatars.md (web tests/real/profile-images.spec.ts): before the device
+    /// identity the person glyph; afterwards the generated avatar of the guest's public key on the
+    /// own profile and the share page, with the name as its label.
+    func testAGuestWithoutAPhotoShowsItsGeneratedAvatar() {
+        let app = liveApp()
+        let name = username
+        app.buttons["my-profile"].tap()
+        acceptConsent(app, name: name)
+        waitFor(any(app, "own-profile"), timeout: 20)
+        waitFor(any(app, "profile-generated-avatar"))
+        snapshot(app, "\(device)-light-live-guest-generated-avatar")
+        app.buttons["share-profile"].tap()
+        waitFor(any(app, "share-portrait-generated"))
+        XCTAssertEqual(any(app, "share-portrait-generated").label, name)
+        XCTAssertFalse(any(app, "share-portrait-glyph").exists)
+        snapshot(app, "\(device)-light-live-guest-share-generated-avatar")
+    }
+
     func testShareShowsTheLiveConnectionQRAndItRefreshes() {
         let app = liveApp()
         let name = username

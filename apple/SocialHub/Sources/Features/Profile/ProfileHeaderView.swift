@@ -154,8 +154,6 @@ struct ProfileHeaderView<Actions: View>: View {
     var badge: VerifiedBadge? = nil
     /// The shown picture is a public profile image labelled AI generated (icon-only label).
     var photoAi = false
-    /// An account's own profile without a picture: initials (a guest keeps the person glyph).
-    var ownInitials = false
     var lives = ""
     var metAt: String?
     var bio = ""
@@ -263,9 +261,14 @@ struct ProfileHeaderView<Actions: View>: View {
                     .clipShape(Circle())
             } else if let photo, DemoMediaMode.replaces(photo) || AssetName.forWebPath(photo) != nil {
                 Avatar(path: photo, size: 170, id: personId, name: name)
-            } else if personId == "me", !ownInitials {
-                // An own profile without a photo: the person glyph, never a fixture picture.
+            } else if personId == "me", !GeneratedAvatars.shows("me") {
+                // An own profile before this device has an identity: the person glyph, never a
+                // fixture picture.
                 PersonGlyphCircle(size: 170, inset: 0.18)
+            } else if let personId, GeneratedAvatars.shows(personId) {
+                // No photo: the generated avatar of their public key (web ProfileHeader avatarSrc).
+                GeneratedAvatarView(personId: personId, size: 170)
+                    .accessibilityIdentifier("profile-generated-avatar")
             } else {
                 Circle().fill(theme.surfaceStrong)
                     .frame(width: 170, height: 170)

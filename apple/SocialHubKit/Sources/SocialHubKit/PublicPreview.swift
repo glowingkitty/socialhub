@@ -12,8 +12,11 @@ public struct PublicProfile: Codable, Hashable, Sendable {
     public var username: String
     public var name: String
     public var city: String?
-    public init(id: String, username: String, name: String, city: String? = nil) {
-        self.id = id; self.username = username; self.name = name; self.city = city
+    /// Their public signing key: the generated avatar (docs/specs/generated-avatars.md).
+    public var signingPublicKey: String?
+    enum CodingKeys: String, CodingKey { case id, username, name, city, signingPublicKey = "signing_public_key" }
+    public init(id: String, username: String, name: String, city: String? = nil, signingPublicKey: String? = nil) {
+        self.id = id; self.username = username; self.name = name; self.city = city; self.signingPublicKey = signingPublicKey
     }
 }
 
@@ -22,9 +25,11 @@ public struct PublicPost: Codable, Hashable, Sendable {
     public var username: String
     public var text: String
     public var createdAt: String
-    enum CodingKeys: String, CodingKey { case id, username, text, createdAt = "created_at" }
-    public init(id: String, username: String, text: String, createdAt: String) {
-        self.id = id; self.username = username; self.text = text; self.createdAt = createdAt
+    /// The author's public signing key: their generated avatar.
+    public var signingPublicKey: String?
+    enum CodingKeys: String, CodingKey { case id, username, text, createdAt = "created_at", signingPublicKey = "signing_public_key" }
+    public init(id: String, username: String, text: String, createdAt: String, signingPublicKey: String? = nil) {
+        self.id = id; self.username = username; self.text = text; self.createdAt = createdAt; self.signingPublicKey = signingPublicKey
     }
 }
 
@@ -56,9 +61,11 @@ public enum PublicPreviewAPI {
     }
 
     /// A public profile as a People card (web GuestBrowse `displayPerson`): never connected or
-    /// followed, initials avatar.
+    /// followed, generated avatar.
     public static func person(_ profile: PublicProfile) -> Person {
-        Person(id: personPrefix + profile.id, name: profile.name, handle: profile.username,
+        // No photo in the preview: the generated avatar of their public key.
+        IdentityKeys.shared.remember(personPrefix + profile.id, profile.signingPublicKey)
+        return Person(id: personPrefix + profile.id, name: profile.name, handle: profile.username,
                location: profile.city ?? "", tagline: "", about: "", avatar: "", cover: "",
                connected: false, following: false, mutual: 0, interests: [],
                currentCity: nil, homeCity: nil, country: nil, closeFriend: false,
@@ -75,6 +82,7 @@ public enum PublicPreviewAPI {
 
     /// A public post as a post card (no media, no likes; comments load from the server).
     public static func post(_ item: PublicPost) -> Post {
+        IdentityKeys.shared.remember(authorPrefix + item.username, item.signingPublicKey)
         var post = Post(id: item.id, authorId: authorPrefix + item.username, text: item.text,
                         time: item.createdAt, audience: "public", image: nil, imageAlt: nil, video: nil,
                         mediaLayout: nil, ai: nil, liked: false, likes: 0, comments: [], location: nil)

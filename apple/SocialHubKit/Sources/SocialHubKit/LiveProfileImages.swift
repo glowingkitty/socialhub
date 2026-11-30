@@ -27,9 +27,11 @@ extension LiveSession: ProfileImageBackend {
 
     public func currentProfileImage(_ kind: ProfileImageKind) -> OwnProfileImage? { ownProfileImages[kind] }
 
-    /// The own avatar: private, else public (AI label), else initials; guests the person icon.
+    /// The own avatar: private, else public (AI label), else the generated avatar of the own key;
+    /// the person icon before this device has an identity.
     public var ownAvatar: ProfileAvatar {
-        ProfileAvatar.own(signedIn: phase == .signedIn, privatePath: ownProfileImages[.private]?.path,
+        ProfileAvatar.own(signedIn: phase == .signedIn, hasIdentity: status?.signingPublicKey != nil,
+                          privatePath: ownProfileImages[.private]?.path,
                           publicPath: ownProfileImages[.public]?.path, publicAi: ownProfileImages[.public]?.ai ?? false)
     }
 

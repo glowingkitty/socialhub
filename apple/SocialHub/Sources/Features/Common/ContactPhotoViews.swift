@@ -9,11 +9,13 @@
 // API:
 // - `ContactPhotoView(photoId:name:size:)`: round photo, else initials (profile header, rows).
 // - `ContactPhotoFill(photoId:name:)`: fills its frame (cards, pins); no clipping.
-// - `PersonPhoto(person:size:)`: round photo of any person (contact photo, fixture photo or
-//   the contact's initials); `PersonPhotoFill(id:name:avatar:)` fills its frame.
+// - `PersonPhoto(person:size:)`: round photo of any person (contact photo, fixture photo, the
+//   contact's initials, or the generated avatar of anyone else without a photo);
+//   `PersonPhotoFill(id:name:avatar:)` fills its frame.
 //
 // Web counterparts: frontend/src/lib/photo-store.ts (photoUrl, cached object URLs),
-// frontend/src/lib/contact-cards.ts (contactPerson avatar/cover, placeholderAvatar)
+// frontend/src/lib/contact-cards.ts (contactPerson avatar/cover, placeholderAvatar),
+// frontend/src/lib/media.ts (avatarSrc: the generated avatar without a photo)
 import SwiftUI
 import SocialHubKit
 
@@ -126,7 +128,7 @@ struct ContactInitials: View {
 }
 
 /// Fills its frame with a person's photo: a saved contact's stored photo, a contact's
-/// initials, or the fixture photo by web path.
+/// initials, the generated avatar of anyone without a photo, or the fixture photo by web path.
 struct PersonPhotoFill: View {
     let id: String
     let name: String
@@ -146,9 +148,9 @@ struct PersonPhotoFill: View {
             ContactPhotoFill(photoId: photoId, name: name, sharpness: sharpness)
         } else if id.hasPrefix(PeopleDirectory.contactPrefix), avatar.isEmpty {
             ContactInitials(name: name)
-        } else if id.hasPrefix(LiveMirror.personPrefix), avatar.isEmpty {
-            // A real account without a profile picture: initials (web placeholderAvatar).
-            ContactInitials(name: name)
+        } else if avatar.isEmpty, GeneratedAvatars.shows(id) {
+            // No profile picture: the generated avatar of their public key (web avatarSrc).
+            GeneratedAvatarFill(personId: id)
         } else if DemoMediaMode.replaces(avatar) {
             DemoAvatar(id: id, name: name)
         } else {
@@ -174,15 +176,26 @@ struct PersonPhoto: View {
 }
 
 enum PersonPhotoState {
-    /// "photo" when the person shows a real photo, "initials" for a contact without one
-    /// (accessibility value read by UI tests).
+    /// "photo" when the person shows a real photo, "initials" for a contact without one (or a
+    /// media-off placeholder), "generated" for the generated avatar (accessibility value read by
+    /// UI tests).
     static func value(id: String, avatar: String) -> String {
         if let photoId = ContactBook.photoId(fromPath: avatar) {
             return ContactPhotoStore.shared.has(photoId) ? "photo" : "initials"
         }
         if id.hasPrefix(PeopleDirectory.contactPrefix), avatar.isEmpty { return "initials" }
-        if id.hasPrefix(LiveMirror.personPrefix), avatar.isEmpty { return "initials" }
+        if avatar.isEmpty, GeneratedAvatars.shows(id) { return "generated" }
         if DemoMediaMode.replaces(avatar) { return "initials" }
         return "photo"
+    }
+}
+
+/// Who shows a generated avatar when their avatar is empty (web media.ts `avatarSrc`): everyone
+/// but saved contacts (their initials), and your own profile only once this device has an
+/// identity (before that the person glyph).
+enum GeneratedAvatars {
+    static func shows(_ personId: String) -> Bool {
+        if personId.hasPrefix(PeopleDirectory.contactPrefix) { return false }
+        return personId != "me" || IdentityKeys.shared.has("me")
     }
 }
