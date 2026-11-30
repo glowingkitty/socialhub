@@ -1,6 +1,17 @@
 # Separate Vercel UI testing project
 
-## Current deployment — one tab at a time with "Use here", 2026-11-30
+## Current deployment — chat fixes and where you met, 2026-11-30
+
+The live real build (socialhub.glowingkitty.com) and the staging web container serve web source
+`a08ce42` (web only, image `socialhub-staging-web:a08ce42`, uploaded prebuilt; server stays at
+`a7e7047`). Marco's chat fixes: the guest attach hint is a 3 s / hover tooltip, no second circle on
+the locked attach button, the chat header on one left-aligned line; where you met in the chat list,
+the header and search; the recording pill's pane offset on wide screens. Live check: the served
+bundle carries all of them. `E2B playwright passed 717da0d45706` (4× repeats),
+`E2B playwright passed b4fdf7116977`, `E2B frontend passed e1db37409e0d`,
+`E2B web-core passed 26d55c29e3ef` (guest specs).
+
+## Earlier deployment — one tab at a time with "Use here", 2026-11-30
 
 The live real build (socialhub.glowingkitty.com, Vercel project `socialhub-staging`) and the staging
 web container serve web source `24aff17` (with `038e777`, voice recording across the app), built
