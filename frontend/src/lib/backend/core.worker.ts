@@ -11,7 +11,13 @@
  *   out of storage. A reload reopens the device without the password.
  * - Durability: after every call the worker commits the record the core wrote before replying
  *   ("commit before reply"); a failed commit poisons the core (it requires a reload).
- * - Writer lease: one tab holds the Web Lock `socialhub-device`; others are told to close.
+ * - Writer lease: one tab holds the Web Lock `socialhub-device` while it has the device open.
+ *   A new tab takes it only when it is free or its holder doesn't answer a ping (a tab frozen or
+ *   killed by the browser that never released it); otherwise it asks the user ("Use here").
+ *   Handover: the holder is asked over BroadcastChannel to release; it finishes the calls already
+ *   queued, commits, closes its core and goes passive. A holder that doesn't answer in time is
+ *   preempted (`steal`). Every commit is fenced by an epoch in IndexedDB that each new owner
+ *   bumps before reading the journal, so a preempted tab that wakes up can never write again.
  */
 // `socialhub-web-core` is the wasm-bindgen output of scripts/build-web-core.sh (git-ignored); type checks
 // without a WASM build fall back to the checked-in declarations in web-core.d.ts.
@@ -25,6 +31,11 @@ type Incoming = { id: number; op: string; args?: unknown; bytes?: ArrayBuffer; a
 const DB = "socialhub-device-v1";
 let core: WebCore | null = null;
 let queue: Promise<unknown> = Promise.resolve();
+/** The device epoch this worker opened the journal under (0: not the owner). */
+let epoch = 0;
+/** Ends the held Web Lock (resolves the lock callback's promise). */
+let releaseLock: (() => void) | null = null;
+let apiUrl = "";
 
 function db(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -85,7 +96,7 @@ async function commit() {
   if (!record) return;
   const master = masterStored ? null : core.master();
   const wrapped = master ? await wrapMaster(master) : null;
-  await tx(["journal", "keys"], "readwrite", (t) => {
+  await fenced((t) => {
     t.objectStore("journal").put(record, "record");
     if (wrapped) t.objectStore("keys").put(wrapped, "master");
   });
@@ -93,10 +104,60 @@ async function commit() {
 }
 async function clearDevice() {
   masterStored = false;
-  await tx(["journal", "keys"], "readwrite", (t) => {
+  await fenced((t) => {
     t.objectStore("journal").clear();
     t.objectStore("keys").delete("master");
   });
+}
+
+/**
+ * A journal write that only happens while this worker still owns the device: the epoch is read
+ * in the same transaction, so a newer owner's bump (always before it reads the journal) either
+ * commits first and this write aborts, or comes after and sees this write.
+ */
+async function fenced(write: (t: IDBTransaction) => void) {
+  if (!epoch) throw new Error("locked_elsewhere");
+  const d = await db();
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const t = d.transaction(["journal", "keys"], "readwrite", { durability: "strict" });
+      let lost = false;
+      const check = t.objectStore("keys").get("epoch");
+      check.onsuccess = () => {
+        if (check.result !== epoch) {
+          lost = true;
+          t.abort();
+        } else write(t);
+      };
+      t.oncomplete = () => resolve();
+      t.onabort = t.onerror = () => reject(new Error(lost ? "locked_elsewhere" : "journal_write_failed_reload_required"));
+    });
+  } catch (error) {
+    if ((error as Error).message === "locked_elsewhere" && !leaving) queue = queue.then(passive);
+    throw error;
+  } finally {
+    d.close();
+  }
+}
+/** Become the owner: bump the device epoch (before anything reads the journal). */
+async function bumpEpoch() {
+  const d = await db();
+  try {
+    epoch = await new Promise<number>((resolve, reject) => {
+      const t = d.transaction(["keys"], "readwrite", { durability: "strict" });
+      const store = t.objectStore("keys");
+      let next = 1;
+      const current = store.get("epoch");
+      current.onsuccess = () => {
+        next = (typeof current.result === "number" ? current.result : 0) + 1;
+        store.put(next, "epoch");
+      };
+      t.oncomplete = () => resolve(next);
+      t.onabort = t.onerror = () => reject(new Error("journal_unavailable"));
+    });
+  } finally {
+    d.close();
+  }
 }
 
 function request(method: string, url: string, headers: string, body?: Uint8Array) {
@@ -109,21 +170,101 @@ function request(method: string, url: string, headers: string, body?: Uint8Array
   return { status: xhr.status, type: xhr.getResponseHeader("content-type") ?? "", body: xhr.response ? new Uint8Array(xhr.response as ArrayBuffer) : undefined };
 }
 
-/** Hold the device lease for the worker's lifetime; `false` if another tab has it. */
-function lease(): Promise<boolean> {
-  return new Promise((resolve) => {
-    void navigator.locks.request("socialhub-device", { ifAvailable: true }, (lock) => {
-      resolve(!!lock);
-      return lock ? new Promise<void>(() => {}) : undefined;
-    });
+// ---- the single-owner lease ----------------------------------------------------------------
+
+const LOCK = "socialhub-device";
+/** How long a holder has to answer a ping (a live tab answers in a few ms, even in background). */
+const PING_MS = 800;
+/** How long a live holder gets to finish its queued writes before it is preempted. */
+const RELEASE_MS = 3000;
+type Signal = { type: "ping" | "pong" | "release"; from: string };
+const me = crypto.randomUUID();
+const channel = new BroadcastChannel(LOCK);
+channel.onmessage = (event: MessageEvent<Signal>) => {
+  const signal = event.data;
+  // Answer while the lock is held, also while the journal is still being opened.
+  if (signal.from === me || !releaseLock) return;
+  if (signal.type === "ping") channel.postMessage({ type: "pong", from: me } satisfies Signal);
+  // Finish (and commit) every call already queued, then let go.
+  if (signal.type === "release") queue = queue.then(passive);
+};
+
+/** Hold the lock until released or preempted. Resolves `true` once held. */
+function hold(options: { ifAvailable?: boolean; steal?: boolean; signal?: AbortSignal }): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    let held = false;
+    navigator.locks
+      .request(LOCK, options, (lock) => {
+        if (!lock) return resolve(false);
+        held = true;
+        resolve(true);
+        return new Promise<void>((done) => (releaseLock = done));
+      })
+      // Preempted by another tab's `steal` (or the wait timed out before we got it).
+      .catch((error: Error) => (held ? void (queue = queue.then(passive)) : reject(error)));
   });
 }
+/** Whether the lock holder answers a ping (no answer: frozen or gone). */
+function holderAlive(): Promise<boolean> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      channel.removeEventListener("message", onPong);
+      resolve(false);
+    }, PING_MS);
+    const onPong = (event: MessageEvent<Signal>) => {
+      if (event.data.type !== "pong") return;
+      clearTimeout(timer);
+      channel.removeEventListener("message", onPong);
+      resolve(true);
+    };
+    channel.addEventListener("message", onPong);
+    channel.postMessage({ type: "ping", from: me } satisfies Signal);
+  });
+}
+/** Take the lock when it is free or its holder is stale; `false` when a live tab has it. */
+async function claimQuietly() {
+  if (await hold({ ifAvailable: true })) return true;
+  if (await holderAlive()) return false;
+  return hold({ steal: true });
+}
+/** "Use here": ask the holder to release, wait for it, preempt it if it doesn't answer. */
+async function takeOver() {
+  if (await hold({ ifAvailable: true })) return;
+  channel.postMessage({ type: "release", from: me } satisfies Signal);
+  try {
+    await hold({ signal: AbortSignal.timeout(RELEASE_MS) });
+  } catch {
+    await hold({ steal: true });
+  }
+}
+/**
+ * Lost the device (asked to release, or preempted): commit what is pending (fenced, so it only
+ * lands if no newer owner exists), close the core, let go of the lock and tell the page.
+ * Runs on the call queue, so calls already queued finish first.
+ */
+let leaving = false;
+async function passive() {
+  if ((!epoch && !releaseLock) || leaving) return;
+  leaving = true;
+  try {
+    if (epoch) await commit();
+  } catch {
+    // Preempted already: the newer owner's journal wins.
+  } finally {
+    epoch = 0;
+    core?.free();
+    core = null;
+    masterStored = false;
+    releaseLock?.();
+    releaseLock = null;
+    leaving = false;
+    self.postMessage({ event: "passive" });
+  }
+}
 
-async function start(apiUrl: string) {
-  const t0 = performance.now();
-  if (!(await lease())) return { locked_elsewhere: true };
-  await init({ module_or_path: wasmUrl });
-  const loaded = performance.now();
+/** Open the device journal as its owner (the lock is held). */
+async function open() {
+  await bumpEpoch();
   core = new WebCore(apiUrl, request);
   let status = JSON.parse(core.call("status", "{}"));
   const record = await get<string>("journal", "record");
@@ -137,13 +278,28 @@ async function start(apiUrl: string) {
       restoreError = String(error);
     }
   }
+  return { ...status, restore_error: restoreError };
+}
+
+let wasm: Promise<unknown> | undefined;
+async function start(url: string, mode: "quiet" | "take") {
+  apiUrl = url;
+  const t0 = performance.now();
+  wasm ??= init({ module_or_path: wasmUrl });
+  await wasm;
+  const loaded = performance.now();
+  if (core) return { ...JSON.parse(core.call("status", "{}")) };
+  if (mode === "take") await takeOver();
+  else if (!(await claimQuietly())) return { locked_elsewhere: true };
+  const status = await open();
   const ready = performance.now();
-  return { ...status, restore_error: restoreError, timings: { wasm_ms: Math.round(loaded - t0), restore_ms: Math.round(ready - loaded) } };
+  return { ...status, timings: { wasm_ms: Math.round(loaded - t0), restore_ms: Math.round(ready - loaded) } };
 }
 
 async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transferable[] }> {
-  if (m.op === "start") return { result: await start(m.apiUrl!) };
-  if (!core) throw new Error("core_not_started");
+  if (m.op === "start") return { result: await start(m.apiUrl!, "quiet") };
+  if (m.op === "take_over") return { result: await start(m.apiUrl!, "take") };
+  if (!core) throw new Error(epoch || wasm ? "locked_elsewhere" : "core_not_started");
   if (m.op === "chat_file") {
     const { chat, message } = m.args as { chat: string; message: string };
     const bytes = core.chatFile(chat, message);

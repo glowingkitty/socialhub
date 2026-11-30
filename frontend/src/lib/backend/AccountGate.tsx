@@ -14,7 +14,7 @@ import { privateNameProblem } from "../components/PrivateNameField";
 import { backend } from ".";
 import { useProfileImagePicker, type ProfileImageKind } from "../profile-images";
 import { notify } from "../demo";
-import { adoptStatus, core, enrollPasskey, parsePairLink, passkeyLogin, refreshConnections, refreshFeed, session, signOut, syncNow } from "./real";
+import { adoptStatus, answerUseHere, claimDevice, core, deviceLock, enrollPasskey, parsePairLink, passkeyLogin, refreshConnections, refreshFeed, session, signOut, syncNow, useHere } from "./real";
 import type { CoreConnection, CorePerson, CoreStatus } from "./types";
 import { localProfile, normalizeUsername, setLocalUsername, usernameProblem } from "../local-profile";
 import { accountSheet } from "./account-sheet";
@@ -82,6 +82,7 @@ function message(error: unknown) {
     signup_email_not_allowed: "This email address hasn’t been approved for the preview.",
     signup_email_domain_not_allowed: "Use an email address approved for this preview.",
     transport_failed: "The server can’t be reached.",
+    locked_elsewhere: "SocialHub is open in another tab or window.",
   };
   for (const [code, text] of Object.entries(known)) if (raw.includes(code)) return text;
   return raw;
@@ -94,9 +95,13 @@ function useBusy() {
     setBusy(true);
     setError("");
     try {
+      // Every step here opens or writes the device state: own it first ("Use here" if another
+      // live tab has it). Opening it here may already sign in, which makes the step moot.
+      if (await claimDevice()) return;
       await task();
     } catch (e) {
-      setError(message(e));
+      // Declined "Use here": nothing happened, nothing to report.
+      if (!String((e as Error)?.message ?? e).includes("locked_elsewhere")) setError(message(e));
     } finally {
       setBusy(false);
     }
@@ -314,7 +319,6 @@ function SignedOut({ initialTab, onClose }: { initialTab: GuestAccountTab; onClo
         ))}
       </div>
       {session.phase === "starting" ? <p role="status">Opening SocialHub…</p>
-        : session.phase === "locked_elsewhere" ? <p role="status">Close the other SocialHub tab and reload to use your account here.</p>
         : session.phase === "failed" ? <p className="ag-error" role="alert">{session.error}</p>
         : tab === "login" ? <LogIn /> : tab === "signup" ? <SignUp /> : <LinkDevice />}
     </Modal>
@@ -510,6 +514,36 @@ function AccountSheet({ onClose, onApprove }: { onClose: () => void; onApprove: 
   );
 }
 
+/** Asked by a step that needs the device while another live tab has it open. */
+function UseHereDialog() {
+  if (!deviceLock.asking) return null;
+  return (
+    <Modal className="ag-card ag-guest-dialog ag-use-here" aria-labelledby="ag-use-here-title" onClose={() => answerUseHere(false)}>
+      <h2 id="ag-use-here-title">SocialHub is open in another tab or window</h2>
+      <p className="ag-note">Use it here instead? The other tab saves its changes and pauses.</p>
+      <div className="ag-row">
+        <button type="button" className="button outline" onClick={() => answerUseHere(false)}>Not now</button>
+        <button type="button" className="button primary" onClick={() => answerUseHere(true)}>Use here</button>
+      </div>
+    </Modal>
+  );
+}
+
+/** This tab handed the device to another one: nothing else is shown until "Use here". */
+function OpenElsewhere() {
+  return (
+    <main className="ag-screen ag-open-elsewhere">
+      <section className="ag-card" aria-labelledby="ag-elsewhere-title">
+        <h1 id="ag-elsewhere-title">SocialHub is open in another tab</h1>
+        <p className="ag-note">Your account can be open in one tab or window at a time, so its encrypted data stays consistent.</p>
+        <button type="button" className="button primary" disabled={deviceLock.busy} onClick={() => void useHere()}>
+          {deviceLock.busy ? "Opening…" : "Use here"}
+        </button>
+      </section>
+    </main>
+  );
+}
+
 export default function AccountGate({ children }: { children: ReactNode }) {
   useStore();
   const sheet = accountSheet.open;
@@ -536,10 +570,12 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     setApprove(null);
     if (parsePairLink(location.hash)) history.replaceState(null, "", location.pathname + location.search + "#people");
   }
+  if (session.phase === "passive") return <OpenElsewhere />;
   if (session.phase !== "signed_in")
     return (
       <GuestAccount.Provider value={setGuestTab}>
         {children}
+        <UseHereDialog />
         {guestTab || approve ? (
           <SignedOut key={guestTab ?? "login"} initialTab={guestTab ?? "login"} onClose={() => {
             setGuestTab(null);
@@ -554,6 +590,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
       {sheet ? <AccountSheet onClose={() => setSheet(false)} onApprove={(link) => { setSheet(false); setApprove(link); }} /> : null}
       {approve ? <ApprovePairing link={approve} onDone={closeApprove} /> : null}
       <SignupPhotos />
+      <UseHereDialog />
     </>
   );
 }

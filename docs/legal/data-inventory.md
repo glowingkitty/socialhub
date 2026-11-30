@@ -76,6 +76,7 @@ There are two builds. The public demo (`VITE_BACKEND_MODE` unset) uses browser-l
 | Device journal: session token, account id, email, keys, MLS state, chat history, contacts (notes, messengers, where you met, home address), username, connections, close friends, peer names, outbox, upload state | IndexedDB `socialhub-device-v1` / `journal` (`frontend/src/lib/backend/core.worker.ts:25`) | yes, sealed with the master key; `api_url`, `device_id`, public `bundle` in clear | sign-out (`clearDevice`) |
 | Wrapped master key | IndexedDB `socialhub-device-v1` / `keys` / `master` | yes (AES-GCM with the device key) | sign-out |
 | Device key (non-extractable WebCrypto key) | IndexedDB `socialhub-device-v1` / `keys` / `device` | non-extractable | **nothing (F2)** |
+| Device epoch (a counter; the tab that has the device open fences its writes with it, one tab at a time) | IndexedDB `socialhub-device-v1` / `keys` / `epoch` | no (not personal data) | nothing |
 | Demo state: profile, people, posts, events, spaces, chats and messages, contacts with phone, email, private notes, messengers, home cities and **home address with coordinates**, where-you-met with coordinates | localStorage `socialhub-ui-demo-v1` (`lib/demo.ts:32`) | **no (F3)** | "Reset demo data" puts examples back |
 | Contact photos (demo) | IndexedDB `socialhub-ui-demo-photos` | no | demo reset |
 | Your demo posts with original media | IndexedDB `socialhub-ui-demo-posts` | no | demo reset |

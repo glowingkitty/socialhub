@@ -1428,6 +1428,10 @@ CI). Each chat that adds or changes Apple tests lists them here with its commit;
 - Since the last Apple CI run (`6112af2`, 23 Nov 2026, before Apple CI was switched off): none listed yet.
 
 ## Live core
+
+One tab at a time (web `core.worker.ts`: the device lock, "Use here" and the passive "SocialHub
+is open in another tab" screen) is web-only: the Apple app is one process with one core, so it
+has no tabs to hand the device between (web-only browser behaviour, AGENTS.md parity list).
 The app runs on the shared Rust core by default (`Sources/Core`, `SocialHubKit/LiveSession.swift`),
 the same ops as the web's real build (`frontend/src/lib/backend/real.ts`, `social.ts`).
 

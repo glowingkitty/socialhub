@@ -34,7 +34,12 @@ import { localProfile, requireLocalProfile, setLocalUsername, type ProfileReason
 import { displayName, pollSocial, social, startSocial, stopSocial, type PendingRequest } from "../social";
 
 export const session = observable({
-  phase: "starting" as "starting" | "signed_out" | "guest" | "signed_in" | "locked_elsewhere" | "failed",
+  /**
+   * `elsewhere`: another live tab has the device open; this tab browses like signed out and asks
+   * "Use here" at the first step that opens the encrypted state. `passive`: this tab had it and
+   * handed it over; it shows the full-screen "open in another tab" state.
+   */
+  phase: "starting" as "starting" | "signed_out" | "guest" | "signed_in" | "elsewhere" | "passive" | "failed",
   status: null as CoreStatus | null,
   error: "",
   /** WASM download+compile and journal restore times of this page load. */
@@ -768,7 +773,7 @@ export function adoptStatus(status: CoreStatus) {
  * now (or store a newly chosen username in an identity from before the sheet existed).
  */
 export async function ensureGuestIdentity(reason: ProfileReason) {
-  await startRealBackend();
+  await claimDevice();
   if (session.phase === "signed_in") return;
   await requireLocalProfile(reason);
   if (session.phase === "signed_out") adoptStatus(await core<CoreStatus>("guest_start", { username: localProfile.username }));
@@ -1528,21 +1533,28 @@ export function startRealBackend() {
   return startup ??= initializeRealBackend();
 }
 
-async function initializeRealBackend() {
-  installBackend(realBackend);
+function resetStores() {
   demo.people = demo.people.filter((person) => !person.id.startsWith(AUTHOR_PREFIX));
   demo.conversations = [];
   demo.events = [];
   demo.spaces = [];
   demo.contacts = [];
   demo.posts = [];
+}
+
+type Started = CoreStatus & { locked_elsewhere?: boolean; restore_error?: string; timings?: { wasm_ms: number; restore_ms: number } };
+
+async function initializeRealBackend() {
+  installBackend(realBackend);
+  resetStores();
   setPhotoLoader(async (photoId) => {
     const contactId = photoId.split(":")[1];
     const buffer = await core<ArrayBuffer>("photo", { id: contactId });
     return new Blob([buffer]);
   });
   worker = new Worker(new URL("./core.worker.ts", import.meta.url), { type: "module", name: "socialhub-core" });
-  worker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; result?: unknown; error?: string }>) => {
+  worker.onmessage = (event: MessageEvent<{ id: number; ok: boolean; result?: unknown; error?: string; event?: string }>) => {
+    if (event.data.event === "passive") return becomePassive();
     const w = waiting.get(event.data.id);
     if (!w) return;
     waiting.delete(event.data.id);
@@ -1558,31 +1570,104 @@ async function initializeRealBackend() {
     session.error = event.message || "core_worker_failed";
   };
   try {
-    const started = await core<CoreStatus & { locked_elsewhere?: boolean; restore_error?: string; timings?: { wasm_ms: number; restore_ms: number } }>("start");
+    const started = await core<Started>("start");
     if (started.locked_elsewhere) {
-      session.phase = "locked_elsewhere";
+      session.phase = "elsewhere";
+      applyGuestMe();
       return;
     }
-    session.timings = started.timings ?? null;
-    // Calls ring as soon as this device has an online identity (also a guest that goes online later).
-    void import("../calls/real").then(({ startRealCalls }) =>
-      startRealCalls({ core, self: () => session.status?.account?.id ?? null, refreshChat: readChat, preferences: realBackend.preferences }),
-    );
-    console.info("[socialhub-core] wasm", started.timings);
-    if (started.restore_error) notify("This device's saved session couldn't be opened. Please log in again.");
-    if (started.signed_in) {
-      adoptStatus(started);
-      if (started.anonymous) {
-        await refreshContacts();
-        void Promise.all([refreshConnections(), refreshChats()]).catch((error: Error) => notify(error.message));
-      }
-    }
-    else {
-      session.phase = "signed_out";
-      applyGuestMe();
-    }
+    adoptStarted(started);
   } catch (error) {
     session.phase = "failed";
     session.error = String((error as Error).message ?? error);
   }
+}
+
+function adoptStarted(started: Started) {
+  session.timings = started.timings ?? session.timings;
+  // Calls ring as soon as this device has an online identity (also a guest that goes online later).
+  void import("../calls/real").then(({ startRealCalls }) =>
+    startRealCalls({ core, self: () => session.status?.account?.id ?? null, refreshChat: readChat, preferences: realBackend.preferences }),
+  );
+  if (started.timings) console.info("[socialhub-core] wasm", started.timings);
+  if (started.restore_error) notify("This device's saved session couldn't be opened. Please log in again.");
+  if (started.signed_in) {
+    adoptStatus(started);
+    if (started.anonymous) {
+      void refreshContacts().catch(() => {});
+      void Promise.all([refreshConnections(), refreshChats()]).catch((error: Error) => notify(error.message));
+    }
+  } else {
+    session.phase = "signed_out";
+    applyGuestMe();
+  }
+}
+
+// ---- one tab at a time ("Use here") ----------------------------------------------------------
+
+/** The "Use here" question shown when a step needs the device another live tab has open. */
+export const deviceLock = observable({ asking: false, busy: false });
+let answer: ((useHere: boolean) => void) | null = null;
+export function answerUseHere(useHere: boolean) {
+  deviceLock.asking = false;
+  answer?.(useHere);
+  answer = null;
+}
+
+/** The worker handed the device to another tab: stop background work and go passive. */
+function becomePassive() {
+  stopSyncLoop();
+  stopSocial();
+  void import("../calls/real").then(({ stopRealCalls }) => stopRealCalls());
+  ++feedRevision;
+  session.status = null;
+  session.phase = "passive";
+}
+
+/** Take the device from the other tab and open it here, without a reload. */
+async function takeOver() {
+  deviceLock.busy = true;
+  try {
+    const started = await core<Started>("take_over");
+    resetStores();
+    session.phase = "starting";
+    adoptStarted(started);
+  } finally {
+    deviceLock.busy = false;
+  }
+}
+
+/** "Use here" on the passive full-screen state. */
+export async function useHere() {
+  try {
+    await takeOver();
+  } catch (error) {
+    session.phase = "passive";
+    notify(String((error as Error).message ?? error));
+  }
+}
+
+/**
+ * Before a step that opens or writes the encrypted device state: make this tab the owner. A
+ * free or stale lock is taken silently; a live other tab makes the user choose "Use here".
+ * Resolves `true` when opening the device here signed in to an existing account (the step that
+ * asked, such as a login form, is then moot). Rejects `locked_elsewhere` when the user declines.
+ */
+export async function claimDevice(): Promise<boolean> {
+  await startRealBackend();
+  if (session.phase !== "elsewhere" && session.phase !== "passive") return false;
+  const started = await core<Started>("start");
+  if (started.locked_elsewhere) {
+    const useHere = await new Promise<boolean>((resolve) => {
+      answer?.(false);
+      answer = resolve;
+      deviceLock.asking = true;
+    });
+    if (!useHere) throw new Error("locked_elsewhere");
+    await takeOver();
+  } else {
+    resetStores();
+    adoptStarted(started);
+  }
+  return (session.phase as string) === "signed_in";
 }
