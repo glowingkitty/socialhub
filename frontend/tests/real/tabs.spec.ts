@@ -116,12 +116,16 @@ test('a lock held by a tab that never answers (gone without cleanup) is taken ov
 });
 
 test('a frozen tab is taken over on load, and after waking it goes passive without writing', async ({ context, page, browserName }) => {
-  test.skip(browserName !== 'chromium', 'page freezing needs the Chrome DevTools Protocol');
+  test.skip(browserName !== 'chromium', 'pausing a page needs the Chrome DevTools Protocol');
   const a = account('frozen');
   await signUp(page, a);
   await addContact(page, { name: 'Robin Lee' });
+  // A suspended tab runs no script (iPhone Safari's background tabs). Headless pages are never
+  // hidden, so Chrome's lifecycle freeze does nothing here; pausing the page's main thread is the
+  // same for the other tab: no answer. Its worker keeps running and holding the lock.
   const cdp = await context.newCDPSession(page);
-  await cdp.send('Page.setWebLifecycleState', { state: 'frozen' });
+  await cdp.send('Debugger.enable');
+  await cdp.send('Debugger.pause');
 
   const second = await context.newPage();
   await second.goto('/#people');
@@ -132,7 +136,7 @@ test('a frozen tab is taken over on load, and after waking it goes passive witho
   await expect(lockText(second)).toHaveCount(0);
   await addContact(second, { name: 'Sam Park' });
 
-  await cdp.send('Page.setWebLifecycleState', { state: 'active' });
+  await cdp.send('Debugger.resume');
   await expect(passiveScreen(page)).toBeVisible();
   // The woken tab wrote nothing over the newer journal.
   await second.reload();
