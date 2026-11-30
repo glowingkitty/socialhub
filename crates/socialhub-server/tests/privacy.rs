@@ -56,6 +56,10 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("appeals", "account_id"),
     ("account_restrictions", "account_id"),
     ("rejected_posts", "account_id"),
+    // Invite links, email settings and alert tokens (invite-links.md): deleted with the account.
+    ("invite_links", "owner_id"),
+    ("email_settings", "account_id"),
+    ("alert_tokens", "account_id"),
     ("image_checks", "account_id"),
     ("profile_images", "account_id"),
     ("profile_verifications", "account_id"),
