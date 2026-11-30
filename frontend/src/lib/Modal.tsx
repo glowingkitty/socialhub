@@ -1,5 +1,13 @@
 import { useLayoutEffect, useRef, type ComponentProps } from "react";
 import { reducedMotion } from "./motion";
+
+/** Open modal dialogs: while any is open the page behind does not scroll (overlays.css). */
+let openModals = 0;
+function lockPage(open: boolean) {
+  openModals = Math.max(0, openModals + (open ? 1 : -1));
+  if (openModals) document.documentElement.dataset.modalOpen = "";
+  else delete document.documentElement.dataset.modalOpen;
+}
 export default function Modal({
   children,
   onClose,
@@ -10,6 +18,7 @@ export default function Modal({
   useLayoutEffect(() => {
     const node = ref.current!;
     node.showModal();
+    lockPage(true);
     if (animateOpening && !reducedMotion())
       node.animate(
         [
@@ -18,7 +27,10 @@ export default function Modal({
         ],
         { duration: 140, easing: "cubic-bezier(.215,.61,.355,1)" },
       );
-    return () => node.close();
+    return () => {
+      node.close();
+      lockPage(false);
+    };
   }, []);
   return (
     <dialog

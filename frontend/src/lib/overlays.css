@@ -12,7 +12,7 @@ dialog.modal:modal {
   margin: auto;
   height: fit-content;
 }
-html:has(dialog:modal) {
+html[data-modal-open] {
   overflow: hidden;
   /* Keep the scrollbar's space: removing it would widen the page under the sheet and jolt
      layouts and animations behind and inside it. */
