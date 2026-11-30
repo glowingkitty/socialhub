@@ -19,7 +19,8 @@ import { API_URL } from "./mode";
 import { sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
 import type { GroupBackend, GroupPhoto } from "./types";
 import type { Backend, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, VerificationStatus } from "./types";
-import type { ItemNotice, ItemSave, PublishProgress, PublishResult } from "./types";
+import type { ItemNotice, ItemSave, PublishProgress, PublishResult, ReportAnswer, ReportCategory } from "./types";
+import { isBlocked, syncBlocks } from "../blocks";
 import type { PreparedPostMedia } from "../demo-post-media";
 import type { EventItem, Project } from "../types";
 import { itemProjects, linkHost, toEventItem, toProject, type CoreItemView } from "../gatherings";
@@ -392,9 +393,11 @@ const verification: NonNullable<Backend["verification"]> = {
 };
 type FeedPage = { posts: CorePost[]; next_cursor: number | null };
 
-const STATUSES = new Set(["published", "pending_moderation", "held", "blocked", "restricted", "removed"]);
+const STATUSES = new Set(["published", "pending_moderation", "held", "blocked", "restricted", "removed", "awaiting_paid_answer"]);
 function toPost(p: CorePost): Post | null {
   if (p.body_access !== "available" || typeof p.text !== "string") return null;
+  // People you blocked (lib/blocks.ts) are left out everywhere.
+  if (isBlocked(personId(p.author_id))) return null;
   if (p.media?.length) registerRemoteMedia(p.id, p.media, (index, part) => core<ArrayBuffer>("post_media", { post: p.id, index, part }));
   const status = p.status && STATUSES.has(p.status) && p.status !== "published" ? p.status as PostStatus : undefined;
   const authorId = rememberPerson({ id: p.author_id, username: p.author });
@@ -419,9 +422,26 @@ function toPost(p: CorePost): Post | null {
     ...(location ? { location } : {}),
     ...(aiMedia.length ? { ai: true, aiMedia } : {}),
     ...(status ? { status, moderationReason: p.moderation?.reason || undefined } : {}),
+    ...(p.moderation?.statement ? { statement: p.moderation.statement } : {}),
+    ...(p.appeal ? { appeal: p.appeal } : {}),
     ...(p.shared_by_link ? { sharedByLink: true } : {}),
+    ...(p.revision ? { revision: p.revision } : {}),
+    ...(p.edited_at ? { editedAt: p.edited_at } : {}),
+    ...(p.paid_partnership ? { paidPartnership: true } : {}),
   };
 }
+/** `report` answers for a post or comment (`report_post_as` in the core). */
+type CoreReportAnswer = ReportAnswer & { status?: string };
+/** A reported (or hidden) post or comment leaves this account's lists. */
+function dropReported(id: string, parent?: string) {
+  if (!parent) demo.posts = demo.posts.filter((entry) => entry.id !== id);
+  else {
+    const post = demo.posts.find((entry) => entry.id === parent);
+    if (post) post.comments = post.comments.filter((comment) => comment.id !== id);
+  }
+}
+/** The category each reported item was reported with (to hide it later with the same answer). */
+const reportedAs = new Map<string, ReportCategory>();
 function registerItemMedia(view: CoreItemView) {
   if (view.media?.length) registerRemoteMedia(view.id, view.media, (index, part) => core<ArrayBuffer>("post_media", { post: view.id, index, part }));
 }
@@ -707,6 +727,7 @@ function signedIn(status: CoreStatus) {
   }).catch(() => {});
   // Private settings synced from the account's other devices (e.g. hiding posts with AI media).
   void import("../ai-filter").then(({ syncAiFilter }) => syncAiFilter()).catch(() => {});
+  void syncBlocks().catch(() => {});
 }
 
 /** Without an account the own profile shows the local username and no photo. */
@@ -1041,10 +1062,63 @@ const realBackend: Backend = {
     async replies(post) {
       const page = await core<FeedPage>("post_replies", { id: post.id });
       return page.posts.filter((entry) => entry.body_access === "available" && typeof entry.text === "string")
-        .reverse().map(({ id, author, text }) => ({ id, author, text: text! }));
+        .filter((entry) => !isBlocked(personId(entry.author_id)))
+        .reverse().map(({ id, author, author_id, text, met_author, edited_at }) => ({
+          id, author, authorId: personId(author_id), text: text!,
+          // The core says whether the commenter has met the post's author; links from others stay plain text.
+          metAuthor: met_author === true,
+          ...(edited_at ? { editedAt: edited_at } : {}),
+        }));
     },
     async reply(post, text) {
-      await core("post", { text, audience: post.audience === "public" ? "public" : "met", parent: post.id });
+      // A comment inherits the post's audience (the core seals it for the post's own audience).
+      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience: post.audience, parent: post.id });
+      return { id: result.id, status: result.status ?? "published", statement: result.moderation?.statement, moderation: result.moderation };
+    },
+    async deleteComment(post, comment) {
+      if (comment.authorId === "me" || comment.authorId === session.status?.account?.id) await core("post_delete", { id: comment.id });
+      else await core("comment_delete", { post: post.id, id: comment.id });
+    },
+    async reportPost(target, category, hide = false) {
+      const answer = await core<CoreReportAnswer>("report", { kind: "post", id: target.id, category, hide });
+      reportedAs.set(target.id, category);
+      if (hide) dropReported(target.id, target.parent);
+      return answer;
+    },
+    async requestHumanReview(reportId, note) {
+      await core("report_human_review", { id: reportId, note: note ?? "" });
+    },
+    async hide({ id }) {
+      // Reporting the same version again returns the stored answer (no new check, no strike)
+      // and hides it for this account.
+      // The list drops it when the report sheet closes (PostCard, PostComments).
+      await core("report", { kind: "post", id, category: reportedAs.get(id) ?? "other", hide: true });
+    },
+    async edit(post, changes) {
+      const args: Record<string, unknown> = { id: post.id };
+      if (changes.text !== undefined) args.text = changes.text;
+      if (changes.location !== undefined) {
+        const l = changes.location;
+        args.location = l ? { precision: l.precision, label: l.label, lat_e6: Math.round(l.latitude * 1e6), lon_e6: Math.round(l.longitude * 1e6) } : null;
+      }
+      const result = await core<{ id: string; status: string; applied: boolean; revision?: number; moderation?: PostModeration }>("post_edit", args);
+      forgetRemoteMedia(post.id);
+      if (result.applied) await refreshFeed();
+      return { status: result.status, applied: result.applied, revision: result.revision, statement: result.moderation?.statement, moderation: result.moderation };
+    },
+    async appeal(postId, note) {
+      const result = await core<{ status: string }>("post_appeal", { id: postId, note: note ?? "" });
+      const own = demo.posts.find((entry) => entry.id === postId);
+      if (own) own.appeal = { status: result.status ?? "pending" };
+      return { status: result.status ?? "pending" };
+    },
+    async setPaidPartnership(postId, paid) {
+      const result = await core<{ status?: string; paid_partnership?: boolean }>("post_paid_partnership", { id: postId, paid_partnership: paid });
+      const own = demo.posts.find((entry) => entry.id === postId);
+      if (own) own.paidPartnership = paid;
+      // A post that waited for this answer is published (or held) now.
+      await refreshFeed();
+      return { status: result.status };
     },
     uploads,
     async moderation() {
@@ -1055,21 +1129,21 @@ const realBackend: Backend = {
       if (session.phase !== "signed_in") return null;
       return core<PostQuota>("post_quota");
     },
-    async publish({ text, audience, location, media }, progress) {
+    async publish({ text, audience, location, media, paidPartnership }, progress) {
       const place = location ? { precision: location.precision, label: location.label, lat_e6: Math.round(location.latitude * 1e6), lon_e6: Math.round(location.longitude * 1e6) } : null;
       const items = media ?? [];
       // Usually uploaded already while the post was written; otherwise this starts or resumes them.
       // On an error the uploads stay, so trying again doesn't send them again.
       const handles = await uploads.ready(items, progress);
       progress?.(audience === "public" ? { stage: "checking" } : { stage: "sending" });
-      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, video_minutes: videoMinutes(items) });
+      const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, video_minutes: videoMinutes(items), ...(paidPartnership !== undefined ? { paid_partnership: paidPartnership } : {}) });
       // `post` used the handles, whatever the outcome.
       uploads.consumed(items.map(({ id }) => id));
       const status = (result.status as PostStatus | undefined) ?? "published";
       if (status === "blocked") {
         // Not stored as a post: the draft stays in the composer, so upload its media again.
         for (const item of items) uploads.add(item);
-      } else await refreshFeed();
+      } else if (result.status !== "needs_paid_promotion_answer") await refreshFeed();
       return { id: result.id, status, reason: result.moderation?.reason, moderation: result.moderation };
     },
     async remove(post) {

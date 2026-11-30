@@ -188,3 +188,26 @@
 .composer-media-preview > :not(.composer-tile-open):not(button) { pointer-events: none; }
 .composer-media-preview .composer-tile-applying { color: white; }
 @media (prefers-reduced-motion: reduce) { .composer-media-preview > .composer-tile-open { transition: none; } }
+/* Strikes with their statements of reasons, and the paid partnership question. */
+.composer-standing {
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-soft);
+  font-size: 0.875rem;
+}
+.composer-standing > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -10px -12px;
+  padding: 0 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.composer-standing[open] > summary { margin-bottom: 4px; }
+.composer-standing > ul { display: grid; gap: 14px; margin: 8px 0 0; padding: 0; list-style: none; }
+.composer-standing > p { margin: 8px 0 0; }
+.composer-restriction .statement { margin-top: 4px; }
+.composer-paid .composer-picker button { min-height: 44px; }

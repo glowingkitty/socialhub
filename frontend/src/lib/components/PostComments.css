@@ -55,3 +55,43 @@ h3[data-component="PostComments"] {
   min-height: 44px;
   padding-inline: 0;
 }
+
+/* One comment: the text, and its options (report, delete) at the end of the row. */
+.comments .comment[data-component="PostComments"] {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.comments .comment[data-component="PostComments"] > p { flex: 1; min-width: 0; }
+.comments .comment-local[data-component="PostComments"] { flex-direction: column; align-items: stretch; }
+.comments .comment-local[data-comment-status="pending"] > p { opacity: 0.7; }
+.comments .comment-state { font-size: 0.8rem; color: var(--muted); }
+.comments .comment-options[data-component="PostComments"] {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  margin: -10px -10px -10px 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--muted);
+  box-shadow: var(--shadow);
+  transition: background 0.16s ease, transform 0.16s ease;
+}
+.comments .comment-options[data-component="PostComments"]:hover { background: var(--surface-soft); color: var(--ink); }
+.comments .comment-options[data-component="PostComments"]:active { transform: scale(0.94); }
+.comments a[data-comment-link] { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.comments .comment-link-plain { color: inherit; }
+.comments .comment-blocked {
+  display: grid;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  background: var(--accent-soft, var(--surface-soft));
+}
+.comments .comment-blocked .text-button { justify-self: start; min-height: 44px; padding-inline: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .comments .comment-options[data-component="PostComments"] { transition: none; }
+}

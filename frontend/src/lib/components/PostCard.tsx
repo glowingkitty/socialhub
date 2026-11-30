@@ -22,6 +22,10 @@ import PostShare, { forgetSessionLink } from "./PostShare";
 import PostMediaViewer from "./PostMediaViewer";
 import ActionsMenu from "./ActionsMenu";
 import ReportDialog from "./ReportDialog";
+import ReportSheet from "./ReportSheet";
+import PostEditDialog from "./PostEditDialog";
+import StatementOfReasons from "./StatementOfReasons";
+import { blockPerson } from "#lib/blocks";
 import PostAudienceDialog, { audienceChangeResult } from "./PostAudienceDialog";
 import { postAuthorName } from "#lib/display-name";
 import { REAL_BACKEND } from "#lib/backend/mode";
@@ -71,7 +75,9 @@ export default function PostCard(props: Props) {
   const count = useRef<HTMLSpanElement>(null);
   const [liking, setLiking] = useState(false);
   const [menu, setMenu] = useState<{ x: number; y: number; opener: HTMLElement } | null>(null);
-  const [dialog, setDialog] = useState<"" | "report" | "delete" | "guidelines" | "audience" | "stop">("");
+  const [dialog, setDialog] = useState<"" | "report" | "delete" | "guidelines" | "audience" | "stop" | "edit">("");
+  const [answering, setAnswering] = useState(false);
+  const blockOnClose = useRef(false);
   const [deleting, setDeleting] = useState(false);
   const shared = !!props.sharedLink;
   // The list this card is in (feed or a profile's Posts tab): its place opens that list's map.
@@ -84,6 +90,33 @@ export default function PostCard(props: Props) {
   // Met and close-friends posts: only the author can share a link (the key goes with it). Others
   // keep the in-app share to their own chats in the demo; live there is nothing to show.
   const shareable = !dummy && (post.audience === "public" || own || !REAL_BACKEND);
+  async function togglePaid() {
+    const next = !post.paidPartnership;
+    try {
+      await posts.setPaidPartnership!(post.id, next);
+      post.paidPartnership = next;
+      saveDemo();
+      notify(next ? "Marked as a paid partnership." : "Paid partnership label removed.");
+    } catch {
+      notify("Couldn’t change the label. Try again.");
+    }
+  }
+  /** The answer a post waiting on "Is this a paid partnership?" needs; then it is published. */
+  async function answerPaid(paid: boolean) {
+    setAnswering(true);
+    try {
+      const result = await posts.setPaidPartnership!(post.id, paid);
+      post.paidPartnership = paid;
+      post.status = (result.status && result.status !== "published" ? result.status : undefined) as Post["status"];
+      if (!post.status) delete post.status;
+      saveDemo();
+      notify(result.status === "held" ? "Thanks. Your post is waiting for review." : "Post shared.");
+    } catch {
+      notify("Couldn’t send your answer. Try again.");
+    } finally {
+      setAnswering(false);
+    }
+  }
   function like() {
     const remote = dummy ? undefined : backend().posts.like;
     if (remote) {
@@ -190,6 +223,8 @@ export default function PostCard(props: Props) {
               <strong data-component="PostCard"><Highlight text={postAuthorName(author, post, shared)} query={query} /></strong>
               <small data-component="PostCard">
                 {created === undefined ? post.time : <time dateTime={new Date(created).toISOString()}>{formatPostTime(created, now)}</time>}{" "}
+                {post.editedAt ? <span className="post-edited" data-edited title={`Edited ${new Date(post.editedAt).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`}
+                  data-component="PostCard">· edited </span> : null}
                 {post.location ? (
                   <span className="post-location" title={shared ? `Shared from: ${locationText(post.location)}` : `Show ${locationText(post.location)} on the map`}
                     data-post-action={shared ? undefined : "location"} data-component="PostCard"
@@ -223,6 +258,7 @@ export default function PostCard(props: Props) {
             </span>
           ) : null}
           </div>
+          {post.paidPartnership ? <p className="post-paid-label" data-paid-partnership data-component="PostCard">Paid partnership</p> : null}
           {post.location && !shared ? (
             // The place inside the author button opens the map by pointer; this is the same for keyboards and screen readers.
             <button type="button" className="post-location-button" data-component="PostCard" onClick={() => showPostOnMap(post, listScope)}>
@@ -241,13 +277,27 @@ export default function PostCard(props: Props) {
             </button>
           ) : null}
         </header>
-        {own && post.status && post.status !== "published" ? (
-          <p className="post-status" data-status={post.status} role="note" data-component="PostCard">
-            <strong>{post.status === "blocked" ? "Not published." : post.status === "restricted" ? "Hidden while a person reviews a report." : post.status === "removed" ? "Removed by a reviewer." : "Waiting for review."}</strong>{" "}
-            {post.moderationReason && post.status !== "held" && post.status !== "pending_moderation" ? `${post.moderationReason} ` : ""}
-            {post.status === "held" || post.status === "pending_moderation" ? "Only you can see it until then. " : "Only you can see it. "}
-            <a href="/legal/guidelines" onClick={(event) => { event.preventDefault(); setDialog("guidelines"); }}>Community Guidelines</a>
-          </p>
+        {own && post.status === "awaiting_paid_answer" ? (
+          // The check found it looks like paid promotion: a nudge, never a block (posting.md "Paid partnership").
+          <div className="post-status post-paid-question" role="group" aria-label="Is this a paid partnership or ad?" data-component="PostCard">
+            <p><strong>Is this a paid partnership or ad?</strong> Only you can see this post until you answer.</p>
+            <div className="post-status-actions">
+              <button type="button" className="button" disabled={answering} onClick={() => void answerPaid(true)}>Yes, add the label</button>
+              <button type="button" className="button" disabled={answering} onClick={() => void answerPaid(false)}>No</button>
+            </div>
+          </div>
+        ) : own && post.status && post.status !== "published" ? (
+          <div className="post-status" data-status={post.status} role="note" data-component="PostCard">
+            {post.statement && (post.status === "restricted" || post.status === "removed" || post.status === "held") ? (
+              <StatementOfReasons statement={post.statement} noun="post" appeal={post.appeal?.status}
+                onAppeal={posts.appeal ? async () => { await posts.appeal!(post.id); } : undefined} />
+            ) : <p>
+              <strong>{post.status === "blocked" ? "Not published." : post.status === "restricted" ? "Hidden while a person reviews a report." : post.status === "removed" ? "Removed by a reviewer." : "Waiting for review."}</strong>{" "}
+              {post.moderationReason && post.status !== "held" && post.status !== "pending_moderation" ? `${post.moderationReason} ` : ""}
+              {post.status === "held" || post.status === "pending_moderation" ? "Only you can see it until then. " : "Only you can see it. "}
+              <a href="/legal/guidelines" onClick={(event) => { event.preventDefault(); setDialog("guidelines"); }}>Community Guidelines</a>
+            </p>}
+          </div>
         ) : null}
         <p
           className={["post-text"].filter(Boolean).join(" ")}
@@ -337,17 +387,45 @@ export default function PostCard(props: Props) {
         <ActionsMenu label="Post options" anchor={menu} opener={menu.opener} onClose={() => setMenu(null)}
           actions={own
             ? [
+              ...(posts.edit ? [{ id: "edit", label: "Edit post", run: () => setDialog("edit") }] : []),
+              ...(posts.setPaidPartnership ? [{ id: "paid", label: post.paidPartnership ? "Remove paid partnership label" : "Mark as paid partnership", run: () => void togglePaid() }] : []),
               ...(posts.changeAudience ? [{ id: "audience", label: "Change who can see this", run: () => setDialog("audience") }] : []),
               ...(post.sharedByLink && post.audience !== "public" && posts.stopSharing ? [{ id: "stop-sharing", label: "Stop sharing link", run: () => setDialog("stop") }] : []),
               { id: "delete", label: "Delete post", danger: true, run: () => setDialog("delete") },
             ]
             : [{ id: "report", label: "Report post", danger: true, run: () => setDialog("report") }]} />
       ) : null}
-      {dialog === "report" ? (
+      {dialog === "report" && posts.reportPost ? (
+        <ReportSheet noun="post" encrypted={post.audience !== "public"} authorName={postAuthorName(author, post, shared)}
+          report={(category) => posts.reportPost!({ id: post.id, text: post.text, revision: post.revision }, category, false)}
+          humanReview={(id) => posts.requestHumanReview!(id)}
+          hide={() => posts.hide!({ id: post.id })}
+          // Applied when the sheet closes: blocking hides this card (and the sheet with it).
+          block={dummy || own ? undefined : () => { blockOnClose.current = true; }}
+          onClose={(gone) => {
+            setDialog("");
+            if (blockOnClose.current) blockPerson(post.authorId);
+            blockOnClose.current = false;
+            if (gone) {
+              // Hidden, removed or blocked: it leaves this list (the server already agrees).
+              demo.posts = demo.posts.filter((entry) => entry.id !== post.id);
+              saveDemo();
+            }
+          }} />
+      ) : dialog === "report" ? (
         <ReportDialog kind="post" encrypted={post.audience !== "public"} onClose={() => setDialog("")}
           onSend={async (reason, note) => {
             const result = await posts.report!({ kind: "post", id: post.id, reason, note });
             notify(result.restricted ? "Thanks. The post is hidden while a person reviews it." : "Thanks for reporting. The post is hidden for you.");
+          }} />
+      ) : null}
+      {dialog === "edit" && posts.edit ? (
+        <PostEditDialog post={post} onClose={() => setDialog("")}
+          onAppeal={posts.appeal ? async () => { await posts.appeal!(post.id); } : undefined}
+          onSave={async (changes) => {
+            const result = await posts.edit!(post, changes);
+            if (result.applied) notify("Post updated.");
+            return result;
           }} />
       ) : null}
       {dialog === "delete" ? (

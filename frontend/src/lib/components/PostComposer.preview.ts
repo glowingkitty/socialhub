@@ -2,6 +2,7 @@ import type { ComposerPreview } from './PostComposer';
 import type { ModerationStanding } from '#lib/backend/types';
 import type { PreparedPostMedia } from '#lib/demo-post-media';
 import type { PostQuota, QuotaMetric, QuotaName } from '#lib/post-quota';
+import { statement } from '#lib/demo-moderation';
 
 // Original generated stand-ins for attachments: simple striped SVGs drawn here.
 function stripes(id: string, colours: string[]): PreparedPostMedia {
@@ -52,6 +53,19 @@ const blocked = (count: number): { preview: ComposerPreview } => ({
   },
 });
 
+// Strikes with their statements of reasons, and a suspension waiting for review (posting.md "Strikes").
+const explained = (count: number, review = false): ModerationStanding => ({
+  ...standing(count),
+  strikes: Array.from({ length: count }, (_, i) => ({
+    id: `strike-${i}`, post_id: `post-${i}`, category: 'harassment', reason: 'It looks like harassment or bullying of a person.',
+    created_at: at(-i), expires_at: at(30 - i), appeal: null, statement: statement('strike', 'harassment', 'It looks like harassment or bullying of a person.', `post-${i}`),
+  })),
+  ...(review ? {
+    suspended: true, review_pending: true,
+    restrictions: [statement('suspended', '', 'Your account reached three strikes, so it is suspended until a person has reviewed it.')],
+  } : {}),
+});
+
 export default {};
 export const variants: Record<string, { preview: ComposerPreview }> = {
   uploading: { preview: {
@@ -73,6 +87,12 @@ export const variants: Record<string, { preview: ComposerPreview }> = {
   blockedSuspended: blocked(3),
   publicPaused: { preview: { text: 'Back at the market.', publicAudience: true, picker: 'audience', standing: standing(2) } },
   suspended: { preview: { standing: standing(3) } },
+  strikes: { preview: { standing: explained(1) } },
+  suspendedReview: { preview: { standing: explained(3, true) } },
+  // A public draft that looks like paid promotion (the demo stand-in for the check's hint) and the question.
+  promoDraft: { preview: { text: 'Sponsored by Lakeside Coffee: use my code LAKE10 for a free refill.', audience: 'public', publicAudience: true } },
+  normalPublicDraft: { preview: { text: 'Lovely morning at the market.', audience: 'public', publicAudience: true } },
+  paidQuestion: { preview: { text: 'Sponsored by Lakeside Coffee: use my code LAKE10 for a free refill.', audience: 'public', publicAudience: true, paidQuestion: true } },
   // A nearby venue chosen in the shared place picker: tap the chip to change it, × to remove it.
   located: { preview: {
     text: 'Soldering evening.',

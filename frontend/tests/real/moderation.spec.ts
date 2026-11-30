@@ -1,0 +1,135 @@
+import { expect, test, type Page } from '@playwright/test';
+import { settled } from '../settle';
+import { proofCaptions } from './proof';
+import { API_URL } from '../../playwright.real.config';
+import { account, cliDevice, signUp, openAccount, type Account } from './backend';
+
+// Reports with an immediate answer, human review, a statement of reasons with an appeal, and the
+// paid partnership question, against the real server (mock moderation provider: "buy now" is ad
+// spam, "sponsored by" looks like paid promotion; crates/socialhub-server/src/moderation.rs).
+const article = (page: Page, text: string) => page.locator('article').filter({ hasText: text });
+
+async function connections(page: Page) {
+  const sheet = await openAccount(page);
+  await sheet.getByText('Connections and sharing', { exact: true }).click();
+  return sheet;
+}
+
+async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
+  const sending = await connections(sender);
+  await sending.getByLabel('Find by username').fill(b.username);
+  await sending.getByRole('button', { name: 'Find people' }).click();
+  await sending.getByRole('button', { name: `Connect with ${b.username}` }).click();
+  await expect(sender.getByText(`Connection request sent to ${b.username}.`)).toBeVisible();
+  await sending.getByRole('button', { name: 'Close', exact: true }).click();
+  const receiving = await connections(recipient);
+  await receiving.getByRole('button', { name: `Accept ${a.username}` }).click();
+  await expect(receiving.getByRole('button', { name: `Add ${a.username} to close friends` })).toBeVisible();
+  await receiving.getByRole('button', { name: 'Close', exact: true }).click();
+}
+
+async function write(page: Page, text: string, audience: 'public' | 'met') {
+  const composer = page.getByRole('form', { name: 'Create a post' });
+  await composer.getByRole('textbox', { name: 'Your post' }).fill(text);
+  await composer.getByRole('button', { name: /^Audience:/ }).click();
+  await composer.getByRole('button', { name: audience === 'public' ? 'Everyone' : 'Met', exact: true }).click();
+  await composer.getByRole('button', { name: 'Post', exact: true }).click();
+  return composer;
+}
+
+async function report(page: Page, text: string) {
+  await article(page, text).getByRole('button', { name: 'Post options' }).click();
+  await page.getByRole('menuitem', { name: 'Report post' }).click();
+  return page.getByRole('dialog', { name: 'Report post' });
+}
+
+test('reports answer at once both ways, human review, the statement of reasons with an appeal, and the paid partnership question', async ({ page, browser }, info) => {
+  test.setTimeout(240_000);
+  const captions = proofCaptions(info);
+  const alice = account('author');
+  const bob = account('reporter');
+  const context = await browser.newContext();
+  try {
+    const b = await context.newPage();
+    await signUp(page, alice);
+    await signUp(b, bob);
+    for (const a of [alice, bob]) {
+      const cli = cliDevice();
+      await cli.login(a.email);
+      cli.run(['development-entitlement']);
+    }
+    await connect(page, b, alice, bob);
+    await page.goto('/#posts');
+    // Met posts are not scanned when posted; a report checks them.
+    const spam = 'Buy now: my old bike, limited offer for friends.';
+    const calm = 'The bike path along the canal is open again.';
+    await write(page, calm, 'met');
+    await expect(page.locator('[data-pinned-post]')).toContainText(calm);
+    await write(page, spam, 'met');
+    await expect(page.locator('[data-pinned-post]')).toContainText(spam);
+    captions.endStep('Alice posts two posts for the people she has met.');
+
+    await b.goto('/#posts');
+    await expect(article(b, spam)).toBeVisible();
+    let sheet = await report(b, spam);
+    await expect(sheet.locator('.report-sheet-category')).toHaveCount(6);
+    const sent = b.waitForRequest((req) => req.url() === API_URL + '/reports' && req.method() === 'POST');
+    await sheet.getByRole('button', { name: 'Spam or ads' }).click();
+    const body = (await sent).postDataJSON();
+    expect(body).toMatchObject({ category: 'spam', hide: false, target_kind: 'post' });
+    expect(body.evidence.post_key).toBeTruthy();
+    await expect(sheet.getByRole('heading', { name: 'Removed — it breaks the community guidelines' })).toBeVisible();
+    await settled(b);
+    await b.screenshot({ path: info.outputPath('report-removed.png'), scale: 'css' });
+    await sheet.getByRole('button', { name: 'Request human review' }).click();
+    await expect(sheet.getByRole('status').filter({ hasText: 'Sent. A person will look at it' })).toBeVisible();
+    await sheet.getByRole('button', { name: 'Done' }).click();
+    await expect(article(b, spam)).toHaveCount(0);
+    captions.endStep('Bob reports the ad spam: the answer comes at once, it is removed, and he asks for a person to look at it.');
+
+    sheet = await report(b, calm);
+    await sheet.getByRole('button', { name: 'Harassment' }).click();
+    await expect(sheet.getByRole('heading', { name: 'This post doesn’t break the community guidelines' })).toBeVisible();
+    await settled(b);
+    await b.screenshot({ path: info.outputPath('report-allowed.png'), scale: 'css' });
+    await sheet.getByRole('button', { name: 'Hide this post' }).click();
+    await expect(sheet.getByRole('button', { name: 'Post hidden' })).toBeDisabled();
+    await sheet.getByRole('button', { name: 'Done' }).click();
+    await expect(article(b, calm)).toHaveCount(0);
+    await b.reload();
+    await expect(b.locator('[data-post-id]').first()).toBeAttached();
+    await expect(article(b, calm)).toHaveCount(0);
+    captions.endStep('A calm post is not removed; Bob hides it for himself.');
+
+    // Alice sees why her post was removed, and appeals.
+    await page.reload();
+    const pinned = page.locator('[data-pinned-post]');
+    await expect(pinned).toContainText(spam);
+    const reasons = pinned.getByRole('region', { name: 'Why this happened' });
+    await expect(reasons).toContainText('Your post was removed. Only you can see it.');
+    await expect(reasons).toContainText('Spam or ads.');
+    await expect(reasons).toContainText('automatically');
+    await reasons.getByRole('button', { name: 'Appeal' }).click();
+    await expect(reasons.getByRole('status')).toHaveText('Appeal sent. A person will review it.');
+    await settled(page);
+    await page.screenshot({ path: info.outputPath('statement-appeal.png'), scale: 'css' });
+    captions.endStep('Alice sees what was decided, why, that it was automatic, and appeals.');
+
+    await page.goto('/#posts');
+    const composer = await write(page, 'Sponsored by Lakeside Coffee: a free refill for everyone this week.', 'public');
+    const question = composer.getByRole('region', { name: 'Is this a paid partnership or ad?' });
+    await expect(question).toBeVisible();
+    await settled(page);
+    await page.screenshot({ path: info.outputPath('paid-question.png'), scale: 'css' });
+    await question.getByRole('button', { name: 'Yes, add the label' }).click();
+    await expect(page.locator('[data-pinned-post]')).toContainText('Sponsored by Lakeside Coffee');
+    await expect(page.locator('[data-pinned-post] [data-paid-partnership]')).toHaveText('Paid partnership');
+    await write(page, 'Coffee by the canal this morning.', 'public');
+    await expect(page.locator('[data-pinned-post]')).toContainText('Coffee by the canal this morning.');
+    await expect(composer.getByRole('region', { name: 'Is this a paid partnership or ad?' })).toHaveCount(0);
+    captions.endStep('A public post that looks like paid promotion asks one question; yes adds the label. A normal post is not asked.');
+    await captions.save();
+  } finally {
+    await context.close();
+  }
+});

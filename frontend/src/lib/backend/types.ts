@@ -12,7 +12,7 @@ import type { PostQuota } from "../post-quota";
  * The Apple app mirrors this boundary in `apple/SocialHubKit/Sources/SocialHubKit/Backend.swift`.
  */
 import type { ContactDraft } from "../demo";
-import type { Comment, Post, PostLocation, PostStatus, SavedContact } from "../types";
+import type { Comment, ModerationStatement, Post, PostLocation, PostStatus, SavedContact } from "../types";
 import type { PreparedPostMedia } from "../demo-post-media";
 
 export type BackendMode = "fixtures" | "real";
@@ -118,7 +118,16 @@ export interface CorePost {
   labels?: { index: number; ai_generated?: number; ai: boolean }[] | null;
   /** Own posts only: the server's state and the moderation reason of a public post. */
   status?: string | null;
-  moderation?: { outcome?: string; category?: string; reason?: string } | null;
+  moderation?: { outcome?: string; category?: string; reason?: string; statement?: ModerationStatement; needs_paid_promotion_answer?: boolean } | null;
+  /** Edits: 0 for the original; `edited_at` once an edit applied. */
+  revision?: number;
+  edited_at?: string | null;
+  paid_partnership?: boolean;
+  /** Own removed posts: the appeal against the removal. */
+  appeal?: { id: string; status: string } | null;
+  /** Comments: whether the commenter has met the post's author (computed by the core). */
+  met_author?: boolean;
+  parent_id?: string | null;
   /** Own met or close-friends posts: whether share links are active. */
   shared_by_link?: boolean;
 }
@@ -194,11 +203,55 @@ export interface ReportTarget { kind: "post" | "profile" | "message"; id: string
 /** An account's strikes and restrictions (`moderation_status`, or `moderation.strikes` of a post). */
 export interface ModerationStanding {
   active_strikes: number;
-  strikes: { category: string; reason: string; created_at: string; expires_at: string }[];
+  strikes: ModerationStrike[];
   public_posts_until: string | null;
   suspended_until: string | null;
+  /** Suspended (after a third strike, until a person has reviewed it). */
+  suspended?: boolean;
+  review_pending?: boolean;
+  /** Statements of reasons for the account's restrictions (public pause, suspension). */
+  restrictions?: ModerationStatement[];
   /** What one more rejected public post would lead to. */
   next: "warning" | "public_pause" | "suspension";
+}
+export interface ModerationStrike {
+  id?: string;
+  post_id?: string | null;
+  category: string;
+  reason: string;
+  created_at: string;
+  expires_at: string;
+  /** The latest appeal's state ("pending", "upheld", "rejected"), if any. */
+  appeal?: string | null;
+  statement?: ModerationStatement;
+}
+/** Report categories (the DSA reason; docs/specs/posting.md "Reports"). */
+export type ReportCategory = "harassment" | "hate" | "violence" | "sexual" | "spam" | "other";
+/** The immediate answer to a report of a post or comment. */
+export interface ReportAnswer {
+  id: string;
+  result: "removed" | "allowed" | "review" | "unavailable";
+  category?: string;
+  reason?: string;
+  message?: string;
+  /** The same version was checked before: this is that answer (no new check). */
+  stored?: boolean;
+  hidden?: boolean;
+}
+/** What `post_edit` answers: `applied: false` keeps the previous version. */
+export interface EditResult {
+  status: "published" | "blocked" | "held" | string;
+  applied: boolean;
+  revision?: number;
+  statement?: ModerationStatement;
+  moderation?: PostModeration;
+}
+/** A comment sent: public ones are checked before they appear. */
+export interface ReplyResult {
+  id: string;
+  status: "published" | "pending_moderation" | "held" | "blocked" | string;
+  statement?: ModerationStatement;
+  moderation?: PostModeration;
 }
 /** The automatic check of a public post, as `post` returns it. */
 export interface PostModeration {
@@ -207,10 +260,13 @@ export interface PostModeration {
   reason?: string;
   violation?: boolean;
   strikes?: ModerationStanding;
+  statement?: ModerationStatement;
 }
 export interface PublishResult {
   id: string;
-  status?: PostStatus | "published";
+  /** `needs_paid_promotion_answer`: a public post that looks like paid promotion waits for the
+   *  author's yes or no (`setPaidPartnership`); a nudge, never a block. */
+  status?: PostStatus | "published" | "needs_paid_promotion_answer";
   reason?: string;
   moderation?: PostModeration;
 }
@@ -253,8 +309,25 @@ export interface MediaUploads {
 export type MediaAiCheck = { phase: "checking" } | { phase: "done"; ai: boolean } | { phase: "failed" };
 export interface PostsBackend {
   refresh?: () => Promise<void>;
-  publish(post: { text: string; audience: PublishAudience; location?: PostLocation; media?: PreparedPostMedia[] },
+  publish(post: { text: string; audience: PublishAudience; location?: PostLocation; media?: PreparedPostMedia[]; paidPartnership?: boolean },
     progress?: (progress: PublishProgress) => void): Promise<PublishResult | string | undefined>;
+  /**
+   * Report a post or comment by category and get the answer at once (picking the category is
+   * the confirmation). `hide: false` keeps it in this feed; `hide` hides it afterwards.
+   */
+  reportPost?: (target: { id: string; parent?: string; text: string; revision?: number }, category: ReportCategory, hide?: boolean) => Promise<ReportAnswer>;
+  /** The reporter disagrees: a person looks at the report. */
+  requestHumanReview?: (reportId: string, note?: string) => Promise<void>;
+  /** Hide a post (or comment) for this account. */
+  hide?: (target: { id: string; parent?: string }) => Promise<void>;
+  /** Edit one's post (text and place; comments: text). A public edit is checked first. */
+  edit?: (post: Post, changes: { text?: string; location?: PostLocation | null }) => Promise<EditResult>;
+  /** Delete a comment: the post's author any comment under it, a commenter their own. */
+  deleteComment?: (post: Post, comment: Comment) => Promise<void>;
+  /** Appeal a removal or strike of one's own post: a person reviews it. */
+  appeal?: (postId: string, note?: string) => Promise<{ status: string }>;
+  /** Set or clear the paid partnership label (also the answer a waiting post needs). */
+  setPaidPartnership?: (postId: string, paid: boolean) => Promise<{ status?: string }>;
   /** Background uploads of composer attachments (real backend only). */
   uploads?: MediaUploads;
   /** Strikes and restrictions of the signed-in account; null without an account. */
@@ -271,7 +344,7 @@ export interface PostsBackend {
   loadOlder?: () => Promise<void>;
   like?: (post: Post) => Promise<void>;
   replies?: (post: Post) => Promise<Comment[]>;
-  reply?: (post: Post, text: string) => Promise<void>;
+  reply?: (post: Post, text: string) => Promise<ReplyResult | void>;
   /** Change who can see one's own post (any direction); to public it is checked first. */
   changeAudience?: (post: Post, audience: Post["audience"]) => Promise<PublishResult>;
   /**

@@ -395,3 +395,16 @@ header[data-component="PostCard"]:has(.post-options) {
   scale: none;
 }
 .post-card .author[data-component="PostCard"]:disabled { cursor: default; }
+/* Edits and paid partnership (docs/specs/posting.md "Editing", "Paid partnership"). */
+.post-edited[data-component="PostCard"] { white-space: nowrap; }
+.post-paid-label[data-component="PostCard"] {
+  /* Under the name, past the avatar. */
+  margin: 2px 0 0 57px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.post-status[data-component="PostCard"] > p { margin: 0; }
+.post-status[data-component="PostCard"] .statement a { text-decoration: underline; }
+.post-status-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.post-status-actions .button { box-shadow: var(--shadow); }

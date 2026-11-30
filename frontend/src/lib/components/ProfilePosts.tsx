@@ -15,6 +15,7 @@ import PostCard from "./PostCard";
 import PostsOverview from "./PostsOverview";
 import AiMediaToggle from "./AiMediaToggle";
 import { aiFilter, setHideAiMedia, withoutAiMedia } from "#lib/ai-filter";
+import { isBlocked } from "#lib/blocks";
 import ViewControls from "./ViewControls";
 import PostComposer, { focusPostComposer } from "./PostComposer";
 import { clearOwnPostTarget, type ownPostTarget } from "#lib/own-post-route";
@@ -40,7 +41,7 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
   const [cluster, setCluster] = useState<string[]>([]);
   // A post opened by share link is pinned at the top of its author's tab (lib/shared-visit.ts).
   const visit = sharedVisitFor(personId);
-  const listed = visit ? posts.filter((post) => post.id !== visit.sourceId) : posts;
+  const listed = (visit ? posts.filter((post) => post.id !== visit.sourceId) : posts).filter((post) => !isBlocked(post.authorId));
   const matching = target ? listed : listed.filter((post) =>
     (audience === "all" || post.audience === audience) &&
     matchesPost(query, post, name),

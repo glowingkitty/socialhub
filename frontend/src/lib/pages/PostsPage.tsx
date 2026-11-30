@@ -32,6 +32,7 @@ import type { Post } from "#lib/types";
 import { floating, setMapView, sortOf } from "#lib/floating";
 import { personById } from "#lib/demo";
 import { aiFilter, hasAiMedia, setHideAiMedia, withoutAiMedia } from "#lib/ai-filter";
+import { isBlocked } from "#lib/blocks";
 import AiMediaToggle from "#lib/components/AiMediaToggle";
 import SharedVisitPost from "#lib/components/SharedVisitPost";
 
@@ -57,7 +58,8 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
   }));
   const now = REAL_BACKEND && !guestPreview ? new Date() : DEMO_TODAY;
   // Real posts (none in the guest preview), then the demo filler's public posts (demo-filler.ts).
-  const source = guestPreview ? [] : demo.posts;
+  // People you blocked are left out (lib/blocks.ts).
+  const source = guestPreview ? [] : demo.posts.filter((post) => !isBlocked(post.authorId));
   // The filler follows the real feed only once it is complete (no older real posts left to load).
   const filler = guestPreview || (FILLER_MIXED && !backend().posts.hasOlder?.()) ? fillerPosts : [];
   const me = guestPreview ? sampleMe : demo.me;

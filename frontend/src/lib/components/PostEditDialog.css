@@ -1,0 +1,15 @@
+.post-edit-dialog form[data-component="PostEditDialog"] { display: grid; gap: 12px; }
+.post-edit-dialog h2 { margin: 0; }
+.post-edit-dialog textarea { min-height: 120px; font-size: 1rem; }
+.post-edit-dialog .report-disclosure { margin: 0; }
+.post-edit-place { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.post-edit-place-label { flex: 1 1 100%; font-weight: 600; font-size: 0.9rem; }
+.post-edit-place .button { box-shadow: var(--shadow); }
+.post-edit-count { margin: 0; color: var(--muted); font-size: 0.8125rem; text-align: right; }
+.post-edit-status { margin: 0; font-size: 0.875rem; }
+.post-edit-blocked {
+  padding: 12px;
+  border: 1px solid var(--accent);
+  border-radius: 14px;
+  background: var(--accent-soft, var(--surface-soft));
+}

@@ -23,6 +23,8 @@ import ComposerMediaPreview from "./ComposerMediaPreview";
 import { preparePhotoEdit, sameEdit, type DraftOriginal } from "#lib/composer-photo-edit";
 import type { PhotoEdit } from "#lib/photo-edit";
 import { testMediaUploads } from "#lib/backend/test-uploads";
+import { looksLikePaidPromotion } from "#lib/demo-moderation";
+import StatementOfReasons, { categoryLabel } from "./StatementOfReasons";
 import "./PostComposer.css";
 
 /** An attachment still being prepared on this device (a video being transcoded). */
@@ -50,6 +52,8 @@ export interface ComposerPreview {
   standing?: ModerationStanding;
   /** The plan's posting quota as `post_quota` reports it. */
   quota?: PostQuota;
+  /** "Is this a paid partnership or ad?" after Post (a public post that looks like promotion). */
+  paidQuestion?: boolean;
   /** A chosen post location (the chip) and the place picked for it. */
   location?: PostLocation;
   place?: MeetingPlace;
@@ -272,6 +276,11 @@ export default function PostComposer({ onPublished, preview }: Props) {
     held: !!preview?.held,
     restored: !!preview?.restored,
     standing: (preview?.standing ?? null) as ModerationStanding | null,
+    /** A public post that looks like paid promotion waits for the author's yes or no (a nudge). */
+    paidQuestion: (preview?.paidQuestion ? { id: "" } : null) as { id: string } | null,
+    answeringPaid: false,
+    /** The rejected post's id (its statement of reasons can be appealed). */
+    blockedId: "",
     quota: (preview?.quota ?? null) as PostQuota | null,
   }));
 
@@ -309,7 +318,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
   useEffect(() => { for (const item of state.media) uploads?.add(item); });
 
   async function loadStanding() {
-    if (!live) return;
+    if (preview) return;
     const standing = await backend().posts.moderation?.().catch(() => null);
     if (mounted.current && standing !== undefined) state.standing = standing;
   }
@@ -322,6 +331,8 @@ export default function PostComposer({ onPublished, preview }: Props) {
     return quota ?? null;
   }
   useEffect(() => { void loadQuota(); }, []);
+  // The demo keeps its strikes in this browser (lib/demo-moderation.ts); accounts load them below.
+  useEffect(() => { if (!live) void loadStanding(); }, []);
 
   // Restore an unfinished draft, then keep it stored while it changes.
   useEffect(() => {
@@ -389,7 +400,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
   // "Just the city": the picked place's city, else your profile's city (no lookup for either).
   const cityName = state.place?.city ?? (pickedSpot ? undefined : choices.city?.label);
   const country = countryLocation(state.place?.country) ?? (state.place?.country ? undefined : countryLocation(choices.country?.label));
-  const suspended = future(state.standing?.suspended_until);
+  const suspended = future(state.standing?.suspended_until) || !!state.standing?.suspended;
   const paused = !suspended && future(state.standing?.public_posts_until);
   const working = state.publishing || !!state.preparing.length;
   const locked = state.publishing || suspended;
@@ -420,8 +431,59 @@ export default function PostComposer({ onPublished, preview }: Props) {
     state.location = null;
     state.locating = "";
     state.blocked = null;
+    state.blockedId = "";
+    state.paidQuestion = null;
     state.restored = false;
     state.error = "";
+  }
+
+  /** After a post went out (or waits for review): clear the draft and say so. */
+  function finished(shared: string, hadMedia: boolean) {
+    state.posting = { stage: "done" };
+    const held = state.held;
+    reset();
+    state.held = held;
+    if (live) void clearPostDraft();
+    onPublished?.(hadMedia);
+    if (shared) notify(shared);
+    void loadStanding();
+    void loadQuota();
+  }
+
+  /** The demo keeps the post in this browser. */
+  async function addDemoPost(text: string, media: PreparedPostMedia[], paidPartnership?: boolean) {
+    const post: Post = {
+      id: crypto.randomUUID(), authorId: demo.me.id, text, time: "Just now",
+      createdAt: new Date().toISOString(), audience: state.audience, liked: false, likes: 0, comments: [],
+      ...(location ? { location } : {}),
+      ...(paidPartnership ? { paidPartnership: true } : {}),
+    };
+    if (!await addLocalPost(post, media)) return false;
+    markPostPublished(post.id);
+    return true;
+  }
+
+  /** "Is this a paid partnership or ad?": yes adds the label, no posts it unlabelled. */
+  async function answerPaid(paid: boolean) {
+    const question = state.paidQuestion;
+    if (!question || state.answeringPaid) return;
+    state.answeringPaid = true;
+    state.error = "";
+    try {
+      const hadMedia = state.media.length > 0;
+      if (question.id) {
+        const result = await backend().posts.setPaidPartnership!(question.id, paid);
+        if (!mounted.current) return;
+        if (result.status && result.status !== "published") state.held = true;
+        markPostPublished(question.id);
+      } else if (!await addDemoPost(state.text.trim(), state.media, paid)) return;
+      if (!mounted.current) return;
+      finished(state.held ? "" : paid ? "Post shared with the Paid partnership label." : "Post shared.", hadMedia);
+    } catch {
+      if (mounted.current) state.error = "Couldn’t send your answer. Try again.";
+    } finally {
+      if (mounted.current) state.answeringPaid = false;
+    }
   }
 
   /** Abandon the draft: cancel and delete its uploads, forget the stored copy. */
@@ -615,7 +677,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
 
   async function publish(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!hasDraft || state.publishing || state.locating || suspended || [...state.text].length > POST_TEXT_LIMIT) return;
+    if (!hasDraft || state.publishing || state.locating || suspended || state.paidQuestion || [...state.text].length > POST_TEXT_LIMIT) return;
     if (overQuota) return;
     if (state.audience === "public" && paused) {
       state.error = `Public posting is paused until ${formatDate(state.standing?.public_posts_until)}. Choose Met or Close friends.`;
@@ -651,9 +713,15 @@ export default function PostComposer({ onPublished, preview }: Props) {
           (progress) => { if (mounted.current) state.posting = progress; });
         const outcome: PublishResult = typeof result === "object" ? result : { id: result ?? "", status: "published" };
         if (!mounted.current) return;
+        if (outcome.status === "needs_paid_promotion_answer") {
+          // Looks like paid promotion: one quick question, then it is published as checked.
+          state.paidQuestion = { id: outcome.id };
+          return;
+        }
         if (outcome.status === "blocked") {
           // Never stored as a post: keep the text and media here with the reason.
           state.blocked = outcome.moderation ?? { reason: outcome.reason };
+          state.blockedId = outcome.id;
           if (outcome.moderation?.strikes) state.standing = outcome.moderation.strikes;
           return;
         }
@@ -663,24 +731,15 @@ export default function PostComposer({ onPublished, preview }: Props) {
         }
         if (outcome.id) markPostPublished(outcome.id);
       } else {
-        const post: Post = {
-          id: crypto.randomUUID(), authorId: demo.me.id, text, time: "Just now",
-          createdAt: new Date().toISOString(), audience: state.audience, liked: false, likes: 0, comments: [],
-          ...(location ? { location } : {}),
-        };
-        if (!await addLocalPost(post, media)) return;
-        markPostPublished(post.id);
+        // The demo's stand-in for the check's paid-promotion hint (public drafts only).
+        if (state.audience === "public" && looksLikePaidPromotion(text)) {
+          state.paidQuestion = { id: "" };
+          return;
+        }
+        if (!await addDemoPost(text, media)) return;
       }
       if (!mounted.current) return;
-      state.posting = { stage: "done" };
-      const held = state.held;
-      reset();
-      state.held = held;
-      if (live) void clearPostDraft();
-      onPublished?.(media.length > 0);
-      if (shared) notify(shared);
-      void loadStanding();
-      void loadQuota();
+      finished(shared, media.length > 0);
     } catch (error) {
       if (!mounted.current) return;
       if (/account_suspended|public_posting_paused/.test(String((error as Error)?.message))) void loadStanding();
@@ -701,9 +760,11 @@ export default function PostComposer({ onPublished, preview }: Props) {
   }
 
   const blockedCategory = state.blocked?.category ? VIOLATION_LABELS[state.blocked.category] ?? "content that isn’t allowed" : "content that isn’t allowed";
-  const restriction = suspended
-    ? `Your account is suspended until ${formatDate(state.standing?.suspended_until)}. You can still read posts and chat.`
-    : "";
+  const restriction = !suspended ? ""
+    : state.standing?.review_pending
+      ? "Your account is suspended until a person has reviewed it. You can’t post or comment meanwhile; you can still read posts and chat."
+      : `Your account is suspended until ${formatDate(state.standing?.suspended_until)}. You can still read posts and chat.`;
+  const strikes = state.standing?.strikes ?? [];
   const pausedNote = paused && !state.blocked && (state.picker === "audience" || state.audience === "public");
   const engaged = state.textEngaged || hasDraft;
   // Only near the limit (2 or fewer left); the server enforces it in the background.
@@ -759,7 +820,23 @@ export default function PostComposer({ onPublished, preview }: Props) {
         state.picker = "";
         button?.focus();
       }}>
-      {restriction && <p className="composer-notice composer-restriction" role="status">{restriction}</p>}
+      {restriction && <div className="composer-notice composer-restriction" role="status" data-suspended-notice>
+        <p><strong>{restriction}</strong></p>
+        {state.standing?.restrictions?.[0] ? <StatementOfReasons statement={state.standing.restrictions[0]} noun="account" title="Why your account is suspended" /> : null}
+      </div>}
+      {strikes.length > 0 && <details className="composer-standing" data-standing>
+        <summary>{strikes.length === 1 ? "1 active strike on your account" : `${strikes.length} active strikes on your account`}</summary>
+        {strikeMessage(state.standing ?? undefined) && <p className="composer-strike">{strikeMessage(state.standing ?? undefined)}</p>}
+        <ul aria-label="Strikes">
+          {strikes.map((strike, index) => <li key={strike.id ?? index}>
+            {strike.statement
+              ? <StatementOfReasons statement={strike.statement} noun="account" appeal={strike.appeal}
+                title={`${categoryLabel(strike.category)} · counts until ${formatDate(strike.expires_at)}`}
+                onAppeal={strike.post_id && backend().posts.appeal ? async () => { await backend().posts.appeal!(strike.post_id!); void loadStanding(); } : undefined} />
+              : <p>{categoryLabel(strike.category)}. {strike.reason} Counts until {formatDate(strike.expires_at)}.</p>}
+          </li>)}
+        </ul>
+      </details>}
       {state.restored && <div className="composer-restored" role="status">
         <p className="composer-status">Your post wasn’t finished. It’s still here.</p>
         <button type="button" className="text-button" onClick={discardDraft}>Discard draft</button>
@@ -805,7 +882,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
           <AudienceIcon kind={state.audience} /><span>{audienceLabel}</span>
         </button>
         <button type="submit" className="button primary composer-submit"
-          disabled={!hasDraft || overText || state.publishing || !!state.locating || suspended || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
+          disabled={!hasDraft || overText || state.publishing || !!state.paidQuestion || !!state.locating || suspended || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
           {state.publishing ? "Posting…" : "Post"}
         </button>
       </div>
@@ -859,6 +936,8 @@ export default function PostComposer({ onPublished, preview }: Props) {
           {state.blocked.reason && <p>{state.blocked.reason}</p>}
           {strikeMessage(state.blocked.strikes) && <p className="composer-strike">{strikeMessage(state.blocked.strikes)}</p>}
         </div>
+        {state.blocked.statement && <StatementOfReasons statement={state.blocked.statement} noun="post" title="What this means"
+          onAppeal={state.blockedId && backend().posts.appeal ? async () => { await backend().posts.appeal!(state.blockedId); } : undefined} />}
         <p><a href="/legal/guidelines" onClick={openGuidelines}>Community Guidelines</a></p>
         <div className="composer-picker">
           <button type="button" disabled={state.publishing || suspended} onClick={() => field.current?.focus()}>Edit and try again</button>
@@ -873,6 +952,14 @@ export default function PostComposer({ onPublished, preview }: Props) {
       </p>}
       {quotaText && !overQuota && <p className="composer-status composer-quota" data-quota>{quotaText}</p>}
       {overQuota && engaged && !state.publishing && <p className="composer-notice composer-quota-reached" role="status">{limitMessage(overQuota, state.quota, state.media.some(({ kind }) => kind === "video"))}</p>}
+      {state.paidQuestion && <section className="composer-notice composer-paid" aria-label="Is this a paid partnership or ad?" data-paid-question>
+        <p><strong>Is this a paid partnership or ad?</strong></p>
+        <p>If someone paid you or gave you something for this post, it gets a small “Paid partnership” label. Answering never counts against you.</p>
+        <div className="composer-picker">
+          <button type="button" disabled={state.answeringPaid} onClick={() => void answerPaid(true)}>Yes, add the label</button>
+          <button type="button" disabled={state.answeringPaid} onClick={() => void answerPaid(false)}>No</button>
+        </div>
+      </section>}
       {state.held && <p className="composer-status composer-held" role="status">Your post is waiting for review. Only you can see it until then.</p>}
       {guidelines && <LegalDialog doc="guidelines" onClose={() => setGuidelines(false)} />}
       {state.locating && <p className="composer-status" role="status">{state.locating}</p>}

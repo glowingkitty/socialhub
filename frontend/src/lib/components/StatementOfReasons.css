@@ -1,0 +1,31 @@
+.statement[data-component="StatementOfReasons"] {
+  display: grid;
+  gap: 8px;
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+.statement[data-component="StatementOfReasons"] p { margin: 0; }
+.statement[data-component="StatementOfReasons"] dl {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+}
+.statement[data-component="StatementOfReasons"] dt {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+.statement[data-component="StatementOfReasons"] dd { margin: 0; }
+.statement[data-component="StatementOfReasons"] a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.statement[data-component="StatementOfReasons"] .statement-appeal { justify-self: start; }
+.statement[data-component="StatementOfReasons"] .statement-error { color: #c62f2f; }
+.legal-document [data-highlight] {
+  scroll-margin-top: 56px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}

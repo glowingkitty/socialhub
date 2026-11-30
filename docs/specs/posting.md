@@ -2,7 +2,7 @@
 
 Status: implemented 27 Nov 2026 (server, shared Rust core, web; Apple written, unrun). Equal
 rules, reports with an immediate answer, editing, comments and paid partnership: server and
-core 30 Nov 2026 (web and Apple UI follow).
+core 30 Nov 2026; web UI 30 Nov 2026 (Apple follows).
 It builds on the selected envelope design in [architecture.md](architecture.md#b-one-post-key-and-one-audience-wrapper--selected):
 one random content key per post, wrapped once with the author's audience key.
 
@@ -361,6 +361,22 @@ A single post can be shared by link (owner decision, 28 Nov 2026):
 - Web real mode: photo/video posting, decrypted media in feed, profile and viewer, post
   options menu, report dialog (says that an encrypted post's content is sent), own-post status
   notes with the reason, and the Community Guidelines page (`/legal/guidelines`).
+- Web moderation UI (30 Nov 2026): the report sheet for posts and comments (`ReportSheet`: six
+  categories, picking one sends it, the answer within seconds, then Hide, Block the author and
+  Request human review), Edit post (`PostEditDialog`: text and place; a public edit shows
+  "Checking…", a blocked one keeps the old version with the statement of reasons, a held one
+  waits for review) with an "edited" mark (tooltip: the edit time), comments with Delete for the
+  post's author, "Checking…" for public comments and plain-text links from people who haven't
+  met the author, statements of reasons with Appeal (`StatementOfReasons`) on removed posts, in
+  the edit dialog, on stopped comments, in the composer for a rejected post and each strike, and
+  an account-level notice while suspended pending review; Mark as / Remove paid partnership
+  label in the post menu, the "Paid partnership" label under the author row and the
+  "Is this a paid partnership or ad?" question when publishing returns
+  `needs_paid_promotion_answer` (also on the own post card while it waits). Blocking is a synced
+  private setting for now (`lib/blocks.ts`): blocked people's posts and comments are left out on
+  this account's devices; the server has no block of its own yet.
+- The fixture demo has the same flows with a local stand-in for the check (`lib/demo-moderation.ts`:
+  a few fixed phrases, answers per post version and strikes in this browser).
 - The public fixture demo keeps its dummy posts; real builds show fixture posts only in the
   guest preview (labelled "Dummy"), never mixed into a signed-in feed.
 

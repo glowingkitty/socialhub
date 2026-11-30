@@ -1,5 +1,25 @@
 export interface Person { /** Demo filler (sample population, guest preview samples): never a real connection. See demo-filler.ts. */ dummy?: boolean; /** Real accounts: ids of your connections this person is also connected with (computed on your device from their peer card). */ mutualIds?: string[]; id: string; name: string; handle: string; location: string; tagline: string; about: string; avatar: string; /** Real accounts: the shown picture is their public profile image and it is labelled AI generated. */ avatarAi?: boolean; /** Real accounts, own profile: the public profile image ("" none) and its AI label, for the public view. */ publicAvatar?: string; publicAvatarAi?: boolean; cover: string; /** Profile verification shown with the private photo (connected people and yourself): until when it counts. */ verified?: { at: number; expires: number }; connected: boolean; following: boolean; mutual: number; /** Public interests: curated ids or `custom:<tag>` (lib/interests.ts). */ interests: string[]; /** Private interests (end-to-end encrypted private profile): yours, or a connection's. */ privateInterests?: string[]; currentCity?:string|null; homeCity?:string; country?:string; closeFriend?:boolean; privateName?: string; contacts?: {phone?:string;signal?:string;instagram?:string;email?:string;bluesky?:string}; /** Optional profile home address, shared with close friends only (never with everyone they've met). */ homeAddress?: HomeAddress; /** Where you met (connected people only). */ meetingPlace?: MeetingPlace; }
-export interface Comment { id: string; author: string; text: string; }
+export interface Comment { id: string; author: string; text: string;
+  /** The commenter's person id (real accounts; demo comments by you). */ authorId?: string;
+  /** Whether the commenter has met the post's author (computed on the device). Links from people
+   * who have not are shown as plain text. Absent: the demo's own sample network (met). */ metAuthor?: boolean;
+  /** Your own comment on a public post while it is checked, or after the check stopped it. */ status?: 'pending' | 'blocked' | 'held';
+  /** Why your comment was not published (statement of reasons). */ statement?: ModerationStatement;
+  editedAt?: string; }
+/**
+ * A statement of reasons (docs/specs/posting.md "Strikes"): what was decided, why, that it was
+ * automatic, and how to appeal. Shown only to the person it is about.
+ */
+export interface ModerationStatement {
+  decision: 'removed' | 'not_published' | 'held' | 'strike' | 'public_pause' | 'suspended' | string;
+  category: string;
+  reason: string;
+  /** `/legal/guidelines#<category>`. */
+  guideline: string;
+  automated: boolean;
+  automated_note?: string;
+  appeal?: { route?: string; how: string };
+}
 /**
  * Where a post was shared from, at the precision the author chose. City/country store the
  * place's centre, never the author's real position; only "exact" stores a spot. In the
@@ -14,8 +34,15 @@ export interface Post { /** Demo filler (demo-filler.ts): display only, never se
   /** Why an own public post was not published or is waiting (shown only to its author). */
   moderationReason?: string;
   /** Own met or close-friends posts: share links are active (docs/specs/posting.md "Share links"). */
-  sharedByLink?: boolean; }
-export type PostStatus = 'published' | 'pending_moderation' | 'held' | 'blocked' | 'restricted' | 'removed';
+  sharedByLink?: boolean;
+  /** Edits (docs/specs/posting.md "Editing"): the revision (0 = original) and when it was edited. */
+  revision?: number; editedAt?: string;
+  /** "Paid partnership" label under the author row. */
+  paidPartnership?: boolean;
+  /** Own posts: the statement of reasons for a removal or hold, and the appeal against it. */
+  statement?: ModerationStatement;
+  appeal?: { id?: string; status: string } | null; }
+export type PostStatus = 'published' | 'pending_moderation' | 'held' | 'blocked' | 'restricted' | 'removed' | 'awaiting_paid_answer';
 /** Who sees an event or project: everyone, people you've met, close friends, or (events) invited connections. */
 export type ItemAudience = 'public' | 'met' | 'close' | 'invited';
 export type RsvpStatus = 'going' | 'interested' | 'not_going';

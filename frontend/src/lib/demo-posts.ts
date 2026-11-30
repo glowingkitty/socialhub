@@ -35,7 +35,8 @@ type Media = { alt: string; clip?: true; portrait?: true };
 type Entry = [
   id: string, authorId: string, audience: Post['audience'],
   location: keyof typeof locations | null, text: string, media?: Media,
-  replies?: [author: string, text: string][],
+  /** `met: false`: the commenter hasn't met the post's author (their links show as plain text). */
+  replies?: [author: string, text: string, met?: false][],
 ];
 
 const entries: Entry[] = [
@@ -58,7 +59,7 @@ const entries: Entry[] = [
   ['keep-a-seat', 'sofia', 'public', 'porto', 'If you arrive late, there is always a seat. This month we’re testing three kinds of bread for soup night.', { alt: 'A dining table set with plates and glasses' }],
   ['window-notes', 'ines', 'public', 'berlin', 'A Berlin stairwell with warmer colours than any of the postcards. I’m keeping this photo for the next drawing circle.', { alt: 'Sunlight falling on a tiled staircase', portrait: true }, [["Lena","Did you keep the sketch of the handrail? The curve was so good."]]],
   ['espresso-sketch', 'lena', 'met', 'berlin', 'The open table is back next month. I’ll bring the one-colour prompts again because the coffee sketches were so good.', { alt: 'Coffee beside a sketchbook on a desk', portrait: true }],
-  ['school-of-sardines', 'me', 'public', 'porto', 'Trying a sardine dish for the supper club and looking for a good use for the last of these lemons.', { alt: 'A tin of sardines and lemons in a kitchen', portrait: true }],
+  ['school-of-sardines', 'me', 'public', 'porto', 'Trying a sardine dish for the supper club and looking for a good use for the last of these lemons.', { alt: 'A tin of sardines and lemons in a kitchen', portrait: true }, [['Lena', 'Lemon zest and parsley! I wrote it down at https://example.org/sardines'], ['Rowan', 'Great idea. My version is on example.org/sardine-toast', false]]],
   ['lake-after-rain', 'ava', 'met', 'potsdam', 'Stayed for five minutes after the rain and caught the first little patch of sun across the lake.', { alt: 'Soft ripples reflecting evening light', clip: true }, [["Mira","The sky looks like a print with two inks."]]],
   ['half-a-drawer', 'ellie', 'public', null, 'I made a shallow tray for half-finished repairs. The problem is now that everything in it looks far too official.'],
   ['hills-without-rush', 'jonas', 'public', 'portugal', 'One lesson from this month’s ride: a bakery break is always worth an extra kilometre.'],
@@ -122,8 +123,8 @@ function dayLabel(index: number): string {
 export const expandedDemoPosts: Post[] = entries.map(([slug, authorId, audience, place, text, media, replies], index) => {
   const id = `demo-post-${slug}`;
   const likes = (index * 17 + 7) % 35;
-  const comments: Comment[] = replies?.map(([author, text], number) => ({
-    id: `${id}-reply-${number + 1}`, author, text,
+  const comments: Comment[] = replies?.map(([author, text, met], number) => ({
+    id: `${id}-reply-${number + 1}`, author, text, ...(met === false ? { metAuthor: false } : {}),
   })) ?? [];
   return {
     id, authorId, audience, text, likes, liked: likes > 0 && index % 7 === 0, comments,
