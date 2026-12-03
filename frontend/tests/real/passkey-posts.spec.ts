@@ -111,6 +111,7 @@ test('a passkey whose setup never finished explains itself and can be replaced',
   await cdp.send('WebAuthn.addVirtualAuthenticator', {
     options: { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true, automaticPresenceSimulation: true },
   });
+  await page.getByRole('dialog', { name: 'SocialHub account' }).getByRole('button', { name: 'Close', exact: true }).click();
   await logIn(page, a, secret);
   await openAccount(page);
   await page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: 'Add a passkey' }).click();

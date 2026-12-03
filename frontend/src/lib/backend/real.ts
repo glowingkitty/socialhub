@@ -583,8 +583,9 @@ const chatInfo = (id: string) => core<ChatRecord>("group_info", { id });
 
 /** Since when each chat waits for your reply (server metadata; null when you wrote last). */
 function applyWaiting(chats: { id: string; waiting_since?: string | null }[]) {
+  const local = new Map(demo.conversations.map((chat) => [chat.id, chat]));
   for (const { id, waiting_since } of chats) {
-    const chat = demo.conversations.find((entry) => entry.id === id);
+    const chat = local.get(id);
     const since = waiting_since ?? null;
     if (chat && chat.waitingSince !== since) chat.waitingSince = since;
   }

@@ -1,0 +1,31 @@
+# Feed, profiles, chats and People loading
+
+3 December 2026. A fresh Chromium browser context at 390 × 844 opened each staging section three times. Times are from navigation to the first visible card and include loading the app. The preview request is a separate browser resource timing, which may overlap that interval.
+
+| Guest staging view | First visible card | Public preview request | Image requests started by that point |
+|---|---:|---:|---:|
+| People | 694–958 ms | 22–56 ms | 19–22 |
+| Posts | 751–818 ms | 24–91 ms | 25 |
+
+Five direct GETs to the staging preview endpoint took 11–61 ms end to end and returned about 1.4 KB each. The guest feed has no private content to decrypt. The visible card timing includes client startup, fixture population and rendering, so the gap cannot be assigned to any one of them. These measurements cover the staging guest web app. Signed-in traces that split network, verification, decryption, image decoding and rendering, and equivalent traces on a physical Apple device, remain outstanding.
+
+## What shows from device storage today
+
+| View | What happens when it opens |
+|---|---|
+| Posts | The clients request 30 rows, verify and open the page in Rust, then show its text. Both keep loaded data during the session. They fetch the thumb before the feed size and defer full pictures and videos until the viewer opens. The browser keeps session object URLs and the Apple app keeps session media files. A cold launch still requests the feed. |
+| Profile posts | Each profile requests its own author page even when some of those posts are already in the feed. Both clients merge by post ID and render what they already have while loading the rest. The guest author endpoint currently provides post text and time. |
+| Chats | The clients read the chat list and request details for each chat they have yet to see. Details and group thumbnails stay in memory during the session. The first open of a conversation reads its archive, while later opens incrementally catch up. The encrypted device journal persists chat state. The list still depends on the network to discover its membership at launch. |
+| People | The card can show initials or a generated avatar before its photo arrives. Connection photos and group photos have version checks and session caches. Live contact photos load through the encrypted core and reuse a browser object URL or an Apple thumbnail for the session. Browser-local fixture photos have a separate IndexedDB store. |
+
+Relevant paths are [web loading](../../frontend/src/lib/backend/real.ts), [web post media](../../frontend/src/lib/demo-post-store.ts), [Apple feed and media](../../apple/SocialHub/Sources/Features/Posts/PostActions.swift), [Apple chat loading](../../apple/SocialHubKit/Sources/SocialHubKit/LiveSession.swift) and the [Rust author page](../../crates/socialhub-client-core/src/posting.rs).
+
+## Fix order
+
+1. Instrument a cold start, a warm reopen and a scroll to the second screen in both clients. Capture time to first useful content and network, verification and decryption, media fetch and decode, and rendering separately. Compare the same synthetic dataset at 100 and 1,000 people.
+2. Show the last successfully verified feed, author page and chat list immediately from the encrypted core journal. Refresh in the background. Keep account isolation, stale access grants, blocked senders, sign-out and deletions in the cache invalidation design.
+3. Return enough chat metadata in the list response to display unknown chats without one successive request per chat. Fetch chat transcripts only when opened and page the initial archive read where projection and history rules allow it.
+4. Prioritize visible thumbnails and a small lookahead. Both clients already request thumbnails ahead of full media, but can queue work for an entire result page before the first screen finishes. Keep the existing Next and Show more behavior and measure memory and requests while scrolling.
+5. After the above measurements, decide whether more verification or decoding work needs to move off the UI thread, and whether the native lists need tighter virtualization. Web cryptography already runs in a worker. Apple uses its native core bridge and already defers full-size media.
+
+The small changes in this pass avoid repeated chat lookups when adding waiting timestamps and deduplicate author and audience IDs before the server’s page lookups. The encrypted cache and batched chat API are separate changes that need approval.

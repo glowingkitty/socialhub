@@ -1650,13 +1650,23 @@ pub(crate) async fn roots(
         None
     };
     // Keep feed work bounded by the page rather than issuing one author query per post.
-    let author_ids: Vec<_> = rows.iter().map(|p| p.author_id.as_str()).collect();
+    let author_ids: Vec<_> = rows
+        .iter()
+        .map(|p| p.author_id.as_str())
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
     let authors: Vec<Account> = sqlx::query_as("SELECT * FROM accounts WHERE id=ANY($1)")
         .bind(&author_ids)
         .fetch_all(&mut *c)
         .await?;
     let authors: HashMap<_, _> = authors.into_iter().map(|a| (a.id.clone(), a)).collect();
-    let epoch_ids: Vec<_> = rows.iter().filter_map(|p| p.epoch_id.as_deref()).collect();
+    let epoch_ids: Vec<_> = rows
+        .iter()
+        .filter_map(|p| p.epoch_id.as_deref())
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
     let kinds: HashMap<String, String> = if epoch_ids.is_empty() {
         HashMap::new()
     } else {
