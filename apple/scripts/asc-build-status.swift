@@ -154,8 +154,16 @@ for platform in platforms {
         let attributes = build["attributes"] as? JSON ?? [:]
         line["version"] = pre["version"] as? String ?? ""
         line["processingState"] = attributes["processingState"] as? String ?? "UNKNOWN"
-        if let beta = related(build, "buildBetaDetail") { line["betaState"] = beta["internalBuildState"] as? String ?? "" }
-        if let id = build["id"] as? String { found.append((platform, id)) }
+        if let value = attributes["usesNonExemptEncryption"] as? Bool { line["usesNonExemptEncryption"] = value }
+        if let id = build["id"] as? String {
+            found.append((platform, id))
+            var beta = related(build, "buildBetaDetail")
+            if beta == nil, attributes["processingState"] as? String == "VALID" {
+                let (status, detail) = await request("GET", "/v1/builds/\(id)/buildBetaDetail")
+                if status == 200 { beta = (detail["data"] as? JSON)?["attributes"] as? JSON }
+            }
+            if let state = beta?["internalBuildState"] as? String { line["betaState"] = state }
+        }
     }
     states.append(line["processingState"] as? String ?? "MISSING")
     if let data = try? JSONSerialization.data(withJSONObject: line, options: [.sortedKeys]) {
