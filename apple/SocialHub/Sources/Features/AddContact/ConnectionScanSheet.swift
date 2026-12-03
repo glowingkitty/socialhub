@@ -4,7 +4,6 @@ import SwiftUI
 struct ConnectionScanSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    @Environment(\.accessibilityReduceMotion) private var reducedMotion
 
     let code: ConnectionQR.Code
     @State private var scan: ScannedConnection?
@@ -96,6 +95,6 @@ struct ConnectionScanSheet: View {
     }
 
     private func close() {
-        animate(reducedMotion, Motion.fade) { model.connectionScan = nil }
+        withAnimation(Motion.fade) { model.connectionScan = nil }
     }
 }

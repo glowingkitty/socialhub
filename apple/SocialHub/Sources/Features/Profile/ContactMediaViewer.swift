@@ -146,7 +146,7 @@ struct ContactMediaViewer: View {
                 }
             }
             let id = selection.kind == .picture ? saved.photoId : saved.backgroundId
-            if previous != id { ContactPhotoStore.shared.delete(previous) }
+            if let previous, previous != id { ContactPhotoStore.shared.delete(previous) }
             if let index = model.state.contacts.firstIndex(where: { $0.id == contact.id }) {
                 model.state.contacts[index] = saved
             }
