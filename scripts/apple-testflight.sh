@@ -34,7 +34,7 @@ say() { printf '[testflight] %s\n' "$*"; }
 die() { printf '[testflight] FAILED: %s\n' "$*" >&2; exit 1; }
 [[ "$(uname -s)" == Darwin ]] || die "run this on the Mac (from the dev server: scripts/apple-remote-release.sh)"
 
-ios=1 mac=1 upload=1 tests=0 pull=1 expect="" build="" tests_only=0 only=()
+ios=1 mac=1 upload=1 tests=0 pull=1 expect="" build="" tests_only=0 resume=0 only=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --ios-only) mac=0 ;;
@@ -44,6 +44,7 @@ while [[ $# -gt 0 ]]; do
     --with-tests) tests=1 ;;
     --no-pull) pull=0 ;;
     --expect-commit) expect="${2:?--expect-commit needs a sha}"; shift ;;
+    --resume-archives) resume=1 ;;
     --build) build="${2:?--build needs a number}"; shift ;;
     --tests-only) tests_only=1 tests=1 upload=0 ;;
     --only-testing) only+=(--only-testing "${2:?--only-testing needs a test id}"); shift ;;
@@ -53,6 +54,10 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 (( ios || mac )) || die "--ios-only and --macos-only exclude each other"
+if (( resume )); then
+  [[ -n "$build" ]] || die "--resume-archives needs --build"
+  (( ! tests )) || die "--resume-archives cannot run tests"
+fi
 
 # shellcheck source=apple/scripts/mac-env.sh
 source "$root/apple/scripts/mac-env.sh"
@@ -65,6 +70,7 @@ args=()
 (( pull )) || args+=(--no-pull)
 [[ -n "$expect" ]] && args+=(--expect-commit "$expect")
 [[ -n "$build" ]] && args+=(--build "$build")
+(( resume )) && args+=(--resume-archives)
 (( tests_only )) && args+=(--tests-only)
 args+=(${only[@]+"${only[@]}"})
 mac_xcode_lock "$self" ${args[@]+"${args[@]}"}
@@ -175,19 +181,34 @@ version="$(awk -F'"' '/MARKETING_VERSION:/ { print $2; exit }' apple/project.yml
 [[ -n "$version" ]] || die "no MARKETING_VERSION in apple/project.yml"
 out="$root/apple/build/testflight-$build"
 mkdir -p "$out"
+if (( resume )); then
+  [[ -r "$out/source-commit" ]] || die "the archive source commit is missing"
+  original="$(<"$out/source-commit")"
+  [[ "$original" =~ ^[0-9a-f]{40}$ ]] && git merge-base --is-ancestor "$original" "$commit" \
+    || die "the archive's source commit is invalid or does not precede this release"
+  git diff --quiet "$original" "$commit" -- . ':(exclude)scripts/apple-testflight.sh' ':(exclude)scripts/apple-remote-release.sh' \
+    || die "application source changed since the saved archives"
+  (( ! ios )) || grep -q '^\*\* ARCHIVE SUCCEEDED \*\*$' "$out/archive-SocialHub-iOS.log" || die "no successful iOS archive"
+  (( ! mac )) || grep -q '^\*\* ARCHIVE SUCCEEDED \*\*$' "$out/archive-SocialHub-macOS.log" || die "no successful macOS archive"
+  say "resuming verified archive inputs from ${original:0:12}"
+else
+  printf '%s\n' "$commit" > "$out/source-commit"
+fi
 platforms=""
 (( ios )) && platforms="iOS "
 (( mac )) && platforms="${platforms}macOS"
 say "version $version build $build commit $short platforms: $platforms upload: $( ((upload)) && echo yes || echo no) logs: $out"
 
 # --- 3. Rust XCFrameworks + project --------------------------------------------------------------
-step="3. Rust core XCFramework (apple/scripts/build-core.sh)"
-run_logged rust-core 'error(\[|:)' "$root/apple/scripts/build-core.sh" || die "$step"
-# The Signal import bridge is linked into the core library (one Rust staticlib per app).
-step="3. xcodegen generate"
-run_logged xcodegen 'error|Created project' xcodegen generate --spec apple/project.yml || die "$step"
-grep -q "PRODUCT_NAME = " apple/SocialHub.xcodeproj/project.pbxproj \
-  || die "$step: the generated project has no PRODUCT_NAME (xcodegen could not find its SettingPresets)"
+if (( ! resume )); then
+  step="3. Rust core XCFramework (apple/scripts/build-core.sh)"
+  run_logged rust-core 'error(\[|:)' "$root/apple/scripts/build-core.sh" || die "$step"
+  # The Signal import bridge is linked into the core library (one Rust staticlib per app).
+  step="3. xcodegen generate"
+  run_logged xcodegen 'error|Created project' xcodegen generate --spec apple/project.yml || die "$step"
+  grep -q "PRODUCT_NAME = " apple/SocialHub.xcodeproj/project.pbxproj \
+    || die "$step: the generated project has no PRODUCT_NAME (xcodegen could not find its SettingPresets)"
+fi
 
 # --- 4. tests -------------------------------------------------------------------------------------
 if (( tests )); then
@@ -244,8 +265,10 @@ archive() { # $1 scheme, $2 destination, $3 archive name
     || true
   grep -q "ARCHIVE SUCCEEDED" "$log" || die "archive of $1 failed"
 }
-(( ios )) && archive SocialHub_iOS 'generic/platform=iOS' SocialHub-iOS
-(( mac )) && archive SocialHub_macOS 'generic/platform=macOS' SocialHub-macOS
+if (( ! resume )); then
+  (( ios )) && archive SocialHub_iOS 'generic/platform=iOS' SocialHub-iOS
+  (( mac )) && archive SocialHub_macOS 'generic/platform=macOS' SocialHub-macOS
+fi
 
 # --- 7. verify the signed apps --------------------------------------------------------------------
 app_in() { find "$out/$1.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit; }
@@ -259,7 +282,7 @@ check_info() { # $1 Info.plist, rest: required keys
   done
   local url
   url="$(plist "$info" SocialHubAPIURL)"
-  [[ "$url" == https://* ]] || die "Info.plist SocialHubAPIURL is not https ($url)"
+  [[ "$url" == "$api_url" ]] || die "Info.plist SocialHubAPIURL differs from the release configuration"
   [[ "$(plist "$info" CFBundleShortVersionString)" == "$version" ]] || die "CFBundleShortVersionString is not $version"
   [[ "$(plist "$info" CFBundleVersion)" == "$build" ]] || die "CFBundleVersion is not $build"
   # Export compliance is answered per build in App Store Connect until a compliance code exists
@@ -291,7 +314,7 @@ if (( mac )); then
   app="$(app_in SocialHub-macOS)"; [[ -n "$app" ]] || die "no .app in the macOS archive"
   entitlements "$app" "$out/macos-entitlements.plist"
   for key in com.apple.security.app-sandbox com.apple.security.network.client com.apple.security.device.camera \
-    com.apple.security.files.user-selected.read-only; do
+    com.apple.security.files.user-selected.read-write; do
     [[ "$(plist "$out/macos-entitlements.plist" "$key")" == true ]] || die "the signed macOS app lacks $key"
   done
   say "macOS: sandbox, network.client, camera and user-selected files entitlements"

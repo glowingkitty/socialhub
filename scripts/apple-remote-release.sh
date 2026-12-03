@@ -131,7 +131,9 @@ MAC
   || die "could not move the Mac checkout ($MAC_REPO) to ${sha:0:12}"
 
 # --- 4. build, test, upload on the Mac -----------------------------------------------------------
-build="$(date -u +%Y%m%d%H%M)"
+build="${SOCIALHUB_APPLE_RESUME_BUILD:-$(date -u +%Y%m%d%H%M)}"
+[[ "$build" =~ ^[0-9]{1,18}$ ]] || die "build number must be digits"
+[[ -z "${SOCIALHUB_APPLE_RESUME_BUILD:-}" ]] || mac_args+=(--resume-archives)
 mkdir -p "$root/.local/apple-release"
 log="$root/.local/apple-release/$build.log"
 say "running scripts/apple-testflight.sh on the Mac (build $build); log: $log"
