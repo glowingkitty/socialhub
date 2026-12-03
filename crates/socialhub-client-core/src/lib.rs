@@ -11,6 +11,7 @@ pub mod anonymous;
 pub mod audience;
 pub mod avatar;
 pub mod calls;
+pub mod chat_messages;
 pub mod contact_form;
 pub mod contact_model;
 pub mod contact_sync;
@@ -169,6 +170,7 @@ pub struct Client<T: Transport> {
     /// Push contact changes in batches (`POST /records/batch`); `false` sends one request each.
     pub contact_batch: bool,
     audience_cache: BTreeMap<String, Value>,
+    view_once_open: Option<(String, String)>,
     poisoned: bool,
 }
 impl<T: Transport> Client<T> {
@@ -205,6 +207,7 @@ impl<T: Transport> Client<T> {
             media_check: None,
             contact_batch: true,
             audience_cache: BTreeMap::new(),
+            view_once_open: None,
             poisoned: false,
         })
     }
@@ -1293,6 +1296,14 @@ impl<T: Transport> Client<T> {
                     {
                         return Err(e);
                     }
+                    // A media claim was based on a specific view of this chat. Replaying it
+                    // after another device's claim could give both devices a view-once session.
+                    if pending["body"]["control"]["kind"] == "open_media" {
+                        self.state["groups"][&chat_id] = pending["next_state"].clone();
+                        self.state["outbox"] = Value::Null;
+                        self.persist()?;
+                        bail!("media_open_changed");
+                    }
                     let info = self.get(&format!("/chats/{chat_id}"))?;
                     let message = &pending["request"]["packet"]["message"];
                     let expected_epoch = if pending["request"]["epoch"].is_null() {
@@ -1336,7 +1347,7 @@ impl<T: Transport> Client<T> {
                         "open",
                     )?["plaintext"],
                 )?;
-                self.remember_message(&chat_id,json!({"id":message["message_id"],"sequence":response["sequence"],"sender":self.account["username"],"sender_id":self.account["id"],"created_at":response["created_at"],"body":body}))?;
+                self.remember_message(&chat_id,json!({"id":message["message_id"],"sequence":response["sequence"],"sender":self.account["username"],"sender_id":self.account["id"],"sender_device_id":message["sender_device_id"],"created_at":response["created_at"],"body":body}))?;
             }
             self.state["groups"][&chat_id] = pending["next_state"].clone();
             self.state["outbox"] = pending["followup"].clone();
@@ -1640,7 +1651,7 @@ impl<T: Transport> Client<T> {
                         self.mls("receive", Some(&state), json!({"message":m["mls_message"]}))?;
                     self.state["groups"][chat_id] = received["state"].clone();
                     if !received["plaintext"].is_null() {
-                        self.remember_message(chat_id,json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"created_at":item["created_at"],"body":decode_json(&received["plaintext"])?}))?;
+                        self.remember_message(chat_id,json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],"created_at":item["created_at"],"body":decode_json(&received["plaintext"])?}))?;
                     }
                 }
             }
@@ -1754,6 +1765,17 @@ impl<T: Transport> Client<T> {
         caption: &str,
         items: Vec<Value>,
     ) -> Result<Value> {
+        self.send_chat_media_options(chat_id, caption, items, None, None)
+    }
+
+    pub fn send_chat_media_options(
+        &mut self,
+        chat_id: &str,
+        caption: &str,
+        items: Vec<Value>,
+        reply: Option<&str>,
+        expiry: Option<chat_messages::MediaExpiry>,
+    ) -> Result<Value> {
         ensure!(!self.is_anonymous(), "account_required");
         ensure!(
             !items.is_empty() && items.len() <= MAX_CHAT_MEDIA,
@@ -1762,7 +1784,37 @@ impl<T: Transport> Client<T> {
         for item in &items {
             check_chat_media(chat_id, item)?;
         }
-        self.send_chat_body(chat_id, json!({"text":caption,"media":items}))
+        let mut body = json!({"text":caption,"media":items});
+        let retirement = if let Some(policy) = expiry {
+            policy.validate()?;
+            ensure!(
+                items
+                    .iter()
+                    .all(|item| matches!(item["kind"].as_str(), Some("image" | "video"))),
+                "invalid_media_expiry"
+            );
+            let id = uid();
+            let objects: Vec<&str> = items
+                .iter()
+                .flat_map(|item| {
+                    let file = &item["file"];
+                    [file, &file["preview"], &file["feed"], &file["poster"]]
+                        .into_iter()
+                        .filter_map(|variant| variant["object_id"].as_str())
+                })
+                .collect();
+            body["media_expiry"] = json!(policy);
+            body["media_retirement"] = json!(id);
+            Some(json!({"op":"register","id":id,"objects":objects}))
+        } else {
+            None
+        };
+        if let Some(reply) = reply {
+            let history = self.history(chat_id)?;
+            chat_messages::check_reply(&history, reply)?;
+            body["reply_to"] = json!(reply);
+        }
+        self.send_chat_body_with_retirement(chat_id, body, retirement)
     }
 
     /// One size of a chat media item, decrypted: `part` is `thumb` (≈480 px), `feed`
@@ -1776,18 +1828,26 @@ impl<T: Transport> Client<T> {
         index: usize,
         part: &str,
     ) -> Result<Vec<u8>> {
-        let find = |history: &Value| {
-            history
-                .as_array()
-                .and_then(|h| h.iter().find(|m| m["id"] == message_id))
-                .map(|m| m["body"]["media"][index].clone())
-                .filter(|m| !m.is_null())
+        let local = self.local_chat_history(chat_id);
+        let history = if chat_messages::find(&local, message_id).is_ok() {
+            local
+        } else {
+            self.history(chat_id)?
         };
-        let item = match find(&self.local_chat_history(chat_id)) {
-            Some(item) => item,
-            None => find(&self.history(chat_id)?).context("message_not_found")?,
+        let message = chat_messages::find(&history, message_id)?;
+        ensure!(message["deleted"] != true, "410: expired");
+        let body = if message["media_expiry"].is_null() {
+            &message["body"]
+        } else {
+            ensure!(
+                message["media_expiry"]["status"] == "opened",
+                "410: expired"
+            );
+            &chat_messages::find(&self.state["history"][chat_id], message_id)?["body"]
         };
-        check_chat_media(chat_id, &item)?;
+        let item = &body["media"][index];
+        ensure!(!item.is_null(), "message_not_found");
+        check_chat_media(chat_id, item)?;
         let file = &item["file"];
         let manifest = match part {
             "thumb" => &file["preview"],
@@ -1806,9 +1866,10 @@ impl<T: Transport> Client<T> {
             manifest
         };
         ensure!(!manifest.is_null(), "404: media_part_unavailable");
+        let manifest = manifest.clone();
         let mut out = vec![];
         self.download_media(
-            manifest,
+            &manifest,
             &mut |b| {
                 out.extend_from_slice(b);
                 Ok(())
@@ -1833,23 +1894,39 @@ impl<T: Transport> Client<T> {
     }
 
     pub fn local_chat_history(&self, chat_id: &str) -> Value {
-        self.state["history"][chat_id]
-            .as_array()
-            .map_or_else(|| json!([]), |history| json!(history))
+        self.projected_chat_history(chat_id)
     }
 
     fn send_chat_body(&mut self, chat_id: &str, body: Value) -> Result<Value> {
+        self.send_chat_body_with_retirement(chat_id, body, None)
+    }
+
+    fn send_chat_body_with_retirement(
+        &mut self,
+        chat_id: &str,
+        body: Value,
+        retirement: Option<Value>,
+    ) -> Result<Value> {
         ensure!(
             self.state["outbox"].is_null(),
             "pending_outbox_requires_retry"
         );
-        self.sync_chat(chat_id)?;
+        let synced = self.sync_chat(chat_id)?;
         let state = self.state["groups"][chat_id].clone();
         ensure!(!state.is_null(), "device_enrollment_pending");
         let mut info = self.get(&format!("/chats/{chat_id}"))?;
         // Someone left a group: commit their removal before encrypting anything new.
         if self.remove_leavers(chat_id, &info)? {
             info = self.get(&format!("/chats/{chat_id}"))?;
+        }
+        if body["control"]["kind"] == "open_media" {
+            ensure!(synced["sequence"] == info["sequence"], "media_open_changed");
+            let history = self.local_chat_history(chat_id);
+            let target = chat_messages::find(&history, text(&body["control"]["message"])?)?;
+            ensure!(
+                target["media_expiry"]["status"] == "unopened",
+                "media_open_unavailable"
+            );
         }
         let state = self.state["groups"][chat_id].clone();
         ensure!(!state.is_null(), "device_enrollment_pending");
@@ -1886,13 +1963,11 @@ impl<T: Transport> Client<T> {
         )?;
         packet["message"]["message_id"] = json!(id);
         packet["signature"] = self.sign(&packet["message"], false)?;
-        self.publish_transition(
-            chat_id,
-            json!({"expected_sequence":info["sequence"],"packet":packet}),
-            result["state"].clone(),
-            None,
-            Some(body),
-        )
+        let mut request = json!({"expected_sequence":info["sequence"],"packet":packet});
+        if let Some(retirement) = retirement {
+            request["media_retirement"] = retirement;
+        }
+        self.publish_transition(chat_id, request, result["state"].clone(), None, Some(body))
     }
     pub fn history(&mut self, chat_id: &str) -> Result<Value> {
         let mut after = 0;
@@ -1926,7 +2001,7 @@ impl<T: Transport> Client<T> {
                         "open",
                     )?["plaintext"],
                 )?;
-                messages.push(json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"created_at":item["created_at"],"body":body}));
+                messages.push(json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],"created_at":item["created_at"],"body":body}));
             }
             let next = number(&response["next_cursor"])?;
             ensure!(
@@ -1945,7 +2020,7 @@ impl<T: Transport> Client<T> {
             self.state["history"][chat_id] = json!([]);
         }
         self.persist()?;
-        Ok(self.state["history"][chat_id].clone())
+        Ok(self.local_chat_history(chat_id))
     }
     pub fn upload_file(
         &mut self,

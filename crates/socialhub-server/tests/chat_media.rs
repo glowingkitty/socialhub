@@ -257,3 +257,166 @@ fn one_to_one_and_group_media_all_sizes_new_device_guests_and_expiry() {
         "Our picnic"
     );
 }
+
+#[test]
+fn encrypted_message_actions_and_recipient_retirement() {
+    use socialhub_client_core::chat_messages::{MediaExpiry, MessageAction};
+
+    let s = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    });
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bobby", true);
+    let mut carol = s.user("carol", true);
+    for reader in [&mut bob, &mut carol] {
+        connect(&mut alice, reader);
+        reader.publish_device().unwrap();
+    }
+    let chat = alice
+        .create_group("Picnic", &[id(&bob.account), id(&carol.account)], None)
+        .unwrap();
+    bob.sync_chat(&chat).unwrap();
+    carol.sync_chat(&chat).unwrap();
+    let original = field(
+        &alice.send_chat(&chat, "Original private line").unwrap(),
+        "id",
+    );
+    bob.send_chat_reply(&chat, "Private quote", &original)
+        .unwrap();
+    alice
+        .message_action(
+            &chat,
+            MessageAction::Edit {
+                message: original.clone(),
+                text: "Private edit".into(),
+            },
+        )
+        .unwrap();
+    bob.message_action(
+        &chat,
+        MessageAction::Pin {
+            message: original.clone(),
+            pinned: true,
+        },
+    )
+    .unwrap();
+    bob.message_action(
+        &chat,
+        MessageAction::React {
+            message: original.clone(),
+            emoji: "❤️".into(),
+            active: true,
+        },
+    )
+    .unwrap();
+    let history = carol.history(&chat).unwrap();
+    let edited = history
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == original)
+        .unwrap();
+    assert_eq!(edited["body"]["text"], "Private edit");
+    assert_eq!(edited["edited"], true);
+    assert_eq!(edited["reactions"][0]["people"][0]["id"], id(&bob.account));
+    assert!(edited["pinned_at"].is_number());
+    alice
+        .message_action(
+            &chat,
+            MessageAction::Delete {
+                message: original.clone(),
+            },
+        )
+        .unwrap();
+    let history = bob.history(&chat).unwrap();
+    let deleted = history
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == original)
+        .unwrap();
+    assert_eq!(deleted["body"]["text"], "This message was deleted");
+
+    let photo = Item {
+        kind: "image",
+        full: jpeg(1048, 41),
+        thumb: jpeg(180, 42),
+        feed: jpeg(800, 43),
+        poster: None,
+    };
+    let uploaded = upload(&mut alice, &chat, &photo, "Private name.jpg");
+    let once = field(
+        &alice
+            .send_chat_media_options(
+                &chat,
+                "Private caption",
+                vec![uploaded],
+                None,
+                Some(MediaExpiry::Once),
+            )
+            .unwrap(),
+        "id",
+    );
+    fail(bob.chat_media(&chat, &once, 0, "thumb"), "410");
+    bob.message_action(
+        &chat,
+        MessageAction::OpenMedia {
+            message: once.clone(),
+        },
+    )
+    .unwrap();
+    assert_eq!(bob.chat_media(&chat, &once, 0, "full").unwrap(), photo.full);
+    bob.message_action(
+        &chat,
+        MessageAction::CloseMedia {
+            message: once.clone(),
+        },
+    )
+    .unwrap();
+    fail(bob.chat_media(&chat, &once, 0, "full"), "410");
+    fail(
+        bob.forward_chat_message(&chat, &once, &chat),
+        "forward_unavailable",
+    );
+    s.maintain();
+    assert_eq!(
+        s.count("SELECT count(*) FROM media_objects WHERE status='expired'"),
+        0
+    );
+    carol
+        .message_action(
+            &chat,
+            MessageAction::OpenMedia {
+                message: once.clone(),
+            },
+        )
+        .unwrap();
+    assert_eq!(
+        carol.chat_media(&chat, &once, 0, "full").unwrap(),
+        photo.full
+    );
+    carol
+        .message_action(&chat, MessageAction::CloseMedia { message: once })
+        .unwrap();
+    s.maintain();
+    assert_eq!(
+        s.count("SELECT count(*) FROM media_objects WHERE status='expired'"),
+        3
+    );
+    assert_eq!(s.count("SELECT count(*) FROM media_chunks"), 0);
+    for secret in [
+        "Private edit",
+        "❤️",
+        "Private caption",
+        "Private name.jpg",
+        "open_media",
+    ] {
+        assert_eq!(
+            s.count(&format!(
+                "SELECT count(*) FROM chat_messages WHERE packet::text LIKE '%{secret}%'"
+            )),
+            0
+        );
+    }
+}

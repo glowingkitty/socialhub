@@ -459,7 +459,7 @@ impl<T: Transport> Client<T> {
     /// knew them). On failure the objects uploaded so far are discarded.
     pub fn rekey_media(&mut self, manifest: &Value) -> Result<Value> {
         let mut uploaded: Vec<Value> = vec![];
-        let result = self.rekey_media_inner(manifest, &mut uploaded);
+        let result = self.rekey_media_inner(manifest, "post", None, &mut uploaded);
         if result.is_err() {
             for m in &uploaded {
                 let _ = self.discard_media(m);
@@ -467,7 +467,26 @@ impl<T: Transport> Client<T> {
         }
         result
     }
-    fn rekey_media_inner(&mut self, manifest: &Value, uploaded: &mut Vec<Value>) -> Result<Value> {
+    pub(crate) fn copy_chat_media(&mut self, manifest: &Value, chat: &str) -> Result<Value> {
+        let scope = manifest["scope"].as_str().context("invalid_media_scope")?;
+        ensure!(matches!(scope, "chat" | "chat_file"), "invalid_media_scope");
+        let mut uploaded = vec![];
+        let result = self.rekey_media_inner(manifest, scope, Some(chat), &mut uploaded);
+        if result.is_err() {
+            for object in &uploaded {
+                let _ = self.discard_media(object);
+            }
+        }
+        result
+    }
+
+    fn rekey_media_inner(
+        &mut self,
+        manifest: &Value,
+        scope: &str,
+        chat: Option<&str>,
+        uploaded: &mut Vec<Value>,
+    ) -> Result<Value> {
         validate_manifest(manifest)?;
         let mut copy = |c: &mut Self, m: &Value| -> Result<Value> {
             let mut bytes = Vec::with_capacity(m["size"].as_u64().unwrap_or(0) as usize);
@@ -481,7 +500,7 @@ impl<T: Transport> Client<T> {
             )?;
             let mut source = MemorySource(&bytes);
             let filename = m["filename"].as_str().map(str::to_owned);
-            let mut fresh = c.prepare_media(&mut source, "post", None, filename.as_deref())?;
+            let mut fresh = c.prepare_media(&mut source, scope, chat, filename.as_deref())?;
             c.upload_media(&fresh, &mut source)?;
             fresh["preview"] = Value::Null;
             uploaded.push(fresh.clone());

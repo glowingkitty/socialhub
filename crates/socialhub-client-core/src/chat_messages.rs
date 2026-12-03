@@ -1,0 +1,620 @@
+//! Application messages that change the presentation of prior messages. Their authority
+//! comes from the signed MLS packet, never from an actor named in the payload.
+use crate::{array, text, Client, Transport};
+use anyhow::{ensure, Context, Result};
+use chrono::DateTime;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use std::collections::BTreeMap;
+
+const DAY_MS: u64 = 86_400_000;
+
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum MessageAction {
+    Edit {
+        message: String,
+        text: String,
+    },
+    Delete {
+        message: String,
+    },
+    Hide {
+        messages: Vec<String>,
+    },
+    Clear {
+        through: u64,
+    },
+    Pin {
+        message: String,
+        pinned: bool,
+    },
+    React {
+        message: String,
+        emoji: String,
+        active: bool,
+    },
+    OpenMedia {
+        message: String,
+    },
+    CloseMedia {
+        message: String,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum MediaExpiry {
+    Once,
+    Timed { seconds: u64 },
+}
+
+impl MediaExpiry {
+    pub fn validate(self) -> Result<()> {
+        ensure!(
+            matches!(
+                self,
+                Self::Once
+                    | Self::Timed {
+                        seconds: 10 | 60 | 3600 | 86400
+                    }
+            ),
+            "invalid_media_expiry"
+        );
+        Ok(())
+    }
+}
+
+fn timestamp(message: &Value) -> Option<u64> {
+    let ms = DateTime::parse_from_rfc3339(message["created_at"].as_str()?)
+        .ok()?
+        .timestamp_millis();
+    ms.try_into().ok()
+}
+
+fn editable(message: &Value) -> bool {
+    let body = &message["body"];
+    body["text"]
+        .as_str()
+        .is_some_and(|text| !text.trim().is_empty())
+        && [
+            "sticker",
+            "system",
+            "call",
+            "media",
+            "attachment",
+            "media_expiry",
+        ]
+        .iter()
+        .all(|key| body[key].is_null())
+}
+
+fn within_window(message: &Value, at: u64) -> bool {
+    timestamp(message).is_some_and(|sent| at.checked_sub(sent).is_some_and(|ms| ms <= DAY_MS))
+}
+
+fn expiry(message: &Value) -> Option<MediaExpiry> {
+    let policy: MediaExpiry =
+        serde_json::from_value(message["body"]["media_expiry"].clone()).ok()?;
+    policy.validate().ok()?;
+    Some(policy)
+}
+
+#[derive(Default)]
+struct MessageState {
+    edited: bool,
+    deleted: bool,
+    pinned: Option<u64>,
+    hidden: bool,
+    reactions: BTreeMap<String, BTreeMap<String, String>>,
+    opened: Option<(u64, String)>,
+    closed: bool,
+}
+
+fn project(
+    history: &[Value],
+    account: &str,
+    device: &str,
+    open_message: Option<&str>,
+    now: u64,
+) -> Vec<Value> {
+    let mut messages: Vec<(&Value, Value, MessageState)> = Vec::new();
+    let mut indexes = BTreeMap::new();
+    let mut cleared = 0;
+    for event in history {
+        let body = &event["body"];
+        if body["control"].is_null() {
+            if let Some(id) = event["id"].as_str() {
+                indexes.insert(id, messages.len());
+                messages.push((event, body.clone(), MessageState::default()));
+            }
+            continue;
+        }
+        let Ok(action) = serde_json::from_value::<MessageAction>(body["control"].clone()) else {
+            continue;
+        };
+        let Some(actor) = event["sender_id"].as_str() else {
+            continue;
+        };
+        let target = match &action {
+            MessageAction::Hide { messages: ids } if actor == account => {
+                for id in ids {
+                    if let Some(&index) = indexes.get(id.as_str()) {
+                        messages[index].2.hidden = true;
+                    }
+                }
+                continue;
+            }
+            MessageAction::Clear { through } if actor == account => {
+                if event["sequence"]
+                    .as_u64()
+                    .is_some_and(|sequence| *through < sequence)
+                {
+                    cleared = cleared.max(*through);
+                }
+                continue;
+            }
+            MessageAction::Hide { .. } | MessageAction::Clear { .. } => continue,
+            MessageAction::Edit { message, .. }
+            | MessageAction::Delete { message }
+            | MessageAction::Pin { message, .. }
+            | MessageAction::React { message, .. }
+            | MessageAction::OpenMedia { message }
+            | MessageAction::CloseMedia { message } => message,
+        };
+        let Some(&index) = indexes.get(target.as_str()) else {
+            continue;
+        };
+        let (original, current, state) = &mut messages[index];
+        if state.deleted {
+            continue;
+        }
+        let at = timestamp(event).unwrap_or(0);
+        let owns = original["sender_id"] == actor;
+        match action {
+            MessageAction::Edit { text, .. }
+                if owns
+                    && within_window(original, at)
+                    && editable(original)
+                    && !text.trim().is_empty() =>
+            {
+                current["text"] = json!(text);
+                state.edited = true;
+            }
+            MessageAction::Delete { .. } if owns && within_window(original, at) => {
+                state.deleted = true
+            }
+            MessageAction::Pin { pinned, .. } => {
+                state.pinned = if pinned && expiry(original).is_none() {
+                    event["sequence"].as_u64()
+                } else {
+                    None
+                };
+            }
+            MessageAction::React { emoji, active, .. } if valid_reaction(&emoji) => {
+                let reactions = state.reactions.entry(emoji).or_default();
+                if active {
+                    reactions.insert(
+                        actor.to_owned(),
+                        event["sender"].as_str().unwrap_or(actor).to_owned(),
+                    );
+                } else {
+                    reactions.remove(actor);
+                }
+            }
+            MessageAction::OpenMedia { .. }
+                if actor == account && expiry(original).is_some() && state.opened.is_none() =>
+            {
+                if let Some(device) = event["sender_device_id"].as_str() {
+                    state.opened = Some((at, device.to_owned()));
+                }
+            }
+            MessageAction::CloseMedia { .. }
+                if actor == account && matches!(expiry(original), Some(MediaExpiry::Once)) =>
+            {
+                if state
+                    .opened
+                    .as_ref()
+                    .is_some_and(|(_, device)| event["sender_device_id"] == *device)
+                {
+                    state.closed = true;
+                }
+            }
+            _ => {}
+        }
+    }
+    messages
+        .into_iter()
+        .filter_map(|(original, mut body, state)| {
+            if state.hidden
+                || original["sequence"]
+                    .as_u64()
+                    .is_some_and(|seq| seq <= cleared && cleared != 0)
+            {
+                return None;
+            }
+            let mut message = original.clone();
+            let hidden_media = if let Some(policy) = expiry(original) {
+                let ends_at = state.opened.as_ref().and_then(|(at, _)| match policy {
+                    MediaExpiry::Timed { seconds } => Some(at + seconds * 1000),
+                    MediaExpiry::Once => Some(at + 3_600_000),
+                });
+                let status = match (&state.opened, policy) {
+                    _ if state.closed || ends_at.is_some_and(|end| now >= end) => "expired",
+                    (None, _) if original["sender_id"] == account => "sent",
+                    (None, _) => "unopened",
+                    (Some((_, opener)), MediaExpiry::Once)
+                        if opener != device || original["id"].as_str() != open_message =>
+                    {
+                        "expired"
+                    }
+                    _ => "opened",
+                };
+                message["media_expiry"] =
+                    json!({"policy":policy,"status":status,"ends_at":ends_at});
+                status == "expired"
+            } else {
+                false
+            };
+            if state.deleted {
+                body = json!({"text":"This message was deleted"});
+                message["deleted"] = json!(true);
+                message.as_object_mut()?.remove("media_expiry");
+            } else if !message["media_expiry"].is_null() {
+                if hidden_media {
+                    body["media"] = Value::Null;
+                } else if let Some(items) = body["media"].as_array_mut() {
+                    for item in items {
+                        if let Some(fields) = item.as_object_mut() {
+                            fields.remove("file");
+                        }
+                    }
+                }
+                if message["media_expiry"]["status"] != "opened" {
+                    body["text"] = json!("");
+                }
+                body.as_object_mut()?.remove("media_retirement");
+            }
+            if !state.deleted {
+                message["edited"] = json!(state.edited);
+                message["pinned_at"] = json!(state.pinned);
+                message["reactions"] = json!(state
+                    .reactions
+                    .into_iter()
+                    .filter_map(|(emoji, people)| {
+                        if people.is_empty() {
+                            return None;
+                        }
+                        let mine = people.contains_key(account);
+                        let people: Vec<Value> = people
+                            .into_iter()
+                            .map(|(id, name)| json!({"id":id,"name":name}))
+                            .collect();
+                        Some(json!({"emoji":emoji,"people":people,"mine":mine}))
+                    })
+                    .collect::<Vec<_>>());
+                message["can_edit"] = json!(
+                    original["sender_id"] == account
+                        && editable(original)
+                        && within_window(original, now)
+                );
+                message["can_delete"] =
+                    json!(original["sender_id"] == account && within_window(original, now));
+            }
+            message["body"] = body;
+            Some(message)
+        })
+        .collect()
+}
+
+fn valid_reaction(emoji: &str) -> bool {
+    !emoji.trim().is_empty() && emoji.len() <= 96 && !emoji.chars().any(|c| c.is_ascii())
+}
+
+impl<T: Transport> Client<T> {
+    pub(crate) fn projected_chat_history(&self, chat: &str) -> Value {
+        let history = self.state["history"][chat]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or(&[]);
+        let open_message = self
+            .view_once_open
+            .as_ref()
+            .filter(|(id, _)| id == chat)
+            .map(|(_, message)| message.as_str());
+        json!(project(
+            history,
+            self.account["id"].as_str().unwrap_or(""),
+            &self.device_id,
+            open_message,
+            (self.wall_clock)()
+        ))
+    }
+
+    pub fn send_chat_reply(&mut self, chat: &str, body: &str, reply: &str) -> Result<Value> {
+        let history = self.history(chat)?;
+        check_reply(&history, reply)?;
+        self.send_chat_body(chat, json!({"text":body,"reply_to":reply}))
+    }
+
+    pub fn message_action(&mut self, chat: &str, action: MessageAction) -> Result<Value> {
+        let history = self.history(chat)?;
+        match &action {
+            MessageAction::Edit { message, text } => {
+                ensure!(
+                    find(&history, message)?["can_edit"] == true && !text.trim().is_empty(),
+                    "edit_unavailable"
+                );
+            }
+            MessageAction::Delete { message } => {
+                ensure!(
+                    find(&history, message)?["can_delete"] == true,
+                    "delete_unavailable"
+                );
+            }
+            MessageAction::Hide { messages } => {
+                ensure!(
+                    !messages.is_empty() && messages.len() <= 100,
+                    "invalid_selection"
+                );
+                for message in messages {
+                    find(&history, message)?;
+                }
+            }
+            MessageAction::Clear { through } => {
+                ensure!(
+                    array(&history)?.iter().any(|m| m["sequence"] == *through),
+                    "invalid_clear_position"
+                );
+            }
+            MessageAction::Pin { message, .. } => {
+                let target = find(&history, message)?;
+                ensure!(
+                    target["deleted"] != true && target["media_expiry"].is_null(),
+                    "message_unavailable"
+                );
+            }
+            MessageAction::React { message, emoji, .. } => {
+                ensure!(
+                    find(&history, message)?["deleted"] != true && valid_reaction(emoji),
+                    "invalid_reaction"
+                );
+            }
+            MessageAction::OpenMedia { message } => {
+                ensure!(
+                    find(&history, message)?["media_expiry"]["status"] == "unopened",
+                    "media_open_unavailable"
+                );
+            }
+            MessageAction::CloseMedia { message } => {
+                let target = find(&history, message)?;
+                ensure!(
+                    target["media_expiry"]["policy"]["kind"] == "once"
+                        && target["media_expiry"]["status"] == "opened",
+                    "media_close_unavailable"
+                );
+            }
+        }
+        let route = match &action {
+            MessageAction::OpenMedia { message } | MessageAction::CloseMedia { message } => {
+                let original = find(&self.state["history"][chat], message)?;
+                let seconds = match (&action, expiry(original).context("invalid_media_expiry")?) {
+                    (MessageAction::CloseMedia { .. }, _) => 0,
+                    (_, MediaExpiry::Once) => 3600,
+                    (_, MediaExpiry::Timed { seconds }) => seconds,
+                };
+                Some(
+                    json!({"op":"deadline","id":text(&original["body"]["media_retirement"])?,"seconds":seconds}),
+                )
+            }
+            _ => None,
+        };
+        let result = self.send_chat_body_with_retirement(chat, json!({"control":action}), route);
+        match action {
+            MessageAction::OpenMedia { message } => {
+                if result.is_ok()
+                    && find(&history, &message)?["media_expiry"]["policy"]["kind"] == "once"
+                {
+                    self.view_once_open = Some((chat.to_owned(), message));
+                }
+            }
+            MessageAction::CloseMedia { .. } => self.view_once_open = None,
+            _ => {}
+        }
+        result
+    }
+
+    pub fn forward_chat_message(
+        &mut self,
+        chat: &str,
+        message: &str,
+        destination: &str,
+    ) -> Result<Value> {
+        let history = self.history(chat)?;
+        let original = find(&history, message)?;
+        let mut body = original["body"].clone();
+        ensure!(
+            original["deleted"] != true
+                && original["media_expiry"].is_null()
+                && body["system"].is_null()
+                && body["call"].is_null(),
+            "forward_unavailable"
+        );
+        ensure!(body["sticker"]["media"].is_null(), "forward_unavailable");
+        if !body["attachment"].is_null() {
+            ensure!(!self.is_anonymous(), "account_required");
+            let filename = text(&body["attachment"]["filename"])?;
+            let bytes = self.download_file(&body["attachment"])?;
+            body["attachment"] = self.upload_file(&bytes, Some(destination), "chat", filename)?;
+        }
+        body.as_object_mut()
+            .context("invalid_message")?
+            .remove("reply_to");
+        body["forwarded"] = json!(true);
+        if let Some(items) = body["media"].as_array_mut() {
+            for item in items {
+                item["file"] = self.copy_chat_media(&item["file"], destination)?;
+            }
+        }
+        self.send_chat_body(destination, body)
+    }
+}
+
+pub(crate) fn find<'a>(history: &'a Value, id: &str) -> Result<&'a Value> {
+    array(history)?
+        .iter()
+        .find(|m| m["id"] == id)
+        .context("message_not_found")
+}
+
+pub(crate) fn check_reply(history: &Value, id: &str) -> Result<()> {
+    let message = find(history, id)?;
+    ensure!(
+        message["deleted"] != true && message["media_expiry"].is_null(),
+        "invalid_reply"
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn event(id: &str, seq: u64, sender: &str, device: &str, body: Value) -> Value {
+        json!({"id":id,"sequence":seq,"sender":sender,"sender_id":sender,"sender_device_id":device,"created_at":"2026-12-03T00:00:00Z","body":body})
+    }
+
+    fn control(seq: u64, actor: &str, device: &str, action: MessageAction) -> Value {
+        event(
+            &seq.to_string(),
+            seq,
+            actor,
+            device,
+            json!({"control": action}),
+        )
+    }
+
+    #[test]
+    fn author_controls_and_account_visibility_are_applied_in_sequence() {
+        let target = || "original".to_owned();
+        let history = [
+            event("original", 1, "alice", "a", json!({"text":"First"})),
+            control(
+                2,
+                "bob",
+                "b",
+                MessageAction::Edit {
+                    message: target(),
+                    text: "forged".into(),
+                },
+            ),
+            control(
+                3,
+                "alice",
+                "a",
+                MessageAction::Edit {
+                    message: target(),
+                    text: "Second".into(),
+                },
+            ),
+            control(
+                4,
+                "bob",
+                "b",
+                MessageAction::React {
+                    message: target(),
+                    emoji: "❤️".into(),
+                    active: true,
+                },
+            ),
+            control(
+                5,
+                "bob",
+                "b",
+                MessageAction::Pin {
+                    message: target(),
+                    pinned: true,
+                },
+            ),
+            control(
+                6,
+                "bob",
+                "b",
+                MessageAction::Hide {
+                    messages: vec![target()],
+                },
+            ),
+            control(7, "bob", "b", MessageAction::Delete { message: target() }),
+            control(8, "alice", "a", MessageAction::Delete { message: target() }),
+        ];
+        let now = timestamp(&history[0]).unwrap();
+        let alice = project(&history[..7], "alice", "a", None, now);
+        assert_eq!(alice.len(), 1);
+        assert_eq!(alice[0]["body"]["text"], "Second");
+        assert_eq!(alice[0]["edited"], true);
+        assert_eq!(alice[0]["pinned_at"], 5);
+        assert_eq!(alice[0]["reactions"][0]["people"][0]["name"], "bob");
+        assert!(project(&history, "bob", "another-device", None, now).is_empty());
+        let carol = project(&history, "carol", "c", None, now);
+        assert_eq!(carol[0]["body"]["text"], "This message was deleted");
+        assert!(carol[0]["reactions"].is_null());
+    }
+
+    #[test]
+    fn once_is_device_bound_and_timed_follows_the_recipient_account() {
+        let media = |id, seq, policy| {
+            event(
+                id,
+                seq,
+                "alice",
+                "a",
+                json!({
+                    "text":"private caption","media_expiry":policy,"media":[{"file":{"key":"secret"}}]
+                }),
+            )
+        };
+        let history = [
+            media("once", 1, MediaExpiry::Once),
+            media("timed", 2, MediaExpiry::Timed { seconds: 10 }),
+            control(
+                3,
+                "bob",
+                "b",
+                MessageAction::OpenMedia {
+                    message: "once".into(),
+                },
+            ),
+            control(
+                4,
+                "bob",
+                "b",
+                MessageAction::OpenMedia {
+                    message: "timed".into(),
+                },
+            ),
+            control(
+                5,
+                "bob",
+                "b",
+                MessageAction::CloseMedia {
+                    message: "once".into(),
+                },
+            ),
+        ];
+        let now = timestamp(&history[0]).unwrap();
+        let carol = project(&history, "carol", "c", None, now);
+        assert_eq!(carol[0]["media_expiry"]["status"], "unopened");
+        assert_eq!(carol[0]["body"]["text"], "");
+        assert!(carol[0]["body"]["media"][0]["file"].is_null());
+        let active = project(&history[..4], "bob", "b", Some("once"), now);
+        assert_eq!(active[0]["media_expiry"]["status"], "opened");
+        assert!(active[0]["body"]["media"][0]["file"].is_null());
+        let linked = project(&history[..4], "bob", "b2", None, now);
+        assert_eq!(linked[0]["media_expiry"]["status"], "expired");
+        assert_eq!(linked[1]["media_expiry"]["ends_at"], now + 10_000);
+        let expired = project(&history, "bob", "b", Some("once"), now + 10_000);
+        assert_eq!(expired[0]["media_expiry"]["status"], "expired");
+        assert_eq!(expired[1]["media_expiry"]["status"], "expired");
+        assert!(expired[1]["body"]["media"].is_null());
+    }
+}

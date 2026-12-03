@@ -119,6 +119,9 @@ async fn readable(
     }
     let reader = viewer.id.as_str();
     if m.owner_id == reader {
+        if m.purpose == "chat" {
+            crate::chat_media_retirement::check_read(conn, &m.id, reader).await?;
+        }
         return Ok(());
     }
     match m.purpose.as_str() {
@@ -129,6 +132,9 @@ async fn readable(
                 .as_deref()
                 .ok_or_else(ApiError::unavailable)?;
             crate::chat::member(conn, chat, reader, false).await?;
+            if m.purpose == "chat" {
+                crate::chat_media_retirement::check_read(conn, &m.id, reader).await?;
+            }
             Ok(())
         }
         "post" => {
@@ -589,6 +595,7 @@ pub(crate) async fn attach_to_post(
 /// Worker step: expire chat media after its retention, unfinished uploads and unattached post
 /// media after one day, and delete their chunk objects. Returns the number of expired objects.
 pub(crate) async fn expire(state: &AppState, tx: &mut PgConnection) -> Result<usize> {
+    crate::chat_media_retirement::expire(tx).await?;
     let ids: Vec<(String, i32)> = sqlx::query_as(
         "SELECT m.id, m.chunk_count FROM media_objects m WHERE m.status<>'expired' AND (m.expires_at<=now() OR (m.status='uploading' AND m.created_at<now()-interval '1 day') OR (m.purpose='post' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM post_media p WHERE p.object_id=m.id) AND NOT EXISTS (SELECT 1 FROM rejected_posts r WHERE m.id=ANY(r.object_refs))) OR (m.purpose='profile' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM profile_images i WHERE m.id=ANY(i.objects))) OR (m.purpose='group' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM conversations c WHERE m.id=ANY(c.photo_objects)))) FOR UPDATE OF m SKIP LOCKED",
     )

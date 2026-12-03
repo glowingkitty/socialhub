@@ -788,6 +788,9 @@ impl<T: Transport + Clone> Session<T> {
                     message["media"] = json!(media);
                     message["attachment"] = message["body"]["attachment"]["filename"].clone();
                     message["text"] = message["body"]["text"].clone();
+                    message["reply_to"] = message["body"]["reply_to"].clone();
+                    message["forwarded"] = message["body"]["forwarded"].clone();
+                    message.as_object_mut().context("invalid_message")?.remove("sender_device_id");
                     // Group events (joined, left, renamed …), shown as system lines.
                     message["system"] = message["body"]["system"].clone();
                     // A call's history line (docs/specs/calls.md): media, outcome, seconds, caller.
@@ -987,7 +990,10 @@ impl<T: Transport + Clone> Session<T> {
                     used.push(handle.to_owned());
                 }
                 let caption = args["text"].as_str().unwrap_or("").to_owned();
-                let sent = self.authed(|c| c.send_chat_media(&id, &caption, items.clone()))?;
+                let policy = if args["expiry"].is_null() { None } else {
+                    Some(serde_json::from_value(args["expiry"].clone())?)
+                };
+                let sent = self.authed(|c| c.send_chat_media_options(&id, &caption, items.clone(), args["reply_to"].as_str(), policy))?;
                 for h in used {
                     self.pending_media.remove(&h);
                     self.pending_bytes.remove(&h);
@@ -1012,6 +1018,8 @@ impl<T: Transport + Clone> Session<T> {
                     self.authed(|c| c.send_chat_sticker(id, &sticker_id, &alt))?
                 } else if let Some(bytes) = bytes {
                     self.authed(|c| c.send_chat_file(id, body, bytes, arg(args, "filename")?))?
+                } else if let Some(reply) = args["reply_to"].as_str() {
+                    self.authed(|c| c.send_chat_reply(id, body, reply))?
                 } else {
                     self.authed(|c| c.send_chat(id, body))?
                 };
@@ -1020,6 +1028,13 @@ impl<T: Transport + Clone> Session<T> {
                 let _ = self.authed(|c| c.reminder_after_reply(id));
                 sent
             }
+            "chat_message_action" => {
+                let action: socialhub_client_core::chat_messages::MessageAction = serde_json::from_value(args["action"].clone())?;
+                self.authed(|c| c.message_action(arg(args, "id")?, action.clone()))?
+            }
+            "chat_forward_message" => self.authed(|c| c.forward_chat_message(
+                arg(args, "id")?, arg(args, "message")?, arg(args, "destination")?,
+            ))?,
             // Chat reminders (docs/specs/chat-reminders.md): manual ones in the encrypted
             // `chat_reminders` record, reply reminder delay, browser push subscriptions.
             "chat_reminders" => self.authed(|c| c.chat_reminders())?,

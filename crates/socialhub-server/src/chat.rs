@@ -524,6 +524,8 @@ struct ChatWrite {
     /// every new epoch of a group that has one, so a removed member cannot read later renames.
     #[serde(default)]
     info: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    media_retirement: Option<crate::chat_media_retirement::Retirement>,
 }
 async fn chat_send(
     State(s): State<AppState>,
@@ -780,6 +782,14 @@ async fn chat_send(
     // Keep the initial response identical to a later idempotent retry.
     let created = DateTime::from_timestamp_micros(Utc::now().timestamp_micros())
         .expect("current time fits the PostgreSQL timestamp range");
+    if let Some(retirement) = &d.media_retirement {
+        if m["kind"] != "application" {
+            return Err(ApiError::invalid("invalid_media_retirement"));
+        }
+        retirement
+            .apply(&mut tx, &c.id, &a.id, a.anonymous(), created)
+            .await?;
+    }
     sqlx::query("UPDATE conversations SET sequence=$1,epoch_id=$2,info=$3 WHERE id=$4")
         .bind(c.sequence)
         .bind(&c.epoch_id)
