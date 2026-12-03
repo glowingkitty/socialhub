@@ -2,6 +2,15 @@
 
 ## Current staging deployment, 3 December 2026
 
+The profile-first QR flow is live in browser bundle `index-CNGovgw1.js`. After consent,
+a scan opens the person's saved About me profile in People with the shared contact
+methods above the bio. Message opens the SocialHub conversation. A fresh code can update
+the same saved contact. `E2B web-core passed c134c7f491c7 7m43s` covered the fresh rescan,
+initial sharing and messaging on phone and desktop. The deployed bundle matched the local
+artifact and the API, app association, Posts and People smoke checks passed.
+
+## Earlier staging deployment, 3 December 2026
+
 The staging alias serves the recovered composer, post and message menus, profile picture and
 fullscreen post viewers, guest author posts, passkey recovery, and social profile contact QR
 changes. The deployed browser bundle `index-CW1Tr-p_.js` matched the local staging artifact byte
