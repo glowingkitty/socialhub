@@ -98,6 +98,8 @@ public struct LiveMessage: Identifiable, Equatable, Sendable {
     /// A call's history line (Calls.swift).
     public var call: CallRecord? = nil
 
+    public var details: ChatMessageDetails? = nil
+
     /// Bubble text: the message and, for a file, its name.
     public var displayText: String {
         guard let attachment else { return text }
@@ -264,6 +266,7 @@ public final class LiveSession {
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var polling = false
     @ObservationIgnored private var loadedChats: Set<String> = []
+    @ObservationIgnored private var chatMaintenance: [String: Date] = [:]
     /// Group photos (decrypted thumbs) by chat, with the record version they belong to.
     @ObservationIgnored private var groupPhotos: [String: (version: Int, data: Data)] = [:]
     /// Groups this device just left: no "you're no longer in" notice for them.
@@ -400,6 +403,7 @@ public final class LiveSession {
         lastPeerImagePoll = .distantPast
         stopPolling()
         loadedChats = []
+        chatMaintenance = [:]
         people = []
         chats = []
         reminders = [:]
@@ -950,8 +954,10 @@ public final class LiveSession {
     /// Loads a chat's messages (the full archive the first time).
     public func readChat(_ id: String) async throws {
         guard let opened = chat(id) else { return }
-        // Opening a group: remove members who left and add this account's newer devices first.
-        if opened.group != nil && !loadedChats.contains(id) { _ = try? await call("group_maintain", ["id": .string(id)]) }
+        if Date().timeIntervalSince(chatMaintenance[id] ?? .distantPast) >= 30 {
+            chatMaintenance[id] = Date()
+            _ = try? await call("group_maintain", ["id": .string(id)])
+        }
         let list: [JSONValue]
         do {
             list = try await call("chat_messages", ["id": .string(id), "archive": .bool(!loadedChats.contains(id))]).array ?? []
@@ -988,7 +994,8 @@ public final class LiveSession {
                                attachment: message["attachment"].text, system: system, media: media.isEmpty ? nil : media,
                                stickerId: message["sticker"]["id"].string,
                                ownSticker: Stickers.receivedSticker(message["sticker"]),
-                               call: CallRecord.received(message["call"], selfId: status?.accountId))
+                               call: CallRecord.received(message["call"], selfId: status?.accountId),
+                               details: ChatMessageDetails(wire: message, personId: personId))
         }
         loadedChats.insert(id)
         if messages != chats[index].messages {
@@ -1038,10 +1045,11 @@ public final class LiveSession {
     /// send one message with them. Returns the new message id. Accounts only.
     public func sendMedia(_ chatId: String, text: String, items: [(PreparedPostMedia, blur: String?, filename: String?)],
                           files: PostDraftFiles, attachments: [ChatFileUpload] = [],
+                          expiry: ChatMediaPolicy? = nil, replyTo: String? = nil,
                           progress: @escaping @MainActor (Int, Int) -> Void) async throws -> String {
         guard phase == .signedIn else { throw CoreError("403: account_required") }
         if items.isEmpty {
-            return try await sendFiles(chatId, text: text, attachments: attachments, before: [], progress: progress)
+            return try await sendFiles(chatId, text: text, attachments: attachments, before: [], replyTo: replyTo, progress: progress)
         }
         let queue = chatUploads[chatId] ?? PostUploadQueue(files: files, core: { [client] op, args, bytes in
             try await client.call(op, args, bytes: bytes)
@@ -1062,11 +1070,14 @@ public final class LiveSession {
         }
         if !attachments.isEmpty {
             // Voice messages and files go in the same message, after the photos and videos.
-            let id = try await sendFiles(chatId, text: text, attachments: attachments, before: media, progress: progress)
+            let id = try await sendFiles(chatId, text: text, attachments: attachments, before: media, replyTo: replyTo, progress: progress)
             queue.consumed(prepared.map(\.id))
             return id
         }
-        let sent = try await call("chat_send_media", ["id": .string(chatId), "text": .string(text), "media": .array(media)])
+        let sent = try await call("chat_send_media", [
+            "id": .string(chatId), "text": .string(text), "media": .array(media),
+            "expiry": expiry?.wire ?? .null, "reply_to": replyTo.map(JSONValue.string) ?? .null,
+        ])
         queue.consumed(prepared.map(\.id))
         if let index = chats.firstIndex(where: { $0.id == chatId }) { chats[index].waitingSince = nil }
         try? await readChat(chatId)
@@ -1078,7 +1089,7 @@ public final class LiveSession {
 
     /// Upload voice messages and files as `chat_file` objects (encrypted chunks, resumable, with
     /// progress), then send one message with them after `before` (photos and videos already up).
-    func sendFiles(_ chatId: String, text: String, attachments: [ChatFileUpload], before: [JSONValue],
+    func sendFiles(_ chatId: String, text: String, attachments: [ChatFileUpload], before: [JSONValue], replyTo: String? = nil,
                    progress: @escaping @MainActor (Int, Int) -> Void) async throws -> String {
         guard phase == .signedIn else { throw CoreError("403: account_required") }
         var media = before
@@ -1106,7 +1117,10 @@ public final class LiveSession {
             finished += ChatFilesLogic.chunks(item.data.count)
             media.append(item.json(handle: handle))
         }
-        let sent = try await call("chat_send_media", ["id": .string(chatId), "text": .string(text), "media": .array(media)])
+        let sent = try await call("chat_send_media", [
+            "id": .string(chatId), "text": .string(text), "media": .array(media),
+            "reply_to": replyTo.map(JSONValue.string) ?? .null,
+        ])
         if let index = chats.firstIndex(where: { $0.id == chatId }) { chats[index].waitingSince = nil }
         try? await readChat(chatId)
         onChange?()
@@ -1215,13 +1229,13 @@ public final class LiveSession {
     }
 
     /// Sends text, or (accounts only) a file of at most 4 MiB.
-    public func send(_ text: String, in chatId: String, file: (name: String, bytes: Data)? = nil) async throws {
+    public func send(_ text: String, in chatId: String, file: (name: String, bytes: Data)? = nil, replyTo: String? = nil) async throws {
         if let file {
             // Guests never reach the core with a file (the server refuses them as well).
             guard phase == .signedIn else { throw CoreError.accountRequired }
             guard file.bytes.count <= Self.attachmentLimit else { throw CoreError("attachment_too_large") }
         }
-        var args: JSONValue = ["id": .string(chatId), "text": .string(text)]
+        var args: JSONValue = ["id": .string(chatId), "text": .string(text), "reply_to": replyTo.map(JSONValue.string) ?? .null]
         if let file, case .object(var object) = args {
             object["filename"] = .string(file.name)
             args = .object(object)
@@ -1232,6 +1246,20 @@ public final class LiveSession {
         if let index = chats.firstIndex(where: { $0.id == chatId }) { chats[index].waitingSince = nil }
         if phase == .signedIn { reminders[chatId] = nil }
         try? await readChat(chatId)
+        onChange?()
+    }
+
+    public func messageAction(_ action: ChatMessageAction, in chatId: String) async throws {
+        _ = try await call("chat_message_action", ["id": .string(chatId), "action": action.wire])
+        try await readChat(chatId)
+        onChange?()
+    }
+
+    public func forwardMessage(_ id: String, from source: String, to destination: String) async throws {
+        _ = try await call("chat_forward_message", [
+            "id": .string(source), "message": .string(id), "destination": .string(destination),
+        ])
+        try? await readChat(destination)
         onChange?()
     }
 
@@ -1335,6 +1363,7 @@ public final class LiveSession {
         forgetProfileImages()
         forgetInterests()
         loadedChats = []
+        chatMaintenance = [:]
         people = []
         chats = []
         reminders = [:]

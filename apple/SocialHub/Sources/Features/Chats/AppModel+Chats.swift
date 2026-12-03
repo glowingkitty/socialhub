@@ -39,12 +39,16 @@ extension AppModel {
         state.markRead(id)
     }
 
-    func sendChatMessage(_ text: String, in conversationId: String) {
+    func sendChatMessage(_ text: String, in conversationId: String, replyTo: String? = nil) {
         if guest.isLive {
-            sendLive(text, in: conversationId)
+            sendLive(text, in: conversationId, replyTo: replyTo)
             return
         }
-        let message = ChatMessages.make(text: text)
+        var message = ChatMessages.make(text: text)
+        var details = ChatMessageDetails()
+        details.replyTo = replyTo
+        details.sequence = Int(Date().timeIntervalSince1970 * 1000)
+        message.details = details
         state.sendMessage(message, to: conversationId)
     }
 
@@ -94,6 +98,30 @@ extension AppModel {
         }
     }
 
+    func runMessageAction(_ action: ChatMessageAction, in chatId: String) async throws {
+        if let live = guest.live {
+            try await live.messageAction(action, in: chatId)
+            mirrorLive()
+        } else if let index = state.conversations.firstIndex(where: { $0.id == chatId }) {
+            state.conversations[index].applyFixtureAction(action)
+        }
+    }
+
+    func forwardChatMessage(_ message: Message, from chatId: String, to destination: String) async throws {
+        if let live = guest.live {
+            try await live.forwardMessage(message.id, from: chatId, to: destination)
+            mirrorLive()
+        } else {
+            var forwarded = ChatMessages.make(text: message.text, sticker: message.sticker)
+            var details = ChatMessageDetails()
+            details.forwarded = true
+            details.sequence = Int(Date().timeIntervalSince1970 * 1000)
+            forwarded.details = details
+            forwarded.media = message.media
+            state.sendMessage(forwarded, to: destination)
+        }
+    }
+
     /// "Say hello to someone": the existing one-to-one chat or a new empty one, opened.
     func startChat(with personId: String) {
         if guest.isLive {
@@ -129,7 +157,7 @@ extension AppModel {
     }
 
     /// Sends text (and for accounts a file) through the core, then shows the new message.
-    func sendLive(_ text: String, in conversationId: String, file: URL? = nil) {
+    func sendLive(_ text: String, in conversationId: String, file: URL? = nil, replyTo: String? = nil) {
         guard let live = guest.live else { return }
         Task { @MainActor in
             do {
@@ -139,7 +167,7 @@ extension AppModel {
                     defer { if scoped { file.stopAccessingSecurityScopedResource() } }
                     attachment = (file.lastPathComponent, try Data(contentsOf: file))
                 }
-                try await live.send(text, in: conversationId, file: attachment)
+                try await live.send(text, in: conversationId, file: attachment, replyTo: replyTo)
                 mirrorLive()
             } catch {
                 notify(CoreErrors.message(error, fallback: "Couldn’t send the message. Try again."))

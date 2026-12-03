@@ -21,13 +21,14 @@ final class ChatMediaUITests: SocialHubUITestCase {
         app.buttons["attach-file"].tap()
         waitFor(app.buttons["attach-media"])
         app.buttons["attach-media"].tap()
-        // Square tiles above the field (no file names), prepared right away.
-        waitFor(app.descendants(matching: .any)["composer-tile-3"])
-        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Attached'")).firstMatch.exists)
-        let field = app.descendants(matching: .any).matching(identifier: "message-field").firstMatch
+        waitFor(app.descendants(matching: .any)["chat-media-composer"])
+        waitFor(app.buttons["Preview attachment 3"])
+        waitFor(app.staticTexts["Kept for 7 days"])
+        let field = app.descendants(matching: .any)["chat-media-caption"]
         field.tap()
         typeText(into: field, caption)
-        app.buttons["send-message"].tap()
+        waitFor(app.buttons["Send"])
+        app.buttons["Send"].tap()
         waitFor(app.descendants(matching: .any)["chat-media-grid"], timeout: 60)
     }
 
@@ -72,23 +73,51 @@ final class ChatMediaUITests: SocialHubUITestCase {
         }
     }
 
-    /// Marco, 29 Nov 2026: tiles instead of the file-name banner; × removes one; no hint line.
-    func testComposerTilesRemoveAndNoHint() {
-        let app = launch(section: "chats", extra: ["-SHTestChatMedia"])
-        app.buttons["chat-christopher"].tap()
-        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'Enter to send'")).firstMatch.exists)
-        app.buttons["attach-file"].tap()
-        waitFor(app.buttons["attach-media"])
-        app.buttons["attach-media"].tap()
-        waitFor(app.descendants(matching: .any)["composer-attachments"])
-        waitFor(app.buttons["Remove video 3"], timeout: 60)
-        XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'end-to-end encrypted on this device'")).firstMatch.exists)
-        app.buttons["Remove photo 2"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["composer-tile-3"].waitForNonExistence(timeout: 2))
-        app.buttons["remove-media-1"].tap()
-        app.buttons["remove-media-1"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["composer-attachments"].waitForNonExistence(timeout: 2))
-        XCTAssertTrue(app.buttons["send-message"].waitForNonExistence(timeout: 1))
+    func testComposerToolsAndRetentionScreenshot() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "chats", extra: ["-SHTestChatMedia"])
+            app.buttons["chat-christopher"].tap()
+            app.buttons["attach-file"].tap()
+            app.buttons["attach-media"].tap()
+            waitFor(app.descendants(matching: .any)["chat-media-composer"])
+            waitFor(app.buttons["Crop and rotate"])
+            let caption = app.descendants(matching: .any)["chat-media-caption"]
+            caption.tap()
+            typeText(into: caption, "A colour study from my sketchbook.")
+            waitFor(app.staticTexts["Kept for 7 days"])
+            snapshot(app, "\(device)-\(appearance)-chat-media-composer")
+            app.buttons["Crop and rotate"].tap()
+            waitFor(app.buttons["Done"])
+            app.buttons["Done"].tap()
+            app.buttons["Draw"].tap()
+            waitFor(app.buttons["Clear drawing"])
+            app.buttons["Media timer"].tap()
+            app.buttons["View once"].tap()
+            XCTAssertTrue(app.staticTexts["People can still take screenshots or screen recordings."].exists)
+            app.buttons["Remove attachment 3"].tap()
+            XCTAssertFalse(app.buttons["Preview attachment 3"].exists)
+            app.terminate()
+        }
+    }
+
+    func testMessageActionsReplyPinAndScreenshot() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "chats")
+            app.buttons["chat-christopher"].tap()
+            let action = app.buttons.matching(identifier: "chat-message-actions").allElementsBoundByIndex.last!
+            waitFor(action)
+            action.tap()
+            waitFor(app.descendants(matching: .any)["chat-message-dialog"])
+            snapshot(app, "\(device)-\(appearance)-chat-message-actions")
+            app.buttons["Reply"].tap()
+            waitFor(app.buttons["chat-reply-preview"])
+            app.buttons["Dismiss reply"].tap()
+            action.tap()
+            app.buttons["Pin"].tap()
+            waitFor(app.buttons["chat-message-pin"])
+            app.buttons["chat-message-pin"].tap()
+            app.terminate()
+        }
     }
 
     /// iPhone, an open chat: no global top bar; scrolling the history keeps the chat header, the

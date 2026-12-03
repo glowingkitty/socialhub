@@ -23,10 +23,36 @@ struct ChatScreen: View {
     @State private var groupInfoOpen = false
     /// The full-screen viewer of a chat photo or video (ChatMediaViews.swift).
     @State private var viewer: ChatMediaViewerTarget?
+    @State private var privateViewer: String?
+    @State private var controls: MessageControlPanel?
+    @State private var reply: Message?
+    @State private var selection: Set<String>?
+    @State private var pinIndex = 0
+    @State private var jumpId: String?
+    @State private var jumpCount = 0
+    @State private var inspectedReaction: (String, String)?
 
     var body: some View {
         ZStack {
             chatBody
+            if let controls, let chat = model.conversation(conversationId) {
+                ChatMessageControlSheet(panel: controls, chat: chat, close: { self.controls = nil },
+                                        show: { self.controls = $0 }, reply: { reply = $0 },
+                                        select: { toggleSelected($0.id) }, submit: { action in
+                    try await model.runMessageAction(action, in: conversationId)
+                    if case .hide = action { selection = nil }
+                    if case .delete = action { selection = nil }
+                }, forward: { messages, destinations in
+                    for destination in model.state.conversations where destinations.contains(destination.id) {
+                        for message in messages {
+                            try await model.forwardChatMessage(message, from: conversationId, to: destination.id)
+                        }
+                    }
+                    selection = nil
+                })
+                .id(controls)
+                .zIndex(3)
+            }
             if groupInfoOpen {
                 GroupInfoView(conversationId: conversationId, close: { animate(reduced, Motion.small(reduced:)) { groupInfoOpen = false } })
                     .transition(.opacity)
@@ -39,28 +65,46 @@ struct ChatScreen: View {
         GeometryReader { proxy in
             VStack(spacing: 0) {
                 if let chat = model.conversation(conversationId) {
-                    ChatHeader(conversation: chat, partner: model.chatPartner(chat), backTitle: model.breadcrumbTitle, met: model.chatMet(chat), back: back, viewProfile: viewProfile)
-                    ChatMessageLog(conversation: chat, width: proxy.size.width) { message, index in
-                        viewer = ChatMediaViewerTarget(messageId: message.id, index: index)
-                    }
+                    ChatHeader(conversation: chat, partner: model.chatPartner(chat), backTitle: model.breadcrumbTitle,
+                               met: model.chatMet(chat), back: back, viewProfile: viewProfile,
+                               showOptions: { controls = .chatOptions })
+                    if let selection { selectionBar(chat, selection) }
+                    pinBar(chat)
+                    ChatMessageLog(conversation: chat, width: proxy.size.width,
+                                   openMedia: openMedia, showActions: { controls = .actions($0.id) },
+                                   showReaction: showReaction, expireMedia: expireMedia,
+                                   selection: selection, onSelect: toggleSelected,
+                                   jumpId: jumpId, jumpCount: jumpCount, jump: jump)
                         .onPinchClose(enabled: true, back)
-                    // Files are for accounts: guests see the attach button dimmed with the reason.
-                    MessageComposer(onSend: send, onSticker: sendSticker,
-                                    attachLockedReason: model.guest.active ? "Create a free account to send photos and files" : nil,
-                                    onSendFile: model.guest.isLive ? sendFile : nil,
-                                    onSendMedia: { text, sources, prepared, files in
-                                        Haptics.tap()
-                                        model.sendChatMedia(text, sources: sources, prepared: prepared, attachments: files, in: conversationId)
-                                    },
-                                    // Voice messages (docs/specs/chat-files.md): count as files (accounts only).
-                                    onSendVoice: { voice in
-                                        Haptics.tap()
-                                        model.sendChatMedia("", sources: [], attachments: [voice], in: conversationId)
-                                    },
-                                    voiceChat: (id: chat.id, title: chat.title), voiceSession: model.voice,
-                                    prepareMedia: { source, progress in try await model.prepareChatItem(source, progress: progress) },
-                                    discardMedia: { model.discardChatItem($0) })
-                        .id(chat.id)
+                    if let reply {
+                        HStack(spacing: 8) {
+                            ChatMessageQuote(original: reply, replyDraft: true, jump: { jump(reply.id) })
+                            ChatControlButton(title: "×") { self.reply = nil }.accessibilityLabel("Dismiss reply")
+                            Spacer()
+                        }.padding(.horizontal, 12).padding(.vertical, 4)
+                    }
+                    if selection == nil {
+                        MessageComposer(onSend: send, onSticker: sendSticker,
+                                        attachLockedReason: model.guest.active ? "Create a free account to send photos and files" : nil,
+                                        onSendFile: model.guest.isLive ? sendFile : nil,
+                                        onSendMedia: { text, sources, prepared, files in
+                                            Haptics.tap()
+                                            model.sendChatMedia(text, sources: sources, prepared: prepared, attachments: files, replyTo: reply?.id, in: conversationId)
+                                            reply = nil
+                                        },
+                                        onSendVoice: { voice in
+                                            Haptics.tap()
+                                            model.sendChatMedia("", sources: [], attachments: [voice], in: conversationId)
+                                        },
+                                        voiceChat: (id: chat.id, title: chat.title), voiceSession: model.voice,
+                                        prepareMedia: { source, progress in try await model.prepareChatItem(source, progress: progress) },
+                                        discardMedia: { model.discardChatItem($0) },
+                                        onSendEditedMedia: { text, sources, prepared, files, expiry in
+                                            model.sendChatMedia(text, sources: sources, prepared: prepared, attachments: files, expiry: expiry, replyTo: reply?.id, in: conversationId)
+                                            reply = nil
+                                        })
+                            .id(chat.id)
+                    }
                 } else {
                     missing
                 }
@@ -78,8 +122,8 @@ struct ChatScreen: View {
         .onDisappear {
             if model.guest.live?.openChatId == conversationId { model.setOpenLiveChat(nil) }
         }
-        .coverPresentation(item: $viewer) { target in
-            ChatMediaViewer(chatId: conversationId, start: target) { viewer = nil }
+        .coverPresentation(item: $viewer, onDismiss: closeViewer) { target in
+            ChatMediaViewer(chatId: conversationId, start: target, close: closeViewer)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-screen")
@@ -111,17 +155,116 @@ struct ChatScreen: View {
         animate(reduced, Motion.page(reduced:)) { model.push(.person(id)) }
     }
 
+    private func jump(_ id: String) { jumpId = id; jumpCount += 1 }
+
+    private func toggleSelected(_ id: String) {
+        var next = selection ?? []
+        if next.contains(id) { next.remove(id) } else if next.count < 100 { next.insert(id) }
+        selection = next
+    }
+
+    private func selectionBar(_ chat: Conversation, _ ids: Set<String>) -> some View {
+        let messages = chat.messages.filter { ids.contains($0.id) }
+        let texts = messages.filter { $0.details?.expiry == nil && $0.details?.deleted != true && !$0.text.isEmpty }.map(\.text)
+        return HStack(spacing: 5) {
+            ChatControlButton(title: "Cancel") { selection = nil }
+            Text("\(messages.count) selected").font(.lexend(12, .bold)).lineLimit(1)
+            ChatControlButton(title: "Forward") { controls = .forward(messages.map(\.id)) }
+                .disabled(messages.isEmpty || !messages.allSatisfy(\.mayForward))
+            ChatControlButton(title: "Copy") {
+                if Pasteboard.copy(texts.joined(separator: "\n")) { selection = nil; model.notify("Copied") }
+            }.disabled(texts.isEmpty)
+            ChatControlButton(title: "Delete") { controls = .delete(messages.map(\.id)) }.disabled(messages.isEmpty)
+        }
+        .padding(6).accessibilityIdentifier("chat-message-selection")
+    }
+
+    @ViewBuilder private func pinBar(_ chat: Conversation) -> some View {
+        let pins = chat.messages.filter { $0.details?.pinnedAt != nil }.sorted { ($0.details?.pinnedAt ?? 0) > ($1.details?.pinnedAt ?? 0) }
+        if !pins.isEmpty {
+            let position = pinIndex % pins.count
+            let message = pins[position]
+            Button {
+                jump(message.id); pinIndex = position + 1
+            } label: {
+                HStack(spacing: 8) {
+                    Label(pins.count > 1 ? "Pinned \(position + 1)/\(pins.count)" : "Pinned", systemImage: "pin.fill")
+                        .font(.lexend(12, .bold))
+                    Text(message.text.isEmpty ? "Media" : message.text).font(.lexend(12)).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(theme.ink).padding(.horizontal, 12).padding(.vertical, 6)
+                .background(theme.surfaceSoft)
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel("Jump to pinned message")
+            .accessibilityIdentifier("chat-message-pin")
+        }
+    }
+
+    private func openMedia(_ message: Message, _ index: Int) {
+        guard selection == nil else { toggleSelected(message.id); return }
+        guard let expiry = message.details?.expiry else {
+            viewer = ChatMediaViewerTarget(messageId: message.id, index: index)
+            return
+        }
+        guard !expiry.expired(at: Date()), expiry.status == .unopened || expiry.status == .opened else { return }
+        Task { @MainActor in
+            do {
+                if expiry.status == .unopened { try await model.runMessageAction(.openMedia(message.id), in: conversationId) }
+                if expiry.policy.kind == .once { privateViewer = message.id }
+                viewer = ChatMediaViewerTarget(messageId: message.id, index: index)
+            } catch { model.notify(CoreErrors.message(error, fallback: "Media is no longer available.")) }
+        }
+    }
+
+    private func showReaction(_ message: Message, _ reaction: ChatReaction) {
+        if reaction.mine, inspectedReaction?.0 == message.id, inspectedReaction?.1 == reaction.emoji {
+            inspectedReaction = nil
+            Task { @MainActor in
+                do { try await model.runMessageAction(.react(message.id, reaction.emoji, false), in: conversationId) }
+                catch { model.notify(CoreErrors.message(error, fallback: "Couldn’t remove the reaction.")) }
+            }
+        } else {
+            inspectedReaction = (message.id, reaction.emoji)
+            controls = .reaction(message.id, reaction.emoji)
+        }
+    }
+
+    private func expireMedia(_ id: String) {
+        if viewer?.messageId == id { viewer = nil }
+        ChatMediaCache.shared.forget(conversationId, id)
+        if let index = model.state.conversations.firstIndex(where: { $0.id == conversationId }) {
+            model.state.conversations[index].applyFixtureAction(.closeMedia(id))
+        }
+    }
+
+    private func closeViewer() {
+        viewer = nil
+        guard let id = privateViewer else { return }
+        privateViewer = nil
+        ChatMediaCache.shared.forget(conversationId, id)
+        if let index = model.state.conversations.firstIndex(where: { $0.id == conversationId }) {
+            model.state.conversations[index].applyFixtureAction(.closeMedia(id))
+        }
+        if model.guest.isLive {
+            Task { @MainActor in try? await model.runMessageAction(.closeMedia(id), in: conversationId) }
+        }
+    }
+
     private func send(_ text: String) {
         model.guest.require(.chat) {
             Haptics.tap()
-            withAnimation(Motion.small(reduced: reduced)) { model.sendChatMessage(text, in: conversationId) }
+            withAnimation(Motion.small(reduced: reduced)) { model.sendChatMessage(text, in: conversationId, replyTo: reply?.id) }
+            reply = nil
         }
     }
 
     /// Accounts in live mode: a picked file goes through the core with the text.
     private func sendFile(_ text: String, _ file: URL) {
         Haptics.tap()
-        model.sendLive(text, in: conversationId, file: file)
+        model.sendLive(text, in: conversationId, file: file, replyTo: reply?.id)
+        reply = nil
     }
 
     private func sendSticker(_ sticker: MessageSticker) {
@@ -147,6 +290,7 @@ struct ChatHeader: View {
     var met: String? = nil
     let back: () -> Void
     let viewProfile: () -> Void
+    var showOptions: (() -> Void)? = nil
 
     var body: some View {
         // One line, vertically centred: back link, avatar and name, call button.
@@ -203,6 +347,9 @@ struct ChatHeader: View {
             if !GroupChats.isGroup(conversation) {
                 ChatCallButton(conversation: conversation)
             }
+            if let showOptions {
+                ChatControlButton(title: "•••", action: showOptions).accessibilityLabel("Chat options")
+            }
         }
         .padding(20)
         .frame(minHeight: 74)
@@ -226,6 +373,17 @@ struct ChatMessageLog: View {
     let width: CGFloat
     /// Opens the viewer at a photo or video of a message.
     var openMedia: (Message, Int) -> Void = { _, _ in }
+    var showActions: (Message) -> Void = { _ in }
+    var showReaction: (Message, ChatReaction) -> Void = { _, _ in }
+    var expireMedia: (String) -> Void = { _ in }
+    var selection: Set<String>? = nil
+    var onSelect: (String) -> Void = { _ in }
+    var jumpId: String? = nil
+    var jumpCount = 0
+    var jump: (String) -> Void = { _ in }
+    @State private var highlighted: String?
+    @State private var hovered: String?
+    @FocusState private var actionFocus: String?
     @State private var nearBottom = true
 
     private var sidePadding: CGFloat { (width * 0.08).rounded() }
@@ -270,9 +428,8 @@ struct ChatMessageLog: View {
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("system-line")
                         } else {
-                            MessageBubble(message: message, own: message.authorId == "me",
-                                          authorName: authorName(message), maxWidth: bubbleWidth,
-                                          chat: conversation, openMedia: { openMedia(message, $0) })
+                            messageRow(message)
+                                .id(message.id)
                                 .padding(.vertical, 3.2)
                                 .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         }
@@ -287,6 +444,15 @@ struct ChatMessageLog: View {
             .collapsesViewOptions(onCollapse: nil)
             .defaultScrollAnchor(.top, for: .alignment)
             .defaultScrollAnchor(.bottom, for: .initialOffset)
+            .onChange(of: jumpCount) { _, _ in
+                guard let jumpId, conversation.messages.contains(where: { $0.id == jumpId }) else { return }
+                highlighted = jumpId
+                withAnimation(reduced ? nil : .easeInOut(duration: 0.25)) { reader.scrollTo(jumpId, anchor: .center) }
+                Task { @MainActor in
+                    try? await Task.sleep(for: .seconds(1))
+                    if highlighted == jumpId { withAnimation { highlighted = nil } }
+                }
+            }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
             .accessibilityIdentifier("chat-messages")
@@ -304,6 +470,65 @@ struct ChatMessageLog: View {
     }
 
     static let bottomId = "chat-bottom"
+
+    @ViewBuilder private func messageRow(_ message: Message) -> some View {
+        let own = message.authorId == "me"
+        let quote = message.details?.replyTo.flatMap { id in conversation.messages.first { $0.id == id } }
+        VStack(spacing: 3) {
+            HStack(spacing: 4) {
+                if own { rowButton(message) }
+                MessageBubble(message: message, own: own, authorName: authorName(message), maxWidth: bubbleWidth,
+                              chat: conversation, openMedia: { openMedia(message, $0) }, quote: quote,
+                              jump: { if let id = message.details?.replyTo { jump(id) } },
+                              expire: { expireMedia(message.id) })
+                    .allowsHitTesting(selection == nil)
+                if !own { rowButton(message) }
+            }
+            if let reactions = message.details?.reactions, !reactions.isEmpty, selection == nil {
+                HStack(spacing: 5) {
+                    if own { Spacer() }
+                    ForEach(reactions) { reaction in
+                        ChatControlButton(title: "\(reaction.emoji) \(reaction.people.count)") { showReaction(message, reaction) }
+                            .accessibilityLabel("\(reaction.emoji) \(reaction.people.count) reactions")
+                    }
+                    if !own { Spacer() }
+                }
+            }
+        }
+        .contentShape(Rectangle())
+        .background(RoundedRectangle(cornerRadius: 8).fill(highlighted == message.id || selection?.contains(message.id) == true
+            ? theme.accentSoft : Color.clear))
+        .simultaneousGesture(TapGesture().onEnded { if selection != nil { onSelect(message.id) } })
+        .onLongPressGesture(minimumDuration: 0.44) {
+            if selection == nil && message.upload == nil { showActions(message) }
+        }
+        #if os(macOS)
+        .onHover { inside in
+            if inside { hovered = message.id }
+            else if hovered == message.id { hovered = nil }
+        }
+        .background {
+            if selection == nil && message.upload == nil {
+                MessageSecondaryClick { showActions(message) }
+            }
+        }
+        #endif
+    }
+
+    @ViewBuilder private func rowButton(_ message: Message) -> some View {
+        if selection != nil {
+            ChatControlButton(title: selection?.contains(message.id) == true ? "✓" : "○") {}
+                .allowsHitTesting(false)
+                .accessibilityLabel("Select message")
+        } else if message.upload == nil {
+            ChatControlButton(title: "•••") { showActions(message) }.accessibilityLabel("Message actions")
+                .accessibilityIdentifier("chat-message-actions")
+                #if os(macOS)
+                .focused($actionFocus, equals: message.id)
+                .opacity(hovered == message.id || actionFocus == message.id ? 1 : 0)
+                #endif
+        }
+    }
 
     private func authorName(_ message: Message) -> String? {
         guard GroupChats.isGroup(conversation), message.authorId != "me" else { return nil }
@@ -335,6 +560,9 @@ struct MessageBubble: View {
     /// Photos and videos (ChatMediaGridView) above the caption.
     var chat: Conversation? = nil
     var openMedia: (Int) -> Void = { _ in }
+    var quote: Message? = nil
+    var jump: () -> Void = {}
+    var expire: () -> Void = {}
 
     var body: some View {
         HStack(spacing: 0) {
@@ -367,7 +595,15 @@ struct MessageBubble: View {
                         .padding(.bottom, 4)
                 }
             }
-            if let chat, let media = message.media, media.contains(where: ChatMediaLogic.isVisual) {
+            if message.details?.forwarded == true {
+                GridRow { Text("Forwarded").font(.lexend(11)).foregroundStyle(theme.muted).padding(.bottom, 4) }
+            }
+            if message.details?.replyTo != nil {
+                GridRow { ChatMessageQuote(original: quote, jump: jump).padding(.bottom, 4) }
+            }
+            if let expiry = message.details?.expiry, expiry.status != .opened, message.upload == nil {
+                GridRow { ChatExpiryIndicator(message: message, open: { openMedia(0) }) }
+            } else if let chat, let media = message.media, media.contains(where: ChatMediaLogic.isVisual) {
                 GridRow {
                     ChatMediaGridView(chat: chat, message: message, width: min(280, maxWidth * 0.8), open: openMedia)
                         .padding(.bottom, message.text.isEmpty ? 2 : 6)
@@ -380,9 +616,10 @@ struct MessageBubble: View {
                         .padding(.bottom, message.text.isEmpty ? 2 : 6)
                 }
             }
-            if message.media?.isEmpty == false && message.text.isEmpty {
-                EmptyView()
-            } else {
+            if let expiry = message.details?.expiry, expiry.status == .opened, expiry.policy.kind == .timed {
+                GridRow { ChatExpiryIndicator(message: message, expire: expire) }
+            }
+            if !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {
             GridRow {
                 Group {
                     if let url = URL(string: message.text), SharedPostLink.postID(from: url) != nil || ShareLinks.target(url) != nil {
@@ -402,7 +639,7 @@ struct MessageBubble: View {
             }
             }
             GridRow {
-                Text(message.time)
+                Text((message.details?.edited == true ? "Edited · " : "") + message.time)
                     .font(.lexend(11.2))
                     .foregroundStyle(theme.muted)
                     .padding(.top, 2.4)

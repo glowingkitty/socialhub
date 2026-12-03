@@ -34,6 +34,8 @@ struct MessageComposer: View {
     var prepareMedia: ((PostAttachSource, @escaping @MainActor @Sendable (Double) -> Void) async throws -> PreparedChatItem)? = nil
     /// A tile removed before sending.
     var discardMedia: ((PreparedChatItem) -> Void)? = nil
+    var onSendEditedMedia: ((String, [PostAttachSource], [PreparedChatItem], [ChatFileUpload], ChatMediaPolicy?) -> Void)? = nil
+    @State private var fullScreenMedia: ChatMediaComposerRequest?
 
     @State private var draft = ""
     @State private var attachment: String?
@@ -202,6 +204,16 @@ struct MessageComposer: View {
             }
             attachment = url.lastPathComponent
             attachmentURL = url
+        }
+        .coverPresentation(item: $fullScreenMedia) { request in
+            ChatMediaComposer(chatName: voiceChat?.title ?? "chat", sources: request.sources, caption: draft,
+                              limit: ChatMediaLogic.maxItems - fileItems.count, canExpire: fileItems.isEmpty,
+                              close: { fullScreenMedia = nil }) { caption, sources, prepared, expiry in
+                onSendEditedMedia?(caption, sources, prepared, fileItems, expiry)
+                fullScreenMedia = nil
+                fileItems = []
+                draft = ""
+            }
         }
         .photosPicker(isPresented: $pickingMedia, selection: $pickerItems, maxSelectionCount: ChatMediaLogic.maxItems,
                       matching: .any(of: [.images, .videos]))
@@ -625,7 +637,15 @@ struct MessageComposer: View {
     }
 
     private func add(_ sources: [PostAttachSource]) {
-        let room = max(0, ChatMediaLogic.maxItems - mediaItems.count)
+        let room = max(0, ChatMediaLogic.maxItems - mediaItems.count - fileItems.count)
+        if onSendEditedMedia != nil {
+            let chosen = Array(sources.prefix(room))
+            if !chosen.isEmpty {
+                focused = false; panelOpen = false
+                fullScreenMedia = ChatMediaComposerRequest(sources: chosen)
+            } else if !sources.isEmpty { fileTooMany = true }
+            return
+        }
         for source in sources.prefix(room) {
             let item = ComposerMediaItem(source: source, status: prepareMedia == nil ? .ready : .preparing)
             mediaItems.append(item)

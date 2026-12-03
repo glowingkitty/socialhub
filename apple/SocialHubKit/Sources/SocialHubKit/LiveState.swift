@@ -49,6 +49,7 @@ extension LiveMessage {
                               time: date.map { ChatMessages.clock($0, timeZone: timeZone) } ?? "", sentAt: date, system: system, media: media)
         message.sticker = ownSticker ?? stickerId.flatMap(StickerCatalog.sticker)
         message.call = call
+        message.details = details
         return message
     }
 }

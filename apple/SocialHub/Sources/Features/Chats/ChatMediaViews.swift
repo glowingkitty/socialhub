@@ -193,7 +193,16 @@ struct ChatMediaViewer: View {
     private var startPosition: Int { all.firstIndex { $0.message.id == start.messageId && $0.index == start.index } ?? 0 }
 
     private var chat: Conversation? { model.conversation(chatId) }
-    private var all: [(message: Message, index: Int)] { chat.map(ChatMediaLogic.list) ?? [] }
+    private var privateMessage: Message? {
+        chat?.messages.first { $0.id == start.messageId && $0.details?.expiry != nil }
+    }
+    private var all: [(message: Message, index: Int)] {
+        let entries = chat.map(ChatMediaLogic.list) ?? []
+        if privateMessage != nil {
+            return entries.filter { $0.message.id == start.messageId && $0.message.details?.expiry?.status == .opened }
+        }
+        return entries.filter { $0.message.details?.expiry == nil }
+    }
 
     var body: some View {
         ZStack {
@@ -221,10 +230,20 @@ struct ChatMediaViewer: View {
                     }
                 )
                 if !chromeHidden { chrome(chat) }
+                if let message = privateMessage, message.details?.expiry?.policy.kind == .timed {
+                    VStack {
+                        ChatExpiryIndicator(message: message, expire: close)
+                            .foregroundStyle(.white).padding(10).background(Capsule().fill(.black.opacity(0.65)))
+                        Spacer()
+                    }.padding(.top, 14)
+                }
             }
         }
         .onAppear {
             position = all.firstIndex { $0.message.id == start.messageId && $0.index == start.index } ?? 0
+        }
+        .onChange(of: privateMessage?.details?.expiry?.status) { _, value in
+            if value == .expired { close() }
         }
         .onKeyPress(.escape) { close(); return .handled }
         .onKeyPress(.leftArrow) { if position > 0 { position -= 1 }; return .handled }
@@ -254,10 +273,13 @@ struct ChatMediaViewer: View {
                     Text("\(entry.message.time)\(all.count > 1 ? " · \(position + 1) of \(all.count)" : "")").font(.lexend(12)).opacity(0.75)
                         .accessibilityIdentifier("chat-media-position")
                     if !entry.message.text.isEmpty { Text(entry.message.text).font(.lexend(14.4)).lineLimit(3) }
+                    if entry.message.details?.expiry?.policy.kind == .once {
+                        Text("People can still take screenshots or screen recordings.").font(.lexend(12)).opacity(0.75)
+                    }
                 }
                 .foregroundStyle(.white)
                 Spacer(minLength: 0)
-                if entry.message.upload == nil {
+                if entry.message.upload == nil && entry.message.details?.expiry == nil {
                     if let exportURL {
                         // The system share sheet: Save Image / Save Video (Photos), Save to Files, AirDrop …
                         ShareLink(item: exportURL) {
@@ -311,6 +333,7 @@ private struct ChatMediaPage: View {
     @State private var preview: Data?
     @State private var full: Data?
     @State private var player: AVPlayer?
+    @State private var videoFile: URL?
     @State private var expired = false
     @State private var scale: CGFloat = 1
     @GestureState private var pinch: CGFloat = 1
@@ -366,6 +389,14 @@ private struct ChatMediaPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: "\(message.id)/\(index)") { await load() }
         .onAppear { if startScale > 1 { scale = startScale } }
+        .onDisappear {
+            player?.pause()
+            player = nil
+            if let videoFile { try? FileManager.default.removeItem(at: videoFile) }
+            videoFile = nil
+            full = nil
+            preview = nil
+        }
     }
 
     private func fittedSize(_ viewport: CGSize) -> CGSize {
@@ -385,9 +416,11 @@ private struct ChatMediaPage: View {
         do {
             preview = try await model.chatMediaData(chat, message, index: index, part: item.kind == .video ? .poster : .feed)
             let data = try await model.chatMediaData(chat, message, index: index, part: .full)
+            guard !Task.isCancelled else { return }
             if item.kind == .video {
                 let url = FileManager.default.temporaryDirectory.appendingPathComponent("chat-video-\(UUID().uuidString).mp4")
                 try data.write(to: url)
+                videoFile = url
                 player = AVPlayer(url: url)
             } else {
                 full = data

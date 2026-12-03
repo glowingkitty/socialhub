@@ -19,7 +19,13 @@ final class ChatMediaCache {
     var failed: Set<String> = []
     /// Prepared items of the sender's own messages still sending (Retry), by pending message id.
     var sending: [String: (chatId: String, text: String, items: [(PreparedPostMedia, blur: String?, filename: String?)],
-                           attachments: [ChatFileUpload])] = [:]
+                           attachments: [ChatFileUpload], expiry: ChatMediaPolicy?, replyTo: String?)] = [:]
+    func forget(_ chat: String, _ message: String) {
+        let prefix = "\(chat)/\(message)/"
+        data = data.filter { !$0.key.hasPrefix(prefix) }
+        expired = expired.filter { !$0.hasPrefix(prefix) }
+        failed = failed.filter { !$0.hasPrefix(prefix) }
+    }
     static func key(_ chat: String, _ message: String, _ index: Int, _ part: ChatMediaLogic.Part) -> String {
         "\(chat)/\(message)/\(index)/\(part.rawValue)"
     }
@@ -91,7 +97,7 @@ extension AppModel {
     /// Photos and videos as one message: a bubble at once, prepared on this device, then (accounts)
     /// uploaded with progress, or (the demo) kept on this device.
     func sendChatMedia(_ text: String, sources: [PostAttachSource], prepared ready: [PreparedChatItem]? = nil,
-                       attachments: [ChatFileUpload] = [], in chatId: String) {
+                       attachments: [ChatFileUpload] = [], expiry: ChatMediaPolicy? = nil, replyTo: String? = nil, in chatId: String) {
         guard let c = state.conversations.firstIndex(where: { $0.id == chatId }), !sources.isEmpty || !attachments.isEmpty else { return }
         if guest.isLive, guest.live?.isSignedIn != true {
             notify(CoreErrors.message(CoreError.accountRequired))
@@ -114,8 +120,14 @@ extension AppModel {
         }
         let placeholders = (early.map { $0.map { ChatMediaLogic.item($0.prepared, files: files, blur: $0.blur, filename: $0.filename) } }
             ?? sources.map { ChatMedia(kind: $0.isVideo ? .video : .image, width: 1, height: 1) }) + attached
-        state.conversations[c].messages.append(Message(id: pendingId, authorId: "me", text: text, time: ChatMessages.clock(now), sentAt: now,
-                                                        media: placeholders, upload: MessageUpload(phase: early == nil ? .preparing : .uploading)))
+        var pending = Message(id: pendingId, authorId: "me", text: text, time: ChatMessages.clock(now), sentAt: now,
+                              media: placeholders, upload: MessageUpload(phase: early == nil ? .preparing : .uploading))
+        var details = ChatMessageDetails()
+        details.replyTo = replyTo
+        details.expiry = expiry.map { ChatMediaExpiry(policy: $0, status: .sent) }
+        details.sequence = Int(now.timeIntervalSince1970 * 1000)
+        pending.details = details
+        state.conversations[c].messages.append(pending)
         Task { @MainActor in
             var items: [(PreparedPostMedia, blur: String?, filename: String?)] = []
             do {
@@ -136,12 +148,16 @@ extension AppModel {
                 // The demo: kept on this device.
                 removeMessage(chatId, pendingId)
                 _ = try? state.sendDemoMedia(items, attachments: attachments, files: files, caption: text, to: chatId, folder: chatMediaFolder)
+                if let chat = state.conversations.firstIndex(where: { $0.id == chatId }),
+                   let index = state.conversations[chat].messages.indices.last {
+                    state.conversations[chat].messages[index].details = details
+                }
                 for item in items { files.remove(item.0.id) }
                 return
             }
             let local = items.map { ChatMediaLogic.item($0.0, files: files, blur: $0.blur, filename: $0.filename) } + attached
             patchMessage(chatId, pendingId) { $0.media = local; $0.upload = MessageUpload(phase: .uploading) }
-            ChatMediaCache.shared.sending[pendingId] = (chatId, text, items, attachments)
+            ChatMediaCache.shared.sending[pendingId] = (chatId, text, items, attachments, expiry, replyTo)
             await uploadChatMedia(pendingId, live: live)
         }
     }
@@ -152,14 +168,14 @@ extension AppModel {
         patchMessage(job.chatId, pendingId) { $0.upload = MessageUpload(phase: .uploading) }
         do {
             let id = try await live.sendMedia(job.chatId, text: job.text, items: job.items, files: chatMediaDrafts,
-                                              attachments: job.attachments) { [weak self] done, total in
+                                              attachments: job.attachments, expiry: job.expiry, replyTo: job.replyTo) { [weak self] done, total in
                 self?.patchMessage(job.chatId, pendingId) {
                     $0.upload = MessageUpload(phase: total > 0 && done >= total ? .sending : .uploading, done: done, total: total)
                 }
             }
             // Keep showing this device's copies for the sent message (no second decrypt).
             for (index, item) in job.items.enumerated() {
-                for part in [ChatMediaLogic.Part.thumb, .feed, .full, .poster] {
+                for part in job.expiry == nil ? [ChatMediaLogic.Part.thumb, .feed, .poster] : [] {
                     let piece: PreparedPart = part == .thumb ? .thumb : part == .full ? .full : part == .poster && item.0.hasPoster ? .poster : .feed
                     let file = chatMediaDrafts.exists(item.0, piece) ? piece : .thumb
                     if let data = try? chatMediaDrafts.data(item.0, file) {
@@ -184,6 +200,9 @@ extension AppModel {
     /// One size of a chat photo or video: this device's file, the demo folder, or the core
     /// (decrypted, cached in memory). Throws when expired (`410`).
     func chatMediaData(_ chat: Conversation, _ message: Message, index: Int, part: ChatMediaLogic.Part) async throws -> Data {
+        if let expiry = message.details?.expiry, message.upload == nil {
+            guard expiry.status == .opened, !expiry.expired(at: Date()) else { throw CoreError("410: expired") }
+        }
         guard let item = message.media?[safe: index] else { throw CoreError("404: media_not_found") }
         if let url = ChatMediaLogic.localURL(item, part, storedIn: chatMediaFolder) {
             return try await Task.detached { try Data(contentsOf: url) }.value
@@ -193,7 +212,7 @@ extension AppModel {
         guard let live = guest.live else { throw CoreError("404: media_not_found") }
         do {
             let data = try await live.chatMedia(chat.id, message: message.id, index: index, part: part)
-            ChatMediaCache.shared.data[key] = data
+            if message.details?.expiry == nil { ChatMediaCache.shared.data[key] = data }
             ChatMediaCache.shared.failed.remove(key)
             return data
         } catch {
@@ -205,7 +224,13 @@ extension AppModel {
     /// The full file in a temporary folder with its sensible name (the share sheet: Save Image /
     /// Save Video to Photos, Save to Files, AirDrop …).
     func chatMediaExport(_ chat: Conversation, _ message: Message, index: Int) async throws -> URL {
-        let data = try await chatMediaData(chat, message, index: index, part: .full)
+        guard message.details?.expiry == nil else { throw CoreError("media_export_unavailable") }
+        let data: Data
+        if let live = guest.live, message.upload == nil {
+            data = try await live.chatMedia(chat.id, message: message.id, index: index, part: .full)
+        } else {
+            data = try await chatMediaData(chat, message, index: index, part: .full)
+        }
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ChatMediaExport-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent(ChatMediaLogic.filename(message, index: index))

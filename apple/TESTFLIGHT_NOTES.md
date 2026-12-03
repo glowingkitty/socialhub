@@ -14,5 +14,7 @@ SocialHub 0.2.0 uses the same service as https://socialhub.glowingkitty.com.
 - As a guest, send text and make a voice or video call. The attachment button should explain that a free account is required. Guests have 30 minutes of calls per UTC day.
 - Open a saved WhatsApp contact. Tap its photo and background to add, replace or remove them. Check the name under the WhatsApp icon. Tap Invite to SocialHub, sign up in a fresh session through that link, and check that the original contact is linked with both photos available.
 - On your own profile, tap your picture or background. Switch between Private and Public using the tabs or a swipe. Replace the private picture and check that your connection receives it.
+- In a one-to-one or group chat, choose two photos or a video. Switch thumbnails, crop or draw on a photo, add a caption, and send. Try View once from the Media timer. On the other account, open and close it and check that it becomes Viewed. Try the 10-second timer too.
+- Long-press a message or right-click on Mac. Try a reply and tap its quote, edit your own message, pin it, react, and forward to two chats. Try selecting several messages and deleting them for you.
 - Try the same flows on macOS and iPad. Report crashes or differences from the web app with a screenshot if possible.
 <!-- what-to-test:end -->

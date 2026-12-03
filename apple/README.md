@@ -173,6 +173,15 @@ French App Store distribution, upload the French encryption declaration under **
 
 ## Written but unrun
 
+- Messaging (3 Dec 2026). `ChatMessageControlsTests` and `ChatMediaUITests.testComposerToolsAndRetentionScreenshot`,
+  `testMessageActionsReplyPinAndScreenshot`, and the updated media-grid/viewer flows. The named
+  web states are `chat-media-composer` and `chat-message-actions` in
+  `frontend/scripts/apple-reference.mjs`. The app uses the same Rust MLS projection and API
+  operations as staging. Apple system pickers, the Share sheet and the macOS window-sized sheet
+  are allowed platform differences. Both apps skip drawing on videos. The native screen and
+  gesture checks await TestFlight verification on iPhone, iPad and Mac.
+
+
 - Onboarding, 3 December 2026. `LiveSessionTests` checks the guest QR’s full URL, the preserved
   profile key and legacy raw codes. `InviteLinksTests` checks the targeted invite flag round trip.
   `PostComposerTests` checks that the AI marker is added only for labelled public media.
