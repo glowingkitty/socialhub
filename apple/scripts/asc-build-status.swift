@@ -64,7 +64,7 @@ func base64URL(_ data: Data) -> String {
 }
 
 func makeToken() -> String {
-    guard let pem = try? String(contentsOfFile: keyPath, encoding: .utf8) else {
+    guard let pem = try? String(contentsOfFile: (keyPath as NSString).expandingTildeInPath, encoding: .utf8) else {
         fail(2, "cannot read the API key file (ASC_KEY_PATH)")
     }
     guard let key = try? P256.Signing.PrivateKey(pemRepresentation: pem) else {
