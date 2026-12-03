@@ -177,11 +177,11 @@ test('encrypted message actions and media lifetimes across three browser context
       const body = req.postDataBuffer();
       if (body) packets.push(body);
     });
-    async function start(peer: Account) {
-      await page.goto('/#chats');
-      await page.getByRole('button', { name: 'Start a new chat' }).click();
-      await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(peer.username) }).click();
-      await messages(page).waitFor();
+    async function start(p: Page, peer: Account) {
+      await p.goto('/#chats');
+      await p.getByRole('button', { name: 'Start a new chat' }).click();
+      await p.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(peer.username) }).click();
+      await messages(p).waitFor();
     }
     const row = (p: Page, text: string) => messages(p).locator('.chat-message-row')
       .filter({ has: p.locator('p[data-component=MessageBubble]').filter({ hasText: text }) }).last();
@@ -192,15 +192,17 @@ test('encrypted message actions and media lifetimes across three browser context
     const field = (p: Page) => p.getByRole('textbox', { name: 'Message', exact: true });
     const text = async (p: Page, value: string) => { await field(p).fill(value); await field(p).press('Enter'); };
 
-    await start(carol);
+    await start(page, carol);
     await text(page, 'Second private destination');
     await expect(row(page, 'Second private destination')).toBeVisible();
-    await start(bob);
+    await start(bobPage, alice);
+    await text(bobPage, 'Opening the direct conversation');
+    await page.goto('/#chats');
+    await page.getByRole('button', { name: new RegExp(`^Open conversation with ${bob.username}`) }).first().click();
     await text(page, 'Meet by the blue gate');
-    await bobPage.goto('/#chats');
-    await bobPage.getByRole('button', { name: new RegExp(`^Open conversation with ${alice.username}`) }).first().click();
     const original = row(bobPage, 'Meet by the blue gate');
     await expect(original).toBeVisible();
+    await page.bringToFront();
     await action(row(page, 'Meet by the blue gate'), 'Copy');
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('Meet by the blue gate');
     await action(original, 'Reply');
@@ -247,6 +249,7 @@ test('encrypted message actions and media lifetimes across three browser context
     await text(page, 'Copy bulk two');
     await action(row(page, 'Copy bulk one'), 'Select');
     await row(page, 'Copy bulk two').getByRole('button', { name: 'Select message' }).click();
+    await page.bringToFront();
     await selection.getByRole('button', { name: 'Copy' }).click();
     await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('Copy bulk one\nCopy bulk two');
     await action(row(page, 'Copy bulk one'), 'Select');
