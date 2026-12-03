@@ -533,7 +533,7 @@ public struct EmojiCategory: Codable, Hashable, Identifiable, Sendable {
 
 /// "instagram" | "whatsapp" | "signal" | "telegram" | "link" | "text"
 public enum ContactPlatform: String, Codable, Hashable, Sendable, CaseIterable {
-    case instagram, whatsapp, signal, telegram, link, text
+    case instagram, whatsapp, signal, telegram, linkedin, tiktok, bluesky, link, text
 }
 
 /// One scanned/pasted account. `raw` is exactly what was scanned; the rest is derived for display.

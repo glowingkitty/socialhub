@@ -199,8 +199,9 @@ struct MessengerCirclesView: View {
 
     // MARK: Circles
 
-    private func icon(_ field: PrivateMessengers.Field) -> PlatformIconView {
-        switch field {
+    private func icon(_ entry: PrivateMessengers.Entry) -> PlatformIconView {
+        if let platform = entry.profilePlatform { return PlatformIconView(platform, size: 48) }
+        return switch entry.field {
         case .phone: PlatformIconView(phone: 48)
         case .email, .other: PlatformIconView(.link, size: 48)
         case .signal: PlatformIconView(.signal, size: 48)
@@ -211,7 +212,8 @@ struct MessengerCirclesView: View {
     }
 
     private func openLabel(_ entry: PrivateMessengers.Entry) -> String {
-        switch entry.field {
+        if let platform = entry.profilePlatform { return "Open \(platform.displayName) \(entry.value)" }
+        return switch entry.field {
         case .phone: "Call \(entry.value)"
         case .email: "Email \(entry.value)"
         case .other: "Open \(entry.value)"
@@ -227,19 +229,19 @@ struct MessengerCirclesView: View {
                 Group {
                     if editMode && mine(entry) {
                         Button { start(MessengerEditing(field: entry.field, value: entry.value, replacing: entry.id)) } label: {
-                            icon(entry.field)
+                            icon(entry)
                         }
                         .buttonStyle(.pressableFlat)
                         .accessibilityLabel("Edit \(entry.field.label) \(entry.value)")
                         .accessibilityIdentifier("private-edit-\(entry.field.rawValue)")
                     } else if let href = entry.href, let url = URL(string: href) {
-                        Button { openURL(url) } label: { icon(entry.field) }
+                        Button { openURL(url) } label: { icon(entry) }
                             .buttonStyle(.pressableFlat)
                             .accessibilityLabel(openLabel(entry) + privacy)
                             .accessibilityValue(locked ? "private" : "shared")
                             .accessibilityIdentifier("messenger-\(entry.field.rawValue)")
                     } else {
-                        icon(entry.field)
+                        icon(entry)
                             .accessibilityElement(children: .ignore)
                             .accessibilityLabel("\(entry.field.label) \(entry.value)" + privacy)
                             .accessibilityValue(locked ? "private" : "shared")
@@ -266,8 +268,10 @@ struct MessengerCirclesView: View {
             }
             .frame(width: 64, height: 48, alignment: .topLeading)
             let host = entry.href.flatMap { URL(string: $0)?.host }
-            Text(entry.field == .other ? (host?.replacingOccurrences(of: #"^www\."#, with: "", options: .regularExpression) ?? entry.field.label)
-                                      : entry.field.label)
+            let caption = entry.profilePlatform?.displayName
+                ?? (entry.field == .other ? (host?.replacingOccurrences(of: #"^www\."#, with: "", options: .regularExpression) ?? entry.field.label)
+                                          : entry.field.label)
+            Text(caption)
                 .font(.lexend(11))
                 .foregroundStyle(theme.muted)
                 .lineLimit(1)

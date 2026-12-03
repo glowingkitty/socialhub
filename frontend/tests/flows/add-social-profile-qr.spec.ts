@@ -1,5 +1,6 @@
-import { test, expect } from '@playwright/test';
-import { camera, fakeCameraFile, mockPlaces, stored } from '../contact-helpers';
+import { chromium, test, expect } from '@playwright/test';
+import { fakeCameraFile, mockPlaces, stored } from '../contact-helpers';
+import { fakeCameraArgs } from '../../scripts/fake-camera.mjs';
 
 const profiles = [
   { app: 'LinkedIn', platform: 'linkedin', qr: 'https://www.linkedin.com/in/socialhub-example/?fromQR=1', url: 'https://www.linkedin.com/in/socialhub-example/', label: 'socialhub-example' },
@@ -8,10 +9,11 @@ const profiles = [
 ];
 
 for (const { app, platform, qr, url, label } of profiles) {
-  test.describe(app, () => {
-    test.use(camera(fakeCameraFile(`social-profile-${platform}`, qr)));
-
-    test('decodes the QR and saves the profile to the contact', async ({ page }) => {
+  test(`decodes the ${app} QR and saves the profile to the contact`, async ({ baseURL, viewport, isMobile, hasTouch }) => {
+    const file = fakeCameraFile(`social-profile-${platform}-${viewport?.width}`, qr);
+    const browser = await chromium.launch({ channel: 'chromium', args: fakeCameraArgs(file) });
+    try {
+      const page = await browser.newPage({ baseURL, viewport, isMobile, hasTouch, permissions: ['camera'] });
       await mockPlaces(page);
       await page.goto('/#people');
       await page.getByRole('button', { name: 'Add contact', exact: true }).click();
@@ -24,6 +26,8 @@ for (const { app, platform, qr, url, label } of profiles) {
       expect(data.contacts[0].accounts).toEqual([
         expect.objectContaining({ platform, raw: qr, href: url, via: 'camera' }),
       ]);
-    });
+    } finally {
+      await browser.close();
+    }
   });
 }

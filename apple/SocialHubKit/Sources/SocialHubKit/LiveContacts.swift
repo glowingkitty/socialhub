@@ -46,7 +46,8 @@ public enum LiveContactMap {
                 .merging(point(h.latitude, h.longitude)) { $1 })
         }
         let accounts: [JSONValue] = draft.accounts.map { a in
-            clean(["id": known.contains(a.id) ? .string(a.id) : .null, "platform": .string(a.platform.rawValue), "kind": .string(a.kind),
+            let platform = ContactLinks.socialProfilePlatform(a.kind) == nil ? a.platform : .link
+            return clean(["id": known.contains(a.id) ? .string(a.id) : .null, "platform": .string(platform.rawValue), "kind": .string(a.kind),
                    "raw": .string(a.raw), "href": text(a.href), "label": .string(a.label), "handle": text(a.handle),
                    "phone": text(a.phone), "note": text(a.note), "via": .string(a.via)])
         }
@@ -85,8 +86,10 @@ public enum LiveContactMap {
         }
         let created = c["created_at"].string ?? ""
         let accounts: [LinkedAccount] = (c["accounts"].array ?? []).compactMap { a in
-            guard let raw = a["raw"].string, let platform = a["platform"].string.flatMap(ContactPlatform.init(rawValue:)) else { return nil }
-            return LinkedAccount(id: a["id"].string ?? "\(platform.rawValue):\(raw)", platform: platform, kind: a["kind"].string ?? "",
+            guard let raw = a["raw"].string, let storedPlatform = a["platform"].string.flatMap(ContactPlatform.init(rawValue:)) else { return nil }
+            let kind = a["kind"].string ?? ""
+            let platform = storedPlatform == .link ? ContactLinks.socialProfilePlatform(kind) ?? .link : storedPlatform
+            return LinkedAccount(id: a["id"].string ?? "\(storedPlatform.rawValue):\(raw)", platform: platform, kind: kind,
                                  raw: raw, href: a["href"].string, label: a["label"].string ?? raw, handle: a["handle"].string,
                                  phone: a["phone"].string, note: a["note"].string, addedAt: a["added_at"].string ?? created,
                                  via: a["via"].text ?? "typed")

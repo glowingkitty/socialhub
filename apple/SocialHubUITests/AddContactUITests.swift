@@ -115,6 +115,22 @@ final class AddContactUITests: SocialHubUITestCase {
         waitForLabel(app.staticTexts["entry-error"], containing: "Telegram usernames start with a letter")
     }
 
+    func testLinkedInProfileLinkInTheScanner() {
+        let app = launch(section: "add_contact", extra: ["-SHNoLocation"])
+        let search = app.textFields["contact-search"]
+        waitFor(search)
+        search.tap()
+        typeText(into: search, "https://www.linkedin.com/in/socialhub-example/?fromQR=1")
+        let detected = app.buttons["detected-account"]
+        waitForLabel(detected, containing: "Add LinkedIn socialhub-example")
+        detected.tap()
+        let linked = app.buttons.matching(NSPredicate(format: "label == %@", "LinkedIn linked: socialhub-example")).firstMatch
+        waitFor(linked)
+        linked.tap()
+        waitFor(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove'")).firstMatch)
+        snapshot(app, "\(device)-light-contact-form-linkedin")
+    }
+
     /// Named screenshots for the web comparison; swipe up (light) and tap (dark) open the form.
     func testScannerAndFormScreenshots() {
         for appearance in ["light", "dark"] {

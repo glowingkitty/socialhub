@@ -55,6 +55,37 @@ final class ContactLinksTests: XCTestCase {
         expectParsed("https://www.instagram.com/share/BAexampleCode", kind: "share", handle: .some(nil))
     }
 
+    func testSocialProfileCodesPreserveRawTextAndRoundTripThroughTheCoreContactForm() throws {
+        let linkedIn = try XCTUnwrap(expectParsed("https://www.linkedin.com/in/socialhub-example/?fromQR=1",
+            platform: .linkedin, kind: "linkedin-profile", handle: "socialhub-example",
+            href: "https://www.linkedin.com/in/socialhub-example/"))
+        expectParsed("de.linkedin.com/in/SocialHub-Example", platform: .linkedin)
+        expectParsed("https://www.tiktok.com/@socialhub.example?lang=en", platform: .tiktok,
+                     kind: "tiktok-profile", handle: "socialhub.example", href: "https://www.tiktok.com/@socialhub.example")
+        expectParsed("https://bsky.app/profile/SocialHub.Example", platform: .bluesky,
+                     kind: "bluesky-profile", handle: "socialhub.example", href: "https://bsky.app/profile/socialhub.example")
+        expectParsed("https://bsky.app/profile/did:plc:abcdefghijklmnopqrstuvwx", platform: .bluesky, label: "Bluesky profile")
+        for raw in [
+            "https://linkedin.com.example.org/in/socialhub-example",
+            "https://other@linkedin.com/in/socialhub-example",
+            "https://www.linkedin.com/company/socialhub-example",
+            "https://www.tiktok.com/@socialhub.example/video/1",
+            "https://vm.tiktok.com/some-code/",
+            "https://bsky.app/profile/socialhub.example/post/1",
+        ] {
+            expectParsed(raw, platform: .link, kind: "https")
+        }
+
+        var draft = ContactDraft()
+        draft.accounts = [linkedIn.linkedAccount(id: "example", addedAt: "", via: "camera")]
+        let accounts = LiveContactMap.coreForm(draft, existing: nil)["accounts"]
+        XCTAssertEqual(accounts.array?.first?["platform"].string, "link")
+        let saved = try XCTUnwrap(LiveContactMap.savedContact(["id": "test", "accounts": accounts]))
+        XCTAssertEqual(saved.accounts?.first?.raw, linkedIn.raw)
+        XCTAssertEqual(saved.accounts?.first?.platform, .linkedin)
+        XCTAssertEqual(PrivateMessengers.entries(saved).first?.profilePlatform, .linkedin)
+    }
+
     func testWhatsAppQRCodesAreOpaqueAndNumberLinksKeepTheNumber() {
         let qr = expectParsed("https://wa.me/qr/A1B2C3D4E5F6G1", platform: .whatsapp, kind: "qr", phone: .some(nil),
                               href: "https://wa.me/qr/A1B2C3D4E5F6G1")

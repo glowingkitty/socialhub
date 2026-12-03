@@ -82,6 +82,7 @@ public enum PrivateMessengers {
         /// Account id, or "phone" / "email".
         public var id: String
         public var field: Field
+        public var profilePlatform: ContactPlatform? = nil
         public var value: String
         public var href: String?
         public var note: String?
@@ -112,7 +113,8 @@ public enum PrivateMessengers {
     public static func entries(accounts: [LinkedAccount]?, phone: String, email: String) -> [Entry] {
         var list: [Entry] = (accounts ?? []).compactMap { account in
             field(of: account).map {
-                Entry(id: account.id, field: $0, value: account.label, href: account.href, note: account.note,
+                Entry(id: account.id, field: $0, profilePlatform: ContactLinks.socialProfilePlatform(account.kind),
+                      value: account.label, href: account.href, note: account.note,
                       shared: account.via == PrivateProfile.sharedVia)
             }
         }

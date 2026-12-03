@@ -344,6 +344,13 @@ struct PlatformIconView: View {
         }
     }
 
+    private var profileMonogram: String? {
+        switch platform {
+        case .platform(let platform) where [.linkedin, .tiktok, .bluesky].contains(platform): platform.monogram
+        default: nil
+        }
+    }
+
     var body: some View {
         Group {
             if let figmaAsset {
@@ -351,6 +358,12 @@ struct PlatformIconView: View {
                     .renderingMode(.original)
                     .resizable()
                     .aspectRatio(contentMode: .fit)
+            } else if let profileMonogram {
+                Text(profileMonogram)
+                    .font(.system(size: size * 16 / 46, weight: .semibold))
+                    .foregroundStyle(Color.hex(0x161616))
+                    .frame(width: size, height: size)
+                    .background(Circle().fill(Color.hex(0xD9D9D9)))
             } else {
                 ZStack(alignment: .topLeading) {
                     Circle().fill(Color.hex(0xD9D9D9))

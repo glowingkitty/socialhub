@@ -298,7 +298,7 @@ export const STATES = [
   { id: "person-events-map", hash: "people", fresh: true, click: [lena, profileEvents, profileMap], measure: [".profile-view-controls", ".context-pane .map-wrap", ".community-pin-label", ".community-cluster"] },
   { id: "share-profile", hash: "people", click: ".header-right .share", measure: [".share-profile", ".top-circle", ".bottom-circle", ".back-link", ".nfc", ".qr-card", ".profile-link", ".share-profile .portrait-wrap", ".share-profile h1", ".contact-methods button", ".select-sharing", ".meeting-request"] },
   { id: "add_contact", hash: "add_contact", measure: [".camera-area", ".scan-guide", ".scan-instruction", ".search-area input", ".scan-import-link", ".or", ".manual-entry", ".task-back"] },
-  { id: "contact-form-linkedin", hash: "add_contact", fresh: true,
+  { id: "contact-form-linkedin", hash: "add_contact", fresh: true, devices: ["iphone", "ipad", "mac"],
     steps: [{ fill: "input[placeholder='Search SocialHub username']", value: "https://www.linkedin.com/in/socialhub-example/?fromQR=1" },
       { click: 'role=button[name="Add LinkedIn socialhub-example"]' },
       { click: 'role=button[name="LinkedIn linked: socialhub-example"]' }],

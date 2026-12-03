@@ -173,6 +173,13 @@ French App Store distribution, upload the French encryption declaration under **
 
 ## Written but unrun
 
+- Social profile QR codes (3 Dec 2026). `ContactLinksTests.testSocialProfileCodesPreserveRawTextAndRoundTripThroughTheCoreContactForm`
+  covers LinkedIn, TikTok and Bluesky. The iOS/iPadOS and macOS `AddContactUITests.testLinkedInProfileLinkInTheScanner`
+  exercises the same scanner input and linked badge shown in the `contact-form-linkedin` web reference.
+  The web and SwiftUI states use the same platform labels, monograms and profile links. Native camera controls,
+  macOS window sizing and “this device” storage copy are allowed platform differences. Physical camera capture
+  and Apple screenshots still need device verification.
+
 - Messaging (3 Dec 2026). `ChatMessageControlsTests` and `ChatMediaUITests.testComposerToolsAndRetentionScreenshot`,
   `testMessageActionsReplyPinAndScreenshot`, and the updated media-grid/viewer flows. The named
   web states are `chat-media-composer`, `chat-media-timer`, `chat-media-drawing`,

@@ -45,6 +45,9 @@ extension ContactPlatform {
         case .whatsapp: "WhatsApp"
         case .signal: "Signal"
         case .telegram: "Telegram"
+        case .linkedin: "LinkedIn"
+        case .tiktok: "TikTok"
+        case .bluesky: "Bluesky"
         case .link: "Link"
         case .text: "Text"
         }
@@ -56,6 +59,9 @@ extension ContactPlatform {
         case .whatsapp: "WA"
         case .signal: "S"
         case .telegram: "TG"
+        case .linkedin: "in"
+        case .tiktok: "TT"
+        case .bluesky: "BS"
         case .link: "↗"
         case .text: "Aa"
         }
@@ -168,6 +174,47 @@ public enum ContactLinks {
     static func prefix(_ text: String, _ count: Int) -> String { String(text.prefix(count)) }
 
     // MARK: Platforms
+
+    /// The encrypted account keeps the generic `link` platform for compatibility.
+    static func socialProfilePlatform(_ kind: String) -> ContactPlatform? {
+        switch kind {
+        case "linkedin-profile": .linkedin
+        case "tiktok-profile": .tiktok
+        case "bluesky-profile": .bluesky
+        default: nil
+        }
+    }
+
+    static func socialProfile(_ raw: String, _ url: WebURL) -> ParsedContactLink? {
+        guard isHTTP(url), url.username.isEmpty, url.password.isEmpty, url.port.isEmpty else { return nil }
+        let parts = segments(url)
+        func profile(_ platform: ContactPlatform, _ href: String, _ handle: String, label: String? = nil) -> ParsedContactLink {
+            ParsedContactLink(platform: platform, kind: "\(platform.rawValue)-profile", raw: raw, href: href,
+                              label: label ?? "@\(handle)", handle: handle)
+        }
+        if parts.count == 2, parts[0] == "in",
+           matches("^(?:(?:www|[a-z]{2})\\.)?linkedin\\.com$", url.hostname),
+           matches("^[A-Za-z0-9-]{1,100}$", parts[1]) {
+            let slug = parts[1]
+            return profile(.linkedin, "https://www.linkedin.com/in/\(slug)/", slug, label: slug)
+        }
+        if parts.count == 1, ["tiktok.com", "www.tiktok.com", "m.tiktok.com"].contains(url.hostname),
+           matches("^@[A-Za-z0-9._]{1,24}$", parts[0]), !parts[0].hasSuffix(".") {
+            return profile(.tiktok, "https://www.tiktok.com/\(parts[0])", String(parts[0].dropFirst()))
+        }
+        if url.hostname == "bsky.app", parts.count == 2, parts[0] == "profile" {
+            let actor = parts[1]
+            if matches("^did:plc:[a-z2-7]{24}$", actor) {
+                return profile(.bluesky, "https://bsky.app/profile/\(actor)", actor, label: "Bluesky profile")
+            }
+            if actor.utf8.count <= 199,
+               matches("^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$", actor, ignoreCase: true) {
+                let handle = actor.lowercased()
+                return profile(.bluesky, "https://bsky.app/profile/\(handle)", handle)
+            }
+        }
+        return nil
+    }
 
     static func instagram(_ raw: String, _ url: WebURL) -> ParsedContactLink? {
         let host = url.hostname.lowercased()
@@ -354,7 +401,7 @@ public enum ContactLinks {
                                      note: "Very long text; saved as plain text.")
         }
         if let url = toURL(value) {
-            if let parsed = instagram(raw, url) ?? whatsapp(raw, url) ?? signal(raw, url) ?? telegram(raw, url) { return parsed }
+            if let parsed = instagram(raw, url) ?? whatsapp(raw, url) ?? signal(raw, url) ?? telegram(raw, url) ?? socialProfile(raw, url) { return parsed }
             if safeSchemes.contains(url.protocolText) {
                 let label: String
                 if url.scheme == "tel" || url.scheme == "mailto" || url.scheme == "sms" {
