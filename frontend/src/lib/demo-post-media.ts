@@ -350,7 +350,7 @@ export async function prepareProfilePhoto(file: File): Promise<{ thumb: Blob; la
   try {
     const [large, thumb] = await Promise.all([
       renderFrame(source, width, height, PHOTO_FEED_EDGE, "image/jpeg", FEED_MAX_BYTES),
-      renderFrame(source, width, height, PHOTO_THUMB_EDGE, "image/jpeg", 48 * 1024),
+      renderFrame(source, width, height, PHOTO_THUMB_EDGE, "image/jpeg", THUMB_MAX_BYTES),
     ]);
     return { thumb, large, ...dimensions(width, height, PHOTO_FEED_EDGE) };
   } finally {

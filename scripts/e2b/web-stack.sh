@@ -15,6 +15,7 @@ start_web_stack() {
   export SOCIALHUB_STATIC_ROOT="$root/frontend/build-real" SOCIALHUB_API_UPSTREAM=127.0.0.1:8017
   export SOCIALHUB_WEB_BIND=127.0.0.1 SOCIALHUB_EXTERNAL_WEB=1
   export SOCIALHUB_MAILBOX="$root/.local/development-mailbox"
+  export SOCIALHUB_E2B_CALL_BUDGET=1
   # Telegram sticker import against a local Bot API mock (synthetic fixtures only).
   export SOCIALHUB_TELEGRAM_BOT_TOKEN=123456:TEST-token SOCIALHUB_TELEGRAM_API_BASE=http://127.0.0.1:8019
   node frontend/tests/real/telegram-bot-mock.mjs 8019 "$SOCIALHUB_TELEGRAM_BOT_TOKEN" > target/telegram-mock.log 2>&1 &

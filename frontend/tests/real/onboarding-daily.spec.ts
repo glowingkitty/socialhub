@@ -1,9 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
 import { acceptProfileSheet, account, guestName, mailCode, opened, skipProfilePhotos } from "./backend";
 import { proofCaptions } from "./proof";
 
 test("email signup and guest scan open a two-way chat and calls @phone", async ({ page, browser }, info) => {
-  test.setTimeout(180_000);
+  test.setTimeout(220_000);
   const captions = proofCaptions(info);
   const owner = account("daily");
   const guestNameText = guestName("dailyguest");
@@ -74,9 +75,32 @@ test("email signup and guest scan open a two-way chat and calls @phone", async (
     await page.goto("/#chats");
     await page.getByRole("button", { name: `Open conversation with ${guestNameText}` }).click();
     await expect(page.getByRole("log", { name: "Messages" }).getByText("Hello from the daily onboarding check")).toBeVisible();
-    await guest.getByRole("button", { name: `Voice call with ${owner.username}` }).click();
-    await expect(page.getByRole("button", { name: `Accept call from ${guestNameText}` })).toBeVisible();
-    await page.getByRole("button", { name: `Decline call from ${guestNameText}` }).click();
+    const callButton = guest.getByRole("button", { name: `Voice call with ${owner.username}` });
+    const calling = guest.waitForResponse((response) =>
+      response.url().endsWith("/calls") && response.request().method() === "POST" && response.ok());
+    await callButton.click();
+    const { id } = await (await calling).json();
+    const accept = page.getByRole("button", { name: `Accept call from ${guestNameText}` });
+    await expect(accept).toBeVisible();
+    const answered = page.waitForResponse((response) =>
+      response.url().endsWith("/state") && response.request().method() === "POST" && response.ok());
+    await accept.click();
+    expect((await (await answered).json()).guest_deadline).toBeTruthy();
+    await guest.getByRole("button", { name: "End call", exact: true }).click();
+    await expect(guest.getByRole("button", { name: "End call", exact: true })).toHaveCount(0);
+
+    // Advance the stored duration of this synthetic call inside the isolated E2B stack.
+    // Keep the staging and any external database outside this test helper.
+    if (process.env.SOCIALHUB_E2B_CALL_BUDGET === "1") {
+      expect(id).toMatch(/^[a-zA-Z0-9_-]+$/);
+      execFileSync("psql", ["-h", "127.0.0.1", "-p", "5457", "-U", "socialhub", "-d", "socialhub",
+        "-v", "ON_ERROR_STOP=1", "-c",
+        `UPDATE calls SET answered_at=now()-interval '31 minutes', ended_at=now(),
+            guest_deadline=now() WHERE id='${id}'`],
+      { env: { ...process.env, PGPASSWORD: "development-only-socialhub" }, stdio: "pipe" });
+      await callButton.click();
+      await expect(guest.getByText(/reached the daily call limit/)).toBeVisible();
+    }
     await guest.screenshot({ path: info.outputPath("guest-chat.png") });
     captions.endStep("The account receives the guest’s message and call. Guest file attachments are disabled.");
     await captions.save();

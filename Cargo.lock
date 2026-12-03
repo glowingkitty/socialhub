@@ -4495,6 +4495,7 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "fs2",
+ "image",
  "reqwest",
  "serde",
  "serde_json",

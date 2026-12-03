@@ -48,7 +48,7 @@ impl<T: Transport> Client<T> {
         )?;
         let image = json!({"check_id":check_id,"thumb":manifests[0],"large":manifests[1]});
         self.store_private_image(image)?;
-        self.set_shared_profile_photo(Some(thumb))?;
+        self.publish_qr_photo(Some(thumb))?;
         Ok(json!({"kind":"private"}))
     }
 
@@ -94,7 +94,7 @@ impl<T: Transport> Client<T> {
         )?;
         if kind == "private" {
             self.store_private_image(Value::Null)?;
-            self.set_shared_profile_photo(None)?;
+            self.publish_qr_photo(None)?;
         } else {
             self.state["profile"]["public_image"] = Value::Null;
             self.persist()?;
@@ -125,6 +125,28 @@ impl<T: Transport> Client<T> {
             }
         }
         Ok(())
+    }
+
+    /// Match older uploaded photos to the profile envelope when the owner next opens Share.
+    /// The full image stays in the existing personal-media store. QR recipients receive a
+    /// small, encrypted JPEG that can be opened locally before registering a guest device.
+    pub(crate) fn sync_qr_photo(&mut self) -> Result<()> {
+        let photo = self.card_image();
+        let id = &photo["thumb"]["object_id"];
+        if id.is_string() && self.state["qr_photo_source"] != *id {
+            let bytes = self.profile_image("me", "private", "thumb")?;
+            self.publish_qr_photo(Some(&bytes))?;
+        } else if id.is_null() && self.state["qr_photo_source"].is_string() {
+            self.publish_qr_photo(None)?;
+        }
+        Ok(())
+    }
+
+    fn publish_qr_photo(&mut self, data: Option<&[u8]>) -> Result<()> {
+        let thumbnail = data.map(qr_thumbnail).transpose()?;
+        self.set_shared_profile_photo(thumbnail.as_deref())?;
+        self.state["qr_photo_source"] = self.card_image()["thumb"]["object_id"].clone();
+        self.persist()
     }
 
     /// The private image a peer card carries (manifests and check id), for cards.
@@ -409,4 +431,18 @@ impl<T: Transport> Client<T> {
         };
         Ok(json!({"public":meta["background"],"private":private}))
     }
+}
+
+/// Keep the QR profile envelope within the existing shared-profile and introduction limits.
+fn qr_thumbnail(bytes: &[u8]) -> Result<Vec<u8>> {
+    let source = image::load_from_memory(bytes)?;
+    for side in [360, 240, 160, 96] {
+        let thumb = source.thumbnail(side, side).to_rgb8();
+        let mut output = Vec::new();
+        image::codecs::jpeg::JpegEncoder::new_with_quality(&mut output, 78).encode_image(&thumb)?;
+        if output.len() <= crate::private_profile::PHOTO_BYTES {
+            return Ok(output);
+        }
+    }
+    anyhow::bail!("photo_too_large")
 }

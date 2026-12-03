@@ -171,7 +171,8 @@ impl<T: Transport> Client<T> {
     pub fn create_contact_invite(&mut self, contact: &str) -> Result<Value> {
         ensure!(!self.is_anonymous(), "account_required");
         let entry = self.contact_show(contact)?;
-        let token = crate::private_profile::qr_key(&*crate::private_profile::random_key()?);
+        let key = crate::private_profile::random_key()?;
+        let token = crate::private_profile::qr_key(&key);
         let hash = token_hash(&token);
         self.save_record(
             &json!({"token_hash":hash,"contact_id":entry["id"]}),

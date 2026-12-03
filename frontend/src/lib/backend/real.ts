@@ -1493,6 +1493,7 @@ const realBackend: Backend = {
     async preview({ token, key, username }) {
       await startRealBackend();
       const { ticket, peer, shared } = await core<{ ticket: string; peer: CorePerson; shared: SharedProfile | null }>("connection_preview", { token, key });
+      if (session.status?.account?.id === peer.id) throw new Error("own_connection_code");
       const draft = shared ? sharedToDraft(shared) : {};
       return {
         ticket, peer,

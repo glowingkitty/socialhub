@@ -33,6 +33,7 @@ const FRIENDLY: Record<string, string> = {
   account_required: "Create a free account to send photos and files.",
   username_taken: "That username is already taken.",
   invalid_username: "Use 3–40 lowercase letters, numbers or _, starting with a letter.",
+  own_connection_code: "This is your own connection code. Show it to someone else to connect.",
   connection_code_expired: "That QR code expired. Ask them to show a fresh one.",
   connection_code_used: "That QR code was already used. Ask them to show a fresh one.",
   already_connected: "You’re already connected.",

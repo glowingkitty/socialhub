@@ -471,6 +471,9 @@ impl<T: Transport> Client<T> {
 
     /// A connection code plus `profile_key` for the QR text (`token#u=name&k=<profile_key>`).
     pub fn connection_code_with_profile(&mut self) -> Result<Value> {
+        if !self.is_anonymous() {
+            self.sync_qr_photo()?;
+        }
         let key = self.private_profile_qr_key()?;
         let mut code = self.connection_code()?;
         code["profile_key"] = json!(key);
