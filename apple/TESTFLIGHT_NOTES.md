@@ -8,6 +8,11 @@ Update the text for every new version.
 <!-- what-to-test:start -->
 SocialHub 0.2.0 uses the same service as https://socialhub.glowingkitty.com.
 
+- In Add contact, scan a LinkedIn, TikTok, Bluesky or Mastodon profile QR. In a saved contact, use About me → Add to enter a Bluesky or Mastodon handle. Open the saved icons to check each link.
+- If an unfinished passkey is still offered, check the recovery message, log in with an email code, and add a new passkey in Settings → Account.
+- Type a post draft, tap outside or scroll it away, then return to the draft. Open post options and press the same spot again. In chat, pick a different reaction, then tap your reaction below the message to remove it.
+- Open your own picture and a contact picture, then close each. In a fullscreen post, like and unlike it, browse vertically, then swipe right to close.
+
 - Sign up with a fresh email. After entering the code, try Continue with a blank username. Check the error, fill in a username and password, and finish signup. Try sending a new code or changing email.
 - Open Share your profile. Tap the QR to copy a link, then open it in a fresh browser or scan it in SocialHub. Wait for the QR to rotate, enter your name, accept the terms, and check that chat opens immediately. The host should get a connected banner.
 - Try both skipping and saving where you met. After choosing a search result, the list should close. Check both chats for the place.

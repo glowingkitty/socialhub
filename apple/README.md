@@ -1845,7 +1845,7 @@ the Apple change lands; a chat that hands work to an Apple chat adds it here.
   timestamp to both clients. Allowed differences are native photo and passkey pickers,
   keyboard behavior, haptics, and the safe areas and window sizing around fullscreen media.
   The web also opens the message menu with Shift+F10. The native menu has a VoiceOver action.
-  Native compilation and on-device comparison are pending while the Mac is unreachable.
+  The TestFlight build provides native compilation. On-device visual comparison remains pending.
 
 - Messaging (3 December 2026). The live web references and Swift views show the same
   composer, caption, retention choices, message actions and quote/pin targets. The native
