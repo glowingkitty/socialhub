@@ -121,7 +121,7 @@ final class PasskeysTests: XCTestCase {
 
     /// Owner bug (3 Dec 2026): the app showed "403 passkey verification failed" for a passkey
     /// whose setup never finished. The server now names the case; the app explains what to do.
-    func testPasskeyLoginFailuresAreExplained() {
+    nonisolated func testPasskeyLoginFailuresAreExplained() {
         XCTAssertEqual(CoreErrors.accountMessage(CoreError("409: passkey_setup_incomplete")),
                        "This passkey was never fully set up, so it can’t unlock your account. Log in with an email code, then add the passkey again in Settings → Account; it replaces this one.")
         XCTAssertEqual(CoreErrors.accountMessage(CoreError("404: passkey_unknown")),
