@@ -509,6 +509,8 @@ type ChatRecord = {
 };
 type ChatMessage = {
   id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string; system?: GroupEvent | null;
+  sequence?: number; reply_to?: string; forwarded?: boolean; edited?: boolean; deleted?: boolean; pinned_at?: number;
+  can_edit?: boolean; can_delete?: boolean; reactions?: import("../types").MessageReaction[]; media_expiry?: import("../types").MessageExpiry;
   call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string } | null;
   media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null }[];
   sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;
@@ -624,6 +626,16 @@ async function readChat(id: string) {
   const people = new Map(demo.people.map(({ name, id }) => [name, id]));
   const messages: Conversation["messages"] = list.map((message) => ({
     id: message.id,
+    sequence: message.sequence,
+    replyTo: message.reply_to ?? undefined,
+    forwarded: message.forwarded ?? undefined,
+    edited: message.edited ?? undefined,
+    deleted: message.deleted ?? undefined,
+    pinnedAt: message.pinned_at ?? undefined,
+    canEdit: message.can_edit ?? undefined,
+    canDelete: message.can_delete ?? undefined,
+    reactions: message.reactions ?? undefined,
+    expiry: message.media_expiry ?? undefined,
     authorId: message.sender_id ? personId(message.sender_id) : message.sender === demo.me.name ? "me" : people.get(message.sender) ?? chat.personIds[0],
     text: message.text ?? "",
     time: new Date(message.created_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
@@ -645,7 +657,7 @@ async function readChat(id: string) {
   // Own messages still uploading stay at the end until the server has them.
   const sending = chat.messages.filter((message) => message.upload);
   const known = chat.messages.filter((message) => !message.upload);
-  if (messages.length !== known.length || messages.some((message, index) => known[index]?.id !== message.id)) {
+  if (messages.length !== known.length || messages.some((message, index) => JSON.stringify(known[index]) !== JSON.stringify(message))) {
     const fresh = messages.slice(known.length);
     chat.messages = [...messages, ...sending];
     // A rename, photo, membership or role change: refresh the group's details.
@@ -1569,11 +1581,11 @@ const realBackend: Backend = {
     },
     groups: realGroups,
     read: readChat,
-    async send(id, text, file) {
+    async send(id, text, file, replyTo) {
       // Files are for accounts only (the server refuses guest uploads as well).
       if (file && session.phase !== "signed_in") throw new Error("account_required");
       if (file && file.size > 4 * 1024 * 1024) throw new Error("The attachment is larger than 4 MiB.");
-      await core("chat_send", { id, text, filename: file?.name }, await file?.arrayBuffer());
+      await core("chat_send", { id, text, filename: file?.name, reply_to: replyTo }, await file?.arrayBuffer());
       // You replied: the wait ends here at once (the server agrees on the next refresh), and the
       // core has ended this chat's manual reminder on every device.
       const chat = demo.conversations.find((entry) => entry.id === id);
@@ -1585,12 +1597,20 @@ const realBackend: Backend = {
         }
       }
     },
-    async sendMedia(id, text, items, progress) {
+    async messageAction(id, action) {
+      await core("chat_message_action", { id, action });
+      await readChat(id);
+    },
+    async forwardMessage(id, message, destination) {
+      await core("chat_forward_message", { id, message, destination });
+      await readChat(destination);
+    },
+    async sendMedia(id, text, items, progress, options) {
       if (session.phase !== "signed_in") throw new Error("account_required");
       const uploads = chatUploadsFor(id);
       const handles = await uploads.ready(items, (p) => { if (p.stage === "uploading") progress(p.done, p.total); });
       const sent = await core<{ id: string }>("chat_send_media", {
-        id, text,
+        id, text, expiry: options?.expiry, reply_to: options?.replyTo,
         media: items.map((item, index) => item.kind === "audio"
           ? { handle: handles[index], kind: "audio", duration: item.duration ?? null, waveform: item.waveform ?? [], mime: item.mime, filename: item.filename }
           : item.kind === "file"

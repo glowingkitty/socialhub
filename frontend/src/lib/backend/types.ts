@@ -192,13 +192,15 @@ export interface ChatBackend {
   create(personId: string): Promise<string>;
   groups?: GroupBackend;
   read(id: string): Promise<void>;
-  send(id: string, text: string, file?: File): Promise<void>;
+  send(id: string, text: string, file?: File, replyTo?: string): Promise<void>;
+  messageAction?(id: string, action: import("../types").MessageAction): Promise<void>;
+  forwardMessage?(id: string, message: string, destination: string): Promise<void>;
   download(chatId: string, messageId: string, name: string): Promise<void>;
   /**
    * Photos and videos (docs/specs/chat-media.md): upload every size of the prepared items in
    * this chat's scope (progress per chunk), then send one message with them. Accounts only.
    */
-  sendMedia?(chatId: string, text: string, items: import("../chat-media").ChatItem[], progress: (done: number, total: number) => void): Promise<string>;
+  sendMedia?(chatId: string, text: string, items: import("../chat-media").ChatItem[], progress: (done: number, total: number) => void, options?: { expiry?: import("../types").ChatMediaPolicy; replyTo?: string }): Promise<string>;
   /** A sticker from the app's packs (its id travels encrypted; each side draws its own artwork). */
   sendSticker?(chatId: string, sticker: import("../types").MessageSticker): Promise<void>;
   /** One size of a received photo or video, decrypted (`410` once expired). */

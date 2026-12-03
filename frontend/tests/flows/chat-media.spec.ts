@@ -41,8 +41,9 @@ async function openChat(page: Page, name: string) {
 }
 async function attachAndSend(page: Page, files: Awaited<ReturnType<typeof picture>>[], caption = '') {
   await page.getByLabel('Choose an attachment').setInputFiles(files);
-  if (caption) await page.getByRole('textbox', { name: 'Message', exact: true }).fill(caption);
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const composer = page.getByRole('dialog', { name: /^Send to / });
+  if (caption) await composer.getByRole('textbox', { name: 'Caption' }).fill(caption);
+  await composer.getByRole('button', { name: 'Send', exact: true }).click();
 }
 
 test('photos and a video in one message: device sizes, fixed shapes, grid, viewer and download', async ({ page }) => {
@@ -50,13 +51,14 @@ test('photos and a video in one message: device sizes, fixed shapes, grid, viewe
   await openChat(page, 'Christopher');
   const files = [await picture(page, 'landscape.jpg', 1600, 1200, true), await picture(page, 'portrait.png', 600, 1000), await fixtureVideo()];
   await page.getByLabel('Choose an attachment').setInputFiles(files);
-  // Square thumbnails above the field (no file names), the video with its duration.
-  const tiles = page.getByRole('list', { name: 'Attachments' }).getByRole('listitem');
-  await expect(tiles).toHaveCount(3);
-  await expect(page.getByText('landscape.jpg')).toHaveCount(0);
-  await expect(tiles.nth(2).locator('.tile-video')).toHaveText(/0:0[12]/, { timeout: 30_000 });
-  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('From the canal');
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const composer = page.getByRole('dialog', { name: 'Send to Christopher' });
+  await expect(composer.getByText('Kept for 7 days', { exact: true })).toBeVisible();
+  await expect(composer.getByRole('button', { name: /Preview attachment/ })).toHaveCount(3);
+  await composer.getByRole('button', { name: 'Preview attachment 3' }).click();
+  await expect(composer.getByLabel('Video preview')).toBeVisible();
+  await composer.getByRole('button', { name: 'Preview attachment 1' }).click();
+  await composer.getByRole('textbox', { name: 'Caption' }).fill('From the canal');
+  await composer.getByRole('button', { name: 'Send', exact: true }).click();
 
   const log = page.getByRole('log', { name: 'Messages' });
   const grid = log.locator('.cm-grid[data-count="3"]').last();

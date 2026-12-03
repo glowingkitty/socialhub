@@ -8,6 +8,7 @@ import { CHAT_WHO, activeChatFilters, chatFilter, chatFilterLabel, chatMatches }
 import {
   Fragment,
   useEffect,
+  useId,
   useLayoutEffect,
   useRef,
   type ReactNode,
@@ -63,10 +64,13 @@ import ChatMediaViewer from "#lib/components/ChatMediaViewer";
 import { adoptLocalChatMedia, isChatMediaFile, localChatMedia, prepareChatMedia, storeDemoChatMedia, type ChatItem, type PreparedChatMedia } from "#lib/chat-media";
 import { prepareChatFile, type PreparedChatFile } from "#lib/chat-files";
 import ChatFiles from "#lib/components/ChatFiles";
-import type { Message } from "#lib/types";
+import type { ChatMediaPolicy, Message, MessageAction } from "#lib/types";
+import { applyFixtureMessageAction } from "#lib/fixture-messages";
+import { ChatMessageActions, ChatMessageDialog, MediaExpiryTile, Quote } from "#lib/components/ChatMessageActions";
+import { forgetChatMedia } from "#lib/chat-media";
 
 /** Prepared items of the sender's own messages still sending (for Retry), by message id. */
-const sendingMedia = new Map<string, { chatId: string; text: string; items: ChatItem[] }>();
+const sendingMedia = new Map<string, { chatId: string; text: string; items: ChatItem[]; expiry?: ChatMediaPolicy; replyTo?: string }>();
 interface Props {
   initialSelectedId?: string;
   inShell?: boolean;
@@ -87,6 +91,7 @@ export default function ChatsPage({
   onClose,
 }: Props) {
   useStore();
+  const chatOptionsId = useId();
 
   const state = useMutableState(() => ({
     selectionOverride: null as string | null,
@@ -95,7 +100,15 @@ export default function ChatsPage({
     newGroup: false,
     groupInfo: false,
     // The full-screen viewer of a chat photo or video.
-    viewer: null as null | { messageId: string; index: number },
+    viewer: null as null | { messageId: string; index: number; once?: boolean },
+    reply: null as Message | null,
+    checked: null as string[] | null,
+    pinnedIndex: 0,
+    messageDialog: null as null | {
+      kind: "edit" | "forward" | "delete" | "clear" | "reaction";
+      messages: Message[];
+      emoji?: string;
+    },
     peopleSearch: "",
     // Chat list actions: the archived view, an open dialog, the ⋯ / right-click menu.
     showArchived: false,
@@ -271,14 +284,16 @@ export default function ChatsPage({
   // A sticker is its own message; its text ("Sticker: …") is what chat previews show.
   function send(text: string, sticker?: import("#lib/types").MessageSticker) {
     if (!selected) return;
-    appendFixtureMessage(selected, text, sticker);
+    appendFixtureMessage(selected, text, sticker, undefined, sticker ? undefined : state.reply?.id);
+    if (!sticker) state.reply = null;
     saveDemo();
   }
 
   async function sendRemote(text: string, file?: File) {
     if (!selected || !remoteChats) return;
     try {
-      await remoteChats.send(selected.id, text, file);
+      await remoteChats.send(selected.id, text, file, state.reply?.id);
+      state.reply = null;
     } catch (error) {
       notify(friendlyError(error, (error as Error).message));
       throw error;
@@ -303,7 +318,7 @@ export default function ChatsPage({
    * item is encrypted and uploaded in chunks (docs/specs/chat-media.md, chat-files.md). The demo
    * keeps them in this browser.
    */
-  async function sendFiles(text: string, files: File[], prepared?: PreparedChatMedia[]) {
+  async function sendFiles(text: string, files: File[], prepared?: PreparedChatMedia[], expiry?: ChatMediaPolicy) {
     if (!selected) return;
     const media = files.filter(isChatMediaFile);
     const others = files.filter((file) => !isChatMediaFile(file));
@@ -318,7 +333,8 @@ export default function ChatsPage({
       notify((error as Error).message);
       throw error;
     }
-    await sendItems(text, media, prepared, fileItems);
+    await sendItems(text, media, prepared, fileItems, expiry, state.reply?.id);
+    state.reply = null;
   }
 
   /** A recorded voice message (waveform and length computed on this device). */
@@ -326,13 +342,14 @@ export default function ChatsPage({
     await sendItems("", [], undefined, [voice]);
   }
 
-  async function sendItems(caption: string, media: File[], prepared: PreparedChatMedia[] | undefined, fileItems: PreparedChatFile[]) {
+  async function sendItems(caption: string, media: File[], prepared: PreparedChatMedia[] | undefined, fileItems: PreparedChatFile[], expiry?: ChatMediaPolicy, replyTo?: string) {
     if (!selected) return;
     const chat = selected;
     // The bubble appears at once (square placeholders), then takes the real shapes.
     const ready = !media.length || prepared?.length === media.length;
     const pending: Message = {
-      id: `sending-${crypto.randomUUID()}`, authorId: "me", text: caption,
+      id: `sending-${crypto.randomUUID()}`, authorId: "me", text: caption, replyTo,
+      ...(expiry ? { expiry: { policy: expiry, status: "sent" } } : {}),
       time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), sentAt: new Date().toISOString(),
       // Prepared in the composer: the real shapes and thumbnails at once (no jump).
       media: [
@@ -356,13 +373,13 @@ export default function ChatsPage({
       // The demo: kept in this browser.
       const stored = await storeDemoChatMedia(items);
       // Same message (same id): the bubble stays in place and keeps its shape.
-      chat.messages = chat.messages.map((m) => (m.id === pending.id ? { ...m, media: stored, upload: undefined } : m));
+      chat.messages = chat.messages.map((m) => (m.id === pending.id ? { ...m, media: stored, sequence: Date.now(), upload: undefined } : m));
       saveDemo();
       return;
     }
     const local = localChatMedia(items);
     chat.messages = chat.messages.map((m) => (m.id === pending.id ? { ...m, media: local, upload: { phase: "uploading", done: 0, total: 0 } } : m));
-    sendingMedia.set(pending.id, { chatId: chat.id, text: caption, items });
+    sendingMedia.set(pending.id, { chatId: chat.id, text: caption, items, expiry, replyTo });
     void upload(pending.id);
   }
 
@@ -377,9 +394,13 @@ export default function ChatsPage({
     patch({ phase: "uploading", done: 0, total: 0 });
     try {
       const id = await remoteChats.sendMedia(chat.id, job.text, job.items, (done, total) =>
-        patch(done >= total && total > 0 ? { phase: "sending", done, total } : { phase: "uploading", done, total }));
+        patch(done >= total && total > 0 ? { phase: "sending", done, total } : { phase: "uploading", done, total }),
+        { expiry: job.expiry, replyTo: job.replyTo });
       const mine = chat.messages.find((m) => m.id === pendingId);
-      if (mine?.media) adoptLocalChatMedia(chat.id, id, mine.media);
+      if (mine?.media && !job.expiry) adoptLocalChatMedia(chat.id, id, mine.media);
+      if (mine?.media && job.expiry) for (const media of mine.media) {
+        for (const url of new Set(Object.values(media.local ?? {}))) URL.revokeObjectURL(url);
+      }
       sendingMedia.delete(pendingId);
       chat.messages = chat.messages.filter((m) => m.id !== pendingId);
       await remoteChats.read(chat.id);
@@ -395,6 +416,69 @@ export default function ChatsPage({
   }, [panel]);
 
   const chatId = selected?.id;
+  const lastChatId = useRef(chatId);
+  useEffect(() => {
+    if (lastChatId.current === chatId) return;
+    if (lastChatId.current && state.viewer?.once) {
+      const { messageId } = state.viewer;
+      forgetChatMedia(lastChatId.current, messageId);
+      void remoteChats?.messageAction?.(lastChatId.current, { kind: "close_media", message: messageId }).catch(() => {});
+    }
+    state.viewer = null;
+    state.reply = null;
+    state.checked = null;
+    state.messageDialog = null;
+    state.pinnedIndex = 0;
+    lastChatId.current = chatId;
+  }, [chatId, remoteChats]);
+
+  const pins = selected?.messages.filter(({ pinnedAt }) => !!pinnedAt).sort((a, b) => b.pinnedAt! - a.pinnedAt!) ?? [];
+  const checked = selected?.messages.filter(({ id }) => state.checked?.includes(id)) ?? [];
+  const quoted = state.reply && selected?.messages.find(({ id }) => id === state.reply?.id);
+
+  function jump(message: string) {
+    const row = refs.messagesElement?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(message)}"]`);
+    if (!row) return;
+    row.scrollIntoView({ behavior: "smooth", block: "center" });
+    row.animate([{ background: "var(--pill-bg, #d9caff)" }, { background: "transparent" }], { duration: 1100 });
+  }
+  async function runMessageAction(chat: Conversation, action: MessageAction) {
+    if (remoteChats?.messageAction) await remoteChats.messageAction(chat.id, action);
+    else { applyFixtureMessageAction(chat, action); saveDemo(); }
+  }
+  function messageAction(action: MessageAction) {
+    if (selected) void runMessageAction(selected, action).catch((error) => notify(friendlyError(error, "Couldn’t update the message.")));
+  }
+  function toggleSelected(message: Message) {
+    const list = state.checked ?? [];
+    state.checked = list.includes(message.id) ? list.filter((id) => id !== message.id) : [...list, message.id];
+  }
+  async function copyMessages(messages: Message[]) {
+    const copyable = messages.filter((message) => message.text && !message.expiry && !message.deleted);
+    if (!copyable.length) return;
+    try {
+      await navigator.clipboard.writeText(copyable.map(({ text }) => text).join("\n"));
+      notify("Copied");
+      state.checked = null;
+    } catch { notify("Couldn’t copy the message."); }
+  }
+  function openMedia(message: Message, index: number) {
+    const chat = selected;
+    if (!chat) return;
+    const show = () => {
+      if (lastChatId.current === chat.id) state.viewer = { messageId: message.id, index, once: message.expiry?.policy.kind === "once" };
+    };
+    if (message.expiry?.status === "unopened") {
+      void runMessageAction(chat, { kind: "open_media", message: message.id }).then(show, (error) => notify(friendlyError(error, "Media is no longer available.")));
+    } else if (!message.expiry || message.expiry.status === "opened") show();
+  }
+  function closeMedia() {
+    const viewer = state.viewer;
+    state.viewer = null;
+    if (!viewer?.once || !selected) return;
+    forgetChatMedia(selected.id, viewer.messageId);
+    messageAction({ kind: "close_media", message: viewer.messageId });
+  }
   useEffect(() => {
     if (!remoteChats) return;
     let busy = false;
@@ -839,7 +923,25 @@ export default function ChatsPage({
                     </span>
                   )
                 ) : null}
+                <button type="button" className="chat-call" aria-label="Chat options" popoverTarget={chatOptionsId}>•••</button>
+                <div id={chatOptionsId} popover="auto" className="chat-message-options">
+                  <button type="button" className="button outline" disabled={!selected.messages.length} onClick={(event) => {
+                    event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
+                    state.messageDialog = { kind: "clear", messages: [] };
+                  }}>Clear chat</button>
+                </div>
               </header>
+              {state.checked && <div className="chat-message-toolbar" aria-label="Message selection">
+                <button type="button" className="button outline" onClick={() => (state.checked = null)}>Cancel</button>
+                <strong>{checked.length} selected</strong>
+                <button type="button" className="button outline" disabled={!checked.length || checked.some((message) => message.expiry || message.deleted)} onClick={() => (state.messageDialog = { kind: "forward", messages: checked })}>Forward</button>
+                <button type="button" className="button outline" disabled={!checked.some((message) => message.text && !message.expiry && !message.deleted)} onClick={() => void copyMessages(checked)}>Copy</button>
+                <button type="button" className="button outline" disabled={!checked.length} onClick={() => (state.messageDialog = { kind: "delete", messages: checked })}>Delete</button>
+              </div>}
+              {pins.length > 0 && <button type="button" className="chat-pinned-message" aria-label="Jump to pinned message" onClick={() => {
+                jump(pins[state.pinnedIndex % pins.length].id);
+                state.pinnedIndex = (state.pinnedIndex + 1) % pins.length;
+              }}><strong>Pinned {pins.length > 1 ? `${state.pinnedIndex % pins.length + 1}/${pins.length}` : ""}</strong> {pins[state.pinnedIndex % pins.length].text || "Media"}</button>}
               <div
                 id={"chat-messages"}
                 aria-live={"polite"}
@@ -875,18 +977,27 @@ export default function ChatsPage({
                       <time className="sc-chatspage">{message.time}</time>
                     </p>
                   ) : (
-                    <Fragment key={message.id}>
+                    <ChatMessageActions key={message.id} message={message} checked={state.checked ? state.checked.includes(message.id) : undefined}
+                      onSelect={() => toggleSelected(message)}
+                      onReply={() => { state.reply = message; refs.messagesElement?.parentElement?.querySelector<HTMLTextAreaElement>('textarea[aria-label="Message"]')?.focus(); }}
+                      onCopy={() => void copyMessages([message])}
+                      onPin={() => messageAction({ kind: "pin", message: message.id, pinned: !message.pinnedAt })}
+                      onReact={(emoji) => messageAction({ kind: "react", message: message.id, emoji, active: !message.reactions?.some((reaction) => reaction.emoji === emoji && reaction.mine) })}
+                      onDialog={(kind, emoji) => (state.messageDialog = { kind, messages: [message], emoji })}>
                       <MessageBubble
                         chatId={selected.id}
                         message={message}
                         own={message.authorId === "me"}
-                        media={message.media?.length ? (
+                        quote={message.replyTo && <Quote message={selected.messages.find(({ id }) => id === message.replyTo)} onClick={() => jump(message.replyTo!)} />}
+                        media={message.expiry && message.expiry.status !== "opened" && !message.upload ? (
+                          <MediaExpiryTile message={message} onOpen={() => openMedia(message, 0)} />
+                        ) : message.media?.length ? (
                           <>
                             <ChatMediaGrid chat={selected} message={message}
-                              onOpen={(index) => (state.viewer = { messageId: message.id, index })}
+                              onOpen={(index) => openMedia(message, index)}
                               onRetry={message.upload?.phase === "failed" ? () => void upload(message.id) : undefined} />
                             <ChatFiles chat={selected} message={message}
-                              onOpen={(index) => (state.viewer = { messageId: message.id, index })}
+                              onOpen={(index) => openMedia(message, index)}
                               onRetry={message.upload?.phase === "failed" ? () => void upload(message.id) : undefined} />
                           </>
                         ) : undefined}
@@ -902,7 +1013,14 @@ export default function ChatsPage({
                             .catch((error: Error) => notify(error.message));
                         }}>Download {message.attachment}</button>
                       ) : null}
-                    </Fragment>
+                      {message.expiry?.status === "opened" && message.expiry.policy.kind === "timed" &&
+                        <MediaExpiryTile message={message} onExpire={() => {
+                          forgetChatMedia(selected.id, message.id);
+                          if (state.viewer?.messageId === message.id) state.viewer = null;
+                          if (remoteChats) void remoteChats.read(selected.id).catch(() => {});
+                          else { message.expiry!.status = "expired"; message.media = undefined; message.text = ""; saveDemo(); }
+                        }} />}
+                    </ChatMessageActions>
                   ))
                 ) : (
                   <>
@@ -926,9 +1044,12 @@ export default function ChatsPage({
                 )}
               </div>
               <Fragment key={selected.id}>
-                <MessageComposer onSend={send} onSendFile={sendFiles} onSendVoice={sendVoice} voiceChat={{ id: selected.id, title: selected.title }}
+                {quoted && <div className="chat-reply-draft"><Quote message={quoted} prefix="Reply to " onClick={() => jump(quoted.id)} />
+                  <button type="button" className="button outline" aria-label="Dismiss reply" onClick={() => (state.reply = null)}>×</button></div>}
+                {state.checked ? null : <MessageComposer onSend={send} onSendFile={sendFiles} onSendVoice={sendVoice} voiceChat={{ id: selected.id, title: selected.title }}
+                  mediaSettings={{ canExpire: !remoteChats || !!remoteChats.messageAction }}
                   prepareMedia={(file, progress) => prepareChatMedia([file], progress).then(([item]) => item)}
-                  attachLockedReason={REAL_BACKEND && !(backend().canAttachFiles?.() ?? true) ? "Create a free account to send photos and files" : undefined} onSticker={(sticker) => (remoteChats?.sendSticker ? void sendSticker(sticker) : send(`Sticker: ${sticker.alt}`, sticker))}></MessageComposer>
+                  attachLockedReason={REAL_BACKEND && !(backend().canAttachFiles?.() ?? true) ? "Create a free account to send photos and files" : undefined} onSticker={(sticker) => (remoteChats?.sendSticker ? void sendSticker(sticker) : send(`Sticker: ${sticker.alt}`, sticker))}></MessageComposer>}
               </Fragment>
             </>
           ) : (
@@ -1086,8 +1207,55 @@ export default function ChatsPage({
         />
       ) : null}
       {selected && state.viewer ? (
-        <ChatMediaViewer chat={selected} messageId={state.viewer.messageId} index={state.viewer.index} onClose={() => (state.viewer = null)} />
+        <ChatMediaViewer chat={selected} messageId={state.viewer.messageId} index={state.viewer.index} onClose={closeMedia} />
       ) : null}
+      {selected && state.messageDialog && <ChatMessageDialog
+        kind={state.messageDialog.kind}
+        messages={state.messageDialog.messages.map((message) => selected.messages.find(({ id }) => id === message.id) ?? message)}
+        emoji={state.messageDialog.emoji}
+        destinations={demo.conversations.filter((chat) => !chat.group?.pending)}
+        onClose={() => (state.messageDialog = null)}
+        onConfirm={async (value) => {
+          const chat = selected;
+          const dialog = state.messageDialog;
+          if (!dialog) return;
+          const messages = dialog.messages;
+          switch (dialog.kind) {
+            case "reaction":
+              await runMessageAction(chat, { kind: "react", message: messages[0].id, emoji: String(value), active: false });
+              break;
+            case "edit":
+              await runMessageAction(chat, { kind: "edit", message: messages[0].id, text: String(value) });
+              break;
+            case "delete":
+              if (value === "everyone") {
+                for (const message of messages) await runMessageAction(chat, { kind: "delete", message: message.id });
+              } else await runMessageAction(chat, { kind: "hide", messages: messages.map(({ id }) => id) });
+              break;
+            case "clear": {
+              const through = Math.max(0, ...chat.messages.map(({ sequence }) => sequence ?? 0));
+              if (through || !remoteChats) await runMessageAction(chat, { kind: "clear", through });
+              break;
+            }
+            case "forward":
+              for (const id of value as string[]) {
+                const destination = demo.conversations.find((entry) => entry.id === id);
+                if (!destination) continue;
+                for (const message of messages) {
+                  if (remoteChats?.forwardMessage) await remoteChats.forwardMessage(chat.id, message.id, id);
+                  else {
+                    appendFixtureMessage(destination, message.text, message.sticker);
+                    Object.assign(destination.messages.at(-1)!, { media: message.media, forwarded: true });
+                    saveDemo();
+                  }
+                }
+              }
+              break;
+          }
+          state.checked = null;
+          state.messageDialog = null;
+        }}
+      />}
       {selected && state.groupInfo && isGroup(selected) ? (
         <GroupInfo
           chat={selected}

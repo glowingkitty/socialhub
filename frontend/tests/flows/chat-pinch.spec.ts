@@ -31,8 +31,7 @@ test('pinching a chat photo opens the shared viewer already zoomed; tap, double-
   await page.goto('/#chats');
   await page.getByRole('button', { name: /^Open conversation with Christopher/ }).first().click();
   await page.getByLabel('Choose an attachment').setInputFiles([await picture(page, 'a.jpg', '#ae5136'), await picture(page, 'b.jpg', '#167b80')]);
-  await page.getByRole('list', { name: 'Attachments' }).locator('img').nth(1).waitFor({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('dialog', { name: /^Send to / }).getByRole('button', { name: 'Send', exact: true }).click();
   const log = page.getByRole('log', { name: 'Messages' });
   const tile = log.locator('.cm-grid').last().locator('.cm-tile').first();
   await expect(tile).toHaveAttribute('data-state', 'ready', { timeout: 30_000 });

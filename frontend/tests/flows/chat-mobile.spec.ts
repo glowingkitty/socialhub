@@ -34,40 +34,30 @@ test('chosen photos and videos are square thumbnails with remove buttons; no nam
     await picture(page, 'second.jpg'),
     { name: 'clip.mp4', mimeType: 'video/mp4', buffer: await readFile(new URL('../fixtures/video/h264.mp4', import.meta.url)) },
   ]);
-  const row = page.getByRole('list', { name: 'Attachments' });
-  const tiles = row.getByRole('listitem');
-  await expect(tiles).toHaveCount(3);
-  // No file names and no explanatory sentence.
-  await expect(page.getByText(/9C5859E6|second\.jpg|clip\.mp4|end-to-end encrypted on this device/)).toHaveCount(0);
-  // Ready: thumbnails, the video with play icon and duration; all square.
-  await expect(tiles.locator('img')).toHaveCount(3, { timeout: 30_000 });
-  await expect(tiles.nth(2).locator('.tile-video')).toHaveText(/0:0[12]/);
-  for (const tile of await tiles.all()) {
+  const composer = page.getByRole('dialog', { name: /^Send to / });
+  const previews = composer.getByRole('button', { name: /Preview attachment/ });
+  await expect(previews).toHaveCount(3);
+  await expect(composer.getByText(/9C5859E6|second\.jpg|clip\.mp4/)).toHaveCount(0);
+  for (const tile of await previews.all()) {
     const box = (await tile.boundingBox())!;
     expect(Math.abs(box.width - box.height)).toBeLessThan(1);
   }
-  // The row sits right above the field.
-  const rowBox = (await row.boundingBox())!;
-  const fieldBox = (await page.locator('form.composer').boundingBox())!;
-  expect(rowBox.y + rowBox.height).toBeLessThanOrEqual(fieldBox.y + 1);
-  // Remove works, one by one.
-  await row.getByRole('button', { name: 'Remove photo 2' }).click();
-  await expect(tiles).toHaveCount(2);
-  await row.getByRole('button', { name: 'Remove video 2' }).click();
-  await expect(tiles).toHaveCount(1);
-  await row.getByRole('button', { name: 'Remove photo 1' }).click();
-  await expect(row).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Send', exact: true })).toHaveCount(0);
+  await composer.getByRole('button', { name: 'Remove attachment 2' }).click();
+  await expect(previews).toHaveCount(2);
+  await composer.getByRole('button', { name: 'Remove attachment 2' }).click();
+  await expect(previews).toHaveCount(1);
+  await composer.getByRole('button', { name: 'Remove attachment 1' }).click();
+  await expect(composer).toHaveCount(0);
 });
 
-test('preparing shows progress on the tile before the thumbnail', async ({ page }) => {
+test('a video opens full screen and can be previewed before sending', async ({ page }) => {
   await openChat(page);
   await page.getByLabel('Choose an attachment').setInputFiles([
     { name: 'clip.mp4', mimeType: 'video/mp4', buffer: await readFile(new URL('../fixtures/video/h264.mp4', import.meta.url)) },
   ]);
-  const tile = page.getByRole('list', { name: 'Attachments' }).getByRole('listitem');
-  await expect(tile.getByRole('progressbar', { name: 'Preparing video 1' }).or(tile.locator('img'))).toBeVisible();
-  await expect(tile.locator('img')).toBeVisible({ timeout: 30_000 });
+  const composer = page.getByRole('dialog', { name: /^Send to / });
+  await expect(composer.getByLabel('Video preview')).toBeVisible();
+  await expect(composer.getByRole('button', { name: 'Draw' })).toHaveCount(0);
 });
 
 test('an open chat has no global top bar on a phone; desktop keeps the side-by-side layout', async ({ page }) => {

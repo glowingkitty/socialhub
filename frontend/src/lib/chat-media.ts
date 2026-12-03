@@ -120,6 +120,8 @@ const key = (chat: string, message: string, index: number, part: ChatMediaPart) 
 
 /** Where one size of a media item is: a local URL, a stored demo photo, or the core. */
 export function chatMediaUrl(chat: Conversation, message: Message, index: number, part: ChatMediaPart): Entry {
+  if (message.expiry && !message.upload && (message.expiry.status !== "opened" ||
+      (message.expiry.ends_at != null && message.expiry.ends_at <= Date.now()))) return { state: "expired" };
   const item = message.media?.[index];
   if (!item || (isPlainMedia(item) && part !== "full")) return { state: "failed" };
   const localPart = part === "poster" ? item.local?.poster ?? item.local?.feed : item.local?.[part];
@@ -137,11 +139,21 @@ export function chatMediaUrl(chat: Conversation, message: Message, index: number
   const entry: Entry = { state: "loading" };
   cache.set(k, entry);
   remote.media(chat.id, message.id, index, part).then(
-    (blob) => cache.set(k, { url: URL.createObjectURL(blob), state: "ready" }),
-    (error: Error) => cache.set(k, { state: /^410\b|expired/.test(error.message) ? "expired" : "failed" }),
+    (blob) => { if (cache.get(k) === entry) cache.set(k, { url: URL.createObjectURL(blob), state: "ready" }); },
+    (error: Error) => { if (cache.get(k) === entry) cache.set(k, { state: /^410\b|expired/.test(error.message) ? "expired" : "failed" }); },
   ).finally(changed);
   return entry;
 }
+export function forgetChatMedia(chat: string, message: string) {
+  const prefix = `${chat}/${message}/`;
+  for (const [key, entry] of cache) {
+    if (!key.startsWith(prefix)) continue;
+    if (entry.url) URL.revokeObjectURL(entry.url);
+    cache.delete(key);
+  }
+  changed();
+}
+
 /** The sender's own message as the server knows it: keep showing the local copies. */
 export function adoptLocalChatMedia(chatId: string, messageId: string, media: ChatMedia[]) {
   media.forEach((item, index) => {
@@ -188,6 +200,7 @@ export function chatMediaFilename(message: Message, index: number, type = "") {
 
 /** Save the decrypted file with its name (web: a download). */
 export async function downloadChatMedia(chat: Conversation, message: Message, index: number) {
+  if (message.expiry) throw new Error("Disappearing media can’t be saved.");
   const blob = await chatMediaBlob(chat, message, index);
   const href = URL.createObjectURL(blob);
   const link = document.createElement("a");
@@ -201,6 +214,7 @@ export async function downloadChatMedia(chat: Conversation, message: Message, in
 
 /** Share the decrypted file through the system (Save to Photos/Files where offered). */
 export async function shareChatMedia(chat: Conversation, message: Message, index: number) {
+  if (message.expiry) throw new Error("Disappearing media can’t be saved.");
   const blob = await chatMediaBlob(chat, message, index);
   const file = new File([blob], chatMediaFilename(message, index, blob.type), { type: blob.type });
   await navigator.share({ files: [file] });

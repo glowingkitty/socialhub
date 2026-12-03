@@ -17,6 +17,7 @@ import type { Conversation } from "#lib/types";
 import { useViewerGestures } from "./viewer-gestures";
 import "./PostMediaViewer.css";
 import "./ChatMediaViewer.css";
+import { MediaExpiryTile } from "./ChatMessageActions";
 
 interface Props {
   chat: Conversation;
@@ -27,7 +28,10 @@ interface Props {
 
 export default function ChatMediaViewer({ chat, messageId, index, onClose }: Props) {
   useStore();
-  const all = chatMediaList(chat);
+  const privateMessage = chat.messages.find(({ id }) => id === messageId)?.expiry;
+  const all = chatMediaList(chat).filter(({ message }) =>
+    privateMessage ? message.id === messageId && message.expiry?.status === "opened" : !message.expiry);
+
   const [position, setPosition] = useState(() => Math.max(0, all.findIndex((m) => m.message.id === messageId && m.index === index)));
   const surface = useRef<HTMLDivElement>(null);
   const closing = useRef(false);
@@ -172,6 +176,8 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
                 poster={backdrop}
                 playsInline
                 controls={false}
+                disablePictureInPicture={!!message.expiry}
+                onContextMenu={message.expiry ? (event) => event.preventDefault() : undefined}
                 aria-label="Chat video"
                 onPlay={() => setPlaying(true)}
                 onPause={() => setPlaying(false)}
@@ -185,6 +191,7 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
                 alt={item.filename ? `Photo ${item.filename}` : "Photo"}
                 style={backdrop ? { backgroundImage: `url("${backdrop}")`, backgroundSize: "contain", backgroundRepeat: "no-repeat", backgroundPosition: "center" } : undefined}
                 draggable={false}
+                onContextMenu={message.expiry ? (event) => event.preventDefault() : undefined}
                 onLoad={({ currentTarget }) => gesture.setMediaSize(currentTarget.naturalWidth, currentTarget.naturalHeight)}
                 data-component="ChatMediaViewer"
               />
@@ -219,8 +226,10 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
               <strong>{sender}</strong>
               <small>{message.time}{count > 1 ? ` · ${position + 1} of ${count}` : ""}</small>
               {message.text ? <p>{message.text}</p> : null}
+              {message.expiry?.policy.kind === "timed" && <MediaExpiryTile message={message} onExpire={dismiss} />}
+              {message.expiry?.policy.kind === "once" && <small>Browsers can’t prevent screenshots or screen recordings.</small>}
             </div>
-            {!expired ? (
+            {!expired && !message.expiry ? (
               <div className="cmv-actions">
                 <button type="button" className="button" onClick={() => void save("download")} disabled={!!busy || !!message.upload}>
                   {busy === "download" ? "Saving…" : "Download"}

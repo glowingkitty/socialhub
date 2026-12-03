@@ -35,9 +35,13 @@ export default async function steps(page, { caption, checkpoint }) {
     { name: "clip.mp4", mimeType: "video/mp4", buffer: await readFile(new URL("../../tests/fixtures/video/h264.mp4", import.meta.url)) },
   ];
   await page.getByLabel("Choose an attachment").setInputFiles(files);
-  await page.getByRole("textbox", { name: "Message", exact: true }).pressSequentially("From the harbour walk", { delay: 40 });
-  await pause(page, 600);
-  await page.getByRole("button", { name: "Send", exact: true }).click();
+  const composer = page.getByRole("dialog", { name: "Send to Christopher" });
+  await composer.getByText("Kept for 7 days").waitFor();
+  await composer.getByRole("button", { name: "Preview attachment 2" }).click();
+  await composer.getByRole("textbox", { name: "Caption" }).pressSequentially("From the harbour walk", { delay: 40 });
+  caption("The full-screen composer shows the selected photo, caption and seven-day retention");
+  await checkpoint?.("composer");
+  await composer.getByRole("button", { name: "Send", exact: true }).click();
   const grid = page.getByRole("log", { name: "Messages" }).locator(".cm-grid").last();
   await grid.locator(".cm-tile[data-state=ready]").nth(2).waitFor({ timeout: 60_000 });
   caption("Thumbnails at their final size, the video with play icon and duration");

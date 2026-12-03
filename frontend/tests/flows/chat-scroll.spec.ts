@@ -17,8 +17,7 @@ async function chatWithImage(page: Page) {
     return c.toDataURL('image/png').split(',')[1];
   });
   await page.getByLabel('Choose an attachment').setInputFiles([{ name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(data, 'base64') }]);
-  await page.getByRole('list', { name: 'Attachments' }).locator('img').waitFor({ timeout: 30_000 });
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await page.getByRole('dialog', { name: /^Send to / }).getByRole('button', { name: 'Send', exact: true }).click();
   const log = page.getByRole('log', { name: 'Messages' });
   await expect(log.locator('.cm-upload')).toHaveCount(0, { timeout: 30_000 });
   for (let i = 9; i <= 16; i++) { await field.fill(`Text message ${i} with a few words in it`); await field.press('Enter'); }

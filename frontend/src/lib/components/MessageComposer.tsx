@@ -5,7 +5,7 @@ import { useLocalValue } from "./component-state";
 import "./MessageComposer.css";
 import Icon from "./Icon";
 import { easeInOut, reducedMotion } from "#lib/motion";
-import type { MessageSticker } from "#lib/types";
+import type { ChatMediaPolicy, MessageSticker } from "#lib/types";
 import { ownMessageSticker } from "#lib/sticker-library";
 import { formatBytes, MAX_CHAT_FILE_BYTES, type PreparedChatFile } from "#lib/chat-files";
 import {
@@ -13,19 +13,21 @@ import {
   type VoiceLive, type VoicePreview,
 } from "#lib/voice-session";
 import { notify } from "#lib/demo";
+import ChatMediaComposer from "./ChatMediaComposer";
 
 // The emoji/sticker panel loads with its first opening, not with every chat.
 const EmojiPanel = lazy(() => import("./EmojiPanel"));
 
 interface Props {
-  onSend: (text: string) => void;
+  onSend: (text: string) => void | Promise<void>;
   /** Tapping a sticker in the panel sends it as its own message. */
   /**
    * Photos and videos (several at once) and other files; the draft is the caption. `prepared`
    * holds the photos and videos already prepared on this device (`prepareMedia`), in order.
    */
-  onSendFile?: (text: string, files: File[], prepared?: PreparedChatMedia[]) => Promise<void>;
+  onSendFile?: (text: string, files: File[], prepared?: PreparedChatMedia[], expiry?: ChatMediaPolicy) => Promise<void>;
   /** Prepare a photo or video as soon as it is chosen (sizes, thumbnail), with progress 0…1. */
+  mediaSettings?: { canExpire: boolean };
   prepareMedia?: (file: File, onProgress: (share: number) => void) => Promise<PreparedChatMedia>;
   onSticker?: (sticker: MessageSticker) => void;
   disabled?: boolean;
@@ -76,6 +78,7 @@ export default function MessageComposer(props: Props) {
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const previewAudio = useRef<HTMLAudioElement>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
+  const [mediaDraft, setMediaDraft] = useState<File[]>();
   const jobs = useRef(new Map<string, Promise<void>>());
   // The latest list (preparations finish while Send waits for them).
   const attachmentsRef = useRef(attachments);
@@ -177,7 +180,9 @@ export default function MessageComposer(props: Props) {
       for (const item of attachmentsRef.current) if (item.thumb) URL.revokeObjectURL(item.thumb);
       setAttachments([]);
       jobs.current.clear();
-    } else onSend(text);
+    } else {
+      try { await onSend(text); } catch { return; }
+    }
     draftRef.current = "";
     attachmentRef.current = "";
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -201,6 +206,7 @@ export default function MessageComposer(props: Props) {
     // Up to MAX_CHAT_MEDIA items in one message (photos, videos and files together).
     const room = MAX_CHAT_MEDIA - attachments.length;
     let count = 0;
+    const visuals: File[] = [];
     const added: Attachment[] = [];
     for (const file of files) {
       const kind = isChatMediaFile(file) ? (/^video\//.test(file.type) || /\.(mp4|webm|mov|m4v)$/i.test(file.name) ? "video" : "image") : "file";
@@ -211,6 +217,10 @@ export default function MessageComposer(props: Props) {
       if (++count > room) {
         notify(`You can send up to ${MAX_CHAT_MEDIA} photos, videos and files at once.`);
         break;
+      }
+      if (kind !== "file" && props.mediaSettings) {
+        visuals.push(file);
+        continue;
       }
       const id = crypto.randomUUID();
       added.push({ id, file, kind, status: kind === "file" || !prepareMedia ? "ready" : "preparing", progress: 0,
@@ -223,6 +233,10 @@ export default function MessageComposer(props: Props) {
       }
     }
     setAttachments((list) => [...list, ...added]);
+    if (visuals.length) {
+      if (panelRef.current) closePanel(false);
+      setMediaDraft(visuals);
+    }
   }
 
   function openPanel() {
@@ -310,6 +324,20 @@ export default function MessageComposer(props: Props) {
   const panelOpen = panelRef.current;
   return (
     <div className="composer-wrap" data-component="MessageComposer" onKeyDown={wrapKeys}>
+      {mediaDraft && onSendFile && props.mediaSettings && <ChatMediaComposer
+        chatName={voiceChat?.title ?? "chat"}
+        initialFiles={mediaDraft}
+        initialCaption={draftRef.current}
+        limit={MAX_CHAT_MEDIA - attachments.length}
+        canExpire={props.mediaSettings.canExpire && !attachments.length}
+        onClose={() => setMediaDraft(undefined)}
+        onSend={async (caption, files, expiry) => {
+          await onSendFile(caption, [...files, ...attachments.map(({ file }) => file)], undefined, expiry);
+          setMediaDraft(undefined);
+          setAttachments([]);
+          draftRef.current = "";
+        }}
+      />}
       {attachments.length ? (
         <ul className="attachments" aria-label="Attachments" data-component="MessageComposer">
           {attachments.map((item, index) => (
