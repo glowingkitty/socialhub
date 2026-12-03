@@ -676,9 +676,9 @@ struct PostMediaViewer: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(.white)
+                .foregroundStyle(theme.accent)
                 .frame(width: 44, height: 44)
-                .background(.black.opacity(0.66), in: Circle())
+                .background(theme.surface, in: Circle())
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(label)
@@ -719,7 +719,7 @@ struct PostMediaViewer: View {
             Button {
                 if commentsOpen { closeComments() } else { openComments() }
             } label: {
-                actionTile(icon: .comment, count: item.comments.count, highlighted: false)
+                actionTile(icon: .comment, count: item.comments.count)
             }
             .buttonStyle(.pressable)
             .accessibilityLabel("Show comments")
@@ -728,14 +728,14 @@ struct PostMediaViewer: View {
         }
     }
 
-    private func actionTile(icon: ShIcon, count: Int, highlighted: Bool) -> some View {
+    private func actionTile(icon: ShIcon, count: Int) -> some View {
         HStack(spacing: 5) {
             IconView(icon, size: 20)
             Text("\(count)").font(.lexend(11.2))
         }
-        .foregroundStyle(highlighted ? theme.accent : .white)
+        .foregroundStyle(theme.accent)
         .frame(width: CGFloat(PostViewerLayout.actionWidth), height: CGFloat(PostViewerLayout.actionHeight))
-        .background(.black.opacity(0.66), in: RoundedRectangle(cornerRadius: 14))
+        .background(theme.surface, in: RoundedRectangle(cornerRadius: 14))
     }
 
     private func footer(_ item: Post, height: CGFloat) -> some View {

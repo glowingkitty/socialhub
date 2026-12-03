@@ -697,7 +697,7 @@ struct PostLikeButton: View {
             .padding(.trailing, fullscreen ? 0 : 10)
             .frame(width: fullscreen ? CGFloat(PostViewerLayout.actionWidth) : nil, minHeight: fullscreen ? CGFloat(PostViewerLayout.actionHeight) : 36)
             .background(RoundedRectangle(cornerRadius: fullscreen ? 14 : 18)
-                .fill(fullscreen ? .black.opacity(0.66) : liked ? theme.accentSoft : Color.clear))
+                .fill(liked ? theme.accentSoft : fullscreen ? theme.surface : .clear))
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressableFlat)
@@ -742,7 +742,7 @@ struct PostLikeButton: View {
                 .allowsHitTesting(false)
             ZStack {
                 PostHeartShape().fill(liked ? Self.red : Color.clear)
-                PostHeartShape().stroke(liked ? Self.red : fullscreen ? .white : theme.accent, lineWidth: 2)
+                PostHeartShape().stroke(liked ? Self.red : theme.accent, lineWidth: 2)
             }
             .frame(width: 24, height: 22)
             .animation(reduced ? nil : .easeInOut(duration: 0.16), value: liked)
@@ -771,7 +771,7 @@ struct PostLikeButton: View {
         let direction: CGFloat = liked ? 7 : -7
         return Text("\(likes)")
             .font(.lexend(fullscreen ? 11.2 : 12.8, .semibold))
-            .foregroundStyle(liked ? Self.redInk : fullscreen ? .white : theme.muted)
+            .foregroundStyle(liked ? Self.redInk : fullscreen ? theme.accent : theme.muted)
             .monospacedDigit()
             .keyframeAnimator(initialValue: 1.0, trigger: rolls) { content, progress in
                 content
