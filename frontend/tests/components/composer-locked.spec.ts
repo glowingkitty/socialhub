@@ -12,7 +12,7 @@ test('the locked attach hint is a tooltip: 3 s after a tap, and on mouse hover',
   // No native title tooltip on top of ours.
   await expect(attach).not.toHaveAttribute('title', /.*/);
   await attach.click({ force: true }); // aria-disabled stays tappable to explain why
-  await expect(hint(page)).toHaveText('Create an account to send files');
+  await expect(hint(page)).toHaveText('Create a free account to send photos and files');
   await expect(hint(page)).toHaveCount(0, { timeout: 4_500 });
   // Tapping the microphone explains the same.
   await page.getByRole('button', { name: 'Record a voice message' }).click({ force: true });
@@ -24,7 +24,7 @@ test('the locked attach hint is a tooltip: 3 s after a tap, and on mouse hover',
   await page.mouse.move(0, 0);
   await expect(hint(page)).toHaveCount(0);
   // Screen readers still get the reason.
-  await expect(page.locator('#composer-attach-hint')).toHaveText('Create an account to send files');
+  await expect(page.locator('#composer-attach-hint')).toHaveText('Create a free account to send photos and files');
 });
 
 // The second circle: the whole button faded to 45 % let its drop shadow show through the

@@ -113,15 +113,15 @@ test('private messengers: only visible to you, stored in your own contact data, 
   const pane = page.locator('.context-pane');
   await pane.getByRole('tab', { name: 'About me', exact: true }).click();
   const card = pane.getByRole('region', { name: 'Ways to reach Lena' });
-  // What Lena shared herself has no lock; what you add has one.
+  // Shared and private entries use the same captions.
   await expect(card.locator('[data-field="email"]:not([data-private]) .lock-badge')).toHaveCount(0);
   await card.getByRole('button', { name: 'Add a way to reach Lena' }).click();
   await card.getByRole('combobox', { name: 'Type' }).selectOption('signal');
   await card.getByRole('textbox', { name: 'Signal' }).fill('+49 151 5550101');
   await card.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(card.getByRole('link', { name: 'Open Signal +491515550101' })).toHaveAttribute('href', 'https://signal.me/#p/+491515550101');
-  await expect(card.locator('[data-private] .lock-badge')).toHaveCount(1);
-  await expect(card.locator('.lock-badge').first()).toHaveAttribute('title', 'Only visible to you');
+  await expect(card.locator('[data-private][data-field="signal"] small')).toHaveText('Signal');
+  await expect(card.locator('.lock-badge')).toHaveCount(0);
   await card.getByRole('button', { name: 'Add a way to reach Lena' }).click();
   await card.getByRole('combobox', { name: 'Type' }).selectOption('email');
   await card.getByRole('textbox', { name: 'Email' }).fill('not an email');

@@ -107,7 +107,8 @@ test('mutual connections and private messengers between real accounts', async ({
     await card.getByRole('textbox', { name: 'Signal' }).fill('+49 151 5550101');
     await card.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(card.getByRole('link', { name: 'Open Signal +491515550101' })).toBeVisible();
-    await expect(card.locator('[data-private] .lock-badge')).toHaveCount(1);
+    await expect(card.locator('[data-private][data-field="signal"] small')).toHaveText('Signal');
+    await expect(card.locator('.lock-badge')).toHaveCount(0);
     // Saved across reloads (the encrypted record syncs back).
     await page.reload();
     pane = await openProfile(page, b);

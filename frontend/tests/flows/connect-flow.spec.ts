@@ -122,12 +122,12 @@ test('a SocialHub search result continues in the prefilled form; where you met i
   expect((await stored(page)).meetingRequests.marco).toBeTruthy();
 });
 
-test('About me: messenger circles open their links; the plus adds a private one with a lock', async ({ page }) => {
+test('About me: messenger circles open their links; the plus adds a private one', async ({ page }) => {
   await page.goto('/people?person=lena');
   const pane = page.locator('.context-pane');
   await pane.getByRole('tab', { name: 'About me', exact: true }).click();
   const circles = pane.getByRole('region', { name: 'Ways to reach Lena' });
-  // Shared by Lena (no lock): her email opens mail.
+  // Shared by Lena: her email opens mail.
   await expect(circles.getByRole('link', { name: 'Email lena@example.test' })).toHaveAttribute('href', 'mailto:lena@example.test');
   await expect(circles.locator('[data-field="email"] .lock-badge')).toHaveCount(0);
   // The plus adds a private messenger.
@@ -137,7 +137,8 @@ test('About me: messenger circles open their links; the plus adds a private one 
   await circles.getByRole('button', { name: 'Save', exact: true }).click();
   const whatsapp = circles.getByRole('link', { name: 'Open WhatsApp +491515550102' });
   await expect(whatsapp).toHaveAttribute('href', 'https://wa.me/491515550102');
-  await expect(circles.locator('[data-field="whatsapp"] .lock-badge')).toHaveCount(1);
+  await expect(circles.locator('[data-field="whatsapp"] small')).toHaveText("WhatsApp");
+  await expect(circles.locator(".lock-badge")).toHaveCount(0);
   // No broken empty items: only filled messengers and the plus.
   await expect(circles.locator('li')).toHaveCount(4);
   // Simple rows, no map cards.

@@ -99,12 +99,13 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
   await expect(header(page).locator('.header-bg img')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
   await expect(header(page).locator('.header-ai')).toHaveCount(0);
 
-  // Tapping the own picture opens the pictures sheet with both slots; Escape closes it.
+  // Tapping the own picture opens the fullscreen viewer; Escape closes it.
   await header(page).getByRole('button', { name: 'Change profile pictures' }).click();
   const pictures = page.getByRole('dialog', { name: 'Profile pictures' });
   await expect(pictures.getByRole('heading', { name: 'Private · seen by people you’ve met' })).toBeVisible();
-  await expect(pictures.getByRole('heading', { name: 'Public · seen by everyone' })).toBeVisible();
   await expect(pictures.getByLabel('Choose a private photo')).toBeAttached();
+  await pictures.getByRole('button', { name: 'Public', exact: true }).click();
+  await expect(pictures.getByRole('heading', { name: 'Public · seen by everyone' })).toBeVisible();
   await expect(pictures.getByLabel('Choose a public photo')).toBeAttached();
   await page.keyboard.press('Escape');
   await expect(pictures).toHaveCount(0);
@@ -116,10 +117,12 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
   const sheet = page.getByRole('dialog', { name: 'Backgrounds' });
   const privateImg = sheet.getByRole('img', { name: 'Your private background' }).locator('.background-image img');
   const privateSrc = await privateImg.getAttribute('src');
+  await sheet.getByRole('button', { name: 'Public', exact: true }).click();
   const publicBefore = await sheet.getByRole('img', { name: 'Your public background' }).locator('.background-image img').getAttribute('src');
   const slot = await chooseBackground(page, sheet, 'public', 'cyan');
   await expect(slot.getByRole('status')).toHaveText('Saved. It’s labelled “AI generated”.', { timeout: 30_000 });
   await expect(sheet.getByRole('img', { name: 'Your public background' }).locator('.background-image img')).not.toHaveAttribute('src', publicBefore!);
+  await sheet.getByRole('button', { name: 'Private', exact: true }).click();
   await expect(privateImg).toHaveAttribute('src', privateSrc!);
   // A rejected picture is explained in the sheet and nothing changes (no strike for an attempt).
   await sheet.getByLabel('Choose a private background').setInputFiles(await picture(page, 'pink'));
@@ -134,7 +137,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
   await sheet.getByRole('button', { name: 'Save position' }).click();
   await expect(sheet.locator('.profile-background-picker.private').getByRole('status')).toHaveText('Saved.', { timeout: 30_000 });
   await page.screenshot({ path: info.outputPath('sheet-backgrounds.png') });
-  await sheet.getByRole('button', { name: 'Close backgrounds' }).click();
+  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(sheet).toHaveCount(0);
   await expect(header(page).locator('.header-bg img')).toHaveAttribute('style', /scale\(1\.8\)/);
   const publicPost = 'Out by the water today.';
@@ -204,7 +207,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
     await header(page).getByRole('button', { name: 'Change background' }).click();
     await page.getByRole('dialog', { name: 'Backgrounds' }).getByRole('button', { name: 'Remove public background' }).click();
     await expect(page.getByRole('dialog', { name: 'Backgrounds' }).getByLabel('Choose a public background')).toBeAttached();
-    await page.getByRole('button', { name: 'Close backgrounds' }).click();
+    await page.getByRole('dialog', { name: 'Backgrounds' }).getByRole('button', { name: 'Close', exact: true }).click();
     await cp.reload();
     await cp.locator('article').filter({ hasText: publicPost }).locator('button.author').click();
     await expect(header(cp)).toBeVisible();
@@ -220,7 +223,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
     await header(page).getByRole('button', { name: 'Change background' }).click();
     await page.getByRole('dialog', { name: 'Backgrounds' }).getByRole('button', { name: 'Remove private background' }).click();
     await expect(page.getByRole('dialog', { name: 'Backgrounds' }).getByLabel('Choose a private background')).toBeAttached();
-    await page.getByRole('button', { name: 'Close backgrounds' }).click();
+    await page.getByRole('dialog', { name: 'Backgrounds' }).getByRole('button', { name: 'Close', exact: true }).click();
     await expect(header(page).locator('.header-bg')).toHaveCount(0);
     await expect.poll(async () => {
       await bp.goto('/#people');
