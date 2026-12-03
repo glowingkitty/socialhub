@@ -18,9 +18,9 @@ import type { ContactPlatform, LinkedAccount, SavedContact } from "./types";
 
 export type MessengerField = TypedPlatform | "phone" | "email" | "other";
 export const MESSENGER_FIELDS: { id: MessengerField; label: string; placeholder: string }[] = [
-  { id: "signal", label: "Signal", placeholder: "+49 151 2345678 or name.42" },
-  { id: "whatsapp", label: "WhatsApp", placeholder: "+49 151 2345678" },
-  { id: "telegram", label: "Telegram", placeholder: "@username or +49 151 2345678" },
+  { id: "signal", label: "Signal", placeholder: "Username, phone number or link" },
+  { id: "whatsapp", label: "WhatsApp", placeholder: "International phone number or link" },
+  { id: "telegram", label: "Telegram", placeholder: "Username, phone number or link" },
   { id: "instagram", label: "Instagram", placeholder: "@username" },
   { id: "bluesky", label: "Bluesky", placeholder: "@name.bsky.social" },
   { id: "mastodon", label: "Mastodon", placeholder: "@name@mastodon.social" },
@@ -119,7 +119,8 @@ export function withMessenger(draft: ContactDraft, field: MessengerField, text: 
     if (!EMAIL.test(value)) return { error: "Type an email address, e.g. name@example.org." };
     return { ...next, email: value };
   }
-  const parsed = field === "other" ? parseContactLink(value) : typedAccount(field, value);
+  const link = parseContactLink(value);
+  const parsed = field === "other" || (link?.platform === field && link.href) ? link : typedAccount(field, value);
   if (!parsed || "error" in parsed) return { error: parsed?.error ?? "Type a value first." };
   // "Other": any safe link (a pasted messenger link keeps its platform).
   if (field === "other" && !parsed.href) return { error: "Paste a link that starts with https://." };

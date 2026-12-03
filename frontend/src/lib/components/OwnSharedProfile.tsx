@@ -69,7 +69,7 @@ export default function OwnSharedProfile() {
             {editing ? (
               <>
                 <button type="button" className="messenger-circle" aria-label={`Edit ${fieldLabel(entry.field)} ${entry.value}`}
-                  onClick={() => { setError(""); setForm({ field: entry.field, value: entry.value, replacing: entry.id }); }} data-component="PrivateMessengers">
+                  onClick={() => { setError(""); setForm({ field: entry.field, value: entry.profilePlatform || entry.field === "signal" ? entry.href ?? entry.value : entry.value, replacing: entry.id }); }} data-component="PrivateMessengers">
                   <PlatformIcon platform={icon(entry.field)} />
                 </button>
                 <button type="button" className="remove-badge" aria-label={`Remove ${fieldLabel(entry.field)} ${entry.value}`}
