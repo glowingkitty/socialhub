@@ -20,6 +20,7 @@ struct ProfileMediaSheet: View {
     let close: () -> Void
 
     @State private var audience: ProfileImageKind = .private
+    @State private var editingBackground = false
 
     var body: some View {
         FullProfileMediaViewer(title: kind.title, close: close) {
@@ -37,13 +38,15 @@ struct ProfileMediaSheet: View {
                 if kind == .picture {
                     ProfilePictureSlot(kind: audience, live: live, previewSize: 280)
                 } else {
-                    LiveProfileBackgroundPicker(kind: audience == .private ? .private : .public, live: live, name: name, compact: true)
+                    LiveProfileBackgroundPicker(kind: audience == .private ? .private : .public, live: live, name: name, compact: true) {
+                        editingBackground = $0
+                    }
                 }
             }
             .id(audience)
         }
         .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { drag in
-            guard abs(drag.translation.width) > abs(drag.translation.height) * 1.5 else { return }
+            guard !editingBackground, abs(drag.translation.width) > abs(drag.translation.height) * 1.5 else { return }
             audience = drag.translation.width < 0 ? .public : .private
         })
     }

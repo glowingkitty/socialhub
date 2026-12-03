@@ -576,12 +576,16 @@ struct LiveProfileBackgroundPicker: View {
     var name: String?
     var compact = false
 
-    init(kind: BackgroundKind, live: LiveSession, name: String? = nil, compact: Bool = false) {
+    let onEditingChange: (Bool) -> Void
+
+    init(kind: BackgroundKind, live: LiveSession, name: String? = nil, compact: Bool = false,
+         onEditingChange: @escaping (Bool) -> Void = { _ in }) {
         _picker = State(initialValue: ProfileBackgroundPickerModel(kind: kind, backend: live,
                                                                    prepare: { try await ProfileImageProcessing.prepareBackground($0) }))
         self.live = live
         self.name = name
         self.compact = compact
+        self.onEditingChange = onEditingChange
     }
 
     var body: some View {
@@ -592,6 +596,7 @@ struct LiveProfileBackgroundPicker: View {
                                     onRemove: { Task { await picker.remove() } },
                                     onCancel: { picker.reset() })
             .onChange(of: live.ownBackgrounds[picker.kind]) { _, _ in picker.follow() }
+            .onChange(of: picker.state.editing, initial: true) { _, editing in onEditingChange(editing) }
             .onDisappear { picker.discardPreviews() }
     }
 }
