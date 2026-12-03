@@ -682,21 +682,30 @@ impl<T: Transport> Client<T> {
         Ok(true)
     }
 
-    /// Keep a group healthy from this device: remove members who left, add this account's
-    /// newer devices, and (admins) re-sign a name/photo record whose author is gone.
+    /// Reconcile devices in an existing chat. In a direct chat either participant can enroll
+    /// the other's newly registered devices. Group maintenance also handles membership and info.
     pub fn maintain_group(&mut self, chat: &str) -> Result<Value> {
         if !self.state["outbox"].is_null() {
             self.retry_outbox()?;
         }
         self.sync_chat(chat)?;
         let info = self.get(&format!("/chats/{chat}"))?;
-        if info["kind"] != "group" || self.state["groups"][chat].is_null() {
+        if self.state["groups"][chat].is_null() {
             return Ok(json!({"id":chat,"changed":false}));
         }
+        let group = info["kind"] == "group";
         let mut changed = self.remove_leavers(chat, &info)?;
         let me = self.me()?;
         let present = self.roster(chat)?;
-        let adds = self.claim_devices(chat, &me, &present)?;
+        let mut adds = self.claim_devices(chat, &me, &present)?;
+        if !group {
+            for member in array(&info["members"])? {
+                let account = text(&member["id"])?;
+                if account != me {
+                    adds.extend(self.claim_devices(chat, account, &present)?);
+                }
+            }
+        }
         if !adds.is_empty() {
             let info = self.get(&format!("/chats/{chat}"))?;
             let record = self.current_record(chat, &info).ok().flatten();
@@ -710,6 +719,9 @@ impl<T: Transport> Client<T> {
                 record.as_ref(),
             )?;
             changed = true;
+        }
+        if !group {
+            return Ok(json!({"id":chat,"changed":changed}));
         }
         let info = self.get(&format!("/chats/{chat}"))?;
         if ids(&info["admins"]).contains(&me) {

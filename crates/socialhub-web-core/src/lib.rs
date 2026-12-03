@@ -769,8 +769,8 @@ impl<T: Transport + Clone> Session<T> {
             }
             "chat_messages" => {
                 let id = arg(args, "id")?;
-                self.authed(|c| c.sync_chat(id))?;
-                let mut messages = if args["archive"] == true {
+                let synced = self.authed(|c| c.sync_chat(id))?;
+                let mut messages = if args["archive"] == true || synced["live_state"] == "device_enrollment_pending" {
                     self.authed(|c| c.history(id))?
                 } else {
                     self.client.local_chat_history(id)

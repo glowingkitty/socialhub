@@ -531,6 +531,7 @@ const chatUploadsFor = (chat: string) => {
 };
 let chatRefresh: Promise<void> | undefined;
 const loadedChats = new Set<string>();
+const lastChatMaintenance = new Map<string, number>();
 /** Group photos (object URLs) by chat, with the record version they belong to. */
 const groupPhotos = new Map<string, { version: number; url: string }>();
 /** Groups this browser just left: no "you're no longer in" notice for them. */
@@ -610,8 +611,12 @@ function refreshChats() {
 async function readChat(id: string) {
   const chat = demo.conversations.find((entry) => entry.id === id);
   if (!chat) return;
-  // Opening a group: remove members who left and add this account's newer devices first.
-  if (chat.group && !loadedChats.has(id)) await core("group_maintain", { id }).catch(() => {});
+  // Periodically enroll new devices and reconcile group membership while the chat is open.
+  const now = Date.now();
+  if (now - (lastChatMaintenance.get(id) ?? 0) >= 30_000) {
+    lastChatMaintenance.set(id, now);
+    await core("group_maintain", { id }).catch(() => {});
+  }
   let list: ChatMessage[];
   try {
     list = await core<ChatMessage[]>("chat_messages", { id, archive: !loadedChats.has(id) });

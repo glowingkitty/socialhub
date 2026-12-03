@@ -226,6 +226,23 @@ fn one_to_one_and_group_media_all_sizes_new_device_guests_and_expiry() {
     let older = last_id(&mut fresh, &chat);
     check_sizes(&mut fresh, &chat, &older, &sent);
 
+    // An existing participant enrolls a linked device in the direct chat. Both devices then
+    // receive newly sent encrypted controls, including this reaction from the linked device.
+    fresh.publish_device().unwrap();
+    alice.maintain_group(&chat).unwrap();
+    fresh.sync_chat(&chat).unwrap();
+    fresh
+        .message_action(
+            &chat,
+            socialhub_client_core::chat_messages::MessageAction::React {
+                message: older,
+                emoji: "👍".into(),
+                active: true,
+            },
+        )
+        .unwrap();
+    assert_eq!(bob.history(&chat).unwrap()[0]["reactions"][0]["mine"], true);
+
     // Outsiders and guests: no reading, no sending.
     let mut outsider = s.user("outsider", true);
     fail(
