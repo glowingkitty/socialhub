@@ -27,8 +27,9 @@ export default async function steps(page, { caption, checkpoint }) {
   await expect(viewer).toHaveAttribute("data-transition", "open");
   caption("The picture uses the viewport with controls overlaid.");
   await checkpoint("fullscreen");
-  await viewer.getByRole("button", { name: "Close", exact: true }).click();
+  await page.waitForTimeout(1400);
   caption("Closing the viewer returns the picture to the portrait.");
+  await viewer.getByRole("button", { name: "Close", exact: true }).click();
   await expect(viewer).toHaveCount(0);
   await expect(portrait).toBeVisible();
 }

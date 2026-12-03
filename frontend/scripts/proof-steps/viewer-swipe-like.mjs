@@ -13,8 +13,11 @@ export default async function steps(page, { caption, checkpoint }) {
   await like.click();
   await expect(like).toHaveAttribute("aria-pressed", "true");
   await checkpoint("liked");
+  await page.waitForTimeout(1000);
+  caption("Tap the heart again to remove the like.");
   await like.click();
   await expect(like).toHaveAttribute("aria-pressed", "false");
+  await page.waitForTimeout(1000);
   const { x, y, width, height } = await stage.boundingBox();
   caption("A rightward swipe moves the viewer with the pointer.");
   await page.mouse.move(x + width * 0.2, y + height * 0.45);
