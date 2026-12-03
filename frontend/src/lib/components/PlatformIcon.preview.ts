@@ -6,6 +6,7 @@ export const variants = {
   linkedin: { platform: "linkedin" },
   tiktok: { platform: "tiktok" },
   bluesky: { platform: "bluesky" },
+  mastodon: { platform: "mastodon" },
   phone: { platform: "phone" },
   link: { platform: "link" },
 };

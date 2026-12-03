@@ -4,6 +4,9 @@ import { parseContactLink } from "#lib/contact-links";
 import type { LinkedAccount } from "#lib/types";
 const action = (detail: unknown) => document.dispatchEvent(new CustomEvent("preview-action", { detail }));
 const empty = { name: "", phone: "", homeCities: [], meetingPlace: null, homeAddress: null, homeCityPoints: {}, accounts: [] };
+const scannedProfile = (raw: string, id: string): LinkedAccount => ({
+  ...parseContactLink(raw)!, id, addedAt: "2026-12-03T00:00:00.000Z", via: "camera",
+});
 export default {
   initialDraft: empty,
   onAddPlatform: (platform: string) => action({ action: "add-platform", platform }),
@@ -15,13 +18,12 @@ export const variants = {
   linkedin: {
     initialDraft: {
       ...empty,
-      accounts: [{
-        ...parseContactLink("https://www.linkedin.com/in/socialhub-example/?fromQR=1")!,
-        id: "linkedin-preview",
-        addedAt: "2026-12-03T00:00:00.000Z",
-        via: "camera",
-      } satisfies LinkedAccount],
+      accounts: [scannedProfile("https://www.linkedin.com/in/socialhub-example/?fromQR=1", "linkedin-preview")],
     },
+    focusName: true,
+  },
+  mastodon: {
+    initialDraft: { ...empty, accounts: [scannedProfile("https://social.example.org/@robin", "mastodon-preview")] },
     focusName: true,
   },
   filled: {

@@ -1,8 +1,7 @@
 import { expect } from "@playwright/test";
 import QRCode from "qrcode";
 
-export default async function steps(page, { caption, checkpoint }) {
-  const raw = "https://www.linkedin.com/in/socialhub-example/?fromQR=1";
+export async function scanProfile(page, { caption, checkpoint }, { platform, raw, label, href }) {
   const qr = await QRCode.toDataURL(raw, { width: 300 });
   await page.evaluate((source) => {
     navigator.mediaDevices.getUserMedia = async () => {
@@ -24,20 +23,27 @@ export default async function steps(page, { caption, checkpoint }) {
       return stream;
     };
   }, qr);
-  caption("Open Add contact and point the camera at a LinkedIn profile QR code.");
+  caption(`Open Add contact and scan a ${platform} profile QR code.`);
   await page.getByRole("button", { name: "Add contact", exact: true }).click();
   const form = page.getByRole("region", { name: "Enter a contact" });
-  const linked = form.getByRole("button", { name: "LinkedIn linked: socialhub-example" });
+  const linked = form.getByRole("button", { name: `${platform} linked: ${label}` });
   await expect(linked).toBeVisible();
   await linked.click();
-  await expect(form.getByRole("list", { name: "Linked account details" })).toContainText("LinkedIn socialhub-example");
-  caption("The scan adds the LinkedIn profile to the contact form.");
-  await checkpoint("linkedin-linked");
+  await expect(form.getByRole("list", { name: "Linked account details" })).toContainText(`${platform} ${label}`);
+  caption(`The contact form shows the linked ${platform} profile.`);
+  await checkpoint(`${platform.toLowerCase()}-linked`);
   await form.getByRole("textbox", { name: "Name", exact: true }).pressSequentially("Robin Example", { delay: 50 });
   await form.getByRole("button", { name: "Save contact" }).click();
-  const profile = page.getByRole("link", { name: "Open LinkedIn socialhub-example" });
-  await expect(profile).toHaveAttribute("href", "https://www.linkedin.com/in/socialhub-example/");
+  const profile = page.getByRole("link", { name: `Open ${platform} ${label}` });
+  await expect(profile).toHaveAttribute("href", href);
   await profile.scrollIntoViewIfNeeded();
   caption("The private contact now links to the profile.");
-  await checkpoint("linkedin-saved");
+  await checkpoint(`${platform.toLowerCase()}-saved`);
+}
+
+export default function steps(page, context) {
+  return scanProfile(page, context, {
+    platform: "LinkedIn", raw: "https://www.linkedin.com/in/socialhub-example/?fromQR=1",
+    label: "socialhub-example", href: "https://www.linkedin.com/in/socialhub-example/",
+  });
 }

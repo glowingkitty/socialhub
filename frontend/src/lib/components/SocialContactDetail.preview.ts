@@ -10,6 +10,7 @@ export default {
 };
 export const variants = {
   linkedin: { contact: { ...structuredClone(sampleContact), accounts: formStates.linkedin.initialDraft.accounts } },
+  mastodon: { contact: { ...structuredClone(sampleContact), accounts: formStates.mastodon.initialDraft.accounts } },
   minimal: { contact: { ...structuredClone(sampleContact), name: "", phone: "", homeCities: [], meetingPlace: null, accounts: [structuredClone(sampleWhatsApp)] } },
   address: { contact: { ...structuredClone(sampleContact), homeAddress: exampleAddress } },
   typedPlace: { contact: { ...structuredClone(sampleContact), meetingPlace: { name: "Drawing circle at the library", source: "typed" } } },

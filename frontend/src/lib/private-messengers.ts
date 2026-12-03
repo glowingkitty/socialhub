@@ -16,12 +16,14 @@ import { parseContactLink, platformInfo, sameAccount, socialProfilePlatform, typ
 import type { ContactDraft } from "./demo";
 import type { ContactPlatform, LinkedAccount, SavedContact } from "./types";
 
-export type MessengerField = "signal" | "whatsapp" | "telegram" | "instagram" | "phone" | "email" | "other";
+export type MessengerField = TypedPlatform | "phone" | "email" | "other";
 export const MESSENGER_FIELDS: { id: MessengerField; label: string; placeholder: string }[] = [
   { id: "signal", label: "Signal", placeholder: "+49 151 2345678 or name.42" },
   { id: "whatsapp", label: "WhatsApp", placeholder: "+49 151 2345678" },
   { id: "telegram", label: "Telegram", placeholder: "@username or +49 151 2345678" },
   { id: "instagram", label: "Instagram", placeholder: "@username" },
+  { id: "bluesky", label: "Bluesky", placeholder: "@name.bsky.social" },
+  { id: "mastodon", label: "Mastodon", placeholder: "@name@mastodon.social" },
   { id: "phone", label: "Phone", placeholder: "+49 151 2345678" },
   { id: "email", label: "Email", placeholder: "name@example.org" },
   { id: "other", label: "Other link", placeholder: "https://…" },
@@ -60,7 +62,8 @@ export interface MessengerEntry {
 
 function fieldOf(account: LinkedAccount): MessengerField | null {
   if (account.kind === PROFILE_LINK) return null;
-  if (account.platform === "signal" || account.platform === "whatsapp" || account.platform === "telegram" || account.platform === "instagram")
+  if (account.platform === "signal" || account.platform === "whatsapp" || account.platform === "telegram" ||
+      account.platform === "instagram" || account.platform === "bluesky" || account.platform === "mastodon")
     return account.platform;
   if (account.kind === "socialhub-peer") return null;
   // Shared phone numbers and email addresses arrive as tel:/mailto: links.
@@ -82,7 +85,7 @@ export function messengerEntries(contact: Pick<SavedContact, "accounts" | "phone
   if (phone) entries.push({ id: "phone", field: "phone", value: phone, href: `tel:${phone.replace(/[^\d+]/g, "")}` });
   const email = contact.email?.trim();
   if (email) entries.push({ id: "email", field: "email", value: email, href: `mailto:${email}` });
-  const rank = (field: MessengerField) => (field === "other" ? 3.5 : order.indexOf(field));
+  const rank = (field: MessengerField) => (field === "other" ? order.indexOf("phone") - 0.5 : order.indexOf(field));
   return entries.sort((a, b) => rank(a.field) - rank(b.field));
 }
 
@@ -116,7 +119,7 @@ export function withMessenger(draft: ContactDraft, field: MessengerField, text: 
     if (!EMAIL.test(value)) return { error: "Type an email address, e.g. name@example.org." };
     return { ...next, email: value };
   }
-  const parsed = field === "other" ? parseContactLink(value) : typedAccount(field as TypedPlatform, value);
+  const parsed = field === "other" ? parseContactLink(value) : typedAccount(field, value);
   if (!parsed || "error" in parsed) return { error: parsed?.error ?? "Type a value first." };
   // "Other": any safe link (a pasted messenger link keeps its platform).
   if (field === "other" && !parsed.href) return { error: "Paste a link that starts with https://." };

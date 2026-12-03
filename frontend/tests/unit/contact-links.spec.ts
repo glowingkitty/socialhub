@@ -118,6 +118,26 @@ test('social profile QR codes preserve the payload and link directly to the prof
   ]) expectParsed(raw, { platform: 'link' });
 });
 
+test('Mastodon profile links retain their server and both federated accounts can be entered by hand', () => {
+  const robin = expectParsed('https://social.example.org/@robin?from=qr', {
+    platform: 'mastodon', kind: 'mastodon-profile', handle: 'robin@social.example.org',
+    label: '@robin@social.example.org', href: 'https://social.example.org/@robin',
+  });
+  const other = expectParsed('https://mastodon.social/@robin', { platform: 'mastodon' });
+  expect(sameAccount(robin, other)).toBe(false);
+  expect(typedAccount('mastodon', '@Robin@Social.Example.org')).toMatchObject({ handle: robin.handle });
+  expect(typedAccount('mastodon', robin.href!)).toMatchObject({ platform: 'mastodon', handle: robin.handle });
+  expect(typedAccount('mastodon', '@robin')).toHaveProperty('error');
+  expect(typedAccount('bluesky', '@Robin.Bsky.Social')).toMatchObject({
+    platform: 'bluesky', href: 'https://bsky.app/profile/robin.bsky.social',
+  });
+  expect(typedAccount('bluesky', 'www.robin.example')).toMatchObject({ handle: 'www.robin.example' });
+  for (const raw of ['https://youtube.com/@robin', 'https://www.threads.com/@robin',
+    'https://social.example.org/@robin/1234', 'https://person@social.example.org/@robin']) {
+    expectParsed(raw, { platform: 'link' });
+  }
+});
+
 test('typed handles and numbers become accounts for the chosen app', () => {
   expect(typedAccount('instagram', '@robin.sketches')).toMatchObject({ platform: 'instagram', handle: 'robin.sketches', href: 'https://www.instagram.com/robin.sketches/', raw: '@robin.sketches' });
   expect(typedAccount('telegram', '@robin_demo')).toMatchObject({ href: 'https://t.me/robin_demo' });

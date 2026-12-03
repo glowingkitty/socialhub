@@ -48,6 +48,7 @@ export const platformInfo: Record<
   linkedin: { name: "LinkedIn", monogram: "in" },
   tiktok: { name: "TikTok", monogram: "TT" },
   bluesky: { name: "Bluesky", monogram: "BS" },
+  mastodon: { name: "Mastodon", monogram: "M" },
   link: { name: "Link", monogram: "↗" },
   text: { name: "Text", monogram: "Aa" },
 };
@@ -92,6 +93,8 @@ const TELEGRAM_USERNAME = /^[A-Za-z][A-Za-z0-9_]{3,31}$/;
 const LINKEDIN_HOST = /^(?:(?:www|[a-z]{2})\.)?linkedin\.com$/;
 const TIKTOK_HOSTS = new Set(["tiktok.com", "www.tiktok.com", "m.tiktok.com"]);
 const BLUESKY_HANDLE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
+const MASTODON_NAME = /^[a-z0-9_]{1,30}$/i;
+const OTHER_AT_PROFILE_DOMAINS = ["youtube.com", "threads.net", "threads.com", "tiktok.com", "medium.com"];
 const PHONE_DIGITS = /^\d{6,15}$/;
 
 function digitsToPhone(value: string): string | undefined {
@@ -158,6 +161,7 @@ const socialProfilePlatforms = {
   "linkedin-profile": "linkedin",
   "tiktok-profile": "tiktok",
   "bluesky-profile": "bluesky",
+  "mastodon-profile": "mastodon",
 } as const;
 type SocialProfileKind = keyof typeof socialProfilePlatforms;
 
@@ -187,7 +191,21 @@ function socialProfile(raw: string, url: URL): ParsedContactLink | null {
       return profile("bluesky-profile", `https://bsky.app/profile/${handle}`, handle);
     }
   }
+  // Mastodon servers share a profile URL shape across their own domains. Other apps use /@ too.
+  if (url.protocol === "https:" && first?.startsWith("@") && !second) {
+    return mastodonProfile(raw, first.slice(1), host);
+  }
   return null;
+}
+
+function mastodonProfile(raw: string, name: string, host: string): ParsedContactLink | null {
+  host = host.toLowerCase();
+  if (!MASTODON_NAME.test(name) || !BLUESKY_HANDLE.test(host) || name.length + host.length > 198) return null;
+  if (OTHER_AT_PROFILE_DOMAINS.some((domain) => host === domain || host.endsWith(`.${domain}`))) return null;
+  const identity = `${name.toLowerCase()}@${host}`;
+  return result(raw, "mastodon", "mastodon-profile", `https://${host}/@${name}`, `@${identity}`, {
+    handle: identity,
+  });
 }
 
 function instagram(raw: string, url: URL): ParsedContactLink | null {
@@ -402,7 +420,7 @@ export function parseContactLink(raw: string): ParsedContactLink | null {
   return result(raw, "text", "text", null, value.length > 80 ? `${firstGraphemes(value, 80).join("")}…` : value);
 }
 
-export type TypedPlatform = "instagram" | "telegram" | "whatsapp" | "signal";
+export type TypedPlatform = "instagram" | "telegram" | "whatsapp" | "signal" | "bluesky" | "mastodon";
 
 /** Turn a typed handle or phone number into an account for the chosen platform. */
 export function typedAccount(
@@ -414,6 +432,17 @@ export function typedAccount(
   const compactPhone = value.replace(/[\s().-]/g, "").replace(/^00/, "+");
   const phone = compactPhone.startsWith("+") ? digitsToPhone(compactPhone) : undefined;
   if (!value) return { error: "Type a username or phone number." };
+  if (platform === "bluesky") {
+    const url = BLUESKY_HANDLE.test(name) ? toUrl(`https://bsky.app/profile/${name}`) : toUrl(value);
+    const parsed = url && socialProfile(typed, url);
+    return parsed?.platform === "bluesky" ? parsed : { error: "Enter a Bluesky handle or profile link, e.g. @name.bsky.social." };
+  }
+  if (platform === "mastodon") {
+    const url = toUrl(value);
+    const parts = name.split("@");
+    const parsed = url ? socialProfile(typed, url) : parts.length === 2 ? mastodonProfile(typed, parts[0], parts[1]) : null;
+    return parsed?.platform === "mastodon" ? parsed : { error: "Enter a Mastodon address or profile link, e.g. @name@mastodon.social." };
+  }
   if (platform === "instagram") {
     if (!INSTAGRAM_USERNAME.test(name))
       return { error: "Instagram usernames use letters, numbers, dots and underscores (max 30)." };

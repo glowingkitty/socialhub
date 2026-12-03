@@ -6,6 +6,7 @@ const profiles = [
   { app: 'LinkedIn', platform: 'linkedin', qr: 'https://www.linkedin.com/in/socialhub-example/?fromQR=1', url: 'https://www.linkedin.com/in/socialhub-example/', label: 'socialhub-example' },
   { app: 'TikTok', platform: 'tiktok', qr: 'https://www.tiktok.com/@socialhub.example?lang=en', url: 'https://www.tiktok.com/@socialhub.example', label: '@socialhub.example' },
   { app: 'Bluesky', platform: 'bluesky', qr: 'https://bsky.app/profile/SocialHub.Example', url: 'https://bsky.app/profile/socialhub.example', label: '@socialhub.example' },
+  { app: 'Mastodon', platform: 'mastodon', qr: 'https://social.example.org/@robin?from=qr', url: 'https://social.example.org/@robin', label: '@robin@social.example.org' },
 ];
 
 for (const { app, platform, qr, url, label } of profiles) {
@@ -31,3 +32,23 @@ for (const { app, platform, qr, url, label } of profiles) {
     }
   });
 }
+
+test('add Bluesky and Mastodon by handle from a saved contact', async ({ page }) => {
+  await mockPlaces(page);
+  await page.goto('/#add_contact');
+  await page.getByRole('button', { name: 'Add a contact manually' }).click();
+  const form = page.getByRole('region', { name: 'Enter a contact' });
+  await form.getByLabel('Name', { exact: true }).fill('Robin Example');
+  await form.getByRole('button', { name: 'Save contact' }).click();
+  const contact = page.getByRole('region', { name: 'Ways to reach Robin' });
+  for (const { platform, handle, label, href } of [
+    { platform: 'bluesky', handle: '@robin.bsky.social', label: 'Bluesky', href: 'https://bsky.app/profile/robin.bsky.social' },
+    { platform: 'mastodon', handle: '@robin@social.example.org', label: 'Mastodon', href: 'https://social.example.org/@robin' },
+  ]) {
+    await contact.getByRole('button', { name: 'Add a way to reach Robin' }).click();
+    await contact.getByRole('combobox', { name: 'Type' }).selectOption(platform);
+    await contact.getByRole('textbox', { name: label }).fill(handle);
+    await contact.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(contact.getByRole('link', { name: `Open ${label} ${handle}` })).toHaveAttribute('href', href);
+  }
+});

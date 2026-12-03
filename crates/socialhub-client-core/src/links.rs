@@ -240,6 +240,39 @@ fn bluesky_handle(value: &str) -> bool {
         })
 }
 
+fn mastodon_profile(raw: &str, name: &str, host: &str) -> Option<Value> {
+    let host = host.to_ascii_lowercase();
+    if !(1..=30).contains(&name.len())
+        || !name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
+        || !bluesky_handle(&host)
+        || name.len() + host.len() > 198
+        || [
+            "youtube.com",
+            "threads.net",
+            "threads.com",
+            "tiktok.com",
+            "medium.com",
+        ]
+        .iter()
+        .any(|domain| {
+            host == *domain || host.strip_suffix(*domain).is_some_and(|p| p.ends_with('.'))
+        })
+    {
+        return None;
+    }
+    let handle = format!("{}@{host}", name.to_ascii_lowercase());
+    Some(with(
+        result(
+            raw,
+            "link",
+            "mastodon-profile",
+            Some(format!("https://{host}/@{name}")),
+            &format!("@{handle}"),
+        ),
+        &[("handle", &handle)],
+    ))
+}
+
 fn social_profile(raw: &str, url: &url::Url) -> Option<Value> {
     if !web(url) || !url.username().is_empty() || url.password().is_some() || url.port().is_some() {
         return None;
@@ -302,6 +335,9 @@ fn social_profile(raw: &str, url: &url::Url) -> Option<Value> {
                 handle,
                 label,
             )
+        }
+        [username] if url.scheme() == "https" => {
+            return mastodon_profile(raw, username.strip_prefix('@')?, host)
         }
         _ => return None,
     };
@@ -753,6 +789,31 @@ pub fn typed_account(platform: &str, typed: &str) -> Result<Value, String> {
         return Err("Type a username or phone number.".into());
     }
     match platform {
+        "bluesky" => {
+            let url = if bluesky_handle(name) {
+                to_url(&format!("https://bsky.app/profile/{name}"))
+            } else {
+                to_url(value)
+            };
+            url.and_then(|url| social_profile(typed, &url))
+                .filter(|parsed| parsed["kind"] == "bluesky-profile")
+                .ok_or_else(|| {
+                    "Enter a Bluesky handle or profile link, e.g. @name.bsky.social.".into()
+                })
+        }
+        "mastodon" => {
+            let parsed = if let Some(url) = to_url(value) {
+                social_profile(typed, &url)
+            } else {
+                name.split_once('@')
+                    .and_then(|(name, host)| mastodon_profile(typed, name, host))
+            };
+            parsed
+                .filter(|parsed| parsed["kind"] == "mastodon-profile")
+                .ok_or_else(|| {
+                    "Enter a Mastodon address or profile link, e.g. @name@mastodon.social.".into()
+                })
+        }
         "instagram" => {
             if !instagram_username(name) {
                 return Err(
@@ -927,6 +988,25 @@ mod tests {
         ] {
             assert_eq!(p(raw)["kind"], "https");
         }
+    }
+
+    #[test]
+    fn mastodon_and_bluesky_account_addresses_resolve_to_profile_links() {
+        let link = p("https://social.example.org/@robin?from=qr");
+        assert_eq!(link["kind"], "mastodon-profile");
+        assert_eq!(link["href"], "https://social.example.org/@robin");
+        assert_eq!(link["handle"], "robin@social.example.org");
+        assert!(same_account(
+            &link,
+            &typed_account("mastodon", "@Robin@Social.Example.org").unwrap()
+        ));
+        assert!(!same_account(&link, &p("https://mastodon.social/@robin")));
+        assert_eq!(p("https://www.youtube.com/@robin")["kind"], "https");
+        assert_eq!(p("https://social.example.org/@robin/1234")["kind"], "https");
+        assert_eq!(
+            typed_account("bluesky", "@Robin.Bsky.Social").unwrap()["href"],
+            "https://bsky.app/profile/robin.bsky.social"
+        );
     }
     #[test]
     fn scanned_links_match_the_web_demo_rules() {
