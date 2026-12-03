@@ -68,6 +68,9 @@ struct InAppBannerItem: View {
                             .frame(width: 40, height: 40)
                             .clipShape(Circle())
                             .accessibilityHidden(true)
+                    } else if let image = PlatformImage.image(banner.groupPhoto) {
+                        image.resizable().scaledToFill().frame(width: 40, height: 40).clipShape(Circle())
+                            .accessibilityHidden(true)
                     } else {
                         PersonPhotoOrGlyph(person: nil, size: 40)
                     }

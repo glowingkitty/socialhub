@@ -560,6 +560,7 @@ public struct LinkedAccount: Codable, Hashable, Identifiable, Sendable {
 /// A contact you created on this device (add-contact flow).
 public struct SavedContact: Codable, Hashable, Identifiable, Sendable {
     public var importSource: String?
+    public var backgroundId: String?
     public var id: String
     public var name: String
     public var email: String
@@ -578,11 +579,11 @@ public struct SavedContact: Codable, Hashable, Identifiable, Sendable {
     public init(id: String, name: String, email: String = "", phone: String = "", notes: String = "",
                 accounts: [LinkedAccount]? = nil, addedAt: String? = nil, updatedAt: String? = nil,
                 photoId: String? = nil, homeCities: [String]? = nil, meetingPlace: MeetingPlace? = nil,
-                homeAddress: HomeAddress? = nil, homeCityPoints: [String: GeoPoint]? = nil, closeFriend: Bool? = nil) {
+                homeAddress: HomeAddress? = nil, homeCityPoints: [String: GeoPoint]? = nil, closeFriend: Bool? = nil, backgroundId: String? = nil) {
         self.id = id; self.name = name; self.email = email; self.phone = phone; self.notes = notes
         self.accounts = accounts; self.addedAt = addedAt; self.updatedAt = updatedAt; self.photoId = photoId
         self.homeCities = homeCities; self.meetingPlace = meetingPlace; self.homeAddress = homeAddress
-        self.homeCityPoints = homeCityPoints; self.closeFriend = closeFriend
+        self.homeCityPoints = homeCityPoints; self.closeFriend = closeFriend; self.backgroundId = backgroundId
     }
 }
 

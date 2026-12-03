@@ -39,6 +39,7 @@ public struct InAppBanner: Identifiable, Equatable, Sendable {
     /// Whose picture the banner shows: their photo (`avatar`), else their generated avatar
     /// (web real.ts resolves the same with `avatarSrc`); nil shows the person glyph.
     public var personId: String?
+    public var groupPhoto: Data? = nil
 
     public init(id: String, kind: BannerKind, title: String, body: String? = nil, avatar: String = "", target: BannerTarget? = nil,
                 personId: String? = nil) {
@@ -57,9 +58,11 @@ public struct InAppBanner: Identifiable, Equatable, Sendable {
     }
 
     public static func message(id: String, sender: String, text: String, conversationId: String, avatar: String = "",
-                               personId: String? = nil) -> InAppBanner {
-        InAppBanner(id: "message-\(id)", kind: .message, title: sender, body: text.isEmpty ? "Sent a message" : text,
-                    avatar: avatar, target: .chat(conversationId), personId: personId)
+                               personId: String? = nil, groupPhoto: Data? = nil) -> InAppBanner {
+        var banner = InAppBanner(id: "message-\(id)", kind: .message, title: sender, body: text.isEmpty ? "Sent a message" : text,
+                                 avatar: avatar, target: .chat(conversationId), personId: personId)
+        banner.groupPhoto = groupPhoto
+        return banner
     }
 
     /// Your post or comment was hidden (a confirmed report): no content of the post, never who

@@ -67,7 +67,7 @@ struct InviteSheet: View {
                 title(copy.invited)
                 line("Checking the link…").accessibilityIdentifier("invite-status")
             case .connected:
-                title("You’re already connected")
+                title(link.forContact ? "You’re connected" : "You’re already connected")
                 line(copy.connected)
                 wide(ProfileButton(title: "Done", kind: .primary, identifier: "invite-done", action: close))
             case .sent:
@@ -125,6 +125,11 @@ struct InviteSheet: View {
         }
         step = .loading
         do {
+            if link.forContact {
+                try await live.redeemContactInvite(link)
+                step = .connected
+                return
+            }
             let found = try await live.inspectInvite(link)
             personId = found.personId
             step = found.connected ? .connected : found.pending ? .sent : .ask

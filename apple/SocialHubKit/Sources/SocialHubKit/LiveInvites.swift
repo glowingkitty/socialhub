@@ -39,6 +39,20 @@ extension LiveSession {
                              expiresAt: result["expires_at"].string ?? "")
     }
 
+    public func contactInviteLink(_ id: String) async throws -> String {
+        let result = try await call("contact_invite_create", ["contact_id": .string(id)])
+        guard let token = result["token"].text, let fingerprint = result["fingerprint"].text else {
+            throw CoreError("invalid_invite_link")
+        }
+        let link = InviteLink(token: token, fingerprint: fingerprint, name: result["name"].text ?? ownPrivateName ?? "", forContact: true)
+        return InviteLinks.url(link, origin: ShareLinks.liveOrigin)
+    }
+
+    public func redeemContactInvite(_ link: InviteLink) async throws {
+        try await call("contact_invite_redeem", ["token": .string(link.token), "fingerprint": .string(link.fingerprint)])
+        try? await refreshConnections()
+    }
+
     /// Who sent a link: their person id, and whether you're connected or a request is pending.
     public func inspectInvite(_ link: InviteLink) async throws -> InviteInspection {
         let result = try await call("invite_link_inspect", ["token": .string(link.token), "fingerprint": .string(link.fingerprint)])

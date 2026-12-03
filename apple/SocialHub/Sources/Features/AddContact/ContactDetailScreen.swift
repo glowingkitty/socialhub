@@ -100,7 +100,10 @@ struct ContactDetailScreen: View {
         return ProfileHeaderView(name: name, photo: nil, photoData: photo,
                                  portraitLabel: photo == nil ? name : "Photo of \(name)",
                                  lives: lives, metAt: metAt, topOffset: topOffset, wide: wide,
-                                 onMetAt: showMetHere) {
+                                 onMetAt: showMetHere,
+                                 backgroundData: ContactPhotoStore.shared.data(contact.backgroundId),
+                                 onEditPicture: { model.contactMedia = .init(contactId: contact.id, kind: .picture) },
+                                 onEditBackground: { model.contactMedia = .init(contactId: contact.id, kind: .background) }) {
             actions(contact, name: name)
         }
     }
@@ -110,7 +113,7 @@ struct ContactDetailScreen: View {
         let messenger = ContactInvite.messageTarget(contact)
         let hint = messenger.map { "Message \(first) on \($0.label)" } ?? "No messenger or phone number saved"
         return HStack(alignment: .center, spacing: 10) {
-            ProfileSideAction(label: "Invite", glyph: .invite, identifier: "profile-invite",
+            ProfileSideAction(label: "Invite to SocialHub", glyph: .invite, identifier: "profile-invite",
                               accessibility: "Invite \(first) to SocialHub") {
                 Haptics.tap()
                 model.contactInvite(contact.id)

@@ -195,6 +195,7 @@ struct ContactFormView: View {
             if let openPlatform { platformDetails(openPlatform) }
             nameField
             PlacePicker(value: $draft.meetingPlace, fallback: placeFallback, autoLocate: autoLocate, gatherings: gatherings,
+                        previousPlaces: model.state.contacts.compactMap(\.meetingPlace),
                         onLocated: { here in prefillCity(at: here) },
                         onChoose: changePlace)
             HomeCitiesField(value: draft.homeCities) { cities, added in

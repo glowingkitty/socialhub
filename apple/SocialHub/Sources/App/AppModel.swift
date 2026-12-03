@@ -176,6 +176,8 @@ final class AppModel: DemoStateHolder {
     var demoVerification: VerificationStatus?
     /// An invite link the app opened (docs/specs/invite-links.md): kept in memory only, never
     /// logged; the invite sheet shows while it is set (Features/Guest/InviteSheet.swift).
+    var connectionScan: ConnectionQR.Code?
+    var contactMedia: ContactMediaSelection?
     var inviteLink: InviteLink?
     /// The fixture demo's invite link version and email setting (web fixtures.ts `demoInvite`).
     var demoInviteVersion = 1
@@ -233,6 +235,7 @@ final class AppModel: DemoStateHolder {
         self.guest = GuestSession(active: GuestPreviewLabel.fixtureGuest, store: profileStore, live: live)
         guest.onError = { [weak self] message in self?.notify(message) }
         live?.onChange = { [weak self] in self?.mirrorLive() }
+        live?.onContactsChanged = { [weak self] in Task { await self?.loadLiveContacts() } }
         live?.isChatMuted = { [weak self] id in
             guard let chat = self?.state.conversations.first(where: { $0.id == id }) else { return false }
             return ChatActions.isMuted(chat, now: Date())
@@ -384,7 +387,16 @@ final class AppModel: DemoStateHolder {
         push(route)
     }
 
+    func openConnectionScan(_ code: ConnectionQR.Code) {
+        select(.chats)
+        withAnimation(Motion.fade) { connectionScan = code }
+    }
+
     func openPostURL(_ url: URL) {
+        if guest.isLive, let code = ConnectionQR.parse(url.absoluteString) {
+            openConnectionScan(code)
+            return
+        }
         // `/i/<token>#f=<fingerprint>&n=<name>`: someone's invite link (docs/specs/invite-links.md);
         // the invite sheet opens over People (web captureInviteLink → `/#people`).
         if let link = InviteLinks.parse(url) {

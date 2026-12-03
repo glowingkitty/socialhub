@@ -46,7 +46,7 @@ struct ChatScreen: View {
                         .onPinchClose(enabled: true, back)
                     // Files are for accounts: guests see the attach button dimmed with the reason.
                     MessageComposer(onSend: send, onSticker: sendSticker,
-                                    attachLockedReason: model.guest.active ? "Create an account to send files" : nil,
+                                    attachLockedReason: model.guest.active ? "Create a free account to send photos and files" : nil,
                                     onSendFile: model.guest.isLive ? sendFile : nil,
                                     onSendMedia: { text, sources, prepared, files in
                                         Haptics.tap()

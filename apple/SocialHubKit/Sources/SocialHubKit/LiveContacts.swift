@@ -21,7 +21,14 @@ public enum LiveContactMap {
         guard let id = contact["id"].string, let object = contact["photo"]["object_id"].string else { return nil }
         return "core:\(id):\(object)"
     }
-    public static func isCorePhoto(_ id: String?) -> Bool { id?.hasPrefix("core:") == true }
+    public static func isCorePhoto(_ id: String?) -> Bool {
+        id?.hasPrefix("core:") == true || id?.hasPrefix("core-background:") == true
+    }
+
+    private static func backgroundId(_ contact: JSONValue) -> String? {
+        guard let id = contact["id"].string, let object = contact["background"].string else { return nil }
+        return "core-background:\(id):\(object)"
+    }
 
     /// Draft → whole-contact form (web `toCoreForm`); account ids only for accounts the core knows.
     public static func coreForm(_ draft: ContactDraft, existing: SavedContact?) -> JSONValue {
@@ -60,6 +67,13 @@ public enum LiveContactMap {
         return .object(form)
     }
 
+    public static func meetingPlace(_ m: JSONValue) -> MeetingPlace? {
+        guard let name = m["name"].text else { return nil }
+        return MeetingPlace(name: name, address: m["address"].string, city: m["city"].string,
+                            country: m["country"].string, latitude: m["latitude"].double,
+                            longitude: m["longitude"].double, source: m["source"].text ?? "typed")
+    }
+
     /// Core contact view → the app's saved contact (web `toSavedContact`).
     public static func savedContact(_ c: JSONValue) -> SavedContact? {
         guard let id = c["id"].string else { return nil }
@@ -77,10 +91,7 @@ public enum LiveContactMap {
                                  phone: a["phone"].string, note: a["note"].string, addedAt: a["added_at"].string ?? created,
                                  via: a["via"].text ?? "typed")
         }
-        let m = c["met"]
-        let met = m.isNull ? nil : MeetingPlace(name: m["name"].string ?? "", address: m["address"].string, city: m["city"].string,
-                                                country: m["country"].string, latitude: m["latitude"].double,
-                                                longitude: m["longitude"].double, source: m["source"].text ?? "typed")
+        let met = meetingPlace(c["met"])
         let h = c["home_address"]
         let home = h.isNull ? nil : HomeAddress(label: h["label"].string ?? "", street: h["street"].string, housenumber: h["housenumber"].string,
                                                 postcode: h["postcode"].string, city: h["city"].string, country: h["country"].string,
@@ -90,7 +101,7 @@ public enum LiveContactMap {
                             updatedAt: c["updated_at"].string, photoId: photoId(c),
                             homeCities: (c["home_cities"].array ?? []).compactMap { $0["name"].text }, meetingPlace: met,
                             homeAddress: home, homeCityPoints: points.isEmpty ? nil : points,
-                            closeFriend: c["relationship"].string == "close_friend")
+                            closeFriend: c["relationship"].string == "close_friend", backgroundId: backgroundId(c))
     }
 }
 
@@ -117,6 +128,57 @@ extension LiveSession {
     public func contactPhoto(_ photoId: String) async throws -> Data {
         let parts = photoId.split(separator: ":")
         guard parts.count == 3 else { throw CoreError("invalid_photo_id") }
-        return try await client.contactPhoto(id: String(parts[1]))
+        return try await client.contactPhoto(id: (parts[0] == "core-background" ? "background:" : "") + parts[1])
+    }
+
+    public func saveContactBackground(_ id: String, photo: Data?) async throws -> SavedContact {
+        let saved = try await call("contact_background_set", ["id": .string(id)], bytes: photo)
+        guard let contact = LiveContactMap.savedContact(saved) else { throw CoreError("invalid_contact") }
+        return contact
+    }
+}
+
+public struct ScannedConnection: Sendable {
+    let code: ConnectionQR.Code
+    let ticket: String
+    let peer: JSONValue
+    public let personId: String
+    public let prefill: PrivateProfile.Prefill
+}
+
+extension LiveSession {
+    public func previewConnection(_ code: ConnectionQR.Code) async throws -> ScannedConnection {
+        await start()
+        let result = try await call("connection_preview", ["token": .string(code.token), "key": code.key.map(JSONValue.string) ?? .null])
+        let peer = result["peer"]
+        guard let id = peer["id"].text, let ticket = result["ticket"].text else { throw CoreError("invalid_connection_code") }
+        let person = personId(id)
+        guard person != "me" else { throw CoreError("own_connection_code") }
+        var namedCode = code
+        if namedCode.username.isEmpty { namedCode.username = peer["username"].text ?? "" }
+        let shared = result["shared"]
+        let prefill = PrivateProfile.prefill(code: namedCode, personId: person, shared: shared.isNull ? nil : shared)
+        return ScannedConnection(code: code, ticket: ticket, peer: peer, personId: person, prefill: prefill)
+    }
+
+    public func saveScannedContact(_ scan: ScannedConnection) async throws -> SavedContact {
+        if phase == .signedOut { _ = try await call("guest_start") }
+        if let existing = PrivateMessengers.record(for: scan.personId, in: try await loadContacts()) { return existing }
+        return try await saveContact(scan.prefill.draft, id: nil, existing: nil, photo: scan.prefill.photo, removePhoto: false)
+    }
+
+    public func redeemConnection(_ scan: ScannedConnection) async throws {
+        try await connectDevice(.connect)
+        try await call("connection_redeem", ["ticket": .string(scan.ticket), "token": .string(scan.code.token), "peer": scan.peer])
+        _ = remember(scan.peer)
+        try? await refreshConnections()
+    }
+
+    public func shareMeetingPlace(with peer: String, place: MeetingPlace, on contact: SavedContact) async throws {
+        var draft = ContactDraft(contact: contact)
+        draft.meetingPlace = place
+        _ = try await saveContact(draft, id: contact.id, existing: contact, photo: nil, removePhoto: false)
+        try await call("meeting_place_share", ["peer_id": .string(String(peer.dropFirst(5))),
+                                               "place": LiveContactMap.coreForm(draft, existing: contact)["met"]])
     }
 }

@@ -66,6 +66,7 @@ public struct LivePerson: Identifiable, Equatable, Sendable {
     public var picture: String? = nil
     /// The shown picture is their public one and it is labelled AI generated.
     public var pictureAi = false
+    public var meetingPlace: MeetingPlace? = nil
     /// Public interests from their public profile (`connections` rows; LiveInterests.swift).
     public var interests: [String] = []
     /// A connection's private interests, from their end-to-end encrypted private profile
@@ -395,6 +396,8 @@ public final class LiveSession {
 
     /// After a deletion: nothing of the identity stays in memory; the local profile is gone too.
     func forgetIdentity() {
+        seenDirectConnections.removeAll()
+        lastPeerImagePoll = .distantPast
         stopPolling()
         loadedChats = []
         people = []
@@ -516,6 +519,10 @@ public final class LiveSession {
         try await setPrivateName(name)
     }
 
+    private var seenDirectConnections: Set<String> = []
+    private var lastPeerImagePoll = Date.distantPast
+    public var onContactsChanged: (() -> Void)?
+
     // MARK: Poll loop
 
     public func startPolling() {
@@ -558,9 +565,24 @@ public final class LiveSession {
         defer { polling = false }
         do {
             try? await syncNames()
+            if clock().timeIntervalSince(lastPeerImagePoll) >= Self.peerImageRefetch, !connections.isEmpty {
+                lastPeerImagePoll = clock()
+                refreshPeerImagesLater()
+            }
             // The first poll learns the connections (later: after name changes and accepted requests).
             if !ready { try? await refreshConnections() }
             let (nextIncoming, nextOutgoing) = try await fetchRequests()
+            if let direct = try? await call("connection_requests", ["scanned": .bool(true)]) {
+                let fresh = (direct.array ?? []).compactMap(requestView).filter { seenDirectConnections.insert($0.id).inserted }
+                if !fresh.isEmpty {
+                    try? await refreshConnections()
+                    for request in fresh {
+                        push(InAppBanner(id: "connected-\(request.id)", kind: .accepted, title: "\(request.name) connected with you",
+                                         body: "You can chat now", avatar: request.avatar, target: .person(request.personId), personId: request.personId))
+                    }
+                }
+            }
+            if isSignedIn, (try? await call("contact_invites_sync")) == .bool(true) { onContactsChanged?() }
             if ready {
                 let known = Set(incoming.map(\.id))
                 for request in nextIncoming where !known.contains(request.id) {
@@ -590,7 +612,8 @@ public final class LiveSession {
                     if isChatMuted?(id) == true { try? await readChat(id); continue }
                     if let latest = try? await latestMessage(id), !latest.own {
                         push(.message(id: "\(id)-\(sequence)", sender: latest.sender, text: latest.text, conversationId: id,
-                                      avatar: latest.personId.flatMap { person($0)?.picture } ?? "", personId: latest.personId))
+                                      avatar: latest.personId.flatMap { person($0)?.picture } ?? "", personId: latest.personId,
+                                      groupPhoto: chat(id)?.group?.photo))
                     }
                 }
             }
@@ -621,6 +644,17 @@ public final class LiveSession {
     func syncNames() async throws {
         let result = try await call("peer_cards_sync")
         applyMutuals(result["mutuals"].object)
+        if let places = result["meeting_places"].object {
+            var changed = false
+            for index in people.indices {
+                guard let raw = places[people[index].coreId],
+                      let place = LiveContactMap.meetingPlace(raw),
+                      people[index].meetingPlace != place else { continue }
+                people[index].meetingPlace = place
+                changed = true
+            }
+            if changed { onChange?() }
+        }
         var next: [String: String] = [:]
         for (id, value) in result["names"].object ?? [:] { if let name = value.text { next[id] = name } }
         // Connections are shown by their private name (connections only), else the username.
@@ -779,7 +813,7 @@ public final class LiveSession {
                 let code = try await connectionCode()
                 // Only an account has a username for the QR text; a guest's name stays in the
                 // encrypted private profile (the QR's key opens it), never in the QR in clear text.
-                connectionQRText = ConnectionQR.text(token: code.token, username: isSignedIn ? username : "", key: code.profileKey)
+                connectionQRText = ConnectionQR.url(token: code.token, username: isSignedIn ? username : "", key: code.profileKey)
                 connectionCodeError = nil
                 wait = .milliseconds(max(1_000, code.refreshInMs))
             } catch {

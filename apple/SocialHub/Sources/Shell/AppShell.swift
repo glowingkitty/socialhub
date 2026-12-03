@@ -268,6 +268,11 @@ struct AppShell: View {
                     ProfileImagesSheet(live: live, close: { withAnimation(Motion.fade) { model.guest.profileImagesOpen = false } })
                         .zIndex(29)
                 }
+                if let media = model.contactMedia {
+                    ContactMediaViewer(selection: media, close: { withAnimation(Motion.fade) { model.contactMedia = nil } })
+                        .id(media)
+                        .zIndex(29)
+                }
                 if let kind = model.guest.profileMediaSheet, let live = model.guest.live, live.isSignedIn {
                     ProfileMediaSheet(kind: kind, live: live, name: live.ownPrivateName ?? live.username,
                                       close: { withAnimation(Motion.fade) { model.guest.profileMediaSheet = nil } })
@@ -307,6 +312,11 @@ struct AppShell: View {
                 if let variant = ProfileNamesPreviews.launch {
                     ProfileNamesPreviewLayer(variant: variant)
                         .zIndex(35)
+                }
+                if let scan = model.connectionScan {
+                    ConnectionScanSheet(code: scan)
+                        .id(scan.token)
+                        .zIndex(29)
                 }
                 if let prompt = model.guest.prompt {
                     LocalProfileSheet(prompt: prompt)
@@ -421,7 +431,7 @@ struct AppShell: View {
             .animation(Motion.fade, value: model.itemSheet)
             .holdsShellControls(when: model.guest.prompt != nil || model.inviteLink != nil || model.guest.renameOpen
                                 || model.guest.profileImagesOpen || model.guest.live?.signupPhotoStep != nil
-                                || model.guest.profileMediaSheet != nil || model.guest.live?.signupBackgroundStep == true
+                                || model.contactMedia != nil || model.connectionScan != nil || model.guest.profileMediaSheet != nil || model.guest.live?.signupBackgroundStep == true
                                 || model.guest.live?.signupInterestsStep == true || model.signupInterestsOpen
                                 || model.guest.legalDoc != nil || model.postDialog != nil || model.postMenu != nil
                                 || model.commentMenu != nil || model.itemSheet != nil)

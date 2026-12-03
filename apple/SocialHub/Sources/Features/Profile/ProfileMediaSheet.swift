@@ -19,16 +19,33 @@ struct ProfileMediaSheet: View {
     var name: String?
     let close: () -> Void
 
+    @State private var audience: ProfileImageKind = .private
+
     var body: some View {
-        ProfileMediaSheetFrame(kind: kind, close: close) {
-            if kind == .picture {
-                ProfilePictureSlot(kind: .private, live: live)
-                ProfilePictureSlot(kind: .public, live: live)
-            } else {
-                LiveProfileBackgroundPicker(kind: .private, live: live, name: name, compact: true)
-                LiveProfileBackgroundPicker(kind: .public, live: live, name: name, compact: true)
+        FullProfileMediaViewer(title: kind.title, close: close) {
+            HStack(spacing: 16) {
+                ProfileButton(title: "Private", kind: audience == .private ? .primary : .outline, identifier: "profile-media-private") {
+                    audience = .private
+                }
+                .accessibilityAddTraits(audience == .private ? .isSelected : [])
+                ProfileButton(title: "Public", kind: audience == .public ? .primary : .outline, identifier: "profile-media-public") {
+                    audience = .public
+                }
+                .accessibilityAddTraits(audience == .public ? .isSelected : [])
             }
+            Group {
+                if kind == .picture {
+                    ProfilePictureSlot(kind: audience, live: live, previewSize: 280)
+                } else {
+                    LiveProfileBackgroundPicker(kind: audience == .private ? .private : .public, live: live, name: name, compact: true)
+                }
+            }
+            .id(audience)
         }
+        .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { drag in
+            guard abs(drag.translation.width) > abs(drag.translation.height) * 1.5 else { return }
+            audience = drag.translation.width < 0 ? .public : .private
+        })
     }
 }
 
@@ -88,11 +105,13 @@ struct ProfileMediaSheetFrame<Slots: View>: View {
 private struct ProfilePictureSlot: View {
     @State private var picker: ProfileImagePickerModel
     let live: LiveSession
+    let previewSize: CGFloat
 
-    init(kind: ProfileImageKind, live: LiveSession) {
+    init(kind: ProfileImageKind, live: LiveSession, previewSize: CGFloat = 120) {
         _picker = State(initialValue: ProfileImagePickerModel(kind: kind, backend: live,
                                                               prepare: { try await ProfileImageProcessing.prepare($0) }))
         self.live = live
+        self.previewSize = previewSize
     }
 
     var body: some View {
@@ -100,7 +119,7 @@ private struct ProfilePictureSlot: View {
                                onChoose: { load in Task { await picker.choose(load) } },
                                onSave: { Task { await picker.save() } },
                                onRemove: { Task { await picker.remove() } },
-                               onCancel: { picker.reset() })
+                               onCancel: { picker.reset() }, previewSize: previewSize)
             .onChange(of: live.ownProfileImages[picker.kind]) { _, _ in
                 if picker.state == .empty || picker.state.isDone { picker.reset() }
             }
@@ -118,6 +137,7 @@ struct ProfilePictureSlotView: View {
     let onSave: () -> Void
     let onRemove: () -> Void
     let onCancel: () -> Void
+    var previewSize: CGFloat = 120
     @State private var item: PhotosPickerItem?
 
     private var errorColor: Color { theme.isDark ? .hex(0xff9d8f) : .hex(0xa52a2a) }
@@ -186,15 +206,15 @@ struct ProfilePictureSlotView: View {
                     .accessibilityHidden(true)
                 }
             }
-            .frame(width: 120, height: 120)
+            .frame(width: previewSize, height: previewSize)
             .clipShape(Circle())
             .shadow(color: state.preview == nil ? .clear : theme.shadow, radius: 9, x: 0, y: 5)
             if state.step == "checking" {
-                PickerSpinner().frame(width: 120, height: 120)
+                PickerSpinner().frame(width: previewSize, height: previewSize)
             }
             if state.showsAiLabel { AiLabel(compact: true) }
         }
-        .frame(width: 120, height: 120)
+        .frame(width: previewSize, height: previewSize)
     }
 
     private var actions: some View {

@@ -163,18 +163,13 @@ standard algorithm, not provided within the Apple operating system" must upload 
 declaration when it is distributed on the App Store in France. Nothing is proprietary, so no CCATS is
 needed (US: mass-market encryption, Category 5 Part 2, 5D992.c).
 
-So neither target sets `ITSAppUsesNonExemptEncryption` (project.yml). `NO` would wrongly claim
-exempt encryption, and `YES` without an approved compliance code is refused at upload ("Invalid
-Export Compliance Code", seen 27 Nov 2026 with no encryption declaration on the app). Consequences:
-- App Store Connect asks the export compliance questions for each build ("Missing Compliance").
-  Answers: uses encryption, yes; algorithms: **standard encryption algorithms instead of, or in
-  addition to, Apple's operating system**; available in France: answer for the actual distribution.
-  With France excluded no documents are needed.
-- Before an App Store release that includes France: upload the French encryption declaration
-  (App Information > App Encryption Documentation). Apple then issues a code; add it as
-  `ITSEncryptionExportComplianceCode` in project.yml and the per-build question disappears.
-- US reporting: since the 2021 EAR changes, mass-market encryption software generally needs no
-  annual self-classification report; confirm this when the app goes on the App Store.
+The iOS beta sets `ITSAppUsesNonExemptEncryption` to `NO`, matching the value
+recorded in App Store Connect for the last iOS TestFlight build. The last macOS build has an
+unset value in App Store Connect, and Apple has issued no approved declaration code. macOS
+keeps the per-build questionnaire. Choose standard encryption algorithms in addition to
+Apple’s operating system, and answer the France question for the actual distribution. For
+French App Store distribution, upload the French encryption declaration under **App Information
+→ App Encryption Documentation**, then record the approved code in `ITSEncryptionExportComplianceCode`.
 
 ## Written but unrun
 
@@ -1808,6 +1803,11 @@ reminder cancelled on another device before this device syncs) will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Onboarding and scan to chat (3 December 2026). Compare the [Apple parity report](../docs/reports/apple-parity-gaps.md)
+  with the live web proof. The app uses the system photo picker and MapKit. External camera
+  links open the web; in-app scans open the native consent and chat flow. The report lists
+  remaining differences and the queued iOS and macOS release status.
 
 - Profile backgrounds and own-profile sheets (web `c09ce9a`, ported 30 Nov 2026; see "Written but
   unrun"). Parity pass (web TSX/CSS vs the Swift views, side by side):

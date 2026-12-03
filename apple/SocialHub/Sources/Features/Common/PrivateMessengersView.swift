@@ -249,18 +249,6 @@ struct MessengerCirclesView: View {
                 }
                 .frame(width: 48, height: 48)
                 .padding(.leading, 8)
-                if locked {
-                    // Only visible to you: a small lock on the circle's lower right.
-                    Image(systemName: "lock.fill")
-                        .font(.system(size: 8, weight: .bold))
-                        .foregroundStyle(theme.muted)
-                        .frame(width: 18, height: 18)
-                        .background(Circle().fill(theme.surface))
-                        .overlay(Circle().strokeBorder(theme.line, lineWidth: 1))
-                        .offset(x: 42, y: 32)
-                        .allowsHitTesting(false)
-                        .accessibilityHidden(true)
-                }
                 if editMode && mine(entry) {
                     Button { Task { await remove(entry) } } label: {
                         Text("×")
@@ -277,7 +265,9 @@ struct MessengerCirclesView: View {
                 }
             }
             .frame(width: 64, height: 48, alignment: .topLeading)
-            Text(entry.value)
+            let host = entry.href.flatMap { URL(string: $0)?.host }
+            Text(entry.field == .other ? (host?.replacingOccurrences(of: #"^www\."#, with: "", options: .regularExpression) ?? entry.field.label)
+                                      : entry.field.label)
                 .font(.lexend(11))
                 .foregroundStyle(theme.muted)
                 .lineLimit(1)

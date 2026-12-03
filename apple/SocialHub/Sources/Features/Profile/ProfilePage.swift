@@ -364,6 +364,7 @@ struct ProfilePage: View {
     private func header(_ person: Person, wide: Bool, topOffset: CGFloat) -> some View {
         // Own profile: the private name large, @username small below (web ProfileHeader, display-name.ts).
         let name = own ? DisplayName.privateName(person) : person.name
+        let saved = PrivateMessengers.record(for: person.id, in: model.state.contacts)
         return ProfileHeaderView(name: name, handle: own ? DisplayName.ownHandleLine(name: name, handle: person.handle) : nil,
                           photo: person.avatar, personId: person.id,
                           dummy: !own && model.isFiller(person: person),
@@ -373,7 +374,9 @@ struct ProfilePage: View {
                           bio: person.tagline, topOffset: topOffset, wide: wide,
                           onMetAt: showMetHere,
                           background: ProfileBackgrounds.shown(for: person),
-                          onEditPicture: ownMediaEditable ? { openMediaSheet(.picture) } : nil,
+                          onEditPicture: ownMediaEditable ? { openMediaSheet(.picture) } : saved.map { contact in
+                              { model.contactMedia = .init(contactId: contact.id, kind: .picture, personId: person.id) }
+                          },
                           onEditBackground: ownMediaEditable && model.guest.live?.profileBackgroundsAvailable == true
                             ? { openMediaSheet(.background) } : nil,
                           cornerTop: own && model.topRoute?.isOwnProfile != true ? 72 : (topOffset > 0 ? 118 : 72)) {

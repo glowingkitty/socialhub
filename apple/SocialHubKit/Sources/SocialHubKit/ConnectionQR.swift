@@ -31,14 +31,26 @@ public enum ConnectionQR {
         return fields.isEmpty ? token : "\(token)#\(fields.joined(separator: "&"))"
     }
 
-    /// The code of a scanned text, or nil for any other text.
+    public static func url(token: String, username: String, key: String? = nil, origin: String = ShareLinks.liveOrigin) -> String {
+        let suffix = text(token: token, username: username, key: key).components(separatedBy: "#").dropFirst().first
+        return "\(origin)/connect#c=\(token)" + (suffix.map { "&" + $0 } ?? "")
+    }
+
+    /// The code of a scanned link or a legacy QR.
     public static func parse(_ text: String) -> Code? {
         // JavaScript `split("#", 2)`: the first two pieces, later pieces dropped.
         let parts = text.trimmingCharacters(in: .whitespacesAndNewlines).components(separatedBy: "#")
-        let token = parts[0]
         let suffix = parts.count > 1 ? parts[1] : ""
-        guard token.wholeMatch(of: Self.token) != nil else { return nil }
         let params = fragment(suffix)
+        let token: String
+        if let url = URL(string: parts[0]), let host = url.host {
+            guard ["https", "http"].contains(url.scheme ?? ""), ShareLinks.hosts.contains(host),
+                  url.path == "/connect", let value = params["c"] else { return nil }
+            token = value
+        } else {
+            token = parts[0]
+        }
+        guard token.wholeMatch(of: Self.token) != nil else { return nil }
         let name = params["u"].flatMap { $0.wholeMatch(of: Self.username) != nil ? $0 : nil } ?? ""
         let key = params["k"].flatMap { $0.wholeMatch(of: Self.key) != nil ? $0 : nil }
         return Code(token: token, username: name, key: key)

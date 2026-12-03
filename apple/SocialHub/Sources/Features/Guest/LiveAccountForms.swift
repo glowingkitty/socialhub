@@ -103,30 +103,61 @@ struct LiveSignupForm: View {
                 Text("We sent a 6-digit code to \(email).")
                     .font(.lexend(13.6)).foregroundStyle(theme.muted)
                 AccountField(label: "Code from the email", text: $code, identifier: "signup-code", numeric: true, kind: .code)
+                HStack {
+                    TextLink(title: "Send a new code") { submit(resend: true) }
+                    TextLink(title: "Change email") {
+                        verification = ""
+                        code = ""
+                        error = ""
+                    }
+                }
+                .disabled(busy)
                 SignupUsernameField(name: $username, check: $check)
                 AccountField(label: "Password", text: $password, secure: true, identifier: "signup-password", kind: .newPassword)
             }
             AccountError(text: error)
             ProfileButton(title: verification.isEmpty ? "Send code" : "Create account", kind: .primary,
-                          identifier: "signup-submit", action: submit)
+                          identifier: "signup-submit", action: { submit() })
                 .disabled(busy)
                 .opacity(busy ? 0.6 : 1)
         }
         .onAppear { if username.isEmpty { username = model.guest.username } }
     }
 
-    private func submit() {
+    private func submit(resend: Bool = false) {
         guard let live = model.guest.live, !busy else { return }
-        if !verification.isEmpty, !LocalUsername.problem(username).isEmpty || check?.available == false { return }
+        let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        let requestCode = verification.isEmpty || resend
+        if requestCode {
+            guard address.range(of: #"^[^\s@]+@[^\s@]+\.[^\s@]+$"#, options: .regularExpression) != nil else {
+                error = "Enter a valid email address."
+                return
+            }
+        } else {
+            guard code.utf8.count == 6, code.utf8.allSatisfy({ (48...57).contains($0) }) else {
+                error = "Enter the 6-digit code from your email."
+                return
+            }
+            let problem = LocalUsername.problem(username)
+            guard problem.isEmpty, check?.available != false else {
+                error = problem.isEmpty ? "That username is already taken. Pick another one." : problem
+                return
+            }
+            guard password.count >= 12 else {
+                error = "Choose a password with at least 12 characters."
+                return
+            }
+        }
         busy = true
         error = ""
         Task {
             defer { busy = false }
             do {
-                if verification.isEmpty {
-                    verification = try await live.requestEmailCode(email.trimmingCharacters(in: .whitespaces))
+                if requestCode {
+                    verification = try await live.requestEmailCode(address)
+                    code = ""
                 } else {
-                    try await live.signUp(email: email.trimmingCharacters(in: .whitespaces), username: username,
+                    try await live.signUp(email: address, username: username,
                                           password: password, verificationId: verification, code: code)
                     model.notify("Your account is ready.")
                     done()

@@ -26,6 +26,7 @@ struct PlacePicker: View {
     var autoLocate = false
     /// Events and spaces: the closest one within 300 m is preferred over map places.
     var gatherings: [MeetingPlace] = []
+    var previousPlaces: [MeetingPlace] = []
     /// What the place is for: where you met someone (add contact) or where a post is from (composer).
     var purpose: PlacePurpose = .met
     /// Look up your position as soon as the picker opens (the person just asked for a place).
@@ -42,6 +43,7 @@ struct PlacePicker: View {
     @State private var nearbyState: NearbyState = .none
     @State private var position: GeoPoint?
     @State private var nearby: [NearbyPlace] = []
+    @State private var showNearby = true
     @State private var query = ""
     @State private var results: [MeetingPlace] = []
     @State private var searching = false
@@ -219,7 +221,7 @@ struct PlacePicker: View {
             } else if searching {
                 status("Searching…")
             }
-            if !nearby.isEmpty && query.trimmingCharacters(in: .whitespaces).isEmpty {
+            if showNearby && !nearby.isEmpty && query.trimmingCharacters(in: .whitespaces).isEmpty {
                 VStack(spacing: 5.6) {
                     ForEach(nearby.prefix(6)) { item in
                         placeRow(item.place, detail: "\(item.kind) · \(Self.distanceLabel(item.distance))", selected: isSelected(item))
@@ -299,6 +301,7 @@ struct PlacePicker: View {
     }
 
     private func choose(_ place: MeetingPlace) {
+        showNearby = false
         change(place)
         query = ""
         results = []
@@ -371,14 +374,25 @@ struct PlacePicker: View {
             onLocated(here)
             stage = .here
             nearbyState = .loading
+            showNearby = true
             // A nearby event or space comes first: that is most likely where you met (or posted from).
             let gathering = PrivateProfile.nearestGathering(to: here, in: gatherings).map {
                 NearbyPlace(id: "gathering:\($0.place.name)", place: $0.place, kind: "Event or space", distance: $0.distance)
             }
+            let position = CLLocation(latitude: here.latitude, longitude: here.longitude)
+            var seen: Set<String> = []
+            let history: [NearbyPlace] = previousPlaces.compactMap { place in
+                guard let point = place.point else { return nil }
+                let distance = position.distance(from: CLLocation(latitude: point.latitude, longitude: point.longitude))
+                let id = place.name.lowercased()
+                guard distance <= 1500, seen.insert(id).inserted else { return nil }
+                return NearbyPlace(id: "history:\(id)", place: place, kind: "Previously used", distance: distance)
+            }.sorted { $0.distance < $1.distance }
+            let preferred = history + (gathering.map { [$0] } ?? [])
             do {
                 let found = try await PlaceLookup.nearby(here)
                 guard open.value else { return }
-                let places = (gathering.map { [$0] } ?? []) + found
+                let places = preferred + found.filter { !seen.contains($0.place.name.lowercased()) }
                 nearby = places
                 nearbyState = .ready
                 if value == nil {
@@ -387,9 +401,9 @@ struct PlacePicker: View {
             } catch {
                 guard open.value else { return }
                 nearbyState = .failed
-                if let gathering {
-                    nearby = [gathering]
-                    if value == nil { change(gathering.place) }
+                if let first = preferred.first {
+                    nearby = preferred
+                    if value == nil { change(first.place) }
                 } else if value == nil {
                     change(MeetingPlace(name: "Here", latitude: here.latitude, longitude: here.longitude, source: "here"))
                 }

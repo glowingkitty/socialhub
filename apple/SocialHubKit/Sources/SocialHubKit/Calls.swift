@@ -41,6 +41,7 @@ public enum CallEnd: String, Sendable {
     case answeredElsewhere = "answered_elsewhere"
     case notAllowed = "not_allowed"
     case microphone
+    case guestLimit = "guest_daily_call_limit"
 }
 public struct CallCode: Equatable, Sendable {
     public var emoji: [String]
@@ -110,6 +111,7 @@ public enum CallText {
         case .failed: return "Call failed. Check your connection and try again."
         case .answeredElsewhere: return "Answered on another device"
         case .notAllowed: return "You can only call people you’re connected with."
+        case .guestLimit: return "Guests can talk for up to 30 minutes per day. Try again tomorrow or create a free account."
         case .microphone: return "SocialHub needs your microphone for calls."
         default: return "Call ended"
         }
@@ -729,7 +731,7 @@ public final class CallEngine: CallSurface {
         } catch {
             let text = String(describing: error)
             let reason: CallEnd = ["not_connected", "account_suspended"].contains { text.contains($0) }
-                ? .notAllowed : text.contains("call_in_progress") ? .busy : .failed
+                ? .notAllowed : text.contains("call_in_progress") ? .busy : text.contains("guest_daily_call_limit") ? .guestLimit : .failed
             return await finish(s, reason, tell: false)
         }
         guard session === s, let id = started["id"].string else { return }
@@ -766,7 +768,12 @@ public final class CallEngine: CallSurface {
     public func accept(video: Bool) async {
         guard let s = session, !s.caller, s.view.phase == .incoming else { return }
         update(s) { $0.phase = .connecting }
-        do { try await setState(s.view.id, "answered") } catch { return await finish(s, .answeredElsewhere, tell: false) }
+        do {
+            try await setState(s.view.id, "answered")
+        } catch {
+            let reason: CallEnd = CoreErrors.code(error) == "guest_daily_call_limit" ? .guestLimit : .answeredElsewhere
+            return await finish(s, reason, tell: false)
+        }
         let media = makeMedia()
         guard await media.requestMicrophone() else { return await finish(s, .microphone, tell: true) }
         guard let turn = try? await core.callOp("call_turn", ["call_id": .string(s.view.id)]) else {

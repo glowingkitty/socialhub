@@ -1,0 +1,34 @@
+# Apple parity gaps
+
+Reviewed 3 December 2026 for iPhone, iPad and Mac against the live web capture and the SwiftUI source. Apple device screenshots depend on the release build.
+
+## Onboarding, People and profiles
+
+| Web state | Apple implementation and remaining differences |
+| --- | --- |
+| Email code and signup errors | Inline validation, resend, change email and the same required account fields. Apple uses system AutoFill. |
+| Full QR link and consent | Native Share displays and copies a full URL. An external camera opens the web flow. In-app camera and paste use the same Rust preview ticket and local encrypted save. The Mac accepts pasted links. Camera and NFC still need a device check. Before consent the Apple sheet blurs the Chats screen. Web can also show the pending peer’s chat header at that stage. |
+| Immediate chat, place and banner | The native port redeems after consent, opens chat, then offers Skip or Save and share. Search closes after selection and nearby history is read from the encrypted address book. MapKit supplies native results. The owner’s banner and the received place are read through the shared core. |
+| Guest calls and attachments | Native copy matches the web, and the same API enforces 30 minutes per UTC day. Live web ringing and E2B call answer and limit passed. Native call setup, media and incoming system presentation still need device verification. |
+| Pictures, backgrounds and About | Manual-contact viewers support Add, Replace and Remove. Own media opens full screen and supports Private and Public tabs or a swipe. Native photo picking uses the system picker. The Apple private picture refresh reads cached peer cards and refetches thumbnails on its existing five-minute interval. |
+| Contact invitations | A personal link uses the shared targeted invite operations. The linked profile uses the peer’s picture first and exposes the inviter’s saved picture as a second view. Some messengers require the platform clipboard before the composer opens. |
+| Zoom | Web buttons keep single-tap behavior and allow browser accessibility zoom. Apple uses native controls and system accessibility zoom. |
+
+## Earlier web changes with native gaps
+
+| Area | Remaining work |
+| --- | --- |
+| Post media metadata | The Apple bridge already uses the shared Rust stripping dispatcher. Verify pass-through and remuxed video, port the public AI marker reupload and add the own-post download action. |
+| Own public profile | Add a public-only profile preview that filters posts and uses the public image and background. The own media viewer already switches between the two variants. |
+| Profile backgrounds | Measure the header circle in the active layout and align the crop editor’s responsive breakpoint with the web. |
+| Moderation and post viewer | Compare expanded captions, the comment edit mark and menu inside the map viewer, and scroll restoration after closing the viewer. |
+| Notifications | Group message banners now use the group picture. Verify the hidden-post alert while the app is closed on a device. |
+| Invite request cards | Compare swipe priority within the People scroll and the fixture guest’s account action. |
+
+See the [onboarding handover](../handovers/3d0fd39f-d078-45b1-a22e-7c8f0ebc0147.md), [invite link handover](../handovers/ae6c6a39.md), [profile background handover](../handovers/profile-backgrounds-1e.md), and [posting and moderation handover](../handovers/00794807-posting-moderation.md).
+
+## Release prerequisites
+
+- Safe cleanup on the shared Mac recovered about 8 GB and left 9.7 GB free. The release script requires at least 10 GB. In **Xcode → Settings → Components**, select an unused simulator runtime such as **watchOS 26.5**, click **–**, and confirm. [Apple’s runtime removal instructions](https://developer.apple.com/documentation/safari-developer-tools/adding-additional-simulators)
+- The App Store Connect key is readable in `~/.appstoreconnect/private_keys/`. The API confirmed access to the app identifier and its Associated Domains, Push Notifications and NFC Tag Reading capabilities. The build keychain contains an Apple Distribution identity. The release script can regenerate distribution profiles with that API key when automatic export fails. Export needs a queued archive to verify.
+- App Store Connect returned zero approved encryption declaration codes. For the last uploaded build it returned an exempt classification for iOS, which the iOS plist now records, and an unset classification for macOS. In App Store Connect, open **App Information → App Encryption Documentation** for the declaration options if a code is required. [Apple’s export compliance instructions](https://developer.apple.com/help/app-store-connect/manage-app-information/determine-and-upload-app-encryption-documentation)

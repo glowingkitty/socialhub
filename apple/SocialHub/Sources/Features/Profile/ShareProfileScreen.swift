@@ -224,6 +224,8 @@ struct ShareProfileScreen: View {
                 }
             }
             .frame(width: side, height: side)
+            .onTapGesture { if live, qr != nil { copy() } }
+            .accessibilityAction(named: Text("Copy connection link")) { if live, qr != nil { copy() } }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(qr == nil ? "Preparing QR code…"
                                 : live ? "Your SocialHub connection QR code" : "QR code opening the displayed sample SocialHub profile")
@@ -425,7 +427,7 @@ struct ShareProfileScreen: View {
     private func copy() {
         if Pasteboard.copy(shareURL) {
             Haptics.success()
-            status = "Profile link copied."
+            status = live ? "Connection link copied." : "Profile link copied."
         } else {
             settingsOpen = true
             status = "Select and copy the profile link below."

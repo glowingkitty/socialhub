@@ -18,8 +18,9 @@ public struct InviteLink: Equatable, Hashable, Sendable {
     public var fingerprint: String
     /// The owner's private name from the link (may be empty).
     public var name: String
-    public init(token: String, fingerprint: String, name: String) {
-        self.token = token; self.fingerprint = fingerprint; self.name = name
+    public var forContact: Bool
+    public init(token: String, fingerprint: String, name: String, forContact: Bool = false) {
+        self.token = token; self.fingerprint = fingerprint; self.name = name; self.forContact = forContact
     }
 }
 
@@ -43,7 +44,7 @@ public enum InviteLinks {
         guard parts.count == 3, parts[0].isEmpty, parts[1] == "i", isToken(parts[2]) else { return nil }
         let fingerprint = value("f", in: fragment) ?? ""
         guard isFingerprint(fingerprint) else { return nil }
-        return InviteLink(token: parts[2], fingerprint: fingerprint, name: cleanName(value("n", in: fragment) ?? ""))
+        return InviteLink(token: parts[2], fingerprint: fingerprint, name: cleanName(value("n", in: fragment) ?? ""), forContact: value("a", in: fragment) == "1")
     }
 
     /// An invite link the app opened (universal link, pasted or scanned): only the SocialHub
@@ -98,6 +99,7 @@ public enum InviteLinks {
         var fragment = "f=" + formEncode(link.fingerprint)
         let name = link.name.trimmingCharacters(in: .whitespacesAndNewlines)
         if !name.isEmpty { fragment += "&n=" + formEncode(name) }
+        if link.forContact { fragment += "&a=1" }
         return "\(base)/i/\(link.token)#\(fragment)"
     }
 

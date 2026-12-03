@@ -171,6 +171,7 @@ struct ProfileHeaderView<Actions: View>: View {
     /// The background this viewer sees (`ProfileBackgrounds.shown`); nil: the plain accent circle.
     var background: ProfileBackground? = nil
     /// Own profile (accounts): tapping the picture or the background opens its sheet.
+    var backgroundData: Data? = nil
     var onEditPicture: (() -> Void)? = nil
     var onEditBackground: (() -> Void)? = nil
     /// Top of the "AI generated" corner label (below the back button); the pencil badge sits 12 lower.
@@ -267,7 +268,12 @@ struct ProfileHeaderView<Actions: View>: View {
                     .frame(width: rect.width, height: rect.height)
                     .offset(x: rect.minX, y: rect.minY)
                     .accessibilityHidden(true)
-                if let background {
+                if let image = PlatformImage.image(backgroundData) {
+                    image.resizable().scaledToFill()
+                        .frame(width: proxy.size.width, height: visible)
+                        .clipShape(FixedEllipse(rect: rect))
+                        .accessibilityIdentifier("profile-header-background")
+                } else if let background {
                     BackgroundFill(path: background.header, crop: background.crop.header,
                                    placeholderKey: personId.map { "cover/\($0)" })
                         .frame(width: proxy.size.width, height: visible)
@@ -282,10 +288,6 @@ struct ProfileHeaderView<Actions: View>: View {
                     .frame(width: proxy.size.width, height: visible)
                     .accessibilityLabel(ProfileMediaKind.background.editLabel)
                     .accessibilityIdentifier("profile-change-background")
-                    Button(action: onEditBackground) { EditBadge(icon: .pencil) }
-                        .buttonStyle(.pressable)
-                        .offset(x: proxy.size.width - 16 - EditBadge.side, y: cornerTop + 12)
-                        .accessibilityHidden(true)
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
@@ -339,7 +341,6 @@ struct ProfileHeaderView<Actions: View>: View {
                 Button(action: onEditPicture) {
                     Circle().fill(Color.clear).contentShape(Circle())
                         .frame(width: 170, height: 170)
-                        .overlay(alignment: .bottomTrailing) { EditBadge(icon: .camera).padding(170 * 0.06) }
                 }
                 .buttonStyle(.pressable)
                 .accessibilityLabel(ProfileMediaKind.picture.editLabel)
@@ -349,60 +350,6 @@ struct ProfileHeaderView<Actions: View>: View {
     }
 }
 
-/// The small round hint on your own picture (camera) and background (pencil): web `.edit-badge`.
-struct EditBadge: View {
-    enum Icon { case camera, pencil }
-    static let side: CGFloat = 30
-    @Environment(\.theme) private var theme
-    let icon: Icon
-
-    var body: some View {
-        EditBadgeGlyph(icon: icon)
-            .stroke(theme.ink, style: StrokeStyle(lineWidth: 2 * 16 / 24, lineCap: .round, lineJoin: .round))
-            .frame(width: 16, height: 16)
-            .frame(width: Self.side, height: Self.side)
-            .background(Circle().fill(theme.page.opacity(0.88)))
-            .shadow(color: theme.shadow, radius: 6, x: 0, y: 3)
-            .accessibilityHidden(true)
-    }
-}
-
-/// The web's 24×24 camera and pencil stroke icons (ProfileHeader.tsx `icons.camera` / `icons.pencil`).
-private struct EditBadgeGlyph: Shape {
-    let icon: EditBadge.Icon
-
-    func path(in rect: CGRect) -> Path {
-        var p = Path()
-        switch icon {
-        case .camera:
-            p.move(to: CGPoint(x: 4, y: 8.5))
-            p.addArc(center: CGPoint(x: 6.5, y: 8.5), radius: 2.5, startAngle: .degrees(180), endAngle: .degrees(270), clockwise: false)
-            p.addLine(to: CGPoint(x: 8.1, y: 6))
-            p.addLine(to: CGPoint(x: 9.5, y: 4))
-            p.addLine(to: CGPoint(x: 14.5, y: 4))
-            p.addLine(to: CGPoint(x: 15.9, y: 6))
-            p.addLine(to: CGPoint(x: 17.5, y: 6))
-            p.addArc(center: CGPoint(x: 17.5, y: 8.5), radius: 2.5, startAngle: .degrees(270), endAngle: .degrees(360), clockwise: false)
-            p.addLine(to: CGPoint(x: 20, y: 16.5))
-            p.addArc(center: CGPoint(x: 17.5, y: 16.5), radius: 2.5, startAngle: .degrees(0), endAngle: .degrees(90), clockwise: false)
-            p.addLine(to: CGPoint(x: 6.5, y: 19))
-            p.addArc(center: CGPoint(x: 6.5, y: 16.5), radius: 2.5, startAngle: .degrees(90), endAngle: .degrees(180), clockwise: false)
-            p.closeSubpath()
-            p.addEllipse(in: CGRect(x: 12 - 3.4, y: 12.5 - 3.4, width: 6.8, height: 6.8))
-        case .pencil:
-            p.move(to: CGPoint(x: 4, y: 20))
-            p.addLine(to: CGPoint(x: 8, y: 20))
-            p.addLine(to: CGPoint(x: 19, y: 9))
-            p.addCurve(to: CGPoint(x: 15, y: 5), control1: CGPoint(x: 20.5, y: 7.5), control2: CGPoint(x: 16.5, y: 3.5))
-            p.addLine(to: CGPoint(x: 4, y: 16))
-            p.closeSubpath()
-            p.move(to: CGPoint(x: 13.5, y: 6.5))
-            p.addLine(to: CGPoint(x: 17.5, y: 10.5))
-        }
-        let scale = min(rect.width, rect.height) / 24
-        return p.applying(CGAffineTransform(scaleX: scale, y: scale).translatedBy(x: rect.minX / scale, y: rect.minY / scale))
-    }
-}
 
 // MARK: Actions row pieces
 

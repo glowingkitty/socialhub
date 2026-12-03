@@ -14,14 +14,17 @@ struct CompactSheet<Content: View>: View {
     @Environment(\.theme) private var theme
     let label: String
     var maxWidth: CGFloat = 420
+    var connection = false
+    @Environment(\.accessibilityReduceMotion) private var reducedMotion
     let onClose: () -> Void
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         GeometryReader { proxy in
-            let centred = proxy.size.width >= 700
+            let centred = !connection && proxy.size.width >= 700
             ZStack(alignment: centred ? .center : .bottom) {
                 Color.black.opacity(0.4)
+                    .background { if connection { Rectangle().fill(.ultraThinMaterial) } }
                     .ignoresSafeArea()
                     .onTapGesture(perform: onClose)
                     .accessibilityHidden(true)
@@ -44,7 +47,7 @@ struct CompactSheet<Content: View>: View {
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
         }
-        .transition(.opacity)
+        .transition(connection && !reducedMotion ? .move(edge: .bottom).combined(with: .opacity) : .opacity)
     }
 }
 
@@ -124,14 +127,16 @@ struct LocalProfileSheet: View {
     private var problem: String { PrivateName.problem(name, required: true) }
 
     var body: some View {
-        CompactSheet(label: prompt.renewal ? "Updated terms" : "Your profile", onClose: model.guest.dismissPrompt) {
+        CompactSheet(label: prompt.renewal ? "Updated terms" : "Your profile", connection: prompt.reason == .connect, onClose: model.guest.dismissPrompt) {
             Text(prompt.renewal ? "Updated terms" : "Your profile")
                 .font(.lexend(20, .bold))
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("local-profile-title")
             Text((prompt.renewal ? "Our Terms of Use or Privacy Policy changed. Please review and accept them to continue."
-                  : prompt.reason.note) + " It stays on this device until you create an account.")
+                  : prompt.reason.note) + (prompt.reason == .connect
+                      ? " They’ll see your name when you connect."
+                      : " It stays on this device until you create an account."))
                 .font(.lexend(13.6))
                 .foregroundStyle(theme.muted)
                 .lineSpacing(3)

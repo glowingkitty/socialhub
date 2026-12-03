@@ -122,10 +122,9 @@ targets:
         NSPhotoLibraryUsageDescription: SocialHub uses the photos and videos you choose for posts or contact photos.
         # Live API host (build setting SOCIALHUB_API_URL, read by the app from Bundle.main).
         SocialHubAPIURL: $(SOCIALHUB_API_URL)
-        # No ITSAppUsesNonExemptEncryption key on purpose: the Rust core uses standard end-to-end
-        # encryption (not exempt), and `true` without an approved compliance code is refused at
-        # upload. Without the key App Store Connect asks the export compliance questions per build.
-        # See apple/README.md "Export compliance".
+        # Matches the recorded iOS TestFlight classification for this beta distribution.
+        # Review this when App Store territories change (apple/README.md "Export compliance").
+        ITSAppUsesNonExemptEncryption: false
     # Core NFC: the App ID dev.socialhub.app has "NFC Tag Reading" enabled (23 Nov 2026). The
     # signed build's provisioning profile must be regenerated after enabling it; with Automatic
     # signing Xcode does that when it signs.

@@ -34,8 +34,24 @@ extension AppModel {
     /// "Invite": the same messenger priority (web `sendInvite(inviteTarget(…))`).
     func contactInvite(_ id: String) {
         guard let contact = savedContact(id) else { return }
+        if let live = guest.live {
+            guard live.isSignedIn else {
+                guest.signupTab = "Sign up"
+                guest.signupOpen = true
+                return
+            }
+            Task {
+                do { sendContactInvite(contact, link: try await live.contactInviteLink(id)) }
+                catch { notify(CoreErrors.message(error, fallback: "Couldn’t create this invite link. Try again.")) }
+            }
+        } else {
+            sendContactInvite(contact, link: ContactInvite.demoLink)
+        }
+    }
+
+    private func sendContactInvite(_ contact: SavedContact, link: String) {
         let first = ProfileInfo.firstName(ContactBook.displayName(contact))
-        let target = ContactInvite.target(contact, firstName: first)
+        let target = ContactInvite.target(contact, firstName: first, link: link)
         if target.prefilled, let href = target.href {
             ContactLinkOpener.open(href)
             return
@@ -47,7 +63,7 @@ extension AppModel {
             ContactLinkOpener.open(href)
             return
         }
-        if ContactLinkOpener.share(text: target.message, link: ContactInvite.demoLink) { return }
+        if ContactLinkOpener.share(text: target.message, link: link) { return }
         Pasteboard.copy(target.copyText)
         notify(ContactInvite.copiedToast)
     }

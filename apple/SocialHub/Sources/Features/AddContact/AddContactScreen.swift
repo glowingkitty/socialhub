@@ -421,7 +421,7 @@ struct AddContactScreen: View {
         guard mode == .scan, !transitioning, !prefilling else { return false }
         if model.guest.isLive {
             if scanPlatform == nil, let code = ConnectionQR.parse(text) {
-                prefill(from: code)
+                model.openConnectionScan(code)
                 return true
             }
         } else if let person = ContactInputClassifier.socialHubPerson(text, people: model.searchablePeople) {
@@ -438,21 +438,6 @@ struct AddContactScreen: View {
             : AssetName.forWebPath(person.avatar).flatMap(PlatformImage.jpegData(ofAsset:)).flatMap(ContactPhotoImaging.prepared)
         pendingConnect = PendingConnect(personId: person.id, name: person.name)
         startPrefilled(PrivateProfile.fixturePrefill(person, photo: photo))
-    }
-
-    /// A live connection QR: decrypt their private profile with the key from the code (old
-    /// codes without a key, or a failed fetch, continue with the username only).
-    private func prefill(from code: ConnectionQR.Code) {
-        prefilling = true
-        Task { @MainActor in
-            defer { prefilling = false }
-            var next = PrivateProfile.prefill(code: code, personId: nil, shared: nil)
-            if code.key != nil, let live = model.guest.live, let fetched = try? await live.privateProfile(code) {
-                next = fetched
-            }
-            pendingConnect = PendingConnect(token: code.token, personId: next.personId, name: next.name)
-            startPrefilled(next)
-        }
     }
 
     /// Start the form with a prefilled draft and run the transition up.
