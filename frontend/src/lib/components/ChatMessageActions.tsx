@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import Modal from "#lib/Modal";
+import FocusMenu from "./FocusMenu";
 import { demo, personById } from "#lib/demo";
 import { searchEmoji } from "#lib/emoji";
 import { mediaClock } from "#lib/chat-media";
@@ -32,44 +33,87 @@ interface WrapperProps {
   onReply: () => void;
   onCopy: () => void;
   onPin: () => void;
+  /** Picking your current emoji removes it; another one replaces it (one reaction per person). */
   onReact: (emoji: string) => void;
   onDialog: (kind: Exclude<Dialog, "clear">, emoji?: string) => void;
   children: ReactNode;
 }
 
+const icon = (path: ReactNode) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{path}</svg>;
+const icons = {
+  reply: icon(<><path d="M9 7 4 12l5 5" /><path d="M4 12h10a6 6 0 0 1 6 6v1" /></>),
+  copy: icon(<><rect x="8" y="8" width="12" height="12" rx="2.5" /><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" /></>),
+  edit: icon(<><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Z" /><path d="m13.5 6.5 4 4" /></>),
+  pin: icon(<><path d="M9 4h6l-1 6 4 3v2H6v-2l4-3-1-6Z" /><path d="M12 15v5" /></>),
+  forward: icon(<><path d="M15 7l5 5-5 5" /><path d="M20 12H10a6 6 0 0 0-6 6v1" /></>),
+  delete: icon(<><path d="M4 7h16" /><path d="M9 7V4.5h6V7" /><path d="M6 7l1 13h10l1-13" /><path d="M10 11v5M14 11v5" /></>),
+  select: icon(<><circle cx="12" cy="12" r="8.5" /><path d="m8.5 12 2.5 2.5 4.5-5" /></>),
+};
+
+/**
+ * A message row. Long press (touch), right click or Shift+F10 / the context-menu key / Enter on
+ * the focused message open its menu: the reaction bar, then one action per line with an icon
+ * (owner feedback, 3 Dec 2026). There is no ••• button. Your own reaction chip removes your
+ * reaction in one tap; other chips list who reacted.
+ */
 export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy, onPin, onReact, onDialog, children }: WrapperProps) {
   const [menu, setMenu] = useState(false);
   const [picker, setPicker] = useState(false);
   const [search, setSearch] = useState("");
-  const [inspecting, setInspecting] = useState("");
+  const row = useRef<HTMLDivElement>(null);
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
   const longPressed = useRef(false);
+  const menuable = checked === undefined && !message.upload;
   function release() {
     if (press.current) clearTimeout(press.current.timer);
     press.current = null;
   }
   useEffect(() => release, []);
-  function close() { setMenu(false); setPicker(false); setSearch(""); }
-  function choose(action: () => void) { close(); action(); }
-  return <div className="chat-message-row" data-message-id={message.id} data-own={message.authorId === "me"} data-checked={checked}
+  function open() {
+    if (!menuable || document.querySelector("dialog[open]")) return;
+    setPicker(false);
+    setSearch("");
+    setMenu(true);
+  }
+  const mine = message.reactions?.filter((reaction) => reaction.mine).map((reaction) => reaction.emoji) ?? [];
+  const visible = !message.deleted && !message.expiry;
+  const actions: { id: keyof typeof icons; label: string; run: () => void; danger?: boolean }[] = [
+    ...(visible ? [{ id: "reply" as const, label: "Reply", run: onReply }] : []),
+    ...(message.text && visible ? [{ id: "copy" as const, label: "Copy", run: onCopy }] : []),
+    ...(canEdit(message) ? [{ id: "edit" as const, label: "Edit", run: () => onDialog("edit") }] : []),
+    ...(visible ? [{ id: "pin" as const, label: message.pinnedAt ? "Unpin" : "Pin", run: onPin }] : []),
+    ...(canForward(message) ? [{ id: "forward" as const, label: "Forward", run: () => onDialog("forward") }] : []),
+    { id: "delete", label: "Delete", run: () => onDialog("delete"), danger: true },
+    { id: "select", label: "Select", run: onSelect },
+  ];
+  return <div ref={row} className="chat-message-row" data-message-id={message.id} data-own={message.authorId === "me"} data-checked={checked}
+    data-menu-open={menu ? "" : undefined}
+    tabIndex={menuable ? 0 : undefined} aria-haspopup={menuable ? "dialog" : undefined}
+    aria-keyshortcuts={menuable ? "Shift+F10 Enter" : undefined}
+    onKeyDown={(event) => {
+      if (event.target !== event.currentTarget) return;
+      if (event.key === "ContextMenu" || (event.key === "F10" && event.shiftKey) || event.key === "Enter") {
+        event.preventDefault();
+        open();
+      }
+    }}
     onContextMenu={(event) => {
-      if (checked !== undefined || message.upload) return;
+      if (!menuable) return;
       event.preventDefault();
       release();
-      if (!document.querySelector("dialog[open]") && (!(event.nativeEvent instanceof PointerEvent) ||
-          event.nativeEvent.pointerType !== "touch")) setMenu(true);
+      if (event.nativeEvent instanceof PointerEvent && event.nativeEvent.pointerType === "touch") return;
+      open();
     }}
     onPointerDown={(event) => {
       release();
       if (!event.isPrimary) return;
       longPressed.current = false;
-      if ((event.target as Element).closest("dialog") || event.pointerType === "mouse" ||
-          checked !== undefined || message.upload) return;
+      if ((event.target as Element).closest("dialog") || event.pointerType === "mouse" || !menuable) return;
       const { clientX: x, clientY: y } = event;
       press.current = { x, y, timer: setTimeout(() => {
         if (document.querySelector("dialog[open]")) return;
         longPressed.current = true;
-        setMenu(true);
+        open();
       }, 440) };
     }}
     onTouchStart={(event) => { if (event.touches.length > 1) release(); }}
@@ -91,35 +135,34 @@ export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy
     }}>
     {checked !== undefined && <button type="button" className="chat-message-check" aria-label="Select message" aria-pressed={checked}>{checked ? "✓" : "○"}</button>}
     {children}
-    {checked === undefined && !message.upload && <button type="button" className="chat-message-more" aria-label="Message actions" onClick={() => setMenu(true)}>•••</button>}
     {!!message.reactions?.length && <div className="chat-reactions">
-      {message.reactions.map(({ emoji, people, mine }) => <button key={emoji} type="button" aria-label={`${emoji} ${people.length} reactions`} aria-pressed={mine}
-        onClick={() => {
-          if (inspecting === emoji && mine) { setInspecting(""); onReact(emoji); }
-          else { setInspecting(emoji); onDialog("reaction", emoji); }
-        }}>{emoji} {people.length}</button>)}
+      {message.reactions.map(({ emoji, people, mine }) => <button key={emoji} type="button"
+        aria-label={mine ? `Remove your ${emoji} reaction (${people.length})` : `${emoji} ${people.length} reactions`} aria-pressed={mine}
+        onClick={() => mine ? onReact(emoji) : onDialog("reaction", emoji)}>{emoji} {people.length}</button>)}
     </div>}
-    {menu && <Modal aria-label="Message actions" className="chat-message-dialog" onClose={close}>
-      {!message.deleted && <div className="chat-quick-reactions" aria-label="React">
-        {reactions.map(([emoji, label]) => <button className="button outline" type="button" key={emoji} aria-label={label} onClick={() => choose(() => onReact(emoji))}>{emoji}</button>)}
-        <button type="button" className="button outline" aria-label="Choose another emoji" onClick={() => setPicker(!picker)}>+</button>
-      </div>}
-      {picker && <>
-        <label>Search emoji <input value={search} onChange={(event) => setSearch(event.target.value)} /></label>
-        <div className="chat-reaction-picker">
-          {searchEmoji(search).slice(0, 100).map(({ char, name }) => <button key={char} type="button" className="button outline" aria-label={name} onClick={() => choose(() => onReact(char))}>{char}</button>)}
+    {menu && <FocusMenu label="Message actions" className="chat-message-menu" opener={row.current}
+      onClose={() => setMenu(false)}>
+      {(close) => <>
+        {!message.deleted && <div className="focus-menu-reactions chat-quick-reactions" role="group" aria-label="React">
+          {reactions.map(([emoji, label]) => <button type="button" key={emoji} aria-label={label} aria-pressed={mine.includes(emoji)}
+            data-autofocus={emoji === reactions[0][0] || undefined} onClick={() => close(() => onReact(emoji))}>{emoji}</button>)}
+          <button type="button" className="chat-more-emoji" aria-label="Choose another emoji" aria-expanded={picker} onClick={() => setPicker(!picker)}>+</button>
+        </div>}
+        {picker && <div className="chat-emoji-search">
+          <label>Search emoji <input value={search} onChange={(event) => setSearch(event.target.value)} /></label>
+          <div className="chat-reaction-picker">
+            {searchEmoji(search).slice(0, 100).map(({ char, name }) => <button key={char} type="button" aria-label={name} aria-pressed={mine.includes(char)}
+              onClick={() => close(() => onReact(char))}>{char}</button>)}
+          </div>
+        </div>}
+        <div className="focus-menu-list chat-menu-actions" aria-label="Actions" role="group">
+          {actions.map((action) => <button key={action.id} type="button" className="focus-menu-item" data-menu-item data-action={action.id}
+            data-danger={action.danger || undefined} onClick={() => close(action.run)}>
+            {icons[action.id]}<span>{action.label}</span>
+          </button>)}
         </div>
       </>}
-      <div className="chat-action-buttons">
-        {!message.deleted && !message.expiry && <button type="button" className="button outline" onClick={() => choose(onReply)}>Reply</button>}
-        {message.text && !message.expiry && !message.deleted && <button type="button" className="button outline" onClick={() => choose(onCopy)}>Copy</button>}
-        {canEdit(message) && <button type="button" className="button outline" onClick={() => choose(() => onDialog("edit"))}>Edit</button>}
-        {!message.deleted && !message.expiry && <button type="button" className="button outline" onClick={() => choose(onPin)}>{message.pinnedAt ? "Unpin" : "Pin"}</button>}
-        {canForward(message) && <button type="button" className="button outline" onClick={() => choose(() => onDialog("forward"))}>Forward</button>}
-        <button type="button" className="button outline" onClick={() => choose(() => onDialog("delete"))}>Delete</button>
-        <button type="button" className="button outline" onClick={() => choose(onSelect)}>Select</button>
-      </div>
-    </Modal>}
+    </FocusMenu>}
   </div>;
 }
 

@@ -1,3 +1,4 @@
+import { applyReaction } from "./chat-reactions";
 import { DEMO_TODAY, postDate } from "./list-groups";
 import type { Conversation, MessageAction, MessageSticker } from "./types";
 
@@ -48,8 +49,7 @@ export function applyFixtureMessageAction(chat: Conversation, action: MessageAct
       message.pinnedAt = action.pinned ? Date.now() : undefined;
       break;
     case "react": {
-      const other = message.reactions?.filter(({ emoji }) => emoji !== action.emoji) ?? [];
-      message.reactions = action.active ? [...other, { emoji: action.emoji, people: [{ id: "me", name: "You" }], mine: true }] : other;
+      message.reactions = applyReaction(message.reactions, action.emoji, action.active);
       break;
     }
     case "open_media":

@@ -1,7 +1,7 @@
 .chat-message-row { position: relative; border-radius: 0.8rem; }
 .chat-message-row[data-checked="true"] { background: color-mix(in srgb, currentColor 12%, transparent); }
 .chat-message-row button { cursor: pointer; }
-.chat-message-more, .chat-message-check {
+.chat-message-check {
   position: absolute;
   top: 0.25rem;
   inset-inline-end: 0;
@@ -14,11 +14,13 @@
   min-height: 2rem;
   box-shadow: 0 2px 6px #0003;
 }
-.chat-message-row[data-own="true"] :is(.chat-message-more, .chat-message-check) { inset-inline-end: auto; inset-inline-start: 0; }
-.chat-message-more { opacity: 0; transition: opacity 150ms ease; }
-.chat-message-row:hover .chat-message-more, .chat-message-more:focus-visible { opacity: 1; }
-@media (hover: none) { .chat-message-more { opacity: 1; } }
-.chat-message-toolbar, .chat-reply-draft, .chat-reactions, .chat-quick-reactions, .chat-action-buttons { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
+.chat-message-row[data-own="true"] .chat-message-check { inset-inline-end: auto; inset-inline-start: 0; }
+.chat-message-row:focus-visible { outline: 3px solid #5080b7; outline-offset: 2px; }
+/* Long press opens the menu: no text selection or system callout fights it on touch screens. */
+@media (hover: none) {
+  .chat-message-row { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+}
+.chat-message-toolbar, .chat-reply-draft, .chat-reactions, .chat-action-buttons { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
 .chat-message-toolbar, .chat-reply-draft { padding: 0.35rem 0.6rem; }
 .chat-pinned-message, .chat-quote, .chat-reactions button {
   color: inherit;
@@ -39,13 +41,30 @@
 .chat-message-row[data-own="true"] .chat-reactions { justify-content: flex-end; }
 .chat-reactions button[aria-pressed="true"] { outline: 1px solid currentColor; }
 .chat-message-dialog { width: min(28rem, calc(100vw - 1rem)); border: 1px solid var(--line); border-radius: 1rem; padding: 1rem; background: var(--surface); color: var(--ink); }
-.chat-quick-reactions { flex-wrap: nowrap; }
-.chat-quick-reactions .button { flex: 1; min-inline-size: 0; padding-inline: 0.3rem; }
+/* The message menu (FocusMenu): the reaction bar first, then one action per line. */
+.chat-message-menu { width: min(19rem, calc(100vw - 16px)); }
+.chat-quick-reactions { display: flex; gap: 2px; justify-content: space-between; padding: 2px; }
+.chat-quick-reactions button, .chat-reaction-picker button {
+  display: grid; place-items: center;
+  min-width: 2.4rem; min-height: 2.4rem;
+  border-radius: 999px;
+  background: none;
+  font-size: 1.35rem;
+  box-shadow: none;
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+.chat-quick-reactions button:is(:hover, :focus-visible), .chat-reaction-picker button:is(:hover, :focus-visible) { background: var(--surface-soft); transform: scale(1.12); }
+.chat-quick-reactions button:active, .chat-reaction-picker button:active { transform: scale(0.94); }
+.chat-quick-reactions button[aria-pressed="true"], .chat-reaction-picker button[aria-pressed="true"] { background: var(--surface-strong); box-shadow: inset 0 0 0 2px var(--line); }
+.chat-quick-reactions .chat-more-emoji { font-size: 1.2rem; font-weight: 600; color: var(--muted); background: var(--surface-soft); box-shadow: var(--button-shadow); }
+.chat-emoji-search { display: grid; gap: 6px; padding: 0 4px 4px; }
+.chat-emoji-search input { font-size: 1rem; padding: 8px 10px; }
 .chat-message-dialog > * + * { margin-top: 0.6rem; }
 .chat-message-dialog h2 { font-size: 1.15rem; }
 .chat-message-dialog textarea { display: block; width: 100%; margin-bottom: 0.5rem; }
 .chat-message-dialog :is(input, textarea) { font-size: 1rem; }
 .chat-forward-destinations, .chat-reaction-picker { max-height: 35vh; overflow-y: auto; }
+.chat-reaction-picker { max-height: 28vh; }
 .chat-forward-destinations label { display: flex; gap: 0.45rem; align-items: center; padding: 0.4rem 0; }
 .chat-reaction-picker { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 .chat-disappearing-media {

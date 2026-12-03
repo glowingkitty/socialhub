@@ -186,7 +186,7 @@ test('encrypted message actions and media lifetimes across three browser context
     const row = (p: Page, text: string) => messages(p).locator('.chat-message-row')
       .filter({ has: p.locator('p[data-component=MessageBubble]').filter({ hasText: text }) }).last();
     const action = async (target: ReturnType<typeof row>, label: string) => {
-      await target.getByRole('button', { name: 'Message actions' }).click();
+      await target.click({ button: 'right' });
       await target.page().getByRole('dialog', { name: 'Message actions' }).getByRole('button', { name: label, exact: true }).click();
     };
     const field = (p: Page) => p.getByRole('textbox', { name: 'Message', exact: true });
@@ -290,7 +290,7 @@ test('encrypted message actions and media lifetimes across three browser context
     await viewer.getByRole('button', { name: 'Close fullscreen media' }).click();
     const viewed = messages(bobPage).locator('.chat-message-row').filter({ hasText: 'Viewed' }).last();
     await expect(viewed).toBeVisible();
-    await viewed.getByRole('button', { name: 'Message actions' }).click();
+    await viewed.click({ button: 'right' });
     await expect(bobPage.getByRole('dialog', { name: 'Message actions' }).getByRole('button', { name: 'Forward' })).toHaveCount(0);
     await bobPage.keyboard.press('Escape');
     await sendDisappearing('Keep for 10 seconds after opening');

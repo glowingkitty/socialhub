@@ -192,6 +192,13 @@ fn project(
                 };
             }
             MessageAction::React { emoji, active, .. } if valid_reaction(&emoji) => {
+                // One reaction per person and message: a new one replaces their earlier one,
+                // which also collapses histories written before this rule to the latest pick.
+                if active {
+                    for people in state.reactions.values_mut() {
+                        people.remove(actor);
+                    }
+                }
                 let reactions = state.reactions.entry(emoji).or_default();
                 if active {
                     reactions.insert(
@@ -586,6 +593,43 @@ mod tests {
         let carol = project(&history, "carol", "c", None, now);
         assert_eq!(carol[0]["body"]["text"], "This message was deleted");
         assert!(carol[0]["reactions"].is_null());
+    }
+
+    #[test]
+    fn a_new_reaction_replaces_the_same_persons_earlier_one() {
+        let react = |sequence, actor: &str, emoji: &str, active| {
+            control(
+                sequence,
+                actor,
+                actor,
+                MessageAction::React {
+                    message: "original".into(),
+                    emoji: emoji.into(),
+                    active,
+                },
+            )
+        };
+        let history = [
+            event("original", 1, "alice", "a", json!({"text":"First"})),
+            react(2, "bob", "❤️", true),
+            react(3, "carol", "❤️", true),
+            react(4, "bob", "👍", true),
+            react(5, "carol", "😂", true),
+            react(6, "carol", "😂", false),
+        ];
+        let now = timestamp(&history[0]).unwrap();
+        let bob = project(&history, "bob", "bob", None, now);
+        let reactions = bob[0]["reactions"].as_array().unwrap();
+        assert_eq!(reactions.len(), 1, "{reactions:?}");
+        assert_eq!(reactions[0]["emoji"], "👍");
+        assert_eq!(reactions[0]["people"][0]["id"], "bob");
+        assert_eq!(reactions[0]["mine"], true);
+        let carol = project(&history, "carol", "carol", None, now);
+        assert!(carol[0]["reactions"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|reaction| reaction["mine"] == false));
     }
 
     #[test]

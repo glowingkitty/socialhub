@@ -24,16 +24,98 @@ test("the full-screen composer shows the real retention and makes each selected 
   await expect(composer.getByRole("button", { name: "Preview attachment 2" })).toHaveCount(0);
 });
 
-test("message actions can be opened by right click and the full emoji catalogue is searchable", async ({ page }) => {
+const listenFor = (page: import("@playwright/test").Page, event: string) => page.evaluate((event) => {
+  (window as any).__events = [];
+  window.addEventListener(event, (e) => (window as any).__events.push((e as CustomEvent).detail));
+}, event);
+const heard = (page: import("@playwright/test").Page) => page.evaluate(() => (window as any).__events as string[]);
+
+test("the post options button closes the blurred menu on a second click", async ({ page }) => {
+  await page.goto("/dev/preview/PostCard?chrome=0");
+  const button = page.getByRole("button", { name: "Post options", exact: true });
+  await expect(button).toBeVisible();
+  const box = (await button.boundingBox())!;
+  await button.click();
+  const dialog = page.getByRole("dialog", { name: "Post options" });
+  await expect(dialog.getByRole("menu", { name: "Post options" })).toBeVisible();
+  await expect(dialog).toHaveCSS("backdrop-filter", /blur/);
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(dialog).toHaveCount(0);
+  await expect(button).toHaveAttribute("aria-expanded", "false");
+});
+
+test("message actions open by right click: no ••• button, reactions first, then one action per line with an icon", async ({ page }) => {
   await page.goto("/dev/preview/ChatMessageActions?chrome=0");
+  const message = page.getByText("The workshop opens at six.");
+  await expect(message).toBeVisible();
+  await expect(page.getByRole("button", { name: "Message actions" })).toHaveCount(0);
+  await expect(page.locator(".chat-message-more")).toHaveCount(0);
+  await message.click({ button: "right" });
+  const menu = page.getByRole("dialog", { name: "Message actions" });
+  await expect(menu).toBeVisible();
+  // The rest of the page is blurred and dimmed behind the menu.
+  await expect(menu).toHaveCSS("backdrop-filter", /blur/);
+  expect(await menu.evaluate((node) => getComputedStyle(node).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+  const reactions = menu.getByRole("group", { name: "React" });
+  const actions = menu.getByRole("group", { name: "Actions" }).getByRole("button");
+  await expect(actions).toHaveText(["Reply", "Copy", "Edit", "Pin", "Forward", "Delete", "Select"]);
+  // Reactions above the actions; the actions stacked vertically, each with an icon.
+  const bar = (await reactions.boundingBox())!;
+  const boxes = await actions.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
+  expect(boxes[0].y).toBeGreaterThan(bar.y + bar.height - 1);
+  for (let index = 1; index < boxes.length; index++) {
+    expect(boxes[index].y).toBeGreaterThanOrEqual(boxes[index - 1].y + boxes[index - 1].height - 1);
+    expect(Math.abs(boxes[index].x - boxes[0].x)).toBeLessThan(1);
+  }
+  for (const item of await actions.all()) await expect(item.locator("svg")).toBeVisible();
+  // A tap outside the menu closes it.
+  await page.mouse.click(5, 5);
+  await expect(menu).toHaveCount(0);
+});
+
+test("the full emoji catalogue is searchable from the message menu", async ({ page }) => {
+  await page.goto("/dev/preview/ChatMessageActions?chrome=0");
+  await listenFor(page, "chat-preview-reaction");
   await page.getByText("The workshop opens at six.").click({ button: "right" });
   const menu = page.getByRole("dialog", { name: "Message actions" });
-  await expect(menu.getByRole("button", { name: "Reply" })).toBeVisible();
-  await expect(menu.getByRole("button", { name: "Edit" })).toBeVisible();
   await menu.getByRole("button", { name: "Choose another emoji" }).click();
   await menu.getByRole("textbox", { name: "Search emoji" }).fill("turtle");
   await menu.getByRole("button", { name: "turtle" }).click();
   await expect(menu).toHaveCount(0);
+  expect(await heard(page)).toEqual(["🐢"]);
+});
+
+test("the keyboard opens the message menu from the focused message", async ({ page }) => {
+  await page.goto("/dev/preview/ChatMessageActions?chrome=0");
+  const row = page.locator(".chat-message-row");
+  await row.focus();
+  await page.keyboard.press("Shift+F10");
+  const menu = page.getByRole("dialog", { name: "Message actions" });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("button", { name: "Heart" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(menu).toHaveCount(0);
+  await row.focus();
+  await page.keyboard.press("Enter");
+  await expect(menu).toBeVisible();
+});
+
+test("my reaction is marked in the menu and my chip removes it in one tap; other chips list people", async ({ page }) => {
+  await page.goto("/dev/preview/ChatMessageActions?chrome=0&variant=reacted");
+  await listenFor(page, "chat-preview-reaction");
+  await page.getByRole("button", { name: "Remove your ❤️ reaction (1)" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await heard(page)).toEqual(["❤️"]);
+  await page.getByText("The workshop opens at six.").click({ button: "right" });
+  const menu = page.getByRole("dialog", { name: "Message actions" });
+  await expect(menu.getByRole("button", { name: "Heart" })).toHaveAttribute("aria-pressed", "true");
+  await expect(menu.getByRole("button", { name: "Thumbs up" })).toHaveAttribute("aria-pressed", "false");
+  await menu.getByRole("button", { name: "Thumbs up" }).click();
+  await expect(menu).toHaveCount(0);
+  expect(await heard(page)).toEqual(["❤️", "👍"]);
+  await listenFor(page, "chat-preview-dialog");
+  await page.getByRole("button", { name: "👍 1 reactions" }).click();
+  expect(await heard(page)).toEqual(["reaction:👍"]);
 });
 
 test("lifting a finger after a long press leaves the message menu open", async ({ page }) => {
@@ -48,4 +130,8 @@ test("lifting a finger after a long press leaves the message menu open", async (
   await expect(menu).toBeVisible();
   await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await expect(menu.getByRole("button", { name: "Reply" })).toBeVisible();
+  // Tapping outside closes it.
+  await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ id: 2, x: 4, y: 4 }] });
+  await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(menu).toHaveCount(0);
 });

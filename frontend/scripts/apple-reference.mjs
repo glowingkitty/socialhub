@@ -228,8 +228,9 @@ export const STATES = [
   { id: "group-info", hash: "chats", click: ['.chat-item[aria-label*="Friday Makers"]', 'role=link[name="Group info for Friday Makers"]'], measure: ["dialog.group-info-dialog", ".gi-photo", ".gi-member", ".gi-option"] },
   { id: "chat-open", hash: "chats", click: ".chat-item", measure: [".conversation header, .conversation .chat-header", ".conversation [class*=breadcrumb], .conversation .back-chat", ".message-bubble, [data-component=MessageBubble]", "[data-component=MessageComposer]"] },
   { id: "chat-message-actions", hash: "chats", devices: composerDevices, fresh: true,
-    click: ['.chat-item[aria-label*="Christopher"]', '.chat-message-row:last-of-type .chat-message-more'],
-    measure: [".chat-message-dialog", ".chat-quick-reactions", ".chat-action-buttons"] },
+    click: '.chat-item[aria-label*="Christopher"]',
+    steps: [{ press: '.chat-message-row[tabindex="0"]', key: "Shift+F10" }],
+    measure: [".chat-message-menu", ".chat-quick-reactions", ".chat-menu-actions"] },
   { id: "chat-media-composer", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Christopher"]',
     steps: [
@@ -258,8 +259,9 @@ export const STATES = [
     ["chat-message-selection", "Select", [".chat-message-toolbar", ".chat-message-row[data-checked]"]],
   ].map(([id, action, measure]) => ({
     id, hash: "chats", devices: composerDevices, fresh: true,
-    click: ['.chat-item[aria-label*="Christopher"]', '.chat-message-row:last-of-type .chat-message-more'],
-    steps: [{ click: `role=button[name="${action}"]` }], measure,
+    click: '.chat-item[aria-label*="Christopher"]',
+    steps: [{ press: '.chat-message-row[tabindex="0"]', key: "Shift+F10" },
+      { click: `role=button[name="${action}"]` }], measure,
   })),
   { id: "chat-clear-confirmation", hash: "chats", devices: composerDevices, fresh: true,
     click: ['.chat-item[aria-label*="Christopher"]', 'role=button[name="Chat options"]'],

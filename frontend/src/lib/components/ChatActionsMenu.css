@@ -31,7 +31,7 @@
 .chat-menu-item.delete[data-component="ChatActionsMenu"] {
   color: #c62f2f;
 }
-.chat-actions-menu .chat-menu-dot {
+.chat-menu-dot {
   display: inline-block;
   width: 10px;
   height: 10px;
