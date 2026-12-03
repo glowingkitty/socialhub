@@ -218,6 +218,65 @@ test('remote connections: ring on two devices, answered elsewhere, relay only, e
   }
 });
 
+test('met in person: direct voice and video keep flowing without the signaling API', async ({ browser }) => {
+  test.setTimeout(180_000);
+  const accountOwner = account('direct');
+  const friendName = guestName('directfriend');
+  const contexts = await Promise.all([context(browser), context(browser)]);
+  const api = /\/api(?:\/|$)/;
+
+  async function inbound(page: Page) {
+    const stats = await hook(page, (h) => h.stats());
+    const transport = stats.find((s) => s.type === 'transport' && s.selectedCandidatePairId);
+    const pair = stats.find((s) => s.id === transport?.selectedCandidatePairId);
+    const candidateTypes = [pair?.localCandidateId, pair?.remoteCandidateId]
+      .map((id) => stats.find((s) => s.id === id)?.candidateType);
+    const received = (kind: string) => stats.filter((s) => s.type === 'inbound-rtp' && s.kind === kind)
+      .reduce((sum, s) => sum + Number(s.packetsReceived ?? 0), 0);
+    return { candidateTypes, audio: received('audio'), video: received('video') };
+  }
+
+  try {
+    const [owner, friend] = await Promise.all(contexts.map((c) => c.newPage()));
+    await signUp(owner, accountOwner);
+    await connectByQr(owner, friend, friendName);
+    await startChat(friend, accountOwner.username);
+    await openChat(owner, friendName);
+    await owner.getByRole('button', { name: `Voice call with ${friendName}` }).click();
+    await friend.getByRole('button', { name: `Accept call from ${accountOwner.username}` }).click(LONG);
+    const direct = (type: unknown) => type === 'host' || type === 'srflx' || type === 'prflx';
+    for (const page of [owner, friend]) {
+      await expect(callScreen(page).getByRole('status')).toHaveText(/^0:\d\d$/, LONG);
+      await expect.poll(async () => {
+        const stats = await inbound(page);
+        return stats.candidateTypes.every(direct) && stats.audio > 0;
+      }, LONG).toBe(true);
+      await callScreen(page).getByRole('button', { name: 'Turn camera on' }).click();
+    }
+    for (const page of [owner, friend]) {
+      await expect.poll(async () => (await inbound(page)).video, LONG).toBeGreaterThan(0);
+    }
+
+    // Drop all application API requests after negotiation. The two peer connections still
+    // exchange audio and video, even while the call's normal signaling polls fail.
+    let blocked = 0;
+    await Promise.all(contexts.map((c) => c.route(api, (route) => { blocked += 1; return route.abort(); })));
+    const pages = [owner, friend];
+    const before = await Promise.all(pages.map(inbound));
+    await expect.poll(() => blocked, LONG).toBeGreaterThan(0);
+    await expect.poll(async () => {
+      const after = await Promise.all(pages.map(inbound));
+      return after.every((stats, i) => stats.candidateTypes.every(direct)
+        && stats.audio > before[i].audio && stats.video > before[i].video);
+    }, LONG).toBe(true);
+    await Promise.all(contexts.map((c) => c.unroute(api)));
+    await callScreen(owner).getByRole('button', { name: 'End call' }).click();
+    await expect(callScreen(friend).getByRole('status')).toHaveText('Call ended', LONG);
+  } finally {
+    await Promise.all(contexts.map((c) => c.close()));
+  }
+});
+
 test('met in person: decline, missed, and "Always relay" hides the address', async ({ browser }, info) => {
   test.setTimeout(300_000);
   const captions = proofCaptions(info);
