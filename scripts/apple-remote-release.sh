@@ -156,7 +156,8 @@ if [[ "$(git rev-parse HEAD)" != "$sha" ]]; then
   fi
 fi
 MAC
-  printf 'exec scripts/apple-testflight.sh --no-pull --expect-commit %q --build %q' "$sha" "$build"
+  # Hold an idle-sleep assertion while the build runs. The Mac releases it when the script exits.
+  printf 'exec /usr/bin/caffeinate -i scripts/apple-testflight.sh --no-pull --expect-commit %q --build %q' "$sha" "$build"
   # printf with no arguments would still print one empty quoted word.
   (( ${#mac_args[@]} )) && printf ' %q' "${mac_args[@]}"
   printf ' </dev/null\n'

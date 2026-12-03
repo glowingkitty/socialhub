@@ -145,6 +145,7 @@ public struct ScannedConnection: Sendable {
     let code: ConnectionQR.Code
     let ticket: String
     let peer: JSONValue
+    let hasSharedProfile: Bool
     public let personId: String
     public let prefill: PrivateProfile.Prefill
 }
@@ -161,12 +162,19 @@ extension LiveSession {
         if namedCode.username.isEmpty { namedCode.username = peer["username"].text ?? "" }
         let shared = result["shared"]
         let prefill = PrivateProfile.prefill(code: namedCode, personId: person, shared: shared.isNull ? nil : shared)
-        return ScannedConnection(code: code, ticket: ticket, peer: peer, personId: person, prefill: prefill)
+        return ScannedConnection(code: code, ticket: ticket, peer: peer, hasSharedProfile: !shared.isNull,
+                                 personId: person, prefill: prefill)
     }
 
     public func saveScannedContact(_ scan: ScannedConnection) async throws -> SavedContact {
         if phase == .signedOut { _ = try await call("guest_start") }
-        if let existing = PrivateMessengers.record(for: scan.personId, in: try await loadContacts()) { return existing }
+        if let existing = PrivateMessengers.record(for: scan.personId, in: try await loadContacts()) {
+            guard scan.hasSharedProfile else { return existing }
+            let accounts = LiveContactMap.coreForm(scan.prefill.draft, existing: nil)["accounts"]
+            let saved = try await call("contact_refresh_shared", ["id": .string(existing.id), "accounts": accounts])
+            guard let contact = LiveContactMap.savedContact(saved) else { throw CoreError("invalid_contact") }
+            return contact
+        }
         return try await saveContact(scan.prefill.draft, id: nil, existing: nil, photo: scan.prefill.photo, removePhoto: false)
     }
 

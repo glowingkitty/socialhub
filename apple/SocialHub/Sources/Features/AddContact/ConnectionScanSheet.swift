@@ -1,6 +1,7 @@
 import SocialHubKit
 import SwiftUI
 
+// Web counterpart: frontend/src/lib/components/ConnectionScanSheet.tsx.
 struct ConnectionScanSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -10,18 +11,18 @@ struct ConnectionScanSheet: View {
     @State private var contact: SavedContact?
     @State private var place: MeetingPlace?
     @State private var connected = false
-    @State private var openedChat = false
+    @State private var openedProfile = false
     @State private var busy = true
     @State private var error = ""
 
     var body: some View {
         Group {
             if model.guest.prompt == nil {
-                CompactSheet(label: openedChat ? "Where did you meet?" : "Connect", connection: true, onClose: close) {
-                    Text(openedChat ? "Where did you meet?" : "Connect")
+                CompactSheet(label: openedProfile ? "Where did you meet?" : "Connect", connection: true, onClose: close) {
+                    Text(openedProfile ? "Where did you meet?" : "Connect")
                         .font(.lexend(20, .bold)).foregroundStyle(theme.ink)
                         .accessibilityAddTraits(.isHeader)
-                    if openedChat {
+                    if openedProfile {
                         Text("Save the place to share it privately with \(scan?.prefill.name ?? "your connection").")
                             .font(.lexend(13.6)).foregroundStyle(theme.muted)
                         PlacePicker(value: $place, autoLocate: true, previousPlaces: model.state.contacts.compactMap(\.meetingPlace))
@@ -35,7 +36,7 @@ struct ConnectionScanSheet: View {
                             .disabled(place == nil || busy)
                         }
                     } else if busy {
-                        ProgressView().accessibilityLabel("Opening the connection")
+                        ProgressView().accessibilityLabel("Opening their profile")
                     } else {
                         ProfileButton(title: "Try again", kind: .primary, identifier: "connection-retry") {
                             Task { await connect() }
@@ -61,19 +62,22 @@ struct ConnectionScanSheet: View {
             guard let scan else { return }
             if contact == nil {
                 let saved = try await live.saveScannedContact(scan)
-                if !model.state.contacts.contains(where: { $0.id == saved.id }) { model.state.contacts.insert(saved, at: 0) }
-                if let photo = saved.photoId, let data = scan.prefill.photo { ContactPhotoStore.shared.put(id: photo, data: data) }
+                if let index = model.state.contacts.firstIndex(where: { $0.id == saved.id }) {
+                    model.state.contacts[index] = saved
+                } else {
+                    model.state.contacts.insert(saved, at: 0)
+                    if let photo = saved.photoId, let data = scan.prefill.photo { ContactPhotoStore.shared.put(id: photo, data: data) }
+                }
                 contact = saved
             }
             if !connected {
                 try await live.redeemConnection(scan)
                 connected = true
             }
-            let chat = try await live.createChat(with: scan.personId)
             guard !Task.isCancelled, model.connectionScan == code else { return }
             model.mirrorLive()
-            model.push(.chat(chat))
-            openedChat = true
+            model.openScannedProfile(scan.personId)
+            openedProfile = true
         } catch {
             if error as? CoreError == .profileRequired { close() }
             else { self.error = CoreErrors.message(error, fallback: "Couldn’t open this connection. Try again or scan a fresh code.") }

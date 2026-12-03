@@ -389,8 +389,14 @@ final class AppModel: DemoStateHolder {
     }
 
     func openConnectionScan(_ code: ConnectionQR.Code) {
-        select(.chats)
+        select(.people)
         withAnimation(Motion.fade) { connectionScan = code }
+    }
+
+    func openScannedProfile(_ personId: String) {
+        if section != .people { select(.people) }
+        profileViews[personId, default: ProfileViews()].tab = .aboutMe
+        show(.person(personId))
     }
 
     func openPostURL(_ url: URL) {

@@ -116,6 +116,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 ownShared = .object(shared)
                 return ["username": profileName.map(JSONValue.string) ?? .null, "shared": ownShared]
             case "private_profile_fetch": return privateProfile
+            case "connection_preview":
+                return ["peer": ["id": "p9", "username": "noa"], "ticket": "preview-ticket", "shared": privateProfile["shared"]]
             case "profile_set": profileName = args["username"].string; return ["username": args["username"]]
             case "peer_cards_sync":
                 var result: [String: JSONValue] = ["names": .object(names)]
@@ -275,6 +277,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "profile_background_crop": return ["kind": args["kind"], "crop": args["crop"]]
             case "profile_background_remove": return ["removed": true]
             case "contacts": return .array(Array(contactStore.values))
+            case "contact_refresh_shared":
+                return contactStore[args["id"].string ?? ""] ?? .null
             case "contact_save":
                 let id = args["id"].string ?? "c\(contactStore.count + 1)"
                 var form = args["form"]
@@ -824,6 +828,22 @@ final class LiveSessionTests: XCTestCase {
         let parsed = try XCTUnwrap(ConnectionQR.parse(ConnectionQR.text(token: code.token, username: "ari", key: code.profileKey)))
         XCTAssertEqual(parsed.key, code.profileKey)
         XCTAssertEqual(parsed.username, "ari")
+    }
+
+    func testRescanRefreshesMethodsOnTheExistingContactThroughTheCore() async throws {
+        let session = try await onlineGuest()
+        bridge.contactStore["saved"] = ["id": "saved", "name": "My nickname for Noa", "notes": "Private",
+            "accounts": [["platform": "text", "kind": "socialhub-profile", "raw": "acct:p9", "via": "typed"]]]
+        bridge.privateProfile["shared"] = ["name": "Noa",
+            "accounts": [["platform": "signal", "kind": "username", "raw": "noa.42", "label": "noa.42"]]]
+        let code = ConnectionQR.Code(token: "test", username: "noa", key: "key")
+        let scan = try await session.previewConnection(code)
+        let saved = try await session.saveScannedContact(scan)
+        XCTAssertEqual(saved.name, "My nickname for Noa")
+        let refresh = bridge.args(of: "contact_refresh_shared")
+        XCTAssertEqual(refresh?["id"].string, "saved")
+        XCTAssertTrue(refresh?["accounts"].array?.contains { $0["raw"].string == "noa.42" && $0["via"].string == "shared" } == true)
+        XCTAssertFalse(bridge.ops().contains("contact_save"))
     }
 
     func testPrivateProfileFetchPrefillsTheDraftAndLinksTheOwner() async throws {

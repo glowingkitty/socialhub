@@ -267,6 +267,14 @@ struct ProfileAboutMe: View {
 
     var body: some View {
         VStack(spacing: 18) {
+            if own, model.guest.isLive, let live = model.guest.live {
+                OwnSharedMessengersView(live: live)
+                    .frame(maxWidth: 400)
+                    .frame(maxWidth: .infinity)
+            }
+            if !own && CircleOrder.isMet(person) {
+                PrivateMessengersView(person: person, shared: model.guest.isLive ? [] : PrivateMessengers.fixtureSharedEntries(person))
+            }
             ProfilePanel {
                 Text("A little about \(own ? "me" : ProfileInfo.firstName(person.name))")
                     .font(.lexend(20, .bold))
@@ -285,36 +293,23 @@ struct ProfileAboutMe: View {
                 }
             }
             .foregroundStyle(theme.ink)
-            // Your own profile (live): what people who scan your QR see, end-to-end encrypted.
-            if own, model.guest.isLive, let live = model.guest.live {
-                OwnSharedMessengersView(live: live)
-                    .frame(maxWidth: 400)
-                    .frame(maxWidth: .infinity)
-            }
-            // Messenger circles (shared, or yours with a lock) and simple rows.
             if !own && CircleOrder.isMet(person) {
-                ProfileCardsView(person: person,
-                                 shared: model.guest.isLive ? [] : PrivateMessengers.fixtureSharedEntries(person))
+                ProfileCardsView(person: person)
             }
         }
     }
 }
 
-/// A person's About me below the panel: the messenger circles (what they shared without a
-/// lock, what you added with one), then rows for their home address (close friends) and
-/// where you met, tappable to Maps. No map cards.
+/// The home address (close friends) and where you met, tappable to Maps.
 struct ProfileCardsView: View {
     @Environment(\.openURL) private var openURL
     static let metHereId = "profile-met-here"
     let person: Person
-    /// What a fixture person shares (real accounts: in your record for them, via "shared").
-    var shared: [PrivateMessengers.Entry] = []
 
     var body: some View {
         let address = person.isCloseFriend && CircleOrder.isMet(person) ? person.homeAddress : nil
         let place = CircleOrder.isMet(person) ? person.meetingPlace : nil
         VStack(spacing: 16) {
-            PrivateMessengersView(person: person, shared: shared)
             if address != nil || place != nil {
                 AboutRows {
                     if let address {

@@ -27,6 +27,29 @@ final class ConnectFlowUITests: SocialHubUITestCase {
         app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@", text)).firstMatch
     }
 
+    func testScanDestinationOpensAboutAndMessageOpensSocialHubChat() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "people", extra: ["-SHOpenScannedPerson", "lena"])
+            let about = app.buttons["profile-tab-About me"]
+            waitFor(about)
+            XCTAssertTrue(about.isSelected)
+            let heading = app.staticTexts["contact-methods-heading"]
+            let bio = app.staticTexts["A little about Lena"]
+            waitFor(heading)
+            waitFor(bio)
+            XCTAssertLessThan(heading.frame.minY, bio.frame.minY)
+            XCTAssertFalse(any(app, "message-composer").exists)
+            snapshot(app, "\(device)-\(appearance)-profile-contact-methods")
+            let signal = app.buttons["messenger-signal"]
+            waitFor(signal)
+            XCTAssertTrue(signal.label.hasPrefix("Copy Signal username"))
+            signal.tap()
+            app.buttons["profile-message"].tap()
+            waitFor(any(app, "message-composer"))
+            app.terminate()
+        }
+    }
+
     /// The scanner ↔ form progress (0 scanner … 1 form).
     private func progress(_ app: XCUIApplication) -> Double {
         let probe = app.staticTexts["reveal-progress"]

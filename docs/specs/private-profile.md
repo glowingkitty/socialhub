@@ -13,7 +13,13 @@ Each person can share a private profile with the people who scan their connectio
 photo, name, username, the messengers they want to share (Signal, Telegram, Instagram,
 WhatsApp, other links, in the contact model's account shape), phone, email, home city, home
 address and a short note. After a scan, the scanner's app fetches and decrypts it and prefills
-the new contact. Every field is optional; nothing is shared until the owner sets it.
+the new contact. Every field is optional. The owner chooses which fields to include from
+**About me → Ways to reach me**.
+
+After confirming the connection, the scanner opens the saved person's **About me** in People.
+Contact methods appear before the bio. **Message** opens the SocialHub conversation on demand.
+A fresh scan of the same person's shared profile updates the previously shared contact methods
+in place while preserving the scanner's own entries, notes, and pictures.
 
 ## Keys and who can read what
 

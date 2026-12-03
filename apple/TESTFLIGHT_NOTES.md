@@ -14,7 +14,7 @@ SocialHub 0.2.0 uses the same service as https://socialhub.glowingkitty.com.
 - Open your own picture and a contact picture, then close each. In a fullscreen post, like and unlike it, browse vertically, then swipe right to close.
 
 - Sign up with a fresh email. After entering the code, try Continue with a blank username. Check the error, fill in a username and password, and finish signup. Try sending a new code or changing email.
-- Open Share your profile. Tap the QR to copy a link, then open it in a fresh browser or scan it in SocialHub. Wait for the QR to rotate, enter your name, accept the terms, and check that chat opens immediately. The host should get a connected banner.
+- Open About me and add a Signal username and a Telegram or WhatsApp link. Share your profile and scan the QR in SocialHub, or copy and open the link in a fresh browser. After consent, check that People opens the saved profile on About me. Check the contact methods above the bio, copy the Signal username, and tap Message to open the SocialHub conversation. The host should get a connected banner. Add a new method and scan again to check that it updates the same contact.
 - Try both skipping and saving where you met. After choosing a search result, the list should close. Check both chats for the place.
 - As a guest, send text and make a voice or video call. The attachment button should explain that a free account is required. Guests have 30 minutes of calls per UTC day.
 - Open a saved WhatsApp contact. Tap its photo and background to add, replace or remove them. Check the name under the WhatsApp icon. Tap Invite to SocialHub, sign up in a fresh session through that link, and check that the original contact is linked with both photos available.

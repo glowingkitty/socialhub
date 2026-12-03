@@ -173,6 +173,11 @@ French App Store distribution, upload the French encryption declaration under **
 
 ## Written but unrun
 
+- Profile-first QR (3 Dec 2026). `LiveSessionTests.testRescanRefreshesMethodsOnTheExistingContactThroughTheCore`
+  checks the shared contact operation. `ConnectFlowUITests.testScanDestinationOpensAboutAndMessageOpensSocialHubChat`
+  checks the selected tab, contact methods before the bio, the Signal copy control and the Message
+  button. Its screenshot matches `profile-contact-methods` in the web reference.
+
 - Recovered staging feedback (3 Dec 2026). `PasskeysTests` checks missing enrollment data,
   `LivePostsTests` checks the author’s closed comments state, and `PostSharingTests` checks guest
   author routes. `ChatMessageControlsTests` and `ChatMediaUITests.testMessageActionsReplyPinAndScreenshot`
@@ -1837,6 +1842,12 @@ reminder cancelled on another device before this device syncs) will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Profile-first QR (3 December 2026). The web reference and SwiftUI views put contact methods
+  before the bio and keep Message as the SocialHub conversation entry point. Both refresh
+  only shared methods through Rust when a scan finds an existing contact. Native camera controls,
+  clipboard handling and safe areas are allowed platform differences. Physical QR and native
+  screenshot verification remain pending.
 
 - Recovered staging feedback (3 December 2026). Compared the phone, iPad and desktop web
   states with the SwiftUI views for composer focus, post and message menus, the guest author

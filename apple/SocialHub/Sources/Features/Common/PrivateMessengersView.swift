@@ -27,6 +27,7 @@ struct MessengerEditing: Equatable {
 
 struct PrivateMessengersView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
     /// A SocialHub person: entries live in your private record linked to their profile.
     var person: Person? = nil
     /// A saved contact: entries are that contact's own (private) fields.
@@ -47,13 +48,20 @@ struct PrivateMessengersView: View {
     }
 
     var body: some View {
-        MessengerCirclesView(
-            entries: PrivateMessengers.merged(shared: shared, own: PrivateMessengers.entries(record)),
-            locks: true,
-            addLabel: "Add a way to reach \(name)",
-            onSave: save,
-            onRemove: remove
-        )
+        VStack(spacing: 10) {
+            Text("Ways to reach \(name)")
+                .font(.lexend(18, .semibold)).foregroundStyle(theme.ink)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("contact-methods-heading")
+            MessengerCirclesView(
+                entries: PrivateMessengers.merged(shared: shared, own: PrivateMessengers.entries(record)),
+                locks: true,
+                addLabel: "Add a way to reach \(name)",
+                onSave: save,
+                onRemove: remove
+            )
+        }
+        .accessibilityElement(children: .contain)
         .accessibilityLabel("Ways to reach \(name)")
         .accessibilityIdentifier("private-messengers")
     }
@@ -101,6 +109,9 @@ struct OwnSharedMessengersView: View {
         Group {
             if let shared {
                 VStack(spacing: 10) {
+                    Text("Ways to reach me")
+                        .font(.lexend(18, .semibold)).foregroundStyle(theme.ink)
+                        .accessibilityAddTraits(.isHeader)
                     Text("People who scan your QR see these")
                         .font(.lexend(13))
                         .foregroundStyle(theme.muted)
@@ -147,6 +158,7 @@ struct OwnSharedMessengersView: View {
 
 /// The circles, the plus, the Edit toggle and the small add/change form.
 struct MessengerCirclesView: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.openURL) private var openURL
     let entries: [PrivateMessengers.Entry]
@@ -245,6 +257,14 @@ struct MessengerCirclesView: View {
                             .accessibilityLabel(openLabel(entry) + privacy)
                             .accessibilityValue(locked ? "private" : "shared")
                             .accessibilityIdentifier("messenger-\(entry.field.rawValue)")
+                    } else if locks && entry.field == .signal {
+                        Button {
+                            model.notify(Pasteboard.copy(entry.value) ? "Signal username copied." : "Couldn’t copy the Signal username.")
+                        } label: { icon(entry) }
+                        .buttonStyle(.pressableFlat)
+                        .accessibilityLabel("Copy Signal username \(entry.value)" + privacy)
+                        .accessibilityValue(locked ? "private" : "shared")
+                        .accessibilityIdentifier("messenger-signal")
                     } else {
                         icon(entry)
                             .accessibilityElement(children: .ignore)
@@ -283,6 +303,14 @@ struct MessengerCirclesView: View {
                 .truncationMode(.tail)
                 .frame(maxWidth: 64)
                 .accessibilityHidden(true)
+            if entry.field == .signal && entry.href == nil {
+                Text(entry.value)
+                    .font(.lexend(11))
+                    .foregroundStyle(theme.muted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: 64)
+            }
         }
         .frame(width: 64)
     }
