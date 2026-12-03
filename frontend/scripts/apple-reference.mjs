@@ -233,6 +233,34 @@ export const STATES = [
       { fill: 'role=textbox[name="Caption"]', value: "A colour study from my sketchbook." },
     ],
     measure: ["dialog.chat-media-composer", ".chat-media-stage", ".chat-media-tools", ".chat-media-strip", ".chat-media-composer footer"] },
+  { id: "chat-media-timer", hash: "chats", devices: composerDevices, fresh: true,
+    click: '.chat-item[aria-label*="Christopher"]',
+    steps: [
+      { upload: 'input[aria-label="Choose an attachment"]', generatedPost: true, waitFor: "dialog.chat-media-composer" },
+      { click: 'role=button[name="Media timer"]' },
+    ],
+    measure: [".chat-media-composer", ".chat-media-options", ".chat-media-tools"] },
+  { id: "chat-media-drawing", hash: "chats", devices: composerDevices, fresh: true,
+    click: '.chat-item[aria-label*="Christopher"]',
+    steps: [
+      { upload: 'input[aria-label="Choose an attachment"]', generatedPost: true, waitFor: "dialog.chat-media-composer" },
+      { click: 'role=button[name="Draw"]' },
+    ],
+    measure: [".chat-media-stage", ".chat-pen-options", ".chat-media-strip"] },
+  ...[
+    ["chat-reply-draft", "Reply", [".chat-reply-draft", ".chat-quote", ".composer-wrap"]],
+    ["chat-message-pin", "Pin", [".chat-pinned-message", ".chat-header", ".messages"]],
+    ["chat-forward-picker", "Forward", [".chat-message-dialog", ".chat-forward-destinations"]],
+    ["chat-message-selection", "Select", [".chat-message-toolbar", ".chat-message-row[data-checked]"]],
+  ].map(([id, action, measure]) => ({
+    id, hash: "chats", devices: composerDevices, fresh: true,
+    click: ['.chat-item[aria-label*="Christopher"]', '.chat-message-row:last-of-type .chat-message-more'],
+    steps: [{ click: `role=button[name="${action}"]` }], measure,
+  })),
+  { id: "chat-clear-confirmation", hash: "chats", devices: composerDevices, fresh: true,
+    click: ['.chat-item[aria-label*="Christopher"]', 'role=button[name="Chat options"]'],
+    steps: [{ click: 'role=button[name="Clear chat"]' }],
+    measure: [".chat-message-dialog", ".chat-message-dialog button"] },
   { id: "chat-emoji", hash: "chats", click: [".chat-item", "[data-component=MessageComposer] .emoji"], measure: [".emoji-panel", ".emoji-search", ".categories .category", ".panel-heading", ".emoji-cell", ".panel-tabs", ".panel-tab"] },
   // Chat swipe actions, released partway so the row snaps open (lena: Archive/Delete/Mute
   // on the left, Unread/Pin/Remind on the right).

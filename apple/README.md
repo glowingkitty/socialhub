@@ -175,8 +175,9 @@ French App Store distribution, upload the French encryption declaration under **
 
 - Messaging (3 Dec 2026). `ChatMessageControlsTests` and `ChatMediaUITests.testComposerToolsAndRetentionScreenshot`,
   `testMessageActionsReplyPinAndScreenshot`, and the updated media-grid/viewer flows. The named
-  web states are `chat-media-composer` and `chat-message-actions` in
-  `frontend/scripts/apple-reference.mjs`. The app uses the same Rust MLS projection and API
+  web states are `chat-media-composer`, `chat-media-timer`, `chat-media-drawing`,
+  `chat-message-actions`, `chat-reply-draft`, `chat-message-pin`, `chat-forward-picker`,
+  `chat-message-selection` and `chat-clear-confirmation` in `frontend/scripts/apple-reference.mjs`. The app uses the same Rust MLS projection and API
   operations as staging. Apple system pickers, the Share sheet and the macOS window-sized sheet
   are allowed platform differences. Both apps skip drawing on videos. The native screen and
   gesture checks await TestFlight verification on iPhone, iPad and Mac.
@@ -1817,6 +1818,14 @@ reminder cancelled on another device before this device syncs) will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Messaging (3 December 2026). The live web references and Swift views show the same
+  composer, caption, retention choices, message actions and quote/pin targets. The native
+  Photos picker, file importer, Share sheet and window-sized macOS sheet are allowed
+  differences. The Apple action card is centred within the active chat pane on wide
+  screens while the web centres it in the viewport. The Apple pen controls use two
+  rows even when the web fits them in one. Follow up on wide-screen alignment in the
+  named messaging screenshots when native device verification is available.
 
 - Onboarding and scan to chat (3 December 2026). Compare the [Apple parity report](../docs/reports/apple-parity-gaps.md)
   with the live web proof. The app uses the system photo picker and MapKit. External camera
