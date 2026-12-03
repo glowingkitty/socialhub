@@ -9,6 +9,8 @@
 
 Five direct GETs to the staging preview endpoint took 11–61 ms end to end and returned about 1.4 KB each. The guest feed has no private content to decrypt. The visible card timing includes client startup, fixture population and rendering, so the gap cannot be assigned to any one of them. These measurements cover the staging guest web app. Signed-in traces that split network, verification, decryption, image decoding and rendering, and equivalent traces on a physical Apple device, remain outstanding.
 
+Five GETs to one staging public author's post endpoint returned 168 bytes in 43–79 ms. The guest directory had zero opt-in profiles at the time, so this measures the endpoint without an in-browser profile render. Three separate cold People visits measured 18–39 ms for the first visible sample image's request, 1–43 ms from finding its element until the image was decoded, and 807–1,113 ms from navigation to the first two animation frames after decode. The decode wait can include an in-flight download. The sample image timing does not measure opening an encrypted contact photo.
+
 ## What shows from device storage today
 
 | View | What happens when it opens |
