@@ -35,6 +35,7 @@ import { videoMinutes, type PostQuota } from "../post-quota";
 import { shareUrl } from "../share-link";
 import { inviteUrl } from "../invite-link";
 import { sharedAuthor } from "../shared-post";
+import { PUBLIC_PREVIEW_PROFILE_PREFIX } from "../panels";
 import { localProfile, requireLocalProfile, setLocalName, setLocalUsername, type ProfileReason } from "../local-profile";
 import { displayName, pollSocial, social, startSocial, stopSocial, type PendingRequest } from "../social";
 
@@ -1312,12 +1313,14 @@ const realBackend: Backend = {
       return { post, author: sharedAuthor(view.author, authorId), authorId, sourceId: view.id };
     },
     async authorPosts(personId) {
-      const author = personId === "me" ? session.status?.account?.id : personId.startsWith(AUTHOR_PREFIX) ? personId.slice(AUTHOR_PREFIX.length) : undefined;
+      const publicPreview = personId.startsWith(PUBLIC_PREVIEW_PROFILE_PREFIX);
+      const prefix = publicPreview ? PUBLIC_PREVIEW_PROFILE_PREFIX : AUTHOR_PREFIX;
+      const author = personId === "me" ? session.status?.account?.id : personId.startsWith(prefix) ? personId.slice(prefix.length) : undefined;
       if (!author) return [];
-      if (session.phase !== "signed_in") {
+      if (publicPreview || session.phase !== "signed_in") {
         // Without an account (a post opened by share link): the author's public posts only.
         const response = await fetch(`${API_URL}/public/authors/${encodeURIComponent(author)}/posts`);
-        if (!response.ok) return [];
+        if (!response.ok) throw new Error("Public posts couldn’t load.");
         const { posts } = await response.json() as { posts: { id: string; text: string; created_at: string }[] };
         return posts.map(({ id, text, created_at }) => ({
           id, authorId: personId, text, createdAt: created_at, audience: "public", liked: false, likes: 0, comments: [],

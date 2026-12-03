@@ -84,15 +84,20 @@ export default function PostComments({ post, guestPublic, dummy = false }: Props
     return () => controller.abort();
   }, [guestAccount, guestPublic, post.id]);
 
+  // Your own post that isn't public yet (being checked, waiting for a person, hidden, removed):
+  // nobody can comment, so there is nothing to load. Say why instead of an error (owner bug,
+  // 3 Dec 2026: Comments on a post waiting for review showed "404 unavailable").
+  const closed = ownPost && post.status && post.status !== "published" ? closedCopy(post.status) : null;
+
   useEffect(() => {
     const replies = backend().posts.replies;
-    if (guestAccount || dummy || !replies) return;
+    if (guestAccount || dummy || !replies || closed) return;
     let active = true;
     void replies(post).then((comments) => {
       if (active) post.comments = comments;
     }, (error: Error) => { if (active) notify(error.message); });
     return () => { active = false; };
-  }, [guestAccount, dummy, post]);
+  }, [guestAccount, dummy, post, closed]);
 
   function comment(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -184,10 +189,11 @@ export default function PostComments({ post, guestPublic, dummy = false }: Props
           ) : null}
         </div>
       ))}
-      {!comments && <p role="status" className="muted" data-component="PostComments">
+      {closed ? <p role="status" className="muted comments-closed" data-component="PostComments">{closed}</p> : null}
+      {!comments && !closed && <p role="status" className="muted" data-component="PostComments">
         {publicError ? "Comments couldn’t load." : "Loading comments…"}
       </p>}
-      {comments?.length === 0 && !local.length && <p className="muted" data-component="PostComments">
+      {comments?.length === 0 && !local.length && !closed && <p className="muted" data-component="PostComments">
         {guestAccount ? "No comments yet." : "Start the conversation."}
       </p>}
       {guestAccount ? (
@@ -196,7 +202,7 @@ export default function PostComments({ post, guestPublic, dummy = false }: Props
         </button>
       ) : dummy ? (
         <DummyHint>{FILLER_HINT.post}</DummyHint>
-      ) : (
+      ) : closed ? null : (
         <form onSubmit={comment} data-component="PostComments">
           <label htmlFor={inputId} className="sr-only" data-component="PostComments">Add a comment</label>
           <input id={inputId} placeholder="Add a comment…" maxLength={1000} value={replyRef.current}
@@ -248,4 +254,17 @@ export default function PostComments({ post, guestPublic, dummy = false }: Props
       ) : null}
     </section>
   );
+}
+
+/** Why comments are closed on your own post that isn't public yet (web and Apple share the copy). */
+export function closedCopy(status: string): string {
+  switch (status) {
+    case "pending_moderation": return "Comments open once the automatic check has published your post.";
+    case "held": return "Comments open once a person has reviewed your post.";
+    case "awaiting_paid_answer": return "Comments open once your post is published.";
+    case "restricted": return "Comments are closed while a person reviews a report about this post.";
+    case "removed": return "Comments are closed because a reviewer removed this post.";
+    case "blocked": return "Comments are closed because this post wasn’t published.";
+    default: return "Comments open once your post is published.";
+  }
 }

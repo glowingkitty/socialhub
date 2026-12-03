@@ -1581,6 +1581,24 @@ async fn replies(
     let p = fetch_post(&mut c, &id)
         .await?
         .ok_or_else(ApiError::unavailable)?;
+    // The author's own post that is not public yet (being checked, waiting for a person, hidden
+    // or removed): no comments can exist or be added, but the author may open it. Say why
+    // instead of a 404 (owner bug, 3 Dec 2026).
+    if !published(&p)
+        && p.author_id == a.id
+        && [
+            "pending_moderation",
+            "held",
+            "restricted",
+            "removed",
+            "awaiting_paid_answer",
+        ]
+        .contains(&p.status.as_str())
+    {
+        return Ok(Json(
+            json!({"replies":[],"next_cursor":null,"closed":p.status}),
+        ));
+    }
     if !published(&p) || !body(&mut c, &p, &a.id).await? || !context(&mut c, &p, &a.id).await? {
         return Err(ApiError::unavailable());
     }

@@ -96,10 +96,14 @@ async fn register_options(State(s): State<AppState>, h: HeaderMap) -> Result<Jso
     let a = security::current(&s, &h).await?;
     let challenge = random_bytes();
     let id = uid();
-    let ids: Vec<String> = sqlx::query_scalar("SELECT id FROM passkeys WHERE account_id=$1")
-        .bind(&a.id)
-        .fetch_all(&s.pool)
-        .await?;
+    // Only finished passkeys: an unfinished one (registered, but its unlock step never ran)
+    // cannot log in, and excluding it would stop this device from replacing it (owner bug,
+    // 3 Dec 2026: an iPhone kept offering the unfinished passkey and could not make a new one).
+    let ids: Vec<String> =
+        sqlx::query_scalar("SELECT id FROM passkeys WHERE account_id=$1 AND verified")
+            .bind(&a.id)
+            .fetch_all(&s.pool)
+            .await?;
     let mut excludes = vec![];
     for key in ids {
         excludes.push(
@@ -193,7 +197,16 @@ async fn authenticate(
         .bind(selected)
         .fetch_optional(&mut *conn)
         .await?
-        .ok_or_else(fail)?;
+        .ok_or_else(|| {
+            // A passkey the device still offers, but no account has it any more (deleted
+            // account or passkey, or a setup that was replaced): the apps say so and can ask
+            // the device to forget it.
+            if purpose == "passkey-discovery" {
+                ApiError::new(404, "passkey_unknown")
+            } else {
+                fail()
+            }
+        })?;
     if ch
         .account_id
         .as_ref()
@@ -306,7 +319,9 @@ async fn login_discover(
     let mut tx = s.pool.begin().await?;
     let (key, account) = authenticate(&mut tx, &d, "passkey-discovery", &s.settings).await?;
     if !key.verified || key.wrapper.as_ref().is_none_or(Value::is_null) {
-        return Err(fail());
+        // The signature is valid, but this passkey's setup never finished (the unlock step
+        // after creating it failed), so it cannot unlock the account. Not a forgery: say so.
+        return Err(ApiError::new(409, "passkey_setup_incomplete"));
     }
     crate::key_release::check(&s, &crate::key_release::login_key(&account.id)).await?;
     tx.commit().await?;
@@ -347,6 +362,12 @@ fn client_data(c: &Value, expected: &[u8], settings: &Settings, kind: &str) -> R
         || url_bytes(&data["challenge"])? != expected
         || data["origin"] != settings.origin
     {
+        eprintln!(
+            "passkey: client data rejected (type ok: {}, challenge ok: {}, origin ok: {})",
+            data["type"] == kind,
+            url_bytes(&data["challenge"]).is_ok_and(|c| c == expected),
+            data["origin"] == settings.origin,
+        );
         return Err(fail());
     }
     if let Some(binding) = data["tokenBinding"].as_object() {

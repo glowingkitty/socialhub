@@ -654,3 +654,93 @@ fn every_public_variant_is_checked_matched_and_labelled() {
     assert_eq!(view["labels"][0]["ai"], true);
     assert!(view["labels"][0]["ai_generated"].as_f64().unwrap() > 0.9);
 }
+
+/// Owner bug (3 Dec 2026): a public post whose automatic check kept failing stayed "waiting
+/// for review" for days, and its author got a 404 for its comments. Now each failed attempt is
+/// recorded with its cause and a back-off, one post's failure never stops maintenance, the
+/// author can open the comments (closed, with the reason), and after the time limit the post
+/// goes to a person (`held`) with an admin email.
+#[test]
+fn a_public_post_whose_check_keeps_failing_goes_to_a_person() {
+    let s = System::configured(|s| {
+        s.moderation.provider = "jev".into();
+        // Nothing listens here: every call fails at once, like an unavailable provider.
+        s.moderation.typesafe_url = "http://127.0.0.1:9/v1/systemone".into();
+        s.moderation.typesafe_api_key = Some("test".into());
+        s.moderation.admin_email = Some("admin@example.test".into());
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    });
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    connect(&mut alice, &mut bob);
+
+    let post = alice
+        .post("A video from the lake.", "public", None)
+        .unwrap();
+    assert_eq!(post["status"], "pending_moderation");
+    let id = field(&post, "id");
+    let m = s.json(&format!(
+        "SELECT moderation::json FROM posts WHERE id='{id}'"
+    ));
+    assert_eq!(m["attempts"], 1);
+    assert_eq!(m["cause"], "typesafe_connect");
+    assert!(m["next_attempt_at"].is_string());
+
+    // The author opens the comments: closed with the reason, not a 404. Others still get 404.
+    let replies = alice.get(&format!("/posts/{id}/replies?limit=20")).unwrap();
+    assert_eq!(replies["replies"], json!([]));
+    assert_eq!(replies["closed"], "pending_moderation");
+    assert!(bob.get(&format!("/posts/{id}/replies?limit=20")).is_err());
+
+    // Within the back-off nothing is retried; maintenance keeps working.
+    s.sql(&format!(
+        "UPDATE posts SET created_at=now()-interval '1 minute' WHERE id='{id}'"
+    ));
+    s.maintain();
+    let m = s.json(&format!(
+        "SELECT moderation::json FROM posts WHERE id='{id}'"
+    ));
+    assert_eq!(m["attempts"], 1);
+
+    // Back-off over: retried and recorded again.
+    s.sql(&format!(
+        "UPDATE posts SET moderation=jsonb_set(moderation,'{{next_attempt_at}}',to_jsonb((now()-interval '1 second')::text)) WHERE id='{id}'"
+    ));
+    s.maintain();
+    let m = s.json(&format!(
+        "SELECT moderation::json FROM posts WHERE id='{id}'"
+    ));
+    assert_eq!(m["attempts"], 2);
+
+    // Past the time limit: a person reviews it, the author sees that, the admin is told.
+    s.sql(&format!(
+        "UPDATE posts SET moderation=jsonb_set(jsonb_set(moderation,'{{next_attempt_at}}',to_jsonb(now()-interval '1 second')),'{{first_attempt_at}}',to_jsonb(now()-interval '31 minutes')) WHERE id='{id}'"
+    ));
+    s.maintain();
+    let status: Value = s.json(&format!(
+        "SELECT to_json(status) FROM posts WHERE id='{id}'"
+    ));
+    assert_eq!(status, "held");
+    let m = s.json(&format!(
+        "SELECT moderation::json FROM posts WHERE id='{id}'"
+    ));
+    assert_eq!(m["outcome"], "review");
+    assert!(m["reason"]
+        .as_str()
+        .unwrap()
+        .contains("a person will review it"));
+    let mails = [
+        "../../.local/development-mailbox",
+        ".local/development-mailbox",
+    ]
+    .iter()
+    .filter_map(|d| std::fs::read_dir(d).ok())
+    .flatten()
+    .flatten()
+    .filter_map(|f| std::fs::read_to_string(f.path()).ok())
+    .filter(|t| t.contains("\"kind\":\"review\"") && t.contains(&id))
+    .count();
+    assert_eq!(mails, 1);
+    let replies = alice.get(&format!("/posts/{id}/replies?limit=20")).unwrap();
+    assert_eq!(replies["closed"], "held");
+}

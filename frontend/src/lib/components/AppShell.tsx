@@ -50,6 +50,7 @@ import ViewControls from "./ViewControls";
 import { hasBlockingSurface, ViewChromeContext } from "#lib/view-chrome";
 import { watchScrollIdle } from "#lib/scroll-idle";
 import PostDetail from "./PostDetail";
+import GuestProfile from "./GuestProfile";
 import ProjectDetail from "./ProjectDetail";
 import { canViewPost } from "#lib/circles";
 import ShareProfile from "./ShareProfile";
@@ -1236,13 +1237,7 @@ export default function AppShell({
               </div>
             ) : null}
             {publicProfile ? (
-              <section className="guest-profile">
-                <button type="button" className="back" aria-label="Back to people" onClick={closePanel}>‹ People</button>
-                <img src={avatarSrc(publicProfile)} alt="" />
-                <h2>{publicProfile.name}</h2>
-                <p>@{publicProfile.handle}</p>
-                {publicProfile.location ? <p>{publicProfile.location}</p> : null}
-              </section>
+              <GuestProfile key={publicProfile.id} person={publicProfile} onBack={closePanel} />
             ) : panel.kind === "contact" ? (
               contactPanel ? (
                 <Fragment key={contactPanel.id}>

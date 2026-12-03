@@ -557,9 +557,38 @@ pub fn decide(s: &ModerationSettings, answers: &Value) -> Option<(Outcome, Strin
     Some((outcome, category.into(), block))
 }
 
+/// How long one Jev call may take: the configured timeout for text, more for images (each image
+/// is up to 1568 px and the model reads them all; 8 s was too short for four video keyframes).
+pub fn call_timeout(s: &ModerationSettings, images: usize) -> Duration {
+    let base = s.timeout_ms;
+    let with_images = if images == 0 {
+        base
+    } else {
+        base.max(15_000 + 5_000 * images as u64)
+    };
+    Duration::from_millis(with_images.min(60_000))
+}
+
+/// Why a provider call gave no verdict, without content: an HTTP status, a timeout, or an
+/// answer the server could not read. Stored on the pending post and printed by the worker.
+fn failure_cause(prefix: &str, e: &reqwest::Error) -> String {
+    if e.is_timeout() {
+        format!("{prefix}_timeout")
+    } else if e.is_connect() {
+        format!("{prefix}_connect")
+    } else {
+        format!("{prefix}_request")
+    }
+}
+
 async fn jev(s: &ModerationSettings, input: &Input, started: Instant) -> Result<Verdict> {
+    let image_count = if s.images {
+        input.images.len().min(4)
+    } else {
+        0
+    };
     let client = reqwest::Client::builder()
-        .timeout(Duration::from_millis(s.timeout_ms))
+        .timeout(call_timeout(s, image_count))
         .build()
         .map_err(|_| ApiError::new(503, "moderation_unavailable"))?;
     let images: Vec<(String, &Image)> = if s.images {
@@ -589,6 +618,7 @@ async fn jev(s: &ModerationSettings, input: &Input, started: Instant) -> Result<
             .into();
     }
     let mut calls = 0;
+    let mut cause = String::from("no_provider_route");
     // Direct TypeSafe first (the only route for images), then OpenRouter for text.
     if let Some(key) = &s.typesafe_api_key {
         calls += 1;
@@ -600,21 +630,27 @@ async fn jev(s: &ModerationSettings, input: &Input, started: Instant) -> Result<
         if !images.is_empty() {
             request = request.header("TypeSafe-Danger-Zone-Images", "true");
         }
-        if let Ok(response) = request.send().await {
-            if response.status().is_success() {
-                if let Some(v) = response
+        match request.send().await {
+            Ok(response) if response.status().is_success() => {
+                match response
                     .bytes()
                     .await
                     .ok()
                     .and_then(|b| serde_json::from_slice::<Value>(&b).ok())
                 {
-                    if let Some((outcome, category, p)) = decide(s, &v["answers"]) {
-                        let mut verdict = verdict("jev", outcome, &category, p, started, calls);
-                        verdict.paid_promotion = paid_promotion(&v["answers"]);
-                        return Ok(verdict);
+                    Some(v) => {
+                        if let Some((outcome, category, p)) = decide(s, &v["answers"]) {
+                            let mut verdict = verdict("jev", outcome, &category, p, started, calls);
+                            verdict.paid_promotion = paid_promotion(&v["answers"]);
+                            return Ok(verdict);
+                        }
+                        cause = "typesafe_unexpected_answer".into();
                     }
+                    None => cause = "typesafe_unreadable_answer".into(),
                 }
             }
+            Ok(response) => cause = format!("typesafe_http_{}", response.status().as_u16()),
+            Err(e) => cause = failure_cause("typesafe", &e),
         }
     }
     if images.is_empty() {
@@ -647,7 +683,12 @@ async fn jev(s: &ModerationSettings, input: &Input, started: Instant) -> Result<
             }
         }
     }
-    Err(ApiError::new(503, "moderation_unavailable"))
+    eprintln!(
+        "moderation: jev gave no verdict ({cause}, {} image(s), {} ms)",
+        image_count,
+        started.elapsed().as_millis()
+    );
+    Err(ApiError::new(503, "moderation_unavailable").with(json!({ "cause": cause })))
 }
 
 // ---- images -----------------------------------------------------------------------------

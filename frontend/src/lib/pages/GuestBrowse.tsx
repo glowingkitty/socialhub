@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { isDemoFiller } from "#lib/demo-filler";
 import { API_URL } from "#lib/backend/mode";
 import GuestIntro from "#lib/components/GuestIntro";
-import { panels } from "#lib/panels";
+import { panels, PUBLIC_PREVIEW_PROFILE_PREFIX } from "#lib/panels";
 import { demo } from "#lib/demo";
 import { rememberIdentityKey } from "#lib/generated-avatar";
 import { useStore } from "#lib/store";
@@ -19,9 +19,10 @@ type Preview = { people: PublicProfile[]; posts: GuestPublicPost[] };
 
 function displayPerson(profile: PublicProfile): Person {
   // No photo in the preview: the generated avatar of their public key.
-  rememberIdentityKey(`public-preview:${profile.id}`, profile.signing_public_key);
+  const id = PUBLIC_PREVIEW_PROFILE_PREFIX + profile.id;
+  rememberIdentityKey(id, profile.signing_public_key);
   return {
-    id: `public-preview:${profile.id}`, name: profile.name, handle: profile.username,
+    id, name: profile.name, handle: profile.username,
     location: profile.city ?? "", avatar: "", cover: "", tagline: "",
     about: "", connected: false, following: false, mutual: 0, interests: [],
   };

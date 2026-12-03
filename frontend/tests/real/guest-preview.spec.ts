@@ -16,6 +16,9 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   await page.route("**/api/public/posts/post/replies", (route) => route.fulfill({ json: {
     replies: [{ id: "reply", author: "bea", text: "I found a good spot." }],
   } }));
+  await page.route("**/api/public/authors/one/posts", (route) => route.fulfill({ json: {
+    posts: [{ id: "older-post", username: "ana", text: "Last week’s gallery opening", created_at: "2026-11-17T10:00:00Z" }],
+  } }));
   await page.goto("/#people");
   await expect(page.getByRole("heading", { name: "SocialHub" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -55,7 +58,9 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   await expect(sampleCard).toBeVisible();
   captions.endStep("Scroll past the banner to clearly labeled dummy profiles.");
   await page.getByRole("button", { name: "View Ana's profile" }).click();
-  await expect(page.getByRole("region", { name: "Profile details" }).getByRole("heading", { name: "Ana" })).toBeVisible();
+  const guestProfile = page.getByRole("region", { name: "Profile details" });
+  await expect(guestProfile.getByRole("heading", { name: "Ana" })).toBeVisible();
+  await expect(guestProfile.getByRole("region", { name: "Public posts" }).getByText("Last week’s gallery opening")).toBeVisible();
   await page.keyboard.press("Escape");
   await sampleCard.click();
   const sampleProfile = page.getByRole("region", { name: "Profile details" });

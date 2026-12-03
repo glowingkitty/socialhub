@@ -403,10 +403,7 @@ pub async fn moderate_post_nudged(
             return Err(crate::error::ApiError::invalid("media_not_allowed"));
         }
         if outcome.unavailable {
-            return Ok((
-                "pending_moderation".into(),
-                json!({"outcome":"pending","reason":"It is waiting for the automatic check."}),
-            ));
+            return still_pending(state, id, "csam_unavailable").await;
         }
     }
     let item_images = collected
@@ -447,11 +444,18 @@ pub async fn moderate_post_nudged(
         }
         other => other,
     };
-    let Ok(v) = verdict else {
-        return Ok((
-            "pending_moderation".into(),
-            json!({"outcome":"pending","reason":"It is waiting for the automatic check."}),
-        ));
+    let v = match verdict {
+        Ok(v) => v,
+        Err(e) => {
+            let cause = e
+                .extra
+                .as_ref()
+                .and_then(|x| x.get("cause"))
+                .and_then(Value::as_str)
+                .unwrap_or(e.detail.as_str())
+                .to_owned();
+            return still_pending(state, id, &cause).await;
+        }
     };
     if v.outcome == Outcome::Block {
         // Never published: the post leaves the feed tables for the admin-only record. It is a
@@ -493,7 +497,7 @@ pub async fn moderate_post_nudged(
     let (labels, ai_calls) =
         labels_with_cache(state, &payload["media"], &ai_items, &declared).await;
     value["ai_detection_calls"] = json!(ai_calls);
-    sqlx::query(
+    let updated = sqlx::query(
         "UPDATE posts SET status=$1,moderation=$2,labels=$4 WHERE id=$3 AND status='pending_moderation'",
     )
     .bind(next)
@@ -501,12 +505,136 @@ pub async fn moderate_post_nudged(
     .bind(id)
     .bind(if labels.is_null() { None } else { Some(&labels) })
     .execute(&state.pool)
-    .await?;
+    .await?
+    .rows_affected();
+    if updated == 0 {
+        return current_check_outcome(state, id).await;
+    }
     if next == "awaiting_paid_answer" {
         return Ok(("needs_paid_promotion_answer".into(), value));
     }
     crate::gatherings::after_check(state, id, next).await?;
+    if next == "held" {
+        notify_review(state, id, &value).await;
+    }
     Ok((next.into(), value))
+}
+
+/// Automatic attempts before a post whose check keeps failing goes to a person instead.
+pub const MAX_CHECK_ATTEMPTS: i64 = 8;
+/// …or after this long, whichever comes first.
+pub const MAX_PENDING_MINUTES: i64 = 30;
+
+/// Seconds to wait before the next automatic attempt (30 s, 1, 2, 4, 8 … min, at most 10 min).
+pub fn retry_delay(attempts: i64) -> i64 {
+    (30_i64 << (attempts - 1).clamp(0, 5)).min(600)
+}
+
+async fn current_check_outcome(state: &AppState, id: &str) -> Result<(String, Value)> {
+    let (status, moderation): (String, Option<Value>) =
+        sqlx::query_as("SELECT status, moderation FROM posts WHERE id=$1")
+            .bind(id)
+            .fetch_optional(&state.pool)
+            .await?
+            .ok_or_else(crate::error::ApiError::unavailable)?;
+    Ok((status, moderation.unwrap_or(Value::Null)))
+}
+
+/// The check could not run this time: record the attempt (count, cause, next try) on the post,
+/// so the worker backs off instead of calling the provider every few seconds, and the author's
+/// app can say what is happening. After [`MAX_CHECK_ATTEMPTS`] or [`MAX_PENDING_MINUTES`] the
+/// post goes to a person (`held`) and the admin is told: a post never stays pending for days.
+async fn still_pending(state: &AppState, id: &str, cause: &str) -> Result<(String, Value)> {
+    let mut tx = state.pool.begin().await?;
+    let row: Option<(String, Option<Value>)> =
+        sqlx::query_as("SELECT status, moderation FROM posts WHERE id=$1 FOR UPDATE")
+            .bind(id)
+            .fetch_optional(&mut *tx)
+            .await?;
+    let Some((status, previous)) = row else {
+        return Err(crate::error::ApiError::unavailable());
+    };
+    if status != "pending_moderation" {
+        return Ok((status, previous.unwrap_or(Value::Null)));
+    }
+    let now = state.now();
+    // Count only this round of pending attempts (an edit starts again from its own first try).
+    let earlier = previous.filter(|m| m["outcome"] == "pending");
+    let attempts = earlier
+        .as_ref()
+        .and_then(|m| m["attempts"].as_i64())
+        .unwrap_or(0)
+        + 1;
+    let first = earlier
+        .as_ref()
+        .and_then(|m| m["first_attempt_at"].as_str())
+        .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+        .map(|t| t.with_timezone(&chrono::Utc))
+        .unwrap_or(now);
+    eprintln!("moderation: post check attempt {attempts} did not finish ({cause})");
+    if attempts >= MAX_CHECK_ATTEMPTS
+        || now - first >= chrono::Duration::minutes(MAX_PENDING_MINUTES)
+    {
+        let value = json!({
+            "outcome": "review",
+            "category": "none",
+            "reason": "The automatic check could not finish, so a person will review it.",
+            "provider": "server",
+            "violation": 0.0,
+            "attempts": attempts,
+            "cause": cause,
+        });
+        sqlx::query("UPDATE posts SET status='held',moderation=$2 WHERE id=$1")
+            .bind(id)
+            .bind(&value)
+            .execute(&mut *tx)
+            .await?;
+        tx.commit().await?;
+        crate::gatherings::after_check(state, id, "held").await?;
+        notify_review(state, id, &value).await;
+        return Ok(("held".into(), value));
+    }
+    let value = json!({
+        "outcome": "pending",
+        "reason": "It is waiting for the automatic check.",
+        "attempts": attempts,
+        "cause": cause,
+        "first_attempt_at": first.to_rfc3339(),
+        "next_attempt_at": (now + chrono::Duration::seconds(retry_delay(attempts))).to_rfc3339(),
+    });
+    sqlx::query("UPDATE posts SET moderation=$2 WHERE id=$1")
+        .bind(id)
+        .bind(&value)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(("pending_moderation".into(), value))
+}
+
+/// Tell the admin that a post waits for a person (ids and the review commands only; never
+/// content). Failure to send is logged, not fatal: the post is in the review queue either way.
+async fn notify_review(state: &AppState, id: &str, moderation: &Value) {
+    let Some(to) = state.settings.moderation.admin_email.clone() else {
+        return;
+    };
+    let subject = format!("{}: a post waits for review", state.settings.product_name);
+    let body = format!(
+        "A post is waiting for a person to review it.\n\nPost: {id}\nWhy: {}\n\nReview on the server:\n  socialhub-server moderation queue\n  socialhub-server moderation decide {id} allow|remove\n",
+        moderation["reason"].as_str().unwrap_or("")
+    );
+    let mail = uuid::Uuid::new_v4().to_string();
+    if let Err(e) = crate::api::deliver_email(
+        state,
+        &to,
+        &subject,
+        &body,
+        &mail,
+        json!({"email":to,"subject":subject,"body":body,"kind":"review","post":id}),
+    )
+    .await
+    {
+        eprintln!("moderation: review notification failed: {}", e.detail);
+    }
 }
 
 /// Remove a pending post entirely (its media are unreferenced and expire with maintenance).
@@ -524,15 +652,21 @@ async fn discard_post(state: &AppState, id: &str) -> Result<()> {
 
 /// Maintenance: retry public posts whose check could not run (oldest first, bounded).
 pub async fn retry_pending(state: &AppState) -> Result<usize> {
+    // Only posts whose back-off has passed (`next_attempt_at`), so a failing provider is not
+    // called every few seconds; one post's error never stops the others or the maintenance run.
     let ids: Vec<String> = sqlx::query_scalar(
-        "SELECT id FROM posts WHERE status='pending_moderation' AND created_at<now()-interval '30 seconds' ORDER BY sequence LIMIT 20",
+        "SELECT id FROM posts WHERE status='pending_moderation' AND created_at<now()-interval '30 seconds'
+           AND (moderation->>'next_attempt_at' IS NULL OR (moderation->>'next_attempt_at')::timestamptz<=now())
+         ORDER BY sequence LIMIT 20",
     )
     .fetch_all(&state.pool)
     .await?;
     let mut done = 0;
     for id in ids {
-        if moderate_post(state, &id).await?.0 != "pending_moderation" {
-            done += 1;
+        match moderate_post(state, &id).await {
+            Ok((status, _)) if status != "pending_moderation" => done += 1,
+            Ok(_) => {}
+            Err(e) => eprintln!("moderation: retrying a pending post failed: {}", e.detail),
         }
     }
     Ok(done)

@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
-import { account, addContact, cliDevice, expectContact, opened, openGuestLogin, signUp, signedIn, openAccount } from './backend';
+import { account, addContact, cliDevice, enrollAuthenticator, expectContact, logIn, opened, openGuestLogin, signUp, signedIn, openAccount } from './backend';
 
 test('add a passkey, sign out, log in with it (PRF unlocks the account)', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'virtual authenticator with PRF is a Chromium DevTools feature');
@@ -80,4 +80,39 @@ test('posts from this account appear in its profile across devices', async ({ pa
   // Wide screens show the post twice (the profile list and the detail pane beside it); check the pane.
   await expect(page.locator('article').filter({ hasText: 'Posted from the CLI.' }).last()).toBeVisible();
   await expect(page.locator('article').filter({ hasText: 'First real post from the WASM core.' })).toBeVisible();
+});
+
+test('a passkey whose setup never finished explains itself and can be replaced', async ({ page, browserName }) => {
+  test.skip(browserName !== 'chromium', 'virtual authenticator is a Chromium DevTools feature');
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('WebAuthn.enable');
+  // No PRF: the passkey is created, but its unlock step fails (owner bug, 3 Dec 2026).
+  const { authenticatorId } = await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: false, automaticPresenceSimulation: true },
+  });
+  const a = account('half');
+  await signUp(page, a);
+  const secret = await enrollAuthenticator(page);
+  await openAccount(page);
+  const sheet = page.getByRole('dialog', { name: 'Account' });
+  await sheet.getByRole('button', { name: 'Add a passkey' }).click();
+  await expect(page.getByText('This passkey can’t unlock your account here (no PRF support).')).toBeVisible();
+
+  await sheet.getByRole('button', { name: 'Sign out' }).click();
+  await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
+  await openGuestLogin(page);
+  const form = page.getByRole('form', { name: 'Log in' });
+  await form.getByRole('button', { name: 'Log in with a passkey' }).click();
+  // Not "403 passkey verification failed": what happened and what to do.
+  await expect(page.getByText(/never fully set up/)).toBeVisible();
+
+  // The same device can make a working passkey afterwards (the unfinished one is not excluded).
+  await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });
+  await cdp.send('WebAuthn.addVirtualAuthenticator', {
+    options: { protocol: 'ctap2', ctap2Version: 'ctap2_1', transport: 'internal', hasResidentKey: true, hasUserVerification: true, isUserVerified: true, hasPrf: true, automaticPresenceSimulation: true },
+  });
+  await logIn(page, a, secret);
+  await openAccount(page);
+  await page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: 'Add a passkey' }).click();
+  await expect(page.getByText('Passkey added. You can log in with it now.')).toBeVisible();
 });

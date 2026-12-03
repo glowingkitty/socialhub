@@ -300,7 +300,7 @@ export default function PostCard(props: Props) {
               <StatementOfReasons statement={post.statement} noun="post" appeal={post.appeal?.status}
                 onAppeal={posts.appeal ? async () => { await posts.appeal!(post.id); } : undefined} />
             ) : <p>
-              <strong>{post.status === "blocked" ? "Not published." : post.status === "restricted" ? "Hidden while a person reviews a report." : post.status === "removed" ? "Removed by a reviewer." : "Waiting for review."}</strong>{" "}
+              <strong>{post.status === "blocked" ? "Not published." : post.status === "restricted" ? "Hidden while a person reviews a report." : post.status === "removed" ? "Removed by a reviewer." : post.status === "pending_moderation" ? "Being checked." : "Waiting for a person to review it."}</strong>{" "}
               {post.moderationReason && post.status !== "held" && post.status !== "pending_moderation" ? `${post.moderationReason} ` : ""}
               {post.status === "held" || post.status === "pending_moderation" ? "Only you can see it until then. " : "Only you can see it. "}
               <a href="/legal/guidelines" onClick={(event) => { event.preventDefault(); setDialog("guidelines"); }}>Community Guidelines</a>

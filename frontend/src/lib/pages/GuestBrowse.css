@@ -14,4 +14,6 @@
 .guest-profile > img { width: 4.5rem; border-radius: 50%; margin-bottom: .75rem; }
 .guest-profile > :is(p, .button) { margin-top: .85rem; }
 .guest-profile > .button + .button { margin-inline-start: .5rem; }
+.guest-profile-posts { display: grid; gap: .75rem; margin-block-start: 1.5rem; max-width: 46rem; }
+.guest-profile-posts > :is(h3, p) { margin: 0; }
 .guest-unavailable { padding: 3rem 1rem; text-align: center; }
