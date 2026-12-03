@@ -248,6 +248,8 @@ const ownImages: Record<ProfileImageKind, { url: string; ai: boolean } | null> =
 /** People's shown image: the private one for connections (decrypted here), else the public one. */
 const peerImages = new Map<string, { key: string; url: string | null; ai: boolean; at: number }>();
 const PEER_IMAGE_MS = 5 * 60_000;
+let privateImageVersions: Record<string, string> = {};
+let lastPeerImagePoll = 0;
 let peerImageRefresh: Promise<void> | undefined;
 
 async function imageUrl(person: string, kind: ProfileImageKind) {
@@ -305,7 +307,7 @@ function refreshPeerImages(): Promise<void> {
       try {
         const status = await core<ImageStatus>("profile_image_status", { person: id });
         const kind: ProfileImageKind | null = status.private ? "private" : status.public ? "public" : null;
-        const key = `${kind}:${status.public?.version ?? ""}`;
+        const key = `${kind}:${kind === "private" ? privateImageVersions[id] ?? "" : status.public?.version ?? ""}`;
         let entry = known;
         if (!known || known.key !== key || (kind === "private" && Date.now() - known.at > PEER_IMAGE_MS)) {
           const url = kind ? await imageUrl(id, kind).catch(() => null) : null;
@@ -342,6 +344,8 @@ function forgetProfileImages() {
   for (const kind of ["private", "public"] as const) setOwnImage(kind, null);
   for (const { url } of peerImages.values()) if (url) URL.revokeObjectURL(url);
   peerImages.clear();
+  privateImageVersions = {};
+  lastPeerImagePoll = 0;
   delete demo.me.avatarAi;
   delete demo.me.publicAvatar;
   delete demo.me.publicAvatarAi;
@@ -868,10 +872,22 @@ const socialSource = {
     };
   },
   async names() {
-    const synced = await core<{ names: Record<string, string>; private_names?: Record<string, string>; mutuals?: Record<string, string[]>; meeting_places?: Record<string, import("../types").MeetingPlace> }>("peer_cards_sync");
+    const synced = await core<{ names: Record<string, string>; private_names?: Record<string, string>; mutuals?: Record<string, string[]>; meeting_places?: Record<string, import("../types").MeetingPlace>; private_image_versions?: Record<string, string> }>("peer_cards_sync");
     if (session.phase === "signed_in" && await core<boolean>("contact_invites_sync").catch(() => false)) {
       await refreshContacts();
       void syncNow();
+    }
+    const versions = synced.private_image_versions;
+    if (versions && (
+      Object.keys(privateImageVersions).length !== Object.keys(versions).length ||
+      Object.entries(versions).some(([peer, version]) => privateImageVersions[peer] !== version)
+    )) {
+      privateImageVersions = versions;
+      lastPeerImagePoll = Date.now();
+      void refreshPeerImages();
+    } else if (Date.now() - lastPeerImagePoll >= PEER_IMAGE_MS) {
+      lastPeerImagePoll = Date.now();
+      void refreshPeerImages();
     }
     applyMutuals(synced.mutuals);
     for (const [peer, place] of Object.entries(synced.meeting_places ?? {})) {

@@ -309,6 +309,7 @@ impl<T: Transport + Clone> Session<T> {
                 let mut synced = self.authed(|c| c.sync_peer_cards())?;
                 synced["private_names"] = self.client.peer_private_names();
                 synced["meeting_places"] = self.client.peer_meeting_places();
+                synced["private_image_versions"] = self.client.peer_private_image_versions();
                 synced
             }
             // Mutual connections from the cards received so far (no network).

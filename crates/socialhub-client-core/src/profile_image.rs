@@ -210,6 +210,20 @@ impl<T: Transport> Client<T> {
         Ok(out)
     }
 
+    /// Revisions of the private thumbnails already received in encrypted peer cards.
+    pub fn peer_private_image_versions(&self) -> Value {
+        let map: serde_json::Map<String, Value> = self.state["peer_images"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .filter_map(|(id, image)| {
+                let object = image["thumb"]["object_id"].as_str()?;
+                Some((id.clone(), json!(object)))
+            })
+            .collect();
+        Value::Object(map)
+    }
+
     /// Which images exist: own private image locally, public image metadata from the server.
     pub fn profile_image_status(&mut self, person: &str) -> Result<Value> {
         let id = if person == "me" {
