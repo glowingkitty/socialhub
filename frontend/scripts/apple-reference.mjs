@@ -62,12 +62,16 @@ const viewerMeasure = [".media-viewer", viewerStage, ".viewer-chrome", ".viewer-
 const wideCollectionDevices = ["ipad-landscape", "mac"];
 const composerDevices = ["iphone", "ipad", "mac"];
 const composerMeasure = [".post-composer", ".post-composer textarea", ".composer-tools", ".composer-audience", ".add-fab"];
+const composerFocusDraft = { fill: '#main-content .post-composer textarea', value: "A draft that stays" };
 const caption = "A colour study from my sketchbook.";
 const postMediaUpload = { upload: '#main-content .post-composer input[type="file"][multiple]', generatedPost: true, waitFor: ".composer-media-preview" };
 const publishPost = { click: '#main-content .post-composer button[type="submit"]', waitFor: '[data-pinned-post][data-post-highlight]' };
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
+  { id: "post-composer-focused", hash: "posts", fresh: true, steps: [composerFocusDraft], measure: composerMeasure, devices: composerDevices },
+  { id: "post-composer-collapsed", hash: "posts", fresh: true,
+    steps: [composerFocusDraft, { click: "#main-content article.post-card p" }], measure: composerMeasure, devices: composerDevices },
   { id: "posts-composer", hash: "posts", devices: composerDevices, fresh: true, measure: [...shell, ...composerMeasure] },
   { id: "posts-composer-attachment", hash: "posts", devices: composerDevices, fresh: true,
     steps: [postMediaUpload], measure: [...composerMeasure, ".composer-media-preview"] },
@@ -406,6 +410,8 @@ const guestMeasures = [".guest-intro", ".guest-intro h1", ".guest-intro > button
 const guestDevices = ["iphone", "ipad", "ipad-landscape", "mac"];
 STATES.push(
   { id: "guest-people", hash: "people", devices: guestDevices, explicit: true, measure: guestMeasures },
+  { id: "guest-public-profile-posts", path: "/dev/preview/GuestProfile?chrome=0", devices: guestDevices, explicit: true,
+    measure: [".guest-profile", ".guest-profile-posts", ".guest-profile-posts article"] },
   { id: "guest-signup", hash: "people", devices: guestDevices, explicit: true,
     click: ".guest-intro > button", measure: [".ag-guest-dialog", ".ag-guest-close", ".ag-tabs", ".ag-form"] },
   { id: "guest-comments", hash: "posts", devices: ["iphone", "ipad"], explicit: true,

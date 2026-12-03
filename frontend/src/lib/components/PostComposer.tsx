@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import AudienceIcon from "./AudienceIcon";
 import { backend } from "#lib/backend";
@@ -226,6 +227,9 @@ function postingBar(posting: PostingStage, preparing: PreparingTile[], media: Pr
   }
 }
 
+/** Fields that take focus (and the keyboard) themselves when pressed. */
+const TEXT_ENTRY = "input:not([type=button],[type=checkbox],[type=radio],[type=range],[type=submit],[type=reset]),textarea,select,[contenteditable=true]";
+
 /** First page load only: a draft found then is one the person didn't finish. */
 let firstDraftLoad = true;
 
@@ -237,18 +241,64 @@ export default function PostComposer({ onPublished, preview }: Props) {
   const mounted = useRef(false);
   const locationRequest = useRef(0);
   const dragDepth = useRef(0);
+  const form = useRef<HTMLFormElement>(null);
   const pressing = useRef(false);
+  /** The composer was scrolled out of view while focused: collapse without moving the feed. */
+  const scrolledAway = useRef(false);
   useEffect(() => {
-    const down = () => { pressing.current = true; };
-    const up = () => { pressing.current = false; };
+    let pendingPress: number | null = null;
+    let timer: ReturnType<typeof setTimeout>;
+    const down = (event: PointerEvent) => {
+      if (!event.isPrimary) return;
+      pressing.current = true;
+      const target = event.target instanceof Element ? event.target : null;
+      const root = form.current;
+      const inside = !!target && (!!root?.contains(target) || !!target.closest("dialog"));
+      if (!root || inside || !(state.textEngaged || state.picker || root.contains(document.activeElement))) return;
+      // A press outside the composer leaves it. iOS Safari (and the Apple web views) keep a focused
+      // field focused, with the keyboard up, when non-focusable content such as a post is tapped,
+      // so no blur would ever come: blur it here. A press on another text field moves focus itself.
+      const active = document.activeElement;
+      pendingPress = event.pointerId;
+      if (active instanceof HTMLElement && root.contains(active) && !target?.closest(TEXT_ENTRY)) active.blur();
+    };
+    const up = (event: PointerEvent) => {
+      if (!event.isPrimary) return;
+      pressing.current = false;
+      if (event.pointerId !== pendingPress) return;
+      pendingPress = null;
+      // Let the click land before collapsing changes the position of cards below the composer.
+      timer = setTimeout(() => {
+        if (form.current?.contains(document.activeElement)) return;
+        state.textEngaged = false;
+        state.picker = "";
+      });
+    };
     document.addEventListener("pointerdown", down, true);
     document.addEventListener("pointerup", up, true);
     document.addEventListener("pointercancel", up, true);
     return () => {
+      clearTimeout(timer);
       document.removeEventListener("pointerdown", down, true);
       document.removeEventListener("pointerup", up, true);
       document.removeEventListener("pointercancel", up, true);
     };
+  }, []);
+  // Scrolling the composer out of view leaves it too (the keyboard closes on iOS).
+  useEffect(() => {
+    const root = form.current;
+    if (!root || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(([entry]) => {
+      const active = document.activeElement;
+      if (entry?.isIntersecting || !(state.textEngaged || state.picker)) return;
+      scrolledAway.current = true;
+      if (active instanceof HTMLElement && root.contains(active)) active.blur();
+      scrolledAway.current = false;
+      if (state.textEngaged) collapseOutOfView(root);
+      state.picker = "";
+    });
+    observer.observe(root);
+    return () => observer.disconnect();
   }, []);
   const processing = useRef<Promise<void> | null>(null);
   const controllers = useRef(new Map<string, AbortController>());
@@ -419,6 +469,8 @@ export default function PostComposer({ onPublished, preview }: Props) {
     // Collapsed (not being written): one line, never scrolling; open: grows with the text.
     if (state.textEngaged && state.text && needed > base) element.style.height = `${Math.min(needed, max)}px`;
     element.toggleAttribute("data-overflow", state.textEngaged && needed > max);
+    // Collapsed with a draft: show its beginning, not wherever the caret was.
+    if (!state.textEngaged) element.scrollTop = 0;
   }, [state.text, state.textEngaged]);
   const draftKey = JSON.stringify([state.text, state.audience, state.location, state.place, state.media.map(({ id }) => id), state.flagged.length]);
   useEffect(() => {
@@ -458,6 +510,23 @@ export default function PostComposer({ onPublished, preview }: Props) {
   const flaggedMedia = flaggedItems[0];
   const flaggedCount = flaggedItems.length;
   const textFlagged = !!state.flaggedText && state.text.trim() === state.flaggedText.text;
+
+  /**
+   * Collapse while scrolled out of view, without moving what is on screen: at once (no height
+   * transition), and where the browser has no scroll anchoring (Safari) the scroller moves by
+   * the height the composer lost above the viewport.
+   */
+  function collapseOutOfView(root: HTMLFormElement) {
+    const before = root.getBoundingClientRect();
+    root.setAttribute("data-instant", "");
+    flushSync(() => { state.textEngaged = false; });
+    const lost = before.height - root.getBoundingClientRect().height;
+    root.removeAttribute("data-instant");
+    if (!lost || before.bottom > 0 || CSS.supports?.("overflow-anchor", "auto")) return;
+    let scroller: Element | null = root.parentElement;
+    while (scroller && !(scroller.scrollHeight > scroller.clientHeight && /auto|scroll/.test(getComputedStyle(scroller).overflowY))) scroller = scroller.parentElement;
+    (scroller ?? document.scrollingElement)?.scrollBy(0, -lost);
+  }
 
   function reset() {
     for (const controller of controllers.current.values()) controller.abort();
@@ -856,6 +925,9 @@ export default function PostComposer({ onPublished, preview }: Props) {
       : `Posting is paused for your account. You can post again on ${formatDate(state.standing?.suspended_until)}.`;
   const pausedNote = paused && !state.blocked && (state.picker === "audience" || state.audience === "public");
   const engaged = state.textEngaged || hasDraft;
+  // Open while being written, or while it shows attachments, a posting bar or a question. A
+  // text-only draft collapses to the one-line field when the composer is left (the text stays).
+  const expanded = !!(state.textEngaged || state.media.length || state.preparing.length || state.blocked || state.publishing || state.paidQuestion);
   // Only near the limit (2 or fewer left); the server enforces it in the background.
   const quotaText = engaged && !suspended && !state.blocked && !(paused && state.audience === "public")
     ? quotaNote(state.quota, state.audience) : "";
@@ -866,16 +938,16 @@ export default function PostComposer({ onPublished, preview }: Props) {
   const openGuidelines = (event: { preventDefault(): void }) => { event.preventDefault(); setGuidelines(true); };
 
   return (<>
-    <form aria-label="Create a post" data-post-composer className="post-composer" onSubmit={publish}
+    <form ref={form} aria-label="Create a post" data-post-composer className="post-composer" onSubmit={publish}
       aria-busy={state.publishing || undefined} data-suspended={suspended || undefined}
-      data-dragging={state.dragging || undefined} data-expanded={!!(state.textEngaged || hasDraft || state.blocked) || undefined}
+      data-dragging={state.dragging || undefined} data-expanded={expanded || undefined}
       onBlur={(event) => {
         if (event.currentTarget.contains(event.relatedTarget)) return;
-        // A press elsewhere moves focus on pointerdown; collapsing right away would shift the
-        // posts below under the pointer, so the click would miss what was pressed. Collapse
-        // once that press (and its click) is over.
-        if (!pressing.current) state.textEngaged = false;
-        else document.addEventListener("pointerup", () => setTimeout(() => { state.textEngaged = false; }), { once: true });
+        // The pointer listeners collapse after an outside click and keep the composer open
+        // for its own controls, including when Safari blurs the field on an internal click.
+        if (pressing.current) return;
+        if (scrolledAway.current) collapseOutOfView(event.currentTarget);
+        else state.textEngaged = false;
       }}
       onDragEnter={(event) => {
         if (!event.dataTransfer.types.includes("Files") || locked) return;

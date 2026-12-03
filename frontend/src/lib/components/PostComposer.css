@@ -27,6 +27,8 @@
   transition: height 200ms ease;
 }
 .post-composer[data-expanded] textarea { height: 88px; }
+/* Collapsing while scrolled out of view happens at once (PostComposer collapseOutOfView). */
+.post-composer[data-instant] textarea { transition: none; }
 .post-composer textarea[data-overflow] { overflow-y: auto; }
 .composer-tools, .composer-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 .composer-tools > button, .composer-picker > button, .composer-location, .composer-media-preview button {
