@@ -92,6 +92,32 @@ test('Other links and text fall back safely', () => {
   expect(parseContactLink('   ')).toBeNull();
 });
 
+test('social profile QR codes preserve the payload and link directly to the profile', () => {
+  const linkedIn = expectParsed('https://www.linkedin.com/in/socialhub-example/?fromQR=1', {
+    platform: 'linkedin', kind: 'linkedin-profile', href: 'https://www.linkedin.com/in/socialhub-example/', handle: 'socialhub-example',
+  });
+  const regional = expectParsed('de.linkedin.com/in/SocialHub-Example', { platform: 'linkedin' });
+  expect(sameAccount(linkedIn, regional)).toBe(true);
+  expectParsed('https://www.tiktok.com/@socialhub.example?lang=en', {
+    platform: 'tiktok', kind: 'tiktok-profile', href: 'https://www.tiktok.com/@socialhub.example', handle: 'socialhub.example',
+  });
+  expectParsed('https://bsky.app/profile/SocialHub.Example', {
+    platform: 'bluesky', kind: 'bluesky-profile', href: 'https://bsky.app/profile/socialhub.example', handle: 'socialhub.example',
+  });
+  expectParsed('https://bsky.app/profile/did:plc:abcdefghijklmnopqrstuvwx', { platform: 'bluesky', label: 'Bluesky profile' });
+  for (const raw of [
+    'https://linkedin.com.example.org/in/socialhub-example',
+    'https://linkedin.com:8443/in/socialhub-example',
+    'https://other@linkedin.com/in/socialhub-example',
+    'https://www.linkedin.com/company/socialhub-example',
+    'https://www.linkedin.com/in/socialhub-example/detail/',
+    'https://www.tiktok.com/@socialhub.example/video/1',
+    'https://vm.tiktok.com/some-code/',
+    'https://bsky.app/profile/socialhub.example/post/1',
+    'https://bsky.app/profile/handle.-example',
+  ]) expectParsed(raw, { platform: 'link' });
+});
+
 test('typed handles and numbers become accounts for the chosen app', () => {
   expect(typedAccount('instagram', '@robin.sketches')).toMatchObject({ platform: 'instagram', handle: 'robin.sketches', href: 'https://www.instagram.com/robin.sketches/', raw: '@robin.sketches' });
   expect(typedAccount('telegram', '@robin_demo')).toMatchObject({ href: 'https://t.me/robin_demo' });

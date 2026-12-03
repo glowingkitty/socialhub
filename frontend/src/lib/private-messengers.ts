@@ -12,9 +12,9 @@
  * Invite priority (`invite.ts`: Signal → WhatsApp → Telegram → Instagram → link → SMS) and the
  * Signal and Telegram import (merged by phone and account, no duplicates) work on them unchanged.
  */
-import { parseContactLink, sameAccount, typedAccount, type TypedPlatform } from "./contact-links";
+import { parseContactLink, platformInfo, sameAccount, socialProfilePlatform, typedAccount, type TypedPlatform } from "./contact-links";
 import type { ContactDraft } from "./demo";
-import type { LinkedAccount, SavedContact } from "./types";
+import type { ContactPlatform, LinkedAccount, SavedContact } from "./types";
 
 export type MessengerField = "signal" | "whatsapp" | "telegram" | "instagram" | "phone" | "email" | "other";
 export const MESSENGER_FIELDS: { id: MessengerField; label: string; placeholder: string }[] = [
@@ -50,6 +50,7 @@ export interface MessengerEntry {
   /** Account id, or "phone" / "email". */
   id: string;
   field: MessengerField;
+  profilePlatform?: ContactPlatform;
   value: string;
   href: string | null;
   note?: string;
@@ -75,7 +76,7 @@ export function messengerEntries(contact: Pick<SavedContact, "accounts" | "phone
   const order = MESSENGER_FIELDS.map(({ id }) => id);
   const entries: MessengerEntry[] = (contact.accounts ?? []).flatMap((account) => {
     const field = fieldOf(account);
-    return field ? [{ id: account.id, field, value: account.label, href: account.href, note: account.note, shared: account.via === "shared" }] : [];
+    return field ? [{ id: account.id, field, profilePlatform: socialProfilePlatform(account.kind), value: account.label, href: account.href, note: account.note, shared: account.via === "shared" }] : [];
   });
   const phone = contact.phone?.trim();
   if (phone) entries.push({ id: "phone", field: "phone", value: phone, href: `tel:${phone.replace(/[^\d+]/g, "")}` });
@@ -86,6 +87,7 @@ export function messengerEntries(contact: Pick<SavedContact, "accounts" | "phone
 }
 
 export function messengerCaption(entry: MessengerEntry): string {
+  if (entry.profilePlatform) return platformInfo[entry.profilePlatform].name;
   if (entry.field === "other" && entry.href) {
     try {
       return new URL(entry.href).hostname.replace(/^www\./, "") || "Link";

@@ -1,5 +1,7 @@
 import { sampleInstagram } from "./contact-fixtures";
 import { exampleAddress } from "./HomeAddressInput.preview";
+import { parseContactLink } from "#lib/contact-links";
+import type { LinkedAccount } from "#lib/types";
 const action = (detail: unknown) => document.dispatchEvent(new CustomEvent("preview-action", { detail }));
 const empty = { name: "", phone: "", homeCities: [], meetingPlace: null, homeAddress: null, homeCityPoints: {}, accounts: [] };
 export default {
@@ -10,6 +12,18 @@ export default {
 };
 export const variants = {
   scanned: { initialDraft: { ...empty, accounts: [structuredClone(sampleInstagram)] }, focusName: true },
+  linkedin: {
+    initialDraft: {
+      ...empty,
+      accounts: [{
+        ...parseContactLink("https://www.linkedin.com/in/socialhub-example/?fromQR=1")!,
+        id: "linkedin-preview",
+        addedAt: "2026-12-03T00:00:00.000Z",
+        via: "camera",
+      } satisfies LinkedAccount],
+    },
+    focusName: true,
+  },
   filled: {
     initialDraft: {
       ...empty,

@@ -1,5 +1,6 @@
 import { siTelegram, siWhatsapp } from "simple-icons";
 import type { ContactPlatform } from "#lib/types";
+import { platformInfo } from "#lib/contact-links";
 import "./PlatformIcon.css";
 
 export type IconPlatform = ContactPlatform | "phone";
@@ -34,9 +35,13 @@ export default function PlatformIcon({ platform, size = 46 }: Props) {
       ) : (
         <svg viewBox="0 0 46 46" width={size} height={size}>
           <circle cx="23" cy="23" r="23" fill="#D9D9D9" />
-          <g transform="translate(11 11)">
-            <path d={glyphs[platform]} fill="#161616" />
-          </g>
+          {glyphs[platform] ? (
+            <path transform="translate(11 11)" d={glyphs[platform]} fill="#161616" />
+          ) : platform !== "phone" && (
+            <text x="23" y="23" dy=".35em" textAnchor="middle" fill="#161616" fontSize="16" fontWeight="600">
+              {platformInfo[platform].monogram}
+            </text>
+          )}
         </svg>
       )}
     </span>

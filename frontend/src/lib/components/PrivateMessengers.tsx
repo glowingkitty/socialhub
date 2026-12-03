@@ -19,12 +19,12 @@ interface Props {
   shared?: MessengerEntry[];
 }
 
-const icon = (field: MessengerField): IconPlatform =>
-  field === "phone" ? "phone" : field === "email" || field === "other" ? "link" : field;
+const icon = ({ field, profilePlatform }: MessengerEntry): IconPlatform =>
+  profilePlatform ?? (field === "email" || field === "other" ? "link" : field);
 const fieldLabel = (field: MessengerField) => MESSENGER_FIELDS.find(({ id }) => id === field)!.label;
 const openLabel = (entry: MessengerEntry) =>
   entry.field === "phone" ? `Call ${entry.value}` : entry.field === "email" ? `Email ${entry.value}`
-  : entry.field === "other" ? `Open ${entry.value}` : `Open ${fieldLabel(entry.field)} ${entry.value}`;
+  : entry.field === "other" && !entry.profilePlatform ? `Open ${entry.value}` : `Open ${messengerCaption(entry)} ${entry.value}`;
 
 export default function PrivateMessengers({ person, contact, shared = [] }: Props) {
   useStore();
@@ -87,16 +87,16 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
               {editing && mine ? (
                 <button type="button" className="messenger-circle" aria-label={`Edit ${fieldLabel(entry.field)} ${entry.value}`}
                   onClick={() => { setError(""); setForm({ field: entry.field, value: entry.value, replacing: entry.id }); }} data-component="PrivateMessengers">
-                  <PlatformIcon platform={icon(entry.field)} />
+                  <PlatformIcon platform={icon(entry)} />
                 </button>
               ) : entry.href ? (
                 <a href={entry.href} target={entry.href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer"
                   aria-label={openLabel(entry)} title={entry.value} className="messenger-circle" data-component="PrivateMessengers">
-                  <PlatformIcon platform={icon(entry.field)} />
+                  <PlatformIcon platform={icon(entry)} />
                 </a>
               ) : (
                 <span className="messenger-circle" role="img" aria-label={`${fieldLabel(entry.field)} ${entry.value}`} title={entry.note ?? entry.value} data-component="PrivateMessengers">
-                  <PlatformIcon platform={icon(entry.field)} />
+                  <PlatformIcon platform={icon(entry)} />
                 </span>
               )}
               {editing && mine ? (

@@ -224,6 +224,94 @@ fn web(url: &url::Url) -> bool {
     matches!(url.scheme(), "http" | "https")
 }
 
+fn bluesky_handle(value: &str) -> bool {
+    let Some((_, top)) = value.rsplit_once('.') else {
+        return false;
+    };
+    value.len() <= 199
+        && top.starts_with(|c: char| c.is_ascii_alphabetic())
+        && value.split('.').all(|label| {
+            (1..=63).contains(&label.len())
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+}
+
+fn social_profile(raw: &str, url: &url::Url) -> Option<Value> {
+    if !web(url) || !url.username().is_empty() || url.password().is_some() || url.port().is_some() {
+        return None;
+    }
+    let host = url.host_str()?;
+    let path = segments(url);
+    let linkedin = matches!(host, "linkedin.com" | "www.linkedin.com")
+        || host.strip_suffix(".linkedin.com").is_some_and(|region| {
+            region.len() == 2 && region.bytes().all(|b| b.is_ascii_lowercase())
+        });
+    let (kind, href, handle, label) = match path.as_slice() {
+        [section, slug]
+            if linkedin
+                && section == "in"
+                && (1..=100).contains(&slug.len())
+                && slug.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') =>
+        {
+            (
+                "linkedin-profile",
+                format!("https://www.linkedin.com/in/{slug}/"),
+                slug.clone(),
+                slug.clone(),
+            )
+        }
+        [username] if matches!(host, "tiktok.com" | "www.tiktok.com" | "m.tiktok.com") => {
+            let handle = username.strip_prefix('@')?;
+            if !(1..=24).contains(&handle.len())
+                || handle.ends_with('.')
+                || !handle
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"._".contains(&b))
+            {
+                return None;
+            }
+            (
+                "tiktok-profile",
+                format!("https://www.tiktok.com/{username}"),
+                handle.to_owned(),
+                username.clone(),
+            )
+        }
+        [section, actor] if host == "bsky.app" && section == "profile" => {
+            let (handle, label) = if actor.strip_prefix("did:plc:").is_some_and(|id| {
+                id.len() == 24
+                    && id
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || (b'2'..=b'7').contains(&b))
+            }) {
+                (actor.clone(), "Bluesky profile".to_owned())
+            } else if bluesky_handle(actor) {
+                let handle = actor.to_ascii_lowercase();
+                let label = format!("@{handle}");
+                (handle, label)
+            } else {
+                return None;
+            };
+            (
+                "bluesky-profile",
+                format!("https://bsky.app/profile/{handle}"),
+                handle,
+                label,
+            )
+        }
+        _ => return None,
+    };
+    // Older clients can still read and edit these as generic contact links.
+    Some(with(
+        result(raw, "link", kind, Some(href), &label),
+        &[("handle", &handle)],
+    ))
+}
+
 fn instagram(raw: &str, url: &url::Url) -> Option<Value> {
     let host = url.host_str().unwrap_or("").to_ascii_lowercase();
     let profile = |name: &str| {
@@ -609,6 +697,7 @@ pub fn parse_contact_link(raw: &str) -> Option<Value> {
             .or_else(|| whatsapp(raw, &url))
             .or_else(|| signal(raw, &url))
             .or_else(|| telegram(raw, &url))
+            .or_else(|| social_profile(raw, &url))
         {
             return Some(v);
         }
@@ -760,7 +849,7 @@ pub fn same_account(a: &Value, b: &Value) -> bool {
     if raw(a) == raw(b) {
         return true;
     }
-    if a["platform"] != b["platform"] {
+    if a["platform"] != b["platform"] || (a["platform"] == "link" && a["kind"] != b["kind"]) {
         return false;
     }
     match (a["handle"].as_str(), b["handle"].as_str()) {
@@ -797,6 +886,47 @@ mod tests {
     use super::*;
     fn p(raw: &str) -> Value {
         parse_contact_link(raw).unwrap()
+    }
+
+    #[test]
+    fn social_profile_codes_keep_a_compatible_link_record() {
+        let linkedin = p("https://www.linkedin.com/in/socialhub-example/?fromQR=1");
+        assert_eq!(linkedin["platform"], "link");
+        assert_eq!(linkedin["kind"], "linkedin-profile");
+        assert_eq!(
+            linkedin["href"],
+            "https://www.linkedin.com/in/socialhub-example/"
+        );
+        assert!(same_account(
+            &linkedin,
+            &p("de.linkedin.com/in/SocialHub-Example")
+        ));
+        assert!(!same_account(
+            &linkedin,
+            &p("https://www.tiktok.com/@socialhub")
+        ));
+        assert_eq!(
+            p("https://www.tiktok.com/@socialhub.example?lang=en")["kind"],
+            "tiktok-profile"
+        );
+        assert_eq!(
+            p("https://bsky.app/profile/SocialHub.Example")["href"],
+            "https://bsky.app/profile/socialhub.example"
+        );
+        assert_eq!(
+            p("https://bsky.app/profile/did:plc:abcdefghijklmnopqrstuvwx")["kind"],
+            "bluesky-profile"
+        );
+        for raw in [
+            "https://linkedin.com.example.org/in/socialhub-example",
+            "https://other@linkedin.com/in/socialhub-example",
+            "https://www.linkedin.com/company/socialhub-example",
+            "https://www.tiktok.com/@socialhub.example/video/1",
+            "https://vm.tiktok.com/some-code/",
+            "https://bsky.app/profile/socialhub.example/post/1",
+        ] {
+            assert_eq!(p(raw)["kind"], "https");
+        }
     }
     #[test]
     fn scanned_links_match_the_web_demo_rules() {

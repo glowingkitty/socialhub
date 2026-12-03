@@ -4,6 +4,7 @@
  */
 import type { ContactDraft } from "../demo";
 import type { ContactPlatform, GeoPoint, HomeAddress, LinkedAccount, MeetingPlace, SavedContact } from "../types";
+import { socialProfilePlatform } from "../contact-links";
 import type { CoreAccount, CoreContact, CoreContactForm, CorePlace, SharedProfile } from "./types";
 import { parseContactLink } from "../contact-links";
 
@@ -30,7 +31,7 @@ export function toSavedContact(c: CoreContact): SavedContact {
     : null;
   const accounts: LinkedAccount[] = c.accounts.map((a) => ({
     id: a.id ?? `${a.platform}:${a.raw}`,
-    platform: a.platform as ContactPlatform,
+    platform: a.platform === "link" ? socialProfilePlatform(a.kind ?? "") ?? "link" : a.platform as ContactPlatform,
     kind: a.kind ?? "",
     raw: a.raw,
     href: a.href ?? null,
@@ -61,7 +62,7 @@ export function toSavedContact(c: CoreContact): SavedContact {
 }
 
 const account = (a: LinkedAccount, keepId: boolean): CoreAccount =>
-  clean({ id: keepId ? a.id : undefined, platform: a.platform, kind: a.kind, raw: a.raw, href: a.href ?? undefined, label: a.label, handle: a.handle, phone: a.phone, note: a.note, via: a.via });
+  clean({ id: keepId ? a.id : undefined, platform: socialProfilePlatform(a.kind) ? "link" : a.platform, kind: a.kind, raw: a.raw, href: a.href ?? undefined, label: a.label, handle: a.handle, phone: a.phone, note: a.note, via: a.via });
 
 /** Draft → whole-contact form; account ids are kept only for accounts the core already has. */
 export function toCoreForm(draft: ContactDraft, existing?: SavedContact): CoreContactForm {

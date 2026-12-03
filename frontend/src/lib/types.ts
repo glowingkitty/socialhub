@@ -156,7 +156,7 @@ export interface Project {
 }
 export interface ProjectBody { title: string; text: string; links?: { url: string; label?: string }[]; interests?: string[]; }
 
-export type ContactPlatform = 'instagram' | 'whatsapp' | 'signal' | 'telegram' | 'link' | 'text';
+export type ContactPlatform = 'instagram' | 'whatsapp' | 'signal' | 'telegram' | 'linkedin' | 'tiktok' | 'bluesky' | 'link' | 'text';
 /** How an account was added; `shared` = the person shared it in their encrypted private profile (QR scan). */
 export type AccountSource = 'camera' | 'photo' | 'paste' | 'typed' | 'shared';
 /** One scanned/pasted account. `raw` is exactly what was scanned; the rest is derived for display. */

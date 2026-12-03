@@ -93,6 +93,19 @@ test('home cities: chips, suggestions and keyboard', async ({ page }) => {
   await expect.poll(() => events(page)).toEqual([{ action: 'change', cities: [] }, { action: 'change', cities: ['Berlin, Germany', 'Lisbon, Portugal'] }]);
 });
 
+test('scanned LinkedIn profile can be reviewed and removed in the contact form', async ({ page }, info) => {
+  await preview(page, 'ContactForm', 'linkedin');
+  const badge = page.getByRole('button', { name: 'LinkedIn linked: socialhub-example' });
+  await expect(badge.locator('svg text')).toHaveText('in');
+  await badge.click();
+  const details = page.getByRole('list', { name: 'Linked account details' });
+  await expect(details.getByText('LinkedIn', { exact: true })).toBeVisible();
+  await shot(page, 'form-linkedin', info.project.name);
+  await details.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(badge).toHaveCount(0);
+  await healthy(page);
+});
+
 test('scanner screen variants in light and dark', async ({ page }, info) => {
   await preview(page, 'pages/AddContactPage');
   await expect(page.getByRole('heading', { name: 'Tap via NFC or scan QR code' })).toBeVisible();

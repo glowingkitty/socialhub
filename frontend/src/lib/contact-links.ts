@@ -45,6 +45,9 @@ export const platformInfo: Record<
     icon: "/figma/profile-share-group50.svg",
   },
   telegram: { name: "Telegram", monogram: "TG" },
+  linkedin: { name: "LinkedIn", monogram: "in" },
+  tiktok: { name: "TikTok", monogram: "TT" },
+  bluesky: { name: "Bluesky", monogram: "BS" },
   link: { name: "Link", monogram: "↗" },
   text: { name: "Text", monogram: "Aa" },
 };
@@ -86,6 +89,9 @@ const TELEGRAM_RESERVED = new Set([
   "invoice", "boost", "contact", "m", "giftcode", "nft", "k", "a", "z",
 ]);
 const TELEGRAM_USERNAME = /^[A-Za-z][A-Za-z0-9_]{3,31}$/;
+const LINKEDIN_HOST = /^(?:(?:www|[a-z]{2})\.)?linkedin\.com$/;
+const TIKTOK_HOSTS = new Set(["tiktok.com", "www.tiktok.com", "m.tiktok.com"]);
+const BLUESKY_HANDLE = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/i;
 const PHONE_DIGITS = /^\d{6,15}$/;
 
 function digitsToPhone(value: string): string | undefined {
@@ -146,6 +152,42 @@ function result(
   extra: Partial<ParsedContactLink> = {},
 ): ParsedContactLink {
   return { platform, kind, raw, href, label, ...extra };
+}
+
+const socialProfilePlatforms = {
+  "linkedin-profile": "linkedin",
+  "tiktok-profile": "tiktok",
+  "bluesky-profile": "bluesky",
+} as const;
+type SocialProfileKind = keyof typeof socialProfilePlatforms;
+
+/** Keep the encrypted account readable by versions that only know generic links. */
+export function socialProfilePlatform(kind: string): ContactPlatform | undefined {
+  return Object.hasOwn(socialProfilePlatforms, kind) ? socialProfilePlatforms[kind as SocialProfileKind] : undefined;
+}
+
+function socialProfile(raw: string, url: URL): ParsedContactLink | null {
+  if (!/^https?:$/.test(url.protocol) || url.username || url.password || url.port) return null;
+  const [first, second, extra] = segments(url);
+  const host = url.hostname;
+  function profile(kind: SocialProfileKind, href: string, handle: string, label = `@${handle}`) {
+    return result(raw, socialProfilePlatforms[kind], kind, href, label, { handle });
+  }
+  if (LINKEDIN_HOST.test(host) && first === "in" && second && !extra && /^[a-z0-9-]{1,100}$/i.test(second)) {
+    return profile("linkedin-profile", `https://www.linkedin.com/in/${second}/`, second, second);
+  }
+  if (TIKTOK_HOSTS.has(host) && first && !second && /^@[a-z0-9._]{1,24}$/i.test(first) && !first.endsWith(".")) {
+    return profile("tiktok-profile", `https://www.tiktok.com/${first}`, first.slice(1));
+  }
+  if (host === "bsky.app" && first === "profile" && second && !extra) {
+    if (/^did:plc:[a-z2-7]{24}$/.test(second))
+      return profile("bluesky-profile", `https://bsky.app/profile/${second}`, second, "Bluesky profile");
+    if (second.length <= 199 && BLUESKY_HANDLE.test(second)) {
+      const handle = second.toLowerCase();
+      return profile("bluesky-profile", `https://bsky.app/profile/${handle}`, handle);
+    }
+  }
+  return null;
 }
 
 function instagram(raw: string, url: URL): ParsedContactLink | null {
@@ -344,7 +386,7 @@ export function parseContactLink(raw: string): ParsedContactLink | null {
   const url = toUrl(value);
   if (url) {
     const parsed =
-      instagram(raw, url) ?? whatsapp(raw, url) ?? signal(raw, url) ?? telegram(raw, url);
+      instagram(raw, url) ?? whatsapp(raw, url) ?? signal(raw, url) ?? telegram(raw, url) ?? socialProfile(raw, url);
     if (parsed) return parsed;
     if (SAFE_SCHEMES.has(url.protocol)) {
       const label =
