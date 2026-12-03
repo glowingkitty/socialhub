@@ -38,7 +38,9 @@
 .chat-reactions { margin-block: 0.15rem; }
 .chat-message-row[data-own="true"] .chat-reactions { justify-content: flex-end; }
 .chat-reactions button[aria-pressed="true"] { outline: 1px solid currentColor; }
-.chat-message-dialog { width: min(28rem, calc(100vw - 1rem)); border-radius: 1rem; padding: 1rem; }
+.chat-message-dialog { width: min(28rem, calc(100vw - 1rem)); border: 1px solid var(--line); border-radius: 1rem; padding: 1rem; background: var(--surface); color: var(--ink); }
+.chat-quick-reactions { flex-wrap: nowrap; }
+.chat-quick-reactions .button { flex: 1; min-inline-size: 0; padding-inline: 0.3rem; }
 .chat-message-dialog > * + * { margin-top: 0.6rem; }
 .chat-message-dialog h2 { font-size: 1.15rem; }
 .chat-message-dialog textarea { display: block; width: 100%; margin-bottom: 0.5rem; }

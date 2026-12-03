@@ -1,3 +1,4 @@
+:root:has(dialog.chat-media-composer[open]) { scrollbar-gutter: auto; }
 dialog.chat-media-composer {
   position: fixed;
   inset: 0;

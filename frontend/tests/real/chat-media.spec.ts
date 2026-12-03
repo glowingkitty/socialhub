@@ -178,7 +178,8 @@ test('encrypted message actions and media lifetimes across three browser context
       await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(peer.username) }).click();
       await messages(page).waitFor();
     }
-    const row = (p: Page, text: string) => messages(p).locator('.chat-message-row').filter({ has: p.getByText(text, { exact: true }) }).last();
+    const row = (p: Page, text: string) => messages(p).locator('.chat-message-row')
+      .filter({ has: p.locator('p[data-component=MessageBubble]').filter({ hasText: text }) }).last();
     const action = async (target: ReturnType<typeof row>, label: string) => {
       await target.getByRole('button', { name: 'Message actions' }).click();
       await target.page().getByRole('dialog', { name: 'Message actions' }).getByRole('button', { name: label, exact: true }).click();
@@ -237,6 +238,18 @@ test('encrypted message actions and media lifetimes across three browser context
     await carolPage.goto('/#chats');
     await carolPage.getByRole('button', { name: new RegExp(`^Open conversation with ${alice.username}`) }).first().click();
     await expect(row(carolPage, 'Meet by the red gate').getByText('Forwarded')).toBeVisible();
+    await text(page, 'Copy bulk one');
+    await text(page, 'Copy bulk two');
+    await action(row(page, 'Copy bulk one'), 'Select');
+    await row(page, 'Copy bulk two').getByRole('button', { name: 'Select message' }).click();
+    await selection.getByRole('button', { name: 'Copy' }).click();
+    await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toBe('Copy bulk one\nCopy bulk two');
+    await action(row(page, 'Copy bulk one'), 'Select');
+    await row(page, 'Copy bulk two').getByRole('button', { name: 'Select message' }).click();
+    await selection.getByRole('button', { name: 'Delete' }).click();
+    await page.getByRole('button', { name: 'Delete for me' }).click();
+    await expect(row(page, 'Copy bulk one')).toHaveCount(0);
+    await expect(row(page, 'Copy bulk two')).toHaveCount(0);
     await text(page, 'Delete this for everyone');
     await action(row(page, 'Delete this for everyone'), 'Delete');
     await page.getByRole('button', { name: 'Delete for everyone' }).click();
@@ -267,7 +280,7 @@ test('encrypted message actions and media lifetimes across three browser context
     await expect(viewer.getByRole('img', { name: /^Photo/ })).toBeVisible();
     await expect(viewer.getByRole('button', { name: 'Download' })).toHaveCount(0);
     await viewer.getByRole('button', { name: 'Close fullscreen media' }).click();
-    const viewed = row(bobPage, 'Viewed');
+    const viewed = messages(bobPage).locator('.chat-message-row').filter({ hasText: 'Viewed' }).last();
     await expect(viewed).toBeVisible();
     await viewed.getByRole('button', { name: 'Message actions' }).click();
     await expect(bobPage.getByRole('dialog', { name: 'Message actions' }).getByRole('button', { name: 'Forward' })).toHaveCount(0);
@@ -276,7 +289,7 @@ test('encrypted message actions and media lifetimes across three browser context
     await messages(bobPage).getByRole('button', { name: 'Timed media' }).click();
     await expect(viewer.getByRole('timer')).toContainText(/0:0?\d|0:10/);
     await expect(viewer).toHaveCount(0, { timeout: 15_000 });
-    await expect(row(bobPage, 'Media expired')).toBeVisible();
+    await expect(messages(bobPage).locator('.chat-media-expiry').filter({ hasText: 'Media expired' })).toBeVisible();
     captions.endStep('View-once media becomes Viewed. Timed media counts down and disappears.');
 
     await page.getByRole('button', { name: 'Chat options' }).click();
