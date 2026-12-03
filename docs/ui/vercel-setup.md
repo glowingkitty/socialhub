@@ -2,12 +2,17 @@
 
 ## Current staging deployment, 3 December 2026
 
-The profile-first QR flow is live in browser bundle `index-CNGovgw1.js`. After consent,
-a scan opens the person's saved About me profile in People with the shared contact
-methods above the bio. Message opens the SocialHub conversation. A fresh code can update
-the same saved contact. `E2B web-core passed c134c7f491c7 7m43s` covered the fresh rescan,
-initial sharing and messaging on phone and desktop. The deployed bundle matched the local
-artifact and the API, app association, Posts and People smoke checks passed.
+Browser bundle `index-De8PL68q.js` serves the group chat presentation and the profile-first
+QR flow. Group conversations show sender photos and distinct names, edit times, reactions,
+cycling pins, a return-to-latest button, inline links, and a focused message above its actions.
+After QR consent, a scan opens the person's saved About me profile in People with the shared
+contact methods above the bio. Message opens the SocialHub conversation. A fresh code can update
+the same saved contact. The deployed bundle matched the local artifact and the API,
+app association, Posts and People smoke checks passed.
+
+- `E2B playwright passed bf198b7066a4 1m33s` covered the chat presentation on phone and desktop.
+- `E2B web-core passed 2d890689d747 8m04s` covered edits, reactions, pins, and encrypted media.
+- `E2B web-core passed c134c7f491c7 7m43s` covered QR scans, the fresh rescan, and messaging.
 
 ## Earlier staging deployment, 3 December 2026
 
