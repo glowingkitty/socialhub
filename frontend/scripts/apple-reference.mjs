@@ -71,6 +71,9 @@ const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".prof
 export const STATES = [
   { id: "fullscreen-profile-picture", path: "/dev/preview/AvatarViewer", query: { chrome: "0" },
     devices: composerDevices, measure: ["dialog.avatar-viewer", "img[data-avatar-image]", ".av-top"] },
+  { id: "viewer-liked", hash: "posts", fresh: true, devices: composerDevices,
+    steps: [{ click: balconyMedia, waitFor: viewerStage }, { click: 'button.viewer-like[aria-pressed="false"]' }],
+    measure: [...viewerMeasure, ".viewer-like"] },
   { id: "post-composer-focused", hash: "posts", fresh: true, steps: [composerFocusDraft], measure: composerMeasure, devices: composerDevices },
   { id: "post-composer-collapsed", hash: "posts", fresh: true,
     steps: [composerFocusDraft, { click: "#main-content article.post-card p" }], measure: composerMeasure, devices: composerDevices },

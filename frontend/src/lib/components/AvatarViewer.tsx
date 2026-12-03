@@ -9,7 +9,7 @@
  * Used by ProfileMediaSheet (own profile pictures) and ContactMediaViewer (a contact's picture).
  * The portrait element is supplied as the animation origin.
  * The picture is the element marked `data-avatar-image` inside the viewer.
- * Apple: AvatarViewer.swift (matchedGeometryEffect from ProfileHeaderView's portrait).
+ * Apple: FullscreenProfilePicture in ContactMediaViewer.swift.
  */
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import Modal from "#lib/Modal";
