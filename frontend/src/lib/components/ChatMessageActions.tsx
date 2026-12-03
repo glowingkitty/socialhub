@@ -53,22 +53,30 @@ export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy
   function choose(action: () => void) { close(); action(); }
   return <div className="chat-message-row" data-message-id={message.id} data-own={message.authorId === "me"} data-checked={checked}
     onContextMenu={(event) => {
-      if (checked !== undefined || message.upload) return;
+      if (checked !== undefined || message.upload || document.querySelector("dialog[open]")) return;
       event.preventDefault();
       release();
-      setMenu(true);
+      if (!(event.nativeEvent instanceof PointerEvent) || event.nativeEvent.pointerType !== "touch") setMenu(true);
     }}
     onPointerDown={(event) => {
+      release();
+      if (!event.isPrimary || (event.target as Element).closest("dialog")) return;
       longPressed.current = false;
       if (event.pointerType === "mouse" || checked !== undefined || message.upload) return;
       const { clientX: x, clientY: y } = event;
-      press.current = { x, y, timer: setTimeout(() => { longPressed.current = true; setMenu(true); }, 440) };
+      press.current = { x, y, timer: setTimeout(() => {
+        if (document.querySelector("dialog[open]")) return;
+        longPressed.current = true;
+        setMenu(true);
+      }, 440) };
     }}
+    onTouchStart={(event) => { if (event.touches.length > 1) release(); }}
     onPointerMove={(event) => {
       if (press.current && Math.hypot(event.clientX - press.current.x, event.clientY - press.current.y) > 10) release();
     }}
     onPointerUp={release} onPointerCancel={release}
     onClickCapture={(event) => {
+      release();
       if ((!longPressed.current && checked === undefined) || (event.target as Element).closest("dialog")) return;
       event.preventDefault();
       event.stopPropagation();

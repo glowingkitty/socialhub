@@ -2,7 +2,7 @@ dialog.chat-media-composer {
   position: fixed;
   inset: 0;
   box-sizing: border-box;
-  width: 100%;
+  width: 100vw;
   height: 100%;
   max-width: none;
   max-height: none;
@@ -13,6 +13,7 @@ dialog.chat-media-composer {
   background: #111116;
   color: #fff;
 }
+dialog.chat-media-composer::backdrop { background: #111116; }
 dialog.chat-media-composer[open] { display: flex; flex-direction: column; gap: 0.55rem; }
 .chat-media-composer header, .chat-media-composer footer, .chat-media-tools, .chat-media-strip, .chat-pen-options, .chat-media-options {
   display: flex;
