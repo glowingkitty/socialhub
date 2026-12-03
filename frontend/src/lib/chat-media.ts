@@ -180,11 +180,12 @@ export function retryChatMedia(chat: Conversation, message: Message, index: numb
 export async function chatMediaBlob(chat: Conversation, message: Message, index: number): Promise<Blob> {
   const item = message.media?.[index];
   if (!item) throw new Error("media_not_found");
-  const local = item.local?.full ?? (item.stored ? photoUrl(item.stored.full) : undefined) ?? cache.get(key(chat.id, message.id, index, "full"))?.url;
-  if (local) return (await fetch(local)).blob();
+  // Saved bytes match the recipient's copy, including the core's final metadata removal.
   const remote = backend().chats;
-  if (!remote?.media) throw new Error("media_not_found");
-  return remote.media(chat.id, message.id, index, "full");
+  if (remote?.media && !message.upload) return remote.media(chat.id, message.id, index, "full");
+  const local = item.local?.full ?? (item.stored ? photoUrl(item.stored.full) : undefined);
+  if (!local) throw new Error("media_not_found");
+  return (await fetch(local)).blob();
 }
 
 /** A sensible file name: the sender's name for it, else "SocialHub photo 2026-11-29 14-05.jpg". */

@@ -164,6 +164,11 @@ test('encrypted message actions and media lifetimes across three browser context
     await signUp(page, alice);
     await signUp(bobPage, bob);
     await signUp(carolPage, carol);
+    for (const account of [alice, bob, carol]) {
+      const cli = cliDevice();
+      await cli.login(account.email);
+      cli.run(['development-entitlement']);
+    }
     await connect(page, bobPage, alice, bob);
     await connect(page, carolPage, alice, carol);
     const packets: Buffer[] = [];
