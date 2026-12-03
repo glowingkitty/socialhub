@@ -71,16 +71,21 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
     await shared.getByRole('textbox', { name: 'Signal' }).fill('friend.42');
     await shared.getByRole('button', { name: 'Save' }).click();
     await expect(shared.getByText('friend.42')).toBeVisible();
+    await page.evaluate(() => {
+      Object.defineProperty(navigator.clipboard, 'writeText', {
+        value: async (value: string) => { document.documentElement.dataset.lastCopied = value; },
+      });
+    });
     await page.getByRole('button', { name: 'Share your profile' }).first().click();
-    await expect(qr).toBeVisible();
-    await showToCamera(other, Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64'));
-    await other.getByRole('button', { name: 'Add contact', exact: true }).click();
+    await page.getByRole('button', { name: 'Copy connection link' }).click();
+    const link = await page.locator('html').getAttribute('data-last-copied');
+    expect(link).toMatch(/\/connect#c=v1\./);
+    await other.goto(link!);
     await other.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
     const profile = other.getByRole('region', { name: 'Profile details' });
     await expect(profile.getByRole('button', { name: 'Copy Signal username friend.42' })).toBeVisible();
     await expect(other.getByRole('log', { name: 'Messages' })).toHaveCount(0);
     await other.screenshot({ path: info.outputPath('connection-profile-rescan.png') });
-    await showToCamera(other, null);
     await page.goto('/#people');
 
     // A changes it in Edit profile, next to the username; B's view follows.

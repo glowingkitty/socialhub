@@ -109,8 +109,15 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
       response.url().endsWith("/state") && response.request().method() === "POST" && response.ok());
     await accept.click();
     expect((await (await answered).json()).guest_deadline).toBeTruthy();
+    const ended = guest.waitForResponse((response) =>
+      response.url().endsWith(`/calls/${id}/state`) && response.request().method() === "POST" && response.ok()
+        && response.request().postDataJSON().state === "ended");
+    const callDialog = guest.locator(".call-screen");
     await guest.getByRole("button", { name: "End call", exact: true }).click();
+    await ended;
     await expect(guest.getByRole("button", { name: "End call", exact: true })).toHaveCount(0);
+    const closeCall = callDialog.getByRole("button", { name: "Close", exact: true });
+    if (await closeCall.isVisible()) await closeCall.click();
 
     // Advance the stored duration of this synthetic call inside the isolated E2B stack.
     // Keep the staging and any external database outside this test helper.
