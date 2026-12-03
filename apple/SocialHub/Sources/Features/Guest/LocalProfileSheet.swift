@@ -134,9 +134,7 @@ struct LocalProfileSheet: View {
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("local-profile-title")
             Text((prompt.renewal ? "Our Terms of Use or Privacy Policy changed. Please review and accept them to continue."
-                  : prompt.reason.note) + (prompt.reason == .connect
-                      ? " They’ll see your name when you connect."
-                      : " It stays on this device until you create an account."))
+                  : prompt.reason.note) + (prompt.reason == .connect ? "" : " It stays on this device until you create an account."))
                 .font(.lexend(13.6))
                 .foregroundStyle(theme.muted)
                 .lineSpacing(3)

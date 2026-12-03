@@ -521,6 +521,7 @@ public final class LiveSession {
 
     private var seenDirectConnections: Set<String> = []
     private var lastPeerImagePoll = Date.distantPast
+    var peerPrivateImageVersions: [String: String] = [:]
     public var onContactsChanged: (() -> Void)?
 
     // MARK: Poll loop
@@ -643,6 +644,12 @@ public final class LiveSession {
     /// End-to-end usernames (peer cards); a changed name renames people and chat titles.
     func syncNames() async throws {
         let result = try await call("peer_cards_sync")
+        if let revisions = result["private_image_versions"].object?.compactMapValues(\.text),
+           revisions != peerPrivateImageVersions {
+            peerPrivateImageVersions = revisions
+            lastPeerImagePoll = clock()
+            refreshPeerImagesLater()
+        }
         applyMutuals(result["mutuals"].object)
         if let places = result["meeting_places"].object {
             var changed = false

@@ -3,8 +3,8 @@
 // through `CoreClient.profileImage` after sign-in; `profile_image_set` (the server checks it
 // once; the core encrypts the private one) and `profile_image_remove` from the pickers. People's
 // pictures: after each connections refresh, `profile_image_status` per person (cheap) and a
-// thumb only when the shown picture changed; a connection's private thumb is fetched again
-// after five minutes (a new one arrives with their peer card, which the status doesn't version).
+// thumb only when the shown picture changed. Private thumbnail revisions come from the peer
+// cards. The five-minute refresh also handles older cards and public profile updates.
 //
 // Web counterparts: frontend/src/lib/backend/real.ts (profileImages, refreshOwnImages,
 // applyOwnAvatar, refreshPeerImages, forgetProfileImages)
@@ -108,9 +108,12 @@ extension LiveSession: ProfileImageBackend {
             }
             guard generation == imageGeneration else { return }
             let status = ProfileImageStatus(json)
+            let key = status.shownKind == .private
+                ? "private:" + (peerPrivateImageVersions[person.coreId] ?? "")
+                : status.shownKey
             var entry = known
             let stale = status.shownKind == .private && known.map { clock().timeIntervalSince($0.at) > Self.peerImageRefetch } ?? false
-            if known == nil || known?.key != status.shownKey || stale {
+            if known == nil || known?.key != key || stale {
                 var path: String?
                 if let kind = status.shownKind,
                    let thumb = try? await client.profileImage(person: person.coreId, kind: kind.rawValue, size: "thumb") {
@@ -121,7 +124,7 @@ extension LiveSession: ProfileImageBackend {
                     return
                 }
                 if let old = known?.path, old != path { profileImageStore.remove(old) }
-                entry = PeerProfileImage(key: status.shownKey, path: path, ai: status.shownAi, at: clock())
+                entry = PeerProfileImage(key: key, path: path, ai: status.shownAi, at: clock())
                 peerImages[person.coreId] = entry
             }
             guard let entry, let index = people.firstIndex(where: { $0.coreId == person.coreId }) else { continue }
@@ -148,6 +151,7 @@ extension LiveSession: ProfileImageBackend {
         ownProfileImages = [:]
         for image in peerImages.values { profileImageStore.remove(image.path) }
         peerImages = [:]
+        peerPrivateImageVersions = [:]
         signupPhotoStep = nil
         signupBackgroundStep = false
         signupInterestsStep = false

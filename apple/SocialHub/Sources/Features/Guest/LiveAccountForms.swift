@@ -79,6 +79,7 @@ private struct AccountError: View {
                 .foregroundStyle(theme.accent)
                 .accessibilityIdentifier("account-error")
                 .onAppear { AccessibilityNotification.Announcement(text).post() }
+                .onChange(of: text) { _, value in AccessibilityNotification.Announcement(value).post() }
         }
     }
 }
