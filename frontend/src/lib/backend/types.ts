@@ -192,7 +192,7 @@ export interface ChatBackend {
   create(personId: string): Promise<string>;
   groups?: GroupBackend;
   read(id: string): Promise<void>;
-  send(id: string, text: string, file?: File, replyTo?: string): Promise<void>;
+  send(id: string, text: string, file?: File, replyTo?: string, preview?: import("../types").LinkPreview): Promise<void>;
   messageAction?(id: string, action: import("../types").MessageAction): Promise<void>;
   forwardMessage?(id: string, message: string, destination: string): Promise<void>;
   download(chatId: string, messageId: string, name: string): Promise<void>;

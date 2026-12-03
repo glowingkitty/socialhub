@@ -5,7 +5,8 @@ import { useLocalValue } from "./component-state";
 import "./MessageComposer.css";
 import Icon from "./Icon";
 import { easeInOut, reducedMotion } from "#lib/motion";
-import type { ChatMediaPolicy, MessageSticker } from "#lib/types";
+import type { ChatMediaPolicy, LinkPreview, MessageSticker } from "#lib/types";
+import { canFetchLinkPreview, fetchLinkPreview, standaloneChatLink } from "#lib/link-preview";
 import { ownMessageSticker } from "#lib/sticker-library";
 import { formatBytes, MAX_CHAT_FILE_BYTES, type PreparedChatFile } from "#lib/chat-files";
 import {
@@ -14,12 +15,13 @@ import {
 } from "#lib/voice-session";
 import { notify } from "#lib/demo";
 import ChatMediaComposer from "./ChatMediaComposer";
+import ChatLinkCard from "./ChatLinkCard";
 
 // The emoji/sticker panel loads with its first opening, not with every chat.
 const EmojiPanel = lazy(() => import("./EmojiPanel"));
 
 interface Props {
-  onSend: (text: string) => void | Promise<void>;
+  onSend: (text: string, preview?: LinkPreview) => void | Promise<void>;
   /** Tapping a sticker in the panel sends it as its own message. */
   /**
    * Photos and videos (several at once) and other files; the draft is the caption. `prepared`
@@ -103,6 +105,24 @@ export default function MessageComposer(props: Props) {
   } : {};
   const draftRef = useLocalValue("");
   const attachmentRef = useLocalValue("");
+  const linkRequest = useRef<AbortController | null>(null);
+  const [linkPreview, setLinkPreview] = useState<{ href: string; data?: LinkPreview; loading: boolean }>();
+  const draftAddress = voice || attachments.length || attachmentRef.current || mediaDraft ? undefined : standaloneChatLink(draftRef.current);
+  const draftHref = draftAddress?.href;
+  const currentPreview = linkPreview?.href === draftHref ? linkPreview : undefined;
+  useEffect(() => {
+    setLinkPreview(undefined);
+    return () => linkRequest.current?.abort();
+  }, [draftHref]);
+
+  async function addLinkPreview(url: URL) {
+    linkRequest.current?.abort();
+    const request = new AbortController();
+    linkRequest.current = request;
+    setLinkPreview({ href: url.href, loading: true });
+    const data = await fetchLinkPreview(url, request.signal).catch(() => undefined);
+    if (!request.signal.aborted) setLinkPreview({ href: url.href, loading: false, data });
+  }
   const panelRef = useLocalValue(false);
   // Mounted after the first opening, so closing can animate.
   const panelMountedRef = useLocalValue(false);
@@ -164,7 +184,7 @@ export default function MessageComposer(props: Props) {
       .filter(Boolean)
       .join("\n");
     if (!hasContent) return;
-    if (onSendFile) {
+    if (onSendFile && attachments.length) {
       sendingRef.current = true;
       try {
         // Photos and videos still being prepared finish first.
@@ -181,9 +201,13 @@ export default function MessageComposer(props: Props) {
       setAttachments([]);
       jobs.current.clear();
     } else {
-      try { await onSend(text); } catch { return; }
+      sendingRef.current = true;
+      try { await onSend(text, currentPreview?.data); }
+      catch { return; }
+      finally { sendingRef.current = false; }
     }
     draftRef.current = "";
+    linkRequest.current?.abort();
     attachmentRef.current = "";
     if (fileInputRef.current) fileInputRef.current.value = "";
     // With the panel open on a phone, stay in the panel (no keyboard jump).
@@ -324,6 +348,16 @@ export default function MessageComposer(props: Props) {
   const panelOpen = panelRef.current;
   return (
     <div className="composer-wrap" data-component="MessageComposer" onKeyDown={wrapKeys}>
+      {!disabled && draftAddress && canFetchLinkPreview(draftAddress) && (
+        <div className="chat-link-draft">
+          {currentPreview?.data && <ChatLinkCard text={draftAddress.href} preview={currentPreview.data} draft />}
+          {currentPreview?.data ? <button type="button" className="button outline" onClick={() => setLinkPreview(undefined)}>Remove link preview</button>
+            : <button type="button" className="button outline" disabled={currentPreview?.loading} onClick={() => void addLinkPreview(draftAddress)}>
+              {currentPreview?.loading ? "Loading link preview…" : "Add link preview"}
+            </button>}
+          {currentPreview && !currentPreview.loading && !currentPreview.data && <span role="status">Preview unavailable. The link can still be sent.</span>}
+        </div>
+      )}
       {mediaDraft && onSendFile && props.mediaSettings && <ChatMediaComposer
         chatName={voiceChat?.title ?? "chat"}
         initialFiles={mediaDraft}

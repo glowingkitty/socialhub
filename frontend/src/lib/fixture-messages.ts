@@ -1,6 +1,6 @@
 import { applyReaction } from "./chat-reactions";
 import { DEMO_TODAY, postDate } from "./list-groups";
-import type { Conversation, MessageAction, MessageSticker } from "./types";
+import type { Conversation, LinkPreview, MessageAction, MessageSticker } from "./types";
 
 export function recentFixtureChats(chats: Conversation[]) {
   function activity(chat: Conversation) {
@@ -10,7 +10,8 @@ export function recentFixtureChats(chats: Conversation[]) {
   return [...chats].filter((chat) => !chat.archived).sort((a, b) => activity(b) - activity(a));
 }
 
-export function appendFixtureMessage(chat: Conversation, text: string, sticker?: MessageSticker, now = new Date(), replyTo?: string) {
+export function appendFixtureMessage(chat: Conversation, text: string, sticker?: MessageSticker, now = new Date(),
+  replyTo?: string, linkPreview?: LinkPreview) {
   chat.messages.push({
     id: crypto.randomUUID(),
     authorId: "me",
@@ -18,6 +19,7 @@ export function appendFixtureMessage(chat: Conversation, text: string, sticker?:
     replyTo,
     text,
     ...(sticker ? { sticker } : {}),
+    ...(linkPreview ? { linkPreview } : {}),
     sentAt: now.toISOString(),
     time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
   });
@@ -37,6 +39,7 @@ export function applyFixtureMessageAction(chat: Conversation, action: MessageAct
   switch (action.kind) {
     case "edit":
       message.text = action.text;
+      delete message.linkPreview;
       message.edited = true;
       message.editedAt = Date.now();
       break;

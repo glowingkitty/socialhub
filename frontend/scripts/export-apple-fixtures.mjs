@@ -47,10 +47,10 @@ try {
     spaces: fixtures.spaces,
     conversations: fixtures.conversations.map(chat => ({
       ...chat,
-      messages: chat.messages.map(({ sentAt, edited, editedAt, pinnedAt, reactions, ...message }) => ({
+      messages: chat.messages.map(({ sentAt, edited, editedAt, pinnedAt, reactions, linkPreview, ...message }) => ({
         ...message,
         sentAt: sentAt ? (Date.parse(sentAt) - Date.UTC(2001, 0, 1)) / 1000 : undefined,
-        details: edited || editedAt || pinnedAt || reactions ? { edited, editedAt, pinnedAt, reactions } : undefined,
+        details: edited || editedAt || pinnedAt || reactions || linkPreview ? { edited, editedAt, pinnedAt, reactions, linkPreview } : undefined,
       })),
     })),
     sharePresets: fixtures.sharePresets,

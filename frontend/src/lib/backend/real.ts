@@ -511,6 +511,7 @@ type ChatRecord = {
 type ChatMessage = {
   id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string; system?: GroupEvent | null;
   sequence?: number; reply_to?: string; forwarded?: boolean; edited?: boolean; edited_at?: number; deleted?: boolean; pinned_at?: number;
+  link_preview?: import("../types").LinkPreview | null;
   can_edit?: boolean; can_delete?: boolean; reactions?: import("../types").MessageReaction[]; media_expiry?: import("../types").MessageExpiry;
   call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string } | null;
   media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null }[];
@@ -635,6 +636,7 @@ async function readChat(id: string) {
     id: message.id,
     sequence: message.sequence,
     replyTo: message.reply_to ?? undefined,
+    linkPreview: message.link_preview ?? undefined,
     forwarded: message.forwarded ?? undefined,
     edited: message.edited ?? undefined,
     editedAt: message.edited_at ?? undefined,
@@ -1598,11 +1600,11 @@ const realBackend: Backend = {
     },
     groups: realGroups,
     read: readChat,
-    async send(id, text, file, replyTo) {
+    async send(id, text, file, replyTo, preview) {
       // Files are for accounts only (the server refuses guest uploads as well).
       if (file && session.phase !== "signed_in") throw new Error("account_required");
       if (file && file.size > 4 * 1024 * 1024) throw new Error("The attachment is larger than 4 MiB.");
-      await core("chat_send", { id, text, filename: file?.name, reply_to: replyTo }, await file?.arrayBuffer());
+      await core("chat_send", { id, text, filename: file?.name, reply_to: replyTo, link_preview: preview }, await file?.arrayBuffer());
       // You replied: the wait ends here at once (the server agrees on the next refresh), and the
       // core has ended this chat's manual reminder on every device.
       const chat = demo.conversations.find((entry) => entry.id === id);

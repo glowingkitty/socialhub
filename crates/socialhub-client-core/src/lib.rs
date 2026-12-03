@@ -23,6 +23,7 @@ pub mod instrument;
 pub mod interests;
 pub mod invite_links;
 pub mod items;
+pub mod link_preview;
 pub mod links;
 pub mod media;
 /// Metadata removal and the AI marker for photos and videos (`socialhub-media-meta`).

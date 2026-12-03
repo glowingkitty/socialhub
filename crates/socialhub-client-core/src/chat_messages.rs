@@ -179,6 +179,9 @@ fn project(
                     && !text.trim().is_empty() =>
             {
                 current["text"] = json!(text);
+                if let Some(fields) = current.as_object_mut() {
+                    fields.remove("link_preview");
+                }
                 state.edited_at = Some(at);
             }
             MessageAction::Delete { .. } if owns && within_window(original, at) => {
@@ -345,6 +348,23 @@ impl<T: Transport> Client<T> {
         self.send_chat_body(chat, json!({"text":body,"reply_to":reply}))
     }
 
+    pub fn send_chat_link(
+        &mut self,
+        chat: &str,
+        text: &str,
+        reply: Option<&str>,
+        preview: &Value,
+    ) -> Result<Value> {
+        let preview =
+            crate::link_preview::attached_to(text, preview).context("invalid_link_preview")?;
+        let mut body = json!({"text": text, "link_preview": preview});
+        if let Some(reply) = reply {
+            check_reply(&self.history(chat)?, reply)?;
+            body["reply_to"] = json!(reply);
+        }
+        self.send_chat_body(chat, body)
+    }
+
     pub fn message_action(&mut self, chat: &str, action: MessageAction) -> Result<Value> {
         if let MessageAction::CloseMedia { message } = &action {
             ensure!(
@@ -471,6 +491,12 @@ impl<T: Transport> Client<T> {
             .context("invalid_message")?
             .remove("reply_to");
         body["forwarded"] = json!(true);
+        if body.get("link_preview").is_some() {
+            body["link_preview"] = json!(crate::link_preview::attached_to(
+                body["text"].as_str().unwrap_or_default(),
+                &body["link_preview"],
+            ));
+        }
         if let Some(items) = body["media"].as_array_mut() {
             for item in items {
                 item["file"] = self.copy_chat_media(&item["file"], destination)?;

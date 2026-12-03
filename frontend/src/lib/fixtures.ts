@@ -59,6 +59,8 @@ export const conversations: Conversation[] = [
   {id:'makers-supplies',authorId:'ellie',text:'We also have masking tape and markers. Label anything you’ll leave on the shared table.',time:'09:21'},
   {id:'makers-start',authorId:'marco',text:'The workshop opens at six. We’ll start the repair demos at half past.',time:'09:25',pinnedAt:2},
   {id:'makers-guide',authorId:'christopher',text:'The guide at https://example.com/repair-guide has a checklist. Bring any loose parts in a bag so they don’t get lost on the way.',time:'09:27'},
+  {id:'makers-map-link',authorId:'christopher',text:'https://example.com/workshop-map',time:'09:28',
+   linkPreview:{title:'Workshop and courtyard map'}},
   {id:'makers-table',authorId:'ellie',text:'I’ve saved a table for anyone who wants help with a first repair.',time:'09:30',
    sentAt:'2026-10-23T09:30:00Z',edited:true,editedAt:Date.parse('2026-10-23T09:38:00Z'),
    reactions:[{emoji:'❤️',people:[{id:'marco',name:'Marco'},{id:'christopher',name:'Christopher'}],mine:false}]},

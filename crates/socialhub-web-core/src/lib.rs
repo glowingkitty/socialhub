@@ -793,6 +793,9 @@ impl<T: Transport + Clone> Session<T> {
                     message["media"] = json!(media);
                     message["attachment"] = message["body"]["attachment"]["filename"].clone();
                     message["text"] = message["body"]["text"].clone();
+                    message["link_preview"] = json!(socialhub_client_core::link_preview::attached_to(
+                        message["text"].as_str().unwrap_or_default(), &message["body"]["link_preview"],
+                    ));
                     message["reply_to"] = message["body"]["reply_to"].clone();
                     message["forwarded"] = message["body"]["forwarded"].clone();
                     message.as_object_mut().context("invalid_message")?.remove("sender_device_id");
@@ -1023,6 +1026,8 @@ impl<T: Transport + Clone> Session<T> {
                     self.authed(|c| c.send_chat_sticker(id, &sticker_id, &alt))?
                 } else if let Some(bytes) = bytes {
                     self.authed(|c| c.send_chat_file(id, body, bytes, arg(args, "filename")?))?
+                } else if !args["link_preview"].is_null() {
+                    self.authed(|c| c.send_chat_link(id, body, args["reply_to"].as_str(), &args["link_preview"]))?
                 } else if let Some(reply) = args["reply_to"].as_str() {
                     self.authed(|c| c.send_chat_reply(id, body, reply))?
                 } else {

@@ -1,0 +1,47 @@
+.chat-link-card {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.6rem;
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0.6rem;
+  background: var(--surface-soft);
+  color: var(--ink);
+  text-decoration: none;
+}
+a.chat-link-card {
+  box-shadow: var(--button-shadow);
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+a.chat-link-card:hover { background: var(--surface-strong); }
+a.chat-link-card:active { transform: scale(0.98); }
+.chat-link-card svg { flex: none; width: 1rem; height: 1rem; color: var(--muted); }
+.chat-link-thumbnail {
+  flex: none;
+  width: 2.6rem;
+  height: 2.6rem;
+  object-fit: cover;
+  border-radius: 0.35rem;
+}
+.chat-link-text { flex: 1; min-width: 0; }
+.chat-link-title, .chat-link-domain {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-link-title { font-size: 0.9rem; font-weight: 650; }
+.chat-link-domain { font-size: 0.78rem; color: var(--muted); }
+.chat-link-draft {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-block-end: 0.45rem;
+}
+.chat-link-draft .chat-link-card { flex: 1; }
+.chat-link-draft .button { font-size: 0.78rem; padding: 0.5rem 0.7rem; }
+.chat-link-draft [role="status"] { font-size: 0.78rem; color: var(--muted); }

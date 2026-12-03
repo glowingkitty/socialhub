@@ -2,9 +2,11 @@ import { type CSSProperties, type ReactNode } from "react";
 import { useStore } from "#lib/store";
 import { avatarSrc, fnv1a } from "#lib/media";
 import { messageEditedTime, messageTextParts } from "#lib/message-presentation";
+import { standaloneChatLink } from "#lib/link-preview";
 import "./MessageBubble.css";
 import type { Message } from "#lib/types";
 import StickerMessage from "./StickerMessage";
+import ChatLinkCard from "./ChatLinkCard";
 interface Props {
   /** The chat (own-pack stickers decrypt from the message; sticker reports name the chat). */
   chatId?: string;
@@ -43,6 +45,8 @@ export default function MessageBubble(props: Props) {
           {media}
           {media && !message.text ? null : message.sticker ? (
             <StickerMessage sticker={message.sticker} messageId={message.id} chatId={chatId} own={own} />
+          ) : !media && !message.attachment && standaloneChatLink(message.text) ? (
+            <ChatLinkCard text={message.text} preview={message.linkPreview} />
           ) : (
             <p data-component="MessageBubble">{messageTextParts(message.text).map((part, index) => {
               if (!part.href) return part.text;

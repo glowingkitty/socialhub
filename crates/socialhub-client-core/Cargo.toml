@@ -6,7 +6,7 @@ publish = false
 
 [features]
 default = []
-native = ["dep:reqwest", "dep:fs2", "dep:tempfile"]
+native = ["dep:reqwest", "dep:fs2", "dep:tempfile", "dep:scraper"]
 
 [dependencies]
 anyhow = "1"
@@ -24,4 +24,5 @@ unicode-normalization = "0.1"
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls"], optional = true }
 fs2 = { version = "0.4", optional = true }
 tempfile = { version = "3", optional = true }
+scraper = { version = "0.29", default-features = false, optional = true }
 socialhub-signal-import = { path = "signal-import" }

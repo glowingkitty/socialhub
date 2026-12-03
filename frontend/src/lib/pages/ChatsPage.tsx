@@ -65,7 +65,7 @@ import ChatMediaViewer from "#lib/components/ChatMediaViewer";
 import { adoptLocalChatMedia, isChatMediaFile, localChatMedia, prepareChatMedia, storeDemoChatMedia, type ChatItem, type PreparedChatMedia } from "#lib/chat-media";
 import { prepareChatFile, type PreparedChatFile } from "#lib/chat-files";
 import ChatFiles from "#lib/components/ChatFiles";
-import type { ChatMediaPolicy, Message, MessageAction } from "#lib/types";
+import type { ChatMediaPolicy, LinkPreview, Message, MessageAction } from "#lib/types";
 import { applyFixtureMessageAction } from "#lib/fixture-messages";
 import { ChatMessageActions, ChatMessageDialog, MediaExpiryTile, Quote } from "#lib/components/ChatMessageActions";
 import { forgetChatMedia } from "#lib/chat-media";
@@ -287,17 +287,17 @@ export default function ChatsPage({
   }
 
   // A sticker is its own message; its text ("Sticker: …") is what chat previews show.
-  function send(text: string, sticker?: import("#lib/types").MessageSticker) {
+  function send(text: string, sticker?: import("#lib/types").MessageSticker, linkPreview?: LinkPreview) {
     if (!selected) return;
-    appendFixtureMessage(selected, text, sticker, undefined, sticker ? undefined : state.reply?.id);
+    appendFixtureMessage(selected, text, sticker, undefined, sticker ? undefined : state.reply?.id, linkPreview);
     if (!sticker) state.reply = null;
     saveDemo();
   }
 
-  async function sendRemote(text: string, file?: File) {
+  async function sendRemote(text: string, file?: File, linkPreview?: LinkPreview) {
     if (!selected || !remoteChats) return;
     try {
-      await remoteChats.send(selected.id, text, file, state.reply?.id);
+      await remoteChats.send(selected.id, text, file, state.reply?.id, linkPreview);
       state.reply = null;
     } catch (error) {
       notify(friendlyError(error, (error as Error).message));
@@ -1092,7 +1092,9 @@ export default function ChatsPage({
               <Fragment key={selected.id}>
                 {quoted && <div className="chat-reply-draft"><Quote message={quoted} prefix="Reply to " onClick={() => jump(quoted.id)} />
                   <button type="button" className="button outline" aria-label="Dismiss reply" onClick={() => (state.reply = null)}>×</button></div>}
-                {state.checked ? null : <MessageComposer onSend={send} onSendFile={sendFiles} onSendVoice={sendVoice} voiceChat={{ id: selected.id, title: selected.title }}
+                {state.checked ? null : <MessageComposer onSend={(text, preview) =>
+                  remoteChats ? sendRemote(text, undefined, preview) : send(text, undefined, preview)}
+                  onSendFile={sendFiles} onSendVoice={sendVoice} voiceChat={{ id: selected.id, title: selected.title }}
                   mediaSettings={{ canExpire: !remoteChats || !!remoteChats.messageAction }}
                   prepareMedia={(file, progress) => prepareChatMedia([file], progress).then(([item]) => item)}
                   attachLockedReason={REAL_BACKEND && !(backend().canAttachFiles?.() ?? true) ? "Create a free account to send photos and files" : undefined} onSticker={(sticker) => (remoteChats?.sendSticker ? void sendSticker(sticker) : send(`Sticker: ${sticker.alt}`, sticker))}></MessageComposer>}
@@ -1290,7 +1292,7 @@ export default function ChatsPage({
                 for (const message of messages) {
                   if (remoteChats?.forwardMessage) await remoteChats.forwardMessage(chat.id, message.id, id);
                   else {
-                    appendFixtureMessage(destination, message.text, message.sticker);
+                    appendFixtureMessage(destination, message.text, message.sticker, undefined, undefined, message.linkPreview);
                     Object.assign(destination.messages.at(-1)!, { media: message.media, forwarded: true });
                     saveDemo();
                   }
