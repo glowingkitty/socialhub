@@ -670,9 +670,11 @@ struct PostLikeButton: View {
     @Environment(\.reducedMotion) private var reduced
     let liked: Bool
     let likes: Int
+    var fullscreen = false
     let action: () -> Void
 
     @State private var pops = 0
+    @State private var unlikes = 0
     @State private var rolls = 0
 
     static let red = Color.hex(0xe0245e)
@@ -685,16 +687,18 @@ struct PostLikeButton: View {
             guard !reduced else { return }
             rolls += 1
             if liking { pops += 1 }
+            else { unlikes += 1 }
         } label: {
             HStack(spacing: 4) {
                 heart
                 count
             }
-            .padding(.leading, 8)
-            .padding(.trailing, 10)
-            .frame(minHeight: 36)
-            .background(Capsule().fill(liked ? theme.accentSoft : Color.clear))
-            .contentShape(Capsule())
+            .padding(.leading, fullscreen ? 0 : 8)
+            .padding(.trailing, fullscreen ? 0 : 10)
+            .frame(width: fullscreen ? CGFloat(PostViewerLayout.actionWidth) : nil, minHeight: fullscreen ? CGFloat(PostViewerLayout.actionHeight) : 36)
+            .background(RoundedRectangle(cornerRadius: fullscreen ? 14 : 18)
+                .fill(fullscreen ? .black.opacity(0.66) : liked ? theme.accentSoft : Color.clear))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.pressableFlat)
         .accessibilityLabel(liked ? "Unlike post" : "Like post")
@@ -704,6 +708,24 @@ struct PostLikeButton: View {
 
     private var heart: some View {
         ZStack {
+            if fullscreen {
+                ForEach(0..<2, id: \.self) { wave in
+                    PostHeartShape().stroke(Self.red, lineWidth: 1.4)
+                        .frame(width: 24, height: 22)
+                        .keyframeAnimator(initialValue: 1.0, trigger: pops) { content, progress in
+                            content.scaleEffect(CGFloat(0.8 + progress * 1.8))
+                                .opacity(progress < 0 ? 0 : 0.7 * (1 - progress))
+                        } keyframes: { _ in
+                            KeyframeTrack {
+                                MoveKeyframe(-1.0)
+                                LinearKeyframe(-1.0, duration: 0.06 + Double(wave) * 0.14)
+                                MoveKeyframe(0.0)
+                                CubicKeyframe(1.0, duration: 0.72)
+                            }
+                        }
+                        .allowsHitTesting(false)
+                }
+            }
             Circle()
                 .strokeBorder(Self.red, lineWidth: 2)
                 .frame(width: 36, height: 34)
@@ -720,7 +742,7 @@ struct PostLikeButton: View {
                 .allowsHitTesting(false)
             ZStack {
                 PostHeartShape().fill(liked ? Self.red : Color.clear)
-                PostHeartShape().stroke(liked ? Self.red : theme.accent, lineWidth: 2)
+                PostHeartShape().stroke(liked ? Self.red : fullscreen ? .white : theme.accent, lineWidth: 2)
             }
             .frame(width: 24, height: 22)
             .animation(reduced ? nil : .easeInOut(duration: 0.16), value: liked)
@@ -733,6 +755,14 @@ struct PostLikeButton: View {
                     CubicKeyframe(1.0, duration: 0.118)
                 }
             }
+            .keyframeAnimator(initialValue: 1.0, trigger: unlikes) { content, scale in
+                content.scaleEffect(CGFloat(scale))
+            } keyframes: { _ in
+                KeyframeTrack {
+                    CubicKeyframe(0.8, duration: 0.135)
+                    CubicKeyframe(1.0, duration: 0.165)
+                }
+            }
         }
         .frame(width: 24, height: 22)
     }
@@ -740,8 +770,8 @@ struct PostLikeButton: View {
     private var count: some View {
         let direction: CGFloat = liked ? 7 : -7
         return Text("\(likes)")
-            .font(.lexend(12.8, .semibold))
-            .foregroundStyle(liked ? Self.redInk : theme.muted)
+            .font(.lexend(fullscreen ? 11.2 : 12.8, .semibold))
+            .foregroundStyle(liked ? Self.redInk : fullscreen ? .white : theme.muted)
             .monospacedDigit()
             .keyframeAnimator(initialValue: 1.0, trigger: rolls) { content, progress in
                 content
@@ -829,6 +859,8 @@ struct PostComments: View {
     @FocusState private var focused: Bool
 
     private var canPost: Bool { !sending && !reply.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    /// Your own post that isn't public yet: comments are closed, with the reason (web `closed`).
+    private var closed: String? { CommentsClosed.copy(status: post.status, own: post.authorId == model.state.me.id) }
     /// No account: the fixture guest preview, or live without signing in (web `guestAccount`).
     private var isGuest: Bool { GuestPreviewLabel.fixtureGuest || (model.guest.isLive && model.guest.active) }
     private var isPublicPreviewPost: Bool { PublicPreviewAPI.isPublicAuthor(post.authorId) }
@@ -850,7 +882,12 @@ struct PostComments: View {
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("comments-heading-\(post.id)")
-            if comments == nil {
+            if let closed {
+                Text(closed)
+                    .font(.lexend(13.6))
+                    .foregroundStyle(theme.muted)
+                    .accessibilityIdentifier("comments-closed-\(post.id)")
+            } else if comments == nil {
                 Text(loadFailed ? "Comments couldn’t load." : "Loading comments…")
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.muted)
@@ -858,7 +895,7 @@ struct PostComments: View {
             }
             ForEach(comments ?? []) { comment in row(comment) }
             ForEach(local) { entry in localRow(entry) }
-            if comments?.isEmpty == true && local.isEmpty {
+            if comments?.isEmpty == true && local.isEmpty && closed == nil {
                 Text(isGuest ? "No comments yet." : "Start the conversation.")
                     .font(.lexend(13.6))
                     .foregroundStyle(theme.muted)
@@ -877,7 +914,7 @@ struct PostComments: View {
                 // Demo filler: its sample comments only, nothing sent (web PostComments `dummy`).
                 DummyHint(DemoFiller.Hint.post, alignment: .leading)
                     .frame(maxWidth: .infinity, alignment: .leading)
-            } else {
+            } else if closed == nil {
                 HStack(spacing: 8) {
                     TextField("", text: $reply, prompt: Text("Add a comment…").foregroundStyle(theme.muted))
                         .font(.lexend(16))
@@ -1020,7 +1057,7 @@ struct PostComments: View {
             loaded = nil
             loadFailed = false
             do { loaded = try await model.publicReplies(post.id) } catch { if !Task.isCancelled { loadFailed = true } }
-        } else if isLivePost, let live = model.guest.live {
+        } else if isLivePost, closed == nil, let live = model.guest.live {
             do { loaded = try await live.replies(post.id) } catch { if !Task.isCancelled { model.notify(CoreErrors.message(error)) } }
         }
     }

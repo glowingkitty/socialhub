@@ -118,4 +118,15 @@ final class PasskeysTests: XCTestCase {
             XCTFail("a cancelled sheet deletes nothing")
         } catch { XCTAssertTrue(String(describing: error).contains("passkey_cancelled")) }
     }
+
+    /// Owner bug (3 Dec 2026): the app showed "403 passkey verification failed" for a passkey
+    /// whose setup never finished. The server now names the case; the app explains what to do.
+    func testPasskeyLoginFailuresAreExplained() {
+        XCTAssertEqual(CoreErrors.accountMessage(CoreError("409: passkey_setup_incomplete")),
+                       "This passkey was never fully set up, so it can’t unlock your account. Log in with an email code, then add the passkey again in Settings → Account; it replaces this one.")
+        XCTAssertEqual(CoreErrors.accountMessage(CoreError("404: passkey_unknown")),
+                       "This passkey isn’t linked to an account any more. Log in with an email code, then add a new passkey in Settings → Account.")
+        XCTAssertEqual(CoreErrors.accountMessage(CoreError("403: passkey_verification_failed")),
+                       "The passkey couldn’t be verified. Try again, or log in with an email code.")
+    }
 }

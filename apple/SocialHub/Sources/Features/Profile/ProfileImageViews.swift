@@ -33,11 +33,13 @@ import UniformTypeIdentifiers
 enum ProfileImageCache {
     private static let cache = NSCache<NSString, CGImage>()
 
-    static func image(_ path: String, pixels: Int) -> CGImage? {
-        let key = "\(path)@\(pixels)" as NSString
+    static func image(_ path: String, pixels: Int, cropped: Bool) -> CGImage? {
+        let key = "\(path)@\(pixels):\(cropped)" as NSString
         if let hit = cache.object(forKey: key) { return hit }
-        guard let data = ProfileImageStore.shared.data(path),
-              let image = ProfileImageProcessing.avatar(data, pixels: pixels) else { return nil }
+        guard let data = ProfileImageStore.shared.data(path) else { return nil }
+        let decoded = cropped ? ProfileImageProcessing.avatar(data, pixels: pixels)
+            : ProfileImageProcessing.whole(data, pixels: pixels)
+        guard let image = decoded else { return nil }
         cache.setObject(image, forKey: key)
         return image
     }
@@ -48,14 +50,15 @@ struct ProfileImageFill: View {
     @Environment(\.theme) private var theme
     @Environment(\.displayScale) private var displayScale
     let path: String
+    var contentMode: ContentMode = .fill
 
     var body: some View {
         GeometryReader { proxy in
             let pixels = Int((max(proxy.size.width, proxy.size.height) * displayScale).rounded(.up))
-            if let image = ProfileImageCache.image(path, pixels: max(1, pixels)) {
+            if let image = ProfileImageCache.image(path, pixels: max(1, pixels), cropped: contentMode == .fill) {
                 Image(decorative: image, scale: 1)
                     .resizable()
-                    .aspectRatio(contentMode: .fill)
+                    .aspectRatio(contentMode: contentMode)
                     .frame(width: proxy.size.width, height: proxy.size.height)
                     .clipped()
             } else {

@@ -133,8 +133,21 @@ extension Conversation {
             update(id) { _, detail in detail.pinnedAt = value ? Int(Date().timeIntervalSince1970 * 1000) : nil }
         case let .react(id, emoji, active):
             update(id) { _, detail in
-                var list = detail.reactions?.filter { $0.emoji != emoji } ?? []
-                if active { list.append(.init(emoji: emoji, people: [.init(id: "me", name: "You")], mine: true)) }
+                var list = (detail.reactions ?? []).compactMap { reaction -> ChatReaction? in
+                    guard reaction.mine, active || reaction.emoji == emoji else { return reaction }
+                    var remaining = reaction
+                    remaining.mine = false
+                    remaining.people.removeAll { $0.id == "me" }
+                    return remaining.people.isEmpty ? nil : remaining
+                }
+                if active {
+                    if let index = list.firstIndex(where: { $0.emoji == emoji }) {
+                        list[index].mine = true
+                        list[index].people.append(.init(id: "me", name: "You"))
+                    } else {
+                        list.append(.init(emoji: emoji, people: [.init(id: "me", name: "You")], mine: true))
+                    }
+                }
                 detail.reactions = list
             }
         case let .openMedia(id):

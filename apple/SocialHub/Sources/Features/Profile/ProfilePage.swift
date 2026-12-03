@@ -53,12 +53,13 @@ struct ProfilePage: View {
     @State private var metRequest = 0
     @State private var pendingMet = false
     @State private var composeRequest = 0
+    @State private var composeTap: PostComposerTap?
 
     private var own: Bool { personId == "me" }
     /// This profile's Posts tab as a list (post places open its own map; web ProfilePosts `scope`).
     private var listScope: PostListScope { .profile(personId) }
     private var preferences: Binding<ProfileViews> {
-        Binding(get: { model.profileViews[personId] ?? ProfileViews(postsGrid: !own) },
+        Binding(get: { model.profileViews[personId] ?? ProfileViews(postsGrid: !own && !personId.hasPrefix(PublicPreviewAPI.personPrefix)) },
                 set: { model.profileViews[personId] = $0 })
     }
     private var views: ProfileViews {
@@ -102,6 +103,9 @@ struct ProfilePage: View {
                 missing(topOffset: topOffset)
             }
         }
+        .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded {
+            composeTap = PostComposerTap(point: $0.location)
+        })
         .background(theme.page)
         .holdsShellControls(when: sheet != nil || filterOpen || menuOpen)
         .animation(Motion.small(reduced: reduced), value: menuOpen)
@@ -158,7 +162,7 @@ struct ProfilePage: View {
                     .padding(.bottom, 9)
                     .id("profile-tabs")
                     if own && tab == .posts {
-                        PostComposer(focusRequest: composeRequest) { hasAttachments in
+                        PostComposer(focusRequest: composeRequest, pageTap: composeTap) { hasAttachments in
                             if !hasAttachments { preferences.postsGrid.wrappedValue = false }
                             if destination != nil { model.clearOwnPostTarget() }
                         }
@@ -374,8 +378,8 @@ struct ProfilePage: View {
                           bio: person.tagline, topOffset: topOffset, wide: wide,
                           onMetAt: showMetHere,
                           background: ProfileBackgrounds.shown(for: person),
-                          onEditPicture: ownMediaEditable ? { openMediaSheet(.picture) } : saved.map { contact in
-                              { model.contactMedia = .init(contactId: contact.id, kind: .picture, personId: person.id) }
+                          onEditPicture: ownMediaEditable ? { openMediaSheet(.picture, origin: $0) } : saved.map { contact in
+                              { origin in model.contactMedia = .init(contactId: contact.id, kind: .picture, personId: person.id, origin: origin) }
                           },
                           onEditBackground: ownMediaEditable && model.guest.live?.profileBackgroundsAvailable == true
                             ? { openMediaSheet(.background) } : nil,
@@ -393,9 +397,10 @@ struct ProfilePage: View {
     /// ProfilePage `onEditPicture` / `onEditBackground`).
     private var ownMediaEditable: Bool { own && model.guest.live?.profileImagesAvailable == true }
 
-    private func openMediaSheet(_ kind: ProfileMediaKind) {
+    private func openMediaSheet(_ kind: ProfileMediaKind, origin: CGRect? = nil) {
         Haptics.tap()
-        withAnimation(Motion.fade) { model.guest.profileMediaSheet = kind }
+        model.profilePictureOrigin = origin
+        model.guest.profileMediaSheet = kind
     }
 
     @ViewBuilder

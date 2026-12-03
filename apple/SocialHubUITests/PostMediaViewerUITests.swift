@@ -171,7 +171,7 @@ final class PostMediaViewerUITests: SocialHubUITestCase {
         point(stage, y: 0.32).press(forDuration: 0.05, thenDragTo: point(stage, y: 0.7))
     }
 
-    /// Real motion (no -SHReduceMotion): sideways drags never change the item; up and down do.
+    /// Real motion (no -SHReduceMotion): left stays on the item, up and down browse, right closes.
     func testOnlyVerticalSwipesMoveBetweenItems() {
         let app = launch(section: "posts", reduceMotion: false)
         openMedia(photo, in: app)
@@ -181,11 +181,6 @@ final class PostMediaViewerUITests: SocialHubUITestCase {
         XCTAssertFalse(first.isEmpty)
         point(stage, x: 0.85).press(forDuration: 0.05, thenDragTo: point(stage, x: 0.15))
         expectItem(app, "==", first, timeout: 1.5)
-        point(stage, x: 0.15).press(forDuration: 0.05, thenDragTo: point(stage, x: 0.85))
-        expectItem(app, "==", first, timeout: 1.5)
-        stage.swipeLeft()
-        stage.swipeRight()
-        expectItem(app, "==", first, timeout: 1.5)
         XCTAssertTrue(element(app, "media-viewer").exists)
 
         swipeNext(stage)
@@ -193,6 +188,27 @@ final class PostMediaViewerUITests: SocialHubUITestCase {
         swipePrevious(stage)
         expectItem(app, "==", first)
         XCTAssertTrue(element(app, "media-viewer").exists, "Swipe down with a previous item moves back, it does not close")
+        point(stage, x: 0.15).press(forDuration: 0.05, thenDragTo: point(stage, x: 0.85))
+        XCTAssertTrue(element(app, "media-viewer").waitForNonExistence(timeout: 5))
+    }
+
+    func testFullscreenLikeAndUnlike() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "posts", reduceMotion: false)
+            openMedia(photo, in: app)
+            let heart = app.buttons["media-like"]
+            waitFor(heart)
+            if heart.label == "Unlike post" { heart.tap() }
+            let count = heart.value as? String
+            heart.tap()
+            XCTAssertEqual(heart.label, "Unlike post")
+            XCTAssertNotEqual(heart.value as? String, count)
+            snapshot(app, "\(device)-\(appearance)-viewer-liked")
+            heart.tap()
+            XCTAssertEqual(heart.label, "Like post")
+            XCTAssertEqual(heart.value as? String, count)
+            app.terminate()
+        }
     }
 
     /// Hiding the controls by tap lasts across items until the next tap; the chevrons hide with them.

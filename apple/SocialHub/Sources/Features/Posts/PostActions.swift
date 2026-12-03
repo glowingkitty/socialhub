@@ -216,13 +216,12 @@ extension AppModel {
     /// Live mode: loads one person's posts page for their profile (own posts include their
     /// moderation state).
     func loadAuthorPosts(_ personId: String) async {
-        guard let live = guest.live else { return }
-        guard live.isSignedIn else {
-            // Without an account (an author opened by share link): their public posts only.
+        if personId.hasPrefix(PublicPreviewAPI.personPrefix) || guest.live?.isSignedIn != true {
             guard let list = await publicAuthorPosts(personId) else { return }
             authorPosts[personId] = list
             return
         }
+        guard let live = guest.live else { return }
         guard let list = try? await live.authorPosts(personId) else { return }
         authorPosts[personId] = list
         loadLiveMedia()
@@ -406,6 +405,7 @@ struct PostActionsMenu: View {
 
 struct PostMenuLayer: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.reducedMotion) private var reduced
     let anchor: Anchor<CGRect>?
 
     /// The open menu's rows: a post's, or a comment's (web ActionsMenu "Comment options").
@@ -416,30 +416,34 @@ struct PostMenuLayer: View {
     }
 
     var body: some View {
-        if let anchor, let items, !items.isEmpty {
-            GeometryReader { proxy in
+        GeometryReader { proxy in
+            if let anchor, let items, !items.isEmpty {
                 let button = proxy[anchor]
                 let height = PostActionsMenu.height(items.count)
                 let x = min(max(8, button.maxX - PostActionsMenu.width), proxy.size.width - PostActionsMenu.width - 8)
                 let below = button.maxY + 6
                 let y = below + height + 8 <= proxy.size.height ? below : max(8, button.minY - height - 6)
                 ZStack(alignment: .topLeading) {
-                    Color.clear.contentShape(Rectangle())
+                    Color.black.opacity(0.32).contentShape(Rectangle())
                         .onTapGesture { model.postMenu = nil; model.commentMenu = nil }
                         .accessibilityHidden(true)
                     PostActionsMenu(items: items, label: model.commentMenu == nil ? "Post options" : "Comment options") { item in
                         item.run(model)
                     }
                     .offset(x: x, y: y)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .topTrailing)))
+                    .transition(.opacity.combined(with: .scale(scale: reduced ? 1 : 0.96, anchor: .topTrailing)))
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
+                .transition(.opacity)
             }
-            .onKeyPress(.escape) {
-                model.postMenu = nil
-                model.commentMenu = nil
-                return .handled
-            }
+        }
+        .allowsHitTesting(anchor != nil)
+        .animation(Motion.small(reduced: reduced), value: model.postMenu != nil || model.commentMenu != nil)
+        .onKeyPress(.escape) {
+            guard anchor != nil else { return .ignored }
+            model.postMenu = nil
+            model.commentMenu = nil
+            return .handled
         }
     }
 }
@@ -452,6 +456,8 @@ struct PostActionsHost: ViewModifier {
 
     func body(content: Content) -> some View {
         content
+            .blur(radius: model.postMenu != nil || model.commentMenu != nil ? 7 : 0)
+            .animation(Motion.small(reduced: reduced), value: model.postMenu != nil || model.commentMenu != nil)
             .overlayPreferenceValue(PostMenuAnchorKey.self) { anchor in PostMenuLayer(anchor: anchor) }
             .overlay {
                 ZStack {

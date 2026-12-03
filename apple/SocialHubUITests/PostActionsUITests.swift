@@ -73,6 +73,25 @@ final class PostActionsUITests: SocialHubUITestCase {
         XCTAssertTrue(element(app, "post-\(otherPost)").exists)
     }
 
+    func testPostOptionsCloseAtTheSameButtonPositionAndOutside() {
+        let app = launch(section: "posts")
+        let options = app.buttons["post-options-\(otherPost)"]
+        reveal(app, options)
+        waitFor(options)
+        let windowOrigin = app.coordinate(withNormalizedOffset: .zero)
+        let point = windowOrigin.withOffset(CGVector(dx: options.frame.midX - app.frame.minX,
+                                                    dy: options.frame.midY - app.frame.minY))
+        let menu = element(app, "post-actions-menu")
+        point.tap()
+        waitFor(menu)
+        point.tap()
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 4))
+        point.tap()
+        waitFor(menu)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.05, dy: 0.18)).tap()
+        XCTAssertTrue(menu.waitForNonExistence(timeout: 4))
+    }
+
     func testDeleteOwnPostAsksFirstThenRemovesIt() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "posts")

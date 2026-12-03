@@ -28,6 +28,34 @@ final class ContactPhotoUITests: SocialHubUITestCase {
                        "\(element) never had value “\(value)” (was \(String(describing: element.value)))", file: file, line: line)
     }
 
+    func testSavedPortraitOpensFullscreenAndReturnsToContact() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "add_contact", extra: ["-SHNoLocation", "-SHTestContactPhoto"])
+            waitFor(app.buttons["manual-entry"])
+            app.buttons["manual-entry"].tap()
+            let name = app.textFields["contact-name"]
+            waitFor(name)
+            name.tap()
+            typeText(into: name, "Robin Example\n")
+            waitFor(app.buttons["Remove photo"])
+            app.buttons["contact-save"].tap()
+            let portrait = app.buttons["profile-change-pictures"]
+            waitFor(portrait)
+            portrait.tap()
+            let viewer = app.descendants(matching: .any)["profile-media-viewer"]
+            let close = app.buttons["Close"]
+            waitFor(close)
+            XCTAssertGreaterThanOrEqual(viewer.frame.width, app.frame.width * 0.95)
+            XCTAssertGreaterThanOrEqual(viewer.frame.height, app.frame.height * 0.85)
+            waitFor(app.buttons["Replace"])
+            snapshot(app, "\(device)-\(appearance)-fullscreen-profile-picture")
+            close.tap()
+            XCTAssertTrue(viewer.waitForNonExistence(timeout: 4))
+            XCTAssertTrue(portrait.isHittable)
+            app.terminate()
+        }
+    }
+
     func testSavedContactPhotoShowsOnTheGridCardAndTheMapPin() {
         let app = launch(section: "add_contact", extra: ["-SHNoLocation", "-SHTestContactPhoto", "-SHTestHomeAddress"])
         waitFor(app.buttons["manual-entry"])

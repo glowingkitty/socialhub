@@ -57,7 +57,8 @@ final class LivePostsTests: XCTestCase {
         XCTAssertEqual(note("blocked")?.title, "Not published.")
         XCTAssertEqual(note("blocked")?.detail, "It looks like a threat of violence. Only you can see it.")
         XCTAssertEqual(note("blocked")?.text, "Not published. It looks like a threat of violence. Only you can see it. Community Guidelines")
-        XCTAssertEqual(note("held")?.title, "Waiting for review.")
+        XCTAssertEqual(note("held")?.title, "Waiting for a person to review it.")
+        XCTAssertEqual(note("pending_moderation")?.title, "Being checked.")
         XCTAssertEqual(note("held")?.detail, "Only you can see it until then.")
         XCTAssertEqual(note("pending_moderation")?.detail, "Only you can see it until then.")
         XCTAssertEqual(note("restricted", reason: nil)?.title, "Hidden while a person reviews a report.")
@@ -326,5 +327,15 @@ final class LivePostsTests: XCTestCase {
         try await session.signOut()
         XCTAssertNil(session.posts)
         XCTAssertTrue(session.postMediaItems.isEmpty)
+    }
+
+    /// Owner bug (3 Dec 2026): Comments on your own post waiting for review showed "404 unavailable".
+    func testCommentsAreClosedWithAReasonOnYourUnpublishedPost() {
+        XCTAssertNil(CommentsClosed.copy(status: "published", own: true))
+        XCTAssertNil(CommentsClosed.copy(status: nil, own: true))
+        XCTAssertNil(CommentsClosed.copy(status: "pending_moderation", own: false))
+        XCTAssertEqual(CommentsClosed.copy(status: "pending_moderation", own: true),
+                       "Comments open once the automatic check has published your post.")
+        XCTAssertEqual(CommentsClosed.copy(status: "held", own: true), "Comments open once a person has reviewed your post.")
     }
 }

@@ -909,8 +909,9 @@ public final class LiveSession {
             notice = "You\u{2019}re no longer in \u{201C}\(chat.title)\u{201D}."
         }
         chats.removeAll { !ids.contains($0.id) }
+        let chatIndices = Dictionary(chats.indices.map { (chats[$0].id, $0) }, uniquingKeysWith: { first, _ in first })
         for row in list {
-            guard let id = row["id"].text, let index = chats.firstIndex(where: { $0.id == id }) else { continue }
+            guard let id = row["id"].text, let index = chatIndices[id] else { continue }
             let since = row["waiting_since"].text
             if chats[index].waitingSince != since { chats[index].waitingSince = since }
         }

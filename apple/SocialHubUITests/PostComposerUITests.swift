@@ -34,6 +34,30 @@ final class PostComposerUITests: SocialHubUITestCase {
         app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", value)).firstMatch
     }
 
+    func testOutsideTapCollapsesComposerAndKeepsDraft() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "posts")
+            let input = element(app, "post-text-input")
+            waitFor(input)
+            let collapsedHeight = input.frame.height
+            input.tap()
+            typeText(into: input, "A draft that stays")
+            XCTAssertGreaterThan(input.frame.height, collapsedHeight)
+            snapshot(app, "\(device)-\(appearance)-post-composer-focused")
+            let composer = element(app, "post-composer")
+            let outside = app.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: app.frame.midX, dy: min(app.frame.maxY * 0.75, composer.frame.maxY + 45)))
+            outside.tap()
+            let collapsed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                abs(input.frame.height - collapsedHeight) <= 2
+            }, object: input)
+            XCTAssertEqual(XCTWaiter.wait(for: [collapsed], timeout: 4), .completed)
+            XCTAssertEqual(input.value as? String, "A draft that stays")
+            snapshot(app, "\(device)-\(appearance)-post-composer-collapsed")
+            app.terminate()
+        }
+    }
+
     /// Light and dark screenshots of one state, after `check` ran on the light one.
     private func snapshots(_ variant: String, check: (XCUIApplication) -> Void) {
         for appearance in ["light", "dark"] {

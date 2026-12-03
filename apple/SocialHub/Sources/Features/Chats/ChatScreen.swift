@@ -30,11 +30,17 @@ struct ChatScreen: View {
     @State private var pinIndex = 0
     @State private var jumpId: String?
     @State private var jumpCount = 0
-    @State private var inspectedReaction: (String, String)?
+
+    private var messageMenuOpen: Bool {
+        if case .actions? = controls { return true }
+        return false
+    }
 
     var body: some View {
         ZStack {
             chatBody
+                .blur(radius: messageMenuOpen ? 7 : 0)
+                .accessibilityHidden(messageMenuOpen)
             if let controls, let chat = model.conversation(conversationId) {
                 ChatMessageControlSheet(panel: controls, chat: chat, close: { self.controls = nil },
                                         show: { self.controls = $0 }, reply: { reply = $0 },
@@ -51,6 +57,7 @@ struct ChatScreen: View {
                     selection = nil
                 })
                 .id(controls)
+                .transition(.opacity.combined(with: .scale(scale: reduced ? 1 : 0.96)))
                 .zIndex(3)
             }
             if groupInfoOpen {
@@ -59,6 +66,7 @@ struct ChatScreen: View {
                     .zIndex(2)
             }
         }
+        .animation(Motion.small(reduced: reduced), value: controls)
     }
 
     private var chatBody: some View {
@@ -219,14 +227,12 @@ struct ChatScreen: View {
     }
 
     private func showReaction(_ message: Message, _ reaction: ChatReaction) {
-        if reaction.mine, inspectedReaction?.0 == message.id, inspectedReaction?.1 == reaction.emoji {
-            inspectedReaction = nil
+        if reaction.mine {
             Task { @MainActor in
                 do { try await model.runMessageAction(.react(message.id, reaction.emoji, false), in: conversationId) }
                 catch { model.notify(CoreErrors.message(error, fallback: "Couldn’t remove the reaction.")) }
             }
         } else {
-            inspectedReaction = (message.id, reaction.emoji)
             controls = .reaction(message.id, reaction.emoji)
         }
     }
@@ -382,8 +388,6 @@ struct ChatMessageLog: View {
     var jumpCount = 0
     var jump: (String) -> Void = { _ in }
     @State private var highlighted: String?
-    @State private var hovered: String?
-    @FocusState private var actionFocus: String?
     @State private var nearBottom = true
 
     private var sidePadding: CGFloat { (width * 0.08).rounded() }
@@ -476,20 +480,21 @@ struct ChatMessageLog: View {
         let quote = message.details?.replyTo.flatMap { id in conversation.messages.first { $0.id == id } }
         VStack(spacing: 3) {
             HStack(spacing: 4) {
-                if own { rowButton(message) }
+                if own { selectionCheck(message) }
                 MessageBubble(message: message, own: own, authorName: authorName(message), maxWidth: bubbleWidth,
                               chat: conversation, openMedia: { openMedia(message, $0) }, quote: quote,
                               jump: { if let id = message.details?.replyTo { jump(id) } },
                               expire: { expireMedia(message.id) })
                     .allowsHitTesting(selection == nil)
-                if !own { rowButton(message) }
+                if !own { selectionCheck(message) }
             }
             if let reactions = message.details?.reactions, !reactions.isEmpty, selection == nil {
                 HStack(spacing: 5) {
                     if own { Spacer() }
                     ForEach(reactions) { reaction in
                         ChatControlButton(title: "\(reaction.emoji) \(reaction.people.count)") { showReaction(message, reaction) }
-                            .accessibilityLabel("\(reaction.emoji) \(reaction.people.count) reactions")
+                            .accessibilityLabel(reaction.mine ? "Remove your \(reaction.emoji) reaction (\(reaction.people.count))"
+                                                              : "\(reaction.emoji) \(reaction.people.count) reactions")
                     }
                     if !own { Spacer() }
                 }
@@ -502,11 +507,12 @@ struct ChatMessageLog: View {
         .onLongPressGesture(minimumDuration: 0.44) {
             if selection == nil && message.upload == nil { showActions(message) }
         }
-        #if os(macOS)
-        .onHover { inside in
-            if inside { hovered = message.id }
-            else if hovered == message.id { hovered = nil }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("chat-message-row-\(message.id)")
+        .accessibilityAction(named: Text("Message actions")) {
+            if selection == nil && message.upload == nil { showActions(message) }
         }
+        #if os(macOS)
         .background {
             if selection == nil && message.upload == nil {
                 MessageSecondaryClick { showActions(message) }
@@ -515,18 +521,11 @@ struct ChatMessageLog: View {
         #endif
     }
 
-    @ViewBuilder private func rowButton(_ message: Message) -> some View {
+    @ViewBuilder private func selectionCheck(_ message: Message) -> some View {
         if selection != nil {
             ChatControlButton(title: selection?.contains(message.id) == true ? "✓" : "○") {}
                 .allowsHitTesting(false)
                 .accessibilityLabel("Select message")
-        } else if message.upload == nil {
-            ChatControlButton(title: "•••") { showActions(message) }.accessibilityLabel("Message actions")
-                .accessibilityIdentifier("chat-message-actions")
-                #if os(macOS)
-                .focused($actionFocus, equals: message.id)
-                .opacity(hovered == message.id || actionFocus == message.id ? 1 : 0)
-                #endif
         }
     }
 

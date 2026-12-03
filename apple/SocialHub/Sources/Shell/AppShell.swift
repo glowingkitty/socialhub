@@ -269,13 +269,16 @@ struct AppShell: View {
                         .zIndex(29)
                 }
                 if let media = model.contactMedia {
-                    ContactMediaViewer(selection: media, close: { withAnimation(Motion.fade) { model.contactMedia = nil } })
-                        .id(media)
+                    ContactMediaViewer(selection: media, close: { model.contactMedia = nil })
+                        .id(media.contactId + media.kind.rawValue)
                         .zIndex(29)
                 }
                 if let kind = model.guest.profileMediaSheet, let live = model.guest.live, live.isSignedIn {
-                    ProfileMediaSheet(kind: kind, live: live, name: live.ownPrivateName ?? live.username,
-                                      close: { withAnimation(Motion.fade) { model.guest.profileMediaSheet = nil } })
+                    ProfileMediaSheet(kind: kind, live: live, name: live.ownPrivateName ?? live.username, origin: model.profilePictureOrigin,
+                                      close: {
+                                          model.guest.profileMediaSheet = nil
+                                          model.profilePictureOrigin = nil
+                                      })
                         .id(kind)
                         .zIndex(29)
                 }
@@ -373,6 +376,8 @@ struct AppShell: View {
             .environment(\.scrollChrome, chrome)
             .environment(\.scrollActivity, { idle.touch() })
             // The open post menu sits over everything under its card's options button.
+            .blur(radius: model.postMenu != nil || model.commentMenu != nil ? 7 : 0)
+            .animation(Motion.small(reduced: reduced), value: model.postMenu != nil || model.commentMenu != nil)
             .overlayPreferenceValue(PostMenuAnchorKey.self) { anchor in PostMenuLayer(anchor: anchor) }
             .background(alignment: .topLeading) {
                 if let scope = model.searchScope, model.overlay == .none, !model.sectionModalOpen, model.chromeHolds.isEmpty {

@@ -3,6 +3,12 @@ import XCTest
 
 // Web counterpart: frontend/tests/flows/viewer-fixes.spec.ts (owner requests, 29 Nov 2026).
 final class PostViewerFlowTests: XCTestCase {
+    func testDismissalRequiresEnoughTravelOrSpeedAndNoReversal() {
+        XCTAssertFalse(PostViewerFlow.shouldDismiss(distance: 12, extent: 400, velocity: 0.7))
+        XCTAssertFalse(PostViewerFlow.shouldDismiss(distance: 100, extent: 400, velocity: -0.3))
+        XCTAssertTrue(PostViewerFlow.shouldDismiss(distance: 85, extent: 400, velocity: 0))
+        XCTAssertTrue(PostViewerFlow.shouldDismiss(distance: 35, extent: 400, velocity: 0.6))
+    }
     private let counts = [2, 0, 3]
 
     private func step(_ direction: Int, post: Int, attachment: Int, end: Bool = false) -> PostViewerStep {

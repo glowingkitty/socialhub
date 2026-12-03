@@ -422,9 +422,11 @@ public enum PublicAuthorPosts {
         api.appendingPathComponent("public/authors").appendingPathComponent(coreId).appendingPathComponent("posts")
     }
 
-    /// The account id behind "acct:<id>" (nil for anything else).
+    /// The account id behind a shared-post author or a guest directory profile.
     public static func coreId(personId: String) -> String? {
-        personId.hasPrefix(LiveMirror.personPrefix) ? String(personId.dropFirst(LiveMirror.personPrefix.count)) : nil
+        let prefixes = [LiveMirror.personPrefix, PublicPreviewAPI.personPrefix]
+        guard let prefix = prefixes.first(where: { personId.hasPrefix($0) }), personId.count > prefix.count else { return nil }
+        return String(personId.dropFirst(prefix.count))
     }
 
     public static func decode(_ data: Data, personId: String) throws -> [Post] {

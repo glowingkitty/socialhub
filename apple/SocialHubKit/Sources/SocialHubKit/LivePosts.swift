@@ -45,7 +45,9 @@ public struct PostStatusNote: Equatable, Sendable {
         case .blocked: "Not published."
         case .restricted: "Hidden while a person reviews a report."
         case .removed: "Removed by a reviewer."
-        default: "Waiting for review."
+        // The automatic check (seconds; a person takes over if it can't finish) vs a person.
+        case .pendingModeration: "Being checked."
+        default: "Waiting for a person to review it."
         }
         var parts: [String] = []
         if let reason = post.moderationReason, !reason.isEmpty, !status.waitsForReview { parts.append(reason) }
@@ -55,6 +57,22 @@ public struct PostStatusNote: Equatable, Sendable {
 
     /// The whole note as one sentence (accessibility label).
     public var text: String { "\(title) \(detail) \(Self.link)" }
+}
+
+/// Why comments are closed on your own post that isn't public yet (web PostComments `closedCopy`):
+/// nobody can comment, so nothing is loaded (owner bug, 3 Dec 2026: it showed "404 unavailable").
+public enum CommentsClosed {
+    public static func copy(status raw: String?, own: Bool) -> String? {
+        guard own, let raw, raw != PostStatus.published.rawValue else { return nil }
+        switch raw {
+        case "pending_moderation": return "Comments open once the automatic check has published your post."
+        case "held": return "Comments open once a person has reviewed your post."
+        case "restricted": return "Comments are closed while a person reviews a report about this post."
+        case "removed": return "Comments are closed because a reviewer removed this post."
+        case "blocked": return "Comments are closed because this post wasn’t published."
+        default: return "Comments open once your post is published."
+        }
+    }
 }
 
 /// What the composer says after publishing on the live core (web PostComposer `shared`).

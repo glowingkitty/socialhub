@@ -1,9 +1,6 @@
 // Own profile (owner request, 30 Nov 2026): tapping your profile picture or your background opens
-// this sheet with the private and the public one side by side, each with Replace (the same
-// prepare, crop and check pipeline as signup and Edit profile), Reposition (backgrounds) and
-// Remove, or Add when empty; checking, progress and rejections show inside the slot. A bottom
-// sheet on iPhone (grabber, Close, swipe down), the centred card on iPad and Mac (Close, Escape,
-// the backdrop). The profile updates right after a change (the live session's own pictures).
+// the viewer with private and public tabs. Picture controls sit over the full-window image.
+// The slots share the prepare, crop and check pipeline used during signup and in Edit profile.
 //
 // Web counterparts: frontend/src/lib/components/ProfileMediaSheet.tsx, ProfileMediaSheet.css,
 // frontend/src/lib/pages/ProfilePage.tsx (mediaSheet)
@@ -17,38 +14,45 @@ struct ProfileMediaSheet: View {
     let live: LiveSession
     /// Shown on the People card preview while positioning a background.
     var name: String?
+    var origin: CGRect?
     let close: () -> Void
 
     @State private var audience: ProfileImageKind = .private
     @State private var editingBackground = false
 
     var body: some View {
-        FullProfileMediaViewer(title: kind.title, close: close) {
-            HStack(spacing: 16) {
-                ProfileButton(title: "Private", kind: audience == .private ? .primary : .outline, identifier: "profile-media-private") {
-                    audience = .private
-                }
-                .accessibilityAddTraits(audience == .private ? .isSelected : [])
-                ProfileButton(title: "Public", kind: audience == .public ? .primary : .outline, identifier: "profile-media-public") {
-                    audience = .public
-                }
-                .accessibilityAddTraits(audience == .public ? .isSelected : [])
-            }
-            Group {
-                if kind == .picture {
-                    ProfilePictureSlot(kind: audience, live: live, previewSize: 280)
-                } else {
-                    LiveProfileBackgroundPicker(kind: audience == .private ? .private : .public, live: live, name: name, compact: true) {
-                        editingBackground = $0
+        FullProfileMediaViewer(title: kind.title, picture: kind == .picture, origin: origin, close: close) {
+            if kind == .picture {
+                ProfilePictureSlot(kind: audience, live: live, previewSize: 280)
+                    .id(audience)
+                    .overlay(alignment: .top) {
+                        ProfilePictureControls(top: true) { tabs }
                     }
+            } else {
+                tabs
+                LiveProfileBackgroundPicker(kind: audience == .private ? .private : .public, live: live, name: name, compact: true) {
+                    editingBackground = $0
                 }
+                .id(audience)
             }
-            .id(audience)
         }
         .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { drag in
             guard !editingBackground, abs(drag.translation.width) > abs(drag.translation.height) * 1.5 else { return }
             audience = drag.translation.width < 0 ? .public : .private
         })
+    }
+
+    private var tabs: some View {
+        HStack(spacing: 16) {
+            ProfileButton(title: "Private", kind: audience == .private ? .primary : .outline, identifier: "profile-media-private") {
+                audience = .private
+            }
+            .accessibilityAddTraits(audience == .private ? .isSelected : [])
+            ProfileButton(title: "Public", kind: audience == .public ? .primary : .outline, identifier: "profile-media-public") {
+                audience = .public
+            }
+            .accessibilityAddTraits(audience == .public ? .isSelected : [])
+        }
     }
 }
 
@@ -134,6 +138,7 @@ private struct ProfilePictureSlot: View {
 /// (system photo picker), "Use this photo"/"Cancel" for a chosen one, Remove.
 struct ProfilePictureSlotView: View {
     @Environment(\.theme) private var theme
+    @Environment(\.profilePictureFlight) private var flight
     let kind: ProfileImageKind
     let state: ProfileImagePickerState
     let onChoose: (@escaping @Sendable () async throws -> Data) -> Void
@@ -146,38 +151,33 @@ struct ProfilePictureSlotView: View {
     private var errorColor: Color { theme.isDark ? .hex(0xff9d8f) : .hex(0xa52a2a) }
 
     var body: some View {
-        VStack(spacing: 8) {
-            Text(ProfileBackgroundCopy.audience(kind))
-                .font(.lexend(13.1, .semibold))
-                .foregroundStyle(theme.ink)
-                .multilineTextAlignment(.center)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityAddTraits(.isHeader)
-            avatar
-            let status = ProfileMediaKind.pictureStatus(state)
-            if !status.isEmpty {
-                Text(status)
-                    .font(.lexend(13.1, .medium))
-                    .foregroundStyle(theme.ink)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("profile-media-status-\(kind.rawValue)")
-                    .onAppear { AccessibilityNotification.Announcement(status).post() }
+        Group {
+            if flight != nil {
+                FullscreenProfilePicture(hasPicture: state.preview != nil) { expanded in
+                    if let preview = state.preview {
+                        ProfileImageFill(path: preview, contentMode: expanded ? .fit : .fill)
+                            .opacity(state.step == "checking" ? 0.55 : 1)
+                            .accessibilityLabel(ProfileImageCopy.alt(kind))
+                            .accessibilityAddTraits(.isImage)
+                    } else {
+                        PersonGlyphShape().fill(.white).frame(width: 132, height: 132).accessibilityHidden(true)
+                    }
+                }
+                .overlay {
+                    if state.step == "checking" { PickerSpinner().frame(width: 72, height: 72) }
+                }
+                .overlay(alignment: .bottom) {
+                    ProfilePictureControls {
+                        if state.showsAiLabel { AiLabel(compact: true) }
+                        Text(ProfileBackgroundCopy.audience(kind)).font(.lexend(14, .semibold))
+                        status
+                        actions
+                    }
+                }
+            } else {
+                slot
             }
-            if let reason = state.rejection {
-                Text(reason.text)
-                    .font(.lexend(12.8))
-                    .foregroundStyle(errorColor)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("profile-media-error-\(kind.rawValue)")
-                    .onAppear { AccessibilityNotification.Announcement(reason.text).post() }
-            }
-            actions
         }
-        .padding(12)
-        .frame(maxWidth: .infinity, alignment: .top)
-        .background(RoundedRectangle(cornerRadius: 23, style: .continuous).fill(theme.surfaceSoft))
         .accessibilityElement(children: .contain)
         .accessibilityLabel(ProfileBackgroundCopy.audience(kind))
         .accessibilityValue(state.step)
@@ -189,6 +189,44 @@ struct ProfilePictureSlotView: View {
                 guard let data = try await picked.loadTransferable(type: Data.self) else { throw ProfilePhotoError.unreadable }
                 return data
             }
+        }
+    }
+
+    private var slot: some View {
+        VStack(spacing: 8) {
+            Text(ProfileBackgroundCopy.audience(kind))
+                .font(.lexend(13.1, .semibold))
+                .foregroundStyle(theme.ink)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            avatar
+            status
+            actions
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .top)
+        .background(RoundedRectangle(cornerRadius: 23, style: .continuous).fill(theme.surfaceSoft))
+    }
+
+    @ViewBuilder private var status: some View {
+        let message = ProfileMediaKind.pictureStatus(state)
+        if !message.isEmpty {
+            Text(message)
+                .font(.lexend(13.1, .medium))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("profile-media-status-\(kind.rawValue)")
+                .onAppear { AccessibilityNotification.Announcement(message).post() }
+        }
+        if let reason = state.rejection {
+            Text(reason.text)
+                .font(.lexend(12.8))
+                .foregroundStyle(errorColor)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("profile-media-error-\(kind.rawValue)")
+                .onAppear { AccessibilityNotification.Announcement(reason.text).post() }
         }
     }
 

@@ -35,6 +35,7 @@ struct PostsScreen: View {
     @State private var sort: ListSort = .nearby
     @State private var modal: PostsModal?
     @State private var composeRequest = 0
+    @State private var composeTap: PostComposerTap?
     /// Posts shown (no infinite scroll): 10 more after each "Show more posts".
     @State private var pageLimit = PostPaging.pageSize
     @State private var loadingMore = false
@@ -93,6 +94,9 @@ struct PostsScreen: View {
                     .zIndex(5)
             }
         }
+        .simultaneousGesture(SpatialTapGesture(coordinateSpace: .global).onEnded {
+            composeTap = PostComposerTap(point: $0.location)
+        })
         .animation(Motion.small(reduced: reduced), value: mapOn)
         // A place tapped in the map's post dialog: the dialog gives way to the map there.
         .onChange(of: model.postMapFocus?.stamp) { _, stamp in
@@ -164,7 +168,7 @@ struct PostsScreen: View {
         return SectionScroll(identifier: grid ? "posts-grid" : "posts-list", topGap: 0,
                              collectionMaxWidth: grid ? CollectionLayout.maxWidth : CollectionLayout.postsListMaxWidth) {
             VStack(alignment: .leading, spacing: 12) {
-                PostComposer(focusRequest: composeRequest)
+                PostComposer(focusRequest: composeRequest, pageTap: composeTap)
                     .frame(maxWidth: CollectionLayout.postsListMaxWidth)
                     .frame(maxWidth: .infinity)
                     .id("discovery-composer")

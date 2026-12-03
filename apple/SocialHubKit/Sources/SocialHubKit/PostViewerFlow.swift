@@ -20,6 +20,12 @@ public enum PostViewerStep: Equatable, Sendable {
 }
 
 public enum PostViewerFlow {
+    /// Release threshold for a rightward drag or a vertical drag past the end of the sequence.
+    public static func shouldDismiss(distance: CGFloat, extent: CGFloat, velocity: CGFloat) -> Bool {
+        guard distance > 0, velocity >= -0.2 else { return false }
+        return distance >= extent * 0.2 || (velocity >= 0.5 && distance >= 24)
+    }
+
     /// The step from post `post`, attachment `attachment`, by `direction` (-1 up, +1 down).
     /// `count(i)` is the number of attachments of post `i` (0 for a post with one fixture image).
     public static func step(_ direction: Int, post: Int, attachment: Int, posts: Int,

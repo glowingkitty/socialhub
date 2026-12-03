@@ -173,6 +173,17 @@ French App Store distribution, upload the French encryption declaration under **
 
 ## Written but unrun
 
+- Recovered staging feedback (3 Dec 2026). `PasskeysTests` checks missing enrollment data,
+  `LivePostsTests` checks the author’s closed comments state, and `PostSharingTests` checks guest
+  author routes. `ChatMessageControlsTests` and `ChatMediaUITests.testMessageActionsReplyPinAndScreenshot`
+  cover reaction replacement and the long-press menu. `PostActionsUITests.testPostOptionsCloseAtTheSameButtonPositionAndOutside`
+  covers both dismissal targets. `PostComposerUITests.testOutsideTapCollapsesComposerAndKeepsDraft`,
+  `ContactPhotoUITests.testSavedPortraitOpensFullscreenAndReturnsToContact`, `PostViewerFlowTests`
+  and `PostMediaViewerUITests` cover focus, the profile picture, the fullscreen heart and swipe
+  dismissal. Matching web references include `post-composer-focused`, `post-composer-collapsed`,
+  `chat-message-actions`, `post-options-menu`, `guest-public-profile-posts`,
+  `fullscreen-profile-picture` and `viewer-liked`.
+
 - Social profile QR codes (3 Dec 2026). `ContactLinksTests.testSocialProfileCodesPreserveRawTextAndRoundTripThroughTheCoreContactForm`
   covers LinkedIn, TikTok and Bluesky. `testMastodonScannerAndManualFederatedAccounts` covers an instance QR URL
   and typed Mastodon and Bluesky handles. The iOS/iPadOS and macOS `AddContactUITests` exercise the linked badges
@@ -1826,6 +1837,15 @@ reminder cancelled on another device before this device syncs) will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Recovered staging feedback (3 December 2026). Compared the phone, iPad and desktop web
+  states with the SwiftUI views for composer focus, post and message menus, the guest author
+  list, the fullscreen portrait, and the post viewer. Both clients use the same Rust login,
+  moderation and live chat operations. The public author endpoint supplies the text and
+  timestamp to both clients. Allowed differences are native photo and passkey pickers,
+  keyboard behavior, haptics, and the safe areas and window sizing around fullscreen media.
+  The web also opens the message menu with Shift+F10. The native menu has a VoiceOver action.
+  Native compilation and on-device comparison are pending while the Mac is unreachable.
 
 - Messaging (3 December 2026). The live web references and Swift views show the same
   composer, caption, retention choices, message actions and quote/pin targets. The native

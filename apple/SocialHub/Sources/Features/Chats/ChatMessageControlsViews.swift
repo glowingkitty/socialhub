@@ -123,16 +123,11 @@ struct ChatMessageControlSheet: View {
     var body: some View {
         ZStack {
             Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { if !busy { close() } }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    contents
-                    if let error { Text(error).font(.lexend(13)).foregroundStyle(theme.ink) }
-                    ChatControlButton(title: "Close", action: close).disabled(busy)
-                }
-                .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            ViewThatFits(in: .vertical) {
+                card
+                ScrollView { card }.scrollBounceBehavior(.basedOnSize)
             }
-            .scrollBounceBehavior(.basedOnSize)
-            .frame(maxWidth: 420, maxHeight: browseEmoji || isForward ? 390 : 300)
+            .frame(maxWidth: isActions ? 312 : 420, maxHeight: isActions ? 540 : 390)
             .background(RoundedRectangle(cornerRadius: 17).fill(theme.surface))
             .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(theme.line))
             .padding(10)
@@ -143,7 +138,16 @@ struct ChatMessageControlSheet: View {
         .onKeyPress(.escape) { if !busy { close() }; return .handled }
     }
 
-    private var isForward: Bool { if case .forward = panel { return true }; return false }
+    private var isActions: Bool { if case .actions = panel { return true }; return false }
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            contents
+            if let error { Text(error).font(.lexend(13)).foregroundStyle(theme.ink) }
+            if !isActions { ChatControlButton(title: "Close", action: close).disabled(busy) }
+        }
+        .padding(isActions ? 6 : 16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
     private func title(_ text: String) -> some View { Text(text).font(.lexend(17, .bold)).foregroundStyle(theme.ink) }
     private func perform(_ job: @escaping @MainActor () async throws -> Void) {
         busy = true; error = nil
@@ -231,23 +235,38 @@ struct ChatMessageControlSheet: View {
             }
         }
         let visible = message.details?.deleted != true && message.details?.expiry == nil
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 76))], alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 0) {
             if visible {
-                ChatControlButton(title: "Reply") { reply(message); close() }
+                actionRow("Reply", icon: "arrowshape.turn.up.left") { reply(message); close() }
                 if !message.text.isEmpty {
-                    ChatControlButton(title: "Copy") { Pasteboard.copy(message.text); close() }
+                    actionRow("Copy", icon: "doc.on.doc") { Pasteboard.copy(message.text); close() }
                 }
             }
-            if message.mayEdit { ChatControlButton(title: "Edit") { show(.edit(message.id)) } }
+            if message.mayEdit { actionRow("Edit", icon: "pencil") { show(.edit(message.id)) } }
             if visible {
                 let pinned = message.details?.pinnedAt != nil
-                ChatControlButton(title: pinned ? "Unpin" : "Pin") { perform { try await submit(.pin(message.id, !pinned)) } }
+                actionRow(pinned ? "Unpin" : "Pin", icon: pinned ? "pin.slash" : "pin") { perform { try await submit(.pin(message.id, !pinned)) } }
             }
-            if message.mayForward { ChatControlButton(title: "Forward") { show(.forward([message.id])) } }
-            ChatControlButton(title: "Delete") { show(.delete([message.id])) }
-            ChatControlButton(title: "Select") { select(message); close() }
+            if message.mayForward { actionRow("Forward", icon: "arrowshape.turn.up.right") { show(.forward([message.id])) } }
+            actionRow("Delete", icon: "trash", danger: true) { show(.delete([message.id])) }
+            actionRow("Select", icon: "checkmark.circle") { select(message); close() }
         }
         .disabled(busy)
+    }
+
+    private func actionRow(_ label: String, icon: String, danger: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: icon).frame(width: 20).accessibilityHidden(true)
+                Text(label)
+            }
+            .font(.lexend(14, .semibold))
+            .foregroundStyle(danger ? Color.hex(theme.isDark ? 0xff8a80 : 0xc62f2f) : theme.ink)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressableFlat)
     }
 
     private func react(_ message: Message, _ emoji: String) {
@@ -257,7 +276,7 @@ struct ChatMessageControlSheet: View {
 }
 
 #if os(macOS)
-/// The native secondary click opens the same custom message panel as the visible button.
+/// The native secondary click opens the custom message menu on macOS.
 struct MessageSecondaryClick: NSViewRepresentable {
     let action: () -> Void
     func makeNSView(context: Context) -> Monitor { Monitor() }

@@ -172,7 +172,7 @@ struct ProfileHeaderView<Actions: View>: View {
     var background: ProfileBackground? = nil
     /// Own profile (accounts): tapping the picture or the background opens its sheet.
     var backgroundData: Data? = nil
-    var onEditPicture: (() -> Void)? = nil
+    var onEditPicture: ((CGRect) -> Void)? = nil
     var onEditBackground: (() -> Void)? = nil
     /// Top of the "AI generated" corner label (below the back button); the pencil badge sits 12 lower.
     var cornerTop: CGFloat = 72
@@ -338,13 +338,14 @@ struct ProfileHeaderView<Actions: View>: View {
         .overlay(alignment: .bottomTrailing) {
             // Own profile: the picture opens the Profile pictures sheet (web `.portrait-edit`).
             if let onEditPicture {
-                Button(action: onEditPicture) {
-                    Circle().fill(Color.clear).contentShape(Circle())
-                        .frame(width: 170, height: 170)
+                GeometryReader { proxy in
+                    Button { onEditPicture(proxy.frame(in: .global)) } label: {
+                        Circle().fill(Color.clear).contentShape(Circle())
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityLabel(ProfileMediaKind.picture.editLabel)
+                    .accessibilityIdentifier("profile-change-pictures")
                 }
-                .buttonStyle(.pressable)
-                .accessibilityLabel(ProfileMediaKind.picture.editLabel)
-                .accessibilityIdentifier("profile-change-pictures")
             }
         }
     }

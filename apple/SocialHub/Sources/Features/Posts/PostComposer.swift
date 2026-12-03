@@ -100,11 +100,17 @@ struct PostsDialog<Content: View>: View {
     }
 }
 
+struct PostComposerTap: Equatable {
+    let point: CGPoint
+    private let id = UUID()
+}
+
 struct PostComposer: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     var focusRequest = 0
+    var pageTap: PostComposerTap?
     var onPublished: (Bool) -> Void = { _ in }
 
     @State private var composer = PostComposerModel()
@@ -114,6 +120,7 @@ struct PostComposer: View {
     /// The text is taller than the field's maximum: only then does the field scroll.
     @State private var textOverflows = false
     @State private var items: [PhotosPickerItem] = []
+    @State private var frame = CGRect.zero
     @FocusState private var textFocused: Bool
 
     private typealias Picker = PostComposerModel.Picker
@@ -140,7 +147,10 @@ struct PostComposer: View {
         return AVCaptureDevice.default(for: .video) != nil
         #endif
     }
-    private var expanded: Bool { textFocused || composer.hasDraft || composer.blocked != nil }
+    private var expanded: Bool {
+        textFocused || !composer.media.isEmpty || !composer.preparing.isEmpty
+            || composer.blocked != nil || composer.publishing || composer.paidQuestion != nil
+    }
     private var audienceLabel: String {
         composer.audience == "close" ? "Close friends" : composer.audience == "public" && composer.offersPublic ? "Everyone" : "Met"
     }
@@ -250,6 +260,13 @@ struct PostComposer: View {
         .onChange(of: focusRequest, initial: true) { _, request in
             if request > 0 { textFocused = true }
         }
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+        .onChange(of: pageTap) { _, tap in
+            if let tap, !frame.contains(tap.point) { leaveInput() }
+        }
+        .onScrollVisibilityChange(threshold: 0.01) { visible in
+            if !visible { leaveInput() }
+        }
         .onChange(of: textFocused) { _, focused in
             if focused && composer.standing == nil { Task { await composer.loadStanding() } }
             // Starting a post: fresh quota numbers (another device may have posted meanwhile).
@@ -277,6 +294,11 @@ struct PostComposer: View {
     }
 
     // MARK: Parts
+
+    private func leaveInput() {
+        textFocused = false
+        composer.picker = nil
+    }
 
     private func status(_ text: String) -> some View {
         Text(text).font(.lexend(14)).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
@@ -505,7 +527,7 @@ struct PostComposer: View {
     /// counter and Post enforce the 2,200 characters (web removed `maxLength`).
     private var textArea: some View {
         @Bindable var bindable = composer
-        let open = textFocused || composer.hasDraft
+        let open = textFocused
         let flagged = composer.textFlagged
         return TextField("", text: $bindable.text, prompt: Text(ComposerCopy.placeholder).foregroundStyle(theme.muted), axis: .vertical)
             .font(.lexend(16))

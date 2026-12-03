@@ -178,6 +178,7 @@ final class AppModel: DemoStateHolder {
     /// logged; the invite sheet shows while it is set (Features/Guest/InviteSheet.swift).
     var connectionScan: ConnectionQR.Code?
     var contactMedia: ContactMediaSelection?
+    var profilePictureOrigin: CGRect?
     var inviteLink: InviteLink?
     /// The fixture demo's invite link version and email setting (web fixtures.ts `demoInvite`).
     var demoInviteVersion = 1

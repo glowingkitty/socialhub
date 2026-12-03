@@ -27,4 +27,19 @@ final class ChatMessageControlsTests: XCTestCase {
         XCTAssertEqual(chat.messages.first?.text, "This message was deleted")
         XCTAssertEqual(chat.messages.first?.mayForward, false)
     }
+
+    func testChangingYourReactionKeepsOtherPeople() {
+        let details = ChatMessageDetails(wire: [
+            "reactions": [["emoji": "❤️", "mine": true, "people": [["id": "bob", "name": "Bob"], ["id": "me", "name": "You"]]]],
+        ]) { $0 }
+        var message = Message(id: "original", authorId: "bob", text: "Hello", time: "14:00")
+        message.details = details
+        var chat = Conversation(id: "chat", personIds: [], title: "Test", unread: 0, messages: [message])
+        chat.applyFixtureAction(.react("original", "👍", true))
+        let reactions = chat.messages.first?.details?.reactions
+        XCTAssertEqual(reactions?.first(where: { $0.emoji == "❤️" })?.people.map(\.id), ["bob"])
+        XCTAssertEqual(reactions?.filter(\.mine).map(\.emoji), ["👍"])
+        chat.applyFixtureAction(.react("original", "👍", false))
+        XCTAssertEqual(chat.messages.first?.details?.reactions?.map(\.emoji), ["❤️"])
+    }
 }

@@ -1,7 +1,7 @@
 // Full-screen media with custom playback, a caption sheet, and zoom/pan on either media type.
 // One swipe axis: up and down (drag, trackpad scroll, Up/Down keys) move through a linear sequence
-// (a post's photos and videos, then the next post); sideways drags do nothing and Left/Right only
-// seek a video. Hiding the controls by tap lasts across items until the next tap.
+// (a post's photos and videos, then the next post); a rightward or past-the-end drag closes it.
+// Left/Right keys seek a video. Hiding the controls by tap lasts across items until the next tap.
 // Web counterparts: frontend/src/lib/components/PostMediaViewer.tsx, PostMediaViewer.css,
 // frontend/src/lib/components/viewer-gestures.ts, MediaBadges.tsx (`AiLabel`, per item: post-ai.ts),
 // AudienceIcon.tsx (the author's own posts only).
@@ -62,12 +62,13 @@ struct PostMediaViewer: View {
     @State private var offset: CGSize = .zero
     @State private var posterRatio: CGFloat = 1.5
     @State private var slide: CGSize?
+    @State private var closingPull: CGSize?
     @State private var wheelTime: TimeInterval = 0
     @State private var wheelDistance: CGFloat = 0
     @State private var wheelUsed = false
     @GestureState private var pinch: CGFloat = 1
     @State private var touchPinch: CGFloat = 1
-    @GestureState private var drag: CGSize = .zero
+    @GestureState(resetTransaction: Transaction(animation: .easeOut(duration: 0.2))) private var drag: CGSize = .zero
     @FocusState private var keyboardFocused: Bool
 
     static let stageColor = Color.hex(0x151515)
@@ -103,8 +104,9 @@ struct PostMediaViewer: View {
     var body: some View {
         GeometryReader { proxy in
             let item = post
+            let pull = pullProgress(in: proxy.size)
             ZStack(alignment: .topLeading) {
-                Self.stageColor.ignoresSafeArea()
+                Self.stageColor.opacity(1 - pull * 0.85).ignoresSafeArea()
                 stage(item, size: proxy.size)
                     .focusable()
                     .focused($keyboardFocused)
@@ -116,7 +118,7 @@ struct PostMediaViewer: View {
                         .allowsHitTesting(false)
                 }
                 chrome(item, size: proxy.size)
-                    .opacity(immersive ? 0 : 1)
+                    .opacity(immersive ? 0 : 1 - pull)
                     .allowsHitTesting(!immersive)
                     .accessibilityHidden(immersive)
             }
@@ -141,7 +143,7 @@ struct PostMediaViewer: View {
         // (the shell's layers sit under the cover; web ActionsMenu/ReportSheet inside the viewer).
         .modifier(PostActionsHost())
         .environment(\.colorScheme, .dark)
-        .presentationBackground(Self.stageColor)
+        .presentationBackground(.clear)
         .accessibilityElement(children: .contain)
         .accessibilityLabel(draft == nil ? "Fullscreen post media" : "Attachment preview")
         .accessibilityIdentifier("media-viewer")
@@ -179,9 +181,9 @@ struct PostMediaViewer: View {
         let fit = mediaFit(in: size)
         let translation = boundedOffset(CGSize(width: offset.width + drag.width, height: offset.height + drag.height),
                                         scale: zoom, viewport: size, fitted: fit)
-        let movement = slide ?? (zoom == 1 && pinchFactor == 1 ? browseOffset(drag) : .zero)
-        // Pulling up on the last item follows the finger and shrinks it (web viewer-gestures `end`).
-        let endPull = endsHere && slide == nil && movement.height < 0 ? min(1, -movement.height / max(1, size.height)) : 0
+        let pulling = closingPull ?? dismissalOffset(drag)
+        let movement = slide ?? pulling ?? (zoom == 1 && pinchFactor == 1 ? browseOffset(drag) : .zero)
+        let pull = pullProgress(in: size)
         return ZStack {
             Color.clear.contentShape(Rectangle())
             // The current item and its neighbours, always rendered (so the next one's image is
@@ -191,7 +193,8 @@ struct PostMediaViewer: View {
                 let current = entry.position == 0
                 slot(entry, current: current)
                     .frame(width: size.width, height: size.height)
-                    .scaleEffect(current ? zoom : 1)
+                    .opacity(pulling == nil || current ? 1 : 0)
+                    .scaleEffect(current ? zoom * (1 - pull * 0.2) : 1)
                     .offset(current ? translation : .zero)
                     .offset(y: CGFloat(entry.position) * size.height)
                     .accessibilityHidden(!current)
@@ -200,8 +203,6 @@ struct PostMediaViewer: View {
         }
         .frame(width: size.width, height: size.height)
         .offset(movement)
-        .scaleEffect(1 - endPull * 0.18)
-        .opacity(1 - endPull * 0.5)
         .frame(width: size.width, height: size.height)
         .clipped()
         .contentShape(Rectangle())
@@ -360,12 +361,42 @@ struct PostMediaViewer: View {
                     return
                 }
                 guard !commentsOpen, !captionOpen || immersive else { return }
-                // One swipe axis: a mostly sideways drag does nothing.
+                if let pull = dismissalOffset(value.translation) {
+                    let sideways = abs(value.translation.width) > abs(value.translation.height)
+                    let direction: CGFloat = pull.height < 0 ? -1 : 1
+                    let distance = sideways ? pull.width : abs(pull.height)
+                    let extent = sideways ? size.width : size.height
+                    let velocity = (sideways ? value.velocity.width : direction * value.velocity.height) / 1000
+                    if PostViewerFlow.shouldDismiss(distance: distance, extent: extent, velocity: velocity) {
+                        if !reduced {
+                            closingPull = pull
+                            withAnimation(Motion.small(reduced: false)) {
+                                closingPull = CGSize(width: sideways ? pull.width + extent * 0.35 : pull.width,
+                                                     height: sideways ? pull.height : pull.height + direction * extent * 0.35)
+                            }
+                        }
+                        leave(pastEnd: !sideways && direction < 0 && endsHere)
+                    }
+                    return
+                }
                 let y = value.translation.height
                 guard abs(y) >= abs(value.translation.width) else { return }
                 if abs(y) > 65, move(y < 0 ? 1 : -1, size: size, from: browseOffset(value.translation)) { return }
                 if y > 115, !canGoBack { leave() }
             }
+    }
+
+    private func dismissalOffset(_ translation: CGSize) -> CGSize? {
+        guard draft == nil, scale == 1, pinchFactor == 1, slide == nil, !commentsOpen, !captionOpen else { return nil }
+        let (x, y) = (translation.width, translation.height)
+        if abs(x) > abs(y) { return x > 0 ? CGSize(width: x, height: y * 0.5) : nil }
+        if (y > 0 && !canGoBack) || (y < 0 && !canGoForward) { return CGSize(width: x * 0.5, height: y) }
+        return nil
+    }
+
+    private func pullProgress(in size: CGSize) -> CGFloat {
+        guard let pull = closingPull ?? dismissalOffset(drag) else { return 0 }
+        return min(1, max(abs(pull.width) / max(1, size.width), abs(pull.height) / max(1, size.height)))
     }
 
     private func browseOffset(_ translation: CGSize) -> CGSize {
@@ -678,15 +709,12 @@ struct PostMediaViewer: View {
 
     private func actions(_ item: Post) -> some View {
         VStack(spacing: CGFloat(PostViewerLayout.actionGap)) {
-            Button {
+            PostLikeButton(liked: item.liked, likes: item.likes, fullscreen: true) {
                 if !item.liked { Haptics.like() }
                 model.togglePostLike(item.id)
-            } label: {
-                actionTile(icon: .heart, count: item.likes, highlighted: item.liked)
             }
-            .buttonStyle(.pressable)
-            .accessibilityLabel(item.liked ? "Unlike post" : "Like post")
-            .accessibilityValue("\(item.likes) likes")
+            .id(item.id)
+            .disabled(model.guest.active)
             .accessibilityIdentifier("media-like")
             Button {
                 if commentsOpen { closeComments() } else { openComments() }
