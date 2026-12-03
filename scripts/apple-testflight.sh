@@ -9,6 +9,7 @@
 #          --skip-tests (the default, kept for old callers), --with-tests (run mac-check first; only
 #          when Marco asks in that chat), --no-pull (use the checked-out commit as is),
 #          --expect-commit <sha> (refuse unless HEAD is that commit), --build <number>,
+#          --resume-archives --build NUMBER (revalidate and export unchanged saved archives),
 #          --tests-only (disk pre-flight, Rust, mac-check; no keychain, archive or upload),
 #          --only-testing <id> (repeatable, passed to mac-check; e.g. SocialHubUITests/ChatsUITests).
 # Env:
@@ -273,7 +274,10 @@ fi
 # --- 7. verify the signed apps --------------------------------------------------------------------
 app_in() { find "$out/$1.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' -print -quit; }
 plist() { /usr/libexec/PlistBuddy -c "Print :$2" "$1" 2>/dev/null; }
-entitlements() { codesign -d --entitlements - --xml "$1" 2>/dev/null > "$2" || codesign -d --entitlements :- "$1" 2>/dev/null > "$2"; }
+entitlements() {
+  if (( resume )); then codesign --verify --deep --strict "$1" || die "the saved archive signature did not verify"; fi
+  codesign -d --entitlements - --xml "$1" 2>/dev/null > "$2" || codesign -d --entitlements :- "$1" 2>/dev/null > "$2"
+}
 check_info() { # $1 Info.plist, rest: required keys
   local info="$1"; shift
   local key

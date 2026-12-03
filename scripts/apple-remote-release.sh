@@ -18,6 +18,9 @@
 #      SOCIALHUB_MAC_XCODE_LOCK; optional DEVELOPER_DIR, SOCIALHUB_API_URL.
 #    Values are never printed; they reach the Mac only through the remote command's stdin/environment.
 # 2. refuses unless local HEAD is pushed to origin/main; checks that the Mac is reachable.
+# SOCIALHUB_APPLE_RESUME_BUILD can point to an existing, unuploaded build whose application source
+# is unchanged. The Mac revalidates the saved archives before exporting.
+#
 # 3. moves the Mac checkout to exactly that commit (detached); local Mac commits or changes are
 #    first saved on a branch backup/<UTC time>.
 # 4. runs scripts/apple-testflight.sh there (archive, verify, upload) and tees the output
