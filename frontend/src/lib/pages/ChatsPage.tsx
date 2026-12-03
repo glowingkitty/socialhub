@@ -94,6 +94,7 @@ export default function ChatsPage({
 }: Props) {
   useStore();
   const chatOptionsId = useId();
+  const pinDescriptionId = useId();
   const [showLatest, setShowLatest] = useState(false);
 
   const state = useMutableState(() => ({
@@ -957,14 +958,15 @@ export default function ChatsPage({
                 <button type="button" className="button outline" disabled={!checked.some((message) => message.text && !message.expiry && !message.deleted)} onClick={() => void copyMessages(checked)}>Copy</button>
                 <button type="button" className="button outline" disabled={!checked.length} onClick={() => (state.messageDialog = { kind: "delete", messages: checked })}>Delete</button>
               </div>}
-              {pin && <button type="button" className="chat-pinned-message" aria-label="Jump to pinned message" onClick={() => {
-                jump(pin.id);
+              {pin && <button type="button" className="chat-pinned-message" aria-label="Jump to pinned message"
+                aria-describedby={pinDescriptionId} onClick={() => {
                 state.pinnedIndex = (state.pinnedIndex + 1) % pins.length;
+                jump(pins[state.pinnedIndex].id);
               }}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d="M9 4h6l-1 6 4 3v2H6v-2l4-3-1-6Z M12 15v5" />
                 </svg>
-                <span><strong>Pinned message</strong><small>{pin.text || "Media"}</small></span>
+                <span><strong>Pinned message</strong><small id={pinDescriptionId}>{pin.text || "Media"}</small></span>
                 {pins.length > 1 && <span className="chat-pin-position">{state.pinnedIndex % pins.length + 1}/{pins.length}</span>}
               </button>}
               <div className="chat-log">

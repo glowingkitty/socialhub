@@ -14,10 +14,12 @@ test("group pins cycle through the history and the latest button returns to the 
   await expect(pin).toContainText("The workshop opens at six");
   await pin.click();
   await expect(pin).toContainText("Use the courtyard entrance");
-  await pin.click();
   await expect(log.locator('[data-message-id="makers-door"]')).toBeInViewport();
-  await expect(pin).toContainText("The workshop opens at six");
   await expect(latest).toBeVisible();
+  await pin.click();
+  await expect(pin).toContainText("The workshop opens at six");
+  await expect(log.locator('[data-message-id="makers-start"]')).toBeInViewport();
+  await pin.click();
   await latest.click();
   await expect(log.locator('[data-message-id="makers-see-you"]')).toBeInViewport();
   await expect(latest).toHaveCount(0);

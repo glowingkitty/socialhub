@@ -20,19 +20,26 @@ export default async function steps(page, { caption, checkpoint }) {
   caption("Group messages show sender photos, colored names, edit times, and reaction counts.");
   await settled(page);
   await checkpoint("group");
+  await page.waitForTimeout(2100);
 
   const pin = page.getByRole("button", { name: "Jump to pinned message" });
   await expect(pin).toContainText("The workshop opens at six");
   caption("Tap the pinned banner to step through the pinned messages.");
   await pin.click();
   await expect(pin).toContainText("Use the courtyard entrance");
-  await pin.click();
   await expect(log.locator('[data-message-id="makers-door"]')).toBeInViewport();
   await expect(latest).toBeVisible();
+  await page.waitForTimeout(850);
   await checkpoint("pins");
+  await pin.click();
+  await expect(pin).toContainText("The workshop opens at six");
+  await page.waitForTimeout(1000);
+  await pin.click();
+  await page.waitForTimeout(850);
   caption("The down arrow returns to the latest messages and disappears at the bottom.");
   await latest.click();
   await expect(latest).toHaveCount(0);
+  await page.waitForTimeout(1500);
 
   const message = edited.locator(".bubble");
   caption("Press and hold or right-click to focus a message and show its actions.");
@@ -53,4 +60,5 @@ export default async function steps(page, { caption, checkpoint }) {
   await expect(menu).toHaveCSS("backdrop-filter", /blur/);
   await settled(page);
   await checkpoint("actions");
+  await page.waitForTimeout(1800);
 }
