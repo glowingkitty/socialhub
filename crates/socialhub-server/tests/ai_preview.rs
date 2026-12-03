@@ -117,3 +117,40 @@ fn a_failed_check_shows_nothing_and_posting_still_works() {
         .unwrap();
     assert_eq!(post["status"], "published");
 }
+
+/// The author's device writes the AI marker (IPTC Digital Source Type in XMP) into an item that
+/// the upload-time check found AI-generated and uploads it again: the new objects are labelled
+/// from the marker without a second provider call.
+#[test]
+fn media_carrying_the_ai_marker_are_labelled_without_another_call() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    let marked = |rgb, w, h| socialhub_media_meta::clean(&png(w, h, rgb), true).unwrap();
+    // Blue would score as real; the marker decides.
+    let full = marked(BLUE, 1600, 1200);
+    let mut m = alice
+        .prepare_media(&mut MemorySource(&full), "post", None, None)
+        .unwrap();
+    alice.upload_media(&m, &mut MemorySource(&full)).unwrap();
+    alice
+        .add_variant(&mut m, "feed", &marked(BLUE, 1280, 960))
+        .unwrap();
+    alice.add_preview(&mut m, &marked(BLUE, 480, 360)).unwrap();
+    let r = alice.media_ai_check(&m).unwrap();
+    assert_eq!(r["ai"], true);
+    let calls = s.count(&format!(
+        "SELECT count(*) FROM media_ai_checks WHERE object_id='{}' AND calls=0 AND ai",
+        m["object_id"].as_str().unwrap()
+    ));
+    assert_eq!(calls, 1);
+
+    let unmarked = photo(&mut alice, BLUE);
+    let post = alice
+        .post_with_media("declared", "public", None, &[m, unmarked])
+        .unwrap();
+    assert_eq!(post["status"], "published");
+    let view = bob.get(&format!("/posts/{}", id(&post))).unwrap();
+    assert_eq!(view["labels"][0]["ai"], true);
+    assert_eq!(view["labels"][1]["ai"], false);
+}

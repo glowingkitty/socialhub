@@ -4500,6 +4500,7 @@ dependencies = [
  "serde_json",
  "sha2 0.10.9",
  "socialhub-crypto",
+ "socialhub-media-meta",
  "socialhub-signal-import",
  "tempfile",
  "unicode-normalization",
@@ -4552,6 +4553,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "socialhub-media-meta"
+version = "0.1.0"
+dependencies = [
+ "image",
+]
+
+[[package]]
 name = "socialhub-server"
 version = "0.1.0"
 dependencies = [
@@ -4579,6 +4587,7 @@ dependencies = [
  "socialhub-apple-core",
  "socialhub-client-core",
  "socialhub-crypto",
+ "socialhub-media-meta",
  "sqlx",
  "subtle",
  "tempfile",

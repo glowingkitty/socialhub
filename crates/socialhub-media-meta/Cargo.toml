@@ -1,0 +1,11 @@
+[package]
+name = "socialhub-media-meta"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Removes metadata from photos and videos and writes or reads the one AI marker (IPTC Digital Source Type in XMP). No dependencies; used by the client core (web, Apple) and the server."
+
+[dependencies]
+
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif"] }

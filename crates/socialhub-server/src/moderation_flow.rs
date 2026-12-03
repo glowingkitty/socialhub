@@ -113,6 +113,10 @@ pub struct Collected {
     /// The guideline check's images per media item (for telling the author which one broke
     /// the guidelines).
     pub items: Vec<Vec<Image>>,
+    /// Items whose files carry the AI marker (IPTC Digital Source Type "trainedAlgorithmicMedia",
+    /// written by the author's device after an upload-time check said AI): labelled AI without
+    /// another provider call. Declaring AI only ever adds the label.
+    pub declared: Vec<usize>,
 }
 
 /// 64-bit difference hash: robust to resizing and re-encoding, sensitive to a different picture.
@@ -142,6 +146,7 @@ pub async fn collect(state: &AppState, media: &Value) -> Option<Collected> {
         ai: vec![],
         mismatch: false,
         items: vec![],
+        declared: vec![],
     };
     for (index, m) in media.as_array().into_iter().flatten().enumerate() {
         let first = out.images.len();
@@ -166,6 +171,9 @@ pub async fn collect(state: &AppState, media: &Value) -> Option<Collected> {
                 .await
                 .ok()?;
             let img = image::load_from_memory(&bytes).ok()?;
+            if socialhub_media_meta::declares_ai(&bytes) && !out.declared.contains(&index) {
+                out.declared.push(index);
+            }
             decoded.push((name, dhash(&img), bytes));
         }
         let reference = decoded[0].1;
@@ -361,6 +369,10 @@ pub async fn moderate_post_nudged(
         return Err(crate::error::ApiError::invalid("media_variants_mismatch"));
     }
     let ai_items = collected.as_ref().map(|c| c.ai.clone()).unwrap_or_default();
+    let declared = collected
+        .as_ref()
+        .map(|c| c.declared.clone())
+        .unwrap_or_default();
     // Known CSAM: blocked, preserved as evidence, reported, account suspended (csam.rs).
     if let Some(c) = &collected {
         let outcome = crate::csam::check(&state.settings.csam, &c.images).await;
@@ -478,7 +490,8 @@ pub async fn moderate_post_nudged(
     }
     // AI-generated media labels (public media only); a failed call leaves media unlabelled.
     // Items already checked at upload (the composer's preview) reuse that verdict: no second call.
-    let (labels, ai_calls) = labels_with_cache(state, &payload["media"], &ai_items).await;
+    let (labels, ai_calls) =
+        labels_with_cache(state, &payload["media"], &ai_items, &declared).await;
     value["ai_detection_calls"] = json!(ai_calls);
     sqlx::query(
         "UPDATE posts SET status=$1,moderation=$2,labels=$4 WHERE id=$3 AND status='pending_moderation'",
@@ -548,11 +561,13 @@ async fn cached_ai(state: &AppState, m: &Value) -> Option<(f64, bool)> {
     .flatten()
 }
 
-/// Post-time labels: cached verdicts for media checked at upload, a fresh check for the rest.
+/// Post-time labels: cached verdicts for media checked at upload, the AI marker the author's
+/// device wrote, and a fresh check for the rest.
 async fn labels_with_cache(
     state: &AppState,
     media: &Value,
     items: &[(usize, Vec<Image>)],
+    declared: &[usize],
 ) -> (Value, u32) {
     let s = &state.settings.ai_detection;
     if s.provider == "none" {
@@ -561,6 +576,10 @@ async fn labels_with_cache(
     let mut cached = vec![];
     let mut fresh = vec![];
     for (index, images) in items {
+        if declared.contains(index) {
+            cached.push(json!({"index":index,"ai_generated":1.0,"ai":true}));
+            continue;
+        }
         match cached_ai(state, &media[*index]).await {
             Some((score, ai)) => cached.push(
                 json!({"index":index,"ai_generated":(score * 1000.0).round() / 1000.0,"ai":ai}),
@@ -595,13 +614,18 @@ pub async fn ai_check_item(state: &AppState, owner: &str, m: &Value) -> Result<O
     if collected.mismatch {
         return Err(crate::error::ApiError::invalid("media_variants_mismatch"));
     }
+    let declared = !collected.declared.is_empty();
     let images = collected
         .ai
         .into_iter()
         .next()
         .map(|(_, i)| i)
         .unwrap_or_default();
-    let (labels, calls) = crate::ai_detect::labels(s, &[(0, images)]).await;
+    let (labels, calls) = if declared {
+        (json!([{"index":0,"ai_generated":1.0,"ai":true}]), 0)
+    } else {
+        crate::ai_detect::labels(s, &[(0, images)]).await
+    };
     let Some(label) = labels.as_array().and_then(|l| l.first()).cloned() else {
         return Ok(None);
     };

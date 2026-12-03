@@ -161,6 +161,23 @@ export function forgetRemoteMedia(postId?: string) {
   }
 }
 
+/**
+ * Every photo and video of a post at the quality stored for it (photos: the full variant;
+ * videos: the processed MP4). Real posts: the stored bytes, decrypted through the core (the same
+ * bytes every viewer gets). Posts made in this demo: the prepared files kept in this browser.
+ */
+export async function postMediaFiles(postId: string): Promise<{ kind: PostMediaView["kind"]; blob: Blob }[]> {
+  const remote = remoteFull.get(postId);
+  const out: { kind: PostMediaView["kind"]; blob: Blob }[] = [];
+  if (remote) {
+    for (const item of remote.items)
+      out.push({ kind: item.mime.startsWith("video/") ? "video" : "image", blob: new Blob([await remote.load(item.index, "full")], { type: item.mime }) });
+    return out;
+  }
+  for (const view of mediaByPost.get(postId) ?? []) out.push({ kind: view.kind, blob: await (await fetch(view.source)).blob() });
+  return out;
+}
+
 export function postMedia(post: Post): readonly PostMediaView[] {
   return mediaByPost.get(post.id) ?? [];
 }

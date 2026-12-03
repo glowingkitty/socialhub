@@ -28,6 +28,7 @@ import StatementOfReasons, { categoryLabel } from "./StatementOfReasons";
 import { blockPerson } from "#lib/blocks";
 import PostAudienceDialog, { audienceChangeResult } from "./PostAudienceDialog";
 import { postAuthorName } from "#lib/display-name";
+import { downloadLabel, downloadPostMedia } from "#lib/post-download";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import Modal from "#lib/Modal";
 import { demo } from "#lib/demo";
@@ -395,6 +396,8 @@ export default function PostCard(props: Props) {
           actions={own
             ? [
               ...(posts.edit ? [{ id: "edit", label: "Edit post", run: () => setDialog("edit") }] : []),
+              // The stored photos and videos (no metadata but the AI marker); only the author.
+              ...(attachments.length ? [{ id: "download", label: downloadLabel(attachments.map((m) => m.kind)), run: () => void downloadPostMedia(post).catch(() => notify("Couldn’t download. Try again.")) }] : []),
               ...(posts.setPaidPartnership ? [{ id: "paid", label: post.paidPartnership ? "Remove paid partnership label" : "Mark as paid partnership", run: () => void togglePaid() }] : []),
               ...(posts.changeAudience ? [{ id: "audience", label: "Change who can see this", run: () => setDialog("audience") }] : []),
               ...(post.sharedByLink && post.audience !== "public" && posts.stopSharing ? [{ id: "stop-sharing", label: "Stop sharing link", run: () => setDialog("stop") }] : []),

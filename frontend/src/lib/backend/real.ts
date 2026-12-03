@@ -1193,7 +1193,7 @@ const realBackend: Backend = {
       const items = media ?? [];
       // Usually uploaded already while the post was written; otherwise this starts or resumes them.
       // On an error the uploads stay, so trying again doesn't send them again.
-      const handles = await uploads.ready(items, progress);
+      const handles = await uploads.ready(items, progress, audience === "public");
       progress?.(audience === "public" ? { stage: "checking" } : { stage: "sending" });
       const result = await core<{ id: string; status?: string; moderation?: PostModeration }>("post", { text, audience, location: place, media: handles, video_minutes: videoMinutes(items), ...(paidPartnership !== undefined ? { paid_partnership: paidPartnership } : {}) });
       // `post` used the handles, whatever the outcome.

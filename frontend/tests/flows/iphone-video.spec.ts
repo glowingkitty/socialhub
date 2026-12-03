@@ -73,15 +73,16 @@ test.describe('iPhone videos', () => {
     expect(result).toMatchObject({ ok: true, width: 1080, height: 1920 });
     expect(result.duration).toBeCloseTo(1.5, 1);
     expect(result.thumb).toEqual([270, 480]);
-    // Without an H.264 encoder here the original MOV is kept (it is small).
-    expect(['video/mp4', 'video/quicktime']).toContain(result.type);
+    // Without an H.264 encoder here its own streams are remuxed into a new MP4 (no metadata);
+    // the original file is never uploaded.
+    expect(result.type).toBe('video/mp4');
     // WebKit decodes HEVC with WebCodecs, so the poster and keyframes are real frames; where
     // neither WebCodecs nor <video> can decode HEVC (Chromium on Linux), a plain poster is used.
     if (browserName === 'webkit') expect(result.keyframes).toBe(4);
     await attachAndPost(page, 'iphone-hevc.mov', 'HEVC from an iPhone');
   });
 
-  test('without WebCodecs and without <video> decoding, the original is still kept with a plain poster', async ({ page }) => {
+  test('without WebCodecs and without <video> decoding, its streams are remuxed into an MP4 with a plain poster', async ({ page }) => {
     await page.addInitScript(() => {
       for (const name of ['VideoDecoder', 'VideoEncoder', 'AudioDecoder', 'AudioEncoder'])
         Reflect.deleteProperty(globalThis, name);
@@ -90,8 +91,8 @@ test.describe('iPhone videos', () => {
     });
     await page.goto('/#posts');
     const result = await prepared(page, 'iphone-hevc.mov');
-    expect(result).toMatchObject({ ok: true, width: 1080, height: 1920, keyframes: 0, type: 'video/quicktime' });
+    expect(result).toMatchObject({ ok: true, width: 1080, height: 1920, keyframes: 0, type: 'video/mp4' });
     expect(result.thumb).toEqual([270, 480]);
-    await attachAndPost(page, 'iphone-hevc.mov', 'Original MOV kept');
+    await attachAndPost(page, 'iphone-hevc.mov', 'Remuxed MOV');
   });
 });

@@ -6,6 +6,13 @@
  * `media_poster` (a video's full poster) and `media_keyframe` (video stills), then
  * `media_upload_part` until the encrypted object is complete. Each call resumes where the server
  * left off, so a failed upload continues from its last chunk when the post is sent.
+ *
+ * Metadata (docs/specs/posting.md "Media metadata"): the core removes every photo's and video's
+ * metadata before encrypting. When a public draft's AI check says an item is AI-generated, the
+ * item is uploaded once more with `ai: true`, so the core writes the AI marker (IPTC Digital
+ * Source Type) into it and every variant; leaving the public audience uploads it again without.
+ * AI media are rare, so this stays a plain second upload. Posting a public draft first waits for
+ * every item's check, so the stored bytes always match the label.
  */
 import type { PreparedPostMedia } from "../demo-post-media";
 import type { PreparedChatFile } from "../chat-files";
@@ -27,6 +34,12 @@ interface Entry {
   /** Upload-time AI check (public drafts only); `aiRun` invalidates a check that was cleared. */
   ai?: MediaAiCheck;
   aiRun?: number;
+  /** The running check (posting a public draft waits for it). */
+  aiPending?: Promise<void>;
+  /** The last verdict for this item; it outlives leaving the public audience (same picture). */
+  verdict?: boolean;
+  /** Whether `handle` was uploaded with the AI marker. */
+  marked: boolean;
 }
 
 /** An upload-time AI check that takes longer shows nothing (posting checks again). */
@@ -40,8 +53,11 @@ const CHUNK = 1024 * 1024;
  * chat media, and without the keyframes that only a public post's check needs.
  */
 export function createMediaUploads(core: CoreCall, canUpload: () => boolean, chat?: string): MediaUploads & {
-  /** Wait for these items (starting or resuming them) and return their handles in order. */
-  ready(items: UploadItem[], progress?: (progress: PublishProgress) => void): Promise<string[]>;
+  /**
+   * Wait for these items (starting or resuming them) and return their handles in order. A
+   * `publicDraft` also waits for every item's AI check (and its upload with the marker).
+   */
+  ready(items: UploadItem[], progress?: (progress: PublishProgress) => void, publicDraft?: boolean): Promise<string[]>;
   /** `post` used these handles: forget them without deleting anything on the server. */
   consumed(ids: string[]): void;
 } {
@@ -50,6 +66,25 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
   let queue: Promise<void> = Promise.resolve();
   const emit = () => { for (const listener of listeners) listener(); };
   const estimate = (item: UploadItem) => Math.max(1, Math.ceil(item.file.size / CHUNK));
+  /** Whether this item's upload should carry the AI marker (a public draft's AI verdict). */
+  const wantsMarker = (entry: Entry) => !chat && entry.ai?.phase === "done" && entry.ai.ai === true;
+  /** Until `entry.run` stops changing (a marker change starts a new upload). */
+  async function settled(entry: Entry) {
+    for (;;) {
+      const run = entry.run;
+      await run;
+      if (entry.run === run) return;
+    }
+  }
+  /** Upload again when the marker the handle carries differs from what the verdict asks for. */
+  function remark(entry: Entry) {
+    if (entry.cancelled || entries.get(entry.item.id) !== entry || entry.state.phase !== "uploaded") return;
+    if (entry.marked === wantsMarker(entry)) return;
+    drop(entry);
+    entry.attached = false;
+    entry.state = { phase: "waiting", done: 0, total: estimate(entry.item) };
+    enqueue(entry);
+  }
 
   function drop(entry: Entry) {
     const { handle } = entry;
@@ -65,9 +100,11 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
     try {
       if (!entry.handle) {
         // Voice messages and files: a `chat_file` object (any type, up to 100 MB), no sizes.
+        const marked = wantsMarker(entry);
         const begun = await core<{ handle: string; chunks: number }>("media_begin",
-          chat ? { chat, ...(plain(item) ? { file: true } : {}) } : {}, await item.file.arrayBuffer());
+          chat ? { chat, ...(plain(item) ? { file: true } : {}) } : marked ? { ai: true } : {}, await item.file.arrayBuffer());
         entry.handle = begun.handle;
+        entry.marked = marked;
         entry.attached = false;
         entry.state = { phase: "uploading", done: 0, total: begun.chunks || estimate(item) };
         emit();
@@ -92,6 +129,13 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
         emit();
         if (part.complete) break;
       }
+      // The verdict changed while this upload ran: upload it again with or without the marker.
+      if (entry.marked !== wantsMarker(entry)) {
+        drop(entry);
+        entry.attached = false;
+        entry.state = { phase: "uploading", done: 0, total: estimate(item) };
+        return upload(entry);
+      }
     } catch (error) {
       if (entry.cancelled) return drop(entry);
       const message = String((error as Error)?.message ?? error);
@@ -112,7 +156,7 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
 
   function add(item: UploadItem) {
     if (entries.has(item.id) || !canUpload()) return;
-    const entry: Entry = { item, state: { phase: "waiting", done: 0, total: estimate(item) }, attached: false, cancelled: false };
+    const entry: Entry = { item, state: { phase: "waiting", done: 0, total: estimate(item) }, attached: false, cancelled: false, marked: false };
     entries.set(item.id, entry);
     enqueue(entry);
   }
@@ -133,15 +177,26 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
     if (entry.ai?.phase === "checking" || entry.ai?.phase === "done") return;
     const run = (entry.aiRun ?? 0) + 1;
     entry.aiRun = run;
+    // Back to Everyone after Met: the same picture keeps its verdict, nothing is asked again.
+    if (entry.verdict !== undefined) {
+      entry.ai = { phase: "done", ai: entry.verdict };
+      emit();
+      remark(entry);
+      return;
+    }
     entry.ai = { phase: "checking" };
     emit();
     const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), AI_CHECK_TIMEOUT_MS));
     const check = core<{ ai: boolean | null }>("media_ai_check", { handle: entry.handle }).catch(() => null);
-    void Promise.race([check, timeout]).then((result) => {
+    entry.aiPending = Promise.race([check, timeout]).then((result) => {
       // Removed, or the draft left the public audience meanwhile: the result is dropped.
       if (entry.cancelled || entry.aiRun !== run) return;
-      entry.ai = typeof result?.ai === "boolean" ? { phase: "done", ai: result.ai } : { phase: "failed" };
+      if (typeof result?.ai === "boolean") {
+        entry.verdict = result.ai;
+        entry.ai = { phase: "done", ai: result.ai };
+      } else entry.ai = { phase: "failed" };
       emit();
+      remark(entry);
     });
   }
 
@@ -151,6 +206,8 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
     entry.aiRun = (entry.aiRun ?? 0) + 1;
     entry.ai = undefined;
     emit();
+    // Met and close-friends media carry no marker.
+    remark(entry);
   }
 
   return {
@@ -169,7 +226,7 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
       for (const id of ids) entries.delete(id);
       emit();
     },
-    async ready(items, progress) {
+    async ready(items, progress, publicDraft = false) {
       const report = () => {
         if (!progress || !items.length) return;
         let done = 0, total = 0, file = items.length;
@@ -187,17 +244,30 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
         for (const item of items) {
           let entry = entries.get(item.id);
           if (!entry) {
-            entry = { item, state: { phase: "waiting", done: 0, total: estimate(item) }, attached: false, cancelled: false };
+            entry = { item, state: { phase: "waiting", done: 0, total: estimate(item) }, attached: false, cancelled: false, marked: false };
             entries.set(item.id, entry);
             enqueue(entry);
           } else if (entry.state.phase === "failed") enqueue(entry);
         }
         report();
+        if (publicDraft && !chat) {
+          // Every item's AI verdict before posting, so AI media carry the marker when stored.
+          for (const item of items) {
+            const entry = entries.get(item.id);
+            if (!entry) continue;
+            await settled(entry);
+            if (entry.ai?.phase !== "done") {
+              if (entry.ai?.phase === "failed") entry.ai = undefined;
+              checkAi(item.id);
+            }
+          }
+          await Promise.all(items.map((item) => entries.get(item.id)?.aiPending));
+        }
         const handles: string[] = [];
         for (const item of items) {
           const entry = entries.get(item.id);
           if (!entry) throw new Error("upload_discarded");
-          await entry.run;
+          await settled(entry);
           if (entry.state.phase !== "uploaded" || !entry.handle) throw new Error(entry.state.error || "upload_failed");
           handles.push(entry.handle);
         }
