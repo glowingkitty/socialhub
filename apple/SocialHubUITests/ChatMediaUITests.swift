@@ -112,6 +112,7 @@ final class ChatMediaUITests: SocialHubUITestCase {
             waitFor(action)
             action.press(forDuration: 0.6)
             waitFor(app.descendants(matching: .any)["chat-message-dialog"])
+            waitFor(app.descendants(matching: .any)["chat-focused-message"])
             snapshot(app, "\(device)-\(appearance)-chat-message-actions")
             app.buttons["Reply"].tap()
             waitFor(app.buttons["chat-reply-preview"])

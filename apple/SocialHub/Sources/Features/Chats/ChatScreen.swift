@@ -193,19 +193,33 @@ struct ChatScreen: View {
             let position = pinIndex % pins.count
             let message = pins[position]
             Button {
-                jump(message.id); pinIndex = position + 1
+                pinIndex = (position + 1) % pins.count
+                jump(pins[pinIndex].id)
             } label: {
-                HStack(spacing: 8) {
-                    Label(pins.count > 1 ? "Pinned \(position + 1)/\(pins.count)" : "Pinned", systemImage: "pin.fill")
-                        .font(.lexend(12, .bold))
-                    Text(message.text.isEmpty ? "Media" : message.text).font(.lexend(12)).lineLimit(1)
-                    Spacer(minLength: 0)
+                HStack(spacing: 10) {
+                    Image(systemName: "pin").font(.system(size: 16)).frame(width: 20)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Pinned message").font(.lexend(12, .bold))
+                        Text(message.text.isEmpty ? "Media" : message.text)
+                            .font(.lexend(13)).foregroundStyle(theme.muted).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if pins.count > 1 {
+                        Text("\(position + 1)/\(pins.count)").font(.lexend(12)).foregroundStyle(theme.muted)
+                    }
                 }
-                .foregroundStyle(theme.ink).padding(.horizontal, 12).padding(.vertical, 6)
-                .background(theme.surfaceSoft)
+                .foregroundStyle(theme.ink).padding(.horizontal, 11).padding(.vertical, 7)
+                .background {
+                    RoundedRectangle(cornerRadius: 12).fill(theme.surface)
+                        .overlay(alignment: .leading) { Rectangle().fill(theme.accent).frame(width: 3) }
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line))
+                }
             }
             .buttonStyle(.pressable)
+            .padding(.horizontal, 5).padding(.top, 6).padding(.bottom, 3)
             .accessibilityLabel("Jump to pinned message")
+            .accessibilityValue(message.text.isEmpty ? "Media" : message.text)
             .accessibilityIdentifier("chat-message-pin")
         }
     }
@@ -389,6 +403,8 @@ struct ChatMessageLog: View {
     var jump: (String) -> Void = { _ in }
     @State private var highlighted: String?
     @State private var nearBottom = true
+    @State private var showLatest = false
+    @State private var viewportHeight: CGFloat = 0
 
     private var sidePadding: CGFloat { (width * 0.08).rounded() }
     private var bubbleWidth: CGFloat { min(560, max(120, (width - sidePadding * 2) * 0.86)) }
@@ -459,16 +475,41 @@ struct ChatMessageLog: View {
             }
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
+            .coordinateSpace(name: "chat-message-log")
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
             .accessibilityIdentifier("chat-messages")
             .onAppear { reader.scrollTo(Self.bottomId, anchor: .bottom) }
             // A new message keeps you at the newest only when you were there or sent it; reading
             // older messages is never interrupted (web ChatsPage `stick`).
-            .onScrollGeometryChange(for: Bool.self) { g in
-                g.contentOffset.y + g.containerSize.height >= g.contentSize.height - 120
-            } action: { _, near in nearBottom = near }
+            .onScrollGeometryChange(for: CGFloat.self) { g in
+                g.contentSize.height - g.visibleRect.maxY
+            } action: { _, distance in
+                nearBottom = distance < 120
+                showLatest = distance > 24
+            }
             .onChange(of: conversation.messages.count) { old, new in
                 guard new > old, nearBottom || conversation.messages.last?.authorId == "me" else { return }
                 withAnimation(Motion.small(reduced: reduced)) { reader.scrollTo(Self.bottomId, anchor: .bottom) }
+            }
+            .overlay(alignment: .bottomTrailing) {
+                if showLatest {
+                    Button {
+                        withAnimation(reduced ? nil : .easeInOut(duration: 0.25)) {
+                            reader.scrollTo(Self.bottomId, anchor: .bottom)
+                        }
+                    } label: {
+                        Image(systemName: "chevron.down")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundStyle(theme.ink)
+                            .frame(width: 44, height: 44)
+                            .background(Circle().fill(theme.surface))
+                            .overlay(Circle().strokeBorder(theme.line))
+                    }
+                    .buttonStyle(.pressable)
+                    .padding(9.6)
+                    .accessibilityLabel("Jump to latest message")
+                    .accessibilityIdentifier("chat-jump-latest")
+                }
             }
         }
     }
@@ -477,27 +518,40 @@ struct ChatMessageLog: View {
 
     @ViewBuilder private func messageRow(_ message: Message) -> some View {
         let own = message.authorId == "me"
+        let groupSender = GroupChats.isGroup(conversation) && !own
+        let author = groupSender ? model.person(message.authorId) : nil
         let quote = message.details?.replyTo.flatMap { id in conversation.messages.first { $0.id == id } }
         VStack(spacing: 3) {
-            HStack(spacing: 4) {
+            HStack(alignment: .bottom, spacing: groupSender ? 8 : 4) {
+                if groupSender { Color.clear.frame(width: 32, height: 32) }
                 if own { selectionCheck(message) }
-                MessageBubble(message: message, own: own, authorName: authorName(message), maxWidth: bubbleWidth,
+                MessageBubble(message: message, own: own, authorName: groupSender ? chatSenderName(author) : nil, maxWidth: bubbleWidth,
                               chat: conversation, openMedia: { openMedia(message, $0) }, quote: quote,
                               jump: { if let id = message.details?.replyTo { jump(id) } },
                               expire: { expireMedia(message.id) })
                     .allowsHitTesting(selection == nil)
                 if !own { selectionCheck(message) }
             }
+            .overlay(alignment: .leading) {
+                if groupSender {
+                    GeometryReader { proxy in
+                        let frame = proxy.frame(in: .named("chat-message-log"))
+                        let bottom = viewportHeight > 0 ? min(frame.maxY, viewportHeight - 8) : frame.maxY
+                        let center = max(16, bottom - frame.minY - 16)
+                        ChatSenderAvatar(person: author, id: message.authorId).position(x: 16, y: center)
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
             if let reactions = message.details?.reactions, !reactions.isEmpty, selection == nil {
-                HStack(spacing: 5) {
-                    if own { Spacer() }
+                FlowLayout(spacing: 5, alignTrailing: own) {
                     ForEach(reactions) { reaction in
                         ChatControlButton(title: "\(reaction.emoji) \(reaction.people.count)") { showReaction(message, reaction) }
                             .accessibilityLabel(reaction.mine ? "Remove your \(reaction.emoji) reaction (\(reaction.people.count))"
                                                               : "\(reaction.emoji) \(reaction.people.count) reactions")
                     }
-                    if !own { Spacer() }
                 }
+                .padding(.leading, groupSender ? 40 : 0)
             }
         }
         .contentShape(Rectangle())
@@ -529,11 +583,6 @@ struct ChatMessageLog: View {
         }
     }
 
-    private func authorName(_ message: Message) -> String? {
-        guard GroupChats.isGroup(conversation), message.authorId != "me" else { return nil }
-        return model.person(message.authorId)?.name
-    }
-
     private var welcome: some View {
         VStack(spacing: 8) {
             Text("Start with a hello.").font(.lexend(22, .bold)).foregroundStyle(theme.ink)
@@ -545,6 +594,20 @@ struct ChatMessageLog: View {
         .multilineTextAlignment(.center)
         .padding(.vertical, 48).padding(.horizontal, 16)
         .accessibilityElement(children: .combine)
+    }
+}
+
+func chatSenderName(_ person: Person?) -> String {
+    guard let person else { return "Someone" }
+    return person.handle.isEmpty ? person.name : person.handle
+}
+
+struct ChatSenderAvatar: View {
+    let person: Person?
+    let id: String
+
+    var body: some View {
+        Avatar(path: person?.avatar, size: 32, id: id, name: person?.name ?? "Someone")
     }
 }
 
@@ -562,6 +625,8 @@ struct MessageBubble: View {
     var quote: Message? = nil
     var jump: () -> Void = {}
     var expire: () -> Void = {}
+    private static let authorLight: [UInt32] = [0x9a4233, 0x126568, 0x855116, 0x6352a0, 0x346e42, 0x2f5d91, 0x9c3d66, 0x75501d]
+    private static let authorDark: [UInt32] = [0xffa28f, 0x77d6d4, 0xffc776, 0xc0aeff, 0x95d8a2, 0x9fc9ff, 0xf8a5cc, 0xeac395]
 
     var body: some View {
         HStack(spacing: 0) {
@@ -570,15 +635,20 @@ struct MessageBubble: View {
                 .frame(maxWidth: maxWidth, alignment: own ? .trailing : .leading)
             if !own { Spacer(minLength: 0) }
         }
-        // A sticker keeps its own controls (Add this pack, ⋯) reachable.
-        .accessibilityElement(children: message.sticker == nil ? .combine : .contain)
+        // Keep links and media controls independently reachable.
+        .accessibilityElement(children: message.sticker == nil && !messageText.runs.contains(where: { $0.link != nil }) ? .combine : .contain)
         .accessibilityIdentifier(own ? "message-own" : "message")
     }
 
     @ViewBuilder
     private var content: some View {
         if let sticker = message.sticker {
-            stickerView(sticker)
+            VStack(alignment: own ? .trailing : .leading, spacing: 4) {
+                if let authorName, !own {
+                    Text(authorName).font(.lexend(11.2, .bold)).foregroundStyle(authorColor)
+                }
+                stickerView(sticker)
+            }
         } else {
             bubble
         }
@@ -590,7 +660,7 @@ struct MessageBubble: View {
                 GridRow {
                     Text(authorName)
                         .font(.lexend(11.2, .bold))
-                        .foregroundStyle(theme.accent)
+                        .foregroundStyle(authorColor)
                         .padding(.bottom, 4)
                 }
             }
@@ -619,26 +689,24 @@ struct MessageBubble: View {
                 GridRow { ChatExpiryIndicator(message: message, expire: expire) }
             }
             if !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {
-            GridRow {
-                Group {
-                    if let url = URL(string: message.text), SharedPostLink.postID(from: url) != nil || ShareLinks.target(url) != nil {
-                        Button { model.openPostURL(url) } label: {
-                            Text(message.text).underline().multilineTextAlignment(.leading)
-                        }
-                        .buttonStyle(.pressableFlat)
-                        .accessibilityAddTraits(.isLink)
-                    } else {
-                        Text(message.text)
-                    }
+                GridRow {
+                    Text(messageText)
+                        .font(.lexend(16))
+                        .lineSpacing(2.4)
+                        .foregroundStyle(theme.ink)
+                        .tint(theme.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .environment(\.openURL, OpenURLAction { url in
+                            guard SharedPostLink.postID(from: url) != nil || ShareLinks.target(url) != nil else {
+                                return .systemAction
+                            }
+                            model.openPostURL(url)
+                            return .handled
+                        })
                 }
-                    .font(.lexend(16))
-                    .lineSpacing(2.4)
-                    .foregroundStyle(theme.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
             }
             GridRow {
-                Text((message.details?.edited == true ? "Edited · " : "") + message.time)
+                Text(ChatMessages.editLabel(message))
                     .font(.lexend(11.2))
                     .foregroundStyle(theme.muted)
                     .padding(.top, 2.4)
@@ -650,6 +718,22 @@ struct MessageBubble: View {
         .padding(.bottom, 5.6)
         .background(bubbleShape.fill(own ? theme.accentSoft : theme.surface))
         .shadow(color: theme.ink.opacity(0.08), radius: 0.5, x: 0, y: 1)
+    }
+
+    private var authorColor: Color {
+        let palette = theme.isDark ? Self.authorDark : Self.authorLight
+        return .hex(palette[Int(DemoMedia.hash(message.authorId) % UInt32(palette.count))])
+    }
+
+    private var messageText: AttributedString {
+        ChatMessages.textParts(message.text).reduce(into: AttributedString()) { text, part in
+            var segment = AttributedString(part.text)
+            if let url = part.url {
+                segment.link = url
+                segment.underlineStyle = .single
+            }
+            text += segment
+        }
     }
 
     private var bubbleShape: UnevenRoundedRectangle {

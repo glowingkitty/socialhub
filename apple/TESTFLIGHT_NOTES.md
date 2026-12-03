@@ -21,5 +21,6 @@ SocialHub 0.2.0 uses the same service as https://socialhub.glowingkitty.com.
 - On your own profile, tap your picture or background. Switch between Private and Public using the tabs or a swipe. Replace the private picture and check that your connection receives it.
 - In a one-to-one or group chat, choose two photos or a video. Switch thumbnails, crop or draw on a photo, add a caption, and send. Try View once from the Media timer. On the other account, open and close it and check that it becomes Viewed. Try the 10-second timer too.
 - Long-press a message or right-click on Mac. Try a reply and tap its quote, edit your own message, pin it, react, and forward to two chats. Try selecting several messages and deleting them for you.
+- In a group chat, check the sender photos and colored names. Edit a message and check the time at its lower right. Open an inline link, tap through two pins, and use the down arrow to return to the newest messages. Open message actions and check that the selected bubble stays readable against the blurred chat.
 - Try the same flows on macOS and iPad. Report crashes or differences from the web app with a screenshot if possible.
 <!-- what-to-test:end -->

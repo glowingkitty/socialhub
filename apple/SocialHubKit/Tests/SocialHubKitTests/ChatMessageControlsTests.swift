@@ -5,16 +5,38 @@ import XCTest
 final class ChatMessageControlsTests: XCTestCase {
     func testReadsExpiryAndReactionsFromSharedCore() {
         let wire: JSONValue = [
-            "reply_to": "original", "pinned_at": 42, "edited": true,
+            "reply_to": "original", "pinned_at": 42, "edited": true, "edited_at": 1761212280000,
             "media_expiry": ["policy": ["kind": "timed", "seconds": 10], "status": "opened", "ends_at": 5000],
             "reactions": [["emoji": "❤️", "mine": true, "people": [["id": "bob", "name": "Bob"]]]],
         ]
         let details = ChatMessageDetails(wire: wire) { "acct:" + $0 }
         XCTAssertEqual(details.replyTo, "original")
         XCTAssertEqual(details.pinnedAt, 42)
+        XCTAssertEqual(details.editedAt, 1761212280000)
         XCTAssertEqual(details.reactions?.first?.people.first?.id, "acct:bob")
         XCTAssertEqual(details.expiry?.policy, .timed(10))
         XCTAssertEqual(details.expiry?.expired(at: Date(timeIntervalSince1970: 5)), true)
+    }
+
+    func testInlineWebAddressesPreserveTextAndRejectCredentials() {
+        let text = "Guide (https://example.com/repair). Then www.example.org/docs?step=2. Skip https://secret@example.com and javascript:alert(1)."
+        let parts = ChatMessages.textParts(text)
+        XCTAssertEqual(parts.map(\.text).joined(), text)
+        XCTAssertEqual(parts.compactMap { $0.url?.absoluteString },
+                       ["https://example.com/repair", "https://www.example.org/docs?step=2"])
+    }
+
+    func testFixtureEditRecordsItsTimeAndOlderEditsStillHaveALabel() throws {
+        var old = ChatMessageDetails()
+        old.edited = true
+        var message = Message(id: "m", authorId: "me", text: "First", time: "14:00")
+        message.details = old
+        XCTAssertEqual(ChatMessages.editLabel(message), "Edited")
+        var chat = Conversation(id: "chat", personIds: [], title: "Test", unread: 0, messages: [message])
+        chat.applyFixtureAction(.edit("m", "New"))
+        let edited = try XCTUnwrap(chat.messages.first)
+        XCTAssertNotNil(edited.details?.editedAt)
+        XCTAssertTrue(ChatMessages.editLabel(edited).hasPrefix("Edited "))
     }
 
     func testWireAndFixtureDeletion() {

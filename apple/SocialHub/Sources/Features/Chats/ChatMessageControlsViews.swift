@@ -127,9 +127,8 @@ struct ChatMessageControlSheet: View {
                 card
                 ScrollView { card }.scrollBounceBehavior(.basedOnSize)
             }
-            .frame(maxWidth: isActions ? 312 : 420, maxHeight: isActions ? 540 : 390)
-            .background(RoundedRectangle(cornerRadius: 17).fill(theme.surface))
-            .overlay(RoundedRectangle(cornerRadius: 17).strokeBorder(theme.line))
+            .frame(maxWidth: 420, maxHeight: isActions ? 690 : 390)
+            .background { if !isActions { cardSurface } }
             .padding(10)
         }
         .accessibilityElement(children: .contain)
@@ -139,6 +138,12 @@ struct ChatMessageControlSheet: View {
     }
 
     private var isActions: Bool { if case .actions = panel { return true }; return false }
+    private var cardSurface: some View {
+        RoundedRectangle(cornerRadius: 16).fill(theme.surface)
+            .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(theme.line))
+            .shadow(color: theme.buttonShadow, radius: 5, y: 2)
+    }
+
     private var card: some View {
         VStack(alignment: .leading, spacing: 10) {
             contents
@@ -221,19 +226,52 @@ struct ChatMessageControlSheet: View {
             HStack(spacing: 4) {
                 ForEach(quick.indices, id: \.self) { index in
                     let (emoji, name) = quick[index]
-                    ChatControlButton(title: emoji) { react(message, emoji) }.accessibilityLabel(name)
+                    let active = message.details?.reactions?.contains { $0.emoji == emoji && $0.mine } ?? false
+                    Button { react(message, emoji) } label: {
+                        Text(emoji).font(.system(size: 22))
+                            .frame(width: 38, height: 38)
+                            .background(Circle().fill(active ? theme.surfaceStrong : Color.clear))
+                    }
+                    .buttonStyle(.pressableFlat)
+                    .accessibilityLabel(name)
+                    .accessibilityAddTraits(active ? .isSelected : [])
                 }
                 ChatControlButton(title: "+") { browseEmoji.toggle() }.accessibilityLabel("Choose another emoji")
             }
+            .padding(5)
+            .frame(maxWidth: 320)
+            .background(cardSurface)
+            .frame(maxWidth: .infinity)
             if browseEmoji {
-                TextField("Search emoji", text: $query).font(.lexend(16)).padding(8).background(theme.surfaceSoft)
-                LazyVGrid(columns: Array(repeating: GridItem(.adaptive(minimum: 36)), count: 1)) {
-                    ForEach(Array(EmojiLookup.search(query, in: model.fixtures.emojiCategories).prefix(100)), id: \.char) { item in
-                        ChatControlButton(title: item.char) { react(message, item.char) }.accessibilityLabel(item.name)
+                VStack {
+                    TextField("Search emoji", text: $query).font(.lexend(16)).padding(8).background(theme.surfaceSoft)
+                    ScrollView {
+                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 36))]) {
+                            ForEach(Array(EmojiLookup.search(query, in: model.fixtures.emojiCategories).prefix(100)), id: \.char) { item in
+                                ChatControlButton(title: item.char) { react(message, item.char) }.accessibilityLabel(item.name)
+                            }
+                        }
                     }
+                    .frame(maxHeight: 160)
                 }
+                .padding(6).frame(maxWidth: 320).background(cardSurface)
+                .frame(maxWidth: .infinity)
             }
         }
+        let own = message.authorId == "me"
+        let groupSender = GroupChats.isGroup(chat) && !own
+        let person = groupSender ? model.person(message.authorId) : nil
+        HStack(alignment: .bottom, spacing: 8) {
+            if groupSender { ChatSenderAvatar(person: person, id: message.authorId) }
+            MessageBubble(message: message, own: own, authorName: groupSender ? chatSenderName(person) : nil,
+                          maxWidth: 360, chat: chat, quote: message.details?.replyTo.flatMap(self.message))
+        }
+        .frame(maxHeight: 224, alignment: .top)
+        .clipped()
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(message.text.isEmpty ? "Selected media message" : message.text)
+        .accessibilityIdentifier("chat-focused-message")
         let visible = message.details?.deleted != true && message.details?.expiry == nil
         VStack(alignment: .leading, spacing: 0) {
             if visible {
@@ -251,6 +289,10 @@ struct ChatMessageControlSheet: View {
             actionRow("Delete", icon: "trash", danger: true) { show(.delete([message.id])) }
             actionRow("Select", icon: "checkmark.circle") { select(message); close() }
         }
+        .padding(4)
+        .frame(maxWidth: 320)
+        .background(cardSurface)
+        .frame(maxWidth: .infinity)
         .disabled(busy)
     }
 

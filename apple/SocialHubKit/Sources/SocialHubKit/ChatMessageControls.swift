@@ -50,6 +50,7 @@ public struct ChatMessageDetails: Codable, Hashable, Sendable {
     public var sequence: Int?
     public var replyTo: String?
     public var edited: Bool?
+    public var editedAt: Int?
     public var deleted: Bool?
     public var pinnedAt: Int?
     public var forwarded: Bool?
@@ -64,6 +65,7 @@ public struct ChatMessageDetails: Codable, Hashable, Sendable {
         sequence = wire["sequence"].int
         replyTo = wire["reply_to"].text
         edited = wire["edited"].bool
+        editedAt = wire["edited_at"].int
         deleted = wire["deleted"].bool
         pinnedAt = wire["pinned_at"].int
         forwarded = wire["forwarded"].bool
@@ -123,7 +125,12 @@ extension Conversation {
         switch action {
         case let .hide(ids): messages.removeAll { ids.contains($0.id) }
         case let .clear(sequence): messages.removeAll { ($0.details?.sequence ?? 0) <= sequence }
-        case let .edit(id, text): update(id) { $0.text = text; $1.edited = true }
+        case let .edit(id, text):
+            update(id) {
+                $0.text = text
+                $1.edited = true
+                $1.editedAt = Int(Date().timeIntervalSince1970 * 1000)
+            }
         case let .delete(id):
             update(id) { message, detail in
                 message.text = "This message was deleted"; message.media = nil; message.sticker = nil

@@ -12,6 +12,42 @@ final class WideShellControlsUITests: XCTestCase {
         add(screenshot)
     }
 
+    func testGroupChatPinnedHistoryAndMessageFocus() {
+        for appearance in ["light", "dark"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+                                   "-SHAppearance", appearance, "-SHSection", "chats",
+                                   "-ApplePersistenceIgnoreState", "YES"]
+            app.launch()
+            let window = app.windows.firstMatch
+            let group = app.buttons["chat-makers"]
+            XCTAssertTrue(group.waitForExistence(timeout: 10))
+            group.click()
+            let pin = app.buttons["chat-message-pin"]
+            let latest = app.buttons["chat-jump-latest"]
+            XCTAssertTrue(pin.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["❤️ 2 reactions"].waitForExistence(timeout: 5))
+            XCTAssertFalse(latest.exists)
+            snapshot(window, "mac-\(appearance)-chat-group-presentation")
+            pin.click()
+            XCTAssertTrue((pin.value as? String)?.hasPrefix("Use the courtyard entrance") == true)
+            XCTAssertTrue(latest.waitForExistence(timeout: 5))
+            snapshot(window, "mac-\(appearance)-chat-group-jump-latest")
+            latest.click()
+            XCTAssertTrue(app.buttons["❤️ 2 reactions"].isHittable)
+            XCTAssertFalse(latest.exists)
+            app.buttons["chat-christopher"].click()
+            let message = app.descendants(matching: .any)["chat-message-row-m3"]
+            XCTAssertTrue(message.waitForExistence(timeout: 5))
+            message.rightClick()
+            XCTAssertTrue(app.descendants(matching: .any)["chat-focused-message"].waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["Reply"].isHittable)
+            XCTAssertTrue(app.buttons["Copy"].isHittable)
+            snapshot(window, "mac-\(appearance)-chat-message-actions")
+            app.terminate()
+        }
+    }
+
     func testWideShellLayoutHoverAndKeyboard() {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()

@@ -58,6 +58,43 @@ public enum ChatList {
 }
 
 public enum ChatMessages {
+    private static let webAddress = try? NSRegularExpression(
+        pattern: #"(?i)(?<![\p{L}\p{N}_@/])(?:https?://|www\.)[^\s<>"`]+"#)
+
+    /// Matches the link and punctuation rules of the web message renderer.
+    public static func textParts(_ text: String) -> [(text: String, url: URL?)] {
+        let matches = webAddress?.matches(in: text, range: NSRange(text.startIndex..., in: text)) ?? []
+        var result: [(String, URL?)] = []
+        var end = text.startIndex
+        for match in matches {
+            guard let range = Range(match.range, in: text) else { continue }
+            var label = text[range].replacingOccurrences(of: #"[.,!?;:'’”]+$"#, with: "", options: .regularExpression)
+            while label.last == ")" && label.filter({ $0 == ")" }).count > label.filter({ $0 == "(" }).count {
+                label.removeLast()
+            }
+            label = label.replacingOccurrences(of: #"[\]}]+$"#, with: "", options: .regularExpression)
+            let value = label.lowercased().hasPrefix("www.") ? "https://" + label : label
+            guard let url = URL(string: value), let host = url.host, !host.isEmpty,
+                  url.user == nil, url.password == nil else { continue }
+            if range.lowerBound > end { result.append((String(text[end..<range.lowerBound]), nil)) }
+            result.append((label, url))
+            end = text.index(range.lowerBound, offsetBy: label.count)
+        }
+        if end < text.endIndex { result.append((String(text[end...]), nil)) }
+        return result
+    }
+
+    public static func editLabel(_ message: Message, now: Date = .now) -> String {
+        guard let milliseconds = message.details?.editedAt else {
+            return message.details?.edited == true ? "Edited" : message.time
+        }
+        let date = Date(timeIntervalSince1970: Double(milliseconds) / 1000)
+        let sameDay = Calendar.current.isDate(date, inSameDayAs: message.sentAt ?? now)
+        let formatter = DateFormatter()
+        formatter.setLocalizedDateFormatFromTemplate(sameDay ? "jjmm" : "MMM d jjmm")
+        return "Edited " + formatter.string(from: date)
+    }
+
     /// Message time as the web shows it for new messages: 24-hour "HH:mm".
     public static func clock(_ date: Date, timeZone: TimeZone = .current) -> String {
         var calendar = Calendar(identifier: .gregorian)
