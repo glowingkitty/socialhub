@@ -1,11 +1,12 @@
-import type { ComponentProps } from "react";
+import { createElement, type ComponentProps } from "react";
 import type ChatMessageActions from "./ChatMessageActions";
+import MessageBubble from "./MessageBubble";
 
 const message = { id: "original", authorId: "me", text: "The workshop opens at six.", time: "16:12", canEdit: true, canDelete: true };
 
 export default {
   message,
-  children: "The workshop opens at six.",
+  children: createElement(MessageBubble, { message, own: true }),
   onSelect: () => {},
   onReply: () => window.dispatchEvent(new CustomEvent("chat-preview-action", { detail: "reply" })),
   onCopy: () => {},
@@ -27,6 +28,9 @@ export const variants = {
   },
   incoming: {
     message: { id: "incoming", authorId: "lena", text: "See you there!", time: "16:14" },
-    children: "See you there!",
+    children: createElement(MessageBubble, {
+      message: { id: "incoming", authorId: "lena", text: "See you there!", time: "16:14" },
+      own: false, authorName: "Lena",
+    }),
   },
 };

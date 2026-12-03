@@ -102,7 +102,7 @@ fn expiry(message: &Value) -> Option<MediaExpiry> {
 
 #[derive(Default)]
 struct MessageState {
-    edited: bool,
+    edited_at: Option<u64>,
     deleted: bool,
     pinned: Option<u64>,
     hidden: bool,
@@ -179,7 +179,7 @@ fn project(
                     && !text.trim().is_empty() =>
             {
                 current["text"] = json!(text);
-                state.edited = true;
+                state.edited_at = Some(at);
             }
             MessageAction::Delete { .. } if owns && within_window(original, at) => {
                 state.deleted = true
@@ -283,7 +283,8 @@ fn project(
                 body.as_object_mut()?.remove("media_retirement");
             }
             if !state.deleted {
-                message["edited"] = json!(state.edited);
+                message["edited"] = json!(state.edited_at.is_some());
+                message["edited_at"] = json!(state.edited_at);
                 message["pinned_at"] = json!(state.pinned);
                 message["reactions"] = json!(state
                     .reactions
@@ -587,6 +588,7 @@ mod tests {
         assert_eq!(alice.len(), 1);
         assert_eq!(alice[0]["body"]["text"], "Second");
         assert_eq!(alice[0]["edited"], true);
+        assert_eq!(alice[0]["edited_at"], json!(timestamp(&history[2])));
         assert_eq!(alice[0]["pinned_at"], 5);
         assert_eq!(alice[0]["reactions"][0]["people"][0]["name"], "bob");
         assert!(project(&history, "bob", "another-device", None, now).is_empty());

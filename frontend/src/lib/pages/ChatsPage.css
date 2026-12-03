@@ -141,6 +141,62 @@
 .partner.sc-chatspage small:where(.sc-chatspage) {
   font-size: 0.6rem;
 }
+.chat-log {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  min-width: 0;
+}
+.chat-jump-latest {
+  position: absolute;
+  inset-inline-end: 0.6rem;
+  inset-block-end: 0.6rem;
+  z-index: 75;
+  width: 2.75rem;
+  height: 2.75rem;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--button-shadow);
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+.chat-jump-latest svg, .chat-pinned-message svg { width: 1.25rem; height: 1.25rem; }
+.chat-pinned-message {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.65rem;
+  min-width: 0;
+  margin: 0.4rem 0.3rem 0.2rem;
+  padding: 0.45rem 0.7rem;
+  text-align: start;
+  border: 1px solid var(--line);
+  border-inline-start: 3px solid var(--accent);
+  border-radius: 0.75rem;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--button-shadow);
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+.chat-pinned-message svg { flex: none; }
+.chat-pinned-message > span:first-of-type { flex: 1; min-width: 0; }
+.chat-pinned-message strong, .chat-pinned-message small { display: block; }
+.chat-pinned-message strong { font-size: 0.75rem; }
+.chat-pinned-message small {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  margin-top: 0.125rem;
+  color: var(--muted);
+}
+.chat-pin-position { flex: none; color: var(--muted); font-size: 0.75rem; }
+.chat-pinned-message:hover, .chat-jump-latest:hover { background: var(--surface-soft); }
+.chat-pinned-message:active, .chat-jump-latest:active { transform: scale(0.98); }
 .messages.sc-chatspage {
   flex: 1;
   min-height: 0;

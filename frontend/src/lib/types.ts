@@ -108,7 +108,7 @@ export type MessageAction =
   | { kind: "pin"; message: string; pinned: boolean }
   | { kind: "react"; message: string; emoji: string; active: boolean };
 
-export interface Message { id: string; sequence?: number; replyTo?: string; edited?: boolean; deleted?: boolean; pinnedAt?: number; forwarded?: boolean; canEdit?: boolean; canDelete?: boolean; reactions?: MessageReaction[]; expiry?: MessageExpiry; authorId: string; text: string; time: string; sentAt?: string; sticker?: MessageSticker; attachment?: string; /** A call's history line. */ call?: CallRecord; /** Group events (joins, leaves, renames …): a system line, not a bubble. */ system?: GroupEvent; /** Photos and videos. */ media?: ChatMedia[]; /** Only on the sender's device while sending. */ upload?: MessageUpload; }
+export interface Message { id: string; sequence?: number; replyTo?: string; edited?: boolean; editedAt?: number; deleted?: boolean; pinnedAt?: number; forwarded?: boolean; canEdit?: boolean; canDelete?: boolean; reactions?: MessageReaction[]; expiry?: MessageExpiry; authorId: string; text: string; time: string; sentAt?: string; sticker?: MessageSticker; attachment?: string; /** A call's history line. */ call?: CallRecord; /** Group events (joins, leaves, renames …): a system line, not a bubble. */ system?: GroupEvent; /** Photos and videos. */ media?: ChatMedia[]; /** Only on the sender's device while sending. */ upload?: MessageUpload; }
 /**
  * A group chat's details (end-to-end encrypted name and photo; members and admins). Absent for
  * one-to-one chats. `photo` is an object URL (accounts) or a demo photo id; none: generated avatar.

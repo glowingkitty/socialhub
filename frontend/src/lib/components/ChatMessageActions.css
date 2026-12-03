@@ -22,7 +22,7 @@
 }
 .chat-message-toolbar, .chat-reply-draft, .chat-reactions, .chat-action-buttons { display: flex; gap: 0.35rem; align-items: center; flex-wrap: wrap; }
 .chat-message-toolbar, .chat-reply-draft { padding: 0.35rem 0.6rem; }
-.chat-pinned-message, .chat-quote, .chat-reactions button {
+.chat-quote, .chat-reactions button {
   color: inherit;
   background: color-mix(in srgb, currentColor 10%, transparent);
   border: 0;
@@ -35,14 +35,43 @@
 .chat-quote { display: flex; align-items: center; gap: 0.5rem; max-width: 100%; }
 .chat-quote img { width: 2.2rem; height: 2.2rem; object-fit: cover; border-radius: 0.3rem; }
 .chat-quote span { min-width: 0; }
-.chat-quote small, .chat-quote strong, .chat-pinned-message { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.chat-pinned-message strong { margin-inline-end: 0.4rem; }
+.chat-quote small, .chat-quote strong { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .chat-reactions { margin-block: 0.15rem; }
+.chat-message-row:has(.message-row.has-author) .chat-reactions { margin-inline-start: 2.5rem; }
 .chat-message-row[data-own="true"] .chat-reactions { justify-content: flex-end; }
 .chat-reactions button[aria-pressed="true"] { outline: 1px solid currentColor; }
 .chat-message-dialog { width: min(28rem, calc(100vw - 1rem)); border: 1px solid var(--line); border-radius: 1rem; padding: 1rem; background: var(--surface); color: var(--ink); }
-/* The message menu (FocusMenu): the reaction bar first, then one action per line. */
-.chat-message-menu { width: min(19rem, calc(100vw - 16px)); }
+/* The selected bubble stays readable between reactions and actions. */
+.focus-menu-panel.chat-message-menu {
+  width: min(26rem, calc(100vw - 16px));
+  min-width: 0;
+  gap: 0.5rem;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.chat-focused-message {
+  min-width: 0;
+  overflow: hidden;
+  max-height: min(36dvh, 20rem);
+  color: var(--ink);
+}
+.chat-focused-message .message-row[data-component="MessageBubble"] { margin: 0; }
+.chat-focused-message .bubble[data-component="MessageBubble"] { max-width: calc(100% - 2.5rem); }
+.chat-focused-message .message-author-avatar { position: static; }
+.chat-message-menu .chat-menu-actions,
+.chat-message-menu .chat-quick-reactions,
+.chat-message-menu .chat-emoji-search {
+  width: min(100%, 20rem);
+  justify-self: center;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  padding: 0.3rem;
+  box-shadow: var(--button-shadow);
+}
 .chat-quick-reactions { display: flex; gap: 2px; justify-content: space-between; padding: 2px; }
 .chat-quick-reactions button, .chat-reaction-picker button {
   display: grid; place-items: center;

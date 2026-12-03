@@ -214,7 +214,9 @@ test('encrypted message actions and media lifetimes across three browser context
     const edit = page.getByRole('dialog', { name: 'Edit message' });
     await edit.getByRole('textbox').fill('Meet by the red gate');
     await edit.getByRole('button', { name: 'Save edit' }).click();
-    await expect(row(bobPage, 'Meet by the red gate').getByText(/Edited/)).toBeVisible();
+    const editedTime = row(bobPage, 'Meet by the red gate').locator('time');
+    await expect(editedTime).toHaveText(/^Edited \d/);
+    await expect(editedTime).toHaveAttribute('datetime', /^\d{4}-\d{2}-\d{2}T/);
     await action(row(bobPage, 'Meet by the red gate'), 'Pin');
     await expect(page.getByRole('button', { name: 'Jump to pinned message' })).toContainText('Meet by the red gate');
     await page.getByRole('button', { name: 'Jump to pinned message' }).click();

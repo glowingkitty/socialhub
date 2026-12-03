@@ -6,6 +6,20 @@
 .message-row.own[data-component="MessageBubble"] {
   justify-content: flex-end;
 }
+.message-row.has-author {
+  gap: 0.5rem;
+  min-width: 0;
+}
+.message-author-avatar {
+  width: 2rem;
+  height: 2rem;
+  flex: none;
+  align-self: flex-end;
+  position: sticky;
+  bottom: 0.5rem;
+  object-fit: cover;
+  border-radius: 50%;
+}
 .bubble[data-component="MessageBubble"] {
   max-width: min(86%, 35rem);
   background: var(--surface);
@@ -24,11 +38,32 @@
   font-size: 1rem;
   line-height: 1.4;
 }
+.bubble[data-component="MessageBubble"] p a {
+  color: var(--link, var(--ink));
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
 .bubble[data-component="MessageBubble"] strong[data-component="MessageBubble"] {
   display: block;
   color: var(--accent);
   font-size: 0.7rem;
   margin-bottom: 0.25rem;
+}
+.bubble[data-component="MessageBubble"] strong[data-author-color] { color: var(--message-author-color); }
+[data-author-color="0"] { --message-author-color: light-dark(#9a4233, #ffa28f); }
+[data-author-color="1"] { --message-author-color: light-dark(#126568, #77d6d4); }
+[data-author-color="2"] { --message-author-color: light-dark(#855116, #ffc776); }
+[data-author-color="3"] { --message-author-color: light-dark(#6352a0, #c0aeff); }
+[data-author-color="4"] { --message-author-color: light-dark(#346e42, #95d8a2); }
+[data-author-color="5"] { --message-author-color: light-dark(#2f5d91, #9fc9ff); }
+[data-author-color="6"] { --message-author-color: light-dark(#9c3d66, #f8a5cc); }
+[data-author-color="7"] { --message-author-color: light-dark(#75501d, #eac395); }
+.has-author .bubble[data-component="MessageBubble"] {
+  min-width: 0;
+  max-width: min(calc(100% - 2.5rem), 35rem);
+}
+.message-row.has-author .bubble[data-component="MessageBubble"]:not(.has-media) strong {
+  overflow-wrap: anywhere;
 }
 .bubble[data-component="MessageBubble"] time[data-component="MessageBubble"] {
   display: block;

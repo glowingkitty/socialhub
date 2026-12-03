@@ -50,7 +50,20 @@ export const events: EventItem[] = [
 export const conversations: Conversation[] = [
  {id:'christopher',personIds:['christopher'],title:'Christopher',unread:2,messages:[{id:'m1',authorId:'christopher',text:'Hey Alex! Are you coming to crafting night on Friday?',time:'10:24'},{id:'m2',authorId:'me',text:'Absolutely! I’ll bring the little lamp I’ve been working on.',time:'10:26'},{id:'m3',authorId:'christopher',text:'Perfect. I’ll save you a seat. See you at xHain around 6?',time:'10:28'}]},
  {id:'lena',personIds:['lena'],title:'Lena',unread:0,messages:[{id:'m4',authorId:'lena',text:'Thanks for sharing those photos! The colours turned out beautifully.',time:'Yesterday'},{id:'m5',authorId:'me',text:'Such a lovely afternoon. Let’s do it again soon!',time:'Yesterday'}]},
- {id:'makers',personIds:['marco','christopher','ellie'],title:'Friday Makers',group:{name:'Friday Makers',admins:['marco','me'],creatorId:'marco'},unread:3,messages:[{id:'m6',authorId:'marco',text:'Who’s bringing snacks this week? I can bring tea.',time:'09:12'},{id:'m7',authorId:'ellie',text:'I’m on cake duty 🍰',time:'09:15'}]},
+ {id:'makers',personIds:['marco','christopher','ellie'],title:'Friday Makers',group:{name:'Friday Makers',admins:['marco','me'],creatorId:'marco'},unread:3,messages:[
+  {id:'makers-door',authorId:'christopher',text:'Use the courtyard entrance on Friday. I’ll put a sign by the door.',time:'08:54',pinnedAt:1},
+  {id:'m6',authorId:'marco',text:'Who’s bringing snacks this week? I can bring tea.',time:'09:12'},
+  {id:'m7',authorId:'ellie',text:'I’m on cake duty 🍰',time:'09:15'},
+  {id:'makers-power',authorId:'marco',text:'I’ll set up the bench by the outlets. If your repair needs a power adapter, bring it along.',time:'09:17'},
+  {id:'makers-tools',authorId:'christopher',text:'If you’re bringing something to repair, a photo and the model number will help us find the right tools before Friday. We have spare screwdrivers, soldering irons, and a multimeter at the workshop.',time:'09:20'},
+  {id:'makers-supplies',authorId:'ellie',text:'We also have masking tape and markers. Label anything you’ll leave on the shared table.',time:'09:21'},
+  {id:'makers-start',authorId:'marco',text:'The workshop opens at six. We’ll start the repair demos at half past.',time:'09:25',pinnedAt:2},
+  {id:'makers-guide',authorId:'christopher',text:'The guide at https://example.com/repair-guide has a checklist. Bring any loose parts in a bag so they don’t get lost on the way.',time:'09:27'},
+  {id:'makers-table',authorId:'ellie',text:'I’ve saved a table for anyone who wants help with a first repair.',time:'09:30',
+   sentAt:'2026-10-23T09:30:00Z',edited:true,editedAt:Date.parse('2026-10-23T09:38:00Z'),
+   reactions:[{emoji:'❤️',people:[{id:'marco',name:'Marco'},{id:'christopher',name:'Christopher'}],mine:false}]},
+  {id:'makers-see-you',authorId:'marco',text:'See you Friday! I’ll bring an extension cord as well.',time:'09:42'},
+ ]},
  {id:'sofia',personIds:['sofia'],title:'Sofia',unread:0,messages:[{id:'m8',authorId:'sofia',text:'Lovely to meet you at the supper! Here’s to more shared tables.',time:'Monday'}]}
 ];
 

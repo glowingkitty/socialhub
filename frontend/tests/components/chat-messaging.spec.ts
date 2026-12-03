@@ -1,5 +1,19 @@
 import { expect, test } from "@playwright/test";
 
+test("a group bubble keeps the sender, safe inline URL and edit time visible", async ({ page }) => {
+  await page.goto("/dev/preview/MessageBubble?chrome=0&variant=edited");
+  const bubble = page.locator(".message-row[data-component=MessageBubble]");
+  await expect(bubble.locator(".message-author-avatar")).toBeVisible();
+  await expect(bubble.locator("strong")).toHaveText("Lena");
+  const link = bubble.getByRole("link", { name: "https://example.com/repair-guide" });
+  await expect(link).toHaveAttribute("href", "https://example.com/repair-guide");
+  await expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  await expect(bubble.locator("p")).toHaveText("Bring the checklist (https://example.com/repair-guide).");
+  const time = bubble.locator("time");
+  await expect(time).toHaveText(/^Edited \d/);
+  await expect(time).toHaveAttribute("datetime", "2026-10-23T09:38:00.000Z");
+});
+
 test("the full-screen composer shows the real retention and makes each selected photo accessible", async ({ page }) => {
   await page.goto("/dev/preview/ChatMediaComposer?chrome=0");
   const composer = page.getByRole("dialog", { name: "Send to Friday Makers" });
@@ -57,12 +71,17 @@ test("message actions open by right click: no ••• button, reactions first,
   await expect(menu).toHaveCSS("backdrop-filter", /blur/);
   expect(await menu.evaluate((node) => getComputedStyle(node).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
   const reactions = menu.getByRole("group", { name: "React" });
+  const focused = menu.locator(".chat-focused-message");
+  await expect(focused.locator("p")).toHaveText("The workshop opens at six.");
+  await expect(focused).toHaveCSS("filter", "none");
   const actions = menu.getByRole("group", { name: "Actions" }).getByRole("button");
   await expect(actions).toHaveText(["Reply", "Copy", "Edit", "Pin", "Forward", "Delete", "Select"]);
   // Reactions above the actions; the actions stacked vertically, each with an icon.
   const bar = (await reactions.boundingBox())!;
+  const bubble = (await focused.boundingBox())!;
   const boxes = await actions.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
-  expect(boxes[0].y).toBeGreaterThan(bar.y + bar.height - 1);
+  expect(bubble.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+  expect(boxes[0].y).toBeGreaterThanOrEqual(bubble.y + bubble.height - 1);
   for (let index = 1; index < boxes.length; index++) {
     expect(boxes[index].y).toBeGreaterThanOrEqual(boxes[index - 1].y + boxes[index - 1].height - 1);
     expect(Math.abs(boxes[index].x - boxes[0].x)).toBeLessThan(1);

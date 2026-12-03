@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { Children, useEffect, useRef, useState, type ReactNode } from "react";
 import Modal from "#lib/Modal";
 import FocusMenu from "./FocusMenu";
 import { demo, personById } from "#lib/demo";
@@ -155,6 +155,7 @@ export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy
               onClick={() => close(() => onReact(char))}>{char}</button>)}
           </div>
         </div>}
+        <div className="chat-focused-message" aria-hidden="true" inert>{Children.toArray(children)[0]}</div>
         <div className="focus-menu-list chat-menu-actions" aria-label="Actions" role="group">
           {actions.map((action) => <button key={action.id} type="button" className="focus-menu-item" data-menu-item data-action={action.id}
             data-danger={action.danger || undefined} onClick={() => close(action.run)}>

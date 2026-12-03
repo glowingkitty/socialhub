@@ -45,7 +45,14 @@ try {
     })),
     events: fixtures.events,
     spaces: fixtures.spaces,
-    conversations: fixtures.conversations,
+    conversations: fixtures.conversations.map(chat => ({
+      ...chat,
+      messages: chat.messages.map(({ sentAt, edited, editedAt, pinnedAt, reactions, ...message }) => ({
+        ...message,
+        sentAt: sentAt ? (Date.parse(sentAt) - Date.UTC(2001, 0, 1)) / 1000 : undefined,
+        details: edited || editedAt || pinnedAt || reactions ? { edited, editedAt, pinnedAt, reactions } : undefined,
+      })),
+    })),
     sharePresets: fixtures.sharePresets,
     projects: fixtures.projects,
     population: examplePopulation(480),

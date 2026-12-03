@@ -38,6 +38,7 @@ export function applyFixtureMessageAction(chat: Conversation, action: MessageAct
     case "edit":
       message.text = action.text;
       message.edited = true;
+      message.editedAt = Date.now();
       break;
     case "delete":
       chat.messages = chat.messages.map((entry) => entry.id === message.id ? {

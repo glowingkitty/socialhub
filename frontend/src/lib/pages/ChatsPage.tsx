@@ -11,6 +11,7 @@ import {
   useId,
   useLayoutEffect,
   useRef,
+  useState,
   type ReactNode,
   type FormEvent,
 } from "react";
@@ -68,6 +69,7 @@ import type { ChatMediaPolicy, Message, MessageAction } from "#lib/types";
 import { applyFixtureMessageAction } from "#lib/fixture-messages";
 import { ChatMessageActions, ChatMessageDialog, MediaExpiryTile, Quote } from "#lib/components/ChatMessageActions";
 import { forgetChatMedia } from "#lib/chat-media";
+import { reducedMotion } from "#lib/motion";
 
 /** Prepared items of the sender's own messages still sending (for Retry), by message id. */
 const sendingMedia = new Map<string, { chatId: string; text: string; items: ChatItem[]; expiry?: ChatMediaPolicy; replyTo?: string }>();
@@ -92,6 +94,7 @@ export default function ChatsPage({
 }: Props) {
   useStore();
   const chatOptionsId = useId();
+  const [showLatest, setShowLatest] = useState(false);
 
   const state = useMutableState(() => ({
     selectionOverride: null as string | null,
@@ -433,14 +436,16 @@ export default function ChatsPage({
   }, [chatId, remoteChats]);
 
   const pins = selected?.messages.filter(({ pinnedAt }) => !!pinnedAt).sort((a, b) => b.pinnedAt! - a.pinnedAt!) ?? [];
+  const pin = pins[state.pinnedIndex % pins.length];
   const checked = selected?.messages.filter(({ id }) => state.checked?.includes(id)) ?? [];
   const quoted = state.reply && selected?.messages.find(({ id }) => id === state.reply?.id);
 
   function jump(message: string) {
     const row = refs.messagesElement?.querySelector<HTMLElement>(`[data-message-id="${CSS.escape(message)}"]`);
     if (!row) return;
-    row.scrollIntoView({ behavior: "smooth", block: "center" });
-    row.animate([{ background: "var(--pill-bg, #d9caff)" }, { background: "transparent" }], { duration: 1100 });
+    const reduced = reducedMotion();
+    row.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "center" });
+    row.animate([{ background: "var(--accent-soft)" }, { background: "transparent" }], { duration: reduced ? 500 : 1100 });
   }
   async function runMessageAction(chat: Conversation, action: MessageAction) {
     if (remoteChats?.messageAction) await remoteChats.messageAction(chat.id, action);
@@ -563,14 +568,22 @@ export default function ChatsPage({
       list.scrollTop = list.scrollHeight - prev.fromBottom;
     stick.current.first = first;
   }, [selected?.id, selected?.messages[0]?.id]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const list = refs.messagesElement;
     if (!list) return;
-    const measure = () => { stick.current.fromBottom = list.scrollHeight - list.scrollTop; };
+    const measure = () => {
+      stick.current.fromBottom = list.scrollHeight - list.scrollTop;
+      setShowLatest(stick.current.fromBottom - list.clientHeight > 24);
+    };
     measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
     list.addEventListener("scroll", measure, { passive: true });
-    return () => list.removeEventListener("scroll", measure);
-  }, [selected?.id, refs.messagesElement]);
+    return () => {
+      observer.disconnect();
+      list.removeEventListener("scroll", measure);
+    };
+  }, [selected?.id, selected?.messages.length, refs.messagesElement]);
   useEffect(() => {
     const id = selected?.id;
     const count = selected?.messages.length;
@@ -944,10 +957,17 @@ export default function ChatsPage({
                 <button type="button" className="button outline" disabled={!checked.some((message) => message.text && !message.expiry && !message.deleted)} onClick={() => void copyMessages(checked)}>Copy</button>
                 <button type="button" className="button outline" disabled={!checked.length} onClick={() => (state.messageDialog = { kind: "delete", messages: checked })}>Delete</button>
               </div>}
-              {pins.length > 0 && <button type="button" className="chat-pinned-message" aria-label="Jump to pinned message" onClick={() => {
-                jump(pins[state.pinnedIndex % pins.length].id);
+              {pin && <button type="button" className="chat-pinned-message" aria-label="Jump to pinned message" onClick={() => {
+                jump(pin.id);
                 state.pinnedIndex = (state.pinnedIndex + 1) % pins.length;
-              }}><strong>Pinned {pins.length > 1 ? `${state.pinnedIndex % pins.length + 1}/${pins.length}` : ""}</strong> {pins[state.pinnedIndex % pins.length].text || "Media"}</button>}
+              }}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M9 4h6l-1 6 4 3v2H6v-2l4-3-1-6Z M12 15v5" />
+                </svg>
+                <span><strong>Pinned message</strong><small>{pin.text || "Media"}</small></span>
+                {pins.length > 1 && <span className="chat-pin-position">{state.pinnedIndex % pins.length + 1}/{pins.length}</span>}
+              </button>}
+              <div className="chat-log">
               <div
                 id={"chat-messages"}
                 aria-live={"polite"}
@@ -975,7 +995,11 @@ export default function ChatsPage({
                   </p>
                 ) : null}
                 {selected.messages.length ? (
-                  selected.messages.map((message, __index) => message.call ? (
+                  selected.messages.map((message) => {
+                    const hasAuthor = isGroup(selected) && message.authorId !== "me";
+                    const person = hasAuthor ? personById(message.authorId) : undefined;
+                    const author = person?.id === message.authorId ? person : undefined;
+                    return message.call ? (
                     <CallLine key={message.id} message={message} />
                   ) : message.system ? (
                     <p key={message.id} className="sc-chatspage system-line" data-system={message.system.type}>
@@ -1007,11 +1031,8 @@ export default function ChatsPage({
                               onRetry={message.upload?.phase === "failed" ? () => void upload(message.id) : undefined} />
                           </>
                         ) : undefined}
-                        authorName={
-                          isGroup(selected)
-                            ? personById(message.authorId).name
-                            : undefined
-                        }
+                        authorName={hasAuthor ? author?.handle || author?.name || "Someone" : undefined}
+                        authorAvatar={author?.avatar}
                       ></MessageBubble>
                       {message.attachment && remoteChats ? (
                         <button className="button outline" onClick={() => {
@@ -1027,7 +1048,7 @@ export default function ChatsPage({
                           else { message.expiry!.status = "expired"; message.media = undefined; message.text = ""; saveDemo(); }
                         }} />}
                     </ChatMessageActions>
-                  ))
+                  ); })
                 ) : (
                   <>
                     <div
@@ -1048,6 +1069,16 @@ export default function ChatsPage({
                     </div>
                   </>
                 )}
+              </div>
+              {showLatest && <button type="button" className="chat-jump-latest" aria-label="Jump to latest message"
+                aria-controls="chat-messages" onClick={() => {
+                  const list = refs.messagesElement;
+                  if (list) list.scrollTo({ top: list.scrollHeight, behavior: reducedMotion() ? "instant" : "smooth" });
+                }}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="m6 9 6 6 6-6" />
+                </svg>
+              </button>}
               </div>
               <Fragment key={selected.id}>
                 {quoted && <div className="chat-reply-draft"><Quote message={quoted} prefix="Reply to " onClick={() => jump(quoted.id)} />

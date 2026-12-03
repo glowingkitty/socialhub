@@ -1,16 +1,7 @@
-import { shortPostId } from "#lib/post-share-route";
-import {
-  Fragment,
-  useEffect,
-  useId,
-  type CSSProperties,
-  type ChangeEvent,
-  type FormEvent,
-  type KeyboardEvent,
-} from "react";
+import { type ReactNode } from "react";
 import { useStore } from "#lib/store";
-import Modal from "#lib/Modal";
-import { useLocalValue } from "./component-state";
+import { avatarSrc, fnv1a } from "#lib/media";
+import { messageEditedTime, messageTextParts } from "#lib/message-presentation";
 import "./MessageBubble.css";
 import type { Message } from "#lib/types";
 import StickerMessage from "./StickerMessage";
@@ -20,41 +11,45 @@ interface Props {
   message: Message;
   own: boolean;
   authorName?: string;
+  authorAvatar?: string;
   /** Photos and videos (ChatMediaGrid), above the caption. */
-  media?: import("react").ReactNode;
-  quote?: import("react").ReactNode;
+  media?: ReactNode;
+  quote?: ReactNode;
 }
 export default function MessageBubble(props: Props) {
   useStore();
-  const { message, own, authorName, media, chatId, quote } = props;
-  const link = URL.canParse(message.text) ? new URL(message.text) : undefined;
-  const postLink = link?.origin === location.origin && shortPostId(link.pathname);
+  const { message, own, authorName, authorAvatar, media, chatId, quote } = props;
+  const author = own ? undefined : authorName;
+  const avatar = author ? avatarSrc({ id: message.authorId, name: author, avatar: authorAvatar ?? "" }) : undefined;
+  const edit = message.editedAt !== undefined ? new Date(message.editedAt) : undefined;
+  const time = edit ? messageEditedTime(edit.getTime(), message.sentAt) : message.time;
   return (
-    <>
       <div
-        className={["message-row", own ? "own" : ""].filter(Boolean).join(" ")}
+        className={["message-row", own ? "own" : "", avatar ? "has-author" : ""].filter(Boolean).join(" ")}
         data-component="MessageBubble"
       >
+        {avatar && <img className="message-author-avatar" src={avatar} alt="" draggable={false} />}
         <div
           className={["bubble", message.sticker ? "sticker" : "", media ? "has-media" : ""].filter(Boolean).join(" ")}
           data-component="MessageBubble"
         >
-          {authorName && !own ? (
-            <>
-              <strong data-component="MessageBubble">{authorName}</strong>
-            </>
-          ) : null}
+          {author && <strong data-component="MessageBubble" data-author-color={fnv1a(message.authorId) % 8}>{author}</strong>}
           {message.forwarded && <small>Forwarded</small>}
           {quote}
           {media}
           {media && !message.text ? null : message.sticker ? (
             <StickerMessage sticker={message.sticker} messageId={message.id} chatId={chatId} own={own} />
           ) : (
-            <p data-component="MessageBubble">{postLink ? <a href={link.href}>{message.text}</a> : message.text}</p>
+            <p data-component="MessageBubble">{messageTextParts(message.text).map((part, index) => {
+              if (!part.href) return part.text;
+              const external = new URL(part.href).origin !== location.origin;
+              return <a key={index} href={part.href} target={external ? "_blank" : undefined}
+                rel={external ? "noopener noreferrer" : undefined}>{part.text}</a>;
+            })}</p>
           )}
-          <time data-component="MessageBubble">{message.edited ? "Edited · " : ""}{message.time}</time>
+          <time data-component="MessageBubble" dateTime={edit?.toISOString() ?? message.sentAt}
+            title={edit?.toLocaleString()}>{edit ? `Edited ${time}` : message.edited ? "Edited" : time}</time>
         </div>
       </div>
-    </>
   );
 }

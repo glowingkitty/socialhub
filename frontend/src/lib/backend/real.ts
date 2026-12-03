@@ -510,7 +510,7 @@ type ChatRecord = {
 };
 type ChatMessage = {
   id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string; system?: GroupEvent | null;
-  sequence?: number; reply_to?: string; forwarded?: boolean; edited?: boolean; deleted?: boolean; pinned_at?: number;
+  sequence?: number; reply_to?: string; forwarded?: boolean; edited?: boolean; edited_at?: number; deleted?: boolean; pinned_at?: number;
   can_edit?: boolean; can_delete?: boolean; reactions?: import("../types").MessageReaction[]; media_expiry?: import("../types").MessageExpiry;
   call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string } | null;
   media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null }[];
@@ -637,6 +637,7 @@ async function readChat(id: string) {
     replyTo: message.reply_to ?? undefined,
     forwarded: message.forwarded ?? undefined,
     edited: message.edited ?? undefined,
+    editedAt: message.edited_at ?? undefined,
     deleted: message.deleted ?? undefined,
     pinnedAt: message.pinned_at ?? undefined,
     canEdit: message.can_edit ?? undefined,
