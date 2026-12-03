@@ -39,18 +39,42 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
   await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
   await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      value: async (value: string) => { document.documentElement.dataset.lastCopied = value; },
+    });
+  });
+  await page.evaluate(() => {
+    Object.defineProperty(navigator.clipboard, 'writeText', {
+      value: async (value: string) => { document.documentElement.dataset.lastCopied = value; },
+    });
+  });
+  const copyCode = async () => {
+    await page.getByRole('button', { name: 'Copy connection link' }).click();
+    const url = await page.locator('html').getAttribute('data-last-copied');
+    expect(url).toMatch(/\/connect#c=v1\./);
+    return url!;
+  };
+  const token = (url: string) => new URLSearchParams(new URL(url).hash.slice(1)).get('c');
 
   // A shows the QR; B (a guest) scans it: the contact form is prefilled with A's private name.
   await page.getByRole('button', { name: 'Share your profile' }).first().click();
   const qr = page.getByRole('img', { name: 'Your SocialHub connection QR code' });
   await expect(qr).toBeVisible({ timeout: 30_000 });
-  const bytes = Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64');
+  let originalCode = '';
+  let bytes: Buffer;
+  await expect(async () => {
+    const src = (await qr.getAttribute('src'))!;
+    originalCode = (await copyCode());
+    await expect(qr).toHaveAttribute('src', src);
+    bytes = Buffer.from(src.split(',')[1], 'base64');
+  }).toPass();
   const other = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   wiretap(other, wire);
   try {
     await other.goto('/#people');
     await opened(other);
-    await showToCamera(other, bytes);
+    await showToCamera(other, bytes!);
     await other.getByRole('button', { name: 'Add contact', exact: true }).click();
     await acceptProfileSheet(other, guest);
     await other.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
@@ -71,22 +95,20 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
     await shared.getByRole('textbox', { name: 'Signal' }).fill('friend.42');
     await shared.getByRole('button', { name: 'Save' }).click();
     await expect(shared.getByText('friend.42')).toBeVisible();
-    await page.evaluate(() => {
-      Object.defineProperty(navigator.clipboard, 'writeText', {
-        value: async (value: string) => { document.documentElement.dataset.lastCopied = value; },
-      });
-    });
     await page.getByRole('button', { name: 'Share your profile' }).first().click();
-    await page.getByRole('button', { name: 'Copy connection link' }).click();
-    const link = await page.locator('html').getAttribute('data-last-copied');
-    expect(link).toMatch(/\/connect#c=v1\./);
+    // A guest consumes the entire slot. Keep showing the QR until its token rotates.
+    let link = '';
+    await expect.poll(async () => {
+      link = await copyCode();
+      return token(link);
+    }, { timeout: 35_000 }).not.toBe(token(originalCode));
     const scanTraffic: string[] = [];
     other.on('response', (response) => {
       if (/\/connections\/code\/(preview|redeem)$/.test(response.url())) {
         scanTraffic.push(`${new URL(response.url()).pathname} ${response.status()}`);
       }
     });
-    await other.goto(link!);
+    await other.goto(link);
     const where = other.getByRole('dialog', { name: 'Where did you meet?' });
     try {
       await where.getByRole('button', { name: 'Skip', exact: true }).click();
