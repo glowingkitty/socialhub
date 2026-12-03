@@ -226,8 +226,7 @@ test('encrypted message actions and media lifetimes across three browser context
     await heart.click();
     await expect(page.getByRole('dialog', { name: 'Reactions' })).toContainText(bob.username);
     await page.getByRole('dialog', { name: 'Reactions' }).getByRole('button', { name: 'Close' }).click();
-    await row(bobPage, 'Meet by the red gate').getByRole('button', { name: /1 reactions/ }).click();
-    await bobPage.getByRole('button', { name: 'Remove my reaction' }).click();
+    await row(bobPage, 'Meet by the red gate').getByRole('button', { name: 'Remove your ❤️ reaction (1)' }).click();
     await expect(heart).toHaveCount(0);
     captions.endStep('A reply jumps to the original. The other account sees an edit, a pin, and a reaction.');
 
