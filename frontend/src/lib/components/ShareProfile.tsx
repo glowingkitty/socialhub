@@ -123,16 +123,19 @@ export default function ShareProfile(props: Props) {
     const refresh = async () => {
       try {
         const { token, refresh_in_ms, profile_key, username } = await connections.create();
-        const image = await QRCode.toDataURL(connectionQrText(token, username ?? "", profile_key), {
+        const url = connectionQrText(token, username ?? "", profile_key);
+        const image = await QRCode.toDataURL(url, {
           width: 230, margin: 1, errorCorrectionLevel: "M", color: { dark: "#000000", light: "#ffffff" },
         });
         if (!active) return;
         qrRef.current = image;
+        shareUrlRef.current = url;
         statusRef.current = "";
         timer = setTimeout(refresh, Math.max(1000, refresh_in_ms));
       } catch (error) {
         if (!active) return;
         qrRef.current = "";
+        shareUrlRef.current = "";
         if ((error as Error).message === "profile_required") {
           onClose();
           return;
@@ -293,12 +296,9 @@ export default function ShareProfile(props: Props) {
             </p>
             <div className="qr-card" data-component="ShareProfile">
               {qrRef.current ? (
-                <img
-                  src={qrRef.current}
-                  alt={live ? "Your SocialHub connection QR code" : "QR code opening the displayed sample SocialHub profile"}
-                  className="qr"
-                  data-component="ShareProfile"
-                />
+                live ? <button type="button" className="qr-copy" aria-label="Copy connection link" onClick={() => void copy()}>
+                  <img src={qrRef.current} alt="Your SocialHub connection QR code" className="qr" />
+                </button> : <img src={qrRef.current} alt="QR code opening the displayed sample SocialHub profile" className="qr" data-component="ShareProfile" />
               ) : (
                 <span className="qr-loading" data-component="ShareProfile">Preparing QR code…</span>
               )}

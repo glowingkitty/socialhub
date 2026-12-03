@@ -24,6 +24,7 @@ export interface PendingRequest {
 export const social = observable({
   incoming: [] as PendingRequest[],
   outgoing: [] as PendingRequest[],
+  direct: [] as PendingRequest[],
   /** Account/device id → username received end-to-end encrypted from that person. */
   names: {} as Record<string, string>,
   /** Last seen sequence per chat, to notice new messages. */
@@ -32,7 +33,7 @@ export const social = observable({
 });
 
 export interface SocialSource {
-  requests(): Promise<{ incoming: PendingRequest[]; outgoing: PendingRequest[] }>;
+  requests(): Promise<{ incoming: PendingRequest[]; outgoing: PendingRequest[]; direct?: PendingRequest[] }>;
   names(): Promise<Record<string, string>>;
   chats(): Promise<{ id: string; sequence: number }[]>;
   /** Newest message of a chat (sender name, text, own?) for the banner. */
@@ -62,7 +63,7 @@ export async function pollSocial() {
   try {
     const names = await source.names().catch(() => social.names);
     social.names = names;
-    const { incoming, outgoing } = await source.requests();
+    const { incoming, outgoing, direct = [] } = await source.requests();
     if (social.ready) {
       const known = new Set(social.incoming.map(({ id }) => id));
       for (const request of incoming) {
@@ -71,6 +72,14 @@ export async function pollSocial() {
             id: `request-${request.id}`, kind: "request", title: `${request.name} says you’ve met`, body: "Tap to see the request in People",
             avatar: request.avatar, href: sectionHref("people", { preservePanel: false, query: { requests: "1" } }),
           });
+      }
+      const seen = new Set(social.direct.map(({ id }) => id));
+      for (const connection of direct) {
+        if (!seen.has(connection.id)) pushBanner({
+          id: `connected-${connection.id}`, kind: "accepted", title: `${connection.name} connected with you`,
+          body: "You can chat now", avatar: connection.avatar,
+          href: sectionHref("people", { preservePanel: false, query: { panel: `profile:${connection.personId}` } }),
+        });
       }
       const stillOutgoing = new Set(outgoing.map(({ id }) => id));
       for (const request of social.outgoing) {
@@ -84,6 +93,7 @@ export async function pollSocial() {
     }
     social.incoming = incoming;
     social.outgoing = outgoing;
+    social.direct = direct;
     const chats = await source.chats().catch(() => null);
     if (chats) {
       const open = currentChat();
@@ -133,6 +143,7 @@ export function stopSocial(reset = true) {
     source = null;
     social.incoming = [];
     social.outgoing = [];
+    social.direct = [];
     social.names = {};
     social.sequences = {};
     social.ready = false;

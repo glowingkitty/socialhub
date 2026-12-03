@@ -164,6 +164,51 @@ impl<T: Transport> Client<T> {
         Ok((result, peer))
     }
 
+    pub fn preview_connection_code(&mut self, token: &str, key: Option<&str>) -> Result<Value> {
+        let response = self.post_json("/connections/code/preview", json!({"token":token}))?;
+        let fingerprint = token.split('.').nth(3).context("invalid_connection_code")?;
+        let peer = &response["peer"];
+        ensure!(
+            digest(&identity_fields(peer))? == fingerprint,
+            "verification_failed"
+        );
+        let profile = &response["profile"];
+        let shared = if let Some(key) = key.filter(|_| !profile.is_null()) {
+            ensure!(profile["owner_id"] == peer["id"], "verification_failed");
+            let key = crate::private_profile::parse_key(key)?;
+            let version = profile["version"].as_u64().context("invalid_record")?;
+            crate::private_profile::open(&key, text(&peer["id"])?, version, &profile["envelope"])?
+        } else {
+            Value::Null
+        };
+        Ok(json!({"ticket":response["ticket"],"peer":peer,"shared":shared}))
+    }
+
+    pub fn redeem_connection_code(
+        &mut self,
+        ticket: &str,
+        token: &str,
+        peer: &Value,
+    ) -> Result<Value> {
+        let fingerprint = token.split('.').nth(3).context("invalid_connection_code")?;
+        ensure!(
+            digest(&identity_fields(peer))? == fingerprint,
+            "verification_failed"
+        );
+        let peer = self.pin(peer)?;
+        let request_id = uid();
+        let request = self.connection_request_packet(&peer, request_id.clone())?;
+        let intro = self.seal_intro(&peer, &request_id)?;
+        let result = self.post_json(
+            "/connections/code/redeem",
+            json!({
+                "ticket":ticket,"request":request,"intro":intro,
+            }),
+        )?;
+        self.persist()?;
+        Ok(result)
+    }
+
     pub fn peer_public_card(&mut self, id: &str) -> Result<Value> {
         self.get(&format!("/peers/{id}/public-card"))
     }

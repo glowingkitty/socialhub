@@ -1,3 +1,4 @@
+import ConnectionScanSheet from "./ConnectionScanSheet";
 import { sectionHasItems } from "#lib/section-items";
 import InterestPicker from "./InterestPicker";
 import type { OwnInterest } from "#lib/interests";
@@ -1158,6 +1159,7 @@ export default function AppShell({
         <InviteSheet />
         <CallLayer />
         <VoiceRecordingPill />
+        <ConnectionScanSheet />
         <LocalProfileSheet />
         {legalDoc ? <LegalDialog doc={legalDoc} onClose={() => setLegalDoc(null)} /> : null}
         <VerificationFlowHost />

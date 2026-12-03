@@ -3,7 +3,7 @@ import { backend } from "#lib/backend";
 import { demo, draftFromContact, emptyDraft, notify, type ContactDraft } from "#lib/demo";
 import { useStore } from "#lib/store";
 import {
-  MESSENGER_FIELDS, messengerEntries, privateRecordFor, profileLinkAccount, withMessenger, withoutMessenger,
+  MESSENGER_FIELDS, messengerCaption, messengerEntries, privateRecordFor, profileLinkAccount, withMessenger, withoutMessenger,
   type MessengerEntry, type MessengerField,
 } from "#lib/private-messengers";
 import PlatformIcon, { type IconPlatform } from "./PlatformIcon";
@@ -26,24 +26,6 @@ const openLabel = (entry: MessengerEntry) =>
   entry.field === "phone" ? `Call ${entry.value}` : entry.field === "email" ? `Email ${entry.value}`
   : entry.field === "other" ? `Open ${entry.value}` : `Open ${fieldLabel(entry.field)} ${entry.value}`;
 
-function LockBadge() {
-  return (
-    <span className="lock-badge" title="Only visible to you" data-component="PrivateMessengers">
-      <svg width="10" height="10" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round">
-        <rect x="5" y="11" width="14" height="10" rx="2" />
-        <path d="M8 11V8a4 4 0 0 1 8 0v3" />
-      </svg>
-      <span className="sr-only">, only visible to you</span>
-    </span>
-  );
-}
-
-/**
- * The About messenger circles (the same round buttons as the contact form): each opens its
- * deep link. What the person shared has no badge; what you added has a small lock (only
- * visible to you, kept in your own encrypted contact data; lib/private-messengers.ts). The plus
- * circle adds one; "Edit" changes or removes your own entries.
- */
 export default function PrivateMessengers({ person, contact, shared = [] }: Props) {
   useStore();
   const record = contact ?? (person ? privateRecordFor(person.id, demo.contacts) : undefined);
@@ -117,12 +99,11 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
                   <PlatformIcon platform={icon(entry.field)} />
                 </span>
               )}
-              {mine ? <LockBadge /> : null}
               {editing && mine ? (
                 <button type="button" className="remove-badge" aria-label={`Remove ${fieldLabel(entry.field)} ${entry.value}`}
                   disabled={busy} onClick={() => void remove(entry)} data-component="PrivateMessengers">×</button>
               ) : null}
-              <small data-component="PrivateMessengers">{entry.value}</small>
+              <small data-component="PrivateMessengers">{messengerCaption(entry)}</small>
             </li>
           );
         })}

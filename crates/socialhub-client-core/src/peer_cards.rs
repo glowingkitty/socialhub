@@ -126,6 +126,7 @@ struct OpenedCard {
     image: Value,
     background: Value,
     profile_key: Value,
+    meeting_place: Value,
 }
 
 /// The card plaintext without the connection-only extras: the username when the person has one
@@ -289,6 +290,10 @@ impl<T: Transport> Client<T> {
                     .map(String::as_str)
                     .filter(|id| *id != peer_id),
             )?;
+            let place = &self.state["shared_meeting_places"][peer_id];
+            if place.is_object() {
+                plain["meeting_place"] = place.clone();
+            }
             // Connections can refresh the private profile (docs/specs/private-profile.md).
             if let Some(key) = self.own_profile_key() {
                 plain["profile_key"] =
@@ -385,6 +390,7 @@ impl<T: Transport> Client<T> {
                 image,
                 background,
                 profile_key,
+                meeting_place,
             }) = self.open_peer_card(&me, &from, &card["packet"])
             {
                 self.peer_card_profile_key(&from, &profile_key);
@@ -394,6 +400,7 @@ impl<T: Transport> Client<T> {
                     "peer_mutuals",
                     "peer_images",
                     "peer_backgrounds",
+                    "peer_meeting_places",
                 ] {
                     if !self.state[key].is_object() {
                         self.state[key] = json!({});
@@ -409,6 +416,9 @@ impl<T: Transport> Client<T> {
                 };
                 self.state["peer_images"][&from] = image;
                 self.state["peer_backgrounds"][&from] = background;
+                if meeting_place.is_object() {
+                    self.state["peer_meeting_places"][&from] = meeting_place;
+                }
                 let stored = self.state["peer_mutuals"]
                     .as_object_mut()
                     .context("invalid_state")?;
@@ -420,6 +430,41 @@ impl<T: Transport> Client<T> {
         }
         self.persist()?;
         Ok(json!({"names":self.peer_names(),"mutuals":self.mutual_connections()}))
+    }
+
+    pub fn share_meeting_place(&mut self, peer_id: &str, place: Value) -> Result<()> {
+        self.connections_synced()?;
+        ensure!(
+            self.active_connection_ids().iter().any(|id| id == peer_id),
+            "not_connected"
+        );
+        crate::contact_model::validate_field("met", &place)?;
+        if !self.state["shared_meeting_places"].is_object() {
+            self.state["shared_meeting_places"] = json!({});
+        }
+        if self.state["shared_meeting_places"][peer_id] != place {
+            self.state["shared_meeting_places"][peer_id] = place;
+            self.bump_card_version();
+            self.persist()?;
+        }
+        self.publish_peer_card(peer_id)?;
+        self.persist()
+    }
+
+    pub fn peer_meeting_places(&self) -> Value {
+        let map: Map<String, Value> = self
+            .active_connection_ids()
+            .into_iter()
+            .filter_map(|id| {
+                self.state["peer_meeting_places"][&id].as_object().map(|_| {
+                    (
+                        id.clone(),
+                        crate::contact_model::place_view(&self.state["peer_meeting_places"][&id]),
+                    )
+                })
+            })
+            .collect();
+        Value::Object(map)
     }
 
     /// Mutual connections by peer: for every active connection that sent hints, the viewer's
@@ -478,6 +523,13 @@ impl<T: Transport> Client<T> {
             image,
             background,
             profile_key: plain["profile_key"].clone(),
+            meeting_place: if crate::contact_model::validate_field("met", &plain["meeting_place"])
+                .is_ok()
+            {
+                plain["meeting_place"].clone()
+            } else {
+                Value::Null
+            },
         })
     }
 

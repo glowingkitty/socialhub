@@ -546,7 +546,7 @@ fn degrees(v: &Value) -> Value {
         .unwrap_or(Value::Null)
 }
 /// Replace stored micro-degree coordinates with decimal `latitude`/`longitude` for display.
-fn place_view(v: &Value) -> Value {
+pub(crate) fn place_view(v: &Value) -> Value {
     let Some(o) = v.as_object() else {
         return v.clone();
     };

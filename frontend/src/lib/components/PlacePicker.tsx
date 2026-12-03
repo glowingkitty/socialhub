@@ -23,6 +23,7 @@ interface Props {
   purpose?: PlacePurpose;
   /** Look up your position as soon as the picker opens (the person just asked for a place). */
   startLocating?: boolean;
+  previousPlaces?: MeetingPlace[];
 }
 
 export type PlacePurpose = "met" | "post";
@@ -67,6 +68,7 @@ const DEFAULT_CENTER: GeoPoint = { latitude: 52.52, longitude: 13.405 };
  * Never a drawn placeholder map.
  */
 const GATHERING_RADIUS_M = 300;
+const PREVIOUS_RADIUS_M = 1_500;
 function metres(a: GeoPoint, b: GeoPoint) {
   const rad = Math.PI / 180;
   const dLat = (b.latitude - a.latitude) * rad;
@@ -75,7 +77,7 @@ function metres(a: GeoPoint, b: GeoPoint) {
   return 2 * 6371000 * Math.asin(Math.sqrt(h));
 }
 
-export default function PlacePicker({ value, onChange, onLocated, fallback, autoLocate = false, gatherings = [], purpose = "met", startLocating = false }: Props) {
+export default function PlacePicker({ value, onChange, onLocated, fallback, autoLocate = false, gatherings = [], purpose = "met", startLocating = false, previousPlaces = [] }: Props) {
   const copy = COPY[purpose];
   const ids = useId();
   const [stage, setStage] = useState<Stage>(value ? "search" : "idle");
@@ -85,6 +87,7 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
   const [position, setPosition] = useState<GeoPoint | null>(null);
   const [nearby, setNearby] = useState<NearbyPlace[]>([]);
   const [query, setQuery] = useState("");
+  const [showNearby, setShowNearby] = useState(true);
   const [results, setResults] = useState<MeetingPlace[]>([]);
   const [searching, setSearching] = useState(false);
   const valueRef = useRef(value);
@@ -121,6 +124,12 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
     onLocated?.(here);
     setStage("here");
     setNearbyState("loading");
+    const previous: NearbyPlace[] = previousPlaces
+      .filter(located)
+      .map((place) => ({ ...place, id: `previous:${place.name}:${place.latitude}:${place.longitude}`, kind: "Used before", distance: metres(here, place) }))
+      .filter(({ distance }) => distance <= PREVIOUS_RADIUS_M)
+      .sort((a, b) => a.distance - b.distance)
+      .filter((place, index, list) => list.findIndex(({ id }) => id === place.id) === index);
     try {
       const found = await nearbyPlaces(here.latitude, here.longitude, AbortSignal.timeout(12000));
       // A nearby event or space comes first: that is most likely where you met.
@@ -133,13 +142,16 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
         ? [{ ...gathering.place, id: `gathering:${gathering.place.name}`, kind: "Event or space", distance: gathering.distance }, ...found]
         : found;
       if (!open.current) return;
-      setNearby(places);
+      const ranked = [...previous, ...places.filter((place) =>
+        !previous.some((used) => used.name === place.name && metres(used, place) < 30))];
+      setNearby(ranked);
       setNearbyState("ready");
-      if (!valueRef.current) onChange(places[0] ?? { name: "Here", ...here, source: "here" });
+      if (!valueRef.current) onChange(ranked[0] ?? { name: "Here", ...here, source: "here" });
     } catch {
       if (!open.current) return;
       setNearbyState("failed");
-      if (!valueRef.current) onChange({ name: "Here", ...here, source: "here" });
+      setNearby(previous);
+      if (!valueRef.current) onChange(previous[0] ?? { name: "Here", ...here, source: "here" });
     }
   }
 
@@ -171,7 +183,7 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
     setSearching(true);
     const timer = setTimeout(() => {
       searchPlaces(text, position ?? (located(value) ? value : fallback), abort.signal)
-        .then((places) => setResults(places))
+        .then((places) => { if (!abort.signal.aborted) setResults(places); })
         .catch(() => !abort.signal.aborted && setResults([]))
         .finally(() => !abort.signal.aborted && setSearching(false));
     }, 300);
@@ -185,6 +197,8 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
     onChange(place);
     setQuery("");
     setResults([]);
+    setSearching(false);
+    setShowNearby(false);
   }
 
   /** A tap on the map or a dragged pin: keep the chosen place's name, move its spot. */
@@ -237,7 +251,7 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
       </Suspense>
       <div className="place-picker-controls">
         {value ? (
-          <p className="place-picker-chosen">
+          <p className="place-picker-chosen" role="status" aria-label="Selected place">
             <strong>{value.name}</strong>
             {value.address || value.city ? <small>{[value.address, value.city].filter(Boolean).join(" · ")}</small> : null}
           </p>
@@ -263,7 +277,7 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
             {message}
           </p>
         ) : null}
-        {results.length ? (
+        {query.trim().length >= 3 && results.length ? (
           <ul className="place-picker-results" aria-label="Place suggestions">
             {results.map((place, index) => (
               <li key={`${place.name}-${index}`}>
@@ -277,7 +291,7 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
         ) : searching ? (
           <p className="place-picker-status">Searching…</p>
         ) : null}
-        {nearby.length && !query.trim() ? (
+        {showNearby && nearby.length && !query.trim() ? (
           <div className="place-picker-nearby" role="radiogroup" aria-label="Nearby places">
             {nearby.slice(0, 6).map((place) => {
               const selected = value?.source === "nearby" && value.name === place.name && value.latitude === place.latitude;
@@ -298,7 +312,7 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
           </button>
         ) : null}
         {value ? (
-          <button type="button" className="place-picker-clear" onClick={() => onChange(null)}>
+          <button type="button" className="place-picker-clear" onClick={() => { onChange(null); setShowNearby(true); }}>
             Remove place
           </button>
         ) : null}

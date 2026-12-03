@@ -121,7 +121,7 @@ async fn publish(
     Ok(Json(json!({"version":version})))
 }
 
-async fn stored(s: &AppState, owner: &str) -> Result<(i64, Value)> {
+pub(crate) async fn stored(s: &AppState, owner: &str) -> Result<(i64, Value)> {
     sqlx::query_as("SELECT version,packet FROM private_profiles WHERE owner_id=$1")
         .bind(owner)
         .fetch_optional(&s.pool)
@@ -146,7 +146,7 @@ async fn own(State(s): State<AppState>, h: HeaderMap, Query(q): Query<Own>) -> R
 }
 
 /// What a reader gets: the profile envelope only (never the owner's key envelope).
-fn reader_view(owner: &str, version: i64, packet: &Value) -> Value {
+pub(crate) fn reader_view(owner: &str, version: i64, packet: &Value) -> Value {
     json!({"owner_id":owner,"version":version,"envelope":packet["message"]["envelope"]})
 }
 

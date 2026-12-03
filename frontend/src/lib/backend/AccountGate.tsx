@@ -152,7 +152,7 @@ function LogIn() {
 }
 
 function SignUp() {
-  const { busy, error, run } = useBusy();
+  const { busy, error, run, setError } = useBusy();
   const [email, setEmail] = useState("");
   const [verification, setVerification] = useState("");
   const [code, setCode] = useState("");
@@ -161,10 +161,23 @@ function SignUp() {
   const check = useUsernameCheck(verification ? username : "");
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (verification && (usernameProblem(username) || check?.available === false)) return;
+    if (busy) return;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setError("Enter a valid email address.");
+      return;
+    }
+    if (verification) {
+      const problem = !/^\d{6}$/.test(code.trim()) ? "Enter the 6-digit code from your email."
+        : usernameProblem(username) || (check?.available === false ? "Choose an available username." : "")
+        || (password.length < 12 ? "Choose a password with at least 12 characters." : "");
+      if (problem) {
+        setError(problem);
+        return;
+      }
+    }
     if (!verification)
       void run(async () => {
-        const r = await core<{ verification_id: string }>("email_code", { email });
+        const r = await core<{ verification_id: string }>("email_code", { email: email.trim() });
         setVerification(r.verification_id);
       });
     else void run(async () => {
@@ -175,23 +188,26 @@ function SignUp() {
           return;
         }
       }
-      const status = await core<CoreStatus>("signup", { email, username, password, verification_id: verification, code: code.trim() });
+      const status = await core<CoreStatus>("signup", { email: email.trim(), username, password, verification_id: verification, code: code.trim() });
       if (!status.anonymous) signupPhotos.step = nextSignupStep("account");
       adoptStatus(status);
       setLocalUsername(username);
     });
   }
   return (
-    <form className="ag-form" onSubmit={submit} aria-label="Sign up">
+    <form className="ag-form" onSubmit={submit} aria-label="Sign up" noValidate>
       <Field label="Email" type="email" autoComplete="email" required readOnly={!!verification} value={email} onChange={(e) => setEmail(e.target.value)} />
       {verification ? (
         <>
           <p className="ag-note">We sent a 6-digit code to {email}.</p>
           <Field label="Code from the email" inputMode="numeric" autoComplete="one-time-code" required value={code} onChange={(e) => setCode(e.target.value)} />
+          <p className="ag-note">Choose a public username and password to finish creating your account.</p>
           <UsernameField value={username} onChange={setUsername} check={check} />
           <Field label="Password" type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} />
         </>
       ) : null}
+      {verification ? <button type="button" className="button outline" disabled={busy}
+        onClick={() => { setVerification(""); setCode(""); setError(""); }}>Change email or request a new code</button> : null}
       {error ? <p className="ag-error" role="alert">{error}</p> : null}
       <button className="button primary" disabled={busy}>{verification ? "Create account" : "Send code"}</button>
     </form>

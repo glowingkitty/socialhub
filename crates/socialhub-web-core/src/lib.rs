@@ -308,6 +308,7 @@ impl<T: Transport + Clone> Session<T> {
             "peer_cards_sync" => {
                 let mut synced = self.authed(|c| c.sync_peer_cards())?;
                 synced["private_names"] = self.client.peer_private_names();
+                synced["meeting_places"] = self.client.peer_meeting_places();
                 synced
             }
             // Mutual connections from the cards received so far (no network).
@@ -347,6 +348,28 @@ impl<T: Transport + Clone> Session<T> {
                     }
                 }
                 code
+            }
+            "meeting_place_share" => {
+                let mut place = args["place"].clone();
+                if let Some(fields) = place.as_object_mut() {
+                    for (decimal, micro) in [("latitude", "lat_e6"), ("longitude", "lon_e6")] {
+                        if let Some(coord) = fields.remove(decimal).and_then(|v| v.as_f64()) {
+                            fields.insert(micro.into(), json!((coord * 1e6).round() as i64));
+                        }
+                    }
+                }
+                self.authed(|c| c.share_meeting_place(arg(args, "peer_id")?, place.clone()))?;
+                json!({})
+            }
+            "connection_preview" => self.client.preview_connection_code(
+                arg(args, "token")?, args["key"].as_str(),
+            )?,
+            "connection_redeem" => {
+                let result = self.authed(|c| c.redeem_connection_code(
+                    arg(args, "ticket")?, arg(args, "token")?, &args["peer"],
+                ))?;
+                let _ = self.authed(|c| c.sync_peer_cards());
+                result
             }
             "connection_scan" => {
                 let (request, peer) =
@@ -610,12 +633,16 @@ impl<T: Transport + Clone> Session<T> {
                 let mut requests = Vec::new();
                 // `{"rejected":true}`: the incoming requests this account silently rejected
                 // (Settings, to review or undo); otherwise the pending ones.
-                let wanted = if args["rejected"] == true { "rejected" } else { "pending" };
+                let scanned = args["scanned"] == true;
+                let wanted = if scanned { "accepted" } else if args["rejected"] == true { "rejected" } else { "pending" };
                 for row in data["requests"].as_array().context("invalid_requests")? {
                     if row["state"] != wanted {
                         continue;
                     }
                     let incoming = row["recipient_id"] == account_id;
+                    if scanned && (!incoming || row["via"] != "qr" || !row["acceptance"].is_null()) {
+                        continue;
+                    }
                     if wanted == "rejected" && !incoming {
                         continue;
                     }

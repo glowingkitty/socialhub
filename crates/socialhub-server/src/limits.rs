@@ -176,6 +176,8 @@ pub struct Limits {
     /// Durable cap (PostgreSQL) on connections a guest takes part in per UTC day, sent or
     /// accepted; the same number as the guest's daily connection requests.
     pub guest_daily_connections: i64,
+    /// Total answered voice/video time per guest per UTC day.
+    pub guest_daily_call_minutes: u32,
     /// Most members of one chat, the creator included (v1: 100). A chat with a guest in it
     /// stays at `anonymous::GROUP_LIMIT` (5).
     #[serde(default = "default_group_members")]
@@ -308,6 +310,7 @@ impl Default for Limits {
             peer_card_bytes: 12288,
             private_profile_bytes: 112 * 1024,
             guest_daily_connections: 20,
+            guest_daily_call_minutes: 30,
             group_members: default_group_members(),
             quotas: Quotas::default(),
             promo: Promo::default(),

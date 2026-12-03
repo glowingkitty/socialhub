@@ -85,6 +85,17 @@ export function messengerEntries(contact: Pick<SavedContact, "accounts" | "phone
   return entries.sort((a, b) => rank(a.field) - rank(b.field));
 }
 
+export function messengerCaption(entry: MessengerEntry): string {
+  if (entry.field === "other" && entry.href) {
+    try {
+      return new URL(entry.href).hostname.replace(/^www\./, "") || "Link";
+    } catch {
+      return "Link";
+    }
+  }
+  return MESSENGER_FIELDS.find(({ id }) => id === entry.field)?.label ?? "Link";
+}
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**

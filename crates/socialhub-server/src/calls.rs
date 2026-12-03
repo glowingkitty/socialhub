@@ -189,7 +189,10 @@ async fn view(
     }
     let ring = s.settings.limits.calls.ring_seconds;
     let created: DateTime<Utc> = row.get("created_at");
-    let ended: Option<DateTime<Utc>> = row.get("ended_at");
+    let deadline: Option<DateTime<Utc>> = row.get("guest_deadline");
+    let ended: Option<DateTime<Utc>> = row
+        .get::<Option<DateTime<Utc>>, _>("ended_at")
+        .or(deadline.filter(|end| *end <= s.now()));
     let answered: Option<DateTime<Utc>> = row.get("answered_at");
     let state = if ended.is_some() {
         "ended"
@@ -209,6 +212,7 @@ async fn view(
         "answered_at": answered,
         "answered_by": row.get::<Option<String>, _>("answered_by"),
         "ended_at": ended,
+        "guest_deadline": deadline,
         "end_reason": row.get::<Option<String>, _>("end_reason"),
         "state": state,
         "relay_required": relay,
@@ -217,6 +221,36 @@ async fn view(
         "video_allowed": true,
         "ring_seconds": ring,
     }))
+}
+
+/// Count answered time, including incoming calls, and prohibit overlapping calls for guests.
+async fn guest_seconds_left(c: &mut PgConnection, s: &AppState, id: &str) -> Result<Option<i64>> {
+    let actor = crate::social::account(c, id, true).await?;
+    if !actor.anonymous() {
+        return Ok(None);
+    }
+    let now = s.now();
+    let midnight = now
+        .date_naive()
+        .and_hms_opt(0, 0, 0)
+        .expect("midnight")
+        .and_utc();
+    let (active, used): (bool, i64) = sqlx::query_as(
+        "SELECT coalesce(bool_or(k.ended_at IS NULL AND (k.guest_deadline IS NULL OR k.guest_deadline > $2)),false),
+          coalesce(ceil(sum(greatest(0,extract(epoch FROM
+            (least(coalesce(k.ended_at,$2),coalesce(k.guest_deadline,$2),$2)
+               - greatest(k.answered_at,$3)))))),0)::bigint
+         FROM calls k WHERE (k.caller_id=$1 OR k.answered_by=$1) AND k.answered_at IS NOT NULL
+          AND coalesce(k.ended_at,k.guest_deadline,$2)>$3",
+    ).bind(id).bind(now).bind(midnight).fetch_one(c).await?;
+    let remaining = i64::from(s.settings.limits.guest_daily_call_minutes) * 60 - used;
+    if remaining <= 0 {
+        return Err(ApiError::new(429, "guest_daily_call_limit"));
+    }
+    if active {
+        return Err(ApiError::new(409, "call_in_progress"));
+    }
+    Ok(Some(remaining))
 }
 
 async fn start(
@@ -261,6 +295,7 @@ async fn start(
         return Err(ApiError::new(503, "relay_unavailable"));
     }
     let mut tx = s.pool.begin().await?;
+    guest_seconds_left(&mut tx, &s, &a.id).await?;
     // One ringing call per caller at a time.
     let ringing: bool = sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM calls WHERE caller_id=$1 AND ended_at IS NULL AND answered_at IS NULL AND created_at > $2)",
@@ -449,10 +484,11 @@ async fn signals(
                 .collect();
             let live = sqlx::query(
                 "SELECT k.* FROM calls k JOIN conversation_members m ON m.conversation_id=k.conversation_id AND m.account_id=$1 AND m.active
-                  WHERE k.ended_at IS NULL AND k.created_at > $2 ORDER BY k.created_at",
+                  WHERE k.ended_at IS NULL AND k.created_at > $2 AND (k.guest_deadline IS NULL OR k.guest_deadline > $3) ORDER BY k.created_at",
             )
             .bind(&a.id)
             .bind(s.now() - Duration::hours(6))
+            .bind(s.now())
             .fetch_all(&mut *c)
             .await?;
             let mut calls = vec![];
@@ -497,18 +533,31 @@ async fn state(
             if a.id == caller {
                 return Err(ApiError::new(403, "caller_cannot_answer"));
             }
+            let mut tx = s.pool.begin().await?;
+            let mut participants = [&caller, &a.id];
+            participants.sort();
+            let mut remaining = None;
+            for participant in participants {
+                if let Some(seconds) = guest_seconds_left(&mut tx, &s, participant).await? {
+                    remaining = Some(remaining.map_or(seconds, |n: i64| n.min(seconds)));
+                }
+            }
+            let deadline = remaining.map(|seconds| now + Duration::seconds(seconds));
             let done = sqlx::query(
-                "UPDATE calls SET answered_at=$2, answered_by=$3 WHERE id=$1 AND answered_at IS NULL AND ended_at IS NULL AND created_at > $4",
+                "UPDATE calls SET answered_at=$2, answered_by=$3, guest_deadline=$5
+                 WHERE id=$1 AND answered_at IS NULL AND ended_at IS NULL AND created_at > $4",
             )
             .bind(&id)
             .bind(now)
             .bind(&a.id)
             .bind(now - Duration::seconds(s.settings.limits.calls.ring_seconds + 15))
-            .execute(&mut *c)
+            .bind(deadline)
+            .execute(&mut *tx)
             .await?;
             if done.rows_affected() == 0 {
                 return Err(ApiError::new(409, "call_not_ringing"));
             }
+            tx.commit().await?;
         }
         "ended" => {
             let reason = d.reason.as_deref().unwrap_or("completed");
@@ -585,7 +634,7 @@ pub async fn maintain(s: &AppState) -> Result<Value> {
         }
     }
     // Answered calls nobody hung up on (both devices gone) end after 12 hours.
-    sqlx::query("UPDATE calls SET ended_at=$1, end_reason='completed' WHERE ended_at IS NULL AND answered_at < $2")
+    sqlx::query("UPDATE calls SET ended_at=coalesce(guest_deadline,$1), end_reason='completed' WHERE ended_at IS NULL AND (answered_at < $2 OR guest_deadline <= $1)")
         .bind(now)
         .bind(now - Duration::hours(12))
         .execute(&s.pool)

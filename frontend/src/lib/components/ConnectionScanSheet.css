@@ -1,0 +1,23 @@
+.local-profile-sheet.connection-scan-sheet,
+:root[data-connection-scan] .local-profile-sheet {
+  margin: auto auto calc(env(safe-area-inset-bottom, 0px) + 12px);
+  max-height: calc(100dvh - 24px);
+  animation: connection-sheet-in 240ms ease-out both;
+}
+.connection-scan-sheet::backdrop,
+:root[data-connection-scan] .local-profile-sheet::backdrop {
+  backdrop-filter: blur(7px);
+}
+.connection-scan-sheet[data-closing] { animation: connection-sheet-out 200ms ease-in both; }
+@keyframes connection-sheet-in {
+  from { opacity: 0; transform: translateY(36px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes connection-sheet-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(36px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .local-profile-sheet.connection-scan-sheet, .connection-scan-sheet[data-closing],
+  :root[data-connection-scan] .local-profile-sheet { animation-duration: 1ms; }
+}

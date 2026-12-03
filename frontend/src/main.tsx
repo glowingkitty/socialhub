@@ -1,3 +1,4 @@
+import { captureConnectionScan } from "#lib/connection-scan";
 import { createRoot } from "react-dom/client";
 import "@fontsource/lexend-deca/400.css";
 import "@fontsource/lexend-deca/500.css";
@@ -23,6 +24,7 @@ if (import.meta.env.VITE_SOCIALHUB_TEST) document.documentElement.dataset.testMo
 // First: a share link's key leaves the address bar before anything else reads the URL.
 captureShareLink();
 captureInviteLink();
+if (REAL_BACKEND) captureConnectionScan();
 
 // Restore fictional browser-local data before the first frame. This is not a
 // production client, authentication bootstrap, or shared-core WASM integration.

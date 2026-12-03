@@ -644,53 +644,9 @@ async fn accept(
     if state != "pending" {
         return Err(ApiError::new(409, "not_pending"));
     }
-    let mut ids = [a.id.clone(), sender.clone()];
-    ids.sort();
-    for i in &ids {
-        let actor = account(&mut tx, i, true).await?;
-        // People who met in person (QR) or through an invite link need no paid plan.
-        if r.get::<Option<i64>, _>("code_expires_at").is_none()
-            && r.get::<Option<String>, _>("via").is_none()
-        {
-            paid(&s.settings, &actor)?;
-        }
-        crate::anonymous::charge_connection(
-            &mut tx,
-            &actor,
-            s.settings.limits.guest_daily_connections,
-        )
-        .await?;
-    }
-    for (owner, peer) in [(&a.id, &sender), (&sender, &a.id)] {
-        let ac = account(&mut tx, owner, false).await?;
-        let version = latest(&mut tx, owner, "met")
-            .await?
-            .map(|e| e.version)
-            .unwrap_or(0);
-        let min = if ac.share_met_history { 1 } else { version + 1 };
-        // The close-friends version current now: the newcomer gets a (decoy) packet for it.
-        let close_min = latest(&mut tx, owner, "close")
-            .await?
-            .map(|e| e.version)
-            .unwrap_or(1)
-            .max(1);
-        if connection(&mut tx, owner, peer)
-            .await?
-            .is_some_and(|c| c.active)
-        {
-            return Err(ApiError::new(409, "already_connected"));
-        }
-        sqlx::query("INSERT INTO connections(owner_id,peer_id,request_id,min_met_version,min_close_version)VALUES($1,$2,$3,$4,$5)ON CONFLICT(owner_id,peer_id)DO UPDATE SET active=true,close=false,request_id=excluded.request_id,min_met_version=excluded.min_met_version,min_close_version=excluded.min_close_version").bind(owner).bind(peer).bind(&id).bind(min).bind(close_min).execute(&mut *tx).await?;
-        if !ac.share_met_history {
-            sqlx::query(
-                "UPDATE accounts SET met_min_version=greatest(met_min_version,$1)WHERE id=$2",
-            )
-            .bind(min)
-            .bind(owner)
-            .execute(&mut *tx)
-            .await?;
-        }
-    }
+    let require_paid = r.get::<Option<i64>, _>("code_expires_at").is_none()
+        && r.get::<Option<String>, _>("via").is_none();
+    activate_connection(&s, &mut tx, &id, &sender, &a.id, require_paid).await?;
     sqlx::query("UPDATE connection_requests SET state='accepted',signed_acceptance=$1 WHERE id=$2")
         .bind(d.value())
         .bind(&id)
@@ -703,6 +659,63 @@ async fn accept(
     tx.commit().await?;
     Ok(Json(json!({"state":"accepted","key_sharing":"pending"})))
 }
+/// Activate both directions and charge guest limits in the transaction that records consent.
+pub(crate) async fn activate_connection(
+    s: &AppState,
+    conn: &mut PgConnection,
+    id: &str,
+    sender: &str,
+    recipient: &str,
+    require_paid: bool,
+) -> Result<()> {
+    let mut ids = [recipient.to_owned(), sender.to_owned()];
+    ids.sort();
+    for i in &ids {
+        let actor = account(conn, i, true).await?;
+        // People who met in person (QR) or through an invite link need no paid plan.
+        if require_paid {
+            paid(&s.settings, &actor)?;
+        }
+        crate::anonymous::charge_connection(
+            conn,
+            &actor,
+            s.settings.limits.guest_daily_connections,
+        )
+        .await?;
+    }
+    for (owner, peer) in [(recipient, sender), (sender, recipient)] {
+        let ac = account(conn, owner, false).await?;
+        let version = latest(conn, owner, "met")
+            .await?
+            .map(|e| e.version)
+            .unwrap_or(0);
+        let min = if ac.share_met_history { 1 } else { version + 1 };
+        // The close-friends version current now: the newcomer gets a (decoy) packet for it.
+        let close_min = latest(conn, owner, "close")
+            .await?
+            .map(|e| e.version)
+            .unwrap_or(1)
+            .max(1);
+        if connection(conn, owner, peer)
+            .await?
+            .is_some_and(|c| c.active)
+        {
+            return Err(ApiError::new(409, "already_connected"));
+        }
+        sqlx::query("INSERT INTO connections(owner_id,peer_id,request_id,min_met_version,min_close_version)VALUES($1,$2,$3,$4,$5)ON CONFLICT(owner_id,peer_id)DO UPDATE SET active=true,close=false,request_id=excluded.request_id,min_met_version=excluded.min_met_version,min_close_version=excluded.min_close_version").bind(owner).bind(peer).bind(id).bind(min).bind(close_min).execute(&mut *conn).await?;
+        if !ac.share_met_history {
+            sqlx::query(
+                "UPDATE accounts SET met_min_version=greatest(met_min_version,$1)WHERE id=$2",
+            )
+            .bind(min)
+            .bind(owner)
+            .execute(&mut *conn)
+            .await?;
+        }
+    }
+    Ok(())
+}
+
 /// The recipient declines a pending request (idempotent). The sender sees `declined` in
 /// `/connections/requests` and may send a new request later.
 async fn decline(

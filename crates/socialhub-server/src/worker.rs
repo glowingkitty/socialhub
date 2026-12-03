@@ -131,7 +131,12 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
             .execute(&mut *tx)
             .await?;
     }
-    sqlx::query("DELETE FROM connection_codes WHERE expires_at <= extract(epoch FROM now()) - 5")
+    sqlx::query(
+        "DELETE FROM connection_scan_tickets WHERE expires_at <= extract(epoch FROM now())",
+    )
+    .execute(&mut *tx)
+    .await?;
+    sqlx::query("DELETE FROM connection_codes WHERE expires_at <= extract(epoch FROM now()) - 605")
         .execute(&mut *tx)
         .await?;
     sqlx::query("DELETE FROM anonymous_daily_usage WHERE day < (now() AT TIME ZONE 'UTC')::date")

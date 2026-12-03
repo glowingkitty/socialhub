@@ -1,10 +1,11 @@
+import { profileLinkAccount } from "../private-messengers";
 /**
  * The real backend (hidden test build only): the shared Rust client core in a Worker.
  * This module is the only code that talks to the worker; it maps core results into the UI's
  * observable `demo` store, so pages render real contacts and posts exactly like fixtures.
  */
 import { fold, fromWire, normalizeTag, splitInterests, toWire } from "../interests";
-import { demo, notify, type ContactDraft } from "../demo";
+import { demo, emptyDraft, notify, type ContactDraft } from "../demo";
 import { setPhotoLoader } from "../photo-store";
 import { forgetIdentityKey, rememberIdentityKey } from "../generated-avatar";
 import { avatarSrc } from "../media";
@@ -859,14 +860,20 @@ const socialSource = {
   async requests() {
     const rows = await core<CoreRequest[]>("connection_requests");
     const map = requestView;
+    const direct = (await core<CoreRequest[]>("connection_requests", { scanned: true })).map(map);
     return {
+      direct,
       incoming: rows.filter((row) => (row.direction ?? "incoming") === "incoming").map(map),
       outgoing: rows.filter((row) => row.direction === "outgoing").map(map),
     };
   },
   async names() {
-    const synced = await core<{ names: Record<string, string>; private_names?: Record<string, string>; mutuals?: Record<string, string[]> }>("peer_cards_sync");
+    const synced = await core<{ names: Record<string, string>; private_names?: Record<string, string>; mutuals?: Record<string, string[]>; meeting_places?: Record<string, import("../types").MeetingPlace> }>("peer_cards_sync");
     applyMutuals(synced.mutuals);
+    for (const [peer, place] of Object.entries(synced.meeting_places ?? {})) {
+      const connected = demo.people.find(({ id }) => id === personId(peer));
+      if (connected && JSON.stringify(connected.meetingPlace) !== JSON.stringify(place)) connected.meetingPlace = place;
+    }
     // Connections are shown by their private name; everyone else by their username.
     const names = { ...synced.names, ...synced.private_names };
     const before = JSON.stringify(social.names);
@@ -1464,6 +1471,25 @@ const realBackend: Backend = {
       // Only an account has a username for the QR text; a guest's name stays in the encrypted
       // private profile (the QR's key opens it), never in the QR in clear text.
       return { ...code, username: session.phase === "signed_in" ? session.status?.account?.username ?? "" : "" };
+    },
+    async preview({ token, key, username }) {
+      await startRealBackend();
+      const { ticket, peer, shared } = await core<{ ticket: string; peer: CorePerson; shared: SharedProfile | null }>("connection_preview", { token, key });
+      const draft = shared ? sharedToDraft(shared) : {};
+      return {
+        ticket, peer,
+        draft: { ...emptyDraft(), ...draft, name: draft.name || username || peer.username || "Someone nearby",
+          accounts: [profileLinkAccount(personId(peer.id)), ...(draft.accounts ?? [])] },
+      };
+    },
+    async redeem(ticket, token, peer) {
+      await connectDevice("connect");
+      await core("connection_redeem", { ticket, token, peer });
+      await refreshConnections();
+      void pollSocial();
+    },
+    async sharePlace(peer, place) {
+      await core("meeting_place_share", { peer_id: peer, place });
     },
     async scan(token) {
       await connectDevice("connect");

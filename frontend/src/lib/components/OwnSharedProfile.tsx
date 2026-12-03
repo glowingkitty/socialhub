@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { backend } from "#lib/backend";
 import { notify, type ContactDraft } from "#lib/demo";
-import { MESSENGER_FIELDS, messengerEntries, withMessenger, withoutMessenger, type MessengerEntry, type MessengerField } from "#lib/private-messengers";
+import { MESSENGER_FIELDS, messengerCaption, messengerEntries, withMessenger, withoutMessenger, type MessengerEntry, type MessengerField } from "#lib/private-messengers";
 import type { CoreAccount, SharedProfile } from "#lib/backend/types";
 import type { LinkedAccount } from "#lib/types";
 import PlatformIcon, { type IconPlatform } from "./PlatformIcon";
@@ -79,7 +79,7 @@ export default function OwnSharedProfile() {
                 <PlatformIcon platform={icon(entry.field)} />
               </span>
             )}
-            <small data-component="PrivateMessengers">{entry.value}</small>
+            <small data-component="PrivateMessengers">{messengerCaption(entry)}</small>
           </li>
         ))}
         <li data-component="PrivateMessengers">

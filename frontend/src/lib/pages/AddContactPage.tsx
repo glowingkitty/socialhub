@@ -1,3 +1,4 @@
+import { queueConnectionScan } from "#lib/connection-scan";
 import { parseConnectionQr } from "#lib/connection-qr";
 import { takeAccepted } from "#lib/accepted-contact";
 import { friendlyError } from "#lib/backend/errors";
@@ -264,9 +265,7 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
   function scanned(text: string) {
     const code = REAL_BACKEND && !scanPlatform && connections ? parseConnectionQr(text) : null;
     if (code) {
-      // Continue in the contact form, prefilled from their encrypted private profile; nothing
-      // is sent until the contact is saved.
-      void prefillFromQr(code);
+      queueConnectionScan(code);
       return true;
     }
     const person = !REAL_BACKEND && socialHubPerson(text, contactPeople, window.location.origin);
@@ -297,22 +296,6 @@ export default function AddContactPage({ initialView = "scan", camera = true, pe
       homeCities: city ? [[city, person.country].filter(Boolean).join(", ")] : [],
       accounts: [profileLinkAccount(person.id), ...shared],
       photo,
-    });
-  }
-
-  /** A real connection QR: decrypt their private profile with the key from the code. */
-  async function prefillFromQr(code: { token: string; username: string; key?: string }) {
-    const name = code.username || "Someone nearby";
-    let profile: Awaited<ReturnType<NonNullable<ReturnType<typeof backend>["privateProfile"]>>> | null = null;
-    if (code.key && backend().privateProfile) {
-      profile = await backend().privateProfile!(code.token, code.key).catch(() => null);
-    }
-    setPendingConnect({ token: code.token, personId: profile?.personId, name: profile?.name || name });
-    startPrefilled({
-      ...emptyDraft(),
-      ...(profile?.draft ?? {}),
-      name: profile?.name || name,
-      accounts: [...(profile?.personId ? [profileLinkAccount(profile.personId)] : []), ...(profile?.draft.accounts ?? [])],
     });
   }
 

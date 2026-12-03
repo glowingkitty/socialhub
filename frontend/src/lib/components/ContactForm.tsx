@@ -339,6 +339,7 @@ export default function ContactForm(props: Props) {
               />
             </label>
             <PlacePicker
+              previousPlaces={demo.contacts.flatMap(({ meetingPlace }) => meetingPlace ? [meetingPlace] : [])}
               value={draft.meetingPlace}
               onChange={changePlace}
               autoLocate={props.autoLocate}

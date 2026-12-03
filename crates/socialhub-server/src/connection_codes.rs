@@ -17,6 +17,8 @@ use sqlx::{FromRow, PgConnection};
 
 const ROTATION_SECONDS: i64 = 25;
 const GRACE_SECONDS: i64 = 5;
+const TICKET_SECONDS: i64 = 600;
+const SCAN_LIMIT: limits::Window = limits::Window::new(Some(15), Some(120), None);
 const ACCOUNT_USES: i32 = 10;
 
 pub fn router() -> Router<AppState> {
@@ -24,6 +26,8 @@ pub fn router() -> Router<AppState> {
         .route("/connections/code", post(issue))
         .route("/connections/code/inspect", post(inspect))
         .route("/connections/code/scan", post(scan))
+        .route("/connections/code/preview", post(preview))
+        .route("/connections/code/redeem", post(redeem))
 }
 
 fn now() -> i64 {
@@ -283,6 +287,124 @@ async fn scan(
     tx.commit().await?;
     crate::invite_links::notify_request(&s, &peer.id);
     Ok(Json(json!({"id":id,"state":"pending"})))
+}
+
+/// A preview proves possession of a currently displayed QR without identifying the scanner.
+async fn preview(
+    State(s): State<AppState>,
+    ip: ClientIp,
+    ApiJson(input): ApiJson<Code>,
+) -> Result<Json<Value>> {
+    limits::check(
+        &s,
+        &[limits::Subject {
+            scope: "qr-preview",
+            who: &ip.key(),
+            window: &SCAN_LIMIT,
+        }],
+        "qr_rate_limited",
+    )
+    .await?;
+    let token = Token::parse(&input.token, "")?;
+    let mut conn = s.pool.acquire().await?;
+    let code = token.load(&mut conn, false).await?;
+    let limit = if code.one_use { 1 } else { ACCOUNT_USES };
+    if code.uses >= limit {
+        return Err(ApiError::new(409, "connection_code_used"));
+    }
+    let peer = account(&mut conn, token.issuer, false).await?;
+    drop(conn);
+    let profile = match crate::private_profile::stored(&s, token.issuer).await {
+        Ok((version, packet)) => {
+            crate::private_profile::reader_view(token.issuer, version, &packet)
+        }
+        Err(error) if error.status.as_u16() == 404 => Value::Null,
+        Err(error) => return Err(error),
+    };
+    let ticket = random_token();
+    sqlx::query("INSERT INTO connection_scan_tickets(digest,issuer_id,code_expires_at,expires_at) VALUES($1,$2,$3,$4)")
+        .bind(digest(&json!(ticket))).bind(token.issuer).bind(token.expires_at).bind(now() + TICKET_SECONDS)
+        .execute(&s.pool).await?;
+    Ok(Json(
+        json!({"ticket":ticket,"peer":public(&peer),"profile":profile}),
+    ))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Redeem {
+    ticket: String,
+    request: SignedPacket,
+    intro: Value,
+}
+
+async fn redeem(
+    State(s): State<AppState>,
+    ip: ClientIp,
+    h: HeaderMap,
+    ApiJson(input): ApiJson<Redeem>,
+) -> Result<Json<Value>> {
+    let actor = current_device(&s, &h).await?;
+    let mut tx = s.pool.begin().await?;
+    let hash = digest(&json!(input.ticket));
+    let (issuer, expiry, request_id): (String, i64, Option<String>) = sqlx::query_as(
+        "SELECT issuer_id,code_expires_at,request_id FROM connection_scan_tickets
+         WHERE digest=$1 AND expires_at>$2 FOR UPDATE",
+    )
+    .bind(&hash)
+    .bind(now())
+    .fetch_optional(&mut *tx)
+    .await?
+    .ok_or_else(|| ApiError::new(410, "connection_code_expired"))?;
+    let peer = account(&mut tx, &issuer, false).await?;
+    let id = validate_request(&input.request, &actor, &peer)?;
+    if let Some(request_id) = request_id {
+        let own: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM connection_requests WHERE id=$1 AND sender_id=$2)",
+        )
+        .bind(&request_id)
+        .bind(&actor.id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if own {
+            return Ok(Json(json!({"id":request_id,"state":"accepted"})));
+        }
+        return Err(ApiError::new(409, "connection_code_used"));
+    }
+    let code: StoredCode = sqlx::query_as(
+        "SELECT secret,uses,one_use FROM connection_codes WHERE issuer_id=$1 AND expires_at=$2 FOR UPDATE",
+    ).bind(&issuer).bind(expiry).fetch_one(&mut *tx).await?;
+    if crate::social::connected(&mut tx, &actor.id, &issuer).await? {
+        return Ok(Json(json!({"state":"accepted"})));
+    }
+    let uses = code.next_use(&actor)?;
+    if !crate::invite_links::valid_intro(&input.intro) {
+        return Err(ApiError::invalid("invalid_intro"));
+    }
+    crate::social::charge_request(&s, &actor, &ip).await?;
+    crate::strikes::check_not_suspended(&s, &peer).await?;
+    sqlx::query("INSERT INTO connection_requests(id,sender_id,recipient_id,state,signed_request,via,intro,code_expires_at)
+                 VALUES($1,$2,$3,'accepted',$4,'qr',$5,$6)")
+        .bind(id).bind(&actor.id).bind(&issuer).bind(input.request.value()).bind(&input.intro).bind(expiry)
+        .execute(&mut *tx).await?;
+    crate::social::activate_connection(&s, &mut tx, id, &actor.id, &issuer, false).await?;
+    sqlx::query("UPDATE connection_codes SET uses=$3 WHERE issuer_id=$1 AND expires_at=$2")
+        .bind(&issuer)
+        .bind(expiry)
+        .bind(uses)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE connection_scan_tickets SET request_id=$2 WHERE digest=$1")
+        .bind(&hash)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("INSERT INTO outbox(topic,object_id) VALUES('connection.accepted',$1)")
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"id":id,"state":"accepted"})))
 }
 
 #[cfg(test)]

@@ -343,3 +343,5 @@ h1[data-component="ShareProfile"] {
     font-size: 10px;
   }
 }
+
+.share-profile .qr-copy { display: grid; padding: 0; border: 0; border-radius: 6px; background: white; }
