@@ -7,6 +7,8 @@ fullscreen post viewers, guest author posts, passkey recovery, and social profil
 changes. The deployed browser bundle `index-CW1Tr-p_.js` matched the local staging artifact byte
 for byte. The API health check, Apple passkey association, and guest Posts and People browser
 smoke checks passed on phone and desktop.
+The deployed scanner recognized synthetic LinkedIn, TikTok, Bluesky and Mastodon profile
+codes on the 390 px phone and 1440 px desktop viewports.
 
 `E2B playwright passed d5963f8b2f08 2m51s` covered 62 phone and desktop checks.
 `E2B web-core passed 52b56fe336d6 8m57s` covered real-backend passkey recovery and author posts.
