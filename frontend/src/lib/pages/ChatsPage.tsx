@@ -70,6 +70,7 @@ import { applyFixtureMessageAction } from "#lib/fixture-messages";
 import { ChatMessageActions, ChatMessageDialog, MediaExpiryTile, Quote } from "#lib/components/ChatMessageActions";
 import { forgetChatMedia } from "#lib/chat-media";
 import { reducedMotion } from "#lib/motion";
+import { senderColorSlots } from "#lib/message-presentation";
 
 /** Prepared items of the sender's own messages still sending (for Retry), by message id. */
 const sendingMedia = new Map<string, { chatId: string; text: string; items: ChatItem[]; expiry?: ChatMediaPolicy; replyTo?: string }>();
@@ -438,6 +439,11 @@ export default function ChatsPage({
 
   const pins = selected?.messages.filter(({ pinnedAt }) => !!pinnedAt).sort((a, b) => b.pinnedAt! - a.pinnedAt!) ?? [];
   const pin = pins[state.pinnedIndex % pins.length];
+  const groupChat = !!selected && isGroup(selected);
+  const authorColors = selected && groupChat ? senderColorSlots([
+    ...selected.personIds,
+    ...selected.messages.filter(message => !message.system && !message.call).map(message => message.authorId),
+  ].filter(id => id !== "me")) : undefined;
   const checked = selected?.messages.filter(({ id }) => state.checked?.includes(id)) ?? [];
   const quoted = state.reply && selected?.messages.find(({ id }) => id === state.reply?.id);
 
@@ -998,7 +1004,7 @@ export default function ChatsPage({
                 ) : null}
                 {selected.messages.length ? (
                   selected.messages.map((message) => {
-                    const hasAuthor = isGroup(selected) && message.authorId !== "me";
+                    const hasAuthor = groupChat && message.authorId !== "me";
                     const person = hasAuthor ? personById(message.authorId) : undefined;
                     const author = person?.id === message.authorId ? person : undefined;
                     return message.call ? (
@@ -1035,6 +1041,7 @@ export default function ChatsPage({
                         ) : undefined}
                         authorName={hasAuthor ? author?.handle || author?.name || "Someone" : undefined}
                         authorAvatar={author?.avatar}
+                        authorColor={authorColors?.get(message.authorId)}
                       ></MessageBubble>
                       {message.attachment && remoteChats ? (
                         <button className="button outline" onClick={() => {

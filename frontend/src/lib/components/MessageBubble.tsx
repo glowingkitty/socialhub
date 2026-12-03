@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { type CSSProperties, type ReactNode } from "react";
 import { useStore } from "#lib/store";
 import { avatarSrc, fnv1a } from "#lib/media";
 import { messageEditedTime, messageTextParts } from "#lib/message-presentation";
@@ -12,6 +12,7 @@ interface Props {
   own: boolean;
   authorName?: string;
   authorAvatar?: string;
+  authorColor?: number;
   /** Photos and videos (ChatMediaGrid), above the caption. */
   media?: ReactNode;
   quote?: ReactNode;
@@ -20,6 +21,8 @@ export default function MessageBubble(props: Props) {
   useStore();
   const { message, own, authorName, authorAvatar, media, chatId, quote } = props;
   const author = own ? undefined : authorName;
+  const color = props.authorColor ?? fnv1a(message.authorId) % 8;
+  const customHue = color >= 8 ? ((color - 8) * 137.508) % 360 : undefined;
   const avatar = author ? avatarSrc({ id: message.authorId, name: author, avatar: authorAvatar ?? "" }) : undefined;
   const edit = message.editedAt !== undefined ? new Date(message.editedAt) : undefined;
   const time = edit ? messageEditedTime(edit.getTime(), message.sentAt) : message.time;
@@ -33,7 +36,8 @@ export default function MessageBubble(props: Props) {
           className={["bubble", message.sticker ? "sticker" : "", media ? "has-media" : ""].filter(Boolean).join(" ")}
           data-component="MessageBubble"
         >
-          {author && <strong data-component="MessageBubble" data-author-color={fnv1a(message.authorId) % 8}>{author}</strong>}
+          {author && <strong data-component="MessageBubble" data-author-color={color}
+            style={customHue === undefined ? undefined : { "--message-author-hue": customHue } as CSSProperties}>{author}</strong>}
           {message.forwarded && <small>Forwarded</small>}
           {quote}
           {media}

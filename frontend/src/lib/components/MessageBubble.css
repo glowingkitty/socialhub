@@ -49,7 +49,9 @@
   font-size: 0.7rem;
   margin-bottom: 0.25rem;
 }
-.bubble[data-component="MessageBubble"] strong[data-author-color] { color: var(--message-author-color); }
+.bubble[data-component="MessageBubble"] strong[data-author-color] {
+  color: var(--message-author-color, light-dark(hsl(var(--message-author-hue) 56% 34%), hsl(var(--message-author-hue) 68% 73%)));
+}
 [data-author-color="0"] { --message-author-color: light-dark(#9a4233, #ffa28f); }
 [data-author-color="1"] { --message-author-color: light-dark(#126568, #77d6d4); }
 [data-author-color="2"] { --message-author-color: light-dark(#855116, #ffc776); }
