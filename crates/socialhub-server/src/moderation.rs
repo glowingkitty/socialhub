@@ -17,6 +17,7 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
+use std::{borrow::Cow, io::Cursor};
 
 /// Guideline categories. `none` means no violation.
 pub const CATEGORIES: [&str; 11] = [
@@ -581,6 +582,33 @@ fn failure_cause(prefix: &str, e: &reqwest::Error) -> String {
     }
 }
 
+/// TypeSafe requires each edge to be at least 280 px. A 480 px preview of a 16:9 video
+/// is 480 × 270. Pad the preview for this provider so it can still check all its pixels.
+fn jev_image_bytes(image: &Image) -> Option<Cow<'_, [u8]>> {
+    const MIN_EDGE: u32 = 280;
+    let reader = image::ImageReader::new(Cursor::new(&image.bytes))
+        .with_guessed_format()
+        .ok()?;
+    let format = reader.format()?;
+    let (width, height) = reader.into_dimensions().ok()?;
+    if width >= MIN_EDGE && height >= MIN_EDGE {
+        return Some(Cow::Borrowed(&image.bytes));
+    }
+
+    let decoded = image::load_from_memory(&image.bytes).ok()?.to_rgb8();
+    let (padded_width, padded_height) = (width.max(MIN_EDGE), height.max(MIN_EDGE));
+    let mut padded = image::RgbImage::from_pixel(padded_width, padded_height, image::Rgb([127; 3]));
+    image::imageops::overlay(
+        &mut padded,
+        &decoded,
+        ((padded_width - width) / 2).into(),
+        ((padded_height - height) / 2).into(),
+    );
+    let mut output = Cursor::new(Vec::new());
+    padded.write_to(&mut output, format).ok()?;
+    Some(Cow::Owned(output.into_inner()))
+}
+
 async fn jev(s: &ModerationSettings, input: &Input, started: Instant) -> Result<Verdict> {
     let image_count = if s.images {
         input.images.len().min(4)
@@ -605,17 +633,23 @@ async fn jev(s: &ModerationSettings, input: &Input, started: Instant) -> Result<
     let mut body = json!({"model":s.typesafe_model,"state":jev_state(input, &ids),"questions":jev_questions(input.context)});
     if !images.is_empty() {
         // Request-level assets; each UUID is referenced by a string value in `state`.
-        body["assets"] = images
-            .iter()
-            .map(|(id, i)| {
-                let format = if i.mime == "image/png" { "png" } else { "jpg" };
-                (
-                    id.clone(),
-                    json!({"type":"image","format":format,"data_base64":STANDARD.encode(&i.bytes)}),
-                )
-            })
-            .collect::<serde_json::Map<_, _>>()
-            .into();
+        let mut assets = serde_json::Map::new();
+        for (id, image) in &images {
+            let bytes = jev_image_bytes(image).ok_or_else(|| {
+                ApiError::new(503, "moderation_unavailable")
+                    .with(json!({"cause": "typesafe_media_invalid"}))
+            })?;
+            let format = if image.mime == "image/png" {
+                "png"
+            } else {
+                "jpg"
+            };
+            assets.insert(
+                id.clone(),
+                json!({"type":"image","format":format,"data_base64":STANDARD.encode(bytes)}),
+            );
+        }
+        body["assets"] = assets.into();
     }
     let mut calls = 0;
     let mut cause = String::from("no_provider_route");
@@ -721,6 +755,32 @@ mod tests {
 
     fn settings() -> ModerationSettings {
         ModerationSettings::default()
+    }
+
+    #[test]
+    fn jev_pads_small_post_previews_without_resizing_the_picture() {
+        for (width, height) in [(480, 270), (270, 480), (160, 140), (480, 280)] {
+            let mut output = Cursor::new(Vec::new());
+            image::RgbImage::from_pixel(width, height, image::Rgb([10, 20, 90]))
+                .write_to(&mut output, image::ImageFormat::Png)
+                .unwrap();
+            let input = Image {
+                mime: "image/png",
+                bytes: output.into_inner(),
+            };
+            let padded = jev_image_bytes(&input).unwrap();
+            let decoded = image::load_from_memory(&padded).unwrap().to_rgb8();
+            assert_eq!(decoded.dimensions(), (width.max(280), height.max(280)));
+            if width < 280 || height < 280 {
+                assert_eq!(*decoded.get_pixel(0, 0), image::Rgb([127; 3]));
+                assert_eq!(
+                    *decoded.get_pixel(decoded.width() / 2, decoded.height() / 2),
+                    image::Rgb([10, 20, 90])
+                );
+            } else {
+                assert!(matches!(padded, Cow::Borrowed(_)));
+            }
+        }
     }
 
     #[test]
