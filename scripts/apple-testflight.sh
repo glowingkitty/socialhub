@@ -322,7 +322,7 @@ PLIST
 # installer certificates from the build keychain.
 manual_profiles=0
 manual_options() { # $1 label (iOS|macOS) -> path of the manual ExportOptions plist
-  local name="SocialHub $1 App Store release" file="$out/ExportOptions-manual-$1.plist" installer=""
+  local name="SocialHub $1 App Store release $build" file="$out/ExportOptions-manual-$1.plist" installer=""
   [[ "$1" == macOS ]] && installer="<key>installerSigningCertificate</key><string>3rd Party Mac Developer Installer</string>"
   cat > "$file" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -351,7 +351,7 @@ export_upload() { # $1 archive name, $2 label
     say "$2: automatic export failed; retrying with the release profiles and the local distribution certificate"
     if (( ! manual_profiles )); then
       xcrun swiftc -O -o apple/build/asc-release-profiles apple/scripts/asc-release-profiles.swift > "$out/asc-release-profiles.log" 2>&1 \
-        && apple/build/asc-release-profiles --bundle-id dev.socialhub.app >> "$out/asc-release-profiles.log" 2>&1 \
+        && SOCIALHUB_RELEASE_BUILD="$build" apple/build/asc-release-profiles --bundle-id dev.socialhub.app >> "$out/asc-release-profiles.log" 2>&1 \
         || { sed 's/^/[testflight]   /' "$out/asc-release-profiles.log" | tail -5; die "could not refresh the release profiles (see $out/asc-release-profiles.log)"; }
       manual_profiles=1
     fi

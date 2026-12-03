@@ -5,11 +5,9 @@
 //   xcrun swiftc -O -o apple/build/asc-release-profiles apple/scripts/asc-release-profiles.swift
 //   apple/build/asc-release-profiles --bundle-id dev.socialhub.app
 //
-// For each of "SocialHub iOS App Store release" (IOS_APP_STORE) and "SocialHub macOS App Store
-// release" (MAC_APP_STORE): deletes the old profile of that name (so it picks up the App ID's
-// current capabilities, e.g. Associated Domains, Push Notifications), creates a new one with every
-// DISTRIBUTION (Apple Distribution) certificate of the team, and installs it in
-// ~/Library/MobileDevice/Provisioning Profiles. Prints one line per profile (name, type, uuid).
+// Creates one profile per platform from the App ID's current capabilities, bound to the
+// Apple Distribution identity in the build keychain. Xcode 16 and later loads the profiles
+// from ~/Library/Developer/Xcode/UserData/Provisioning Profiles. Prints name, type and UUID.
 // Auth: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH (.p8); the key, its ids and the token are never printed.
 // Exit: 0 both installed; 2 key rejected or no permission; 1 anything else.
 import CryptoKit
@@ -32,6 +30,31 @@ while !args.isEmpty {
     }
 }
 guard !bundleIdentifier.isEmpty else { fail(1, "--bundle-id is required") }
+let build = env["SOCIALHUB_RELEASE_BUILD"] ?? String(Int(Date().timeIntervalSince1970))
+guard !build.isEmpty, build.utf8.allSatisfy({ (48...57).contains($0) }) else { fail(1, "invalid release build number") }
+
+func localDistributionFingerprints() -> Set<String> {
+    let security = Process()
+    security.executableURL = URL(fileURLWithPath: "/usr/bin/security")
+    var arguments = ["find-identity", "-v", "-p", "codesigning"]
+    if let keychain = env["SOCIALHUB_BUILD_KEYCHAIN"], !keychain.isEmpty {
+        arguments.append((keychain as NSString).expandingTildeInPath)
+    }
+    security.arguments = arguments
+    let pipe = Pipe()
+    security.standardOutput = pipe
+    do { try security.run() } catch { fail(1, "cannot inspect the build keychain") }
+    let output = pipe.fileHandleForReading.readDataToEndOfFile()
+    security.waitUntilExit()
+    guard security.terminationStatus == 0 else { fail(1, "cannot read signing identities from the build keychain") }
+    return Set(String(decoding: output, as: UTF8.self).split(separator: "\n").compactMap { line in
+        guard line.contains("Apple Distribution:"),
+              let fingerprint = line.split(whereSeparator: \.isWhitespace).dropFirst().first,
+              fingerprint.count == 40 else { return nil }
+        return fingerprint.lowercased()
+    })
+}
+
 
 func base64URL(_ data: Data) -> String {
     data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
@@ -82,30 +105,40 @@ let (_, bundles) = await request("GET", "/v1/bundleIds", query: [("filter[identi
 guard let bundle = ((bundles["data"] as? [JSON]) ?? []).first(where: {
     (($0["attributes"] as? JSON)?["identifier"] as? String) == bundleIdentifier
 })?["id"] as? String else { fail(1, "no App ID \(bundleIdentifier)") }
-let (_, certificates) = await request("GET", "/v1/certificates", query: [("filter[certificateType]", "DISTRIBUTION"), ("limit", "50")])
-let certs = ((certificates["data"] as? [JSON]) ?? []).compactMap { $0["id"] as? String }
-guard !certs.isEmpty else { fail(1, "the team has no Apple Distribution certificate") }
+let fingerprints = localDistributionFingerprints()
+guard !fingerprints.isEmpty else { fail(1, "the build keychain has no valid Apple Distribution certificate with its private key") }
+let (certificateStatus, certificates) = await request("GET", "/v1/certificates", query: [("filter[certificateType]", "DISTRIBUTION"), ("limit", "50")])
+guard certificateStatus == 200 else { fail(1, "could not list distribution certificates: \(certificateStatus) \(errorText(certificates))") }
+let certificate = ((certificates["data"] as? [JSON]) ?? []).first { entry in
+    guard let attributes = entry["attributes"] as? JSON,
+          let encoded = attributes["certificateContent"] as? String,
+          let der = Data(base64Encoded: encoded) else { return false }
+    let fingerprint = Insecure.SHA1.hash(data: der).map { String(format: "%02x", $0) }.joined()
+    return fingerprints.contains(fingerprint)
+}
+guard let certificateID = certificate?["id"] as? String else {
+    fail(1, "no active App Store Connect distribution certificate matches the build keychain identity")
+}
 
-let folder = NSHomeDirectory() + "/Library/MobileDevice/Provisioning Profiles"
-try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
-for (name, type, ext) in [("SocialHub iOS App Store release", "IOS_APP_STORE", "mobileprovision"),
-                          ("SocialHub macOS App Store release", "MAC_APP_STORE", "provisionprofile")] {
-    let (_, existing) = await request("GET", "/v1/profiles", query: [("filter[name]", name), ("limit", "50")])
-    for old in (existing["data"] as? [JSON]) ?? [] {
-        guard let id = old["id"] as? String else { continue }
-        if let uuid = (old["attributes"] as? JSON)?["uuid"] as? String {
-            try? FileManager.default.removeItem(atPath: "\(folder)/\(uuid).\(ext)")
-        }
-        let (status, object) = await request("DELETE", "/v1/profiles/\(id)")
-        if status != 204 { say("could not delete the old \(name) (\(status) \(errorText(object)))") }
-    }
+let folder = (NSHomeDirectory() as NSString).appendingPathComponent("Library/Developer/Xcode/UserData/Provisioning Profiles")
+do {
+    try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+} catch {
+    fail(1, "cannot create the Xcode provisioning profiles directory")
+}
+for (label, type, ext) in [("iOS", "IOS_APP_STORE", "mobileprovision"),
+                           ("macOS", "MAC_APP_STORE", "provisionprofile")] {
+    let name = "SocialHub \(label) App Store release \(build)"
     let body: JSON = ["data": ["type": "profiles", "attributes": ["name": name, "profileType": type],
                                "relationships": ["bundleId": ["data": ["type": "bundleIds", "id": bundle]],
-                                                 "certificates": ["data": certs.map { ["type": "certificates", "id": $0] }]]]]
+                                                 "certificates": ["data": [["type": "certificates", "id": certificateID]]]]]]
     let (status, created) = await request("POST", "/v1/profiles", body: body)
     guard status == 201, let attributes = (created["data"] as? JSON)?["attributes"] as? JSON,
           let content = attributes["profileContent"] as? String, let data = Data(base64Encoded: content),
-          let uuid = attributes["uuid"] as? String else { fail(1, "could not create \(name): \(status) \(errorText(created))") }
-    guard FileManager.default.createFile(atPath: "\(folder)/\(uuid).\(ext)", contents: data) else { fail(1, "could not install \(name)") }
+          let uuid = attributes["uuid"] as? String, UUID(uuidString: uuid) != nil else {
+        fail(1, "could not create \(name): \(status) \(errorText(created))")
+    }
+    let file = URL(fileURLWithPath: "\(folder)/\(uuid).\(ext)")
+    do { try data.write(to: file, options: .atomic) } catch { fail(1, "could not install \(name)") }
     print("\(name)\t\(type)\t\(uuid)")
 }
