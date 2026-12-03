@@ -104,18 +104,6 @@ const icons = {
       <path d="M2.5 4.5 6 8l3.5-3.5" />
     </svg>
   ),
-  camera: (
-    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.4-2h5l1.4 2h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z" />
-      <circle cx="12" cy="12.5" r="3.4" />
-    </svg>
-  ),
-  pencil: (
-    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z" />
-      <path d="m13.5 6.5 4 4" />
-    </svg>
-  ),
   check: (
     <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
       <path d="m3.5 8.5 3 3 6-7" />
@@ -306,6 +294,7 @@ export default function ProfileHeader(props: Props) {
   // The background fills the visible part of the big circle (real accounts: the one this viewer
   // sees; demo people: their cover). None: the plain accent circle.
   const background = contact ? null : backgroundOf(person);
+  const contactBackground = contact ? photoUrl(contact.backgroundId) : undefined;
   const personId = person?.id;
   useEffect(() => {
     if (personId && !own) backend().profileBackgrounds?.loadHeader?.(personId);
@@ -313,7 +302,7 @@ export default function ProfileHeader(props: Props) {
   // The visible part of the circle as laid out (breakpoints and page layouts move it).
   const section = useRef<HTMLElement>(null);
   const [circle, setCircle] = useState<CSSProperties>({});
-  const shaped = !!background || !!onEditBackground;
+  const shaped = !!background || !!contactBackground || !!onEditBackground;
   useLayoutEffect(() => {
     const node = section.current?.querySelector<HTMLElement>(".header-circle");
     if (!shaped || !node) return;
@@ -363,11 +352,12 @@ export default function ProfileHeader(props: Props) {
           <BackgroundImage src={background.header} crop={background.crop.header} />
         </div>
       ) : null}
+      {contactBackground ? <div className="header-bg" data-has-background="true" aria-hidden="true" data-component="ProfileHeader">
+        <img className="contact-background" src={contactBackground} alt="" />
+      </div> : null}
       {background?.ai ? <AiLabel compact className="header-ai" /> : null}
-      {own && onEditBackground ? (
-        <button type="button" className="header-bg-edit" onClick={onEditBackground} aria-label="Change background" title="Change background" data-component="ProfileHeader">
-          <span className="edit-badge" aria-hidden="true" data-component="ProfileHeader">{icons.pencil}</span>
-        </button>
+      {onEditBackground ? (
+        <button type="button" className="header-bg-edit" onClick={onEditBackground} aria-label="Change background" title="Change background" data-component="ProfileHeader" />
       ) : null}
       <div className="portrait-wrap" data-component="ProfileHeader">
         {photo ? (
@@ -384,10 +374,8 @@ export default function ProfileHeader(props: Props) {
           )
         )}
         {photo && !contact && person?.avatarAi ? <AiLabel compact className="portrait-ai" /> : null}
-        {own && onEditPicture ? (
-          <button type="button" className="portrait-edit" onClick={onEditPicture} aria-label="Change profile pictures" title="Change profile pictures" data-component="ProfileHeader">
-            <span className="edit-badge" aria-hidden="true" data-component="ProfileHeader">{icons.camera}</span>
-          </button>
+        {onEditPicture ? (
+          <button type="button" className="portrait-edit" onClick={onEditPicture} aria-label="Change profile pictures" title="Change profile pictures" data-component="ProfileHeader" />
         ) : null}
         {props.dummy ? <DummyLabel overlay /> : null}
       </div>
@@ -421,7 +409,7 @@ export default function ProfileHeader(props: Props) {
           </button> : null
         ) : contact ? (
           <>
-            <SideAction label="Invite" onClick={onInvite} title={`Invite ${first} to SocialHub`}>
+            <SideAction label="Invite to SocialHub" onClick={onInvite} title={`Invite ${first} to SocialHub`}>
               {icons.invite}
             </SideAction>
             <button type="button" onClick={onMessage} title={messageTitle} className="primary-action" data-component="ProfileHeader">

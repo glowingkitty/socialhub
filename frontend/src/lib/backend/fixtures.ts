@@ -1,3 +1,4 @@
+import { setContactBackground } from "../demo";
 /** The fixture backend: the public demo's browser-local data (`demo.ts`), unchanged behaviour. */
 import { deleteContact, demo, saveContact, saveDemo } from "../demo";
 import { putPhoto } from "../photo-store";
@@ -80,6 +81,9 @@ export const fixtureBackend: Backend = {
     },
   },
   contacts: {
+    async setBackground(id, file) {
+      setContactBackground(id, file ? await putPhoto(file) : undefined);
+    },
     async save(draft, id) {
       const photoId = draft.photo ? await putPhoto(draft.photo) : draft.photoId;
       return saveContact({ ...draft, photo: undefined, photoId }, id);

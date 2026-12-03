@@ -1,3 +1,5 @@
+import ContactMediaViewer from "#lib/components/ContactMediaViewer";
+import { avatarSrc } from "#lib/media";
 import { draftFromContact } from "#lib/demo";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import {
@@ -42,7 +44,7 @@ import ViewControls from "#lib/components/ViewControls";
 import { canViewPost } from "#lib/circles";
 import { mutualConnections } from "#lib/mutual";
 import { relationOf } from "#lib/circle-order";
-import { fixtureSharedEntries, type MessengerEntry } from "#lib/private-messengers";
+import { fixtureSharedEntries, privateRecordFor, type MessengerEntry } from "#lib/private-messengers";
 import ProfileCard from "#lib/components/ProfileCard";
 import EventsPage from "./EventsPage";
 import HomeAddressInput from "#lib/components/HomeAddressInput";
@@ -175,6 +177,10 @@ export default function ProfilePage({
     p.memberIds.includes(personId),
   );
 
+  const linkedContact = !own && !guestSample && !publicProfile && person.connected ? privateRecordFor(personId, demo.contacts) : undefined;
+  const mediaContact = contact
+    ? demo.contacts.find(({ id }) => id === contact.id) ?? contact
+    : linkedContact;
   const tabKey = contact ? `contact:${contact.id}` : personId;
   // Only real shared connections; the tab is left out when there are none.
   const mutuals = contact || own ? [] : mutualConnections(person, demo.people);
@@ -367,9 +373,22 @@ export default function ProfilePage({
     notify("Request withdrawn.");
   }
 
-  function invite() {
+  async function invite() {
     if (!contact) return;
-    void sendInvite(inviteTarget(contact, contactDisplayName(contact).split(" ")[0]), browserInviteEnvironment(notify));
+    const invites = backend().invites;
+    try {
+      if (REAL_BACKEND && !invites?.available()) {
+        guestAccount?.("signup");
+        return;
+      }
+      const url = await invites?.contactLink?.(contact.id);
+      if (REAL_BACKEND && !url) throw new Error("invite_unavailable");
+      const env = browserInviteEnvironment(notify);
+      if (REAL_BACKEND) env.open = (href) => location.assign(href);
+      await sendInvite(inviteTarget(contact, contactDisplayName(contact).split(" ")[0], url), env);
+    } catch (error) {
+      notify(friendlyError(error, "Couldn’t open the invite. Try again."));
+    }
   }
 
   return (
@@ -427,13 +446,20 @@ export default function ProfilePage({
               : own && backend().profileImages?.available() ? () => (state.editingImages = true) : undefined
             : edit}
           onMetAt={showMetHere}
+          {...(mediaContact ? {
+            onEditPicture: () => (state.mediaSheet = "picture"),
+            onEditBackground: contact ? () => (state.mediaSheet = "background") : undefined,
+          } : {})}
           {...(REAL_BACKEND && own && !publicProfile && !contact && backend().profileImages?.available() ? {
             onEditPicture: () => (state.mediaSheet = "picture"),
             onEditBackground: backend().profileBackgrounds?.available() ? () => (state.mediaSheet = "background") : undefined,
           } : {})}
         ></ProfileHeader>
         {state.mediaSheet ? (
-          <ProfileMediaSheet kind={state.mediaSheet} name={displayPerson.privateName || displayPerson.name} onClose={() => (state.mediaSheet = null)} />
+          mediaContact
+            ? <ContactMediaViewer contact={mediaContact} kind={state.mediaSheet}
+                mainPhoto={linkedContact && !contact ? avatarSrc(displayPerson) : undefined} onClose={() => (state.mediaSheet = null)} />
+            : <ProfileMediaSheet kind={state.mediaSheet} name={displayPerson.privateName || displayPerson.name} onClose={() => (state.mediaSheet = null)} />
         ) : null}
         <p role="status" className="sc-profilepage sr-only">
           {state.closeFriendNote}

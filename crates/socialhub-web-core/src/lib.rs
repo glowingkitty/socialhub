@@ -338,17 +338,7 @@ impl<T: Transport + Clone> Session<T> {
             // `{token, expires_at, refresh_in_ms, grace_seconds, profile_key}`: the QR text is
             // `token#u=<name>&k=<profile_key>`. A failure to publish the private profile never
             // blocks the code: `profile_key` is then null and `profile_error` says why.
-            "connection_code" => {
-                let mut code = self.authed(|c| c.connection_code())?;
-                match self.authed(|c| c.private_profile_qr_key()) {
-                    Ok(key) => code["profile_key"] = json!(key),
-                    Err(e) => {
-                        code["profile_key"] = Value::Null;
-                        code["profile_error"] = json!(e.to_string());
-                    }
-                }
-                code
-            }
+            "connection_code" => self.authed(|c| c.connection_code_with_profile())?,
             "meeting_place_share" => {
                 let mut place = args["place"].clone();
                 if let Some(fields) = place.as_object_mut() {
@@ -585,6 +575,11 @@ impl<T: Transport + Clone> Session<T> {
                 self.signed_in()?;
                 self.client.contacts_list()?
             }
+            "contact_background_set" => {
+                self.signed_in()?;
+                let id = self.client.contact_set_background(arg(args, "id")?, bytes)?;
+                self.client.contact_show(&id)?
+            }
             "contact_save" => {
                 self.signed_in()?;
                 let photo = bytes.map(|b| clean_media(b, false)).transpose()?;
@@ -640,7 +635,7 @@ impl<T: Transport + Clone> Session<T> {
                         continue;
                     }
                     let incoming = row["recipient_id"] == account_id;
-                    if scanned && (!incoming || row["via"] != "qr" || !row["acceptance"].is_null()) {
+                    if scanned && (!incoming || (!matches!(row["via"].as_str(), Some("qr" | "contact"))) || !row["acceptance"].is_null()) {
                         continue;
                     }
                     if wanted == "rejected" && !incoming {
@@ -675,6 +670,13 @@ impl<T: Transport + Clone> Session<T> {
             }
             "connection_decline" => self.authed(|c| c.decline_connection(arg(args, "id")?))?,
             // Invite links and silent rejects (docs/specs/invite-links.md).
+            "contact_invite_create" => self.authed(|c| c.create_contact_invite(arg(args, "contact_id")?))?,
+            "contact_invite_redeem" => {
+                let peer = self.authed(|c| c.redeem_contact_invite(arg(args, "token")?, arg(args, "fingerprint")?))?;
+                let _ = self.authed(|c| c.sync_peer_cards());
+                peer
+            }
+            "contact_invites_sync" => json!(self.authed(|c| c.sync_contact_invites())?),
             "invite_link" => self.authed(|c| c.invite_link(args["reset"] == true))?,
             "invite_link_inspect" => {
                 let r = self.authed(|c| {
@@ -1801,7 +1803,10 @@ impl<T: Transport + Clone> Session<T> {
     /// The decrypted photo of a contact (fetched and opened in the core).
     pub fn contact_photo(&mut self, id: &str) -> Result<Vec<u8>> {
         self.signed_in()?;
-        self.client.contact_photo(id)
+        match id.strip_prefix("background:") {
+            Some(id) => self.client.contact_background(id),
+            None => self.client.contact_photo(id),
+        }
     }
 }
 

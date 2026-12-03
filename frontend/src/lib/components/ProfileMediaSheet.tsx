@@ -1,10 +1,10 @@
-import { useId, type ChangeEvent } from "react";
+import { useId, useRef, useState, type ChangeEvent } from "react";
 import { PROFILE_PHOTO_ACCEPT } from "#lib/demo-post-media";
 import { REJECTION_TEXT, useProfileImagePicker, type ProfileImageKind } from "#lib/profile-images";
 import { useBackgroundPicker, type BackgroundKind } from "#lib/profile-backgrounds";
 import { AiLabel } from "./MediaBadges";
 import PersonIcon from "./PersonIcon";
-import PostSheet from "./PostSheet";
+import Modal from "#lib/Modal";
 import ProfileBackgroundPicker from "./ProfileBackgroundPicker";
 import "./ProfileMediaSheet.css";
 
@@ -15,27 +15,40 @@ const AUDIENCE: Record<ProfileImageKind, string> = {
   public: "Public · seen by everyone",
 };
 
-/**
- * Own profile (owner request, 30 Nov 2026): tapping your profile picture or your background opens
- * this sheet with the private and the public one side by side, each with Replace (the same
- * prepare, crop and check pipeline as signup and Edit profile), Reposition (backgrounds) and
- * Remove, or Add when empty. Bottom sheet on phones, a centred card on wide screens; close
- * button, Esc and swipe down close it. Native: ProfileMediaSheet.swift.
- */
+/** Full-screen profile media, with a separate viewer for each audience. */
 export default function ProfileMediaSheet({ kind, name, onClose }: { kind: ProfileMediaKind; name?: string; onClose: () => void }) {
   const titleId = useId();
   const title = kind === "picture" ? "Profile pictures" : "Backgrounds";
+  const [audience, setAudience] = useState<ProfileImageKind>("private");
+  const touch = useRef<{ x: number; y: number } | null>(null);
   return (
-    <PostSheet label={title} closeLabel={`Close ${title.toLowerCase()}`} onClose={onClose}>
-      <div className={`profile-media-sheet ${kind}`} data-component="ProfileMediaSheet">
-        <h2 id={titleId} data-component="ProfileMediaSheet">{title}</h2>
-        <div className="pms-slots" data-component="ProfileMediaSheet">
-          {kind === "picture"
-            ? (["private", "public"] as const).map((k) => <PictureSlot key={k} kind={k} />)
-            : (["private", "public"] as const).map((k) => <BackgroundSlot key={k} kind={k} name={name} />)}
-        </div>
+    <Modal className="profile-media-viewer" aria-labelledby={titleId} onClose={onClose}
+      onTouchStart={(event) => {
+        if (event.touches.length === 1 && !(event.target as Element).closest("button,input,.background-crop-editor"))
+          touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+        else touch.current = null;
+      }}
+      onTouchEnd={(event) => {
+        const start = touch.current;
+        touch.current = null;
+        if (!start) return;
+        const { clientX, clientY } = event.changedTouches[0];
+        const distance = clientX - start.x;
+        if (Math.abs(distance) > 60 && Math.abs(clientY - start.y) < 40) setAudience(distance < 0 ? "public" : "private");
+      }}>
+      <header>
+        <h2 id={titleId}>{title}</h2>
+        <button type="button" className="button outline" onClick={onClose}>Close</button>
+      </header>
+      <div className="profile-media-tabs" role="group" aria-label="Picture audience">
+        {(["private", "public"] as const).map((value) =>
+          <button key={value} type="button" className="button outline" aria-pressed={audience === value}
+            onClick={() => setAudience(value)}>{value === "private" ? "Private" : "Public"}</button>)}
       </div>
-    </PostSheet>
+      <div className={`profile-media-sheet ${kind}`} data-component="ProfileMediaSheet">
+        {kind === "picture" ? <PictureSlot key={audience} kind={audience} /> : <BackgroundSlot key={audience} kind={audience} name={name} />}
+      </div>
+    </Modal>
   );
 }
 

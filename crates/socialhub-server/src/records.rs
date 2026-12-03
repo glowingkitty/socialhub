@@ -18,8 +18,9 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::Row;
 
-const PURPOSES: [&str; 9] = [
+const PURPOSES: [&str; 10] = [
     "contact",
+    "contact_invite",
     "private_profile",
     "device_state",
     "close_friends",

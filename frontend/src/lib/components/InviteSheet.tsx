@@ -49,6 +49,13 @@ export default function InviteSheet() {
     if (!link || !signedIn || !invites) return;
     let active = true;
     setState({ step: "loading" });
+    if (link.forContact && invites.redeemContact) {
+      void invites.redeemContact(link).then(
+        () => { if (active) setState({ step: "connected", avatar: "" }); },
+        (error) => { if (active) setState({ step: "error", message: inviteError(error, name) }); },
+      );
+      return () => { active = false; };
+    }
     invites.inspect(link).then(
       (found) => {
         if (!active) return;
@@ -82,7 +89,7 @@ export default function InviteSheet() {
         <>
           <h2 id="invite-sheet-title" data-component="InviteSheet">{title} invited you to connect</h2>
           <p data-component="InviteSheet">
-            Sign up to send {name} a connection request. {name === "them" ? "They decide" : `${name} decides`} whether you’ve met.
+            {link.forContact ? `Create an account to connect with ${name}.` : <>Sign up to send {name} a connection request. {name === "them" ? "They decide" : `${name} decides`} whether you’ve met.</>}
           </p>
           <p className="muted" data-component="InviteSheet">Without an account you can still connect in person: scan their code when you meet.</p>
           {openAccount ? (
@@ -107,7 +114,7 @@ export default function InviteSheet() {
         </>
       ) : state.step === "connected" ? (
         <>
-          <h2 id="invite-sheet-title" data-component="InviteSheet">You’re already connected</h2>
+          <h2 id="invite-sheet-title" data-component="InviteSheet">{link.forContact ? "You’re connected" : "You’re already connected"}</h2>
           <p data-component="InviteSheet">You and {name} are connected.</p>
           <button type="button" className="button primary" onClick={close} data-component="InviteSheet">Done</button>
         </>

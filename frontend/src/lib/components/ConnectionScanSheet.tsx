@@ -60,9 +60,9 @@ export default function ConnectionScanSheet() {
         setPreview(scanned);
         const id = `acct:${scanned.peer.id}`;
         const existing = privateRecordFor(id, demo.contacts);
-        // Saving to the local encrypted journal opens the name and consent sheet if needed.
-        // No guest registration or introduction is sent until the sheet is accepted.
-        const saved = existing ?? await api.contacts.save(scanned.draft);
+        // The contact is saved locally even if the scanner closes the consent sheet later.
+        // Registration and redemption run after consent.
+        const saved = existing ?? await scan.saveScannedContact(scanned.draft);
         if (active.current !== operation) return;
         setContact(saved);
         await scan.redeem(scanned.ticket, code.token, scanned.peer);

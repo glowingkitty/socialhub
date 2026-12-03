@@ -8,6 +8,7 @@ import { changed } from "./store";
 const DB_NAME = "socialhub-ui-demo-photos";
 const STORE = "photos";
 const MAX_SIDE = 1024;
+const CORE_PHOTO = /^core(?:-background)?:/;
 const urls = new Map<string, string>();
 const loading = new Set<string>();
 const missing = new Set<string>();
@@ -70,7 +71,7 @@ export async function deletePhoto(id: string) {
   const url = urls.get(id);
   if (url) URL.revokeObjectURL(url);
   urls.delete(id);
-  if (id.startsWith("core:")) return;
+  if (CORE_PHOTO.test(id)) return;
   try {
     await run("readwrite", (store) => store.delete(id));
   } catch {
@@ -95,13 +96,13 @@ export function photoUrl(id: string | undefined): string | undefined {
   const cached = urls.get(id);
   if (cached || loading.has(id) || missing.has(id)) return cached;
   loading.add(id);
-  const load = id.startsWith("core:") && coreLoader ? coreLoader(id) : run<Blob | undefined>("readonly", (store) => store.get(id));
+  const load = CORE_PHOTO.test(id) && coreLoader ? coreLoader(id) : run<Blob | undefined>("readonly", (store) => store.get(id));
   load
     .then((blob) => {
       if (blob instanceof Blob) urls.set(id, URL.createObjectURL(blob));
       else {
         missing.add(id);
-        if (blob !== undefined && !id.startsWith("core:")) {
+        if (blob !== undefined && !CORE_PHOTO.test(id)) {
           console.info("Unreadable local contact photo removed.");
           void deletePhoto(id);
         }

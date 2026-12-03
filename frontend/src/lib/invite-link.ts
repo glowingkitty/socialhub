@@ -21,6 +21,7 @@ export interface InviteLink {
   fingerprint: string;
   /** The owner's private name from the link (may be empty). */
   name: string;
+  forContact?: boolean;
 }
 
 export const invite = observable({ link: null as InviteLink | null });
@@ -32,11 +33,12 @@ export function parseInviteLink(pathname: string, hash: string): InviteLink | nu
   const fingerprint = params.get("f") ?? "";
   if (!FINGERPRINT.test(fingerprint)) return null;
   const name = (params.get("n") ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60);
-  return { token: match[1], fingerprint, name };
+  return { token: match[1], fingerprint, name, forContact: params.get("a") === "1" };
 }
 
 export function inviteUrl(link: InviteLink, origin = location.origin): string {
   const fragment = new URLSearchParams({ f: link.fingerprint });
+  if (link.forContact) fragment.set("a", "1");
   if (link.name.trim()) fragment.set("n", link.name.trim());
   return `${origin}/i/${link.token}#${fragment.toString()}`;
 }

@@ -9,7 +9,7 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { open as openFile, readFile, stat } from 'node:fs/promises';
 import { mockPlaces } from '../contact-helpers';
-import { account, acceptProfileSheet, cliDevice, guestName, openAccount, opened, showToCamera, signUp, type Account, acceptRequest } from './backend';
+import { account, acceptProfileSheet, cliDevice, guestName, openAccount, opened, showToCamera, signUp, type Account } from './backend';
 
 const messages = (page: Page) => page.getByRole('log', { name: 'Messages' });
 
@@ -175,7 +175,7 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
     await opened(b);
     await showToCamera(b, bytes);
     await b.getByRole('button', { name: 'Add contact', exact: true }).click();
-    await expect(b.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(ana, { timeout: 30_000 });
+    await expect(b.getByRole('dialog', { name: 'Where did you meet?' })).toBeVisible();
     // Where they met, typed (docs/specs/chat-where-met.md): Ben's private note about Ana.
     // After a scan the picker may already be open (it tries the location by itself).
     const addPlace = b.getByRole('button', { name: /Add where you met/ });
@@ -184,10 +184,10 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
     if (await addPlace.isVisible()) await addPlace.click();
     await place.fill('Zebra Loft Testplace');
     await place.press('Enter');
-    await b.getByRole('button', { name: 'Save and send request' }).click();
+    await b.getByRole('button', { name: 'Save and share' }).click();
     await showToCamera(b, null);
     await a.goto('/#people');
-    await acceptRequest(a, ben);
+
 
     await a.goto('/#chats');
     await opened(a);
@@ -198,7 +198,7 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
     // Locked with the reason (the composer may still be waiting for Ben's device, so no click).
     await expect(mic).toHaveAttribute('aria-disabled', 'true');
     await expect(mic).toHaveAttribute('aria-describedby', 'composer-attach-hint');
-    await expect(a.locator('#composer-attach-hint')).toHaveText('Create an account to send files');
+    await expect(a.locator('#composer-attach-hint')).toHaveText('Create a free account to send photos and files');
     await expect(a.getByRole('timer', { name: 'Recording time' })).toHaveCount(0);
     await expect(a.getByRole('button', { name: 'Attach a file' })).toHaveAttribute('aria-disabled', 'true');
 
@@ -214,7 +214,7 @@ test('guests cannot send voice messages or files; where you met shows in Chats a
     await b.keyboard.press('Control+f');
     await b.getByRole('textbox', { name: 'Search chats', exact: true }).fill('Zebra Loft');
     await expect(b.locator('.chat-item').filter({ hasText: ana })).toBeVisible();
-    await expect(a.getByText('Zebra Loft Testplace')).toHaveCount(0);
+    await expect(a.locator('.chat-header').last().locator('.partner small')).toContainText('Met at Zebra Loft Testplace');
     expect(benRequests.filter((r) => /Zebra Loft|Zebra%20Loft|Zebra\+Loft/.test(r))).toEqual([]);
   } finally {
     for (const c of contexts) await c.close();

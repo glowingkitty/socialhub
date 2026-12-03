@@ -43,6 +43,12 @@ pub fn router() -> Router<AppState> {
         .route("/invite-link", get(own).post(create))
         .route("/invite-links/inspect", post(inspect))
         .route("/invite-links/request", post(request))
+        .route(
+            "/contact-invites",
+            get(contact_claims).post(create_contact_invite),
+        )
+        .route("/contact-invites/inspect", post(inspect_contact_invite))
+        .route("/contact-invites/redeem", post(redeem_contact_invite))
         .route("/connections/{id}/reject", post(reject))
         .route("/connections/{id}/restore", post(restore))
         .route(
@@ -267,6 +273,143 @@ async fn request(
     tx.commit().await?;
     notify_request(&s, &owner);
     Ok(Json(json!({"id":id,"state":"pending"})))
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ContactInvite {
+    token_hash: String,
+}
+
+async fn create_contact_invite(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(input): ApiJson<ContactInvite>,
+) -> Result<Json<Value>> {
+    let owner = current(&s, &h).await?;
+    if input.token_hash.len() != 64 || !input.token_hash.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(ApiError::invalid("invalid_token_hash"));
+    }
+    limits::check(
+        &s,
+        &[limits::Subject {
+            scope: "contact_invite",
+            who: &owner.id,
+            window: &s.settings.limits.invite_link_requests,
+        }],
+        "invite_link_rate_limited",
+    )
+    .await?;
+    let expires = s.now() + chrono::Duration::days(LINK_DAYS);
+    sqlx::query("INSERT INTO contact_invites(token_hash,owner_id,expires_at) VALUES($1,$2,$3)")
+        .bind(input.token_hash)
+        .bind(owner.id)
+        .bind(expires)
+        .execute(&s.pool)
+        .await?;
+    Ok(Json(json!({"expires_at":expires})))
+}
+
+async fn inspect_contact_invite(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(input): ApiJson<Inspect>,
+) -> Result<Json<Value>> {
+    let actor = requester(&s, &h).await?;
+    if !valid_token(&input.token) {
+        return Err(ApiError::new(404, "invite_link_unavailable"));
+    }
+    let mut conn = s.pool.acquire().await?;
+    let row: Option<(String, Option<String>)> = sqlx::query_as(
+        "SELECT i.owner_id,r.sender_id FROM contact_invites i LEFT JOIN connection_requests r ON r.id=i.request_id
+         WHERE i.token_hash=$1 AND (i.expires_at>$2 OR r.sender_id=$3)",
+    ).bind(token_hash(&input.token)).bind(s.now()).bind(&actor.id).fetch_optional(&mut *conn).await?;
+    let (owner, used_by) = row.ok_or_else(|| ApiError::new(404, "invite_link_unavailable"))?;
+    if owner == actor.id {
+        return Err(ApiError::new(409, "own_invite_link"));
+    }
+    if used_by.is_some_and(|id| id != actor.id) {
+        return Err(ApiError::new(404, "invite_link_unavailable"));
+    }
+    let peer = account(&mut conn, &owner, false).await?;
+    Ok(Json(json!({"peer":public(&peer)})))
+}
+
+async fn redeem_contact_invite(
+    State(s): State<AppState>,
+    ip: ClientIp,
+    h: HeaderMap,
+    ApiJson(input): ApiJson<LinkRequest>,
+) -> Result<Json<Value>> {
+    let actor = requester(&s, &h).await?;
+    if !valid_token(&input.token) || !valid_intro(&input.intro) {
+        return Err(ApiError::invalid("invalid_intro"));
+    }
+    let hash = token_hash(&input.token);
+    let mut tx = s.pool.begin().await?;
+    let row: Option<(String, Option<String>, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
+        "SELECT owner_id,request_id,expires_at FROM contact_invites WHERE token_hash=$1 FOR UPDATE",
+    )
+    .bind(&hash)
+    .fetch_optional(&mut *tx)
+    .await?;
+    let (owner, request_id, expires) =
+        row.ok_or_else(|| ApiError::new(404, "invite_link_unavailable"))?;
+    let peer = account(&mut tx, &owner, false).await?;
+    let id = validate_request(&input.request, &actor, &peer)?;
+    if let Some(request_id) = request_id {
+        let own: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM connection_requests WHERE id=$1 AND sender_id=$2)",
+        )
+        .bind(request_id)
+        .bind(&actor.id)
+        .fetch_one(&mut *tx)
+        .await?;
+        if own {
+            return Ok(Json(json!({"state":"accepted"})));
+        }
+        return Err(ApiError::new(404, "invite_link_unavailable"));
+    }
+    if expires <= s.now() {
+        return Err(ApiError::new(404, "invite_link_unavailable"));
+    }
+    crate::social::charge_request(&s, &actor, &ip).await?;
+    crate::strikes::check_not_suspended(&s, &peer).await?;
+    let connected = crate::social::connected(&mut tx, &actor.id, &owner).await?;
+    sqlx::query(
+        "INSERT INTO connection_requests(id,sender_id,recipient_id,state,signed_request,via,intro)
+         VALUES($1,$2,$3,'accepted',$4,'contact',$5)",
+    )
+    .bind(id)
+    .bind(&actor.id)
+    .bind(&owner)
+    .bind(input.request.value())
+    .bind(&input.intro)
+    .execute(&mut *tx)
+    .await?;
+    if !connected {
+        crate::social::activate_connection(&s, &mut tx, id, &actor.id, &owner, false).await?;
+    }
+    sqlx::query("UPDATE contact_invites SET request_id=$2 WHERE token_hash=$1")
+        .bind(&hash)
+        .bind(id)
+        .execute(&mut *tx)
+        .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"state":"accepted"})))
+}
+
+async fn contact_claims(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let owner = current(&s, &h).await?;
+    let rows: Vec<Value> = sqlx::query_scalar(
+        "SELECT json_build_object('token_hash',i.token_hash,'peer_id',r.sender_id)
+         FROM contact_invites i JOIN connection_requests r ON r.id=i.request_id
+         WHERE i.owner_id=$1 ORDER BY r.created_at",
+    )
+    .bind(owner.id)
+    .fetch_all(&s.pool)
+    .await?;
+    Ok(Json(json!({"claims":rows})))
 }
 
 /// The recipient's state change of one of their requests: `from` → `to`.

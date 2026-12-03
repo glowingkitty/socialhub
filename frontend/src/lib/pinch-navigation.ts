@@ -10,9 +10,10 @@ export const pinchExpandEvent = "socialhub:pinch-expand";
 const closeSelector = "[data-pinch-close]";
 
 function surface(target: EventTarget | null) {
-  return target instanceof Element && !target.closest(viewer)
-    ? target.closest<HTMLElement>(`${openSelector}, ${closeSelector}, ${expandSelector}`)
-    : null;
+  if (!(target instanceof Element) || target.closest(viewer)) return null;
+  const control = target.closest("button, a[href], input, select, textarea, [role='button']");
+  if (control && !control.matches(`${openSelector}, ${expandSelector}`)) return null;
+  return target.closest<HTMLElement>(`${openSelector}, ${closeSelector}, ${expandSelector}`);
 }
 
 /**

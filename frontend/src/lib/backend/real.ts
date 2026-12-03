@@ -869,6 +869,10 @@ const socialSource = {
   },
   async names() {
     const synced = await core<{ names: Record<string, string>; private_names?: Record<string, string>; mutuals?: Record<string, string[]>; meeting_places?: Record<string, import("../types").MeetingPlace> }>("peer_cards_sync");
+    if (session.phase === "signed_in" && await core<boolean>("contact_invites_sync").catch(() => false)) {
+      await refreshContacts();
+      void syncNow();
+    }
     applyMutuals(synced.mutuals);
     for (const [peer, place] of Object.entries(synced.meeting_places ?? {})) {
       const connected = demo.people.find(({ id }) => id === personId(peer));
@@ -1076,6 +1080,11 @@ const realBackend: Backend = {
   get deletedWhere() { return session.phase === "signed_in" ? "from your account" : "from this browser"; },
   get privacy() { return privacy; },
   contacts: {
+    async setBackground(id, file) {
+      await core("contact_background_set", { id }, await file?.arrayBuffer());
+      await refreshContacts();
+      void syncNow();
+    },
     async save(draft: ContactDraft, id?: string): Promise<SavedContact> {
       await ensureGuestIdentity("contact");
       const existing = id ? demo.contacts.find((c) => c.id === id) : undefined;
@@ -1430,6 +1439,15 @@ const realBackend: Backend = {
   },
   invites: {
     available: () => session.phase === "signed_in",
+    async contactLink(id) {
+      const link = await core<{ token: string; fingerprint: string; name?: string | null }>("contact_invite_create", { contact_id: id });
+      return inviteUrl({ token: link.token, fingerprint: link.fingerprint, name: link.name ?? demo.me.privateName ?? "", forContact: true });
+    },
+    async redeemContact(link) {
+      await core("contact_invite_redeem", { token: link.token, fingerprint: link.fingerprint });
+      await refreshConnections();
+      void pollSocial();
+    },
     async link(reset = false) {
       const link = await core<{ token: string; fingerprint: string; name?: string | null; expires_at: string }>("invite_link", { reset });
       return { url: inviteUrl({ token: link.token, fingerprint: link.fingerprint, name: link.name ?? demo.me.privateName ?? "" }), expiresAt: link.expires_at };
@@ -1481,6 +1499,14 @@ const realBackend: Backend = {
         draft: { ...emptyDraft(), ...draft, name: draft.name || username || peer.username || "Someone nearby",
           accounts: [profileLinkAccount(personId(peer.id)), ...(draft.accounts ?? [])] },
       };
+    },
+    async saveScannedContact(draft) {
+      await claimDevice();
+      if (session.phase === "signed_out") await core("guest_start");
+      const bytes = await draft.photo?.arrayBuffer();
+      const saved = await core<CoreContact>("contact_save", { form: toCoreForm(draft) }, bytes);
+      await refreshContacts();
+      return demo.contacts.find(({ id }) => id === saved.id) ?? toSavedContact(saved);
     },
     async redeem(ticket, token, peer) {
       await connectDevice("connect");
@@ -1666,7 +1692,8 @@ async function initializeRealBackend() {
   installBackend(realBackend);
   resetStores();
   setPhotoLoader(async (photoId) => {
-    const contactId = photoId.split(":")[1];
+    const [kind, id] = photoId.split(":");
+    const contactId = kind === "core-background" ? `background:${id}` : id;
     const buffer = await core<ArrayBuffer>("photo", { id: contactId });
     return new Blob([buffer]);
   });

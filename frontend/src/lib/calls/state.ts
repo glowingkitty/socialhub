@@ -12,7 +12,7 @@ export type CallPhase = "calling" | "ringing" | "incoming" | "connecting" | "act
 /** Why a call ended, as shown on the call screen. */
 export type CallEnd =
   | "completed" | "declined" | "missed" | "cancelled" | "busy" | "failed"
-  | "answered_elsewhere" | "unsupported" | "not_allowed" | "microphone";
+  | "answered_elsewhere" | "unsupported" | "not_allowed" | "microphone" | "guest_limit";
 
 export interface CallCode {
   emoji: string[];
@@ -108,6 +108,7 @@ export function endText(end: CallEnd | null): string {
     case "answered_elsewhere": return "Answered on another device";
     case "unsupported": return "This browser can’t make end-to-end encrypted calls.";
     case "not_allowed": return "You can only call people you’re connected with.";
+    case "guest_limit": return "This guest reached the daily call limit. Try again tomorrow or create a free account.";
     case "microphone": return "SocialHub needs your microphone for calls.";
     default: return "Call ended";
   }

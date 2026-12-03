@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
 import { openSettings } from '../settings';
-import { acceptProfileSheet, account, enrollAuthenticator, guestName, logIn, opened, showToCamera, signUp, signedIn, type Account, acceptRequest } from './backend';
+import { acceptProfileSheet, account, enrollAuthenticator, guestName, logIn, opened, showToCamera, signUp, signedIn, type Account } from './backend';
 
 // Marco, 28 Nov: chat reminders on every device of an account. Manual reminders sync end-to-end
 // encrypted (set, edit, delete); a reply on one device ends the wait and the manual reminder on
@@ -27,11 +27,9 @@ async function connectByQr(account: Page, friend: Page, friendName: string) {
   await showToCamera(friend, png);
   await friend.getByRole('button', { name: 'Add contact', exact: true }).click();
   await acceptProfileSheet(friend, friendName);
-  await friend.getByRole('button', { name: 'Save and send request' }).click({ timeout: 30_000 });
+  await friend.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
   await showToCamera(friend, null);
-  await expect(friend.getByRole('heading', { name: 'Connection request sent.' })).toBeVisible({ timeout: 30_000 });
   await account.goto('/#people');
-  await acceptRequest(account, friendName);
 }
 
 /** A fresh load of the chat list, once the core has reopened the account. */

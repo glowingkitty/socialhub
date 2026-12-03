@@ -21,7 +21,7 @@ import { openSettings } from '../settings';
 import { proofCaptions } from './proof';
 import {
   acceptProfileSheet, account, cliDevice, enrollAuthenticator, guestName, logIn, openAccount, opened, showToCamera, signUp,
-  type Account, acceptRequest,
+  type Account,
 } from './backend';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -68,11 +68,9 @@ async function connectByQr(owner: Page, friend: Page, friendName: string) {
   await showToCamera(friend, png);
   await friend.getByRole('button', { name: 'Add contact', exact: true }).click();
   await acceptProfileSheet(friend, friendName);
-  await friend.getByRole('button', { name: 'Save and send request' }).click({ timeout: 30_000 });
+  await friend.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
   await showToCamera(friend, null);
-  await expect(friend.getByRole('heading', { name: 'Connection request sent.' })).toBeVisible({ timeout: 30_000 });
   await owner.goto('/#people');
-  await acceptRequest(owner, friendName);
 }
 async function startChat(page: Page, name: string) {
   await page.goto('/#chats');

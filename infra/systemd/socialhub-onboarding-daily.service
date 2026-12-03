@@ -1,0 +1,7 @@
+[Unit]
+Description=Run SocialHub onboarding browser check in E2B
+
+[Service]
+Type=oneshot
+ExecStart=%h/projects/socialhub/scripts/onboarding-daily.sh
+TimeoutStartSec=75min

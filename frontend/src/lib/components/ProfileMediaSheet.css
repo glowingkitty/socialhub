@@ -123,3 +123,40 @@
     width: min(820px, calc(100vw - 48px));
   }
 }
+
+dialog.profile-media-viewer {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: var(--page);
+  color: var(--ink);
+  overflow: auto;
+}
+.profile-media-viewer > header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.profile-media-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  margin: 12px auto;
+}
+.profile-media-tabs [aria-pressed="true"] { background: var(--accent-soft); }
+.contact-media-frame {
+  display: grid;
+  place-items: center;
+  min-height: 35vh;
+}
+.contact-media-frame img { max-width: 100%; max-height: 65dvh; object-fit: contain; }
+.profile-media-viewer .profile-media-sheet { max-width: 880px; margin: auto; }
+.profile-media-viewer .pms-avatar { width: min(60vw, 58dvh, 500px); }
+.profile-media-viewer .pms-avatar > img { border-radius: var(--radius); object-fit: contain; }

@@ -167,6 +167,88 @@ impl<T: Transport> Client<T> {
         Ok(result)
     }
 
+    /// One transferable, single-use signup link for a particular encrypted contact entry.
+    pub fn create_contact_invite(&mut self, contact: &str) -> Result<Value> {
+        ensure!(!self.is_anonymous(), "account_required");
+        let entry = self.contact_show(contact)?;
+        let token = crate::private_profile::qr_key(&*crate::private_profile::random_key()?);
+        let hash = token_hash(&token);
+        self.save_record(
+            &json!({"token_hash":hash,"contact_id":entry["id"]}),
+            "contact_invite",
+            None,
+            0,
+        )?;
+        let server = self.post_json("/contact-invites", json!({"token_hash":hash}))?;
+        Ok(
+            json!({"token":token,"expires_at":server["expires_at"],"fingerprint":self.own_fingerprint()?,"name":self.own_private_name()}),
+        )
+    }
+
+    pub fn redeem_contact_invite(&mut self, token: &str, fingerprint: &str) -> Result<Value> {
+        let found = self.post_json("/contact-invites/inspect", json!({"token":token}))?;
+        ensure!(
+            digest(&identity_fields(&found["peer"]))? == fingerprint,
+            "verification_failed"
+        );
+        let peer = self.pin(&found["peer"])?;
+        let request_id = uid();
+        let request = self.connection_request_packet(&peer, request_id.clone())?;
+        let intro = self.seal_intro(&peer, &request_id)?;
+        self.post_json(
+            "/contact-invites/redeem",
+            json!({"token":token,"request":request,"intro":intro}),
+        )?;
+        self.persist()?;
+        Ok(peer)
+    }
+
+    /// The matching contact id is decrypted exclusively on the inviter's devices.
+    pub fn sync_contact_invites(&mut self) -> Result<bool> {
+        let response = self.get("/contact-invites")?;
+        let mut outstanding = Vec::new();
+        for row in crate::array(&response["claims"])? {
+            let hash = text(&row["token_hash"])?;
+            if self.state["contact_invite_claims"][hash] != true {
+                outstanding.push(row);
+            }
+        }
+        if outstanding.is_empty() {
+            return Ok(false);
+        }
+        let records = self.records("contact_invite")?;
+        let mut changed = false;
+        for claim in outstanding {
+            let hash = text(&claim["token_hash"])?;
+            let Some(record) = crate::array(&records)?
+                .iter()
+                .find(|r| r["data"]["token_hash"] == hash)
+            else {
+                continue;
+            };
+            let contact_id = text(&record["data"]["contact_id"])?;
+            let peer_id = format!("acct:{}", text(&claim["peer_id"])?);
+            if let Ok(contact) = self.contact_show(contact_id) {
+                let accounts = crate::array(&contact["accounts"])?;
+                if !accounts.iter().any(|a| a["kind"] == "socialhub-profile") {
+                    let mut edit = crate::contact_model::Edit::default();
+                    edit.add_accounts.push(json!({"platform":"text","kind":"socialhub-profile","raw":peer_id,"label":"SocialHub profile","via":"typed"}));
+                    self.contact_edit(Some(contact_id), edit, None, false)?;
+                    changed = true;
+                }
+            } else {
+                // A cold device may not have synchronized the contact yet.
+                continue;
+            }
+            if !self.state["contact_invite_claims"].is_object() {
+                self.state["contact_invite_claims"] = json!({});
+            }
+            self.state["contact_invite_claims"][hash] = json!(true);
+        }
+        self.persist()?;
+        Ok(changed)
+    }
+
     /// This device's introduction (private name and photo) sealed to `peer` for one request.
     pub fn seal_intro(&self, peer: &Value, request_id: &str) -> Result<Value> {
         let shared = &self.private_profile_view()["shared"];

@@ -48,6 +48,7 @@ impl<T: Transport> Client<T> {
         )?;
         let image = json!({"check_id":check_id,"thumb":manifests[0],"large":manifests[1]});
         self.store_private_image(image)?;
+        self.set_shared_profile_photo(Some(thumb))?;
         Ok(json!({"kind":"private"}))
     }
 
@@ -93,6 +94,7 @@ impl<T: Transport> Client<T> {
         )?;
         if kind == "private" {
             self.store_private_image(Value::Null)?;
+            self.set_shared_profile_photo(None)?;
         } else {
             self.state["profile"]["public_image"] = Value::Null;
             self.persist()?;

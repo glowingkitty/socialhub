@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { PASSWORD, acceptProfileSheet, account, mailCode, opened, showToCamera, acceptRequest } from './backend';
+import { PASSWORD, acceptProfileSheet, account, mailCode, opened, showToCamera } from './backend';
 
 // Guest onboarding against the real server (owner, 30 Nov 2026): a guest enters only their
 // private name (no username), connects with another guest by QR, and the other sees that name;
@@ -53,15 +53,9 @@ test('guests connect by their private name, then one signs up and keeps it @phon
     await showToCamera(other, qr);
     await other.getByRole('button', { name: 'Add contact', exact: true }).click();
     await acceptProfileSheet(other, lena);
-    await expect(other.getByRole('textbox', { name: 'Name', exact: true })).toHaveValue(marco, { timeout: 30_000 });
-    await other.getByRole('button', { name: 'Save and send request' }).click();
+    await other.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
     await showToCamera(other, null);
-    await expect(other.getByRole('heading', { name: 'Connection request sent.' })).toBeVisible({ timeout: 30_000 });
-
-    // Marco sees the request by Lena's name (her encrypted card) and accepts.
-    await page.getByRole('button', { name: 'Close share profile' }).click();
     await page.goto('/#people');
-    await acceptRequest(page, lena, 60_000);
     await expect(page.locator('.people-grid').getByText(lena, { exact: true }).first()).toBeVisible({ timeout: 60_000 });
 
     // Lena sees Marco by his name.

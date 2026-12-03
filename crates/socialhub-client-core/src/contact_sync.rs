@@ -136,8 +136,9 @@ impl<T: Transport> Client<T> {
         Ok(json!(out))
     }
     fn contact_view(&mut self, id: &str, doc: &ContactDoc) -> Value {
-        let s = self.contacts();
         let mut v = model::view(id, doc);
+        v["background"] = self.state["contact_backgrounds"][id]["id"].clone();
+        let s = self.contacts();
         v["revision"] = s["known"][id]["revision"].clone();
         v["sync"] = json!(if s["pending"][id].is_null() {
             "synced"
@@ -262,6 +263,9 @@ impl<T: Transport> Client<T> {
         } else {
             self.contacts()["pending"][&id] = json!({"delete":true});
         }
+        if let Some(backgrounds) = self.state["contact_backgrounds"].as_object_mut() {
+            backgrounds.remove(&id);
+        }
         self.drop_unreferenced_uploads()?;
         self.persist()?;
         Ok(id)
@@ -289,6 +293,29 @@ impl<T: Transport> Client<T> {
             uploads.retain(|k, _| referenced.contains(k));
         }
         Ok(())
+    }
+
+    /// Backgrounds stay in this device's encrypted journal so existing contact-sync clients
+    /// can continue to read and update the underlying contact record.
+    pub fn contact_set_background(&mut self, prefix: &str, data: Option<&[u8]>) -> Result<String> {
+        let id = self.resolve_contact(prefix)?;
+        if let Some(data) = data {
+            ensure!(data.len() <= PHOTO_LIMIT, "photo_limit_4_mib");
+            model::photo_mime(data)?;
+            if !self.state["contact_backgrounds"].is_object() {
+                self.state["contact_backgrounds"] = json!({});
+            }
+            self.state["contact_backgrounds"][&id] = json!({"id":uid(),"bytes":encoded(data)});
+        } else if let Some(backgrounds) = self.state["contact_backgrounds"].as_object_mut() {
+            backgrounds.remove(&id);
+        }
+        self.persist()?;
+        Ok(id)
+    }
+
+    pub fn contact_background(&mut self, prefix: &str) -> Result<Vec<u8>> {
+        let id = self.resolve_contact(prefix)?;
+        crate::decoded(&self.state["contact_backgrounds"][id]["bytes"])
     }
 
     pub fn contact_photo(&mut self, prefix: &str) -> Result<Vec<u8>> {

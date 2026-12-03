@@ -646,7 +646,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
       started = await deps.core<Started>("call_start", { chat_id: chatId, media });
     } catch (error) {
       const message = String((error as Error).message ?? error);
-      return void finish(s, /not_connected|account_suspended/.test(message) ? "not_allowed" : message.includes("call_in_progress") ? "busy" : "failed", false);
+      return void finish(s, /not_connected|account_suspended/.test(message) ? "not_allowed" : message.includes("call_in_progress") ? "busy" : message.includes("guest_daily_call_limit") ? "guest_limit" : "failed", false);
     }
     if (session !== s) return;
     s.view.id = started.id;
@@ -684,8 +684,8 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     if (!support) return void finish(s, "unsupported", true);
     try {
       await setState(s.view.id, "answered");
-    } catch {
-      return void finish(s, "answered_elsewhere", false);
+    } catch (error) {
+      return void finish(s, String(error).includes("guest_daily_call_limit") ? "guest_limit" : "answered_elsewhere", false);
     }
     s.mic = await microphone();
     if (!s.mic) return void finish(s, "microphone", true);

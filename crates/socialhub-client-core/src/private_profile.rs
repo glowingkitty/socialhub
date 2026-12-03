@@ -422,6 +422,28 @@ impl<T: Transport> Client<T> {
         Ok(self.private_profile_view())
     }
 
+    pub(crate) fn set_shared_profile_photo(&mut self, data: Option<&[u8]>) -> Result<()> {
+        let photo = match data {
+            Some(data) if data.len() <= PHOTO_BYTES => {
+                normalize_shared(&json!({"photo":encoded(data)}))?["photo"].clone()
+            }
+            _ => Value::Null,
+        };
+        if self.own_private()["shared"]["photo"] == photo {
+            return Ok(());
+        }
+        self.change_shared(|mut shared| {
+            let fields = shared.as_object_mut().context("invalid_shared")?;
+            if photo.is_null() {
+                fields.remove("photo");
+            } else {
+                fields.insert("photo".into(), photo.clone());
+            }
+            Ok(shared)
+        })?;
+        Ok(())
+    }
+
     /// The key for the QR code (base64url), creating and publishing an empty profile on first
     /// use and publishing pending offline edits.
     pub fn private_profile_qr_key(&mut self) -> Result<String> {
@@ -449,8 +471,9 @@ impl<T: Transport> Client<T> {
 
     /// A connection code plus `profile_key` for the QR text (`token#u=name&k=<profile_key>`).
     pub fn connection_code_with_profile(&mut self) -> Result<Value> {
+        let key = self.private_profile_qr_key()?;
         let mut code = self.connection_code()?;
-        code["profile_key"] = json!(self.private_profile_qr_key()?);
+        code["profile_key"] = json!(key);
         Ok(code)
     }
 

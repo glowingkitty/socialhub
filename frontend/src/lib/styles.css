@@ -49,3 +49,5 @@ dialog.modal{display:grid;margin:auto;border:1px solid var(--line);color:var(--i
 /* The shared audience icon (components/AudienceIcon.tsx) beside a label. */
 .audience-icon { flex: none; vertical-align: -3px; margin-right: 5px; }
 .post-own-icons .audience-icon { margin: 0; vertical-align: 0; }
+
+:where(button, a[href], input, select, textarea, [role="button"]):not([data-pinch-open],[data-pinch-expand]) { touch-action: manipulation; }

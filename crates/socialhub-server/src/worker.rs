@@ -131,6 +131,9 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
             .execute(&mut *tx)
             .await?;
     }
+    sqlx::query("DELETE FROM contact_invites WHERE request_id IS NULL AND expires_at <= now()")
+        .execute(&mut *tx)
+        .await?;
     sqlx::query(
         "DELETE FROM connection_scan_tickets WHERE expires_at <= extract(epoch FROM now())",
     )

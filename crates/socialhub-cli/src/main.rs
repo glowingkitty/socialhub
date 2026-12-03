@@ -291,13 +291,13 @@ enum Command {
     VerifyConnection {
         account_id: String,
     },
-    /// Display a rotating in-person QR code and its copyable token.
+    /// Display a rotating in-person QR code and its copyable connection URL.
     ConnectionCode {
         /// Print one code and exit. Implied when output is redirected.
         #[arg(long)]
         once: bool,
     },
-    /// Scan by pasting the token decoded from the other person's QR or NFC payload.
+    /// Connect by pasting the URL from the other person's QR.
     ScanConnectionCode {
         token: String,
     },
@@ -1214,17 +1214,21 @@ fn local_contacts(
 }
 fn show_connection_code(c: &mut Client<NativeTransport>, once: bool) -> Result<()> {
     let once = once || !io::stdout().is_terminal();
+    let api_url = c.api_url.clone();
+    let web = web_url(c, api_url.trim_end_matches("/api"));
     loop {
-        let code = c.connection_code()?;
+        let code = c.connection_code_with_profile()?;
         let token = text(&code["token"])?;
+        let key = text(&code["profile_key"])?;
+        let link = format!("{}/connect#c={token}&k={key}", web.trim_end_matches('/'));
         if !once {
             print!("\x1b[2J\x1b[H");
             if c.is_anonymous() {
                 println!("{NO_BACKUP}");
             }
         }
-        qr(token)?;
-        println!("{token}");
+        qr(&link)?;
+        println!("{link}");
         if once {
             return Ok(());
         }
@@ -1436,7 +1440,19 @@ fn run() -> Result<()> {
             let person = c.person(&account_id)?;
             json!({"account_id":account_id,"fingerprint":digest(&identity_fields(&person))?,"verification":"compare_with_the_other_person"})
         }
-        Command::ScanConnectionCode { token } => c.scan_connection_code(token.trim())?,
+        Command::ScanConnectionCode { token } => {
+            if let Some((_, fragment)) = token.trim().split_once("/connect#") {
+                let fields: BTreeMap<_, _> = fragment
+                    .split('&')
+                    .filter_map(|field| field.split_once('='))
+                    .collect();
+                let token = fields.get("c").context("invalid_connection_code")?;
+                let scan = c.preview_connection_code(token, fields.get("k").copied())?;
+                c.redeem_connection_code(text(&scan["ticket"])?, token, &scan["peer"])?
+            } else {
+                c.scan_connection_code(token.trim())?
+            }
+        }
         Command::Connections => {
             let close = c.close_friends()?;
             let mut r = c.get("/connections")?;

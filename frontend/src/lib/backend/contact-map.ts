@@ -51,6 +51,7 @@ export function toSavedContact(c: CoreContact): SavedContact {
     addedAt: c.created_at ?? undefined,
     updatedAt: c.updated_at ?? undefined,
     photoId: corePhotoId(c),
+    backgroundId: c.background ? `core-background:${c.id}:${c.background}` : undefined,
     homeCities: c.home_cities.map((city) => city.name ?? "").filter(Boolean),
     meetingPlace: met,
     homeAddress: home,

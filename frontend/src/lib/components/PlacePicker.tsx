@@ -124,7 +124,7 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
     onLocated?.(here);
     setStage("here");
     setNearbyState("loading");
-    const previous: NearbyPlace[] = previousPlaces
+    const previous = previousPlaces
       .filter(located)
       .map((place) => ({ ...place, id: `previous:${place.name}:${place.latitude}:${place.longitude}`, kind: "Used before", distance: metres(here, place) }))
       .filter(({ distance }) => distance <= PREVIOUS_RADIUS_M)
@@ -143,7 +143,7 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
         : found;
       if (!open.current) return;
       const ranked = [...previous, ...places.filter((place) =>
-        !previous.some((used) => used.name === place.name && metres(used, place) < 30))];
+        !previous.some((used) => located(place) && used.name === place.name && metres(used, place) < 30))];
       setNearby(ranked);
       setNearbyState("ready");
       if (!valueRef.current) onChange(ranked[0] ?? { name: "Here", ...here, source: "here" });

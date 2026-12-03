@@ -500,6 +500,13 @@ export function draftFromContact(contact: SavedContact): ContactDraft {
     photoId: contact.photoId,
   };
 }
+export function setContactBackground(id: string, backgroundId?: string) {
+  const contact = demo.contacts.find((entry) => entry.id === id);
+  if (!contact) return;
+  if (contact.backgroundId) void deletePhoto(contact.backgroundId);
+  contact.backgroundId = backgroundId;
+  saveDemo();
+}
 export function contactDisplayName(contact: Pick<SavedContact, "name" | "accounts" | "phone">) {
   const first = contact.accounts?.find((account) => account.handle || account.phone);
   return contact.name.trim() || first?.label || contact.phone.trim() || "Unnamed contact";
@@ -557,5 +564,6 @@ export function deleteContact(id: string) {
   if (index < 0) return;
   const [removed] = demo.contacts.splice(index, 1);
   if (removed.photoId) void deletePhoto(removed.photoId);
+  if (removed.backgroundId) void deletePhoto(removed.backgroundId);
   saveDemo();
 }

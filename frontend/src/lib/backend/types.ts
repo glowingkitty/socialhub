@@ -73,6 +73,7 @@ export interface CoreAccount {
 }
 /** `contact_show` / `contacts` item (`contact_model::view` in the core). */
 export interface CoreContact {
+  background?: string | null;
   id: string;
   name: string;
   phone: string | null;
@@ -144,6 +145,7 @@ export interface CoreSyncResult {
 
 /** Contacts: what the UI's add/edit/delete flows call. */
 export interface ContactsBackend {
+  setBackground(id: string, file?: Blob): Promise<void>;
   /** Create (no id) or update a contact. `draft.photo` is a new image to store. */
   save(draft: ContactDraft, id?: string): Promise<SavedContact>;
   remove(id: string): Promise<void>;
@@ -420,6 +422,7 @@ export interface Backend {
     /** `username`: the account username for the QR text; none for a guest (no username). */
     create(): Promise<{ token: string; refresh_in_ms: number; profile_key?: string | null; username?: string }>;
     preview(code: import("../connection-qr").ConnectionCode): Promise<{ ticket: string; peer: CorePerson; draft: ContactDraft }>;
+    saveScannedContact(draft: ContactDraft): Promise<SavedContact>;
     redeem(ticket: string, token: string, peer: CorePerson): Promise<void>;
     sharePlace(peer: string, place: CorePlace): Promise<void>;
     scan(token: string): Promise<{ id: string; name: string; pending: boolean }>;
@@ -601,6 +604,8 @@ export interface VerificationBackend {
 
 /** Invite links and request handling (docs/specs/invite-links.md). */
 export interface InvitesBackend {
+  contactLink?(id: string): Promise<string>;
+  redeemContact?(link: import("../invite-link").InviteLink): Promise<void>;
   /** Only accounts have an invite link (guests and signed-out visitors connect by QR). */
   available(): boolean;
   /** The personal link (created or renewed as needed); `reset` replaces it at once. */

@@ -40,8 +40,11 @@ test("email signup and guest scan open a two-way chat and calls @phone", async (
     await page.getByRole("button", { name: "Copy connection link" }).click();
     const url = await page.locator("html").getAttribute("data-last-copied");
     expect(url).toMatch(/^https?:\/\/[^/]+\/connect#c=v1\./);
+    const banner = page.getByRole("region", { name: "Notifications" }).getByRole("button", { name: new RegExp(`${guestNameText} connected with you`) });
+    const connected = expect(banner).toBeVisible({ timeout: 45_000 });
     const redeemed = guest.waitForResponse((response) =>
       response.url().endsWith("/connections/code/redeem") && response.ok());
+    await guest.route("https://nominatim.openstreetmap.org/**", (route) => route.fulfill({ json: [] }));
     await guest.goto(url!);
     await expect(guest.getByRole("dialog", { name: "Your profile" })).toBeVisible();
     await expect(guest).toHaveURL(/#chats$/);
@@ -49,9 +52,11 @@ test("email signup and guest scan open a two-way chat and calls @phone", async (
     await expect(page.getByRole("img", { name: "Your SocialHub connection QR code" })).not.toHaveAttribute("src", oldQr!, { timeout: 35_000 });
     await acceptProfileSheet(guest, guestNameText);
     await redeemed;
+    await connected;
     const where = guest.getByRole("dialog", { name: "Where did you meet?" });
     await expect(where).toBeVisible();
-    await where.getByRole("button", { name: "Add where you met" }).click();
+    const locate = where.getByRole("button", { name: "Add where you met" });
+    if (await locate.isVisible()) await locate.click();
     const search = where.getByRole("textbox", { name: "Where did you meet?" });
     await search.fill("Daily makerspace");
     await search.press("Enter");
@@ -60,9 +65,6 @@ test("email signup and guest scan open a two-way chat and calls @phone", async (
     await expect(where).toHaveCount(0);
     captions.endStep("A new guest connects after the QR rotates and shares where they met.");
 
-    const banner = page.getByRole("region", { name: "Notifications" }).getByRole("button", { name: new RegExp(`${guestNameText} connected with you`) });
-    // The banner may arrive while the guest is still adding their meeting place.
-    await expect(banner.or(page.locator(".people-grid").getByText(guestNameText, { exact: true })).first()).toBeVisible();
     const attach = guest.getByRole("button", { name: "Attach a file" });
     await expect(attach).toHaveAttribute("aria-disabled", "true");
     await attach.click({ force: true });

@@ -20,6 +20,7 @@ export interface InviteTarget {
   prefilled: boolean;
   /** The full invite text (message + link), copied when not prefilled. */
   copyText: string;
+  url: string;
   /** Message without the link (Telegram's share link carries them separately). */
   message: string;
 }
@@ -88,9 +89,9 @@ export function inviteTarget(contact: Pick<SavedContact, "name" | "phone" | "acc
   const account = preferredMessenger(contact);
   if (account?.platform === "whatsapp") {
     const number = digits(account.phone ?? "");
-    if (number) return { kind: "whatsapp", href: `https://wa.me/${number}?text=${text}`, prefilled: true, copyText, message };
+    if (number) return { kind: "whatsapp", href: `https://wa.me/${number}?text=${text}`, prefilled: true, copyText, url: link, message };
     // Opaque QR/business/channel links can't carry text: copy, then open the link.
-    return { kind: "whatsapp", href: account.href, prefilled: false, copyText, message };
+    return { kind: "whatsapp", href: account.href, prefilled: false, copyText, url: link, message };
   }
   if (account?.platform === "telegram")
     return {
@@ -98,15 +99,16 @@ export function inviteTarget(contact: Pick<SavedContact, "name" | "phone" | "acc
       href: `https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(message)}`,
       prefilled: true,
       copyText,
+      url: link,
       message,
     };
   if (account?.platform === "signal" || account?.platform === "instagram")
-    return { kind: account.platform, href: account.href, prefilled: false, copyText, message };
+    return { kind: account.platform, href: account.href, prefilled: false, copyText, url: link, message };
   if (digits(phone)) {
     const number = phone.replace(/[^\d+]/g, "");
-    return { kind: "sms", href: `sms:${number}?&body=${text}`, prefilled: true, copyText, message };
+    return { kind: "sms", href: `sms:${number}?&body=${text}`, prefilled: true, copyText, url: link, message };
   }
-  return { kind: "share", href: null, prefilled: false, copyText, message };
+  return { kind: "share", href: null, prefilled: false, copyText, url: link, message };
 }
 
 export interface InviteEnvironment {
@@ -126,21 +128,21 @@ export async function sendInvite(target: InviteTarget, env: InviteEnvironment) {
   }
   if (target.href) {
     // Copy first (still inside the tap), then open the chat/profile link.
-    await env.copy(target.copyText).catch(() => {});
+    await env.copy(target.copyText);
     env.toast(INVITE_COPIED);
     env.open(target.href);
     return "copied";
   }
   if (env.share) {
     try {
-      await env.share({ title: "Join me on SocialHub", text: target.message, url: DEMO_INVITE_LINK });
+      await env.share({ title: "Join me on SocialHub", text: target.message, url: target.url });
       return "shared";
     } catch (error) {
       // Dismissing the sheet is a choice, not a failure.
       if ((error as DOMException)?.name === "AbortError") return "dismissed";
     }
   }
-  await env.copy(target.copyText).catch(() => {});
+  await env.copy(target.copyText);
   env.toast(INVITE_COPIED);
   return "copied";
 }
