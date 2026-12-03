@@ -173,6 +173,10 @@ French App Store distribution, upload the French encryption declaration under **
 
 ## Written but unrun
 
+- Onboarding, 3 December 2026. `LiveSessionTests` checks the guest QR’s full URL, the preserved
+  profile key and legacy raw codes. `InviteLinksTests` checks the targeted invite flag round trip.
+  The shared kit compiled. Apple tests were skipped and the TestFlight queue only builds and uploads.
+
 - Profile backgrounds and own-profile tap-to-edit sheets (30 Nov 2026; mirrors web `c09ce9a`;
   docs/specs/profile-images.md "Backgrounds"). Core: `sh_core_profile_background` /
   `AppleCore::profile_background` (card ≈640 px, header ≈1600 px; the `profile_background_*` ops go

@@ -480,7 +480,10 @@ final class LiveSessionTests: XCTestCase {
         let task = Task { await session.runConnectionCodes() }
         await waitUntil { session.connectionQRText != nil }
         task.cancel()
-        XCTAssertFalse(session.connectionQRText?.contains("#u=") ?? true, session.connectionQRText ?? "")
+        let link = try XCTUnwrap(session.connectionQRText)
+        let url = try XCTUnwrap(URL(string: link))
+        XCTAssertEqual(url.path, "/connect")
+        XCTAssertEqual(ConnectionQR.parse(link)?.username, "")
         XCTAssertFalse(session.connectionQRText?.contains("ari") ?? true)
     }
 
@@ -889,6 +892,12 @@ final class LiveSessionTests: XCTestCase {
         XCTAssertEqual(ConnectionQR.parse(text)?.username, "river_jo")
         XCTAssertEqual(ConnectionQR.parse("  \(token)\n")?.username, "")
         XCTAssertEqual(ConnectionQR.text(token: token, username: ""), token)
+        let key = String(repeating: "A", count: 43)
+        let link = ConnectionQR.url(token: token, username: "river_jo", key: key)
+        XCTAssertEqual(link, "\(ShareLinks.liveOrigin)/connect#c=\(token)&u=river_jo&k=\(key)")
+        XCTAssertEqual(ConnectionQR.parse(link), ConnectionQR.Code(token: token, username: "river_jo", key: key))
+        XCTAssertNil(ConnectionQR.parse(ConnectionQR.url(token: token, username: "river_jo", origin: "https://example.org")))
+
         XCTAssertEqual(ConnectionQR.parse("\(token)#u=Bad")?.username, "", "an invalid name is dropped, the token kept")
         XCTAssertEqual(ConnectionQR.parse("\(token)#u=ok_name#more")?.username, "ok_name")
         XCTAssertNil(ConnectionQR.parse("https://example.org/profile/marco"))

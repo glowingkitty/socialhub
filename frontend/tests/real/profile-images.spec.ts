@@ -9,7 +9,7 @@ import { acceptProfileSheet, account, cliDevice, guestName, opened, signUp, star
 const AI_TEXT = 'AI-generated pictures can’t be your private photo. Please use a real photo of yourself.';
 const NO_FACE_TEXT = 'We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you.';
 
-type Kind = 'face' | 'plain' | 'cyan' | 'landscape';
+type Kind = 'face' | 'face2' | 'plain' | 'cyan' | 'landscape';
 /** A generated JPEG (quality 0.95, so the marker colours survive). */
 async function picture(page: Page, kind: Kind) {
   const data = await page.evaluate((kind) => {
@@ -30,9 +30,9 @@ async function picture(page: Page, kind: Kind) {
       g.fillStyle = 'rgb(69,102,62)';
       g.fillRect(0, 800, 800, 200);
     } else {
-      g.fillStyle = 'rgb(90,150,210)';
+      g.fillStyle = kind === 'face2' ? 'rgb(100,50,160)' : 'rgb(90,150,210)';
       g.fillRect(0, 0, 800, 1000);
-      if (kind === 'face') {
+      if (kind === 'face' || kind === 'face2') {
         // ≈20 % of the area, centred.
         g.fillStyle = 'rgb(224,172,105)';
         g.fillRect(222, 276, 356, 448);
@@ -210,10 +210,18 @@ test('without a photo a connection sees the generated avatar, then the private p
     await page.goto('/#people');
     await expect(page.getByRole('button', { name: 'Your profile', exact: true }).locator('img')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
 
-    await other.goto('/#people');
-    const photoCard = other.getByRole('button', { name: new RegExp(`^View ${a.username}'s profile`) }).first();
-    await expect(photoCard.locator('img.portrait')).toHaveAttribute('src', /^blob:/, { timeout: 60_000 });
-    await other.screenshot({ path: info.outputPath('connection-sees-photo-instead.png') });
+    const peerPicture = other.getByRole('region', { name: 'Profile details' }).getByRole('img', { name: a.username });
+    await expect(peerPicture).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
+    const firstPhoto = await peerPicture.getAttribute('src');
+
+    await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+    await details.getByRole('button', { name: 'Change profile pictures' }).click();
+    const viewer = page.getByRole('dialog', { name: 'Profile pictures' });
+    await choose(page, viewer, 'Choose a private photo', 'face2');
+    await expect(viewer.getByRole('status')).toContainText('Saved.', { timeout: 30_000 });
+    await expect(peerPicture).toHaveAttribute('src', /^blob:/);
+    await expect(peerPicture).not.toHaveAttribute('src', firstPhoto!, { timeout: 30_000 });
+    await other.screenshot({ path: info.outputPath('connection-sees-replaced-photo.png') });
   } finally {
     await other.close();
   }

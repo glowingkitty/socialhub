@@ -19,6 +19,11 @@ final class InviteLinksTests: XCTestCase {
         let url = InviteLinks.url(link, origin: "https://socialhub.glowingkitty.com/")
         XCTAssertEqual(url, "https://socialhub.glowingkitty.com/i/\(token)#f=\(fingerprint)&n=Ari+B+%26+Co")
         XCTAssertEqual(InviteLinks.parse(url), link)
+        let contactLink = InviteLink(token: token, fingerprint: fingerprint, name: "Ari B & Co", forContact: true)
+        let contactURL = InviteLinks.url(contactLink, origin: ShareLinks.liveOrigin)
+        XCTAssertTrue(contactURL.hasSuffix("&a=1"))
+        XCTAssertEqual(InviteLinks.parse(contactURL), contactLink)
+
         // No name: no `n`.
         let bare = InviteLinks.url(InviteLink(token: token, fingerprint: fingerprint, name: "  "), origin: "https://example.org")
         XCTAssertEqual(bare, "https://example.org/i/\(token)#f=\(fingerprint)")
