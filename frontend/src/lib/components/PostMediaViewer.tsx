@@ -16,13 +16,16 @@ import { useStore } from "#lib/store";
 import Modal from "#lib/Modal";
 import { easeInOut, fadeDuration, reducedMotion, smallDuration } from "#lib/motion";
 import type { Post } from "#lib/types";
-import { demo, personById, saveDemo } from "#lib/demo";
+import { demo, notify, personById, saveDemo } from "#lib/demo";
+import { backend } from "#lib/backend";
+import { useGuestAccount } from "#lib/backend/guest";
 import { postAuthorName } from "#lib/display-name";
 import { avatarSrc, pictureSrc, videoOff, videoPlaceholder } from "#lib/media";
 import Icon from "./Icon";
 import { AiLabel } from "./MediaBadges";
 import { mediaIsAi } from "#lib/post-ai";
 import PostComments from "./PostComments";
+import { animateLike, HEART_PATH } from "./like-motion";
 import { useViewerGestures } from "./viewer-gestures";
 import "./PostMediaViewer.css";
 
@@ -186,7 +189,7 @@ export default function PostMediaViewer(props: Props) {
   );
 }
 
-function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onEnd, onViewPost, dismiss, neighbors, scroll, attachment, position, focused, setFocused, draft, entering }: ItemProps) {
+function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onEnd, onViewPost, dismiss, neighbors, scroll, attachment, position, focused, setFocused, dummy, draft, entering }: ItemProps) {
   const now = usePostClock();
   const created = postCreatedAt(post);
   useStore();
@@ -221,6 +224,10 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onEnd, onViewPo
     end: onEnd ? () => dismiss(onEnd) : undefined,
     navigationAllowed: !captionOpen && !commentsOpen,
     scroll,
+    // Past the first or the last post, or from left to right: the viewer follows the finger and
+    // closes (owner, 3 Dec 2026). "Around you" stays: past the last post of the feed the list
+    // still lands on what follows (`onEnd`).
+    swipeToClose: !draft,
   });
   const canUsePiP = !!clip && typeof document !== "undefined" && document.pictureInPictureEnabled === true;
 
@@ -370,10 +377,30 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onEnd, onViewPo
     }
   }
 
-  function like() {
-    post.liked = !post.liked;
-    post.likes += post.liked ? 1 : -1;
-    saveDemo();
+  // The card's Like animation (like-motion.ts) plus heart waves rippling outward (owner, 3 Dec 2026).
+  const likeHeart = useRef<SVGSVGElement>(null);
+  const likeBurst = useRef<HTMLSpanElement>(null);
+  const likeCount = useRef<HTMLElement>(null);
+  const likeWaves = useRef<(SVGSVGElement | null)[]>([]);
+  const [liking, setLiking] = useState(false);
+  const guest = useGuestAccount();
+  async function like() {
+    if (guest || liking) return;
+    const remote = dummy || post.dummy ? undefined : backend().posts.like;
+    setLiking(true);
+    try {
+      if (remote) await remote(post);
+      else {
+        post.liked = !post.liked;
+        post.likes += post.liked ? 1 : -1;
+        saveDemo();
+      }
+      animateLike({ heart: likeHeart.current, burst: likeBurst.current, count: likeCount.current, waves: likeWaves.current }, post.liked);
+    } catch (error) {
+      notify(error instanceof Error ? error.message : "Couldn’t update your like.");
+    } finally {
+      setLiking(false);
+    }
   }
 
   let media: ReactNode;
@@ -445,8 +472,15 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onEnd, onViewPo
         {onPrevious && <button className="viewer-previous" type="button" aria-label="Previous media" onClick={() => gesture.navigate(-1)}><Chevron up /></button>}
         {(onNext || onEnd) && <button className="viewer-next" type="button" aria-label="Next media" onClick={() => gesture.navigate(1)}><Chevron /></button>}
         {draft ? null : <aside className="media-actions" data-component="PostMediaViewer">
-          <button type="button" aria-label={post.liked ? "Unlike post" : "Like post"} aria-pressed={post.liked} onClick={like}>
-            <Icon name="heart" /><small>{post.likes}</small>
+          <button type="button" className="viewer-like" aria-label={post.liked ? "Unlike post" : "Like post"} aria-pressed={post.liked} disabled={!!guest || liking} onClick={like}>
+            <span className="viewer-heart-wrap" aria-hidden="true">
+              <span ref={likeBurst} className="viewer-like-burst" />
+              {[0, 1].map((wave) => <svg key={wave} ref={(node) => { likeWaves.current[wave] = node; }} className="viewer-like-wave" width="24" height="22" viewBox="0 0 24 22">
+                <path d={HEART_PATH} />
+              </svg>)}
+              <svg ref={likeHeart} className="viewer-heart" width="24" height="22" viewBox="0 0 24 22"><path d={HEART_PATH} /></svg>
+            </span>
+            <small ref={likeCount}>{post.likes}</small>
           </button>
           <button type="button" aria-label="Show comments" aria-expanded={commentsOpen} onClick={() => (commentsOpen ? closeComments() : openComments())}>
             <Icon name="comment" /><small>{post.comments.length}</small>

@@ -14,7 +14,9 @@ html:has(dialog.media-viewer[open]) {
   height: 100dvh;
   overflow: hidden;
   overscroll-behavior: contain;
-  background: #101010;
+  /* Swipe to close (viewer-gestures.ts `swipeToClose`): the background fades with the pull. */
+  background: rgb(16 16 16 / var(--viewer-backdrop, 1));
+  transition: background-color 220ms cubic-bezier(0.65, 0, 0.35, 1);
   color: #fff;
   --viewer-easing: cubic-bezier(0.65, 0, 0.35, 1);
   --viewer-motion: 220ms;
@@ -22,7 +24,15 @@ html:has(dialog.media-viewer[open]) {
   --viewer-bottom: max(12px, env(safe-area-inset-bottom));
 }
 .media-viewer[data-component="PostMediaViewer"]::backdrop {
-  background: #101010;
+  background: rgb(16 16 16 / var(--viewer-backdrop, 1));
+}
+/* While pulling the viewer closed the background follows the finger at once and the controls
+   step aside; letting go eases both (back, or out with the close). */
+.media-viewer[data-component="PostMediaViewer"][data-pull="drag"] {
+  transition: none;
+}
+.media-viewer[data-pull] .viewer-chrome {
+  opacity: 0;
 }
 .media-viewer[open] {
   animation: viewer-in var(--viewer-motion) var(--viewer-easing) both;
@@ -495,7 +505,8 @@ html:has(dialog.media-viewer[open]) {
     width: 36px;
     min-height: 32px;
   }
-  .media-actions .icon { scale: 0.6; }
+  .media-actions .icon,
+  .media-actions .viewer-heart-wrap { scale: 0.6; }
 }
 @media (prefers-reduced-motion: reduce) {
   .media-viewer[open] { animation-name: viewer-fade-in; }
@@ -545,4 +556,50 @@ html:has(dialog.media-viewer[open]) :is(.post-grid-tile, .media-button[data-comp
 @media (prefers-reduced-motion: reduce) {
   .viewer-item[data-entering] .viewer-chrome > :not(.viewer-close) { animation: none; }
   .viewer-media video { transition: none; }
+}
+
+/* Like (owner, 3 Dec 2026): the card's heart, pop and ring (like-motion.ts) plus two heart
+   outlines that ripple outward; the heart fills red when liked and empties again when unliked.
+   Reduced motion: only the colour changes. */
+.media-actions .viewer-like { overflow: visible; }
+.viewer-heart-wrap {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 22px;
+}
+.viewer-heart,
+.viewer-like-wave {
+  display: block;
+  grid-area: 1 / 1;
+}
+.viewer-heart {
+  fill: transparent;
+  stroke: currentColor;
+  stroke-width: 2;
+  transition: fill 160ms ease, stroke 160ms ease;
+}
+.viewer-like[aria-pressed="true"] .viewer-heart {
+  fill: #e0245e;
+  stroke: #e0245e;
+}
+.viewer-like[aria-pressed="true"] small { color: #c81d50; }
+.viewer-like-wave {
+  fill: none;
+  stroke: #e0245e;
+  stroke-width: 1.6;
+  opacity: 0;
+  pointer-events: none;
+}
+.viewer-like-burst {
+  position: absolute;
+  inset: -6px;
+  border-radius: 50%;
+  border: 2px solid #e0245e;
+  opacity: 0;
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .viewer-heart { transition: none; }
 }

@@ -20,6 +20,7 @@ import Icon from "./Icon";
 import PostComments from "./PostComments";
 import PostShare, { forgetSessionLink } from "./PostShare";
 import PostMediaViewer from "./PostMediaViewer";
+import { animateLike } from "./like-motion";
 import ActionsMenu from "./ActionsMenu";
 import ReportDialog from "./ReportDialog";
 import ReportSheet from "./ReportSheet";
@@ -123,27 +124,16 @@ export default function PostCard(props: Props) {
     if (remote) {
       if (liking) return;
       setLiking(true);
-      void remote(post).catch((error: Error) => notify(error.message)).finally(() => setLiking(false));
+      void remote(post).then(() => {
+        animateLike({ heart: heart.current, burst: burst.current, count: count.current }, post.liked);
+      }).catch((error: Error) => notify(error.message)).finally(() => setLiking(false));
       return;
     }
     post.liked = !post.liked;
     post.likes += post.liked ? 1 : -1;
     saveDemo();
-    // Reduced motion: only the colour changes.
-    if (reducedMotion()) return;
-    count.current?.animate(
-      { transform: [`translateY(${post.liked ? 7 : -7}px)`, "translateY(0)"], opacity: [0, 1] },
-      { duration: 220, easing: easeInOut },
-    );
-    if (!post.liked) return;
-    heart.current?.animate(
-      [{ transform: "scale(1)" }, { transform: "scale(1.3)", offset: 0.4 }, { transform: "scale(0.94)", offset: 0.72 }, { transform: "scale(1)" }],
-      { duration: 420, easing: "cubic-bezier(0.34, 1.56, 0.64, 1)" },
-    );
-    burst.current?.animate(
-      { transform: ["scale(0.35)", "scale(1.7)"], opacity: [0.75, 0] },
-      { duration: 460, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
-    );
+    // Shared with the full-screen viewer (like-motion.ts); reduced motion: only the colour changes.
+    animateLike({ heart: heart.current, burst: burst.current, count: count.current }, post.liked);
   }
 
   const [panel, setPanel] = useState<"comments" | "share" | null>(startsWithComments ? "comments" : null);

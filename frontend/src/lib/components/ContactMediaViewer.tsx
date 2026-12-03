@@ -7,12 +7,14 @@ import { photoUrl, preparePhoto } from "#lib/photo-store";
 import type { SavedContact } from "#lib/types";
 import { useStore } from "#lib/store";
 import type { ProfileMediaKind } from "./ProfileMediaSheet";
+import AvatarViewer from "./AvatarViewer";
 import "./ProfileMediaSheet.css";
 
-export default function ContactMediaViewer({ contact, kind, mainPhoto, onClose }: {
+export default function ContactMediaViewer({ contact, kind, mainPhoto, origin, onClose }: {
   contact: SavedContact;
   kind: ProfileMediaKind;
   mainPhoto?: string;
+  origin?: HTMLElement | null;
   onClose: () => void;
 }) {
   useStore();
@@ -43,19 +45,17 @@ export default function ContactMediaViewer({ contact, kind, mainPhoto, onClose }
     if (file) void save(file);
   }
 
-  return (
-    <Modal className="profile-media-viewer" aria-label={title} onClose={onClose}>
-      <header>
+  const heading = (close: () => void) => (
+    <>
         <h2>{title}</h2>
-        <button type="button" className="button outline" onClick={onClose}>Close</button>
-      </header>
-      {mainPhoto ? <div className="profile-media-tabs" role="group" aria-label="Profile pictures">
+        <button type="button" className="button outline" onClick={close}>Close</button>
+    </>
+  );
+  const tabs = mainPhoto ? <div className="profile-media-tabs" role="group" aria-label="Profile pictures">
         <button type="button" className="button outline" aria-pressed={!saved} onClick={() => setSaved(false)}>Profile photo</button>
         <button type="button" className="button outline" aria-pressed={saved} onClick={() => setSaved(true)}>Your saved photo</button>
-      </div> : null}
-      <div className="contact-media-frame">
-        {image ? <img src={image} alt={title} /> : <p>No {title.toLowerCase()} added yet.</p>}
-      </div>
+      </div> : null;
+  const tools = <>
       {error ? <p role="alert">{error}</p> : null}
       {saved ? <div className="profile-media-tabs">
         <label className="button outline">
@@ -64,6 +64,21 @@ export default function ContactMediaViewer({ contact, kind, mainPhoto, onClose }
         </label>
         {id ? <button type="button" className="button outline" disabled={busy} onClick={() => void save()}>Remove</button> : null}
       </div> : null}
+  </>;
+  if (kind === "picture") return (
+    <AvatarViewer origin={origin} aria-label={title} onClose={onClose}
+      header={(close) => <><div className="av-heading">{heading(close)}</div>{tabs}</>}>
+      {image ? <img src={image} alt={title} data-avatar-image /> : <p className="av-empty">No profile picture added yet.</p>}
+      {saved || error ? <div className="av-bottom av-chrome">{tools}</div> : null}
+    </AvatarViewer>
+  );
+  return (
+    <Modal className="profile-media-viewer" aria-label={title} onClose={onClose}>
+      <header>{heading(onClose)}</header>
+      <div className="contact-media-frame">
+        {image ? <img src={image} alt={title} /> : <p>No background added yet.</p>}
+      </div>
+      {tools}
     </Modal>
   );
 }

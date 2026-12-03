@@ -69,6 +69,8 @@ const publishPost = { click: '#main-content .post-composer button[type="submit"]
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
+  { id: "fullscreen-profile-picture", path: "/dev/preview/AvatarViewer", query: { chrome: "0" },
+    devices: composerDevices, measure: ["dialog.avatar-viewer", "img[data-avatar-image]", ".av-top"] },
   { id: "post-composer-focused", hash: "posts", fresh: true, steps: [composerFocusDraft], measure: composerMeasure, devices: composerDevices },
   { id: "post-composer-collapsed", hash: "posts", fresh: true,
     steps: [composerFocusDraft, { click: "#main-content article.post-card p" }], measure: composerMeasure, devices: composerDevices },

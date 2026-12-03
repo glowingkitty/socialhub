@@ -138,6 +138,7 @@ export default function ProfilePage({
   }, [personId]);
   const metHere = useRef<HTMLElement>(null);
   const scrollToMet = useRef(false);
+  const pictureOrigin = useRef<HTMLElement | null>(null);
   const refs = useRef({}).current;
   // The guest preview's sample profiles are demo filler: never shown as connections.
   let person = guestSample ? { ...personById(personId), dummy: true } : personById(personId),
@@ -447,19 +448,19 @@ export default function ProfilePage({
             : edit}
           onMetAt={showMetHere}
           {...(mediaContact ? {
-            onEditPicture: () => (state.mediaSheet = "picture"),
+            onEditPicture: (origin: HTMLElement | null) => { pictureOrigin.current = origin; state.mediaSheet = "picture"; },
             onEditBackground: contact ? () => (state.mediaSheet = "background") : undefined,
           } : {})}
           {...(REAL_BACKEND && own && !publicProfile && !contact && backend().profileImages?.available() ? {
-            onEditPicture: () => (state.mediaSheet = "picture"),
+            onEditPicture: (origin: HTMLElement | null) => { pictureOrigin.current = origin; state.mediaSheet = "picture"; },
             onEditBackground: backend().profileBackgrounds?.available() ? () => (state.mediaSheet = "background") : undefined,
           } : {})}
         ></ProfileHeader>
         {state.mediaSheet ? (
           mediaContact
-            ? <ContactMediaViewer contact={mediaContact} kind={state.mediaSheet}
+            ? <ContactMediaViewer contact={mediaContact} kind={state.mediaSheet} origin={pictureOrigin.current}
                 mainPhoto={linkedContact && !contact ? avatarSrc(displayPerson) : undefined} onClose={() => (state.mediaSheet = null)} />
-            : <ProfileMediaSheet kind={state.mediaSheet} name={displayPerson.privateName || displayPerson.name} onClose={() => (state.mediaSheet = null)} />
+            : <ProfileMediaSheet kind={state.mediaSheet} origin={pictureOrigin.current} name={displayPerson.privateName || displayPerson.name} onClose={() => (state.mediaSheet = null)} />
         ) : null}
         <p role="status" className="sc-profilepage sr-only">
           {state.closeFriendNote}

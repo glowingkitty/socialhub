@@ -50,7 +50,7 @@ interface Props {
   /** "You met at …": scroll to the We met here card. */
   onMetAt?: () => void;
   /** Own profile (accounts): tapping the picture or the background opens its edit sheet. */
-  onEditPicture?: () => void;
+  onEditPicture?: (origin: HTMLElement | null) => void;
   onEditBackground?: () => void;
 }
 
@@ -375,7 +375,7 @@ export default function ProfileHeader(props: Props) {
         )}
         {photo && !contact && person?.avatarAi ? <AiLabel compact className="portrait-ai" /> : null}
         {onEditPicture ? (
-          <button type="button" className="portrait-edit" onClick={onEditPicture} aria-label="Change profile pictures" title="Change profile pictures" data-component="ProfileHeader" />
+          <button type="button" className="portrait-edit" onClick={(event) => onEditPicture(event.currentTarget.parentElement)} aria-label="Change profile pictures" title="Change profile pictures" data-component="ProfileHeader" />
         ) : null}
         {props.dummy ? <DummyLabel overlay /> : null}
       </div>

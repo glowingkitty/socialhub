@@ -11,6 +11,10 @@ interface Gesture {
   pinched: boolean;
   zoom?: { start: number; scale: number; raw: number };
   axis?: "horizontal" | "vertical";
+  /** The drag is pulling the viewer closed (it follows the finger; see `swipeToClose`). */
+  dismissing?: boolean;
+  /** Recent positions, for the release velocity. */
+  samples: { x: number; y: number; time: number }[];
 }
 
 const resting: Transform = { x: 0, y: 0, scale: 1 };
@@ -32,6 +36,34 @@ interface Actions {
   end?: () => void;
   navigationAllowed: boolean;
   scroll: { time: number; delta: number; used: boolean };
+  /**
+   * Swipe to close (owner, 3 Dec 2026; the post viewer): pulling past the first or the last item
+   * and swiping from left to right follow the finger (the media moves and shrinks, the
+   * background fades); letting go past `dismissDistance` of the screen or faster than
+   * `dismissVelocity` closes, otherwise it springs back. A post's photos are on the same up/down
+   * axis as the posts, so the left-to-right swipe never competes with browsing photos; it is off
+   * while zoomed in (the drag pans), while pinching, and while the caption or the comments are
+   * open (`navigationAllowed`). Apple: SocialHubKit ViewerDismiss.
+   */
+  swipeToClose?: boolean;
+}
+
+/** Share of the screen (height for up/down, width for left-to-right) past which a release closes. */
+export const dismissDistance = 0.2;
+/** px/ms towards closing: a quick flick closes from a shorter pull. */
+export const dismissVelocity = 0.5;
+const dismissMinimum = 24;
+
+/** Whether letting go of a pull closes the viewer (Apple: ViewerDismiss.shouldClose). */
+export function shouldDismiss(distance: number, extent: number, velocity: number) {
+  if (distance <= 0 || velocity < -0.2) return false;
+  return distance >= extent * dismissDistance || (velocity >= dismissVelocity && distance >= dismissMinimum);
+}
+
+/** How far a pull has gone (0–1): the media's scale and the background's opacity follow it. */
+export function dismissProgress(distance: number, extent: number) {
+  const progress = clamp(distance / Math.max(1, extent), 0, 1);
+  return { progress, scale: 1 - progress * 0.2, backdrop: 1 - progress * 0.85 };
 }
 
 export function useViewerGestures(actions: Actions) {
@@ -81,6 +113,26 @@ export function useViewerGestures(actions: Actions) {
       void animation.finished.then(() => { slide.current = null; change(); }, () => {});
     }
     return true;
+  }
+
+  /** The background's opacity while pulling (null: back to normal); the controls fade meanwhile. */
+  function setBackdrop(value: number | null, phase: "drag" | "release" = "drag") {
+    const dialog = stage.current?.closest<HTMLElement>("dialog");
+    if (!dialog) return;
+    if (value === null) {
+      dialog.style.removeProperty("--viewer-backdrop");
+      delete dialog.dataset.pull;
+    } else {
+      dialog.style.setProperty("--viewer-backdrop", String(value));
+      dialog.dataset.pull = phase;
+    }
+  }
+
+  /** Follow the finger while pulling the viewer closed. */
+  function pull(x: number, y: number, distance: number, extent: number) {
+    const { scale, backdrop } = dismissProgress(distance, extent);
+    paint({ x, y, scale });
+    setBackdrop(backdrop);
   }
 
   function paint(value: Transform, opacity = 1) {
@@ -200,7 +252,7 @@ export function useViewerGestures(actions: Actions) {
     event.currentTarget.setPointerCapture(event.pointerId);
     event.currentTarget.dataset.dragging = "";
     pointers.set(event.pointerId, point);
-    if (pointers.size === 1) gesture.current = { start: point, moved: false, pinched: false };
+    if (pointers.size === 1) gesture.current = { start: point, moved: false, pinched: false, samples: [{ ...point, time: event.timeStamp }] };
     else if (gesture.current) {
       gesture.current.pinched = true;
       slideTo(gesture.current.axis ?? "vertical", 0);
@@ -221,12 +273,15 @@ export function useViewerGestures(actions: Actions) {
     const active = gesture.current;
     const dx = next.x - active.start.x;
     const dy = next.y - active.start.y;
+    active.samples.push({ ...next, time: event.timeStamp });
+    if (active.samples.length > 6) active.samples.shift();
     active.moved ||= Math.hypot(dx, dy) > 9;
     if (active.moved && pendingTap.current) {
       window.clearTimeout(pendingTap.current.timer);
       pendingTap.current = null;
     }
     if (pointers.size === 2 && active.zoom) {
+      if (active.dismissing) { active.dismissing = false; setBackdrop(null); }
       const other = [...pointers].find(([id]) => id !== event.pointerId)![1];
       active.zoom.raw = active.zoom.scale * distance(next, other) / active.zoom.start;
       const scale = clamp(active.zoom.raw, 1, maximumZoom);
@@ -242,14 +297,36 @@ export function useViewerGestures(actions: Actions) {
       return;
     }
     if (!active.moved || active.pinched) return;
-    // One swipe axis: only up and down move between items; a sideways drag does nothing.
+    // One swipe axis: only up and down move between items; a sideways drag does nothing
+    // (with `swipeToClose`, a drag to the right pulls the viewer closed).
     active.axis ??= Math.abs(dx) > Math.abs(dy) ? "horizontal" : "vertical";
-    if (active.axis === "horizontal") return;
-    const displacement = dy;
     const current = latest.current;
+    const size = event.currentTarget.getBoundingClientRect();
+    if (active.axis === "horizontal") {
+      if (current.swipeToClose && current.navigationAllowed && dx > 0) {
+        active.dismissing = true;
+        pull(dx, dy * 0.5, dx, size.width);
+      } else if (active.dismissing) {
+        active.dismissing = false;
+        setBackdrop(null);
+        paint(transform.current);
+      }
+      return;
+    }
+    const displacement = dy;
     if (!current.navigationAllowed) return;
     const canMove = displacement < 0 ? current.next : current.previous;
-    if (canMove) {
+    if (current.swipeToClose) {
+      // Past the first or the last item the drag pulls the viewer closed instead of sliding.
+      if (canMove) {
+        if (active.dismissing) { active.dismissing = false; setBackdrop(null); paint(transform.current); }
+        slideTo("vertical", displacement);
+      } else {
+        slideTo("vertical", 0);
+        active.dismissing = true;
+        pull(dx * 0.5, dy, Math.abs(dy), size.height);
+      }
+    } else if (canMove) {
       slideTo("vertical", displacement);
     } else if (dy > 0 || current.end) {
       const progress = clamp(Math.abs(dy) / event.currentTarget.clientHeight, 0, 1);
@@ -292,6 +369,7 @@ export function useViewerGestures(actions: Actions) {
     gesture.current = null;
     const point = { x: event.clientX, y: event.clientY };
     if (!active || event.type !== "pointerup" || active.pinched) {
+      if (active?.dismissing) setBackdrop(null);
       paint(transform.current);
       slideTo(active?.axis ?? "vertical", 0);
       return;
@@ -300,16 +378,56 @@ export function useViewerGestures(actions: Actions) {
       recognizeTap(point);
       return;
     }
+    if (transform.current.scale === 1 && active.dismissing) {
+      release(active, point, event.currentTarget);
+      return;
+    }
     if (transform.current.scale === 1) {
       const dy = point.y - active.start.y;
       if (active.axis === "vertical" && Math.abs(dy) > 60 && navigate(dy < 0 ? 1 : -1)) return;
-      if (active.axis === "vertical" && dy > 80 && !latest.current.previous && latest.current.navigationAllowed) {
+      if (!latest.current.swipeToClose && active.axis === "vertical" && dy > 80 && !latest.current.previous && latest.current.navigationAllowed) {
         latest.current.close();
         return;
       }
     }
     slideTo(active.axis ?? "vertical", 0);
     paint(transform.current);
+  }
+
+  /** Letting go of a pull: close (the media carries on and fades with the background) or spring back. */
+  function release(active: Gesture, point: Point, element: HTMLElement) {
+    const size = element.getBoundingClientRect();
+    const horizontal = active.axis === "horizontal";
+    const extent = horizontal ? size.width : size.height;
+    const dx = point.x - active.start.x;
+    const dy = point.y - active.start.y;
+    const direction = horizontal ? 1 : Math.sign(dy) || 1;
+    const distance = horizontal ? dx : dy * direction;
+    // Velocity over the last few moves, towards closing.
+    const first = active.samples[0];
+    const last = active.samples.at(-1)!;
+    const elapsed = Math.max(1, last.time - first.time);
+    const velocity = (horizontal ? last.x - first.x : (last.y - first.y) * direction) / elapsed;
+    const current = latest.current;
+    if (current.navigationAllowed && shouldDismiss(distance, extent, velocity)) {
+      // The media carries on the way it was pulled (the stage's eased transition) while the
+      // viewer fades; past the last item `end` also lets the list show what follows.
+      if (!reducedMotion()) {
+        paint({
+          x: horizontal ? Math.max(0, dx) + extent * 0.35 : dx * 0.5,
+          y: horizontal ? dy * 0.5 : dy + direction * extent * 0.35,
+          scale: 0.78,
+        });
+      }
+      setBackdrop(0, "release");
+      if (!horizontal && direction < 0 && current.end) current.end();
+      else current.close();
+      return;
+    }
+    // Springs back into place (the stage's transition); the background and controls return.
+    setBackdrop(null);
+    paint(transform.current);
+    slideTo("vertical", 0);
   }
 
   return {

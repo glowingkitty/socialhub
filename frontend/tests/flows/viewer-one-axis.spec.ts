@@ -21,14 +21,12 @@ async function drag(page: Page, from: { x: number; y: number }, to: { x: number;
   await page.mouse.up();
 }
 
-test("only vertical swipes move between items; sideways swipes and Left/Right do nothing", async ({ page }) => {
+test("vertical swipes move between items; swiping left and Left/Right keys keep the current item", async ({ page }) => {
   const { stage, current } = await open(page);
   const first = await current();
   const box = (await stage.boundingBox())!;
   const mid = { x: box.x + box.width / 2, y: box.y + box.height * 0.5 };
   await drag(page, mid, { x: mid.x - box.width * 0.4, y: mid.y });
-  await expect.poll(current).toBe(first);
-  await drag(page, mid, { x: mid.x + box.width * 0.4, y: mid.y });
   await expect.poll(current).toBe(first);
   await stage.focus();
   await page.keyboard.press("ArrowRight");
@@ -39,6 +37,38 @@ test("only vertical swipes move between items; sideways swipes and Left/Right do
   await expect.poll(current).not.toBe(first);
   await drag(page, { x: mid.x, y: box.y + box.height * 0.35 }, { x: mid.x, y: box.y + box.height * 0.7 });
   await expect.poll(current).toBe(first);
+});
+
+test("the viewer follows a rightward swipe and closes on release", async ({ page }) => {
+  const { viewer, stage } = await open(page);
+  const box = (await stage.boundingBox())!;
+  const from = { x: box.x + box.width * 0.2, y: box.y + box.height * 0.4 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + box.width * 0.35, from.y, { steps: 10 });
+  await expect(viewer).toHaveAttribute("data-pull", "drag");
+  await page.mouse.up();
+  await expect(viewer).toHaveCount(0);
+});
+
+test("pulling down past the first media item closes the viewer", async ({ page }) => {
+  const { viewer, stage } = await open(page);
+  const box = (await stage.boundingBox())!;
+  const x = box.x + box.width * 0.45;
+  await drag(page, { x, y: box.y + box.height * 0.3 }, { x, y: box.y + box.height * 0.7 });
+  await expect(viewer).toHaveCount(0);
+});
+
+test("liking and unliking a fullscreen post updates the heart and the count", async ({ page }) => {
+  const { viewer } = await open(page);
+  const like = viewer.getByRole("button", { name: "Like post", exact: true });
+  const before = Number(await like.locator("small").innerText());
+  await like.click();
+  const unlike = viewer.getByRole("button", { name: "Unlike post", exact: true });
+  await expect(unlike).toHaveAttribute("aria-pressed", "true");
+  await expect(unlike.locator("small")).toHaveText(String(before + 1));
+  await unlike.click();
+  await expect(like.locator("small")).toHaveText(String(before));
 });
 
 test("hidden controls stay hidden across items until a tap shows them", async ({ page }) => {

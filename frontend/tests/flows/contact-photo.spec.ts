@@ -72,6 +72,14 @@ test('a contact photo shows in the profile, grid card and map pin, after reload 
 
   const details = page.getByRole('region', { name: 'Contact details' });
   await expect(details.getByRole('img', { name: `Photo of ${NAME}` })).toHaveAttribute('src', /^blob:/);
+  await details.getByRole('button', { name: 'Change profile pictures' }).click();
+  const picture = page.getByRole('dialog', { name: 'Profile picture' });
+  await expect(picture.getByRole('img', { name: 'Profile picture' })).toBeVisible();
+  const viewport = page.viewportSize()!;
+  const bounds = (await picture.boundingBox())!;
+  expect([bounds.x, bounds.y, bounds.width, bounds.height]).toEqual([0, 0, viewport.width, viewport.height]);
+  await picture.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(picture).toHaveCount(0);
   const first = (await stored(page)).contacts[0].photoId as string;
   expect(await photoIds(page)).toEqual([first]);
   const shown = await expectPhotoEverywhere(page);

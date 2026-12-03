@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ChangeEvent } from "react";
+import { useId, useRef, useState, type ChangeEvent, type TouchEvent } from "react";
 import { PROFILE_PHOTO_ACCEPT } from "#lib/demo-post-media";
 import { REJECTION_TEXT, useProfileImagePicker, type ProfileImageKind } from "#lib/profile-images";
 import { useBackgroundPicker, type BackgroundKind } from "#lib/profile-backgrounds";
@@ -6,6 +6,7 @@ import { AiLabel } from "./MediaBadges";
 import PersonIcon from "./PersonIcon";
 import Modal from "#lib/Modal";
 import ProfileBackgroundPicker from "./ProfileBackgroundPicker";
+import AvatarViewer from "./AvatarViewer";
 import "./ProfileMediaSheet.css";
 
 export type ProfileMediaKind = "picture" | "background";
@@ -16,37 +17,51 @@ const AUDIENCE: Record<ProfileImageKind, string> = {
 };
 
 /** Full-screen profile media, with a separate viewer for each audience. */
-export default function ProfileMediaSheet({ kind, name, onClose }: { kind: ProfileMediaKind; name?: string; onClose: () => void }) {
+export default function ProfileMediaSheet({ kind, name, origin, onClose }: {
+  kind: ProfileMediaKind; name?: string; origin?: HTMLElement | null; onClose: () => void;
+}) {
   const titleId = useId();
   const title = kind === "picture" ? "Profile pictures" : "Backgrounds";
   const [audience, setAudience] = useState<ProfileImageKind>("private");
   const touch = useRef<{ x: number; y: number } | null>(null);
-  return (
-    <Modal className="profile-media-viewer" aria-labelledby={titleId} onClose={onClose}
-      onTouchStart={(event) => {
-        if (event.touches.length === 1 && !(event.target as Element).closest("button,input,.background-crop-editor"))
-          touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
-        else touch.current = null;
-      }}
-      onTouchEnd={(event) => {
-        const start = touch.current;
-        touch.current = null;
-        if (!start) return;
-        const { clientX, clientY } = event.changedTouches[0];
-        const distance = clientX - start.x;
-        if (Math.abs(distance) > 60 && Math.abs(clientY - start.y) < 40) setAudience(distance < 0 ? "public" : "private");
-      }}>
-      <header>
+  const startSwipe = (event: TouchEvent) => {
+    if (event.touches.length === 1 && !(event.target as Element).closest("button,input,.background-crop-editor"))
+      touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
+    else touch.current = null;
+  };
+  const endSwipe = (event: TouchEvent) => {
+    const start = touch.current;
+    touch.current = null;
+    if (!start) return;
+    const { clientX, clientY } = event.changedTouches[0];
+    const distance = clientX - start.x;
+    if (Math.abs(distance) > 60 && Math.abs(clientY - start.y) < 40) setAudience(distance < 0 ? "public" : "private");
+  };
+  const heading = (close: () => void) => (
+    <>
         <h2 id={titleId}>{title}</h2>
-        <button type="button" className="button outline" onClick={onClose}>Close</button>
-      </header>
-      <div className="profile-media-tabs" role="group" aria-label="Picture audience">
+        <button type="button" className="button outline" onClick={close}>Close</button>
+    </>
+  );
+  const tabs = (
+    <div className="profile-media-tabs" role="group" aria-label="Picture audience">
         {(["private", "public"] as const).map((value) =>
           <button key={value} type="button" className="button outline" aria-pressed={audience === value}
             onClick={() => setAudience(value)}>{value === "private" ? "Private" : "Public"}</button>)}
-      </div>
+    </div>
+  );
+  if (kind === "picture") return (
+    <AvatarViewer origin={origin} aria-labelledby={titleId} onClose={onClose} onTouchStart={startSwipe} onTouchEnd={endSwipe}
+      header={(close) => <><div className="av-heading">{heading(close)}</div>{tabs}</>}>
+      <PictureSlot key={audience} kind={audience} />
+    </AvatarViewer>
+  );
+  return (
+    <Modal className="profile-media-viewer" aria-labelledby={titleId} onClose={onClose} onTouchStart={startSwipe} onTouchEnd={endSwipe}>
+      <header>{heading(onClose)}</header>
+      {tabs}
       <div className={`profile-media-sheet ${kind}`} data-component="ProfileMediaSheet">
-        {kind === "picture" ? <PictureSlot key={audience} kind={audience} /> : <BackgroundSlot key={audience} kind={audience} name={name} />}
+        <BackgroundSlot key={audience} kind={audience} name={name} />
       </div>
     </Modal>
   );
@@ -75,17 +90,15 @@ function PictureSlot({ kind }: { kind: ProfileImageKind }) {
     if (file) void picker.choose(file);
   }
   return (
-    <section className={`pms-picture ${kind}`} aria-labelledby={`${id}-title`} data-step={state.step} data-component="ProfileMediaSheet">
-      <h3 id={`${id}-title`} data-component="ProfileMediaSheet">{AUDIENCE[kind]}</h3>
-      <div className="pms-avatar" data-component="ProfileMediaSheet">
+    <section aria-labelledby={`${id}-title`} data-step={state.step} data-component="ProfileMediaSheet">
         {preview ? (
-          <img src={preview} alt={alt} className={state.step === "checking" ? "checking" : ""} data-component="ProfileMediaSheet" />
+          <img src={preview} alt={alt} data-avatar-image data-component="ProfileMediaSheet" />
         ) : (
-          <span className="pms-empty" aria-hidden="true" data-component="ProfileMediaSheet"><PersonIcon /></span>
+          <span className="av-empty" aria-hidden="true" data-component="ProfileMediaSheet"><PersonIcon /></span>
         )}
-        {state.step === "done" && state.ai ? <AiLabel compact className="pms-ai" /> : null}
-        {state.step === "checking" ? <span className="pms-spinner" aria-hidden="true" data-component="ProfileMediaSheet" /> : null}
-      </div>
+      {state.step === "done" && state.ai ? <AiLabel compact className="av-label av-chrome" /> : null}
+      <div className="av-bottom av-chrome">
+      <p id={`${id}-title`} data-component="ProfileMediaSheet">{AUDIENCE[kind]}</p>
       <p className="pms-status" role="status" data-component="ProfileMediaSheet">
         {state.step === "preparing" ? "Preparing your photo…" : state.step === "checking" ? "Checking your photo…" : state.step === "done" ? (state.ai ? "Saved. Labelled “AI generated”." : "Saved.") : ""}
       </p>
@@ -107,6 +120,7 @@ function PictureSlot({ kind }: { kind: ProfileImageKind }) {
           <button type="button" className="button outline" onClick={() => void picker.remove()} aria-label={`Remove ${kind} photo`} data-component="ProfileMediaSheet">Remove</button>
         ) : null}
         {state.step === "rejected" ? <button type="button" className="button outline" onClick={picker.reset} data-component="ProfileMediaSheet">Cancel</button> : null}
+      </div>
       </div>
     </section>
   );

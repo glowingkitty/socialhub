@@ -1,0 +1,60 @@
+dialog.avatar-viewer[data-component="AvatarViewer"] {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  background: transparent;
+  color: #fff;
+}
+.avatar-viewer::backdrop { background: transparent; }
+.avatar-viewer .av-backdrop { position: absolute; inset: 0; background: #101013; }
+.avatar-viewer:not([data-ready]) :is(.av-backdrop, .av-chrome, [data-avatar-image]) { opacity: 0; }
+.avatar-viewer img[data-avatar-image] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+  object-fit: contain;
+  box-shadow: none;
+}
+.avatar-viewer .av-top, .avatar-viewer .av-bottom {
+  position: absolute;
+  z-index: 1;
+  inset-inline: 0;
+  display: grid;
+  gap: 8px;
+  color: #fff;
+}
+.avatar-viewer .av-top {
+  top: 0;
+  padding: max(16px, env(safe-area-inset-top)) 16px 18px;
+  background: linear-gradient(#101013d9, transparent);
+}
+.avatar-viewer .av-bottom {
+  bottom: 0;
+  padding: 18px 16px max(16px, env(safe-area-inset-bottom));
+  background: linear-gradient(transparent, #101013d9);
+  text-align: center;
+}
+.avatar-viewer .av-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.avatar-viewer .av-heading h2 { margin: 0; font-size: 1.15rem; }
+.avatar-viewer .profile-media-tabs { margin: 0 auto; }
+.avatar-viewer .av-chrome .button {
+  background: var(--page);
+  color: var(--ink);
+}
+.avatar-viewer .av-chrome .button[aria-pressed="true"], .avatar-viewer .av-chrome .button.primary {
+  background: var(--accent);
+  color: var(--inverse);
+}
+.avatar-viewer .av-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.avatar-viewer .av-empty .person-icon { width: min(35vw, 170px); height: min(35vw, 170px); }
+.avatar-viewer .av-bottom > p { margin: 0; }
+.avatar-viewer .av-label { position: absolute; z-index: 1; bottom: max(94px, env(safe-area-inset-bottom)); inset-inline-end: 20px; }
