@@ -80,8 +80,20 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
     await page.getByRole('button', { name: 'Copy connection link' }).click();
     const link = await page.locator('html').getAttribute('data-last-copied');
     expect(link).toMatch(/\/connect#c=v1\./);
+    const scanTraffic: string[] = [];
+    other.on('response', (response) => {
+      if (/\/connections\/code\/(preview|redeem)$/.test(response.url())) {
+        scanTraffic.push(`${new URL(response.url()).pathname} ${response.status()}`);
+      }
+    });
     await other.goto(link!);
-    await other.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
+    const where = other.getByRole('dialog', { name: 'Where did you meet?' });
+    try {
+      await where.getByRole('button', { name: 'Skip', exact: true }).click();
+    } catch (error) {
+      const dialog = await other.getByRole('dialog').allTextContents();
+      throw new Error(`The repeat scan did not open the saved profile. ${scanTraffic.join(', ')}. ${dialog.join(' ')}`, { cause: error });
+    }
     const profile = other.getByRole('region', { name: 'Profile details' });
     await expect(profile.getByRole('button', { name: 'Copy Signal username friend.42' })).toBeVisible();
     await expect(other.getByRole('log', { name: 'Messages' })).toHaveCount(0);
