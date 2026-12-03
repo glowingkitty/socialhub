@@ -165,13 +165,16 @@ On top of them, each plan has monthly and daily posting quotas (`quotas`, `GET /
 - `jev`: TypeSafe's Jev 1.14 decision model, called the way OpenMates calls it: `POST
   https://api.typesafe.ai/v1/systemone` with `{model, state, questions}`, `choice` questions
   with `criteria`, images as a top-level `assets` map referenced from `state` (at most four per
-  call, PNG/JPEG ≤ 1 MiB, ≤ 1568 px), the `TypeSafe-Danger-Zone-Images` header for images,
-  OpenRouter `typesafe/jev-1.14` as text-only fallback.
+  call, PNG/JPEG renditions ≤ 1 MiB, with up to 1568 px on the longest side). Each edge must be
+  at least 280 px. The adapter adds padding to shorter edges, including the 270 px edge of
+  a 480 px widescreen video preview. The adapter sends the `TypeSafe-Danger-Zone-Images` header
+  for images and uses OpenRouter `typesafe/jev-1.14` as a text-only fallback.
 
 Flow: the post is stored as `pending_moderation`, then checked right away (text, every photo
 decrypted with its plaintext key and re-encoded at most 1568 px, video poster and keyframes).
 Outcomes: `published`, `blocked` (the author sees the reason) or `held` (a person reviews it).
-A provider error leaves the post pending; maintenance retries it. Nothing pending, held or
+A provider error leaves the post pending with a scheduled retry. Maintenance backs off between
+attempts and sends the post to a person after eight failures or 30 minutes. Nothing pending, held or
 blocked is shown to others. Thresholds: block when p(block) ≥ 0.8 with a named category,
 review from 0.4 or when the model is uncertain; anything touching child safety from 0.4 is
 blocked.

@@ -1,6 +1,17 @@
 # Separate Vercel UI testing project
 
-## Current deployment — share screen, invite links and request cards, 2026-11-30
+## Current staging deployment, 3 December 2026
+
+The staging alias serves the recovered composer, post and message menus, profile picture and
+fullscreen post viewers, guest author posts, passkey recovery, and social profile contact QR
+changes. The deployed browser bundle `index-CW1Tr-p_.js` matched the local staging artifact byte
+for byte. The API health check, Apple passkey association, and guest Posts and People browser
+smoke checks passed on phone and desktop.
+
+`E2B playwright passed d5963f8b2f08 2m51s` covered 62 phone and desktop checks.
+`E2B web-core passed 52b56fe336d6 8m57s` covered real-backend passkey recovery and author posts.
+
+## Earlier deployment — share screen, invite links and request cards, 2026-11-30
 
 Staging server, worker, web container and the live real build (socialhub.glowingkitty.com, Vercel
 project `socialhub-staging`, prebuilt from the web image's `/srv`) serve `12fb54a`, migrations at
