@@ -41,16 +41,19 @@ test("email signup and guest scan open a two-way chat and calls @phone", async (
     await page.getByRole("button", { name: "Copy connection link" }).click();
     const url = await page.locator("html").getAttribute("data-last-copied");
     expect(url).toMatch(/^https?:\/\/[^/]+\/connect#c=v1\./);
-    const banner = page.getByRole("region", { name: "Notifications" }).getByRole("button", { name: new RegExp(`${guestNameText} connected with you`) });
-    const connected = expect(banner).toBeVisible({ timeout: 45_000 });
-    const redeemed = guest.waitForResponse((response) =>
-      response.url().endsWith("/connections/code/redeem") && response.ok());
     await guest.route("https://nominatim.openstreetmap.org/**", (route) => route.fulfill({ json: [] }));
     await guest.goto(url!);
     await expect(guest.getByRole("dialog", { name: "Your profile" })).toBeVisible();
     await expect(guest).toHaveURL(/#chats$/);
-    const oldQr = await page.getByRole("img", { name: "Your SocialHub connection QR code" }).getAttribute("src");
-    await expect(page.getByRole("img", { name: "Your SocialHub connection QR code" })).not.toHaveAttribute("src", oldQr!, { timeout: 35_000 });
+    const qr = page.getByRole("img", { name: "Your SocialHub connection QR code" });
+    const oldQr = await qr.getAttribute("src");
+    await page.bringToFront();
+    await expect.poll(async () => !!(await qr.getAttribute("src")) && await qr.getAttribute("src") !== oldQr,
+      { timeout: 40_000, message: "the host’s visible QR rotated while the guest waited" }).toBe(true);
+    const banner = page.getByRole("region", { name: "Notifications" }).getByRole("button", { name: new RegExp(`${guestNameText} connected with you`) });
+    const connected = expect(banner).toBeVisible({ timeout: 45_000 });
+    const redeemed = guest.waitForResponse((response) =>
+      response.url().endsWith("/connections/code/redeem") && response.ok(), { timeout: 40_000 });
     await acceptProfileSheet(guest, guestNameText);
     await redeemed;
     await connected;

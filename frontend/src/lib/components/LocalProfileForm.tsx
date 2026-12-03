@@ -43,7 +43,7 @@ export default function LocalProfileForm({ reason, renewal, initialName = "", on
       <h2 id="local-profile-title">{renewal ? "Updated terms" : "Your profile"}</h2>
       <p className="local-profile-note">
         {renewal ? "Our Terms of Use or Privacy Policy changed. Please review and accept them to continue." : why[reason]}
-        {" "}It stays on this device until you create an account.
+        {reason !== "connect" && " It stays on this device until you create an account."}
       </p>
       <label className="local-profile-field">
         <span>Your name</span>

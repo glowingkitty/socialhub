@@ -108,7 +108,11 @@ export default function ConnectionScanSheet() {
 
   if (!code) return null;
   // The consent sheet already owns focus and its own backdrop while the guest enters a name.
-  if (localProfile.prompt) return null;
+  if (localProfile.prompt) return preview ? (
+    <div className="connection-chat-placeholder" aria-hidden="true">
+      <strong>{preview.draft.name}</strong>
+    </div>
+  ) : null;
   return (
     <Modal className="local-profile-sheet connection-scan-sheet" aria-labelledby="connection-scan-title"
       animateOpening={false} onClose={chat ? () => void finish(false) : close}
