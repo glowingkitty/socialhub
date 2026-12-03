@@ -116,19 +116,29 @@ final class AddContactUITests: SocialHubUITestCase {
     }
 
     func testLinkedInProfileLinkInTheScanner() {
+        checkProfileLink("https://www.linkedin.com/in/socialhub-example/?fromQR=1", name: "LinkedIn",
+                         label: "socialhub-example", screenshot: "contact-form-linkedin")
+    }
+
+    func testMastodonProfileLinkInTheScanner() {
+        checkProfileLink("https://social.example.org/@robin", name: "Mastodon",
+                         label: "@robin@social.example.org", screenshot: "contact-form-mastodon")
+    }
+
+    private func checkProfileLink(_ url: String, name: String, label: String, screenshot: String) {
         let app = launch(section: "add_contact", extra: ["-SHNoLocation"])
         let search = app.textFields["contact-search"]
         waitFor(search)
         search.tap()
-        typeText(into: search, "https://www.linkedin.com/in/socialhub-example/?fromQR=1")
+        typeText(into: search, url)
         let detected = app.buttons["detected-account"]
-        waitForLabel(detected, containing: "Add LinkedIn socialhub-example")
+        waitForLabel(detected, containing: "Add \(name) \(label)")
         detected.tap()
-        let linked = app.buttons.matching(NSPredicate(format: "label == %@", "LinkedIn linked: socialhub-example")).firstMatch
+        let linked = app.buttons.matching(NSPredicate(format: "label == %@", "\(name) linked: \(label)")).firstMatch
         waitFor(linked)
         linked.tap()
         waitFor(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Remove'")).firstMatch)
-        snapshot(app, "\(device)-light-contact-form-linkedin")
+        snapshot(app, "\(device)-light-\(screenshot)")
     }
 
     /// Named screenshots for the web comparison; swipe up (light) and tap (dark) open the form.

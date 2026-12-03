@@ -208,6 +208,8 @@ struct MessengerCirclesView: View {
         case .whatsapp: PlatformIconView(.whatsapp, size: 48)
         case .telegram: PlatformIconView(.telegram, size: 48)
         case .instagram: PlatformIconView(.instagram, size: 48)
+        case .bluesky: PlatformIconView(.bluesky, size: 48)
+        case .mastodon: PlatformIconView(.mastodon, size: 48)
         }
     }
 
@@ -228,7 +230,10 @@ struct MessengerCirclesView: View {
             ZStack(alignment: .topLeading) {
                 Group {
                     if editMode && mine(entry) {
-                        Button { start(MessengerEditing(field: entry.field, value: entry.value, replacing: entry.id)) } label: {
+                        Button {
+                            let value = entry.profilePlatform == nil ? entry.value : entry.href ?? entry.value
+                            start(MessengerEditing(field: entry.field, value: value, replacing: entry.id))
+                        } label: {
                             icon(entry)
                         }
                         .buttonStyle(.pressableFlat)

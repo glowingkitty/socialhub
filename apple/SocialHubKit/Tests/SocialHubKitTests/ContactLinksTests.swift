@@ -86,6 +86,23 @@ final class ContactLinksTests: XCTestCase {
         XCTAssertEqual(PrivateMessengers.entries(saved).first?.profilePlatform, .linkedin)
     }
 
+    func testMastodonScannerAndManualFederatedAccounts() throws {
+        let link = try XCTUnwrap(expectParsed("https://social.example.org/@robin?from=qr", platform: .mastodon,
+             kind: "mastodon-profile", handle: "robin@social.example.org", label: "@robin@social.example.org",
+             href: "https://social.example.org/@robin"))
+        let same = try XCTUnwrap(account(ContactLinks.typedAccount(.mastodon, "@Robin@Social.Example.org")))
+        let other = try XCTUnwrap(ContactLinks.parse("https://mastodon.social/@robin"))
+        XCTAssertTrue(ContactLinks.sameAccount(link, same))
+        XCTAssertFalse(ContactLinks.sameAccount(link, other))
+        XCTAssertTrue(isError(ContactLinks.typedAccount(.mastodon, "@robin")))
+        expectParsed("https://www.youtube.com/@robin", platform: .link)
+        expectParsed("https://social.example.org/@robin/1234", platform: .link)
+        let draft = try XCTUnwrap(PrivateMessengers.with(ContactDraft(), .bluesky, "@Robin.Bsky.Social").draft)
+        let saved = try XCTUnwrap(PrivateMessengers.with(draft, .mastodon, link.raw).draft)
+        XCTAssertEqual(PrivateMessengers.entries(saved).map(\.field), [.bluesky, .mastodon])
+        XCTAssertEqual(saved.accounts.first?.href, "https://bsky.app/profile/robin.bsky.social")
+    }
+
     func testWhatsAppQRCodesAreOpaqueAndNumberLinksKeepTheNumber() {
         let qr = expectParsed("https://wa.me/qr/A1B2C3D4E5F6G1", platform: .whatsapp, kind: "qr", phone: .some(nil),
                               href: "https://wa.me/qr/A1B2C3D4E5F6G1")

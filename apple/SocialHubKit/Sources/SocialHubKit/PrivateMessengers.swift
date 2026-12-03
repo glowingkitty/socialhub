@@ -18,7 +18,7 @@ import Foundation
 
 public enum PrivateMessengers {
     public enum Field: String, CaseIterable, Identifiable, Sendable {
-        case signal, whatsapp, telegram, instagram, phone, email, other
+        case signal, whatsapp, telegram, instagram, bluesky, mastodon, phone, email, other
         public var id: String { rawValue }
 
         public var label: String {
@@ -27,6 +27,8 @@ public enum PrivateMessengers {
             case .whatsapp: "WhatsApp"
             case .telegram: "Telegram"
             case .instagram: "Instagram"
+            case .bluesky: "Bluesky"
+            case .mastodon: "Mastodon"
             case .phone: "Phone"
             case .email: "Email"
             case .other: "Other link"
@@ -39,6 +41,8 @@ public enum PrivateMessengers {
             case .whatsapp: "+49 151 2345678"
             case .telegram: "@username or +49 151 2345678"
             case .instagram: "@username"
+            case .bluesky: "@name.bsky.social"
+            case .mastodon: "@name@mastodon.social"
             case .phone: "+49 151 2345678"
             case .email: "name@example.org"
             case .other: "https://…"
@@ -48,7 +52,7 @@ public enum PrivateMessengers {
         /// Sort rank: messengers, then the other link, phone and email.
         var rank: Double {
             switch self {
-            case .other: 3.5
+            case .other: Double(Field.allCases.firstIndex(of: .phone) ?? 6) - 0.5
             default: Double(Field.allCases.firstIndex(of: self) ?? 0)
             }
         }
@@ -98,6 +102,8 @@ public enum PrivateMessengers {
         case .whatsapp: return .whatsapp
         case .telegram: return .telegram
         case .instagram: return .instagram
+        case .bluesky: return .bluesky
+        case .mastodon: return .mastodon
         default:
             // The SocialHub peer link is not a messenger.
             if account.kind == "socialhub-peer" { return nil }
@@ -182,6 +188,8 @@ public enum PrivateMessengers {
             case .signal: .signal
             case .whatsapp: .whatsapp
             case .telegram: .telegram
+            case .bluesky: .bluesky
+            case .mastodon: .mastodon
             default: .instagram
             }
             switch ContactLinks.typedAccount(platform, value) {

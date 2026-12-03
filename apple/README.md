@@ -174,9 +174,10 @@ French App Store distribution, upload the French encryption declaration under **
 ## Written but unrun
 
 - Social profile QR codes (3 Dec 2026). `ContactLinksTests.testSocialProfileCodesPreserveRawTextAndRoundTripThroughTheCoreContactForm`
-  covers LinkedIn, TikTok and Bluesky. The iOS/iPadOS and macOS `AddContactUITests.testLinkedInProfileLinkInTheScanner`
-  exercises the same scanner input and linked badge shown in the `contact-form-linkedin` web reference.
-  The web and SwiftUI states use the same platform labels, monograms and profile links. Native camera controls,
+  covers LinkedIn, TikTok and Bluesky. `testMastodonScannerAndManualFederatedAccounts` covers an instance QR URL
+  and typed Mastodon and Bluesky handles. The iOS/iPadOS and macOS `AddContactUITests` exercise the linked badges
+  shown in the `contact-form-linkedin` and `contact-form-mastodon` web references.
+  The web and SwiftUI states use the same platform labels, monograms, profile links and contact fields. Native camera controls,
   macOS window sizing and “this device” storage copy are allowed platform differences. Physical camera capture
   and Apple screenshots still need device verification.
 

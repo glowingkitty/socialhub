@@ -48,6 +48,7 @@ extension ContactPlatform {
         case .linkedin: "LinkedIn"
         case .tiktok: "TikTok"
         case .bluesky: "Bluesky"
+        case .mastodon: "Mastodon"
         case .link: "Link"
         case .text: "Text"
         }
@@ -62,6 +63,7 @@ extension ContactPlatform {
         case .linkedin: "in"
         case .tiktok: "TT"
         case .bluesky: "BS"
+        case .mastodon: "M"
         case .link: "↗"
         case .text: "Aa"
         }
@@ -70,7 +72,7 @@ extension ContactPlatform {
 
 /// Apps a typed handle or number can belong to (web `TypedPlatform`).
 public enum TypedPlatform: String, CaseIterable, Hashable, Sendable {
-    case instagram, telegram, whatsapp, signal
+    case instagram, telegram, whatsapp, signal, bluesky, mastodon
     public var platform: ContactPlatform { ContactPlatform(rawValue: rawValue) ?? .text }
     /// The contact form's order (web `formPlatforms`).
     public static let formOrder: [TypedPlatform] = [.signal, .telegram, .instagram, .whatsapp]
@@ -109,6 +111,8 @@ public enum ContactLinks {
         "invoice", "boost", "contact", "m", "giftcode", "nft", "k", "a", "z",
     ]
     static let telegramUsername = "^[A-Za-z][A-Za-z0-9_]{3,31}$"
+    static let federatedDomain = "^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$"
+    static let otherAtProfileDomains = ["youtube.com", "threads.net", "threads.com", "tiktok.com", "medium.com"]
     static let phoneDigits = "^[0-9]{6,15}$"
     static let knownHosts: Set<String> = instagramHosts.union(["ig.me"]).union(whatsappHosts)
         .union(["chat.whatsapp.com", "signal.me", "signal.group"]).union(telegramHosts)
@@ -181,6 +185,7 @@ public enum ContactLinks {
         case "linkedin-profile": .linkedin
         case "tiktok-profile": .tiktok
         case "bluesky-profile": .bluesky
+        case "mastodon-profile": .mastodon
         default: nil
         }
     }
@@ -208,12 +213,25 @@ public enum ContactLinks {
                 return profile(.bluesky, "https://bsky.app/profile/\(actor)", actor, label: "Bluesky profile")
             }
             if actor.utf8.count <= 199,
-               matches("^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$", actor, ignoreCase: true) {
+               matches(federatedDomain, actor, ignoreCase: true) {
                 let handle = actor.lowercased()
                 return profile(.bluesky, "https://bsky.app/profile/\(handle)", handle)
             }
         }
+        if url.scheme == "https", parts.count == 1, parts[0].hasPrefix("@") {
+            return mastodonProfile(raw, String(parts[0].dropFirst()), url.hostname)
+        }
         return nil
+    }
+
+    static func mastodonProfile(_ raw: String, _ username: String, _ hostname: String) -> ParsedContactLink? {
+        let host = hostname.lowercased()
+        guard matches("^[A-Za-z0-9_]{1,30}$", username),
+              matches(federatedDomain, host), username.utf8.count + host.utf8.count <= 198,
+              !otherAtProfileDomains.contains(where: { host == $0 || host.hasSuffix("." + $0) }) else { return nil }
+        let identity = "\(username.lowercased())@\(host)"
+        return ParsedContactLink(platform: .mastodon, kind: "mastodon-profile", raw: raw,
+                                 href: "https://\(host)/@\(username)", label: "@\(identity)", handle: identity)
     }
 
     static func instagram(_ raw: String, _ url: WebURL) -> ParsedContactLink? {
@@ -427,6 +445,18 @@ public enum ContactLinks {
         let phone = compact.hasPrefix("+") ? digitsToPhone(compact) : nil
         if value.isEmpty { return .error("Type a username or phone number.") }
         switch platform {
+        case .bluesky:
+            let url = matches(federatedDomain, name, ignoreCase: true) ? toURL("https://bsky.app/profile/\(name)") : toURL(value)
+            if let url, let link = socialProfile(typed, url), link.platform == .bluesky { return .account(link) }
+            return .error("Enter a Bluesky handle or profile link, e.g. @name.bsky.social.")
+        case .mastodon:
+            if let url = toURL(value) {
+                if let link = socialProfile(typed, url), link.platform == .mastodon { return .account(link) }
+            } else {
+                let parts = name.split(separator: "@", omittingEmptySubsequences: false)
+                if parts.count == 2, let link = mastodonProfile(typed, String(parts[0]), String(parts[1])) { return .account(link) }
+            }
+            return .error("Enter a Mastodon address or profile link, e.g. @name@mastodon.social.")
         case .instagram:
             guard matches(instagramUsername, name) else {
                 return .error("Instagram usernames use letters, numbers, dots and underscores (max 30).")

@@ -346,7 +346,7 @@ struct PlatformIconView: View {
 
     private var profileMonogram: String? {
         switch platform {
-        case .platform(let platform) where [.linkedin, .tiktok, .bluesky].contains(platform): platform.monogram
+        case .platform(let platform) where [.linkedin, .tiktok, .bluesky, .mastodon].contains(platform): platform.monogram
         default: nil
         }
     }
