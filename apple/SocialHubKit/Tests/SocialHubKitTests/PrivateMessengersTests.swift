@@ -7,6 +7,12 @@ import XCTest
 @testable import SocialHubKit
 
 final class PrivateMessengersTests: XCTestCase {
+    func testSignalFieldAcceptsItsShareLink() throws {
+        let url = "https://signal.me/#eu/opaque-example"
+        let saved = try XCTUnwrap(PrivateMessengers.with(ContactDraft(), .signal, url).draft)
+        XCTAssertEqual(saved.accounts.first?.href, url)
+        XCTAssertNotNil(PrivateMessengers.with(ContactDraft(), .signal, "https://t.me/robin_example").error)
+    }
     func draft() -> ContactDraft {
         var value = ContactDraft()
         value.name = "Lena"

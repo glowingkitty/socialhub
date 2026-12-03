@@ -37,9 +37,9 @@ public enum PrivateMessengers {
 
         public var placeholder: String {
             switch self {
-            case .signal: "+49 151 2345678 or name.42"
-            case .whatsapp: "+49 151 2345678"
-            case .telegram: "@username or +49 151 2345678"
+            case .signal: "Username, phone number or link"
+            case .whatsapp: "International phone number or link"
+            case .telegram: "Username, phone number or link"
             case .instagram: "@username"
             case .bluesky: "@name.bsky.social"
             case .mastodon: "@name@mastodon.social"
@@ -177,11 +177,14 @@ public enum PrivateMessengers {
         default:
             break
         }
+        let link = ContactLinks.parse(value)
         let parsed: ParsedContactLink
         if field == .other {
             // Any safe link (a pasted messenger link keeps its platform).
-            guard let link = ContactLinks.parse(value) else { return .error("Type a value first.") }
+            guard let link else { return .error("Type a value first.") }
             guard link.href != nil else { return .error("Paste a link that starts with https://.") }
+            parsed = link
+        } else if let link, link.platform.rawValue == field.rawValue, link.href != nil {
             parsed = link
         } else {
             let platform: TypedPlatform = switch field {

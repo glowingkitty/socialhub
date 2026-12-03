@@ -243,7 +243,7 @@ struct MessengerCirclesView: View {
                 Group {
                     if editMode && mine(entry) {
                         Button {
-                            let value = entry.profilePlatform == nil ? entry.value : entry.href ?? entry.value
+                            let value = entry.profilePlatform != nil || entry.field == .signal ? entry.href ?? entry.value : entry.value
                             start(MessengerEditing(field: entry.field, value: value, replacing: entry.id))
                         } label: {
                             icon(entry)
@@ -251,7 +251,7 @@ struct MessengerCirclesView: View {
                         .buttonStyle(.pressableFlat)
                         .accessibilityLabel("Edit \(entry.field.label) \(entry.value)")
                         .accessibilityIdentifier("private-edit-\(entry.field.rawValue)")
-                    } else if let href = entry.href, let url = URL(string: href) {
+                    } else if locks, let href = entry.href, let url = URL(string: href) {
                         Button { openURL(url) } label: { icon(entry) }
                             .buttonStyle(.pressableFlat)
                             .accessibilityLabel(openLabel(entry) + privacy)
