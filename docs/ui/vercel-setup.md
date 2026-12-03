@@ -11,6 +11,12 @@ smoke checks passed on phone and desktop.
 `E2B playwright passed d5963f8b2f08 2m51s` covered 62 phone and desktop checks.
 `E2B web-core passed 52b56fe336d6 8m57s` covered real-backend passkey recovery and author posts.
 
+The moderation worker recorded Jev HTTP 400 for a queued video and escalated it to human review.
+A synthetic 480 × 270 preview reproduced the response. Jev accepted the same preview size with
+its shorter edge padded to 280 px. After promoting the server fix (`777d68c`) and requeueing
+the video for the standard check, staging recorded `published` with an automatic `allow`
+verdict. `E2B shell passed 777d68cebd72 1m29s` covered the provider adapter tests.
+
 ## Earlier deployment — share screen, invite links and request cards, 2026-11-30
 
 Staging server, worker, web container and the live real build (socialhub.glowingkitty.com, Vercel
