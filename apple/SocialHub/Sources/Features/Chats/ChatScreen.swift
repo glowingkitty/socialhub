@@ -410,6 +410,7 @@ struct ChatMessageLog: View {
     private var bubbleWidth: CGFloat { min(560, max(120, (width - sidePadding * 2) * 0.86)) }
 
     var body: some View {
+        let senderColors = chatSenderColors(conversation)
         ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 0) {
@@ -448,7 +449,7 @@ struct ChatMessageLog: View {
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("system-line")
                         } else {
-                            messageRow(message)
+                            messageRow(message, authorColor: senderColors[message.authorId])
                                 .id(message.id)
                                 .padding(.vertical, 3.2)
                                 .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
@@ -516,7 +517,7 @@ struct ChatMessageLog: View {
 
     static let bottomId = "chat-bottom"
 
-    @ViewBuilder private func messageRow(_ message: Message) -> some View {
+    @ViewBuilder private func messageRow(_ message: Message, authorColor: Int?) -> some View {
         let own = message.authorId == "me"
         let groupSender = GroupChats.isGroup(conversation) && !own
         let author = groupSender ? model.person(message.authorId) : nil
@@ -525,7 +526,8 @@ struct ChatMessageLog: View {
             HStack(alignment: .bottom, spacing: groupSender ? 8 : 4) {
                 if groupSender { Color.clear.frame(width: 32, height: 32) }
                 if own { selectionCheck(message) }
-                MessageBubble(message: message, own: own, authorName: groupSender ? chatSenderName(author) : nil, maxWidth: bubbleWidth,
+                MessageBubble(message: message, own: own, authorName: groupSender ? chatSenderName(author) : nil,
+                              authorColorSlot: authorColor, maxWidth: bubbleWidth,
                               chat: conversation, openMedia: { openMedia(message, $0) }, quote: quote,
                               jump: { if let id = message.details?.replyTo { jump(id) } },
                               expire: { expireMedia(message.id) })
@@ -602,6 +604,12 @@ func chatSenderName(_ person: Person?) -> String {
     return person.handle.isEmpty ? person.name : person.handle
 }
 
+func chatSenderColors(_ chat: Conversation) -> [String: Int] {
+    guard GroupChats.isGroup(chat) else { return [:] }
+    let authors = chat.messages.filter { $0.system == nil && $0.call == nil }.map(\.authorId)
+    return ChatMessages.senderColorSlots((chat.personIds + authors).filter { $0 != "me" })
+}
+
 struct ChatSenderAvatar: View {
     let person: Person?
     let id: String
@@ -618,6 +626,7 @@ struct MessageBubble: View {
     let message: Message
     let own: Bool
     var authorName: String?
+    var authorColorSlot: Int? = nil
     let maxWidth: CGFloat
     /// Photos and videos (ChatMediaGridView) above the caption.
     var chat: Conversation? = nil
@@ -722,7 +731,14 @@ struct MessageBubble: View {
 
     private var authorColor: Color {
         let palette = theme.isDark ? Self.authorDark : Self.authorLight
-        return .hex(palette[Int(DemoMedia.hash(message.authorId) % UInt32(palette.count))])
+        let slot = authorColorSlot ?? Int(DemoMedia.hash(message.authorId) % 8)
+        if slot < palette.count { return .hex(palette[slot]) }
+        let hue = (Double(slot - 8) * 137.508).truncatingRemainder(dividingBy: 360) / 360
+        // Convert the HSL values used by MessageBubble.css to SwiftUI's HSB values.
+        let lightness = theme.isDark ? 0.73 : 0.34
+        let saturation = theme.isDark ? 0.68 : 0.56
+        let brightness = lightness + saturation * min(lightness, 1 - lightness)
+        return Color(hue: hue, saturation: 2 * (1 - lightness / brightness), brightness: brightness)
     }
 
     private var messageText: AttributedString {

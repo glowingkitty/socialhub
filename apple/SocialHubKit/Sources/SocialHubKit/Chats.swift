@@ -58,6 +58,21 @@ public enum ChatList {
 }
 
 public enum ChatMessages {
+    public static func senderColorSlots(_ ids: [String]) -> [String: Int] {
+        var used = Set<Int>()
+        var slots = [String: Int]()
+        for id in Set(ids).sorted() {
+            var slot = used.count
+            if slot < 8 {
+                slot = Int(DemoMedia.hash(id) % 8)
+                while used.contains(slot) { slot = (slot + 1) % 8 }
+            }
+            used.insert(slot)
+            slots[id] = slot
+        }
+        return slots
+    }
+
     private static let webAddress = try? NSRegularExpression(
         pattern: #"(?i)(?<![\p{L}\p{N}_@/])(?:https?://|www\.)[^\s<>"`]+"#)
 

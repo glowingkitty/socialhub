@@ -174,7 +174,7 @@ French App Store distribution, upload the French encryption declaration under **
 ## Written but unrun
 
 - Group chat presentation (3 Dec 2026). `ChatMessageControlsTests` checks the edit time
-  from the core and fixture, plus inline URL parsing. `GroupChatsUITests.testGroupScreenshots`
+  from the core and fixture, inline URL parsing and distinct sender color slots. `GroupChatsUITests.testGroupScreenshots`
   and `WideShellControlsUITests.testGroupChatPinnedHistoryAndMessageFocus` cover pin cycling,
   returning to the latest message and the named `chat-group-presentation` and
   `chat-group-jump-latest` screenshots. The iOS long-press and macOS right-click cases
@@ -1850,7 +1850,7 @@ reminder cancelled on another device before this device syncs) will need:
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
 
-- Group chat presentation (3 Dec 2026, web `be9c5b2`). Compared the light and dark web
+- Group chat presentation (3 Dec 2026, web `bf198b7`). Compared the light and dark web
   references on iPhone, iPad and Mac with the SwiftUI views. Both use a left sender photo
   that stays in view alongside a tall bubble, the same author color palette, the actual edit
   timestamp from the Rust projection and reaction counts. The pin banner cycles newest to

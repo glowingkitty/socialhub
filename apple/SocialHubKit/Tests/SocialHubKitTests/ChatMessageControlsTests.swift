@@ -26,6 +26,13 @@ final class ChatMessageControlsTests: XCTestCase {
                        ["https://example.com/repair", "https://www.example.org/docs?step=2"])
     }
 
+    func testEveryGroupSenderGetsADistinctColorSlot() {
+        let ids = (0..<30).map { "sender-\($0)" }
+        let slots = ChatMessages.senderColorSlots(ids + ids)
+        XCTAssertEqual(Set(slots.values).count, ids.count)
+        XCTAssertEqual(slots, ChatMessages.senderColorSlots(Array(ids.reversed())))
+    }
+
     func testFixtureEditRecordsItsTimeAndOlderEditsStillHaveALabel() throws {
         var old = ChatMessageDetails()
         old.edited = true

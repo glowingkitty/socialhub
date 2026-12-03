@@ -264,7 +264,8 @@ struct ChatMessageControlSheet: View {
         HStack(alignment: .bottom, spacing: 8) {
             if groupSender { ChatSenderAvatar(person: person, id: message.authorId) }
             MessageBubble(message: message, own: own, authorName: groupSender ? chatSenderName(person) : nil,
-                          maxWidth: 360, chat: chat, quote: message.details?.replyTo.flatMap(self.message))
+                          authorColorSlot: chatSenderColors(chat)[message.authorId], maxWidth: 360,
+                          chat: chat, quote: message.details?.replyTo.flatMap(self.message))
         }
         .frame(maxHeight: 224, alignment: .top)
         .clipped()
