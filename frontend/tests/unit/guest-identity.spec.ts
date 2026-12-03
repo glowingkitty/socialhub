@@ -86,12 +86,23 @@ test('local usernames follow the account rules', () => {
   expect(normalizeUsername('Ari Lee-Smith!')).toBe('ari_lee_smith');
 });
 
-test('the connection QR carries the token and, after #u=, an account username (guests: none)', () => {
-  expect(connectionQrText(TOKEN, '', 'k'.repeat(43))).toBe(`${TOKEN}#k=${'k'.repeat(43)}`);
-  expect(parseConnectionQr(connectionQrText(TOKEN, 'ari_a'))).toEqual({ token: TOKEN, username: 'ari_a' });
-  expect(parseConnectionQr(TOKEN)).toEqual({ token: TOKEN, username: '' });
-  expect(parseConnectionQr(`${TOKEN}#u=<script>`)).toEqual({ token: TOKEN, username: '' });
-  expect(parseConnectionQr('https://example.org/x')).toBeNull();
+test('connection QR links keep the token, profile key and optional username in the fragment', () => {
+  const origin = 'https://socialhub.example';
+  const key = 'k'.repeat(43);
+  const originalLocation = Object.getOwnPropertyDescriptor(globalThis, 'location');
+  Object.defineProperty(globalThis, 'location', { configurable: true, value: new URL(origin) });
+  try {
+    const guestLink = connectionQrText(TOKEN, '', key);
+    expect(guestLink).toBe(`${origin}/connect#c=${TOKEN}&k=${key}`);
+    expect(parseConnectionQr(guestLink)).toEqual({ token: TOKEN, username: '', key });
+    expect(parseConnectionQr(connectionQrText(TOKEN, 'ari_a'))).toEqual({ token: TOKEN, username: 'ari_a' });
+    expect(parseConnectionQr(TOKEN)).toEqual({ token: TOKEN, username: '' });
+    expect(parseConnectionQr(`${TOKEN}#u=<script>`)).toEqual({ token: TOKEN, username: '' });
+    expect(parseConnectionQr(`https://example.org/connect#c=${TOKEN}`)).toBeNull();
+  } finally {
+    if (originalLocation) Object.defineProperty(globalThis, 'location', originalLocation);
+    else Reflect.deleteProperty(globalThis, 'location');
+  }
 });
 
 test('banners stack up to the limit and dismiss individually', () => {
@@ -108,7 +119,7 @@ test('rate-limit and permission errors read as friendly sentences', () => {
   expect(friendlyError(new Error('429: message_rate_limited'))).toBe('You’re sending messages very fast. Try again in a moment.');
   expect(friendlyError(new Error('429: connection_rate_limited'))).toMatch(/connection requests today/);
   expect(friendlyError(new Error('429: qr_rate_limited'))).toMatch(/QR code/);
-  expect(friendlyError(new Error('403: account_required'))).toBe('Create an account to send files.');
+  expect(friendlyError(new Error('403: account_required'))).toBe('Create a free account to send photos and files.');
   expect(friendlyError(new Error('409: username_taken'))).toBe('That username is already taken.');
   expect(friendlyError(new Error('500: boom'), 'fallback')).toBe('fallback');
   expect(errorCode(new Error('413: message_too_large'))).toBe('message_too_large');
