@@ -338,6 +338,25 @@ impl<T: Transport> Client<T> {
     }
 
     pub fn message_action(&mut self, chat: &str, action: MessageAction) -> Result<Value> {
+        if let MessageAction::CloseMedia { message } = &action {
+            ensure!(
+                self.view_once_open
+                    .as_ref()
+                    .is_some_and(|(id, open)| id == chat && open == message),
+                "media_close_unavailable"
+            );
+            // Releasing this view consumes the local session even if the device has gone
+            // offline. The server's bounded read deadline covers an undelivered close control.
+            self.view_once_open = None;
+            let original = find(&self.state["history"][chat], message)?;
+            let id = text(&original["body"]["media_retirement"])?;
+            let routing = json!({"op":"deadline","id":id,"seconds":0});
+            return self.send_chat_body_with_retirement(
+                chat,
+                json!({"control":action}),
+                Some(routing),
+            );
+        }
         let history = self.history(chat)?;
         match &action {
             MessageAction::Edit { message, text } => {
@@ -386,22 +405,14 @@ impl<T: Transport> Client<T> {
                     "media_open_unavailable"
                 );
             }
-            MessageAction::CloseMedia { message } => {
-                let target = find(&history, message)?;
-                ensure!(
-                    target["media_expiry"]["policy"]["kind"] == "once"
-                        && target["media_expiry"]["status"] == "opened",
-                    "media_close_unavailable"
-                );
-            }
+            MessageAction::CloseMedia { .. } => unreachable!("close is handled before sync"),
         }
         let route = match &action {
-            MessageAction::OpenMedia { message } | MessageAction::CloseMedia { message } => {
+            MessageAction::OpenMedia { message } => {
                 let original = find(&self.state["history"][chat], message)?;
-                let seconds = match (&action, expiry(original).context("invalid_media_expiry")?) {
-                    (MessageAction::CloseMedia { .. }, _) => 0,
-                    (_, MediaExpiry::Once) => 3600,
-                    (_, MediaExpiry::Timed { seconds }) => seconds,
+                let seconds = match expiry(original).context("invalid_media_expiry")? {
+                    MediaExpiry::Once => 3600,
+                    MediaExpiry::Timed { seconds } => seconds,
                 };
                 Some(
                     json!({"op":"deadline","id":text(&original["body"]["media_retirement"])?,"seconds":seconds}),
@@ -418,7 +429,6 @@ impl<T: Transport> Client<T> {
                     self.view_once_open = Some((chat.to_owned(), message));
                 }
             }
-            MessageAction::CloseMedia { .. } => self.view_once_open = None,
             _ => {}
         }
         result
@@ -440,12 +450,14 @@ impl<T: Transport> Client<T> {
                 && body["call"].is_null(),
             "forward_unavailable"
         );
-        ensure!(body["sticker"]["media"].is_null(), "forward_unavailable");
-        if !body["attachment"].is_null() {
-            ensure!(!self.is_anonymous(), "account_required");
-            let filename = text(&body["attachment"]["filename"])?;
-            let bytes = self.download_file(&body["attachment"])?;
-            body["attachment"] = self.upload_file(&bytes, Some(destination), "chat", filename)?;
+        if body["attachment"].is_object() {
+            body["attachment"] = self.forward_attachment(chat, destination, &body["attachment"])?;
+        }
+        for part in ["media", "still", "anim"] {
+            if body["sticker"][part].is_object() {
+                let fresh = self.forward_attachment(chat, destination, &body["sticker"][part])?;
+                body["sticker"][part] = fresh;
+            }
         }
         body.as_object_mut()
             .context("invalid_message")?
@@ -457,6 +469,22 @@ impl<T: Transport> Client<T> {
             }
         }
         self.send_chat_body(destination, body)
+    }
+
+    fn forward_attachment(
+        &mut self,
+        source: &str,
+        destination: &str,
+        manifest: &Value,
+    ) -> Result<Value> {
+        ensure!(!self.is_anonymous(), "account_required");
+        ensure!(
+            manifest["context"]["conversation_id"] == source,
+            "invalid_attachment"
+        );
+        let filename = text(&manifest["filename"])?;
+        let bytes = self.download_file(manifest)?;
+        self.upload_file(&bytes, Some(destination), "chat", filename)
     }
 }
 
@@ -558,6 +586,50 @@ mod tests {
         let carol = project(&history, "carol", "c", None, now);
         assert_eq!(carol[0]["body"]["text"], "This message was deleted");
         assert!(carol[0]["reactions"].is_null());
+    }
+
+    #[test]
+    fn closing_offline_consumes_the_local_view_once_session() {
+        struct Offline;
+        impl Transport for Offline {
+            fn request(&mut self, _: crate::Request) -> Result<crate::Response> {
+                anyhow::bail!("offline");
+            }
+        }
+        let mut client = Client::new("http://testserver", Offline).unwrap();
+        client.device_id = "b".into();
+        client.account = json!({"id":"bob"});
+        client.wall_clock = || 1_796_256_000_000;
+        client.view_once_open = Some(("chat".into(), "once".into()));
+        let body = json!({"text":"private","media_expiry":MediaExpiry::Once,"media_retirement":"opaque","media":[{}]});
+        client.state["history"]["chat"] = json!([
+            event("once", 1, "alice", "a", body),
+            control(
+                2,
+                "bob",
+                "b",
+                MessageAction::OpenMedia {
+                    message: "once".into()
+                }
+            ),
+        ]);
+        assert_eq!(
+            client.local_chat_history("chat")[0]["media_expiry"]["status"],
+            "opened"
+        );
+        assert!(client
+            .message_action(
+                "chat",
+                MessageAction::CloseMedia {
+                    message: "once".into()
+                }
+            )
+            .is_err());
+        assert_eq!(
+            client.local_chat_history("chat")[0]["media_expiry"]["status"],
+            "expired"
+        );
+        assert!(client.local_chat_history("chat")[0]["body"]["media"].is_null());
     }
 
     #[test]

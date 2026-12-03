@@ -477,6 +477,12 @@ export default function ChatsPage({
     state.viewer = null;
     if (!viewer?.once || !selected) return;
     forgetChatMedia(selected.id, viewer.messageId);
+    const message = selected.messages.find(({ id }) => id === viewer.messageId);
+    if (message?.expiry) {
+      message.expiry.status = "expired";
+      message.media = undefined;
+      message.text = "";
+    }
     messageAction({ kind: "close_media", message: viewer.messageId });
   }
   useEffect(() => {

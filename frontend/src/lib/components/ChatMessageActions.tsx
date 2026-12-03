@@ -11,7 +11,7 @@ const reactions = [
 ];
 const canEdit = (message: Message) => message.canEdit ?? (message.authorId === "me" && !message.media?.length && !message.sticker && !message.deleted && !!message.sentAt && Date.now() - Date.parse(message.sentAt) < 86_400_000);
 const canDelete = (message: Message) => message.canDelete ?? (message.authorId === "me" && !message.deleted && !!message.sentAt && Date.now() - Date.parse(message.sentAt) < 86_400_000);
-const canForward = (message: Message) => !message.expiry && !message.deleted && !message.sticker?.own;
+const canForward = (message: Message) => !message.expiry && !message.deleted;
 const author = (message: Message) => message.authorId === "me" ? "You" : personById(message.authorId).name;
 
 export function Quote({ message, prefix = "", onClick }: { message?: Message; prefix?: string; onClick: () => void }) {
