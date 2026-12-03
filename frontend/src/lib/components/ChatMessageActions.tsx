@@ -53,16 +53,18 @@ export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy
   function choose(action: () => void) { close(); action(); }
   return <div className="chat-message-row" data-message-id={message.id} data-own={message.authorId === "me"} data-checked={checked}
     onContextMenu={(event) => {
-      if (checked !== undefined || message.upload || document.querySelector("dialog[open]")) return;
+      if (checked !== undefined || message.upload) return;
       event.preventDefault();
       release();
-      if (!(event.nativeEvent instanceof PointerEvent) || event.nativeEvent.pointerType !== "touch") setMenu(true);
+      if (!document.querySelector("dialog[open]") && (!(event.nativeEvent instanceof PointerEvent) ||
+          event.nativeEvent.pointerType !== "touch")) setMenu(true);
     }}
     onPointerDown={(event) => {
       release();
-      if (!event.isPrimary || (event.target as Element).closest("dialog")) return;
+      if (!event.isPrimary) return;
       longPressed.current = false;
-      if (event.pointerType === "mouse" || checked !== undefined || message.upload) return;
+      if ((event.target as Element).closest("dialog") || event.pointerType === "mouse" ||
+          checked !== undefined || message.upload) return;
       const { clientX: x, clientY: y } = event;
       press.current = { x, y, timer: setTimeout(() => {
         if (document.querySelector("dialog[open]")) return;
@@ -77,11 +79,15 @@ export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy
     onPointerUp={release} onPointerCancel={release}
     onClickCapture={(event) => {
       release();
-      if ((!longPressed.current && checked === undefined) || (event.target as Element).closest("dialog")) return;
-      event.preventDefault();
-      event.stopPropagation();
-      if (checked !== undefined) onSelect();
-      longPressed.current = false;
+      if (longPressed.current) {
+        longPressed.current = false;
+        event.preventDefault();
+        event.stopPropagation();
+      } else if (checked !== undefined && !(event.target as Element).closest("dialog")) {
+        event.preventDefault();
+        event.stopPropagation();
+        onSelect();
+      }
     }}>
     {checked !== undefined && <button type="button" className="chat-message-check" aria-label="Select message" aria-pressed={checked}>{checked ? "✓" : "○"}</button>}
     {children}

@@ -35,3 +35,17 @@ test("message actions can be opened by right click and the full emoji catalogue 
   await menu.getByRole("button", { name: "turtle" }).click();
   await expect(menu).toHaveCount(0);
 });
+
+test("lifting a finger after a long press leaves the message menu open", async ({ page }) => {
+  await page.goto("/dev/preview/ChatMessageActions?chrome=0");
+  const message = page.getByText("The workshop opens at six.");
+  await expect(message).toBeVisible();
+  const box = (await message.boundingBox())!;
+  const client = await page.context().newCDPSession(page);
+  const point = { id: 1, x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await client.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point] });
+  const menu = page.getByRole("dialog", { name: "Message actions" });
+  await expect(menu).toBeVisible();
+  await client.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+  await expect(menu.getByRole("button", { name: "Reply" })).toBeVisible();
+});
