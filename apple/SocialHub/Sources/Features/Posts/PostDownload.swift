@@ -1,0 +1,107 @@
+import SocialHubKit
+import SwiftUI
+#if os(iOS)
+import UIKit
+#elseif os(macOS)
+import AppKit
+#endif
+
+extension AppModel {
+    func postDownloadTitle(_ post: Post) -> String? {
+        let kinds = guest.live?.postMediaItems[post.id]?.map(\.isVideo) ?? (post.attachments ?? []).map(\.isVideo)
+        guard !kinds.isEmpty else { return nil }
+        let videos = kinds.count(where: { $0 })
+        let photos = kinds.count - videos
+        if videos > 0 && photos > 0 { return "Download photos and videos" }
+        if videos > 0 { return videos == 1 ? "Download video" : "Download videos" }
+        return photos == 1 ? "Download photo" : "Download photos"
+    }
+
+    func downloadPostMedia(_ id: String) {
+        guard let post = postById(id), isOwnPost(post) else { return }
+        Task {
+            let folder = postMedia.liveDirectory.appendingPathComponent("download-" + UUID().uuidString, isDirectory: true)
+            do {
+                let exported = try await exportPostMedia(post, to: folder)
+                try presentPostDownload(exported)
+            } catch {
+                try? FileManager.default.removeItem(at: folder)
+                notify(CoreErrors.message(error, fallback: "Couldn’t download. Try again."))
+            }
+        }
+    }
+
+    private func exportPostMedia(_ post: Post, to folder: URL) async throws -> URL {
+        let files = FileManager.default
+        try files.createDirectory(at: folder, withIntermediateDirectories: true)
+        DeviceFiles.excludeFromBackup(folder)
+        #if os(iOS)
+        try files.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: folder.path)
+        #endif
+
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd HH-mm"
+        let stamp = formatter.string(from: post.createdAt ?? Date())
+        var parts: [URL] = []
+
+        func target(video: Bool, ext: String, index: Int, count: Int) -> URL {
+            let number = count > 1 ? " \(index + 1)" : ""
+            return folder.appendingPathComponent("SocialHub \(video ? "video" : "photo") \(stamp)\(number).\(ext)")
+        }
+
+        if let live = guest.live, let items = live.postMediaItems[post.id], !items.isEmpty {
+            let extensions = ["image/jpeg": "jpg", "image/png": "png", "image/webp": "webp", "image/gif": "gif",
+                              "video/mp4": "mp4", "video/quicktime": "mov", "video/webm": "webm"]
+            for (position, item) in items.sorted(by: { $0.index < $1.index }).enumerated() {
+                let ext = extensions[item.mime] ?? (item.isVideo ? "mp4" : "jpg")
+                let file = target(video: item.isVideo, ext: ext, index: position, count: items.count)
+                let bytes = try await live.postMedia(post: post.id, index: item.index, part: .full)
+                try bytes.write(to: file, options: .atomic)
+                parts.append(file)
+            }
+        } else if let attachments = post.attachments {
+            for (position, attachment) in attachments.enumerated() {
+                let source = postMedia.url(attachment, .full)
+                let file = target(video: attachment.isVideo, ext: source.pathExtension, index: position, count: attachments.count)
+                try files.copyItem(at: source, to: file)
+                parts.append(file)
+            }
+        }
+        guard let first = parts.first else { throw CoreError("media_not_found") }
+        guard parts.count > 1 else { return first }
+        let archive = folder.appendingPathComponent("SocialHub post \(stamp).zip")
+        let entries = parts.map { ZipArchive.Entry(path: $0.lastPathComponent, source: .file($0)) }
+        try await Task.detached(priority: .userInitiated) { try ZipArchive.write(entries, to: archive) }.value
+        for part in parts { try? files.removeItem(at: part) }
+        return archive
+    }
+
+    private func presentPostDownload(_ url: URL) throws {
+        #if os(iOS)
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }),
+              var presenter = scene.windows.first(where: { $0.isKeyWindow })?.rootViewController else {
+            throw CoreError("could_not_open_file_picker")
+        }
+        while let next = presenter.presentedViewController { presenter = next }
+        presenter.present(UIDocumentPickerViewController(forExporting: [url], asCopy: true), animated: true)
+        #elseif os(macOS)
+        let picker = NSSavePanel()
+        picker.nameFieldStringValue = url.lastPathComponent
+        picker.begin { response in
+            defer { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) }
+            guard response == .OK, let destination = picker.url else { return }
+            do {
+                if FileManager.default.fileExists(atPath: destination.path) {
+                    _ = try FileManager.default.replaceItemAt(destination, withItemAt: url)
+                } else {
+                    try FileManager.default.copyItem(at: url, to: destination)
+                }
+            } catch {
+                Task { @MainActor in self.notify("Couldn’t save the download. Try again.") }
+            }
+        }
+        #endif
+    }
+}

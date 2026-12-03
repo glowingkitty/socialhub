@@ -54,6 +54,7 @@ enum PostDialog: Identifiable, Equatable {
 enum PostMenuAction: Equatable {
     /// "Mark as paid partnership" / "Remove paid partnership label".
     case togglePaid(String)
+    case download(String)
 }
 
 /// One row of the post options menu (web PostCard `actions`).
@@ -79,6 +80,9 @@ struct PostMenuItem: Identifiable, Equatable {
         if post.sharedByLink == true && post.audience != "public" {
             items.append(PostMenuItem(id: "stop-sharing", title: ShareLinkCopy.menuItem, dialog: .stopSharing(post.id)))
         }
+        if let title = model.postDownloadTitle(post) {
+            items.append(PostMenuItem(id: "download", title: title, action: .download(post.id)))
+        }
         items.append(PostMenuItem(id: "delete", title: "Delete post", danger: true, dialog: .delete(post.id)))
         return items
     }
@@ -102,6 +106,7 @@ struct PostMenuItem: Identifiable, Equatable {
         if let dialog { model.postDialog = dialog }
         switch action {
         case .togglePaid(let id): model.togglePaidPartnership(id)
+        case .download(let id): model.downloadPostMedia(id)
         case nil: break
         }
     }

@@ -175,6 +175,7 @@ French App Store distribution, upload the French encryption declaration under **
 
 - Onboarding, 3 December 2026. `LiveSessionTests` checks the guest QR’s full URL, the preserved
   profile key and legacy raw codes. `InviteLinksTests` checks the targeted invite flag round trip.
+  `PostComposerTests` checks that the AI marker is added only for labelled public media.
   The shared kit compiled. Apple tests were skipped and the TestFlight queue only builds and uploads.
 
 - Profile backgrounds and own-profile tap-to-edit sheets (30 Nov 2026; mirrors web `c09ce9a`;

@@ -18,10 +18,10 @@ Reviewed 3 December 2026 for iPhone, iPad and Mac against the live web capture a
 
 | Area | Remaining work |
 | --- | --- |
-| Post media metadata | The Apple bridge already uses the shared Rust stripping dispatcher. Verify pass-through and remuxed video, port the public AI marker reupload and add the own-post download action. |
+| Post media metadata | The Apple bridge uses the shared Rust stripping dispatcher. The native uploader applies the AI marker through a fresh upload only for labelled public media. An own-post download opens the system save panel with the full stored file or a ZIP. Device verification of pass-through and remuxed video remains open. |
 | Own public profile | Add a public-only profile preview that filters posts and uses the public image and background. The own media viewer already switches between the two variants. |
 | Profile backgrounds | Measure the header circle in the active layout and align the crop editor’s responsive breakpoint with the web. |
-| Moderation and post viewer | Compare expanded captions, the comment edit mark and menu inside the map viewer, and scroll restoration after closing the viewer. |
+| Moderation and post viewer | Comment edit time is exposed as a native tooltip and accessibility hint. Compare expanded captions, the menu inside the map viewer, and scroll restoration after closing it. |
 | Notifications | Group message banners now use the group picture. Verify the hidden-post alert while the app is closed on a device. |
 | Invite request cards | Compare swipe priority within the People scroll and the fixture guest’s account action. |
 
@@ -29,6 +29,6 @@ See the [onboarding handover](../handovers/3d0fd39f-d078-45b1-a22e-7c8f0ebc0147.
 
 ## Release prerequisites
 
-- Safe cleanup on the shared Mac recovered about 8 GB and left 9.7 GB free. The release script requires at least 10 GB. In **Xcode → Settings → Components**, select an unused simulator runtime such as **watchOS 26.5**, click **–**, and confirm. [Apple’s runtime removal instructions](https://developer.apple.com/documentation/safari-developer-tools/adding-additional-simulators)
+- Standalone cleanup left 9.7 GB free. The shared release queue’s own cleanup cleared another 5.8 GB and let build 202612030146 start with 15.5 GB available.
 - The App Store Connect key is readable in `~/.appstoreconnect/private_keys/`. The API confirmed access to the app identifier and its Associated Domains, Push Notifications and NFC Tag Reading capabilities. The build keychain contains an Apple Distribution identity. The release script can regenerate distribution profiles with that API key when automatic export fails. Export needs a queued archive to verify.
 - App Store Connect returned zero approved encryption declaration codes. For the last uploaded build it returned an exempt classification for iOS, which the iOS plist now records, and an unset classification for macOS. In App Store Connect, open **App Information → App Encryption Documentation** for the declaration options if a code is required. [Apple’s export compliance instructions](https://developer.apple.com/help/app-store-connect/manage-app-information/determine-and-upload-app-encryption-documentation)

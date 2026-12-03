@@ -930,6 +930,8 @@ struct PostComments: View {
                 Text(comment.author).font(.lexend(13.6, .bold))
                 Text(commentText(comment)).font(.lexend(13.6))
                     .fixedSize(horizontal: false, vertical: true)
+                    .help(comment.editedAt.map { EditedMark.title($0) } ?? "")
+                    .accessibilityHint(comment.editedAt.map { EditedMark.title($0) } ?? "")
                     .accessibilityIdentifier("comment-text-\(comment.id)")
             }
             .foregroundStyle(theme.ink)

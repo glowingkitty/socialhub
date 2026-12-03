@@ -92,6 +92,24 @@ final class PostComposerTests: XCTestCase {
 
     // MARK: Photo variants
 
+    func testOnlyAnAILabelledPublicDraftUsesMarkedBytes() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let files = PostDraftFiles(directory: root)
+        let item = try Self.prepared(files, kind: .image)
+        let fixture = FakeUploadCore()
+        let uploads = PostUploadQueue(files: files, core: fixture.call)
+
+        let publicHandles = try await uploads.ready([item], publicDraft: true)
+        XCTAssertEqual(publicHandles, ["h2"])
+
+        uploads.syncAi([item.id], publicDraft: false)
+        let privateHandles = try await uploads.ready([item])
+        XCTAssertEqual(privateHandles, ["h3"])
+        XCTAssertEqual(fixture.calls.filter { $0.op == "media_begin" }.map { $0.args["ai"].bool }, [nil, true, nil])
+        XCTAssertEqual(fixture.ops().filter { $0 == "media_ai_check" }.count, 1)
+    }
+
     func testPhotoVariantsKeepTheAspectRatioAndNeverUpscale() {
         XCTAssertEqual(PostImageVariant.allCases.map(\.maxEdge), [480, 1280, 2560])
         XCTAssertEqual(PostImageVariant.thumb.size(width: 4032, height: 3024), PixelSize(width: 480, height: 360))

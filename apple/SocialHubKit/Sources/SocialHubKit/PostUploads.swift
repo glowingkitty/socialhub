@@ -164,6 +164,8 @@ public final class PostUploadQueue {
         var handle: String?
         /// Variants already attached to `handle`.
         var attached = false
+        var marked = false
+        var wantsMarker = false
         var cancelled = false
         var run: Task<Void, Never>?
         /// Upload-time AI check; `aiRun` invalidates a check that was cleared meanwhile.
@@ -225,7 +227,11 @@ public final class PostUploadQueue {
         set(entry, MediaUploadState(phase: .uploading, done: entry.state.done, total: entry.state.total))
         do {
             if entry.handle == nil {
-                let begun = try await core("media_begin", chat.map { ["chat": .string($0)] } ?? [:], try await read(item, .full))
+                var options: JSONValue = [:]
+                if let chat { options["chat"] = .string(chat) }
+                else if entry.wantsMarker { options["ai"] = .bool(true) }
+                let begun = try await core("media_begin", options, try await read(item, .full))
+                entry.marked = entry.wantsMarker
                 guard let handle = begun["handle"].text else { throw CoreError("invalid_media_handle") }
                 entry.handle = handle
                 entry.attached = false
@@ -374,7 +380,8 @@ public final class PostUploadQueue {
     }
 
     /// Wait for these items (starting or resuming them) and return their handles in order.
-    public func ready(_ items: [PreparedPostMedia], progress: (@MainActor (PostingStage) -> Void)? = nil) async throws -> [String] {
+    public func ready(_ items: [PreparedPostMedia], publicDraft: Bool = false,
+                      progress: (@MainActor (PostingStage) -> Void)? = nil) async throws -> [String] {
         var token: UUID?
         if let progress, !items.isEmpty {
             token = subscribe { [weak self] in
@@ -397,7 +404,19 @@ public final class PostUploadQueue {
         for item in items {
             guard let entry = entries[item.id] else { throw CoreError("upload_discarded") }
             await entry.run?.value
-            guard entry.state.phase == .uploaded, let handle = entry.handle else {
+            if publicDraft && chat == nil {
+                checkAi(item.id)
+                await entry.aiTimer?.value
+            }
+            let needsMarker = publicDraft && chat == nil && entry.ai?.labelled == true
+            if entry.state.phase == .uploaded, !entry.cancelled, entry.marked != needsMarker {
+                drop(entry)
+                entry.wantsMarker = needsMarker
+                set(entry, MediaUploadState(phase: .waiting, done: 0, total: item.estimatedChunks))
+                enqueue(entry)
+                await entry.run?.value
+            }
+            guard !entry.cancelled, entry.state.phase == .uploaded, let handle = entry.handle else {
                 throw CoreError(entry.state.error ?? "upload_failed")
             }
             handles.append(handle)

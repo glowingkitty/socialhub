@@ -409,7 +409,7 @@ extension LiveSession {
                             paidPartnership: Bool? = nil,
                             progress: (@MainActor (PostingStage) -> Void)? = nil) async throws -> PublishOutcome {
         guard phase == .signedIn else { throw CoreError.accountRequired }
-        let handles = try await uploads.ready(media, progress: progress)
+        let handles = try await uploads.ready(media, publicDraft: audience == "public", progress: progress)
         progress?(audience == "public" ? .checking : .sending)
         let result = try await call("post", LivePosts.publishArgs(text: text, audience: audience, location: location, handles: handles,
                                                                        videoMinutes: QuotaCopy.videoMinutes(media),
