@@ -32,3 +32,10 @@ See the [onboarding handover](../handovers/3d0fd39f-d078-45b1-a22e-7c8f0ebc0147.
 - Standalone cleanup left 9.7 GB free. The shared release queue’s own cleanup cleared another 5.8 GB and let build 202612030146 start with 15.5 GB available.
 - The App Store Connect key is readable in `~/.appstoreconnect/private_keys/`. The API confirmed access to the app identifier and its Associated Domains, Push Notifications and NFC Tag Reading capabilities. The build keychain contains an Apple Distribution identity. The release script can regenerate distribution profiles with that API key when automatic export fails. Export needs a queued archive to verify.
 - App Store Connect returned zero approved encryption declaration codes. For the last uploaded build it returned an exempt classification for iOS, which the iOS plist now records, and an unset classification for macOS. In App Store Connect, open **App Information → App Encryption Documentation** for the declaration options if a code is required. [Apple’s export compliance instructions](https://developer.apple.com/help/app-store-connect/manage-app-information/determine-and-upload-app-encryption-documentation)
+
+## Verification
+
+- Live staging used two isolated Chromium browser contexts with desktop and phone viewports. Real email-code signup, QR redemption after rotation, encrypted place sharing, ranked previous places, two-way chat, and voice and video setup all passed. Both browsers decoded the remote video.
+- Live staging accepted a targeted invite after signup and kept the inviter’s original photo under “Your saved photo”. The signed-in own profile also saved and removed a public picture and private background.
+- E2B reported `E2B web-core passed 23c6447d5a98 6m57s` for onboarding and `E2B web-core passed ed2ca3713e12 6m38s` for private photo replacement. The replacement reached an already-open connection profile. The scheduled onboarding suite runs daily at 06:30 UTC.
+- The Apple kit compiled. The first queued archive found two native type errors, which were fixed in `5505e68`. The corrected queued release is 0.2.0 build 202612030207. Apple tests were skipped.
