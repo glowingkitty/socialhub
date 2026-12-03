@@ -75,6 +75,22 @@ test('two accounts exchange photos and a video: thumbs, viewer, identical downlo
     await page.getByLabel('Choose an attachment').setInputFiles(files);
     const composer = page.getByRole('dialog', { name: `Send to ${bob.username}` });
     await expect(composer.getByText('Kept for 7 days')).toBeVisible();
+    await composer.getByRole('button', { name: 'Preview attachment 2' }).click();
+    await composer.getByRole('button', { name: 'Crop and rotate' }).click();
+    const editor = page.getByRole('dialog', { name: 'Edit photo' });
+    await editor.getByRole('button', { name: 'Square' }).click();
+    await editor.getByRole('button', { name: 'Rotate 90°' }).click();
+    await editor.getByRole('button', { name: 'Done' }).click();
+    await expect.poll(() => composer.getByRole('img', { name: 'Photo preview' }).evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([900, 900]);
+    await composer.getByRole('button', { name: 'Draw', exact: true }).click();
+    await composer.getByRole('button', { name: 'Thick pen' }).click();
+    const sketch = (await composer.getByLabel('Drawing overlay').boundingBox())!;
+    await page.mouse.move(sketch.x + sketch.width * 0.3, sketch.y + sketch.height * 0.5);
+    await page.mouse.down();
+    await page.mouse.move(sketch.x + sketch.width * 0.7, sketch.y + sketch.height * 0.5, { steps: 10 });
+    await page.mouse.up();
+    await composer.getByRole('button', { name: 'Undo drawing' }).click();
+    await composer.getByRole('button', { name: 'Redo drawing' }).click();
     await composer.getByRole('textbox', { name: 'Caption' }).fill('Harbour walk');
     await composer.getByRole('button', { name: 'Send', exact: true }).click();
     // The sender sees the bubble at once with upload progress, then the sent message.
@@ -100,6 +116,14 @@ test('two accounts exchange photos and a video: thumbs, viewer, identical downlo
     await expect(viewer.getByText(/1 of 3/)).toBeVisible();
     await viewer.getByRole('button', { name: 'Next media' }).click();
     await expect(viewer.getByText(/2 of 3/)).toBeVisible();
+    await expect.poll(() => viewer.getByRole('img', { name: /^Photo/ }).evaluate((image: HTMLImageElement) => {
+      if (!image.complete || image.naturalWidth < 100) return null;
+      const canvas = Object.assign(document.createElement('canvas'), { width: image.naturalWidth, height: image.naturalHeight });
+      const ctx = canvas.getContext('2d')!;
+      ctx.drawImage(image, 0, 0);
+      const [r, g, b] = ctx.getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data;
+      return { square: canvas.width === canvas.height, redStroke: r > 190 && g < 95 && b < 130 };
+    })).toEqual({ square: true, redStroke: true });
     await viewer.getByRole('button', { name: 'Previous media' }).click();
     const bobs = await download(bobPage);
     expect(bobs.name).toBe('harbour.jpg');

@@ -7,6 +7,10 @@ test("the full-screen composer shows the real retention and makes each selected 
   await expect(composer.getByRole("img", { name: "Photo preview" })).toBeVisible();
   await composer.getByRole("button", { name: "Preview attachment 2" }).click();
   await expect(composer.getByRole("button", { name: "Preview attachment 2" })).toHaveAttribute("aria-pressed", "true");
+  const stage = composer.locator(".chat-media-stage");
+  await stage.dispatchEvent("pointerdown", { clientX: 70, pointerType: "touch", pointerId: 1 });
+  await stage.dispatchEvent("pointerup", { clientX: 170, pointerType: "touch", pointerId: 1 });
+  await expect(composer.getByRole("button", { name: "Preview attachment 1" })).toHaveAttribute("aria-pressed", "true");
   await composer.getByRole("button", { name: "Crop and rotate" }).click();
   await expect(page.getByRole("dialog").last().getByRole("tab", { name: "Crop and rotate" })).toBeVisible();
   await page.keyboard.press("Escape");
