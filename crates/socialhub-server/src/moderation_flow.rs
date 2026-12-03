@@ -546,12 +546,12 @@ async fn current_check_outcome(state: &AppState, id: &str) -> Result<(String, Va
 /// post goes to a person (`held`) and the admin is told: a post never stays pending for days.
 async fn still_pending(state: &AppState, id: &str, cause: &str) -> Result<(String, Value)> {
     let mut tx = state.pool.begin().await?;
-    let row: Option<(String, Option<Value>)> =
-        sqlx::query_as("SELECT status, moderation FROM posts WHERE id=$1 FOR UPDATE")
+    let row: Option<(String, Option<Value>, chrono::DateTime<chrono::Utc>)> =
+        sqlx::query_as("SELECT status, moderation, COALESCE(edited_at, created_at) FROM posts WHERE id=$1 FOR UPDATE")
             .bind(id)
             .fetch_optional(&mut *tx)
             .await?;
-    let Some((status, previous)) = row else {
+    let Some((status, previous, submitted_at)) = row else {
         return Err(crate::error::ApiError::unavailable());
     };
     if status != "pending_moderation" {
@@ -570,7 +570,7 @@ async fn still_pending(state: &AppState, id: &str, cause: &str) -> Result<(Strin
         .and_then(|m| m["first_attempt_at"].as_str())
         .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
         .map(|t| t.with_timezone(&chrono::Utc))
-        .unwrap_or(now);
+        .unwrap_or(submitted_at);
     eprintln!("moderation: post check attempt {attempts} did not finish ({cause})");
     if attempts >= MAX_CHECK_ATTEMPTS
         || now - first >= chrono::Duration::minutes(MAX_PENDING_MINUTES)

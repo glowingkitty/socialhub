@@ -712,9 +712,10 @@ fn a_public_post_whose_check_keeps_failing_goes_to_a_person() {
     ));
     assert_eq!(m["attempts"], 2);
 
-    // Past the time limit: a person reviews it, the author sees that, the admin is told.
+    // Older queued posts have no saved attempt record. They get a fresh check and then
+    // move straight to a person if it still fails after the time limit.
     s.sql(&format!(
-        "UPDATE posts SET moderation=jsonb_set(jsonb_set(moderation,'{{next_attempt_at}}',to_jsonb(now()-interval '1 second')),'{{first_attempt_at}}',to_jsonb(now()-interval '31 minutes')) WHERE id='{id}'"
+        "UPDATE posts SET moderation=NULL,created_at=now()-interval '31 minutes' WHERE id='{id}'"
     ));
     s.maintain();
     let status: Value = s.json(&format!(
