@@ -175,7 +175,7 @@ while IFS= read -r tree; do
   # Per-run release and test folders (apple/build/testflight-<build>, mac-check-<time>): logs,
   # archives and exports of finished runs; the newest of each kind stays for its logs.
   for kind in testflight mac-check; do
-    ls -dt "$tree/apple/build/$kind-"* 2>/dev/null | tail -n +2 | while IFS= read -r dir; do
+    { ls -dt "$tree/apple/build/$kind-"* 2>/dev/null || true; } | tail -n +2 | while IFS= read -r dir; do
       if git -C "$tree" check-ignore -q -- "${dir#"$tree"/}" 2>/dev/null; then
         remove "$dir" "old $kind run folder"
       fi
