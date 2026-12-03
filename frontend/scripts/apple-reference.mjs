@@ -223,6 +223,16 @@ export const STATES = [
   { id: "chat-group", hash: "chats", click: '.chat-item[aria-label*="Friday Makers"]', measure: [".conversation .chat-header", ".message-row", ".system-line"] },
   { id: "group-info", hash: "chats", click: ['.chat-item[aria-label*="Friday Makers"]', 'role=link[name="Group info for Friday Makers"]'], measure: ["dialog.group-info-dialog", ".gi-photo", ".gi-member", ".gi-option"] },
   { id: "chat-open", hash: "chats", click: ".chat-item", measure: [".conversation header, .conversation .chat-header", ".conversation [class*=breadcrumb], .conversation .back-chat", ".message-bubble, [data-component=MessageBubble]", "[data-component=MessageComposer]"] },
+  { id: "chat-message-actions", hash: "chats", devices: composerDevices, fresh: true,
+    click: ['.chat-item[aria-label*="Christopher"]', '.chat-message-row:last-of-type .chat-message-more'],
+    measure: [".chat-message-dialog", ".chat-quick-reactions", ".chat-action-buttons"] },
+  { id: "chat-media-composer", hash: "chats", devices: composerDevices, fresh: true,
+    click: '.chat-item[aria-label*="Christopher"]',
+    steps: [
+      { upload: 'input[aria-label="Choose an attachment"]', generatedPost: true, waitFor: "dialog.chat-media-composer" },
+      { fill: 'role=textbox[name="Caption"]', value: "A colour study from my sketchbook." },
+    ],
+    measure: ["dialog.chat-media-composer", ".chat-media-stage", ".chat-media-tools", ".chat-media-strip", ".chat-media-composer footer"] },
   { id: "chat-emoji", hash: "chats", click: [".chat-item", "[data-component=MessageComposer] .emoji"], measure: [".emoji-panel", ".emoji-search", ".categories .category", ".panel-heading", ".emoji-cell", ".panel-tabs", ".panel-tab"] },
   // Chat swipe actions, released partway so the row snaps open (lena: Archive/Delete/Mute
   // on the left, Unread/Pin/Remind on the right).

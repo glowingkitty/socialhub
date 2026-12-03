@@ -29,7 +29,7 @@ height, duration_ms, blur, filename, file}]}` where `file` is the manifest with 
 `feed` and `poster` manifests (keys inside). Up to 10 items per message. Signed canonical JSON
 allows integers only, hence `duration_ms`. Other files keep the [attachment path](chat-attachments.md).
 **Guests can't send** photos, videos or files (the core and the server refuse; the attach button
-says "Create an account to send files"); they receive them.
+says "Create an account to send files"); they receive them. The attach control now says “Create a free account to send photos and files”.
 
 ## In the chat
 
@@ -73,6 +73,35 @@ Why this exists: from 23 Nov (`9e1b3d2`, web chats on the real backend) until th
 composer had no sticker handler with a live backend (tapping did nothing), and Apple sent only the
 text, so stickers worked in the demo only.
 
-Composer (Marco, 29 Nov 2026): chosen photos and videos show as square thumbnail tiles above the
-field (play icon and length on videos, progress while preparing, × to remove), prepared as soon as
-they are chosen; no file names or explanation.
+## Full-screen composer and disappearing media
+
+Photos and videos open before sending, with the destination name, a caption field, and a
+thumbnail strip. Tap a thumbnail or swipe to move between items. Use the existing post
+photo editor to crop and rotate. Drawing uses normalized points in the photo's frame and
+is baked into the image on the device before the usual resizing and encryption. Video drawing
+is skipped. The default expiry label uses the seven-day media retention.
+
+View-once and timed media use one timer per recipient account. View-once media has a blurred
+preview and flame. Only the device that successfully opens the ciphertext can keep the live
+viewer open. Closing the viewer blanks the caption and media and sends an encrypted close
+control. An interrupted viewer session falls back to a one-hour read deadline. Timed media
+offers 10 seconds, one minute, one hour, and one day from opening, subject to normal server
+retention. The sender sees a blurred indicator for either option. Disappearing media cannot be
+saved or forwarded through the app. A browser can still take screenshots and screen recordings.
+
+The signed MLS application payload carries the policy, caption, keys, and open and close
+controls. Storage routing adds an opaque set ID, encrypted object IDs, recipient account
+routing, and per-account read deadlines. Read deadlines limit ciphertext delivery. The
+cleanup worker removes the encrypted chunks once all remaining recipients have retired
+the objects, or normal retention runs out.
+
+## Message actions
+
+Messages support quote replies, editing, pins, forwarding, deletion, selection, and reactions.
+Editing and deletion for everyone use a 24-hour window. A private deletion and Clear chat
+apply to the current account across its devices. A forwarded message has its own identity.
+Forwarded visual media is encrypted with fresh keys scoped to the destination conversation.
+
+The Rust client projects these changes from signed MLS application messages, including
+when reading the encrypted archive on a newly linked device. The server stores neither the
+action payload nor its display text in plaintext.
