@@ -422,6 +422,32 @@ fn encrypted_message_actions_and_recipient_retirement() {
         3
     );
     assert_eq!(s.count("SELECT count(*) FROM media_chunks"), 0);
+    let uploaded = upload(&mut alice, &chat, &photo, "Timed image.jpg");
+    let timed = field(
+        &alice
+            .send_chat_media_options(
+                &chat,
+                "",
+                vec![uploaded],
+                None,
+                Some(MediaExpiry::Timed { seconds: 10 }),
+            )
+            .unwrap(),
+        "id",
+    );
+    s.sql("UPDATE media_objects SET expires_at=now()-interval '1 minute' WHERE status='ready'");
+    s.maintain();
+    s.maintain();
+    bob.message_action(
+        &chat,
+        MessageAction::OpenMedia {
+            message: timed.clone(),
+        },
+    )
+    .unwrap();
+    fail(bob.chat_media(&chat, &timed, 0, "full"), "410");
+    bob.send_chat(&chat, "Text after retirement").unwrap();
+
     for secret in [
         "Private edit",
         "❤️",

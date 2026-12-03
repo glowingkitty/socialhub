@@ -66,12 +66,12 @@ impl Retirement {
                     return Err(ApiError::invalid("invalid_media_retirement"));
                 }
                 let deadline = created + Duration::seconds(i64::from(*seconds));
-                let changed = sqlx::query(
+                // The worker may already have removed the routing row after the normal
+                // retention deadline. Still accept the encrypted event. It can only shorten
+                // an existing grant, and declining it would strand the sender's MLS outbox.
+                sqlx::query(
                     "UPDATE chat_media_retirement_recipients r SET deadline=LEAST(r.deadline,$4) FROM chat_media_retirements m WHERE r.retirement_id=m.id AND m.id=$1 AND m.conversation_id=$2 AND r.account_id=$3",
                 ).bind(id).bind(conversation).bind(account).bind(deadline).execute(&mut *db).await?;
-                if changed.rows_affected() != 1 {
-                    return Err(ApiError::unavailable());
-                }
             }
         }
         Ok(())
