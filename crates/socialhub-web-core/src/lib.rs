@@ -592,6 +592,11 @@ impl<T: Transport + Clone> Session<T> {
                 )?;
                 self.client.contact_show(&id)?
             }
+            "contact_refresh_shared" => {
+                self.signed_in()?;
+                let accounts = args["accounts"].as_array().context("invalid_contact")?;
+                self.client.contact_refresh_shared(arg(args, "id")?, accounts)?
+            }
             "contact_delete" => {
                 self.signed_in()?;
                 json!({"id":self.client.contact_delete(arg(args, "id")?)?})

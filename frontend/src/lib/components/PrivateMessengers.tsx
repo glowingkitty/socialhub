@@ -77,8 +77,18 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
     if (await store(withoutMessenger(baseDraft(), entry.id))) notify(`${fieldLabel(entry.field)} removed.`);
   }
 
+  async function copySignalUsername(value: string) {
+    try {
+      await navigator.clipboard.writeText(value);
+      notify("Signal username copied.");
+    } catch {
+      notify("Couldn’t copy the Signal username.");
+    }
+  }
+
   return (
     <section className="about-messengers" aria-label={`Ways to reach ${name}`} data-component="PrivateMessengers">
+      <h2 className="messenger-heading" data-component="PrivateMessengers">Ways to reach {name}</h2>
       <ul className="messenger-circles" data-component="PrivateMessengers">
         {entries.map((entry) => {
           const mine = !entry.shared;
@@ -94,6 +104,11 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
                   aria-label={openLabel(entry)} title={entry.value} className="messenger-circle" data-component="PrivateMessengers">
                   <PlatformIcon platform={icon(entry)} />
                 </a>
+              ) : entry.field === "signal" ? (
+                <button type="button" className="messenger-circle" aria-label={`Copy Signal username ${entry.value}`}
+                  title={entry.value} onClick={() => void copySignalUsername(entry.value)} data-component="PrivateMessengers">
+                  <PlatformIcon platform={icon(entry)} />
+                </button>
               ) : (
                 <span className="messenger-circle" role="img" aria-label={`${fieldLabel(entry.field)} ${entry.value}`} title={entry.note ?? entry.value} data-component="PrivateMessengers">
                   <PlatformIcon platform={icon(entry)} />
@@ -104,6 +119,8 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
                   disabled={busy} onClick={() => void remove(entry)} data-component="PrivateMessengers">×</button>
               ) : null}
               <small data-component="PrivateMessengers">{messengerCaption(entry)}</small>
+              {entry.field === "signal" && !entry.href &&
+                <small className="messenger-username" data-component="PrivateMessengers">{entry.value}</small>}
             </li>
           );
         })}

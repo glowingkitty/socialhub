@@ -22,7 +22,7 @@
   :root[data-connection-scan] .local-profile-sheet:not(.connection-scan-sheet) { animation-duration: 1ms; }
 }
 
-.connection-chat-placeholder {
+.connection-profile-placeholder {
   position: fixed;
   inset: 64px 0 64px;
   z-index: 20;

@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 import { acceptProfileSheet, account, guestName, mailCode, opened, skipProfilePhotos } from "./backend";
 import { proofCaptions } from "./proof";
 
-test("email signup and guest scan open a two-way chat and calls @phone", async ({ page, browser }, info) => {
+test("email signup and guest scan open the profile; Message starts a chat and calls @phone", async ({ page, browser }, info) => {
   test.setTimeout(220_000);
   const captions = proofCaptions(info);
   const owner = account("daily");
@@ -31,6 +31,14 @@ test("email signup and guest scan open a two-way chat and calls @phone", async (
     await skipProfilePhotos(page, owner.username);
     captions.endStep("Email verification and required signup fields show a clear result.");
 
+    await page.getByRole("button", { name: "Your profile", exact: true }).click();
+    await page.getByRole("tab", { name: "About me" }).click();
+    const shared = page.getByRole("region", { name: "Shared with people who scan your QR" });
+    await shared.getByRole("button", { name: "Add a way to reach you" }).click();
+    await shared.getByRole("textbox", { name: "Signal" }).fill("maker.42");
+    await shared.getByRole("button", { name: "Save" }).click();
+    await expect(shared.getByText("maker.42")).toBeVisible();
+
     // Read the URL produced by the actual clipboard control without depending on OS permissions.
     await page.evaluate(() => {
       Object.defineProperty(navigator.clipboard, "writeText", {
@@ -44,7 +52,7 @@ test("email signup and guest scan open a two-way chat and calls @phone", async (
     await guest.route("https://nominatim.openstreetmap.org/**", (route) => route.fulfill({ json: [] }));
     await guest.goto(url!);
     await expect(guest.getByRole("dialog", { name: "Your profile" })).toBeVisible();
-    await expect(guest).toHaveURL(/#chats$/);
+    await expect(guest).toHaveURL(/#people$/);
     const qr = page.getByRole("img", { name: "Your SocialHub connection QR code" });
     const oldQr = await qr.getAttribute("src");
     await page.bringToFront();
@@ -67,7 +75,19 @@ test("email signup and guest scan open a two-way chat and calls @phone", async (
     await expect(where.getByLabel("Selected place")).toContainText("Daily makerspace");
     await where.getByRole("button", { name: "Save and share" }).click();
     await expect(where).toHaveCount(0);
-    captions.endStep("A new guest connects after the QR rotates and shares where they met.");
+    const profile = guest.getByRole("region", { name: "Profile details" });
+    await expect(profile.getByRole("tab", { name: "About me" })).toHaveAttribute("aria-selected", "true");
+    const methods = profile.getByRole("region", { name: /^Ways to reach/ });
+    await expect(methods.getByRole("button", { name: "Copy Signal username maker.42" })).toBeVisible();
+    await expect(guest.getByRole("log", { name: "Messages" })).toHaveCount(0);
+    const beforeBio = await methods.evaluate((element) => {
+      const bio = element.parentElement?.querySelector(".panel.stack");
+      return bio ? Boolean(element.compareDocumentPosition(bio) & Node.DOCUMENT_POSITION_FOLLOWING) : false;
+    });
+    expect(beforeBio).toBe(true);
+    await guest.screenshot({ path: info.outputPath("connection-profile-about.png") });
+    captions.endStep("The scan opens the saved profile in People with Signal before the bio.");
+    await profile.getByRole("button", { name: "Message", exact: true }).click();
 
     const attach = guest.getByRole("button", { name: "Attach a file" });
     await expect(attach).toHaveAttribute("aria-disabled", "true");

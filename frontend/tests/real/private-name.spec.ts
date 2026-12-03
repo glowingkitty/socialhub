@@ -45,7 +45,7 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
   const qr = page.getByRole('img', { name: 'Your SocialHub connection QR code' });
   await expect(qr).toBeVisible({ timeout: 30_000 });
   const bytes = Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64');
-  const other = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  const other = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   wiretap(other, wire);
   try {
     await other.goto('/#people');
@@ -62,6 +62,26 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
     const grid = other.locator('.people-grid');
     await expect(grid.getByText(privateName, { exact: true }).first()).toBeVisible({ timeout: 60_000 });
     await expect(grid.getByText(a.username, { exact: true })).toHaveCount(0);
+
+    // Sharing a new method and scanning again updates the existing encrypted contact.
+    await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+    await page.getByRole('tab', { name: 'About me' }).click();
+    const shared = page.getByRole('region', { name: 'Shared with people who scan your QR' });
+    await shared.getByRole('button', { name: 'Add a way to reach you' }).click();
+    await shared.getByRole('textbox', { name: 'Signal' }).fill('friend.42');
+    await shared.getByRole('button', { name: 'Save' }).click();
+    await expect(shared.getByText('friend.42')).toBeVisible();
+    await page.getByRole('button', { name: 'Share your profile' }).first().click();
+    await expect(qr).toBeVisible();
+    await showToCamera(other, Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64'));
+    await other.getByRole('button', { name: 'Add contact', exact: true }).click();
+    await other.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
+    const profile = other.getByRole('region', { name: 'Profile details' });
+    await expect(profile.getByRole('button', { name: 'Copy Signal username friend.42' })).toBeVisible();
+    await expect(other.getByRole('log', { name: 'Messages' })).toHaveCount(0);
+    await other.screenshot({ path: info.outputPath('connection-profile-rescan.png') });
+    await showToCamera(other, null);
+    await page.goto('/#people');
 
     // A changes it in Edit profile, next to the username; B's view follows.
     await page.getByRole('button', { name: 'Your profile', exact: true }).click();

@@ -10,6 +10,6 @@ export function queueConnectionScan(code: ConnectionCode) {
 export function captureConnectionScan() {
   if (location.pathname !== "/connect") return;
   const code = parseConnectionQr(location.href);
-  history.replaceState(history.state, "", "/#chats");
+  history.replaceState(history.state, "", "/#people");
   if (code) queueConnectionScan(code);
 }

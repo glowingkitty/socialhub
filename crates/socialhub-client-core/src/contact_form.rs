@@ -150,6 +150,18 @@ pub fn form_edit(current: &Value, form: &Value) -> Result<Edit> {
 }
 
 impl<T: Transport> Client<T> {
+    /// Refresh the methods from a newly opened QR profile without editing the scanner's own
+    /// contact fields, notes, photos, or privately saved accounts.
+    pub fn contact_refresh_shared(&mut self, id: &str, accounts: &[Value]) -> Result<Value> {
+        let current = self.contact_show(id)?;
+        let edit = shared_accounts_edit(&current, accounts)?;
+        if edit.is_empty() {
+            return Ok(current);
+        }
+        self.contact_edit(Some(id), edit, None, false)?;
+        self.contact_show(id)
+    }
+
     /// Create (`id = None`) or update a contact from a whole form; see the module docs. Returns
     /// the contact id. Durable in the journal before it returns; `sync_contacts` uploads it.
     pub fn contact_save_form(
@@ -171,6 +183,29 @@ impl<T: Transport> Client<T> {
         }
         self.contact_edit(id, edit, photo, remove_photo)
     }
+}
+
+fn shared_accounts_edit(current: &Value, accounts: &[Value]) -> Result<Edit> {
+    let is_shared = |account: &Value| {
+        account["via"] == "shared"
+            && !matches!(
+                account["kind"].as_str(),
+                Some("socialhub-peer" | "socialhub-profile")
+            )
+    };
+    let existing = current["accounts"].as_array().context("invalid_contact")?;
+    let mut desired: Vec<Value> = existing.iter().filter(|a| !is_shared(a)).cloned().collect();
+    for incoming in accounts.iter().filter(|a| is_shared(a)) {
+        let stored = stored_account(incoming);
+        if desired.iter().any(|a| stored_account(a) == stored) {
+            continue;
+        }
+        let unchanged = existing
+            .iter()
+            .find(|a| is_shared(a) && stored_account(a) == stored);
+        desired.push(unchanged.cloned().unwrap_or(stored));
+    }
+    form_edit(current, &json!({ "accounts": desired }))
 }
 
 #[cfg(test)]
@@ -208,5 +243,24 @@ mod tests {
         assert!(form_edit(&current, &form).unwrap().is_empty());
         let e = form_edit(&current, &json!({"met":null})).unwrap();
         assert_eq!(e.fields["met"], Value::Null);
+    }
+
+    #[test]
+    fn rescanning_refreshes_shared_methods_without_stamping_private_fields() {
+        let signal =
+            json!({"platform":"signal","kind":"username","raw":"friend.42","via":"shared"});
+        let private =
+            json!({"id":"private","platform":"telegram","raw":"https://t.me/friend","via":"typed"});
+        let peer = json!({"id":"peer","platform":"text","kind":"socialhub-peer","raw":"acct:friend","via":"typed"});
+        let previous = json!({"id":"old","platform":"signal","raw":"friend.41","via":"shared"});
+        let current = json!({"name":"My nickname for them","notes":"Private note","accounts":[private, peer, previous]});
+        let edit = shared_accounts_edit(&current, &[signal.clone(), signal.clone()]).unwrap();
+        assert!(edit.fields.is_empty());
+        assert_eq!(edit.remove_accounts, ["old"]);
+        assert_eq!(edit.add_accounts, [signal]);
+        let same = json!({"accounts":[{"id":"same","platform":"signal","kind":"username","raw":"friend.42","via":"shared"}]});
+        assert!(shared_accounts_edit(&same, &edit.add_accounts)
+            .unwrap()
+            .is_empty());
     }
 }

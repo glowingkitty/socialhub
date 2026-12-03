@@ -49,6 +49,7 @@ import ProfileCard from "#lib/components/ProfileCard";
 import EventsPage from "./EventsPage";
 import HomeAddressInput from "#lib/components/HomeAddressInput";
 import ProfileCards from "#lib/components/ProfileCards";
+import PrivateMessengers from "#lib/components/PrivateMessengers";
 import OwnSharedProfile from "#lib/components/OwnSharedProfile";
 import ProfileImagesEditor from "#lib/components/ProfileImagesEditor";
 import ProfileBackgroundsEditor from "#lib/components/ProfileBackgroundsEditor";
@@ -521,6 +522,10 @@ export default function ProfilePage({
             <>
               {state.tab === "About me" ? (
                 <>
+                  {own && !publicProfile && REAL_BACKEND ? <OwnSharedProfile /> : null}
+                  {!own && !publicProfile && !guestSample && relationOf(person) !== "other" ? (
+                    <PrivateMessengers person={person} shared={sharedEntries(person)} />
+                  ) : null}
                   <section
                     className={["sc-profilepage", "panel stack"]
                       .filter(Boolean)
@@ -563,11 +568,8 @@ export default function ProfilePage({
                       </p>
                     ) : null}
                   </section>
-                  {/* Your own profile (real build): what people who scan your QR see, end-to-end encrypted. */}
-                  {own && !publicProfile && REAL_BACKEND ? <OwnSharedProfile /> : null}
-                  {/* Messenger circles (shared, or yours with a lock) and simple rows: city, address, where you met. */}
                   {!own && !publicProfile && !guestSample && relationOf(person) !== "other" ? (
-                    <ProfileCards ref={metHere} person={person} shared={sharedEntries(person)} />
+                    <ProfileCards ref={metHere} person={person} />
                   ) : null}
                 </>
               ) : (

@@ -3,11 +3,10 @@ import { backend } from "#lib/backend";
 import { toCoreForm } from "#lib/backend/contact-map";
 import { friendlyError } from "#lib/backend/errors";
 import { connectionScan } from "#lib/connection-scan";
-import { demo, draftFromContact } from "#lib/demo";
+import { demo, draftFromContact, saveDemo } from "#lib/demo";
 import { localProfile } from "#lib/local-profile";
 import { reducedMotion } from "#lib/motion";
 import { sectionHref } from "#lib/navigation";
-import { privateRecordFor } from "#lib/private-messengers";
 import { goto } from "#lib/router";
 import { useStore } from "#lib/store";
 import type { MeetingPlace, SavedContact } from "#lib/types";
@@ -23,7 +22,7 @@ export default function ConnectionScanSheet() {
   const code = connectionScan.code;
   const [preview, setPreview] = useState<Preview | null>(null);
   const [contact, setContact] = useState<SavedContact | null>(null);
-  const [chat, setChat] = useState("");
+  const [connected, setConnected] = useState(false);
   const [saving, setSaving] = useState(false);
   const [place, setPlace] = useState<MeetingPlace | null>(null);
   const [error, setError] = useState("");
@@ -39,7 +38,7 @@ export default function ConnectionScanSheet() {
     if (!code) {
       setPreview(null);
       setContact(null);
-      setChat("");
+      setConnected(false);
       setPlace(null);
       setError("");
       setSaving(false);
@@ -49,29 +48,26 @@ export default function ConnectionScanSheet() {
     document.documentElement.dataset.connectionScan = "";
     const operation = Symbol();
     active.current = operation;
-    const api = backend();
-    const scan = api.connectionCodes;
-    if (!scan || !api.chats) return;
-    const chats = api.chats;
+    const scan = backend().connectionCodes;
+    if (!scan) return;
     void (async () => {
       try {
-        await goto(sectionHref("chats", { preservePanel: false }));
+        await goto(sectionHref("people", { preservePanel: false }));
         const scanned = await scan.preview(code);
         if (active.current !== operation) return;
         setPreview(scanned);
         const id = `acct:${scanned.peer.id}`;
-        const existing = privateRecordFor(id, demo.contacts);
         // The contact is saved locally even if the scanner closes the consent sheet later.
         // Registration and redemption run after consent.
-        const saved = existing ?? await scan.saveScannedContact(scanned.draft);
+        const saved = await scan.saveScannedContact(scanned.draft, scanned.hasSharedProfile);
         if (active.current !== operation) return;
         setContact(saved);
         await scan.redeem(scanned.ticket, code.token, scanned.peer);
         if (active.current !== operation) return;
-        const chatId = await chats.create(id);
-        if (active.current !== operation) return;
-        await goto(sectionHref("chats", { preservePanel: false, query: { panel: `chat:${chatId}` } }));
-        if (active.current === operation) setChat(chatId);
+        demo.profileTabs[id] = "About me";
+        saveDemo();
+        await goto(sectionHref("people", { preservePanel: false, query: { panel: `profile:${id}` } }));
+        if (active.current === operation) setConnected(true);
       } catch (failure) {
         if (active.current !== operation) return;
         if ((failure as Error).message === "profile_required") {
@@ -98,7 +94,7 @@ export default function ConnectionScanSheet() {
         const wire = toCoreForm(draft, contact).met;
         if (wire) await backend().connectionCodes?.sharePlace(preview.peer.id, wire);
       } catch (failure) {
-        setError(friendlyError(failure, "Couldn’t share the place. Try again or skip to chat."));
+        setError(friendlyError(failure, "Couldn’t share the place. Try again or skip."));
         return;
       } finally {
         setSaving(false);
@@ -111,19 +107,19 @@ export default function ConnectionScanSheet() {
   if (!code) return null;
   // The consent sheet already owns focus and its own backdrop while the guest enters a name.
   if (localProfile.prompt) return preview ? (
-    <div className="connection-chat-placeholder" aria-hidden="true">
+    <div className="connection-profile-placeholder" aria-hidden="true">
       <strong>{preview.draft.name}</strong>
     </div>
   ) : null;
   return (
     <Modal className="local-profile-sheet connection-scan-sheet" aria-labelledby="connection-scan-title"
-      animateOpening={false} onClose={chat ? () => void finish(false) : close}
+      animateOpening={false} onClose={connected ? () => void finish(false) : close}
       data-closing={closing || undefined} onAnimationEnd={(event) => {
         if (closing && event.currentTarget === event.target) close();
       }}>
       <div className="local-profile-form">
-        <h2 id="connection-scan-title">{chat ? "Where did you meet?" : preview ? `Connect with ${preview.draft.name}` : "Opening connection"}</h2>
-        {chat ? <>
+        <h2 id="connection-scan-title">{connected ? "Where did you meet?" : preview ? `Connect with ${preview.draft.name}` : "Opening connection"}</h2>
+        {connected ? <>
           <PlacePicker value={place} onChange={setPlace} autoLocate previousPlaces={demo.contacts.flatMap(({ meetingPlace }) => meetingPlace ? [meetingPlace] : [])} />
           {error ? <p role="alert" className="local-profile-error">{error}</p> : null}
           <div className="local-profile-actions">
@@ -133,7 +129,7 @@ export default function ConnectionScanSheet() {
         </> : error ? <>
           <p role="alert" className="local-profile-error">{error}</p>
           <button type="button" className="button outline" onClick={close}>Close</button>
-        </> : <p role="status" className="local-profile-note">Preparing your chat…</p>}
+        </> : <p role="status" className="local-profile-note">Opening their profile…</p>}
       </div>
     </Modal>
   );

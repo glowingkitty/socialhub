@@ -3,7 +3,6 @@ import { REAL_BACKEND } from "#lib/backend/mode";
 import { useStore } from "#lib/store";
 import "./ProfileCards.css";
 import PrivateMessengers from "./PrivateMessengers";
-import type { MessengerEntry } from "#lib/private-messengers";
 import { mapsHref } from "#lib/places";
 import { contactDisplayName } from "#lib/demo";
 import type { MeetingPlace, Person, SavedContact } from "#lib/types";
@@ -18,8 +17,6 @@ interface Props {
   person?: Person;
   onEdit?: () => void;
   onDelete?: () => void;
-  /** What a SocialHub person shared themselves (messenger circles without a lock). */
-  shared?: MessengerEntry[];
 }
 
 
@@ -27,7 +24,7 @@ interface Props {
  * The profile's About me cards, shared by saved contacts and SocialHub users. The We met
  * here card takes the ref so "You met at …" can scroll to it.
  */
-const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ contact, person, shared, onEdit, onDelete }, metHere) {
+const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ contact, person, onEdit, onDelete }, metHere) {
   useStore();
   const [confirmDelete, setConfirmDelete] = useState(false);
   const name = contact ? contactDisplayName(contact) : (person?.name ?? "");
@@ -42,8 +39,7 @@ const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ cont
 
   return (
     <div className="profile-cards" data-component="ProfileCards">
-      {/* Messengers: what they shared, and what you added (lock: only visible to you). */}
-      {contact ? <PrivateMessengers contact={contact} /> : person ? <PrivateMessengers person={person} shared={shared} /> : null}
+      {contact ? <PrivateMessengers contact={contact} /> : null}
       <ul className="about-rows" data-component="ProfileCards">
         {cities.length ? (
           <li data-component="ProfileCards">

@@ -1,4 +1,4 @@
-import { profileLinkAccount } from "../private-messengers";
+import { privateRecordFor, profileLinkAccount, PROFILE_LINK } from "../private-messengers";
 /**
  * The real backend (hidden test build only): the shared Rust client core in a Worker.
  * This module is the only code that talks to the worker; it maps core results into the UI's
@@ -1533,22 +1533,29 @@ const realBackend: Backend = {
       if (session.status?.account?.id === peer.id) throw new Error("own_connection_code");
       const draft = shared ? sharedToDraft(shared) : {};
       return {
-        ticket, peer,
+        ticket, peer, hasSharedProfile: shared !== null,
         draft: { ...emptyDraft(), ...draft, name: draft.name || username || peer.username || "Someone nearby",
           accounts: [profileLinkAccount(personId(peer.id)), ...(draft.accounts ?? [])] },
       };
     },
-    async saveScannedContact(draft) {
+    async saveScannedContact(draft, hasSharedProfile) {
       await claimDevice();
       if (session.phase === "signed_out") await core("guest_start");
-      const bytes = await draft.photo?.arrayBuffer();
-      const saved = await core<CoreContact>("contact_save", { form: toCoreForm(draft) }, bytes);
+      await refreshContacts();
+      const peer = draft.accounts.find(({ kind }) => kind === PROFILE_LINK);
+      const existing = peer ? privateRecordFor(peer.raw, demo.contacts) : undefined;
+      if (existing && !hasSharedProfile) return existing;
+      const form = toCoreForm(draft);
+      const saved = existing
+        ? await core<CoreContact>("contact_refresh_shared", { id: existing.id, accounts: form.accounts })
+        : await core<CoreContact>("contact_save", { form }, await draft.photo?.arrayBuffer());
       await refreshContacts();
       return demo.contacts.find(({ id }) => id === saved.id) ?? toSavedContact(saved);
     },
     async redeem(ticket, token, peer) {
       await connectDevice("connect");
       await core("connection_redeem", { ticket, token, peer });
+      rememberPerson(peer);
       await refreshConnections();
       void pollSocial();
     },

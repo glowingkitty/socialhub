@@ -423,8 +423,8 @@ export interface Backend {
   connectionCodes?: {
     /** `username`: the account username for the QR text; none for a guest (no username). */
     create(): Promise<{ token: string; refresh_in_ms: number; profile_key?: string | null; username?: string }>;
-    preview(code: import("../connection-qr").ConnectionCode): Promise<{ ticket: string; peer: CorePerson; draft: ContactDraft }>;
-    saveScannedContact(draft: ContactDraft): Promise<SavedContact>;
+    preview(code: import("../connection-qr").ConnectionCode): Promise<{ ticket: string; peer: CorePerson; draft: ContactDraft; hasSharedProfile: boolean }>;
+    saveScannedContact(draft: ContactDraft, hasSharedProfile: boolean): Promise<SavedContact>;
     redeem(ticket: string, token: string, peer: CorePerson): Promise<void>;
     sharePlace(peer: string, place: CorePlace): Promise<void>;
     scan(token: string): Promise<{ id: string; name: string; pending: boolean }>;

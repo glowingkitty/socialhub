@@ -61,6 +61,7 @@ export default function OwnSharedProfile() {
 
   return (
     <section className="about-messengers" aria-label="Shared with people who scan your QR" data-component="PrivateMessengers">
+      <h2 className="messenger-heading" data-component="PrivateMessengers">Ways to reach me</h2>
       <p className="row-hint" data-component="PrivateMessengers">People who scan your QR see these</p>
       <ul className="messenger-circles" data-component="PrivateMessengers">
         {entries.map((entry) => (
@@ -80,6 +81,8 @@ export default function OwnSharedProfile() {
               </span>
             )}
             <small data-component="PrivateMessengers">{messengerCaption(entry)}</small>
+            {entry.field === "signal" && !entry.href &&
+              <small className="messenger-username" data-component="PrivateMessengers">{entry.value}</small>}
           </li>
         ))}
         <li data-component="PrivateMessengers">

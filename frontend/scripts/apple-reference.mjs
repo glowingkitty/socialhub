@@ -69,6 +69,9 @@ const publishPost = { click: '#main-content .post-composer button[type="submit"]
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
+  { id: "profile-contact-methods", hash: "people", fresh: true, devices: composerDevices,
+    steps: [{ click: lena }, { click: profileTab("About me"), waitFor: ".about-messengers" }],
+    measure: [".about-messengers", ".messenger-heading", ".profile-page .panel.stack"] },
   { id: "fullscreen-profile-picture", path: "/dev/preview/AvatarViewer", query: { chrome: "0" },
     devices: composerDevices, measure: ["dialog.avatar-viewer", "img[data-avatar-image]", ".av-top"] },
   { id: "viewer-liked", hash: "posts", fresh: true, devices: composerDevices,
