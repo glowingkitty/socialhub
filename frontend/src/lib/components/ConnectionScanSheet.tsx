@@ -5,6 +5,7 @@ import { friendlyError } from "#lib/backend/errors";
 import { connectionScan } from "#lib/connection-scan";
 import { demo, draftFromContact } from "#lib/demo";
 import { localProfile } from "#lib/local-profile";
+import { reducedMotion } from "#lib/motion";
 import { sectionHref } from "#lib/navigation";
 import { privateRecordFor } from "#lib/private-messengers";
 import { goto } from "#lib/router";
@@ -103,7 +104,8 @@ export default function ConnectionScanSheet() {
         setSaving(false);
       }
     }
-    setClosing(true);
+    if (reducedMotion()) close();
+    else setClosing(true);
   }
 
   if (!code) return null;
