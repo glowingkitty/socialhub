@@ -1,5 +1,0 @@
-.message-request-sheet { width: min(100% - 32px, 440px); border: 0; border-radius: 18px; padding: 22px; background: var(--page); color: var(--ink); box-shadow: var(--shadow); }
-.message-request-sheet form { display: grid; gap: 12px; }
-.message-request-help { color: var(--muted); font-size: .9rem; }
-.message-request-sheet small { justify-self: end; }
-.message-request-actions { display: flex; justify-content: flex-end; gap: 8px; }

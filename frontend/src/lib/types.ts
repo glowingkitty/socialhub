@@ -132,6 +132,11 @@ export interface Conversation {
    * device already reminded about.
    */
   waitingSince?: string | null; waitingStamp?: string; replyRemindedFor?: string;
+  /**
+   * A message request in the regular chat UI (lib/request-chats.ts): `draft` until the first
+   * message is sent, then `pending` (waiting for them) until they accept.
+   */
+  request?: { personId: string; state: "draft" | "pending" };
 }
 export type Section = 'people' | 'posts' | 'events' | 'spaces' | 'chats' | 'add_contact' | 'profile';
 

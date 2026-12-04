@@ -39,6 +39,10 @@ export interface MessageRequest {
   chatId: string | null;
 }
 
+/** Called after the sent message requests change (request-chats.ts keeps Chats in step). */
+let outgoingChanged: (() => void) | null = null;
+export function onMessageOutgoing(listener: () => void) { outgoingChanged = listener; }
+
 export const social = observable({
   /** Message requests waiting for you, and the ones you sent. */
   messageIncoming: [] as MessageRequest[],
@@ -133,6 +137,7 @@ export async function pollSocial() {
       }
       social.messageIncoming = pendingIn;
       social.messageOutgoing = messages.outgoing;
+      outgoingChanged?.();
     }
     const chats = await source.chats().catch(() => null);
     if (chats) {

@@ -5,7 +5,7 @@ import EventComposer from "#lib/components/EventComposer";
 import ContactMediaViewer from "#lib/components/ContactMediaViewer";
 import { avatarSrc } from "#lib/media";
 import { social } from "#lib/social";
-import MessageRequestSheet from "#lib/components/MessageRequestSheet";
+import { requestChatFor } from "#lib/request-chats";
 import PublicProfileForm from "#lib/components/PublicProfileForm";
 import { draftFromContact } from "#lib/demo";
 import { backend, REAL_BACKEND } from "#lib/backend";
@@ -119,7 +119,6 @@ export default function ProfilePage({
   const page = usePage();
   const state = useMutableState(() => ({
     /** The message request sheet is open (docs/specs/message-requests.md). */
-    messageRequest: false,
     tab: "Posts",
     signup: false,
     signupName: "",
@@ -310,16 +309,8 @@ export default function ProfilePage({
         guestAccount("signup");
         return;
       }
-      const sent = social.messageOutgoing.find((request) => request.personId === person.id);
-      if (sent?.state === "accepted" && sent.chatId) {
-        showChat(sent.chatId);
-        return;
-      }
-      if (sent) {
-        notify(`Request sent. ${person.name} hasn’t replied yet.`);
-        return;
-      }
-      state.messageRequest = true;
+      // A normal chat with them in Chats; the first message sent there is the request.
+      showChat(requestChatFor(person));
       return;
     }
     const chats = backend().chats;
@@ -329,15 +320,6 @@ export default function ProfilePage({
     }
     startChat(person);
     showChat(demo.selectedChat);
-  }
-
-  async function sendMessageRequest(text: string) {
-    const api = backend().messageRequests;
-    if (api) await api.send(person.id, text);
-    else social.messageOutgoing = [...social.messageOutgoing, {
-      id: `demo-sent-${person.id}`, personId: person.id, name: person.name, username: person.handle, city: person.homeCity ?? null,
-      avatar: avatarSrc(person), text, state: "pending", chatId: null,
-    }];
   }
 
   function edit() {
@@ -501,9 +483,6 @@ export default function ProfilePage({
             ? () => { pictureOrigin.current = null; state.mediaSheet = "background"; } : undefined}
           mediaEditable={!!(mediaContact || ownMediaEditable)}
         ></ProfileHeader>
-        {state.messageRequest ? (
-          <MessageRequestSheet name={displayPerson.name} onSend={sendMessageRequest} onClose={() => (state.messageRequest = false)} />
-        ) : null}
         {state.mediaSheet ? (
           mediaContact
             ? <ContactMediaViewer contact={mediaContact} kind={state.mediaSheet} origin={pictureOrigin.current} onClose={() => (state.mediaSheet = null)} />

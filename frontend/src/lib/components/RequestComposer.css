@@ -1,0 +1,15 @@
+/* Request chats (RequestComposer.tsx): a quiet line above, or instead of, the composer. */
+.request-composer { display: grid; }
+.request-composer-note {
+  margin: 0;
+  padding: .5rem 1rem;
+  color: var(--muted);
+  font-size: .85rem;
+  line-height: 1.35;
+  text-align: center;
+}
+.request-composer-note.waiting {
+  padding: 1rem 1rem calc(1rem + env(safe-area-inset-bottom, 0px));
+  border-top: 1px solid var(--line, rgba(0, 0, 0, .08));
+}
+.sc-chatspage.request-status { color: var(--muted); }

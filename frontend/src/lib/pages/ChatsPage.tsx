@@ -56,6 +56,8 @@ import { isUnanswered } from "#lib/reply-reminders";
 import type { Conversation } from "#lib/types";
 import MessageBubble from "#lib/components/MessageBubble";
 import MessageComposer from "#lib/components/MessageComposer";
+import RequestComposer from "#lib/components/RequestComposer";
+import { isRequestChat, REQUEST_CHAT_PREFIX } from "#lib/request-chats";
 import { avatarSrc } from "#lib/media";
 import NewGroupDialog from "#lib/components/NewGroupDialog";
 import GroupInfo from "#lib/components/GroupInfo";
@@ -146,6 +148,8 @@ export default function ChatsPage({
   const filtering = activeChatFilters(chatFilter);
   let conversations = demo.conversations.filter(
     (chat) =>
+      // An unsent request chat stays out of the list until its first message goes.
+      (chat.request?.state !== "draft" || chat.id === selected?.id) &&
       chatMatches(chat, chatFilter.who, (id) => personById(id)) &&
       (!chatFilter.unread || chat.unread > 0) &&
       (!chatFilter.unanswered || isUnanswered(chat)) &&
@@ -506,7 +510,8 @@ export default function ChatsPage({
       if (busy || document.visibilityState === "hidden") return;
       busy = true;
       try {
-        if (chatId) await remoteChats.read(chatId);
+        // A request chat (lib/request-chats.ts) is not on the server until it is accepted.
+        if (chatId && !chatId.startsWith(REQUEST_CHAT_PREFIX)) await remoteChats.read(chatId);
         else await remoteChats.refresh();
       } catch (error) {
         if (active) notify((error as Error).message);
@@ -913,6 +918,8 @@ export default function ChatsPage({
                     >
                       {isGroup(selected) ? (
                         `${selected.personIds.length + 1} members · Group info`
+                      ) : selected.request?.state === "pending" ? (
+                        <span className="sc-chatspage request-status" data-testid="request-chat-status">Request sent · waiting for {selected.title.trim().split(/\s+/)[0]}</span>
                       ) : chatMetAt(selected) ? (
                         <>
                           <span className="sc-chatspage met">Met at {chatMetAt(selected)}</span>
@@ -922,7 +929,7 @@ export default function ChatsPage({
                     </small>
                   </span>
                 </a>
-                {!isGroup(selected) ? (
+                {!isGroup(selected) && !isRequestChat(selected) ? (
                   calls.minimized && callInChat(selected.id) ? (
                     <CallHeaderControl call={calls.current!} />
                   ) : (
@@ -950,7 +957,7 @@ export default function ChatsPage({
                     </span>
                   )
                 ) : null}
-                <button type="button" className="chat-call" aria-label="Chat options" popoverTarget={chatOptionsId}>•••</button>
+                {isRequestChat(selected) ? null : <button type="button" className="chat-call" aria-label="Chat options" popoverTarget={chatOptionsId}>•••</button>}
                 <div id={chatOptionsId} popover="auto" className="chat-message-options">
                   <button type="button" className="button outline" disabled={!selected.messages.length} onClick={(event) => {
                     event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
@@ -1094,7 +1101,9 @@ export default function ChatsPage({
               <Fragment key={selected.id}>
                 {quoted && <div className="chat-reply-draft"><Quote message={quoted} prefix="Reply to " onClick={() => jump(quoted.id)} />
                   <button type="button" className="button outline" aria-label="Dismiss reply" onClick={() => (state.reply = null)}>×</button></div>}
-                {state.checked ? null : <MessageComposer onSend={(text, preview) =>
+                {state.checked ? null : selected.request ? (
+                  <RequestComposer chat={selected} />
+                ) : <MessageComposer onSend={(text, preview) =>
                   remoteChats ? sendRemote(text, undefined, preview) : send(text, undefined, preview)}
                   onSendFile={sendFiles} onSendVoice={sendVoice} voiceChat={{ id: selected.id, title: selected.title }}
                   mediaSettings={{ canExpire: !remoteChats || !!remoteChats.messageAction }}

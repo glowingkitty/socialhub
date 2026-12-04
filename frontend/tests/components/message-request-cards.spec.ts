@@ -43,24 +43,15 @@ test("accept, decline by button and key, one card after another", async ({ page 
   expect(await actions(page)).toEqual(["accept:m1", "decline:m2", "accept:m3"]);
 });
 
-test("the sheet counts to 500, sends once and explains a refusal", async ({ page }) => {
-  await page.goto("/dev/preview/MessageRequestSheet?chrome=0");
-  const sheet = page.getByRole("dialog", { name: "Message Jonas" });
-  await expect(sheet.getByText("They’ll see your first message and choose whether to reply. You can send one request.")).toBeVisible();
-  const send = sheet.getByRole("button", { name: "Send request" });
-  await expect(send).toBeDisabled();
-  await sheet.getByLabel("First message").fill("x".repeat(501));
-  await expect(sheet.getByText("501/500")).toBeVisible();
-  await expect(send).toBeDisabled();
-  await sheet.getByLabel("First message").fill("  Hello there  ");
-  await expect(sheet.getByText("11/500")).toBeVisible();
-  await send.click();
-  await expect(sheet.getByTestId("message-request-sent")).toBeVisible();
-  expect(await page.evaluate(() => (window as unknown as { __sentRequest?: string }).__sentRequest)).toBe("Hello there");
-
-  await page.goto("/dev/preview/MessageRequestSheet?chrome=0&variant=failing");
-  const failing = page.getByRole("dialog", { name: "Message Jonas" });
-  await failing.getByLabel("First message").fill("Hi");
-  await failing.getByRole("button", { name: "Send request" }).click();
-  await expect(failing.getByRole("alert")).toHaveText("They don’t take message requests right now.");
+test("a request chat's composer is text only, then waits in place of the composer", async ({ page }) => {
+  // Message requests use the regular chat (lib/request-chats.ts): no separate dialog.
+  await page.goto("/dev/preview/RequestComposer?chrome=0");
+  await expect(page.getByTestId("request-chat-hint")).toHaveText(
+    "Jonas hasn’t met you yet: your first message goes as a request (text only, up to 500 characters).");
+  await expect(page.getByRole("textbox").first()).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.goto("/dev/preview/RequestComposer?chrome=0&variant=waiting");
+  await expect(page.getByTestId("request-chat-waiting")).toHaveText(
+    "Request sent · waiting for Jonas. You can write more once they accept.");
+  await expect(page.getByRole("textbox")).toHaveCount(0);
 });

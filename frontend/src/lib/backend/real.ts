@@ -614,7 +614,8 @@ function refreshChats() {
     for (const chat of demo.conversations) {
       if (!active.has(chat.id) && chat.group && !leaving.delete(chat.id)) notify(`You’re no longer in “${chat.title}”.`);
     }
-    demo.conversations = demo.conversations.filter((chat) => active.has(chat.id));
+    // Request chats (lib/request-chats.ts) live on this device until the request is accepted.
+    demo.conversations = demo.conversations.filter((chat) => active.has(chat.id) || chat.request);
     applyWaiting(chats);
   })().finally(() => { chatRefresh = undefined; });
   return chatRefresh;

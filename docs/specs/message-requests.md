@@ -57,9 +57,17 @@ ops in `crates/socialhub-web-core/src/lib.rs` (also used by the Apple bridge). W
 
 ## Message requests
 
-- From a public profile, a **signed-up** account taps **Message** and writes a short first message
-  (text only, 1–500 characters). Guests and signed-out visitors see "Sign up to send message
-  requests". If the profile has message requests off, the button is not shown.
+- From a public profile, a **signed-up** account taps **Message**. That opens a normal chat with
+  the person in Chats (the same chat screen, composer and bubbles; owner correction, 4 Dec 2026:
+  no separate dialog). The first message sent there is the request (text only, 1–500
+  characters); a short line above the composer says so. Afterwards the chat shows the message
+  like any sent message, the header reads "Request sent · waiting for <first name>", and a line
+  in place of the composer explains that you can write more once they accept. The chat is in the
+  sender's Chats list (`request:<acct id>`, built on the device from the sent requests). Once
+  accepted, the real chat replaces it with the request as its first message and the composer is
+  back. Guests and signed-out visitors keep the Message button; a tap says "Sign up to send
+  message requests." and opens sign-up, and no chat is created. If the profile has message
+  requests off, the button is not shown.
 - Already connected people just open the chat; there is no request.
 - **End-to-end encrypted**: the client seals the text to the recipient's receiving key (HPKE,
   `grant_wrap`, context `message-request` with request id, sender and recipient) and a second copy
@@ -73,7 +81,7 @@ ops in `crates/socialhub-web-core/src/lib.rs` (also used by the Apple bridge). W
 - **Accept** opens a normal end-to-end encrypted 1:1 chat (MLS, like every chat) whose first
   message is the request message, shown as sent by the requester. It does **not** make them met:
   they stay in Other people. The server allows the 1:1 chat for a pair with an accepted request.
-- **Decline is silent**: the sender keeps seeing "Request sent"; sending again resolves to the
+- **Decline is silent**: the sender keeps seeing "waiting"; the recipient has no chat until accepting; sending again resolves to the
   same request. Settings → Privacy and security → **Declined message requests** lists them with
   Undo, which puts the card back.
 - **Report** uses the report flow and checks of other messages (the reporter discloses the text,

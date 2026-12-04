@@ -114,27 +114,37 @@ test('People lists public profiles by city distance; message requests: guest blo
   await expect(faProfile.getByRole('button', { name: /We’ve met/ })).toHaveCount(0);
   await se.page.keyboard.press('Escape');
 
-  // Ro: write the first message.
+  // Ro: Message opens a normal chat with Ro in Chats (no separate dialog); the first message
+  // sent there is the request.
   await se.page.getByRole('button', { name: `View ${roName}'s profile` }).click();
   const roProfile = se.page.getByRole('region', { name: 'Profile details' });
   await roProfile.getByRole('button', { name: 'Message', exact: true }).click();
-  const sheet = se.page.getByRole('dialog', { name: `Message ${roName}` });
-  await sheet.getByLabel('First message').fill(text);
-  await expect(sheet.getByText(`${[...text].length}/500`)).toBeVisible();
-  await sheet.getByRole('button', { name: 'Send request' }).click();
-  await expect(sheet.getByTestId('message-request-sent')).toBeVisible({ timeout: 30_000 });
-  await sheet.getByRole('button', { name: 'Done' }).click();
-  await expect(roProfile.getByRole('button', { name: 'Request sent' })).toBeVisible({ timeout: 30_000 });
+  await expect(se.page.getByRole('dialog')).toHaveCount(0);
+  await expect(se.page.getByTestId('request-chat-hint')).toBeVisible({ timeout: 30_000 });
+  const composer = se.page.getByRole('textbox', { name: 'Message', exact: true });
+  await composer.fill(text);
+  await se.page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(se.page.getByTestId('request-chat-waiting')).toHaveText(`Request sent · waiting for Ro. You can write more once they accept.`, { timeout: 30_000 });
+  await expect(se.page.getByTestId('request-chat-status')).toHaveText('Request sent · waiting for Ro');
+  await expect(se.page.locator('[data-component=MessageBubble]').filter({ hasText: text }).first()).toBeVisible();
+  await expect(composer).toHaveCount(0);
+  await se.page.screenshot({ path: test.info().outputPath('sender-chat-waiting.png') });
+  // It is in the sender's own Chats list like any chat.
+  await se.page.goto('/#chats');
+  await expect(se.page.getByRole('button', { name: new RegExp(`^Open conversation with ${roName}`) })).toBeVisible({ timeout: 30_000 });
   // Sealed on the device: the text never leaves it in clear.
   expect(wire.filter((entry) => entry.includes(suffix) && entry.includes('pottery'))).toEqual([]);
 
-  // Ro sees the request above "say you've met", with the first message under the card.
+  // Ro has no chat until accepting; the request is the card above "say you've met".
+  await page.goto('/#chats');
+  await expect(page.getByRole('button', { name: new RegExp(`^Open conversation with ${seName}`) })).toHaveCount(0);
   await people(page);
   const stack = page.getByRole('region', { name: 'Wants to message you' });
   await expect(stack).toBeVisible({ timeout: 60_000 });
   const card = page.getByTestId('message-request-card');
   await expect(card).toHaveAccessibleName(`${seName} wants to message you.`);
   await expect(page.getByTestId('message-request-text')).toHaveText(text);
+  await page.screenshot({ path: test.info().outputPath('receiver-card.png') });
   // Declining is silent and listed in Settings with Undo.
   await page.getByRole('button', { name: `Decline message request from ${seName}` }).click();
   await expect(page.getByText(`Declined ${seName}. You can undo this in Settings.`)).toBeVisible();
@@ -143,17 +153,24 @@ test('People lists public profiles by city distance; message requests: guest blo
   await roSettings.getByRole('button', { name: `Undo decline: ${seName}` }).click();
   await expect(roSettings.getByRole('status')).toHaveText(`${seName} is back in your requests in People.`);
   await page.keyboard.press('Escape');
-  // The sender still sees "Request sent".
+  // The sender still sees the request waiting, after a reload too.
   await se.page.reload();
-  await people(se.page);
-  await se.page.getByRole('button', { name: `View ${roName}'s profile` }).click();
-  await expect(se.page.getByRole('region', { name: 'Profile details' }).getByRole('button', { name: 'Request sent' })).toBeVisible({ timeout: 30_000 });
+  await se.page.getByRole('button', { name: new RegExp(`^Open conversation with ${roName}`) }).click({ timeout: 30_000 });
+  await expect(se.page.getByTestId('request-chat-waiting')).toBeVisible({ timeout: 30_000 });
 
   // Accept: a normal encrypted chat opens, starting with the request.
   await people(page);
   await page.getByRole('button', { name: `Accept message request from ${seName}` }).click({ timeout: 60_000 });
   await expect(page.getByTestId('message-request-label')).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('.message-bubble, [data-component=MessageBubble]').filter({ hasText: text }).first()).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('receiver-chat.png') });
+  // The sender's chat becomes the normal chat: the request first, the composer back.
+  await se.page.goto('/#chats');
+  await se.page.getByRole('button', { name: new RegExp(`^Open conversation with ${roName}`) }).click({ timeout: 60_000 });
+  await expect(se.page.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible({ timeout: 60_000 });
+  await expect(se.page.getByTestId('request-chat-waiting')).toHaveCount(0);
+  await expect(se.page.locator('[data-component=MessageBubble]').filter({ hasText: text }).first()).toBeVisible();
+  await se.page.screenshot({ path: test.info().outputPath('sender-chat-accepted.png') });
   // Accepting does not make them "met".
   await people(page);
   await expect(page.getByTestId('message-request-card')).toHaveCount(0);
