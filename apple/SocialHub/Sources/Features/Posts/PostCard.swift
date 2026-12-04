@@ -136,6 +136,7 @@ extension EnvironmentValues {
 
 struct PostCard: View {
     @Environment(\.centerPostPanel) private var centerPanel
+    @Environment(\.openURL) private var openURL
     @Environment(\.postListScope) private var listScope
     @Environment(\.postViewerLanding) private var viewerLanding
     @Environment(\.closePostContainer) private var closeContainer
@@ -320,7 +321,7 @@ struct PostCard: View {
             // The place inside the author button opens the map by touch or pointer; this is the
             // same for VoiceOver and keyboards (web `.post-location-button`, visually hidden).
             if let location = item.location, !shared {
-                Button { model.showPostOnMap(item, scope: listScope) } label: {
+                Button { openLocation(location, of: item) } label: {
                     Text(PostPlaces.showOnMapLabel(location)).font(.lexend(12)).fixedSize()
                 }
                 .buttonStyle(.pressableFlat)
@@ -400,8 +401,17 @@ struct PostCard: View {
                 .truncationMode(.tail)
         }
         .contentShape(Rectangle())
-        .highPriorityGesture(TapGesture().onEnded { model.showPostOnMap(item, scope: listScope) }, including: shared ? .subviews : .all)
+        .highPriorityGesture(TapGesture().onEnded { openLocation(location, of: item) }, including: shared ? .subviews : .all)
         .help(shared ? "Shared from: \(text)" : "Show \(text) on the map")
+    }
+
+    private func openLocation(_ location: PostLocation, of item: Post) {
+        if PublicPreviewAPI.isPublicAuthor(item.authorId),
+           let url = MapsLink.url(label: PostLocations.text(location), point: location.point) {
+            openURL(url)
+        } else {
+            model.showPostOnMap(item, scope: listScope)
+        }
     }
 
     // MARK: Own post status

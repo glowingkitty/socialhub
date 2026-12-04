@@ -12,6 +12,9 @@ options:
   createIntermediateGroups: true
   defaultConfig: Debug
   groupSortPosition: top
+  # Xcode 26 installs standalone Watch applications from PlugIns (XcodeGen #1613).
+  postGenCommand: >-
+    perl -0pi -e 's{dstPath = "\$\(CONTENTS_FOLDER_PATH\)/Watch";(\s+)dstSubfolderSpec = 16;}{dstPath = "";$1dstSubfolderSpec = 13;}' SocialHub.xcodeproj/project.pbxproj
 
 settings:
   base:

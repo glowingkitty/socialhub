@@ -313,8 +313,8 @@ if (( ios )); then
   check_info "$app/Info.plist" NFCReaderUsageDescription NSCameraUsageDescription NSPhotoLibraryUsageDescription \
     NSLocationWhenInUseUsageDescription
   if [[ -d apple/SocialHubWatch ]]; then
-    watch_app="$(find "$app" -type d -name 'SocialHubWatch.app' -print -quit)"
-    [[ -n "$watch_app" ]] || die "the iOS archive is missing SocialHubWatch.app"
+    watch_app="$app/PlugIns/SocialHubWatch.app"
+    [[ -d "$watch_app" ]] || die "the iOS archive is missing PlugIns/SocialHubWatch.app"
     [[ "$(plist "$watch_app/Info.plist" WKRunsIndependentlyOfCompanionApp)" == true ]] ||
       die "the Watch archive is missing its independent installation flag"
     check_info "$watch_app/Info.plist" WKCompanionAppBundleIdentifier WKRunsIndependentlyOfCompanionApp
