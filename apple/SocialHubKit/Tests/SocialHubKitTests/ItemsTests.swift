@@ -25,6 +25,24 @@ final class ItemsTests: XCTestCase {
         return .object(view)
     }
 
+    func testCommunityListingsKeepSourceWithoutAHost() throws {
+        let source: JSONValue = ["name": "Community Workshop", "url": "https://example.org/workshop"]
+        var view = Self.coreEvent()
+        view["author"] = .null
+        view["author_id"] = .null
+        view["rsvp"] = .null
+        view["listing_source"] = source
+        let event = try XCTUnwrap(ItemViews.event(view, ownId: nil, hostPerson: nil, person: ItemPerson.init(id:name:)))
+        XCTAssertNil(event.host)
+        XCTAssertNil(event.hostId)
+        XCTAssertNil(event.rsvp)
+        XCTAssertEqual(event.own, false)
+        XCTAssertEqual(event.listingSource?.name, "Community Workshop")
+        let space = try XCTUnwrap(SpaceViews.item(["id": "one", "title": "Workshop", "listing_source": source, "saved": true]))
+        XCTAssertEqual(space.listingSource, event.listingSource)
+        XCTAssertTrue(space.saved)
+    }
+
     // MARK: Wording and errors
 
     func testWordingMatchesTheWeb() {

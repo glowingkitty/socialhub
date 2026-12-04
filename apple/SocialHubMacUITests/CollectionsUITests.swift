@@ -2,6 +2,21 @@
 import XCTest
 
 final class CollectionsUITests: XCTestCase {
+    func testCommunityEventSourceHasNoHostControls() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHSection", "events", "-SHAppearance", "light", "-SHCommunityListings"]
+        app.launch()
+        let event = app.buttons["event-preview-community-event"]
+        XCTAssertTrue(event.waitForExistence(timeout: 10))
+        event.click()
+        let source = app.descendants(matching: .any)["community-listing-source"].firstMatch
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        XCTAssertEqual(source.label, "Source Community Workshop")
+        XCTAssertFalse(app.buttons["event-going"].exists)
+        XCTAssertFalse(app.buttons["event-edit"].exists)
+        snapshot(app.windows.firstMatch, "mac-light-community-listing-source")
+    }
+
     func testWideCollectionTilesPointerAndMaps() {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()

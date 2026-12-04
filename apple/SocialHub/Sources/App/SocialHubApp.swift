@@ -110,6 +110,7 @@ struct SocialHubApp: App {
         if testing, let variant = value("-SHPostsPreview") { model.applyPostsPreview(variant) }
         // UI tests: the moderation flows' seeded posts, strikes and card states (ModerationPreviewStates.swift).
         if testing, let variant = value("-SHModerationPreview") { model.applyModerationPreview(variant) }
+        if testing, arguments.contains("-SHCommunityListings") { model.applyCommunityListingPreview() }
         _model = State(initialValue: model)
     }
 

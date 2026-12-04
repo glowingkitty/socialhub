@@ -62,7 +62,7 @@ public enum Gatherings {
                                     hostName: (String) -> String? = { _ in nil }) -> [EventItem] {
         events.filter { (!goingOnly || $0.going) && Interests.matches($0.interests, interests)
             && SearchText.matches(search, $0.title, $0.venue, $0.address,
-            $0.category, $0.description, $0.host, $0.hostId.flatMap(hostName), interestText($0.interests)) }
+            $0.category, $0.description, $0.host, $0.hostId.flatMap(hostName), $0.listingSource?.name, interestText($0.interests)) }
     }
 
     /// Saved only, any selected interest, and the search.
@@ -70,7 +70,7 @@ public enum Gatherings {
                                     hostName: (String) -> String? = { _ in nil }) -> [SpaceItem] {
         spaces.filter { (!savedOnly || $0.saved) && Interests.matches($0.interests, interests)
             && SearchText.matches(search, $0.title, $0.city, $0.address,
-            $0.category, $0.description, $0.host, $0.hostId.flatMap(hostName), interestText($0.interests)) }
+            $0.category, $0.description, $0.host, $0.hostId.flatMap(hostName), $0.listingSource?.name, interestText($0.interests)) }
     }
 
     // MARK: Groups

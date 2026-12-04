@@ -75,16 +75,18 @@ struct EventDetailScreen: View {
                 .padding(.horizontal, 11.2)
                 .padding(.vertical, 16)
                 .accessibilityAddTraits(.isHeader)
-            ItemBadges(audience: event.audience, status: event.status)
-            if event.status != nil, let reason = event.moderationReason {
-                Text(reason).font(.lexend(14)).foregroundStyle(theme.muted).padding(.top, 6)
+            if event.listingSource == nil {
+                ItemBadges(audience: event.audience, status: event.status)
+                if event.status != nil, let reason = event.moderationReason {
+                    Text(reason).font(.lexend(14)).foregroundStyle(theme.muted).padding(.top, 6)
+                }
+                FamiliarRow(personIds: familiar(event), text: attendingText(event))
+                    .padding(.top, 4.8)
+                    .padding(.bottom, 27.2)
+                    .accessibilityIdentifier("event-attending")
+                rsvp(event)
+                    .padding(.bottom, model.isFiller(event: event) ? 8 : 25.6)
             }
-            FamiliarRow(personIds: familiar(event), text: attendingText(event))
-                .padding(.top, 4.8)
-                .padding(.bottom, 27.2)
-                .accessibilityIdentifier("event-attending")
-            rsvp(event)
-                .padding(.bottom, model.isFiller(event: event) ? 8 : 25.6)
             if model.isFiller(event: event) {
                 // Demo filler: answers are off, nothing is sent (web EventsPage DummyHint).
                 DummyHint(DemoFiller.Hint.event).padding(.bottom, 20)
@@ -94,7 +96,7 @@ struct EventDetailScreen: View {
                 .multilineTextAlignment(.center)
                 .foregroundStyle(theme.ink)
                 .padding(.bottom, 24)
-            links(event)
+            if event.listingSource == nil { links(event) }
             information(event)
             if !model.isFiller(event: event) { actions(event) }
         }
@@ -222,6 +224,7 @@ struct EventDetailScreen: View {
             // Its curated interest tags; yours are highlighted (compared on this device).
             InterestChipsView(items: (event.interests ?? []).map { VisibleInterest(key: $0, isPrivate: false) },
                               mine: model.myInterestKeys)
+            if let source = event.listingSource { CommunityListingSource(source: source) }
             if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let hosts = [event.host, event.hostId.flatMap { model.person($0)?.name }].compactMap { $0 }
                 ForEach(Array(Set(hosts)).sorted().filter { SearchText.matches(query, $0) }, id: \.self) { host in
@@ -268,8 +271,10 @@ struct EventDetailScreen: View {
                 CommunityMap(kind: .event, places: model.mapPlaces([event]), selectedId: event.id, mode: .still)
                     .frame(height: CommunityMap.miniHeight)
             }
-            FamiliarPeople(title: "People you know who are going", personIds: familiar(event),
-                           empty: event.rsvp != nil ? ItemCopy.noConnectionsGoing : "No familiar faces have joined yet.")
+            if event.listingSource == nil {
+                FamiliarPeople(title: "People you know who are going", personIds: familiar(event),
+                               empty: event.rsvp != nil ? ItemCopy.noConnectionsGoing : "No familiar faces have joined yet.")
+            }
         }
     }
 
@@ -280,11 +285,12 @@ struct EventDetailScreen: View {
         return VStack(alignment: .leading, spacing: 14) {
             FlowLayout(spacing: 8) {
                 ItemButton(title: "Add to calendar", identifier: "event-calendar") { addToCalendar(event) }
+                    .disabled(event.listingSource != nil && model.guest.active)
                 if own {
                     ItemButton(title: "Edit event", identifier: "event-edit") { model.itemSheet = .event(event) }
                     ItemButton(title: "See who’s coming", identifier: "event-attendees") { loadAttendees(event) }
                     ItemButton(title: "Delete event", kind: .danger, identifier: "event-delete") { confirming = true }
-                } else if event.body != nil {
+                } else if event.body != nil && event.listingSource == nil {
                     ItemButton(title: "Report event", identifier: "event-report") {
                         model.itemSheet = .report(kind: "event", id: event.id, encrypted: event.audience != .everyone && event.audience != nil)
                     }

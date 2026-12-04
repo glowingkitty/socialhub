@@ -317,13 +317,15 @@ public enum ItemViews {
 
     /// One event view (`events`, `event_get`, `author_items`) → the card/detail item (web `toEventItem`).
     /// `person` maps an account id and username to the app's person id and shown name.
-    public static func event(_ view: JSONValue, ownId: String?, hostPerson: String,
+    public static func event(_ view: JSONValue, ownId: String?, hostPerson: String?,
                              timeZone: TimeZone = .current, person: (String, String) -> ItemPerson) -> EventItem? {
         guard view["body_access"].string == "available", let id = view["id"].text,
               let body = decode(view["item"], as: EventBody.self) else { return nil }
-        let own = view["author_id"].text == ownId
+        let source = decode(view["listing_source"], as: ListingSource.self)
+        let own = view["author_id"].text.map { $0 == ownId } ?? false
         let cover = (view["media"].array ?? []).first.map { ($0["mime"].string ?? "").hasPrefix("video/") ? "video" : "image" }
-        var item = EventItem(host: own ? nil : view["author"].string, hostId: hostPerson, id: id, title: body.title,
+        var item = EventItem(host: own || source != nil ? nil : view["author"].string,
+                             hostId: source == nil ? hostPerson : nil, id: id, title: body.title,
                              venue: body.place?.label ?? "", spaceId: "",
                              date: ItemDates.dateLabel(body.startsAt, timeZone: timeZone),
                              time: ItemDates.timeLabel(body.startsAt, body.endsAt, timeZone: timeZone),
@@ -334,10 +336,11 @@ public enum ItemViews {
         item.startsAt = body.startsAt
         item.endsAt = body.endsAt
         item.externalUrl = body.external?.url
+        item.listingSource = source
         item.body = body
         item.audience = audience(view)
         item.invitees = view["invitees"].array?.compactMap(\.text)
-        item.rsvp = rsvp(view, person: person)
+        item.rsvp = source == nil ? rsvp(view, person: person) : nil
         item.own = own
         item.revision = view["revision"].int ?? 0
         item.cover = cover

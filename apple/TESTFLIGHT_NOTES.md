@@ -6,7 +6,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
-SocialHub 0.2.0 uses the same service as https://socialhub.glowingkitty.com.
+Browse Events and Spaces for Community listing cards. Open a listing’s source and check its map pin. Use the organizer’s page to register for events. Try saving a space.
 
 - In Add contact, scan a LinkedIn, TikTok, Bluesky or Mastodon profile QR. In a saved contact, use About me → Add to enter a Bluesky or Mastodon handle. Open the saved icons to check each link.
 - Tap a post author to open their profile. Check the portrait, background and posts against the same profile on the web.
@@ -27,5 +27,4 @@ SocialHub 0.2.0 uses the same service as https://socialhub.glowingkitty.com.
 - Send a URL on its own and check that its domain card opens the link. Then paste a URL, tap Add link preview, and send it. Check that the title and any available image appear for the recipient.
 - Browse a public post signed out and check its author's photo, location and video. Sign in, open a chat, and check that all voice recording controls fit. Open a profile picture or background and zoom the photo.
 - Link an Apple Watch running watchOS 26 through the iPhone app or the pairing site. Turn off the phone, then send a message from the watch and browse its five sections over Wi-Fi or cellular. Open a synced chat again while the watch is offline.
-- Try the same flows on macOS and iPad. Report crashes or differences from the web app with a screenshot if possible.
 <!-- what-to-test:end -->

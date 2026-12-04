@@ -48,8 +48,9 @@ extension AppModel {
         if guest.isLive && guest.active {
             Task {
                 guard let response = try? await publicCatalog("events"), guest.active else { return }
-                publicEvents = (response["events"].array ?? []).compactMap { view in
-                    ItemViews.event(view, ownId: nil, hostPerson: PublicPreviewAPI.authorPrefix + (view["author"].string ?? "")) { id, name in
+                let rows = (response["events"].array ?? []) + (response["community_events"].array ?? [])
+                publicEvents = rows.compactMap { view in
+                    ItemViews.event(view, ownId: nil, hostPerson: view["author"].text.map { PublicPreviewAPI.authorPrefix + $0 }) { id, name in
                         ItemPerson(id: id, name: name)
                     }
                 }

@@ -25,8 +25,9 @@ extension LiveSession {
 
     func mapEvents(_ rows: [JSONValue]) -> [EventItem] {
         rows.compactMap { row in
-            guard let author = row["author_id"].text else { return nil }
-            let host = remember(["id": .string(author), "username": row["author"], "signing_public_key": row["author_key"]])
+            let host = row["author_id"].text.map { author in
+                remember(["id": .string(author), "username": row["author"], "signing_public_key": row["author_key"]])
+            }
             guard let event = ItemViews.event(row, ownId: status?.accountId, hostPerson: host, person: itemPerson) else { return nil }
             let media = LivePosts.media(row)
             if !media.isEmpty { postMediaItems[event.id] = media } else { postMediaItems[event.id] = nil }

@@ -122,6 +122,7 @@ private struct WatchHome: View {
                 }
             }
             if !card.body.isEmpty { Text(card.body).font(.footnote).foregroundStyle(.secondary).lineLimit(4) }
+            if card.listingSource != nil { Text("Community listing").font(.caption2).foregroundStyle(.secondary) }
         }
         .padding(9)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -154,6 +155,9 @@ private struct WatchHome: View {
                     .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
                 Text(card.body).font(.body)
+                if let source = card.listingSource, let url = URL(string: source.url) {
+                    Link(source.name, destination: url).accessibilityLabel("Source \(source.name)")
+                }
             }
         }
         .background(Color.black)

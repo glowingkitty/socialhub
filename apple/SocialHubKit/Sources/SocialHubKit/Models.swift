@@ -207,6 +207,16 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     public var appeal: PostAppeal? = nil
 }
 
+public struct ListingSource: Codable, Hashable, Sendable {
+    public let name: String
+    public let url: String
+
+    public init(name: String, url: String) {
+        self.name = name
+        self.url = url
+    }
+}
+
 public struct EventItem: Codable, Hashable, Identifiable, Sendable {
     public var host: String?
     public var hostId: String?
@@ -232,6 +242,7 @@ public struct EventItem: Codable, Hashable, Identifiable, Sendable {
     public var startsAt: String? = nil
     public var endsAt: String? = nil
     public var externalUrl: String? = nil
+    public var listingSource: ListingSource? = nil
     /// The stored body, for the detail page and editing.
     public var body: EventBody? = nil
     public var audience: ItemAudience? = nil
@@ -270,6 +281,7 @@ public struct SpaceItem: Codable, Hashable, Identifiable, Sendable {
     public var y: Double
     public var latitude: Double?
     public var longitude: Double?
+    public var listingSource: ListingSource? = nil
 }
 
 /// A sticker, sent as its own message (no bubble): built-in (drawn from the app's packs by id)

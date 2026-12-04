@@ -32,7 +32,9 @@ struct SpaceDetailScreen: View {
 
     private func content(_ space: SpaceItem, reader: ScrollViewProxy) -> some View {
         VStack(spacing: 0) {
-            GatheringHero(image: space.image, title: space.title, placeholderKey: "space/\(space.id)")
+            if space.listingSource == nil || !space.image.isEmpty {
+                GatheringHero(image: space.image, title: space.title, placeholderKey: "space/\(space.id)")
+            }
             if GuestPreviewLabel.enabled, model.fixtures.spaces.contains(where: { $0.id == space.id }) {
                 GuestPreviewLabel()
             }
@@ -56,7 +58,7 @@ struct SpaceDetailScreen: View {
             if model.isFiller(space: space) {
                 DummyHint(DemoFiller.Hint.space).padding(.bottom, websiteInfo ? 16 : 32)
             }
-            if websiteInfo {
+            if websiteInfo && space.listingSource == nil {
                 Text("No website is provided for this sample space.")
                     .font(.lexend(12))
                     .foregroundStyle(theme.muted)
@@ -70,10 +72,12 @@ struct SpaceDetailScreen: View {
 
     private func actions(_ space: SpaceItem, reader: ScrollViewProxy) -> some View {
         HStack(spacing: 11) {
-            roundAction("website", on: false, identifier: "space-website") {
-                animate(reduced, Motion.small(reduced:)) { websiteInfo.toggle() }
+            if space.listingSource == nil {
+                roundAction("website", on: false, identifier: "space-website") {
+                    animate(reduced, Motion.small(reduced:)) { websiteInfo.toggle() }
+                }
+                .accessibilityValue(websiteInfo ? "Expanded" : "Collapsed")
             }
-            .accessibilityValue(websiteInfo ? "Expanded" : "Collapsed")
             roundAction("navigate", on: false, identifier: "space-navigate") {
                 animate(reduced, Motion.page(reduced:)) { reader.scrollTo("space-location", anchor: .center) }
             }
@@ -81,7 +85,7 @@ struct SpaceDetailScreen: View {
             roundAction(space.saved ? "Saved" : "Save", on: space.saved, identifier: "space-save") {
                 model.toggleSaved(space.id)
             }
-            .disabled(model.isFiller(space: space)) // demo filler: saving is off (web SpacesPage)
+            .disabled(model.isFiller(space: space) || (space.listingSource != nil && model.guest.active))
             .accessibilityAddTraits(space.saved ? .isSelected : [])
         }
     }
@@ -113,6 +117,7 @@ struct SpaceDetailScreen: View {
             // Its curated interest tags; yours are highlighted (compared on this device).
             InterestChipsView(items: (space.interests ?? []).map { VisibleInterest(key: $0, isPrivate: false) },
                               mine: model.myInterestKeys)
+            if let source = space.listingSource { CommunityListingSource(source: source) }
             if !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 let hosts = [space.host, space.hostId.flatMap { model.person($0)?.name }].compactMap { $0 }
                 ForEach(Array(Set(hosts)).sorted().filter { SearchText.matches(query, $0) }, id: \.self) { host in

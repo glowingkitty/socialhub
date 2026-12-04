@@ -180,6 +180,13 @@ For French App Store distribution, upload the requested declaration and record t
 
 ## Written but unrun
 
+- Community catalog (4 Dec 2026). `ItemsTests.testCommunityListingsKeepSourceWithoutAHost` covers
+  both mappings. `EventsProjectsUITests.testCommunityListingsHaveSourceWithoutHostActions` and
+  `CollectionsUITests.testCommunityEventSourceHasNoHostControls` cover the native detail and the
+  `community-listing-source` reference. Web and Apple use the same source name, link and listing
+  label. MapKit tiles and the system handling of external links are platform differences. The Watch
+  retains the source link with the cached catalog card. The Foundation kit compiled on Linux.
+
 - TestFlight profile and viewer feedback (4 Dec 2026). `PublicPreviewTests` checks that the
   post and profile use the same public account ID. `PostMediaViewerUITests` covers the vertical
   photo-to-video transition, returning to the photo, and rightward dismissal. `PostsUITests`

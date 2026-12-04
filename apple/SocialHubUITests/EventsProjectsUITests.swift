@@ -46,6 +46,26 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         waitFor(app.textFields["event-address"])
     }
 
+    func testCommunityListingsHaveSourceWithoutHostActions() {
+        let app = launch(section: "events", extra: ["-SHCommunityListings"])
+        let event = app.buttons["event-preview-community-event"]
+        reveal(app, event)
+        event.tap()
+        let source = any(app, "community-listing-source")
+        reveal(app, source, in: any(app, "event-detail"))
+        XCTAssertEqual(source.label, "Source Community Workshop")
+        XCTAssertFalse(app.buttons["event-going"].exists)
+        XCTAssertFalse(app.buttons["event-edit"].exists)
+        snapshot(app, "\(device)-light-community-listing-source")
+        app.buttons["tab-spaces"].tap()
+        let space = app.buttons["space-preview-community-space"]
+        reveal(app, space)
+        space.tap()
+        reveal(app, source, in: any(app, "space-detail"))
+        XCTAssertEqual(source.label, "Source Community Workshop")
+        XCTAssertFalse(app.buttons["space-website"].exists)
+    }
+
     func testExternalEventRsvpCalendarAndDelete() {
         let app = launch(section: "events")
         openComposer(app)

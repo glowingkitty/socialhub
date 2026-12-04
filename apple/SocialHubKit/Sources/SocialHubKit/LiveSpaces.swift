@@ -9,7 +9,8 @@ public enum SpaceViews {
                          description: value["description"].string ?? "", category: value["category"].string ?? "",
                          visitors: [], saved: value["saved"].bool == true, address: value["address"].string ?? "",
                          interests: value["interests"].array?.compactMap(\.text), hours: value["hours"].string ?? "",
-                         x: 0, y: 0, latitude: value["latitude"].double, longitude: value["longitude"].double)
+                         x: 0, y: 0, latitude: value["latitude"].double, longitude: value["longitude"].double,
+                         listingSource: ItemViews.decode(value["listing_source"], as: ListingSource.self))
     }
 }
 

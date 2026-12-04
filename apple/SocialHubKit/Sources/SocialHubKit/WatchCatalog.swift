@@ -23,14 +23,16 @@ public struct WatchCard: Codable, Hashable, Sendable, Identifiable {
     public var body: String
     public var point: GeoPoint?
     public var canCall: Bool
+    public var listingSource: ListingSource?
 
-    public init(id: String, title: String, detail: String = "", body: String = "", point: GeoPoint? = nil, canCall: Bool = false) {
+    public init(id: String, title: String, detail: String = "", body: String = "", point: GeoPoint? = nil, canCall: Bool = false, listingSource: ListingSource? = nil) {
         self.id = id
         self.title = title
         self.detail = detail
         self.body = body
         self.point = point
         self.canCall = canCall
+        self.listingSource = listingSource
     }
 }
 

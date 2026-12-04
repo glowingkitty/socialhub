@@ -34,8 +34,8 @@ extension AppModel {
         return GatheringCardModel(id: event.id, kind: .event, title: event.title, image: event.image, line1: event.date, line2: event.time,
                                   status: event.going ? "Going" : nil,
                                   faces: familiar.prefix(3).compactMap { person($0) },
-                                  label: Gatherings.cardLabel(kind: .event, names: shown, going: event.going),
-                                  searchDetails: [event.venue, event.address, event.description, event.host, event.hostId.flatMap { person($0)?.name }].compactMap { $0 },
+                                  label: event.listingSource == nil ? Gatherings.cardLabel(kind: .event, names: shown, going: event.going) : "Community listing",
+                                  searchDetails: [event.venue, event.address, event.description, event.host, event.hostId.flatMap { person($0)?.name }, event.listingSource?.name].compactMap { $0 },
                                   cover: event.cover != nil ? itemAttachments(event.id).first : nil,
                                   ai: event.ai == true,
                                   mapPoint: event.latitude.flatMap { latitude in event.longitude.map { GeoPoint(latitude: latitude, longitude: $0) } })
@@ -45,8 +45,8 @@ extension AppModel {
         GatheringCardModel(id: space.id, kind: .space, title: space.title, image: space.image, line1: space.distance, line2: space.rating,
                            status: space.saved ? "Saved" : nil,
                            faces: space.visitors.prefix(3).compactMap { person($0) },
-                           label: Gatherings.cardLabel(kind: .space, names: names(space.visitors), going: false),
-                           searchDetails: [space.city, space.address, space.description, space.host, space.hostId.flatMap { person($0)?.name }].compactMap { $0 },
+                           label: space.listingSource == nil ? Gatherings.cardLabel(kind: .space, names: names(space.visitors), going: false) : "Community listing",
+                           searchDetails: [space.city, space.address, space.description, space.host, space.hostId.flatMap { person($0)?.name }, space.listingSource?.name].compactMap { $0 },
                            mapPoint: space.latitude.flatMap { latitude in space.longitude.map { GeoPoint(latitude: latitude, longitude: $0) } })
     }
 }

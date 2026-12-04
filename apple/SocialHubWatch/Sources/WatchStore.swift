@@ -221,12 +221,12 @@ final class WatchStore: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
             try await live.refreshEvents()
             return (live.events ?? []).map { event in
                 WatchCard(id: event.id, title: event.title, detail: [event.date, event.time, event.venue].filter { !$0.isEmpty }.joined(separator: " · "),
-                          body: event.description, point: point(event.latitude, event.longitude))
+                          body: event.description, point: point(event.latitude, event.longitude), listingSource: event.listingSource)
             }
         case .spaces:
             return try await live.catalogSpaces().map { space in
                 WatchCard(id: space.id, title: space.title, detail: space.address, body: space.description,
-                          point: point(space.latitude, space.longitude))
+                          point: point(space.latitude, space.longitude), listingSource: space.listingSource)
             }
         case .chats:
             try await live.refreshChats()
