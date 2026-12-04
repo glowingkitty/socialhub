@@ -290,16 +290,28 @@
   .call-screen, .call-incoming, .call-pip { animation: call-in 120ms linear; }
 }
 
-/* A call in the chat history: a system line (ChatsPage `.system-line`) with a small phone icon. */
+/* Call history follows the same incoming and outgoing alignment as chat messages. */
 .call-line[data-component="CallLine"] {
+  align-self: flex-start;
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 0.35rem;
+  gap: 0.6rem;
   width: fit-content;
+  max-width: 90%;
+  margin: 0.16rem 0;
+  padding: 0.48rem 0.72rem;
+  border-radius: 0.85rem 0.85rem 0.85rem 0.28rem;
+  background: var(--surface-strong);
 }
-.call-line[data-component="CallLine"] .call-icon { flex: none; opacity: 0.8; }
-.call-line.missed[data-component="CallLine"] { color: var(--accent); }
+.call-line[data-component="CallLine"][data-direction="outgoing"] {
+  align-self: flex-end;
+  border-radius: 0.85rem 0.85rem 0.28rem 0.85rem;
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+}
+.call-line[data-component="CallLine"] .call-icon { flex: none; }
+.call-line-content { display: grid; min-width: 0; gap: 0.1rem; }
+.call-line-detail { color: var(--muted); font-size: 0.75rem; }
+.call-line.missed[data-component="CallLine"] .call-icon { color: var(--accent); }
 
 /* The bottom tab bar hides while the call view or the incoming sheet is open. */
 html.call-open .nav-position { visibility: hidden; }

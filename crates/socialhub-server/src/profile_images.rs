@@ -424,14 +424,12 @@ struct SizeQuery {
     size: Option<String>,
 }
 
-/// The public image (any signed-in device, guests too): `size=thumb|large`.
+/// The published profile image, including for signed-out visitors: `size=thumb|large`.
 async fn public_image(
     State(s): State<AppState>,
-    h: HeaderMap,
     Path(id): Path<String>,
     Query(q): Query<SizeQuery>,
 ) -> Result<Response> {
-    current_device(&s, &h).await?;
     opaque_id(&id)?;
     let objects: Option<Vec<String>> = sqlx::query_scalar(
         "SELECT objects FROM profile_images WHERE account_id=$1 AND kind='public'",
@@ -440,12 +438,15 @@ async fn public_image(
     .fetch_optional(&s.pool)
     .await?;
     let objects = objects.ok_or_else(ApiError::unavailable)?;
-    let i = if q.size.as_deref() == Some("thumb") {
-        0
+    let key = if q.size.as_deref() == Some("thumb") {
+        objects.first()
     } else {
-        objects.len() - 1
+        objects.last()
     };
-    let bytes = s.objects.get(&objects[i]).await?;
+    let bytes = s
+        .objects
+        .get(key.ok_or_else(ApiError::unavailable)?)
+        .await?;
     let mime = if bytes.starts_with(b"RIFF") {
         "image/webp"
     } else {

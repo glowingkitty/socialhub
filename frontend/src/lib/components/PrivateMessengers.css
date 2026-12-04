@@ -58,10 +58,6 @@
   color: var(--muted);
   font-size: 0.6875rem;
 }
-.messenger-circles .messenger-username[data-component="PrivateMessengers"] {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
 /* Only visible to you: a small lock on the circle's lower right. */
 .lock-badge[data-component="PrivateMessengers"] {
   position: absolute;

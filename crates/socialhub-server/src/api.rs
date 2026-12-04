@@ -79,6 +79,10 @@ pub fn router() -> Router<AppState> {
         .route("/public/posts/{id}/replies", get(public_replies))
         // A post opened by share link shows its author's profile: guests see the public posts.
         .route("/public/authors/{id}/posts", get(public_author_posts))
+        .route(
+            "/public/posts/{id}/media/{index}/{part}",
+            get(public_post_media),
+        )
         .route("/auth/email/request", post(email_request))
         .route("/auth/signup", post(signup))
         .route("/auth/username", get(username_check))
@@ -105,66 +109,120 @@ async fn health(State(s): State<AppState>) -> Result<Json<Value>> {
     Ok(Json(json!({"status":"ok","version":"0.1.0"})))
 }
 
+#[derive(sqlx::FromRow)]
+struct PublicPostRow {
+    id: String,
+    author_id: String,
+    username: String,
+    payload: Value,
+    created_at: chrono::DateTime<chrono::Utc>,
+    signing_public_key: String,
+    photo_version: Option<i64>,
+    labels: Option<Value>,
+}
+
+fn public_post_view(row: PublicPostRow) -> Value {
+    let media: Vec<_> = row.payload["media"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+        .map(|(index, item)| {
+            json!({
+                "index": index, "mime": item["mime"], "size": item["size"],
+                "preview": item["preview"].is_object(), "feed": item["feed"].is_object(),
+                "poster": item["poster"].is_object(),
+            })
+        })
+        .collect();
+    json!({
+        "id": row.id, "author_id": row.author_id, "username": row.username,
+        "text": row.payload["text"], "created_at": row.created_at,
+        "signing_public_key": row.signing_public_key, "photo_version": row.photo_version,
+        "location": row.payload["location"], "media": media, "labels": row.labels,
+    })
+}
+
+const PUBLIC_POST_SELECT: &str =
+    "SELECT p.id, p.author_id, a.username, p.payload, p.created_at, a.signing_public_key,
+            image.version AS photo_version, p.labels
+     FROM posts p JOIN accounts a ON a.id = p.author_id
+     LEFT JOIN profile_images image ON image.account_id=a.id AND image.kind='public'
+     WHERE p.parent_id IS NULL AND p.visibility = 'public' AND p.status = 'published'
+       AND a.username IS NOT NULL AND p.payload->>'text' IS NOT NULL";
+
 async fn public_preview(State(s): State<AppState>) -> Result<Json<Value>> {
-    // `signing_public_key` (public) draws the generated avatar (docs/specs/generated-avatars.md).
-    let people: Vec<(String, String, String, Option<String>, Value, String)> = sqlx::query_as(
-        "SELECT id, username, coalesce(nullif(left(public_profile->>'name', 80), ''), username),
-                nullif(left(public_profile->>'city', 80), ''), public_profile::jsonb, signing_public_key
-         FROM accounts
-         WHERE username IS NOT NULL AND profile_status = 'validated'
-           AND public_profile::jsonb->'guest_visible' = 'true'::jsonb
-         ORDER BY created_at DESC, id LIMIT 20",
-    )
-    .fetch_all(&s.pool)
-    .await?;
-    let posts: Vec<(
-        String,
-        String,
-        String,
-        chrono::DateTime<chrono::Utc>,
-        String,
-    )> = sqlx::query_as(
-        "SELECT p.id, a.username, p.payload->>'text', p.created_at, a.signing_public_key
-         FROM posts p JOIN accounts a ON a.id = p.author_id
-         WHERE p.parent_id IS NULL AND p.visibility = 'public' AND p.status = 'published'
-           AND a.username IS NOT NULL AND p.payload->>'text' IS NOT NULL
-         ORDER BY p.sequence DESC LIMIT 20",
-    )
+    let people: Vec<(String, String, String, Option<String>, Value, String, Option<i64>)> = sqlx::query_as(
+        "SELECT a.id, a.username, coalesce(nullif(left(a.public_profile->>'name', 80), ''), a.username),
+                nullif(left(a.public_profile->>'city', 80), ''), a.public_profile::jsonb,
+                a.signing_public_key, image.version
+         FROM accounts a LEFT JOIN profile_images image ON image.account_id=a.id AND image.kind='public'
+         WHERE a.username IS NOT NULL AND a.profile_status = 'validated'
+           AND a.public_profile::jsonb->'guest_visible' = 'true'::jsonb
+         ORDER BY a.created_at DESC, a.id LIMIT 20",
+    ).fetch_all(&s.pool).await?;
+    let posts: Vec<PublicPostRow> = sqlx::query_as(&format!(
+        "{PUBLIC_POST_SELECT} ORDER BY p.sequence DESC LIMIT 20"
+    ))
     .fetch_all(&s.pool)
     .await?;
     Ok(Json(json!({
-        "people": people.into_iter().map(|(id, username, name, city, profile, key)| {
-            let mut person = json!({"id":id,"username":username,"name":name,"city":city,"signing_public_key":key});
+        "people": people.into_iter().map(|(id, username, name, city, profile, key, photo_version)| {
+            let mut person = json!({"id":id,"username":username,"name":name,"city":city,
+                "signing_public_key":key,"photo_version":photo_version});
             if let Some(interests) = crate::interests::public_interests(&profile) {
                 person["interests"] = interests;
             }
             person
         }).collect::<Vec<_>>(),
-        "posts": posts.into_iter().map(|(id, username, text, created_at, key)| json!({"id":id,"username":username,"text":text,"created_at":created_at,"signing_public_key":key})).collect::<Vec<_>>(),
+        "posts": posts.into_iter().map(public_post_view).collect::<Vec<_>>(),
     })))
 }
-/// `GET /public/authors/{id}/posts` (no account): one author's published public posts, newest
-/// first, as the guest preview shows them (text and time). Nothing for accounts without a
-/// username; never met or close-friends posts.
+
+/// Published public roots by one author, using the same view as the guest feed.
 async fn public_author_posts(
     State(s): State<AppState>,
     Path(id): Path<String>,
 ) -> Result<Json<Value>> {
     opaque_id(&id)?;
-    let rows: Vec<(String, String, String, chrono::DateTime<chrono::Utc>)> = sqlx::query_as(
-        "SELECT p.id, a.username, p.payload->>'text', p.created_at
-         FROM posts p JOIN accounts a ON a.id = p.author_id
-         WHERE p.author_id = $1 AND p.parent_id IS NULL AND p.visibility = 'public'
-           AND p.status = 'published' AND a.username IS NOT NULL AND p.payload->>'text' IS NOT NULL
-         ORDER BY p.sequence DESC LIMIT 50",
-    )
+    let posts: Vec<PublicPostRow> = sqlx::query_as(&format!(
+        "{PUBLIC_POST_SELECT} AND p.author_id=$1 ORDER BY p.sequence DESC LIMIT 50"
+    ))
     .bind(&id)
     .fetch_all(&s.pool)
     .await?;
-    Ok(Json(json!({
-        "posts": rows.into_iter().map(|(id, username, text, created_at)| json!({"id":id,"username":username,"text":text,"created_at":created_at})).collect::<Vec<_>>(),
-    })))
+    Ok(Json(
+        json!({"posts": posts.into_iter().map(public_post_view).collect::<Vec<_>>()}),
+    ))
 }
+
+async fn public_post_media(
+    State(s): State<AppState>,
+    Path((id, index, part)): Path<(String, usize, String)>,
+) -> Result<axum::response::Response> {
+    opaque_id(&id)?;
+    let payload: Value = sqlx::query_scalar(
+        "SELECT p.payload FROM posts p JOIN accounts a ON a.id=p.author_id
+         WHERE p.id=$1 AND p.parent_id IS NULL AND p.visibility='public' AND p.status='published'
+           AND a.username IS NOT NULL AND p.payload->>'text' IS NOT NULL",
+    )
+    .bind(&id)
+    .fetch_optional(&s.pool)
+    .await?
+    .ok_or_else(ApiError::unavailable)?;
+    let item = payload["media"]
+        .get(index)
+        .ok_or_else(ApiError::unavailable)?;
+    let manifest = match part.as_str() {
+        "full" => item,
+        "thumb" => &item["preview"],
+        "feed" => &item["feed"],
+        "poster" => &item["poster"],
+        _ => return Err(ApiError::unavailable()),
+    };
+    crate::media::public_media(s, &id, manifest).await
+}
+
 async fn public_replies(State(s): State<AppState>, Path(id): Path<String>) -> Result<Json<Value>> {
     opaque_id(&id)?;
     let rows: Vec<(String, String, String)> = sqlx::query_as(

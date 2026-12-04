@@ -1,8 +1,7 @@
 /**
  * Which name to show (owner request, 29 Nov 2026). The own profile shows the private name large
- * with @username small below. Posts show the name their audience sees: met and close-friends
- * posts the author's private name, public posts (and posts opened by share link) the public
- * username, so strangers never see a private name.
+ * with @username small below. The author sees their private name on their own posts. Other
+ * readers see the name for their audience, with public posts and share links using the username.
  */
 import type { Person, Post } from "./types";
 
@@ -14,7 +13,8 @@ export function privateNameOf(person: Pick<Person, "name" | "privateName">): str
   return person.privateName || person.name;
 }
 
-export function postAuthorName(author: Pick<Person, "name" | "handle" | "privateName">, post: Pick<Post, "audience">, sharedLink = false): string {
+export function postAuthorName(author: Pick<Person, "name" | "handle" | "privateName">, post: Pick<Post, "audience">, sharedLink = false, own = false): string {
+  if (own && !sharedLink) return privateNameOf(author);
   if (post.audience === "public" || sharedLink) return usernameOf(author) || author.name;
   return privateNameOf(author);
 }

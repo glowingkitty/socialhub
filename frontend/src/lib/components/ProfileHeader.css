@@ -69,9 +69,7 @@ h1[data-component="ProfileHeader"] {
   font-size: 0.85rem;
   line-height: 1.35;
   color: var(--control-ink, var(--accent));
-  text-decoration: underline;
-  text-underline-offset: 3px;
-  text-decoration-thickness: 1px;
+  text-decoration: none;
 }
 .portrait.initials[data-component="ProfileHeader"] {
   display: grid;

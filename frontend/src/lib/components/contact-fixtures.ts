@@ -19,5 +19,5 @@ export const sampleContact: SavedContact = {
   accounts: [sampleInstagram, sampleSignal, sampleTelegram],
   addedAt: "2026-11-21T18:42:00.000Z",
   homeCities: ["Berlin, Germany", "Lisbon, Portugal"],
-  meetingPlace: { name: "xHain Hack & Makespace", address: "Grünberger Straße 14", city: "Berlin", country: "Germany", latitude: 52.5132, longitude: 13.4537, source: "nearby" },
+  meetingPlace: { date: "2025-06-14T16:30:00+02:00", name: "xHain Hack & Makespace", address: "Grünberger Straße 14", city: "Berlin", country: "Germany", latitude: 52.5132, longitude: 13.4537, source: "nearby" },
 };

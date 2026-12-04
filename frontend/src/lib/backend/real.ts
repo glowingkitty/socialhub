@@ -1,3 +1,4 @@
+import { publicPostView, registerPublicPostMedia, type PublicPost } from "./public-posts";
 import { privateRecordFor, profileLinkAccount, PROFILE_LINK } from "../private-messengers";
 /**
  * The real backend (hidden test build only): the shared Rust client core in a Worker.
@@ -1325,11 +1326,11 @@ const realBackend: Backend = {
         // Without an account (a post opened by share link): the author's public posts only.
         const response = await fetch(`${API_URL}/public/authors/${encodeURIComponent(author)}/posts`);
         if (!response.ok) throw new Error("Public posts couldn’t load.");
-        const { posts } = await response.json() as { posts: { id: string; text: string; created_at: string }[] };
-        return posts.map(({ id, text, created_at }) => ({
-          id, authorId: personId, text, createdAt: created_at, audience: "public", liked: false, likes: 0, comments: [],
-          time: new Date(created_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }),
-        }) as Post);
+        const { posts } = await response.json() as { posts: PublicPost[] };
+        return posts.map((post) => {
+          registerPublicPostMedia(post);
+          return publicPostView(post, personId);
+        });
       }
       const page = await core<FeedPage>("author_page", { id: author, limit: 50 });
       return page.posts.map(toPost).filter((post): post is Post => !!post);

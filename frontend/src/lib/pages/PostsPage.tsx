@@ -1,6 +1,7 @@
 import { sectionHasItems } from "#lib/section-items";
 import AudienceIcon from "#lib/components/AudienceIcon";
-import { generatedAvatarSrc } from "#lib/generated-avatar";
+import { rememberIdentityKey } from "#lib/generated-avatar";
+import { publicPhotoUrl, publicPostView, type PublicPost } from "#lib/backend/public-posts";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { backend } from "#lib/backend";
 import PostComposer, { focusPostComposer } from "#lib/components/PostComposer";
@@ -36,16 +37,7 @@ import { isBlocked } from "#lib/blocks";
 import AiMediaToggle from "#lib/components/AiMediaToggle";
 import SharedVisitPost from "#lib/components/SharedVisitPost";
 
-export interface GuestPublicPost {
-  id: string;
-  username: string;
-  /** The author's public key: their generated avatar. */
-  signing_public_key?: string;
-  text: string;
-  created_at: string;
-}
-
-export default function PostsPage({ guestPreview }: { guestPreview?: { posts: GuestPublicPost[]; unavailable: boolean } } = {}) {
+export default function PostsPage({ guestPreview }: { guestPreview?: { posts: PublicPost[]; unavailable: boolean } } = {}) {
   useStore();
   const page = usePage();
   const composer = useRef<HTMLDivElement>(null);
@@ -236,11 +228,14 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Gu
           {guestPreview.unavailable ? <p role="status" className="guest-data-label">Public posts couldn’t load.</p> : null}
           {publicPosts.length ? <section aria-label="Public posts" className="guest-public-posts sc-postspage stack post-feed">
             <h2 className="guest-data-label">Public posts</h2>
-            {publicPosts.map(({ id, username, text, created_at, signing_public_key }) => (
-              <PostCard key={id} guestPublic post={{ id, authorId: username, text, time: "", createdAt: created_at, audience: "public", likes: 0, liked: false, comments: [] }}
-                author={{ ...sampleMe, id: username, name: username, handle: username, avatar: generatedAvatarSrc(username, signing_public_key), closeFriend: false }}
-                onAuthor={() => {}} />
-            ))}
+            {publicPosts.map((entry) => {
+              const { id, username, author_id, signing_public_key, photo_version } = entry;
+              const authorId = author_id ?? username;
+              rememberIdentityKey(authorId, signing_public_key);
+              return <PostCard key={id} guestPublic post={publicPostView(entry, authorId)}
+                author={{ ...sampleMe, id: authorId, name: username, handle: username, avatar: publicPhotoUrl(author_id, photo_version), closeFriend: false }}
+                onAuthor={() => {}} />;
+            })}
           </section> : null}
         </> : !REAL_BACKEND ? <a className="post-comment-notice" href={ownPostHref(fixtureCommentPost, true)}>Lena commented on your post</a> : undefined}
         groups={listGroups}

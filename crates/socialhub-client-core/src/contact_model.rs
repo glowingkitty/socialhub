@@ -208,13 +208,8 @@ fn only(o: &Map<String, Value>, keys: &[&str], name: &str) -> Result<()> {
     Ok(())
 }
 pub fn valid_date(v: &str) -> bool {
-    let b = v.as_bytes();
-    b.len() == 10
-        && b[4] == b'-'
-        && b[7] == b'-'
-        && v[..4].parse::<u32>().is_ok()
-        && v[5..7].parse::<u32>().is_ok_and(|m| (1..=12).contains(&m))
-        && v[8..].parse::<u32>().is_ok_and(|d| (1..=31).contains(&d))
+    chrono::NaiveDate::parse_from_str(v, "%Y-%m-%d").is_ok() && v.len() == 10
+        || v.len() <= 40 && chrono::DateTime::parse_from_rfc3339(v).is_ok()
 }
 fn place(v: &Value, name: &str, required: &str, extra: &[&str]) -> Result<()> {
     if v.is_null() {

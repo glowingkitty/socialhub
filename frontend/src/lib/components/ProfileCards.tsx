@@ -1,3 +1,5 @@
+import { meetingDetail } from "#lib/meeting-date";
+import MapPreview from "./MapPreview";
 import { forwardRef, useState, type Ref } from "react";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { useStore } from "#lib/store";
@@ -58,8 +60,13 @@ const ProfileCards = forwardRef<HTMLElement, Props>(function ProfileCards({ cont
           <li ref={metHere as Ref<HTMLLIElement>} tabIndex={-1} className="met-here" data-component="ProfileCards">
             <h3 className="row-label" id="met-here-title">We met here</h3>
             {place ? (
-              <a className="row-value" href={placeHref} target={placeHref.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer"
-                aria-label={`Open ${place.name} in Maps`}>{placeLine}</a>
+              <>
+                {place.date && meetingDetail(place.date) ? <time className="row-value" dateTime={place.date}>{meetingDetail(place.date)}</time> : null}
+                <a className="row-value" href={placeHref} target={placeHref.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer"
+                  aria-label={`Open ${place.name} in Maps`}>{placeLine}</a>
+                <MapPreview latitude={place.latitude} longitude={place.longitude} zoom={MAP_ZOOM} small href={placeHref}
+                  linkLabel={`Open map of ${place.name}`} />
+              </>
             ) : (
               <span className="row-value empty-note">Not recorded</span>
             )}

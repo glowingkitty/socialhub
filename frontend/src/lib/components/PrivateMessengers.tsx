@@ -20,7 +20,7 @@ interface Props {
 }
 
 const icon = ({ field, profilePlatform }: MessengerEntry): IconPlatform =>
-  profilePlatform ?? (field === "email" || field === "other" ? "link" : field);
+  profilePlatform ?? (field === "other" ? "link" : field);
 const fieldLabel = (field: MessengerField) => MESSENGER_FIELDS.find(({ id }) => id === field)!.label;
 const openLabel = (entry: MessengerEntry) =>
   entry.field === "phone" ? `Call ${entry.value}` : entry.field === "email" ? `Email ${entry.value}`
@@ -119,8 +119,6 @@ export default function PrivateMessengers({ person, contact, shared = [] }: Prop
                   disabled={busy} onClick={() => void remove(entry)} data-component="PrivateMessengers">×</button>
               ) : null}
               <small data-component="PrivateMessengers">{messengerCaption(entry)}</small>
-              {entry.field === "signal" && !entry.href &&
-                <small className="messenger-username" data-component="PrivateMessengers">{entry.value}</small>}
             </li>
           );
         })}

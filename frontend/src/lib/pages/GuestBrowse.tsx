@@ -9,21 +9,21 @@ import { useStore } from "#lib/store";
 import type { Person, Section } from "#lib/types";
 import EventsPage from "./EventsPage";
 import PeoplePage from "./PeoplePage";
-import PostsPage, { type GuestPublicPost } from "./PostsPage";
+import PostsPage from "./PostsPage";
+import { publicPhotoUrl, registerPublicPostMedia, type PublicPost } from "#lib/backend/public-posts";
 import SpacesPage from "./SpacesPage";
 import ProfilePage from "./ProfilePage";
 import "./GuestBrowse.css";
 
-type PublicProfile = { id: string; username: string; name: string; city: string | null; signing_public_key?: string };
-type Preview = { people: PublicProfile[]; posts: GuestPublicPost[] };
+type PublicProfile = { id: string; username: string; name: string; city: string | null; signing_public_key?: string; photo_version?: number | null };
+type Preview = { people: PublicProfile[]; posts: PublicPost[] };
 
 function displayPerson(profile: PublicProfile): Person {
-  // No photo in the preview: the generated avatar of their public key.
   const id = PUBLIC_PREVIEW_PROFILE_PREFIX + profile.id;
   rememberIdentityKey(id, profile.signing_public_key);
   return {
     id, name: profile.name, handle: profile.username,
-    location: profile.city ?? "", avatar: "", cover: "", tagline: "",
+    location: profile.city ?? "", avatar: publicPhotoUrl(profile.id, profile.photo_version), cover: "", tagline: "",
     about: "", connected: false, following: false, mutual: 0, interests: [],
   };
 }
@@ -46,6 +46,7 @@ export default function GuestBrowse({ section, onSignup }: { section: Section; o
         if (showPeople) {
           panels.publicProfiles = Object.fromEntries(data.people.map(displayPerson).map((person) => [person.id, person]));
         }
+        if (showPosts) data.posts.forEach(registerPublicPostMedia);
         setPreview(data);
         setError(false);
       })

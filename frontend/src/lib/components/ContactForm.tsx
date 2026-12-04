@@ -1,3 +1,4 @@
+import { localMeetingInput } from "#lib/meeting-date";
 import { useGuestAccount } from "#lib/backend/guest";
 import { REAL_BACKEND } from "#lib/backend";
 import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from "react";
@@ -123,7 +124,7 @@ export default function ContactForm(props: Props) {
 
   /** A chosen place without a city gets one from reverse lookup; it can also prefill the home city. */
   function changePlace(place: MeetingPlace | null) {
-    onChange((current) => ({ ...current, meetingPlace: place }));
+    onChange((current) => ({ ...current, meetingPlace: place ? { ...place, date: current.meetingPlace?.date } : null }));
     if (!place) return;
     if (place.city && place.country) {
       prefillCity(placeCity(place));
@@ -138,7 +139,9 @@ export default function ContactForm(props: Props) {
         if (!label) return;
         const [city, country] = label.split(", ");
         onChange((current) =>
-          current.meetingPlace === place ? { ...current, meetingPlace: { ...place, city: place.city ?? city, country: place.country ?? country } } : current,
+          current.meetingPlace?.name === place.name && current.meetingPlace.latitude === place.latitude && current.meetingPlace.longitude === place.longitude
+            ? { ...current, meetingPlace: { ...current.meetingPlace, city: current.meetingPlace.city ?? city, country: current.meetingPlace.country ?? country } }
+            : current,
         );
         prefillCity(label);
       })
@@ -347,6 +350,15 @@ export default function ContactForm(props: Props) {
               fallback={placeFallback}
               onLocated={(here) => cityAt(here.latitude, here.longitude).then(prefillCity).catch(() => undefined)}
             />
+            {draft.meetingPlace ? <label>
+              <span>When you met</span>
+              <input type="datetime-local" value={localMeetingInput(draft.meetingPlace.date)} onChange={(event) => {
+                const value = event.currentTarget.value;
+                onChange((current) => current.meetingPlace
+                  ? { ...current, meetingPlace: { ...current.meetingPlace, date: value ? new Date(value).toISOString() : undefined } }
+                  : current);
+              }} />
+            </label> : null}
             <HomeCitiesInput value={draft.homeCities} onChange={changeCities} />
             <HomeAddressInput
               value={draft.homeAddress ?? null}

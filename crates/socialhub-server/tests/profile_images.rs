@@ -79,6 +79,14 @@ fn public_and_private_images_are_checked_stored_and_shared() {
     let r = alice.set_profile_image("public", &t, &l).unwrap();
     assert_eq!(r["ai"], false);
     assert_eq!(bob.profile_image(&me, "public", "thumb").unwrap(), t);
+    let signed_out = s.request(
+        "GET",
+        &format!("/people/{me}/profile-image?size=thumb"),
+        None,
+        json!(null),
+    );
+    assert_eq!(signed_out.status(), 200);
+    assert_eq!(signed_out.bytes().unwrap().as_ref(), t);
     // An AI-generated public image is allowed and labelled.
     let (t, l) = pair(CYAN, CYAN, 0.0);
     assert_eq!(

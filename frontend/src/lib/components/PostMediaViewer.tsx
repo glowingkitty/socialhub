@@ -15,7 +15,7 @@ import {
 import { useStore } from "#lib/store";
 import Modal from "#lib/Modal";
 import { easeInOut, fadeDuration, reducedMotion, smallDuration } from "#lib/motion";
-import type { Post } from "#lib/types";
+import type { Person, Post } from "#lib/types";
 import { demo, notify, personById, saveDemo } from "#lib/demo";
 import { backend } from "#lib/backend";
 import { useGuestAccount } from "#lib/backend/guest";
@@ -47,6 +47,8 @@ interface Props {
   dummy?: boolean;
   draft?: DraftViewerMedia;
   post: Post;
+  author?: Person;
+  guestPublic?: boolean;
   query?: string;
   onAuthor: (id: string) => void;
   onClose: () => void;
@@ -189,11 +191,11 @@ export default function PostMediaViewer(props: Props) {
   );
 }
 
-function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onEnd, onViewPost, dismiss, neighbors, scroll, attachment, position, focused, setFocused, dummy, draft, entering }: ItemProps) {
+function ViewerItem({ post, author: suppliedAuthor, guestPublic, query, onAuthor, onPrevious, onNext, onEnd, onViewPost, dismiss, neighbors, scroll, attachment, position, focused, setFocused, dummy, draft, entering }: ItemProps) {
   const now = usePostClock();
   const created = postCreatedAt(post);
   useStore();
-  const author = personById(post.authorId);
+  const author = suppliedAuthor ?? personById(post.authorId);
   const shape = post.mediaLayout === "portrait" ? "portrait" : "landscape";
   const clip = attachment?.kind === "video" ? attachment.source || undefined : post.video && !videoOff(post.video) ? post.video : undefined;
   // The full photo or the video loads only now; the feed size stays underneath until it is ready.
@@ -385,7 +387,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onEnd, onViewPo
   const [liking, setLiking] = useState(false);
   const guest = useGuestAccount();
   async function like() {
-    if (guest || liking) return;
+    if (guestPublic || guest || liking) return;
     const remote = dummy || post.dummy ? undefined : backend().posts.like;
     setLiking(true);
     try {
@@ -472,7 +474,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onEnd, onViewPo
         {onPrevious && <button className="viewer-previous" type="button" aria-label="Previous media" onClick={() => gesture.navigate(-1)}><Chevron up /></button>}
         {(onNext || onEnd) && <button className="viewer-next" type="button" aria-label="Next media" onClick={() => gesture.navigate(1)}><Chevron /></button>}
         {draft ? null : <aside className="media-actions" data-component="PostMediaViewer">
-          <button type="button" className="viewer-like" aria-label={post.liked ? "Unlike post" : "Like post"} aria-pressed={post.liked} disabled={!!guest || liking} onClick={like}>
+          <button type="button" className="viewer-like" aria-label={post.liked ? "Unlike post" : "Like post"} aria-pressed={post.liked} disabled={!!guestPublic || !!guest || liking} onClick={like}>
             <span className="viewer-heart-wrap" aria-hidden="true">
               <span ref={likeBurst} className="viewer-like-burst" />
               {[0, 1].map((wave) => <svg key={wave} ref={(node) => { likeWaves.current[wave] = node; }} className="viewer-like-wave" width="24" height="22" viewBox="0 0 24 22">
@@ -553,7 +555,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onEnd, onViewPo
               <button className="author" type="button" onClick={() => dismiss(() => onAuthor(author.id))}>
                 <img src={avatarSrc(author)} alt="" width={44} height={44} className="avatar" />
                 <span>
-                  <strong><Highlight text={postAuthorName(author, post)} query={query} /></strong>
+                  <strong><Highlight text={postAuthorName(author, post, false, post.authorId === demo.me.id)} query={query} /></strong>
                   <small>{created === undefined ? post.time : formatPostTime(created, now)}{post.authorId === demo.me.id ? <> · <AudienceIcon kind={post.audience} size={14} /></> : null}</small>
                 </span>
               </button>
@@ -564,7 +566,7 @@ function ViewerItem({ post, query, onAuthor, onPrevious, onNext, onEnd, onViewPo
         {drawerShown && !draft && (
           <section ref={drawer} className="comment-drawer" data-component="PostMediaViewer" data-closing={!commentsOpen || undefined}>
             <button className="drawer-close" type="button" aria-label="Close comments" onClick={closeComments}>×</button>
-            <PostComments post={post} />
+            <PostComments post={post} guestPublic={guestPublic} />
           </section>
         )}
       </div>

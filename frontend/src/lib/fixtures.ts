@@ -198,5 +198,5 @@ for (const post of posts) {
 
 // Where you met the people you're connected with (shown as "You met at …" on profiles).
 const metAtXhain={name:'xHain Hack & Makespace',address:'Grünberger Straße 16',city:'Berlin',country:'Germany',latitude:52.5132,longitude:13.4537,source:'nearby' as const};
-const metAtGarden={name:'Neighbourhood Garden',address:'Community allotment, Kreuzberg',city:'Berlin',country:'Germany',latitude:52.4964,longitude:13.4304,source:'nearby' as const};
+const metAtGarden={date:'2025-06-14T16:30:00+02:00',name:'Neighbourhood Garden',address:'Community allotment, Kreuzberg',city:'Berlin',country:'Germany',latitude:52.4964,longitude:13.4304,source:'nearby' as const};
 for(const [id,place] of [['marco',metAtXhain],['lena',metAtGarden],['christopher',metAtXhain]] as const){const person=people.find(item=>item.id===id);if(person)person.meetingPlace={...place};}

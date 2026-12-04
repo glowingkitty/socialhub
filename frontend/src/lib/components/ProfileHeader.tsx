@@ -1,3 +1,4 @@
+import { meetingSummary } from "#lib/meeting-date";
 import VerifiedBadge from "./VerifiedBadge";
 import AudienceIcon from "./AudienceIcon";
 import { privateNameOf, usernameOf } from "#lib/display-name";
@@ -338,7 +339,7 @@ export default function ProfileHeader(props: Props) {
       ? contact.homeCities.join(" · ")
       : ""
     : [person?.homeCity ?? person?.location, person?.country].filter(Boolean).join(", ");
-  const metAt = contact ? contact.meetingPlace?.name : person && relationOf(person) !== "other" ? person.meetingPlace?.name : undefined;
+  const metAt = contact ? contact.meetingPlace : person && relationOf(person) !== "other" ? person.meetingPlace : undefined;
   const bio = contact ? "" : person?.tagline;
   // Met or close friend (demo filler never counts, whatever its data says).
   const met = !contact && relationOf(person) !== "other";
@@ -392,7 +393,7 @@ export default function ProfileHeader(props: Props) {
       {metAt ? (
         <p className="met-at-line" data-component="ProfileHeader">
           <button type="button" className="met-at" onClick={onMetAt} data-component="ProfileHeader">
-            You met at {metAt}
+            {meetingSummary(metAt)}
           </button>
         </p>
       ) : null}

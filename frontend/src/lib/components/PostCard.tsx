@@ -1,3 +1,4 @@
+import { mapsHref } from "#lib/places";
 import MediaThumbnail from "./MediaThumbnail";
 import AudienceIcon from "./AudienceIcon";
 import DummyLabel from "./DummyLabel";
@@ -84,6 +85,14 @@ export default function PostCard(props: Props) {
   const shared = !!props.sharedLink;
   // The list this card is in (feed or a profile's Posts tab): its place opens that list's map.
   const listScope = useContext(PostListScopeContext);
+  const Author = props.guestPublic ? "div" : "button";
+  function openLocation() {
+    if (props.guestPublic && post.location) {
+      window.open(mapsHref(post.location), "_blank", "noopener,noreferrer");
+    } else {
+      showPostOnMap(post, listScope);
+    }
+  }
   const own = !shared && post.authorId === demo.me.id;
   const posts = backend().posts;
   // Demo filler (demo-filler.ts): likes stay on this device, nothing else is sent.
@@ -195,10 +204,8 @@ export default function PostCard(props: Props) {
       >
         <header data-component="PostCard">
           <div className="post-head-row" data-component="PostCard">
-          <button
-            onClick={() => onAuthor(author.id)}
-            // Only the guest preview's sample cards have no profile to open.
-            disabled={!!props.guestPublic}
+          <Author
+            onClick={props.guestPublic ? undefined : () => onAuthor(author.id)}
             className={["author"].filter(Boolean).join(" ")}
             data-component="PostCard"
           >
@@ -211,7 +218,7 @@ export default function PostCard(props: Props) {
               data-component="PostCard"
             />
             <span data-component="PostCard">
-              <strong data-component="PostCard"><Highlight text={postAuthorName(author, post, shared)} query={query} /></strong>
+              <strong data-component="PostCard"><Highlight text={postAuthorName(author, post, shared, own)} query={query} /></strong>
               <small data-component="PostCard">
                 {created === undefined ? post.time : <time dateTime={new Date(created).toISOString()}>{formatPostTime(created, now)}</time>}{" "}
                 {post.editedAt ? <span className="post-edited" data-edited title={`Edited ${new Date(post.editedAt).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`}
@@ -219,7 +226,7 @@ export default function PostCard(props: Props) {
                 {post.location ? (
                   <span className="post-location" title={shared ? `Shared from: ${locationText(post.location)}` : `Show ${locationText(post.location)} on the map`}
                     data-post-action={shared ? undefined : "location"} data-component="PostCard"
-                    onClick={shared ? undefined : (event) => { event.stopPropagation(); event.preventDefault(); showPostOnMap(post, listScope); }}>
+                    onClick={shared ? undefined : (event) => { event.stopPropagation(); event.preventDefault(); openLocation(); }}>
                     <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true">
                       <path d="M5 0a5 5 0 0 0-5 5c0 3.6 5 7 5 7s5-3.4 5-7a5 5 0 0 0-5-5Zm0 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z" fill="currentColor" />
                     </svg>
@@ -228,7 +235,7 @@ export default function PostCard(props: Props) {
                 ) : null}
               </small>
             </span>
-          </button>
+          </Author>
           {own ? (
             // Only the author sees who a post is for (owner request, 29 Nov 2026): icons, each its
             // own tap target, never part of the name's tap area.
@@ -252,7 +259,7 @@ export default function PostCard(props: Props) {
           {post.paidPartnership ? <p className="post-paid-label" data-paid-partnership data-component="PostCard">Paid partnership</p> : null}
           {post.location && !shared ? (
             // The place inside the author button opens the map by pointer; this is the same for keyboards and screen readers.
-            <button type="button" className="post-location-button" data-component="PostCard" onClick={() => showPostOnMap(post, listScope)}>
+            <button type="button" className="post-location-button" data-component="PostCard" onClick={openLocation}>
               Show {locationText(post.location)} on the map
             </button>
           ) : null}
@@ -396,7 +403,7 @@ export default function PostCard(props: Props) {
             : [{ id: "report", label: "Report post", danger: true, run: () => setDialog("report") }]} />
       ) : null}
       {dialog === "report" && posts.reportPost ? (
-        <ReportSheet noun="post" encrypted={post.audience !== "public"} authorName={postAuthorName(author, post, shared)}
+        <ReportSheet noun="post" encrypted={post.audience !== "public"} authorName={postAuthorName(author, post, shared, own)}
           report={(category) => posts.reportPost!({ id: post.id, text: post.text, revision: post.revision }, category, false)}
           humanReview={(id) => posts.requestHumanReview!(id)}
           hide={() => posts.hide!({ id: post.id })}
@@ -469,6 +476,8 @@ export default function PostCard(props: Props) {
         <>
           <PostMediaViewer
             post={post}
+            author={props.author}
+            guestPublic={props.guestPublic}
             dummy={dummy}
             onAuthor={onAuthor}
             onClose={() => (fullscreenRef.current = false)}

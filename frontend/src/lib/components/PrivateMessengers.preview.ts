@@ -8,6 +8,9 @@ const person: Person = {
 };
 const shared: MessengerEntry[] = [
   { id: "signal", field: "signal", value: "robin.42", href: null, shared: true },
+  { id: "email", field: "email", value: "robin@example.com", href: "mailto:robin@example.com", shared: true },
+  { id: "bluesky", field: "other", profilePlatform: "bluesky", value: "robin.example.com", href: "https://bsky.app/profile/robin.example.com", shared: true },
+  { id: "mastodon", field: "other", profilePlatform: "mastodon", value: "@robin@mastodon.social", href: "https://mastodon.social/@robin", shared: true },
   { id: "telegram", field: "telegram", value: "@robin_example", href: "https://t.me/robin_example", shared: true },
 ];
 

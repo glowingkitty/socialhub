@@ -43,6 +43,70 @@ fn upload(c: &mut Sdk, bytes: &[u8]) -> Value {
 }
 
 #[test]
+fn signed_out_public_posts_deliver_location_and_video_without_exposing_private_media() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let public_bytes = [b"\0\0\0\x18ftypmp42".as_slice(), &vec![0; 1_100_000]].concat();
+    let poster = png(480, 360, [73, 124, 180]);
+    let mut public_video = upload(&mut alice, &public_bytes);
+    alice.add_preview(&mut public_video, &poster).unwrap();
+    let location =
+        json!({"precision":"city","label":"Berlin","lat_e6":52_500_000,"lon_e6":13_400_000});
+    let published = alice
+        .post_payload(
+            json!({"text":"Public clip","location":location,"media":[public_video]}),
+            "public",
+            None,
+        )
+        .unwrap();
+    assert_eq!(published["status"], "published");
+    let public = id(&published);
+    let mut private_video = upload(&mut alice, &public_bytes);
+    alice.add_preview(&mut private_video, &poster).unwrap();
+    let private = id(&alice
+        .post_with_media("Private clip", "met", None, &[private_video])
+        .unwrap());
+    let preview = s.client().get("/public/preview").unwrap();
+    let post = &preview["posts"][0];
+    assert_eq!(post["id"], public.as_str());
+    assert_eq!(post["location"], location);
+    assert_eq!(post["media"][0]["mime"], "video/mp4");
+    assert_eq!(post["media"][0]["preview"], true);
+    assert!(post["media"][0].get("key").is_none());
+    for (part, bytes) in [("thumb", poster), ("full", public_bytes)] {
+        let response = s.request(
+            "GET",
+            &format!("/public/posts/{public}/media/0/{part}"),
+            None,
+            Value::Null,
+        );
+        assert_eq!(response.status(), 200);
+        assert_eq!(response.bytes().unwrap().as_ref(), bytes);
+    }
+    assert_eq!(
+        s.request(
+            "GET",
+            &format!("/public/posts/{private}/media/0/full"),
+            None,
+            Value::Null
+        )
+        .status(),
+        404
+    );
+    alice.delete_post(&public).unwrap();
+    assert_eq!(
+        s.request(
+            "GET",
+            &format!("/public/posts/{public}/media/0/full"),
+            None,
+            Value::Null
+        )
+        .status(),
+        404
+    );
+}
+
+#[test]
 fn met_and_close_friends_posts_reach_exactly_their_audience() {
     let s = system();
     let mut alice = s.user("alice", true);

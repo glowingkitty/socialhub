@@ -1,9 +1,4 @@
-/**
- * A call in the chat history: a centred, muted system line like the group events ("Voice call ·
- * 4 min", "Missed voice call", "Declined voice call", "Call cancelled") with the time. Not a
- * button: new calls start from the call button in the chat's header. A missed incoming call is
- * shown in the accent colour. Mirrors `CallLineView` in the Apple app.
- */
+/** An encrypted call record displayed as an incoming or outgoing chat bubble. */
 import CallIcon from "./CallIcons";
 import { callLabel } from "#lib/calls/state";
 import type { Message } from "#lib/types";
@@ -14,14 +9,19 @@ export default function CallLine({ message }: { message: Message }) {
   const missed = call.outcome === "missed" && !call.outgoing;
   return (
     <p
-      className={["sc-chatspage", "system-line", "call-line", missed ? "missed" : ""].filter(Boolean).join(" ")}
+      className={["sc-chatspage", "call-line", missed ? "missed" : ""].filter(Boolean).join(" ")}
       data-system="call"
       data-outcome={call.outcome}
+      data-direction={call.outgoing ? "outgoing" : "incoming"}
       data-component="CallLine"
     >
-      <CallIcon name="phone" size={13} />
-      <span>{callLabel(call)}</span>
-      <time className="sc-chatspage">{message.time}</time>
+      <CallIcon name={call.media === "video" ? "video" : "phone"} size={19} />
+      <span className="call-line-content">
+        <strong>{callLabel(call)}</strong>
+        <span className="call-line-detail">
+          {call.outgoing ? "Outgoing" : "Incoming"} · <time>{message.time}</time>
+        </span>
+      </span>
     </p>
   );
 }

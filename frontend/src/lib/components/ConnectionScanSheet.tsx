@@ -89,7 +89,7 @@ export default function ConnectionScanSheet() {
       setSaving(true);
       setError("");
       try {
-        const draft = { ...draftFromContact(contact), meetingPlace: place };
+        const draft = { ...draftFromContact(contact), meetingPlace: { ...place, date: contact.meetingPlace?.date ?? new Date().toISOString() } };
         await backend().contacts.save(draft, contact.id);
         const wire = toCoreForm(draft, contact).met;
         if (wire) await backend().connectionCodes?.sharePlace(preview.peer.id, wire);

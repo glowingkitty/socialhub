@@ -663,26 +663,7 @@ pub(crate) async fn decrypt_disclosed(
     manifest: &Value,
     max: u64,
 ) -> Result<Vec<u8>> {
-    use base64::{engine::general_purpose::STANDARD, Engine};
-    use socialhub_crypto::stream::StreamKey;
-    let bad = || ApiError::invalid("invalid_media_manifest");
-    let id = manifest["object_id"].as_str().ok_or_else(bad)?;
-    opaque_id(id)?;
-    let size = manifest["size"].as_u64().ok_or_else(bad)?;
-    if size > max || manifest["context"]["object_id"] != manifest["object_id"] {
-        return Err(bad());
-    }
-    let decode = |v: &Value| {
-        v.as_str()
-            .and_then(|s| STANDARD.decode(s).ok())
-            .ok_or_else(bad)
-    };
-    let key = StreamKey::new(
-        &decode(&manifest["key"])?,
-        &decode(&manifest["prefix"])?,
-        &manifest["context"],
-    )
-    .map_err(|_| bad())?;
+    let (id, size, key) = disclosed_key(manifest, max)?;
     let chunks = socialhub_crypto::stream::chunk_count(size);
     let mut out = Vec::with_capacity(size as usize);
     for index in 0..chunks {
@@ -700,6 +681,87 @@ pub(crate) async fn decrypt_disclosed(
         return Err(ApiError::invalid("media_integrity_failed"));
     }
     Ok(out)
+}
+
+fn disclosed_key(
+    manifest: &Value,
+    max: u64,
+) -> Result<(&str, u64, socialhub_crypto::stream::StreamKey)> {
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use socialhub_crypto::stream::StreamKey;
+
+    let invalid = || ApiError::invalid("invalid_media_manifest");
+    let id = manifest["object_id"].as_str().ok_or_else(invalid)?;
+    opaque_id(id)?;
+    let size = manifest["size"].as_u64().ok_or_else(invalid)?;
+    if size > max || manifest["context"]["object_id"] != manifest["object_id"] {
+        return Err(invalid());
+    }
+    let decode = |v: &Value| {
+        v.as_str()
+            .and_then(|s| STANDARD.decode(s).ok())
+            .ok_or_else(invalid)
+    };
+    let key = StreamKey::new(
+        &decode(&manifest["key"])?,
+        &decode(&manifest["prefix"])?,
+        &manifest["context"],
+    )
+    .map_err(|_| invalid())?;
+    Ok((id, size, key))
+}
+
+/// Send a published post variant with bounded memory. Its key is already public in the
+/// stored post body. Callers must select the manifest from a currently published public root.
+pub(crate) async fn public_media(
+    state: AppState,
+    post: &str,
+    manifest: &Value,
+) -> Result<Response> {
+    let mime = match manifest["mime"].as_str() {
+        Some(
+            mime @ ("image/jpeg" | "image/png" | "image/webp" | "image/gif" | "image/avif"
+            | "video/mp4" | "video/webm" | "video/quicktime"),
+        ) => mime,
+        _ => return Err(ApiError::unavailable()),
+    };
+    let (id, size, key) = disclosed_key(manifest, MAX_PLAINTEXT as u64)?;
+    let chunks = socialhub_crypto::stream::chunk_count(size);
+    let linked: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM post_media p JOIN media_objects m ON m.id=p.object_id
+         WHERE p.post_id=$1 AND m.id=$2 AND m.status='ready' AND m.purpose='post'
+           AND (m.expires_at IS NULL OR m.expires_at>now()) AND m.chunk_count=$3 AND m.size=$4)",
+    )
+    .bind(post)
+    .bind(id)
+    .bind(chunks as i32)
+    .bind((size + chunks as u64 * TAG as u64) as i64)
+    .fetch_one(&state.pool)
+    .await?;
+    if !linked {
+        return Err(ApiError::unavailable());
+    }
+    let id = id.to_owned();
+    let key = std::sync::Arc::new(key);
+    let stream = futures_util::stream::iter(0..chunks).then(move |index| {
+        let object = chunk_storage_key(&id, index as i32);
+        let objects = state.objects.clone();
+        let key = key.clone();
+        async move {
+            let ciphertext = objects.get(&object).await?;
+            let plain = key
+                .open(index, index + 1 == chunks, &ciphertext)
+                .map_err(|_| ApiError::invalid("media_integrity_failed"))?;
+            Ok::<_, ApiError>(axum::body::Bytes::copy_from_slice(&plain))
+        }
+    });
+    Ok(Response::builder()
+        .header(header::CONTENT_TYPE, mime)
+        .header(header::CONTENT_LENGTH, size)
+        .header(header::CACHE_CONTROL, "private, no-store")
+        .header("x-content-type-options", "nosniff")
+        .body(Body::from_stream(stream))
+        .expect("public media response"))
 }
 
 #[cfg(test)]

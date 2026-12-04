@@ -8,7 +8,7 @@ import PlatformIcon, { type IconPlatform } from "./PlatformIcon";
 import "./PrivateMessengers.css";
 
 const icon = (field: MessengerField): IconPlatform =>
-  field === "phone" ? "phone" : field === "email" || field === "other" ? "link" : field;
+  field === "other" ? "link" : field;
 const fieldLabel = (field: MessengerField) => MESSENGER_FIELDS.find(({ id }) => id === field)!.label;
 
 const toLinked = (accounts: CoreAccount[] = []): LinkedAccount[] => accounts.map((account, index) => ({
@@ -81,8 +81,6 @@ export default function OwnSharedProfile() {
               </span>
             )}
             <small data-component="PrivateMessengers">{messengerCaption(entry)}</small>
-            {entry.field === "signal" && !entry.href &&
-              <small className="messenger-username" data-component="PrivateMessengers">{entry.value}</small>}
           </li>
         ))}
         <li data-component="PrivateMessengers">
