@@ -98,13 +98,14 @@ test('People lists public profiles by city distance; message requests: guest blo
   await publicProfile(se.page, seName, 'Copenhagen');
   await people(se.page);
   await expect(se.page.getByRole('button', { name: `View ${faName}'s profile` })).toBeVisible({ timeout: 30_000 });
-  const seCards = await cardNames(se.page);
-  const roIndex = seCards.findIndex((name) => name.startsWith(`View ${roName}'s`));
-  const faIndex = seCards.findIndex((name) => name.startsWith(`View ${faName}'s`));
-  expect(roIndex).toBeGreaterThanOrEqual(0);
-  expect(roIndex).toBeLessThan(faIndex);
-  const dummyIndex = seCards.findIndex((name) => name.endsWith('dummy profile'));
-  expect(dummyIndex === -1 || faIndex < dummyIndex).toBe(true);
+  // Saving the city reloads the directory for it: wait for the list near Copenhagen.
+  await expect.poll(async () => {
+    const seCards = await cardNames(se.page);
+    const roIndex = seCards.findIndex((name) => name.startsWith(`View ${roName}'s`));
+    const faIndex = seCards.findIndex((name) => name.startsWith(`View ${faName}'s`));
+    const dummyIndex = seCards.findIndex((name) => name.endsWith('dummy profile'));
+    return roIndex >= 0 && roIndex < faIndex && (dummyIndex === -1 || faIndex < dummyIndex);
+  }, { timeout: 30_000 }).toBe(true);
 
   // Fa takes no requests: no Message button.
   await se.page.getByRole('button', { name: `View ${faName}'s profile` }).click();
