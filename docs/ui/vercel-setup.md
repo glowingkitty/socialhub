@@ -2,6 +2,17 @@
 
 ## Current staging deployment, 4 December 2026
 
+Browser bundle `index-TuJDVQ6v.js` (`dpl_CvvX2U6xZ6qdbFQ9Smv1EfWYE76Z`) and the Rust API at
+`7746e2dfdbc0` serve the [German community catalog](../reports/community-catalog-december-2026.md).
+The 19 spaces and 12 events show source links and map pins. Their records have no creator.
+Guest visitors can open each listing's detail from the catalog.
+
+- `E2B shell passed 7746e2dfdbc0 1m50s` covered creator-free records and transactional reimports.
+- `E2B playwright passed 7746e2dfdbc0 1m59s` covered the cards and source links.
+- `E2B web-core passed a30172fb95ac 6m17s` covered signed-out detail navigation on phone and desktop.
+
+## Earlier staging deployment, 4 December 2026
+
 Browser bundle `index-BDEtJoe1.js` and the Rust API at `4f43fbb8359e` serve public
 author avatars, locations, and byte-range video. Chromium and WebKit played the December 1
 embroidery post as a signed-out visitor. The feed also uses live Events and Spaces, and an
