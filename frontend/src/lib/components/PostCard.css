@@ -409,3 +409,21 @@ header[data-component="PostCard"]:has(.post-options) {
 .post-status-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .post-status-actions .button { box-shadow: var(--shadow); }
 .post-hidden-notice[data-hidden-notice] { margin: 0 0 6px; color: var(--accent); }
+
+.feed-video, .feed-video video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.feed-video video {
+  object-fit: cover;
+  opacity: 0;
+}
+.feed-video video.playing {
+  opacity: 1;
+}
+.media-button:has(.feed-video video.playing) .play-symbol {
+  opacity: 0;
+}

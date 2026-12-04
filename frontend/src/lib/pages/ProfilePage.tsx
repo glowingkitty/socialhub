@@ -1,3 +1,4 @@
+import EventComposer from "#lib/components/EventComposer";
 import ContactMediaViewer from "#lib/components/ContactMediaViewer";
 import { avatarSrc } from "#lib/media";
 import { draftFromContact } from "#lib/demo";
@@ -168,6 +169,7 @@ export default function ProfilePage({
   // ones are opened by the core). The demo keeps its sample projects.
   const [realProjects, setRealProjects] = useState<Project[] | null>(null);
   const [composingProject, setComposingProject] = useState(false);
+  const [composingEvent, setComposingEvent] = useState(false);
   const [projectsRevision, setProjectsRevision] = useState(0);
   useEffect(() => {
     if (!REAL_BACKEND || guestSample) return;
@@ -175,8 +177,8 @@ export default function ProfilePage({
     void backend().projects?.of(personId).then((list) => { if (live) setRealProjects(list); }).catch(() => { if (live) setRealProjects([]); });
     return () => { live = false; };
   }, [personId, projectsRevision, guestSample]);
-  let profileProjects = realProjects ?? demo.projects.filter((p) =>
-    p.memberIds.includes(personId),
+  const profileProjects = REAL_BACKEND && !guestSample ? realProjects ?? [] : demo.projects.filter((project) =>
+    project.memberIds.includes(personId),
   );
 
   const linkedContact = !own && !guestSample && !publicProfile && person.connected ? privateRecordFor(personId, demo.contacts) : undefined;
@@ -249,9 +251,12 @@ export default function ProfilePage({
       (!publicProfile && !guestSample || p.audience === "public"),
   );
 
-  let personEvents = demo.events.filter(
-    (e) => e.attendees.includes(person.id) || (own && e.going),
-  );
+  const realEvents = REAL_BACKEND && !guestSample;
+  const personEvents = demo.events.filter((event) => {
+    if (realEvents && (event.dummy || !event.body)) return false;
+    return own && realEvents && !publicProfile ||
+      event.attendees.includes(person.id) || event.hostId === person.id || (own && event.going);
+  });
 
   function follow() {
     const remote = backend().follow;
@@ -616,7 +621,12 @@ export default function ProfilePage({
                   ) : (
                     <>
                       {state.tab === "Events" ? (
-                        <EventsPage profile={{ personId: person.id, items: personEvents }} />
+                        <>
+                          <EventsPage profile={{ personId: person.id, items: personEvents, nearby: own && realEvents && !publicProfile }} />
+                          {own && !guestSample && !publicProfile ? <button type="button" className="add-fab profile-gathering-add" aria-label="Create event" onClick={() => setComposingEvent(true)}>+</button> : null}
+                          {composingEvent ? <EventComposer onClose={() => setComposingEvent(false)}
+                            onSaved={(id) => openPanel({ kind: "event", id }, { preserveParent: true })} /> : null}
+                        </>
                       ) : (
                         <>
                           <div
@@ -638,8 +648,8 @@ export default function ProfilePage({
                                 ></ProjectCard>
                               </Fragment>
                             ))}
-                            {own && !guestSample ? (
-                              <button className="button outline profile-new-project" onClick={() => setComposingProject(true)}>Create project</button>
+                            {own && !guestSample && !publicProfile ? (
+                              <button type="button" className="add-fab profile-gathering-add" aria-label="Create project" onClick={() => setComposingProject(true)}>+</button>
                             ) : null}
                             {composingProject ? (
                               <ProjectComposer onClose={() => setComposingProject(false)} onSaved={() => setProjectsRevision((n) => n + 1)} />

@@ -1,3 +1,4 @@
+import { currentPosition, distanceMetres, knownCity, locationGranted } from "#lib/places";
 import DummyLabel, { DummyHint } from "#lib/components/DummyLabel";
 import { useGuestAccount } from "#lib/backend/guest";
 import { me as sampleMe } from "#lib/fixtures";
@@ -10,7 +11,7 @@ import FilterPanel from "#lib/components/FilterPanel";
 import InterestFilter from "#lib/components/InterestFilter";
 import InterestChips from "#lib/components/InterestChips";
 import { interestOptions, matchesInterests, ownMatchKeys } from "#lib/interests";
-import { Fragment, useEffect, useId } from "react";
+import { Fragment, useEffect, useId, useState } from "react";
 import { useStore } from "#lib/store";
 import { useMutableState } from "./page-state";
 import "./EventsPage.css";
@@ -41,7 +42,7 @@ interface Props {
   panel?: boolean;
   onClose?: () => void;
   backLabel?: string;
-  profile?: { personId: string; items: EventItem[] };
+  profile?: { personId: string; items: EventItem[]; nearby?: boolean };
 }
 
 export default function EventsPage({
@@ -58,7 +59,7 @@ export default function EventsPage({
   // Real events, then the demo filler (demo-filler.ts; guests have no real events here).
   const allItems = profile?.items ?? withFiller(sample ? [] : demo.events, fillerEvents);
   useEffect(() => {
-    if (!panel && !inProfile && !sample) void backend().events?.refresh().catch((error: Error) => notify(error.message));
+    if (!panel && !sample) void backend().events?.refresh().catch((error: Error) => notify(error.message));
   }, [panel, inProfile, sample]);
 
   const state = useMutableState(() => ({
@@ -108,12 +109,37 @@ export default function EventsPage({
   const mapItems = items.filter((item) => !item.body || item.latitude !== undefined);
   const sort = profileView?.sort ?? sortOf("events");
   const here = circleContext(sample ? sampleMe : demo.me).city;
+  const [position, setPosition] = useState<GeolocationCoordinates>();
+  const showNearby = !!profile?.nearby;
+  useEffect(() => {
+    if (!showNearby) return;
+    let active = true;
+    void locationGranted().then(async (granted) => {
+      if (granted && active) {
+        const { coords } = await currentPosition();
+        if (active) setPosition(coords);
+      }
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [showNearby]);
+  const origin = position ?? knownCity(here);
+  const eventPlace = (item: EventItem) => item.latitude !== undefined && item.longitude !== undefined
+    ? { latitude: item.latitude, longitude: item.longitude } : undefined;
+  const distance = (item: EventItem) => {
+    const point = eventPlace(item);
+    return point && origin ? distanceMetres(origin, point) : Number.MAX_VALUE;
+  };
+  if (showNearby) {
+    items = items.filter(item => item.going || item.rsvp?.mine === "going" || item.hostId === demo.me.id || distance(item) < 80_000);
+    if (sort === "nearby") items.sort((a, b) => distance(a) - distance(b));
+  }
+  const visibleMapItems = showNearby ? items.filter(item => eventPlace(item) !== undefined) : mapItems;
   const group = (list: EventItem[], filler: boolean): ListGroup<EventItem>[] =>
     sort === "upcoming"
       ? groupByUpcoming(list, (item) => item.startsAt ? new Date(item.startsAt) : eventDate(item.date, item.time), REAL_BACKEND && !filler ? new Date() : DEMO_TODAY)
       : sort === "name"
         ? flatList(list, (a, b) => a.title.localeCompare(b.title))
-        : groupByPlace("events", list, (item) => (REAL_BACKEND && !filler ? null : { point: gatheringPoint(item) }), here);
+        : groupByPlace("events", list, (item) => (REAL_BACKEND && !filler ? { point: eventPlace(item) } : { point: gatheringPoint(item) }), here);
   // The filler always after every real group.
   const groups = [...group(items.filter((item) => !item.dummy), false), ...fillerGroups(group(items.filter((item) => item.dummy), true))];
   // The event open in the side panel stays highlighted on the overview map.
@@ -168,7 +194,7 @@ export default function EventsPage({
             >
               <CommunityMap
                 kind={"event"}
-                items={mapItems}
+                items={visibleMapItems}
                 selectedId={selected.id}
                 onSelect={select}
               ></CommunityMap>
@@ -436,7 +462,7 @@ export default function EventsPage({
               map={allItems.length > 0 ? (
                 <CommunityMap
                   kind={"event"}
-                  items={mapItems}
+                  items={visibleMapItems}
                   selectedId={openId}
                   onSelect={select}
                   expanded={mapExpanded}

@@ -1,3 +1,4 @@
+import FeedVideo from "./FeedVideo";
 import { mapsHref } from "#lib/places";
 import MediaThumbnail from "./MediaThumbnail";
 import AudienceIcon from "./AudienceIcon";
@@ -333,6 +334,7 @@ export default function PostCard(props: Props) {
               style={first ? { aspectRatio: `${first.width} / ${first.height}`, ...(first.feed !== first.thumbnail ? { backgroundImage: `url("${first.thumbnail}")`, backgroundSize: "cover" } : {}) } : undefined}
               data-component="PostCard"
             />
+            {isVideo && !videoPlaceholderVisible && <FeedVideo post={post} enabled={!fullscreenRef.current} />}
             {isVideo && <span aria-hidden="true" className="play-symbol" data-component="PostCard">▶</span>}
             <MediaBadges ai={ai}>
               {first?.duration !== undefined ? <span className="post-attachment-badge">{mediaDuration(first.duration)}</span> : null}
