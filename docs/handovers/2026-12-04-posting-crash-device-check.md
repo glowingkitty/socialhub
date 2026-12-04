@@ -80,3 +80,16 @@ Continues the Codex chat ed8bcdb7 (Apple fixes). Everything is on `main`.
 - To rerun: the one-off script under the Xcode lock (`xcodebuild test -only-testing:
   SocialHubUITests/PhysicalDevicePostUITests` at `e5363ee`, `TEST_RUNNER_SH_DEVICE_*` from
   `~/.config/socialhub/device-test-account.env`).
+
+### Status (21:00 CET): the iPad's test daemon is stuck
+
+- After Marco's go, killed on the iPad (standing rule: stale test processes): `OpenMatesUITests-Runner`
+  25722 and Runner 25852; the old SocialHub instance 25413, Runners 26156/26157; the wedged
+  `testmanagerd` 26052 and Runners 26177/26180.
+- Every run since still cycles: about five "Timed out while enabling automation mode" attempts, then
+  "The test runner hung before establishing connection" (xcodebuild cannot open a control session
+  with the device's test daemon). The automation/authentication sheet (`LocalAuthenticationUIService`)
+  has been up since 17:35 UTC. Pairing, tunnel, DDI services, Developer Mode, screen and signing
+  are fine. A restart of the iPad (`xcrun devicectl device reboot`) was refused by this chat's
+  permission check; it needs the owner's go or a restart on the iPad, then the same run script.
+- Failed result bundles on the Mac (their session logs hold the test account's env) are deleted.
