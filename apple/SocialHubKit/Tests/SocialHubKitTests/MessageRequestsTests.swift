@@ -80,7 +80,6 @@ final class MessageRequestsTests: XCTestCase {
         XCTAssertEqual(MessageRequestCopy.declineLabel("Mika"), "Decline message request from Mika")
         XCTAssertEqual(MessageRequestCopy.restored("Mika"), "Mika is back in your requests in People.")
         XCTAssertEqual(MessageRequestCopy.guest, "Sign up to send message requests")
-        XCTAssertEqual(MessageRequestCopy.sheetTitle("Mika"), "Message Mika")
         XCTAssertEqual(MessageRequestCopy.allowSetting, "Allow message requests from people you haven’t met")
         XCTAssertEqual(MessageRequestCopy.hideSetting, "Hide me from People discovery")
         XCTAssertEqual(MessageRequestCopy.declinedList, "Declined message requests")
@@ -91,7 +90,6 @@ final class MessageRequestsTests: XCTestCase {
         XCTAssertEqual(MessageRequestCopy.accept, "Reply", "the web's accept caption")
         XCTAssertEqual(MessageRequestCopy.blockConfirm("Mika"),
                        "Mika can’t send you message requests or see you in People anymore. They aren’t told.")
-        XCTAssertEqual(MessageRequestCopy.sentStatus("Mika"), "Request sent. Mika will see your message and choose whether to reply.")
         XCTAssertEqual(MessageRequestCopy.banner("Mika"), "Mika wants to message you")
         let request = MessageRequest(id: "r", text: "Hi", person: .init(id: "a1", username: "mika", name: "Mika", city: "Berlin"))
         XCTAssertEqual(MessageRequestCopy.detail(request), "Message request · Berlin")

@@ -213,7 +213,7 @@ struct ChatMessageControlSheet: View {
             title("Forward messages")
             TextField("Search chats", text: $query).font(.lexend(16)).padding(8).background(theme.surfaceSoft)
             ForEach(model.state.conversations.filter { chat in
-                chat.group?.pending != true && (query.isEmpty || chat.title.localizedCaseInsensitiveContains(query))
+                chat.group?.pending != true && chat.request == nil && (query.isEmpty || chat.title.localizedCaseInsensitiveContains(query))
             }) { target in
                 Button {
                     if destinations.contains(target.id) { destinations.remove(target.id) } else { destinations.insert(target.id) }

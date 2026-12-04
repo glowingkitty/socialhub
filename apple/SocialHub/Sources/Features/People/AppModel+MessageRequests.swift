@@ -1,13 +1,13 @@
 // Message requests in the app model (docs/specs/message-requests.md "Message requests"): the
 // "Wants to message you" cards' source (live: the core's polled requests; the fixture demo:
 // `DemoMessageRequests`), accept → the chat that starts with their message, silent decline and
-// undo, block and report, sending one from a profile, and the settings (discovery, email, your
+// undo, block and report, sending one from a profile's request chat, and the settings (discovery, email, your
 // public name and city). Sealing and opening the messages, the chat and its first message run
 // in the shared Rust core (SocialHubKit LiveMessageRequests.swift); the demo stays on this device.
 //
 // Web counterparts: frontend/src/lib/components/MessageRequestCards.tsx (accept, decline, block),
-// frontend/src/lib/demo-message-requests.ts, frontend/src/lib/pages/ProfilePage.tsx (message(),
-// sendMessageRequest), frontend/src/lib/components/MessageRequestSettings.tsx,
+// frontend/src/lib/demo-message-requests.ts, frontend/src/lib/pages/ProfilePage.tsx (message()),
+// frontend/src/lib/request-chats.ts, frontend/src/lib/components/MessageRequestSettings.tsx,
 // PublicProfileForm.tsx, ConnectionSettings.tsx (email), frontend/src/lib/backend/real.ts
 import SwiftUI
 import SocialHubKit
@@ -111,33 +111,72 @@ extension AppModel {
         }
     }
 
-    // MARK: Sending (a profile's Message button)
+    // MARK: Sending (a profile's Message button opens a request chat, RequestChats.swift)
 
-    /// The request you sent to this person, pending or accepted (demo: kept in this session).
+    /// The requests you sent (live: the core's; demo: kept in this session).
+    var messageOutgoing: [MessageRequest] { guest.live?.messageOutgoing ?? demoMessageOutgoing }
+
+    /// The request you sent to this person, pending or accepted.
     func sentMessageRequest(to personId: String) -> MessageRequest? {
         if let live = guest.live { return live.sentMessageRequest(to: personId) }
-        guard demoMessageOutgoing.contains(personId), let person = person(personId) else { return nil }
-        return MessageRequest(id: "demo-sent-\(personId)", text: nil,
-                              person: .init(id: personId, username: person.handle, name: person.name), personId: personId)
+        return demoMessageOutgoing.first { $0.personId == personId }
     }
 
-    /// Whether Message on this profile writes a request (someone you haven't met, with no chat yet).
+    /// Whether Message on this profile writes a request (someone you haven't met, with no chat
+    /// yet; their request chat does not count as one).
     func messageRequestApplies(to person: Person) -> Bool {
         guard !person.connected, !CircleOrder.isMet(person), !isFiller(person: person) else { return false }
-        let chat = state.conversations.contains { $0.group == nil && $0.personIds == [person.id] }
+        let chat = state.conversations.contains { $0.group == nil && $0.request == nil && $0.personIds == [person.id] }
         guard !chat else { return false }
         return person.id.hasPrefix(LiveMirror.personPrefix) || person.publicDirectory == true
             || person.id.hasPrefix(PublicPreviewAPI.personPrefix)
     }
 
-    /// Sends the first message (checked like the core does).
-    func sendMessageRequest(to personId: String, text: String) async throws {
+    /// The chat for writing to this person (web `requestChatFor`): the accepted request's chat,
+    /// the waiting request's chat, or a new empty one. Returns its id.
+    func openRequestChat(with person: Person) -> String {
+        RequestChats.open(personId: person.id, name: person.name, outgoing: messageOutgoing, in: &state.conversations)
+    }
+
+    /// Sends a request chat's first message as the message request (web `sendRequestChat`);
+    /// throws the core's refusal for `MessageRequestCopy.error`.
+    func sendRequestChat(_ chatId: String, text: String) async throws {
+        guard let personId = conversation(chatId)?.request?.personId else { return }
         if let live = guest.live {
             try await live.sendMessageRequest(to: personId, text: text)
-            return
+        } else {
+            let checked: String
+            switch MessageRequestText.checked(text) {
+            case .success(let value): checked = value
+            case .failure(let problem): throw CoreError(problem.rawValue)
+            }
+            let who = person(personId)
+            let request = MessageRequest(id: "demo-sent-\(personId)", createdAt: ISO8601DateFormatter().string(from: Date()),
+                                         text: checked,
+                                         person: .init(id: personId, username: who?.handle ?? "", name: who?.name ?? ""),
+                                         personId: personId)
+            demoMessageOutgoing.removeAll { $0.personId == personId }
+            demoMessageOutgoing.append(request)
         }
-        if case .failure(let problem) = MessageRequestText.checked(text) { throw CoreError(problem.rawValue) }
-        if !demoMessageOutgoing.contains(personId) { demoMessageOutgoing.append(personId) }
+        syncRequestChats()
+    }
+
+    /// Keeps the request chats in step with the sent requests (web `syncRequestChats`); an open
+    /// request chat whose request was accepted switches to the real chat.
+    func syncRequestChats() {
+        guard messageRequestsAvailable else { return }
+        var chats = state.conversations
+        let handovers = RequestChats.sync(outgoing: messageOutgoing, names: { self.person($0)?.name },
+                                          conversations: &chats)
+        if chats != state.conversations { state.conversations = chats }
+        guard !handovers.isEmpty else { return }
+        for (section, stack) in routes {
+            let next = stack.map { route -> Route in
+                if case .chat(let id) = route, let real = handovers[id] { return .chat(real) }
+                return route
+            }
+            if next != stack { routes[section] = next }
+        }
     }
 
     // MARK: Settings

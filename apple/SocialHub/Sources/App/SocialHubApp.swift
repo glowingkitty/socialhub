@@ -12,6 +12,7 @@
 //                        or an invite link (/i/<token>#f=<fingerprint>&n=<name>)
 //   -SHShareLinkWarned   the one-time share-link warning counts as seen (UI tests start without it)
 //   -SHPostPersistence <UUID>  isolate a test repository that survives relaunch
+//   -SHPublicStranger <id>  a fixture person shown as a stranger's public profile (request chats)
 //   -SHFixtures          fixture data instead of the live core (UI tests asserting fixture content)
 //   -SHGuestPreview      fixture guest mode (no account); its arguments are listed in GuestSession.swift
 //   -SHKeepVerification  keep the hidden verification card and the demo verification (UI tests
@@ -92,6 +93,12 @@ struct SocialHubApp: App {
         // Calls: the engine, and on iOS CallKit and VoIP pushes (a push may have launched the app).
         model.setUpCalls()
         if testing, let url = value("-SHOpenURL").flatMap(URL.init(string:)) { model.openPostURL(url) }
+        // UI tests: a fixture person as a stranger's public People profile, so Message opens a
+        // request chat (RequestChats.swift; the fixture demo has no public directory).
+        if testing, let id = value("-SHPublicStranger"), let index = model.state.people.firstIndex(where: { $0.id == id }) {
+            model.state.people[index].publicDirectory = true
+            model.state.people[index].connected = false
+        }
         // UI tests: open a person's profile in People (web `/people?person=<id>`).
         if testing, let id = value("-SHOpenPerson") { model.show(.person(id)) }
         if testing, let id = value("-SHOpenScannedPerson") { model.openScannedProfile(id) }

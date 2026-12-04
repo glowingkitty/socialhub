@@ -6,7 +6,7 @@
 //
 // Web counterparts: frontend/src/lib/public-directory.ts (directory, requests, settings calls),
 // frontend/src/lib/components/MessageRequestCards.tsx (accept/decline/block),
-// frontend/src/lib/components/MessageRequestSheet.tsx (send), MessageRequestSettings.tsx,
+// frontend/src/lib/request-chats.ts (send), MessageRequestSettings.tsx,
 // PublicProfileForm.tsx, frontend/src/lib/components/EmailSettings.tsx (New message requests)
 import Foundation
 

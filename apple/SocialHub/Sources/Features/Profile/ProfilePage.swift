@@ -7,22 +7,22 @@
 // Follow shows only for people you haven't met (met people and close friends get Message and
 // the connection menu; demo filler is never shown as connected). "We both have met" is left
 // out when there are no real mutual connections. Message to someone you haven't met (an account
-// or a public People profile) writes a message request (MessageRequestSheet.swift,
-// docs/specs/message-requests.md); it is hidden when they don't take requests, reads "Request
-// sent" while one waits; a guest's tap says "Sign up to send message requests." and opens sign-up.
+// or a public People profile) opens a normal chat with them whose first message is the message
+// request (RequestChats.swift, docs/specs/message-requests.md); it is hidden when they don't take
+// requests, reads "Request sent" while one waits; a guest's tap says "Sign up to send message
+// requests." and opens sign-up (no chat).
 // Public profiles of people you haven't met (and every profile a guest views) have no "We've met".
 //
 // Web counterparts: frontend/src/lib/pages/ProfilePage.tsx, ProfilePage.css,
 // frontend/src/lib/components/ProfileHeader.tsx, frontend/src/lib/circle-order.ts (relationOf),
 // frontend/src/lib/mutual.ts, frontend/src/lib/scroll-idle.ts (controls come back),
-// frontend/src/lib/components/MessageRequestSheet.tsx. Guests use this same page for their own
+// frontend/src/lib/request-chats.ts (requestChatFor). Guests use this same page for their own
 // profile (local username, person glyph, Edit profile renames, Posts with the composer).
 import SwiftUI
 import SocialHubKit
 
 enum ProfilePageSheet: Equatable {
-    /// `message`: a message request to someone you haven't met (MessageRequestSheet).
-    case meet, remove, message
+    case meet, remove
 }
 
 /// Kept while a post, event or project detail covers the profile.
@@ -66,8 +66,14 @@ struct ProfilePage: View {
     /// This profile's Posts tab as a list (post places open its own map; web ProfilePosts `scope`).
     private var listScope: PostListScope { .profile(personId) }
     private var preferences: Binding<ProfileViews> {
-        Binding(get: { model.profileViews[personId] ?? ProfileViews(postsGrid: !own && !personId.hasPrefix(PublicPreviewAPI.personPrefix) && !PublicPreviewAPI.isPublicAuthor(personId)) },
+        Binding(get: { model.profileViews[personId] ?? ProfileViews(postsGrid: !own && !personId.hasPrefix(PublicPreviewAPI.personPrefix) && !PublicPreviewAPI.isPublicAuthor(personId) && !publicStranger) },
                 set: { model.profileViews[personId] = $0 })
+    }
+    /// A stranger's public People profile (signed in or not) lists its posts, so text posts show
+    /// (web ProfilePage, 10609af).
+    private var publicStranger: Bool {
+        guard let person = model.person(personId) else { return false }
+        return person.publicDirectory == true && !person.connected
     }
     private var views: ProfileViews {
         var current = preferences.wrappedValue
@@ -470,8 +476,9 @@ struct ProfilePage: View {
         }
     }
 
-    /// Message: the chat, or for someone you haven't met a message request (web ProfilePage
-    /// `message()`): guests sign up first; an accepted request opens its chat; a sent one says so.
+    /// Message: the chat, or for someone you haven't met their request chat (web ProfilePage
+    /// `message()`): guests sign up first; otherwise the chat whose first message is the request,
+    /// the waiting request's chat, or the accepted request's real chat.
     @ViewBuilder
     private func messageAction(_ person: Person) -> some View {
         let request = model.messageRequestApplies(to: person)
@@ -489,12 +496,9 @@ struct ProfilePage: View {
                 // Same button for guests (web): it explains, then offers sign-up.
                 model.notify(MessageRequestCopy.guest + ".")
                 model.guest.signupOpen = true
-            } else if let sent, sent.state == "accepted", let chat = sent.chatId {
-                model.openBannerTarget(.chat(chat), reduced: reduced)
-            } else if sent != nil {
-                model.notify("Request sent. \(person.name) hasn’t replied yet.")
             } else {
-                sheet = .message
+                // A normal chat with them; the first message sent there is the request.
+                animate(reduced, Motion.page(reduced:)) { model.push(.chat(model.openRequestChat(with: person))) }
             }
         }
     }
@@ -608,10 +612,6 @@ struct ProfilePage: View {
                                      sheet = nil
                                      model.profileSendMeetingRequest(person.id)
                                  }, onCancel: { sheet = nil })
-        } else if sheet == .message {
-            MessageRequestSheet(name: person.name, onSend: { text in
-                try await model.sendMessageRequest(to: person.id, text: text)
-            }, onClose: { sheet = nil })
         } else if sheet == .remove {
             ProfileConfirmDialog(title: "Remove your connection with \(first)?",
                                  message: "You’ll no longer be connected as people who’ve met. You can send a new request later.",

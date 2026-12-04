@@ -11,5 +11,6 @@ Update the text for every new version.
 - On the Mac, take a post photo with the built-in camera, then unplug or close an external camera and try again: an error shows instead of a crash.
 - People cards: every card (contacts, public profiles, dummies) shows the large profile picture or initials. With a pointer (Mac, iPad with trackpad or mouse), hover a card: the picture shrinks into the corner and shows the background; move away and it grows back. On touch, cards always stay large.
 - Location picker ("Where is this post from?" and "Where you met"): events show only from 2 h before they start until 2 h after they end, labelled "Event · starts in 40 min", "Event · now" or "Event · ended 1 h ago". Spaces always show as "Space · <kind>".
+- Message requests: open a public profile of someone you haven't met (People, after your circles). It opens the regular profile screen, with Posts as a list. Tap Message: a normal chat opens with a hint above the field. Your first message (text only) is the request; then the chat shows "Request sent · waiting for <name>" instead of the field, and it is in Chats. Once they accept, the real chat replaces it. Signed out, Message asks you to sign up.
 - Passkey login on iPad, iPhone and Mac still asks only once.
 <!-- what-to-test:end -->

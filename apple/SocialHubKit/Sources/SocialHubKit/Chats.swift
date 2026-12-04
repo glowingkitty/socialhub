@@ -134,7 +134,7 @@ public enum ChatMessages {
             guard let last = chat.messages.last else { return .distantPast }
             return last.sentAt ?? ListGrouper.postDate(last.time) ?? .distantPast
         }
-        return chats.filter { $0.archived != true }.sorted { activity($0) > activity($1) }
+        return chats.filter { $0.archived != true && $0.request == nil }.sorted { activity($0) > activity($1) }
     }
 
     /// What chat previews show for a sticker message.

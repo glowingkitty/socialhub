@@ -329,10 +329,6 @@ struct AppShell: View {
                     ProfileNamesPreviewLayer(variant: variant)
                         .zIndex(35)
                 }
-                if let variant = MessageRequestSheetPreview.launch {
-                    MessageRequestSheetPreviewLayer(variant: variant)
-                        .zIndex(35)
-                }
                 if let scan = model.connectionScan {
                     ConnectionScanSheet(code: scan)
                         .id(scan.token)

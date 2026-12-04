@@ -33,7 +33,10 @@ struct ChatsScreen: View {
 
     /// Filtered, then pinned first; archived chats only in the "Archived chats" view.
     private var conversations: [Conversation] {
-        let filtered = ChatList.filter(model.state.conversations, search: search, filter: model.chatFilter,
+        // An unsent request chat stays out of the list until its first message goes (RequestChats.swift).
+        var open: String?
+        if case .chat(let id)? = model.routes[.chats]?.last { open = id }
+        let filtered = ChatList.filter(RequestChats.listed(model.state.conversations, openId: open), search: search, filter: model.chatFilter,
                                        person: { model.person($0) }, met: { model.chatMet($0) })
         return ChatActions.listOrder(filtered, archived: showArchived)
     }

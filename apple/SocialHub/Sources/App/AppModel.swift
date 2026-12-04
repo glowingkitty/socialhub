@@ -195,9 +195,9 @@ final class AppModel: DemoStateHolder {
     var ownPublicProfile: OwnPublicProfile?
     /// Directory people opened from elsewhere (a request card, a link) that are not on the loaded pages.
     var directoryVisited: [String: DirectoryPerson] = [:]
-    /// The fixture demo's message requests you sent (person ids) and its settings
+    /// The fixture demo's message requests you sent and its settings
     /// (Features/People/AppModel+MessageRequests.swift).
-    var demoMessageOutgoing: [String] = []
+    var demoMessageOutgoing: [MessageRequest] = []
     var demoDiscovery = DiscoverySettings()
     var demoEmailMessageRequests = true
     /// Live mode: one person's posts page (web ProfilePage `authorPosts`), by person id.
@@ -332,6 +332,7 @@ final class AppModel: DemoStateHolder {
         LiveMirror.apply(events: live.isSignedIn ? (live.events ?? []) : nil,
                          fixtures: repository.loadState().events, to: &next)
         if next != state { state = next }
+        syncRequestChats()
         loadLiveMedia()
     }
 

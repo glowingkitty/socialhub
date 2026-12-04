@@ -88,7 +88,9 @@ public enum LiveMirror {
                                 waitingSince: chat.waitingSince, serverWaiting: true,
                                 replyRemindedFor: old?.replyRemindedFor, group: chat.group)
         }
-        if state.conversations != next { state.conversations = next }
+        // Request chats (RequestChats.swift) live on this device until the request is accepted.
+        let requests = state.conversations.filter { $0.request != nil && !chats.map(\.id).contains($0.id) }
+        if state.conversations != requests + next { state.conversations = requests + next }
     }
 
     /// The account's live feed comes first while signed in (web real.ts `refreshFeed`), then the

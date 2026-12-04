@@ -418,6 +418,9 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var replyRemindedFor: String?
     /// Group chats only (GroupChats.swift).
     public var group: GroupMeta? = nil
+    /// A message request in the regular chat UI (RequestChats.swift): built on this device, never
+    /// a server chat.
+    public var request: ChatRequest? = nil
 }
 
 public struct SharePreset: Codable, Hashable, Identifiable, Sendable {

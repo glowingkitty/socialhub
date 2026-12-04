@@ -2,10 +2,13 @@
 // "Demo conversation · saved on this device" note, message bubbles (incoming on surface,
 // mine on accent-soft, stickers without a bubble) and the composer pinned above the bottom
 // bar. Works full screen (phone, iPad portrait: under the 80pt top bar, above the bottom bar)
-// and inside the context pane (wide screens).
+// and inside the context pane (wide screens). A request chat (RequestChats.swift, someone you
+// haven't met) has the hint above a text-only composer, then "Request sent · waiting for …" in the
+// header and in place of the composer; no calls, chat options or message actions.
 //
 // Web counterparts: frontend/src/lib/pages/ChatsPage.tsx (conversation section, panel-only
-// layout), ChatsPage.css, frontend/src/lib/components/MessageBubble.tsx, MessageBubble.css
+// layout), ChatsPage.css, frontend/src/lib/components/MessageBubble.tsx, MessageBubble.css,
+// frontend/src/lib/components/RequestComposer.tsx, RequestComposer.css
 import SwiftUI
 import SocialHubKit
 #if canImport(UIKit)
@@ -98,12 +101,14 @@ struct ChatScreen: View {
                 if let chat = model.conversation(conversationId) {
                     ChatHeader(conversation: chat, partner: model.chatPartner(chat), backTitle: model.breadcrumbTitle,
                                met: model.chatMet(chat), back: back, viewProfile: viewProfile,
-                               showOptions: { controls = .chatOptions })
+                               showOptions: chat.request == nil ? showChatOptions : nil)
                         .blur(radius: focusedMessage == nil ? 0 : 7)
                     if let selection { selectionBar(chat, selection) }
                     pinBar(chat).blur(radius: focusedMessage == nil ? 0 : 7)
                     ChatMessageLog(conversation: chat, width: proxy.size.width,
-                                   openMedia: openMedia, showActions: { controls = .actions($0.id) },
+                                   openMedia: openMedia,
+                                   // A request chat is not on the server: nothing to reply to, edit or react.
+                                   showActions: { message in if chat.request == nil { controls = .actions(message.id) } },
                                    showReaction: showReaction, expireMedia: expireMedia,
                                    selection: selection, focusedMessage: focusedMessage, onSelect: toggleSelected,
                                    jumpId: jumpId, jumpCount: jumpCount, jump: jump)
@@ -116,7 +121,10 @@ struct ChatScreen: View {
                         }.padding(.horizontal, 12).padding(.vertical, 4)
                             .blur(radius: focusedMessage == nil ? 0 : 7)
                     }
-                    if selection == nil {
+                    if let request = chat.request {
+                        RequestComposer(chat: chat, state: request.state)
+                            .id(chat.id)
+                    } else if selection == nil {
                         MessageComposer(onSend: send, onSticker: sendSticker,
                                         attachLockedReason: model.guest.active ? "Create a free account to send photos and files" : nil,
                                         onSendFile: model.guest.isLive ? sendFile : nil,
@@ -151,7 +159,8 @@ struct ChatScreen: View {
         .background(theme.page)
         .onAppear {
             model.markChatRead(conversationId)
-            model.setOpenLiveChat(conversationId)
+            // A request chat (RequestChats.swift) is not on the server until it is accepted.
+            if !RequestChats.isRequestChat(conversationId) { model.setOpenLiveChat(conversationId) }
         }
         .onDisappear {
             if model.guest.live?.openChatId == conversationId { model.setOpenLiveChat(nil) }
@@ -175,6 +184,8 @@ struct ChatScreen: View {
     }
 
     // MARK: Actions
+
+    private func showChatOptions() { controls = .chatOptions }
 
     private func back() {
         animate(reduced, Motion.page(reduced:)) { model.pop() }
@@ -323,6 +334,66 @@ struct ChatScreen: View {
     }
 }
 
+// MARK: - Request chat composer
+
+/// The composer of a request chat (web RequestComposer.tsx): the hint above the regular composer,
+/// text only, whose first message is sent as the message request; once sent, a short line takes
+/// the composer's place until they accept. Errors use the request wording (`MessageRequestCopy.error`).
+struct RequestComposer: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let chat: Conversation
+    let state: ChatRequest.State
+
+    var body: some View {
+        if state == .pending {
+            Text(MessageRequestCopy.requestWaiting(chat.title))
+                .font(.lexend(13.6))
+                .foregroundStyle(theme.muted)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity)
+                .padding(16)
+                .overlay(alignment: .top) { Rectangle().fill(theme.line).frame(height: 1) }
+                .accessibilityAddTraits(.updatesFrequently)
+                .accessibilityIdentifier("request-chat-waiting")
+        } else {
+            VStack(spacing: 0) {
+                Text(MessageRequestCopy.requestHint(chat.title))
+                    .font(.lexend(13.6))
+                    .foregroundStyle(theme.muted)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 8)
+                    .accessibilityIdentifier("request-chat-hint")
+                // Text only: no stickers, files, photos or voice (web `attachLockedReason`).
+                MessageComposer(onSend: { text, _ in send(text) },
+                                onSticker: { _ in model.notify(MessageRequestCopy.textOnly) },
+                                attachLockedReason: MessageRequestCopy.textOnly)
+            }
+        }
+    }
+
+    private func send(_ text: String) {
+        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !body.isEmpty else { return }
+        Haptics.tap()
+        let id = chat.id
+        Task { @MainActor in
+            do {
+                try await model.sendRequestChat(id, text: body)
+                Haptics.success()
+                AccessibilityNotification.Announcement(MessageRequestCopy.requestWaiting(chat.title)).post()
+            } catch {
+                let message = MessageRequestCopy.error((error as? CoreError)?.raw ?? String(describing: error))
+                model.notify(message)
+            }
+        }
+    }
+}
+
 // MARK: - Header
 
 struct ChatHeader: View {
@@ -369,7 +440,13 @@ struct ChatHeader: View {
                             .font(.lexend(14.4, .bold))
                             .foregroundStyle(theme.ink)
                             .lineLimit(1)
-                        if let met, !GroupChats.isGroup(conversation) {
+                        if conversation.request?.state == .pending {
+                            Text(MessageRequestCopy.requestStatus(conversation.title))
+                                .font(.lexend(9.6))
+                                .foregroundStyle(theme.muted)
+                                .lineLimit(1)
+                                .accessibilityIdentifier("request-chat-status")
+                        } else if let met, !GroupChats.isGroup(conversation) {
                             // "Met at X-Sign · View profile": the place truncates, "View profile" stays.
                             HStack(spacing: 0) {
                                 Text("Met at \(met)").lineLimit(1).truncationMode(.tail)
@@ -390,9 +467,9 @@ struct ChatHeader: View {
             // Left-aligned right next to the back link, not floating towards the middle (Marco,
             // 30 Nov 2026; web `.chat-header .partner { margin: 0 }`).
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityLabel(GroupChats.isGroup(conversation) ? "Group info for \(conversation.title)" : "\(conversation.title), \(met.map { ChatMet.headerLine($0) } ?? subtitle)")
+            .accessibilityLabel(GroupChats.isGroup(conversation) ? "Group info for \(conversation.title)" : "\(conversation.title), \(headerLine)")
             .accessibilityIdentifier(GroupChats.isGroup(conversation) ? "group-info-open" : "view-profile")
-            if !GroupChats.isGroup(conversation) {
+            if !GroupChats.isGroup(conversation) && conversation.request == nil {
                 ChatCallButton(conversation: conversation)
             }
             if let showOptions {
@@ -402,6 +479,11 @@ struct ChatHeader: View {
         .padding(20)
         .frame(minHeight: 74)
         .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
+    }
+
+    private var headerLine: String {
+        if conversation.request?.state == .pending { return MessageRequestCopy.requestStatus(conversation.title) }
+        return met.map { ChatMet.headerLine($0) } ?? subtitle
     }
 
     private var subtitle: String {

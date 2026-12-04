@@ -201,6 +201,20 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `ConnectFlowTests.testAnEventOrSpaceWithin300MetresIsPreferred`; kit compiled locally
   (`--build-tests`). Parity differences: none (the web now also keeps the nearby event or space
   when map places fail to load, as Apple did).
+- Message requests written in the regular chat (web `f1c9cbd`, ported 4 Dec 2026;
+  docs/specs/message-requests.md): Message on a stranger's profile opens a normal chat
+  (`request:<person id>`, built on the device from the sent requests in SocialHubKit
+  `RequestChats`, never sent to the server as a chat id) with the hint above a text-only composer;
+  the first message is the request, then "Request sent · waiting for <first name>" in the header and
+  in place of the composer; the accepted request's real chat replaces it (an open one switches).
+  `MessageRequestSheet.swift` is gone. Kit: `RequestChatsTests` (draft left out of the list until
+  open, sending, waiting, hand-over once the real chat is here, a gone request, the live mirror
+  keeps request chats, copy). UI: `MessageRequestsUITests.testMessageOnAStrangersProfileOpensARequestChat`
+  (fixture person marked a public stranger with `-SHPublicStranger amina`); screenshot states
+  `request-chat-draft`, `request-chat-waiting` (web `RequestComposer` preview default and
+  `waiting`). Also from web `10609af`: a stranger's public profile opens Posts as a list.
+  Allowed differences: haptics on send (native); stickers in the emoji panel say "Message
+  requests are text only" when tapped (the web panel ignores the tap).
 - Public profiles in People and message requests (web `9e169ed`, ported 4 Dec 2026;
   docs/specs/message-requests.md). Kit: `PublicDirectoryTests`, `LivePublicDirectoryTests`,
   `MessageRequestsTests` (incl. `testChatMessageCarriesTheRequestFlag`, `testReportKindAndBanner`),
@@ -208,10 +222,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   (`testMessageRequestCardIsDistinctAndShowsTheFirstMessage`,
   `testAcceptOpensTheChatStartingWithTheRequest`, `testDeclineIsSilentAndUndoInSettings`,
   `testBlockAsksFirstThenRemovesTheRequest`, `testReportOpensTheReportDialogForTheMessage`,
-  `testSheetCountsSendsOnceAndExplainsARefusal`, `testSettingsTogglesSave`,
+  `testMessageOnAStrangersProfileOpensARequestChat` (replaced the sheet test on 4 Dec 2026), `testSettingsTogglesSave`,
   `testEmailToggleForMessageRequests`). Screenshot states: `people-message-request-card`,
-  `message-request-accepted-chat`, `message-request-block-confirm`, `message-request-sheet`,
-  `message-request-sheet-sent`, `message-request-sheet-refused`, `settings-message-requests`,
+  `message-request-accepted-chat`, `message-request-block-confirm`, `request-chat-draft`,
+  `request-chat-waiting`, `settings-message-requests`,
   `settings-email-message-requests`; `frontend/scripts/apple-reference.mjs` has the web
   states `people-message-request-card`, `message-request-sheet`, `message-request-sheet-refused` and
   `settings-message-requests` (the others are live-only). Allowed differences: the next directory page loads when the lazy
@@ -1955,9 +1969,16 @@ reminder cancelled on another device before this device syncs) will need:
   up to send message requests." and opens sign-up), and public profiles of people you haven't met
   (and every profile a guest views) show no "We've met". No UI test covers the guest public
   profile yet; check it on TestFlight (signed out → People → a real profile).
+- **Message requests in the regular chat, 4 Dec 2026 (owner correction).** Ported from web
+  `f1c9cbd`: the Message sheet is replaced by a request chat in the existing ChatScreen (hint,
+  text-only composer, the request as your "Message request" bubble, "Request sent · waiting for …"
+  in the header and in place of the composer, no calls or chat options, hand-over to the real
+  chat on accept). Guests keep "Sign up to send message requests." and get no chat. A stranger's
+  public profile opens Posts as a list (web `10609af`). Kit compiled locally (`--build-tests`);
+  the app was only `swiftc -parse`d. See "Written but unrun".
 - **Public profiles in People and message requests, 4 Dec 2026.** Ported from web `9e169ed`
   (docs/specs/message-requests.md): the directory after your circles, the "Wants to message you"
-  stack, the Message sheet, Settings and Edit profile. The app target was only `swiftc -parse`d on
+  stack, the Message sheet (replaced by the request chat, see above), Settings and Edit profile. The app target was only `swiftc -parse`d on
   Linux; it first compiled on the Mac for TestFlight 0.2.0 build `202612041630` (`5d14055`,
   queue job `b7d4d3a9`), which is in beta testing on iOS/iPadOS and macOS with What to Test set.
   The later build from `4951143` (job `e63d0512`) includes it too. Apple tests were skipped. No

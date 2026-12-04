@@ -8,7 +8,7 @@
 // the wording, and the demo's requests for fixture mode.
 //
 // Web counterparts: frontend/src/lib/public-directory.ts (MessageRequest, checkRequestText),
-// frontend/src/lib/components/MessageRequestCards.tsx, MessageRequestSheet.tsx,
+// frontend/src/lib/components/MessageRequestCards.tsx, RequestComposer.tsx,
 // MessageRequestSettings.tsx, PublicProfileForm.tsx, frontend/src/lib/demo.ts (demo message requests)
 import Foundation
 
@@ -161,7 +161,7 @@ public enum MessageRequestText {
     }
 }
 
-/// The wording (web MessageRequestCards / MessageRequestSheet / MessageRequestSettings).
+/// The wording (web MessageRequestCards / RequestComposer / MessageRequestSettings).
 public enum MessageRequestCopy {
     // People section
     public static let title = "Wants to message you"
@@ -191,16 +191,10 @@ public enum MessageRequestCopy {
     public static func blocked(_ name: String) -> String { "\(name) is blocked. They can’t send you requests anymore." }
     public static let reported = "Thanks for reporting. A person will look at it."
 
-    // Sheet on a public profile
+    // A public profile (the request itself is written in a request chat, RequestChats.swift)
     public static let message = "Message"
-    public static func sheetTitle(_ name: String) -> String { "Message \(name)" }
-    public static let helper = "They’ll see your first message and choose whether to reply. You can send one request."
-    public static let fieldLabel = "First message"
-    public static let send = "Send request"
-    public static let sending = "Sending…"
     /// The profile's Message button once a request is pending.
     public static let sent = "Request sent"
-    public static func sentStatus(_ name: String) -> String { "Request sent. \(name) will see your message and choose whether to reply." }
     public static let guest = "Sign up to send message requests"
 
     // Settings → Privacy and security
@@ -235,7 +229,7 @@ public enum MessageRequestCopy {
     public static let directoryMoreFailed = "More public profiles couldn’t load."
     public static let directoryLoading = "Loading more people…"
 
-    /// The sheet's error line for a core/server error (web `messageRequestError`).
+    /// A request chat's error for a core/server error (web `messageRequestError`).
     public static func error(_ message: String) -> String {
         if message.contains("message_request_empty") { return "Write a first message." }
         if message.contains("message_request_too_long") { return "Keep it to \(MessageRequestText.maxChars) characters." }

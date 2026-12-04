@@ -1,14 +1,15 @@
 // Message requests and public profiles in People (docs/specs/message-requests.md) in the fixture
 // demo: the "Wants to message you" card (Jonas, his first message under the card, Report and
 // Block below, above and apart from "These people say you've met"), accept → the chat that
-// starts with "Message request", silent decline → Settings → Undo, Block asks first, the
-// Message request sheet (counter, sent state, a refusal in words), the Settings group "Message
-// requests and People" and the email toggle "New message requests".
+// starts with "Message request", silent decline → Settings → Undo, Block asks first, Message on a
+// stranger's public profile opening a request chat (hint, text only, the first message as the
+// request, "Request sent · waiting for …"), the Settings group "Message requests and People" and
+// the email toggle "New message requests".
 // Named screenshots (state ids matching the web components spec
 // frontend/tests/components/message-request-cards.spec.ts; frontend/scripts/apple-reference.mjs
 // has no message-request entries yet): people-message-request-card, message-request-accepted-chat,
-// message-request-block-confirm, message-request-sheet, message-request-sheet-sent,
-// message-request-sheet-refused, settings-message-requests, settings-email-message-requests.
+// message-request-block-confirm, request-chat-draft, request-chat-waiting,
+// settings-message-requests, settings-email-message-requests.
 //
 // Written but unrun (owner rule, 28 Nov 2026: Apple tests are not run on the Mac); listed in
 // apple/README.md "Written but unrun". Never in the cloud or on the dev server.
@@ -112,36 +113,39 @@ final class MessageRequestsUITests: SocialHubUITestCase {
         waitFor(app.staticTexts["Report message request"])
     }
 
-    // MARK: Sheet
+    // MARK: Request chat (web message-request-cards.spec.ts "a message request is written in a chat")
 
-    func testSheetCountsSendsOnceAndExplainsARefusal() {
-        let app = launch(extra: ["-SHMessageRequestSheetPreview", "default"])
-        waitFor(any(app, "message-request-sheet"))
-        waitFor(app.staticTexts["Message Jonas"])
-        waitFor(app.staticTexts["They’ll see your first message and choose whether to reply. You can send one request."])
-        let send = app.buttons["message-request-send"]
-        XCTAssertFalse(send.isEnabled, "nothing to send yet")
-        let field = any(app, "message-request-input")
-        typeText(into: field, "  Hello there  ")
-        XCTAssertEqual(any(app, "message-request-count").label, "11/500")
-        snapshot(app, "\(device)-light-message-request-sheet")
-        send.tap()
-        waitFor(any(app, "message-request-sent"))
-        XCTAssertEqual(any(app, "message-request-sent").label,
-                       "Request sent. Jonas will see your message and choose whether to reply.")
-        XCTAssertEqual(any(app, "preview-action").label, "send:Hello there")
-        XCTAssertTrue(app.buttons["message-request-done"].exists)
-        snapshot(app, "\(device)-light-message-request-sheet-sent")
-        app.terminate()
+    func testMessageOnAStrangersProfileOpensARequestChat() {
+        let app = launch(section: "people", extra: ["-SHPublicStranger", "amina", "-SHOpenPerson", "amina"])
+        let message = app.buttons["Message Amina"]
+        waitFor(message)
+        XCTAssertFalse(app.buttons["profile-we-met"].exists, "no We've met on a stranger's public profile")
+        message.tap()
+        // A normal chat with the hint above a text-only composer; no calls or chat options.
+        waitFor(any(app, "chat-screen"))
+        let hint = any(app, "request-chat-hint")
+        waitFor(hint)
+        XCTAssertEqual(hint.label, "Amina hasn’t met you yet: your first message goes as a request (text only, up to 500 characters).")
+        XCTAssertFalse(app.buttons["Chat options"].exists)
+        XCTAssertFalse(any(app, "request-chat-waiting").exists)
+        snapshot(app, "\(device)-light-request-chat-draft")
 
-        let failing = launch(extra: ["-SHMessageRequestSheetPreview", "failing"])
-        let input = any(failing, "message-request-input")
-        waitFor(input)
-        typeText(into: input, "Hi")
-        failing.buttons["message-request-send"].tap()
-        waitFor(any(failing, "message-request-error"))
-        XCTAssertEqual(any(failing, "message-request-error").label, "They don’t take message requests right now.")
-        snapshot(failing, "\(device)-light-message-request-sheet-refused")
+        let field = any(app, "message-field")
+        typeText(into: field, "Hi! Fancy a coffee?")
+        app.buttons["send-message"].tap()
+        // Sent: the request is my bubble marked "Message request", the waiting line replaces the composer.
+        let waiting = any(app, "request-chat-waiting")
+        waitFor(waiting)
+        XCTAssertEqual(waiting.label, "Request sent · waiting for Amina. You can write more once they accept.")
+        waitFor(any(app, "message-request-label"))
+        waitFor(app.staticTexts["Hi! Fancy a coffee?"])
+        XCTAssertEqual(any(app, "request-chat-status").label, "Request sent · waiting for Amina")
+        XCTAssertFalse(field.exists, "no composer while the request waits")
+        snapshot(app, "\(device)-light-request-chat-waiting")
+
+        // The chat is in Chats.
+        app.buttons["tab-chats"].tap()
+        waitFor(app.staticTexts["Hi! Fancy a coffee?"])
     }
 
     // MARK: Settings
