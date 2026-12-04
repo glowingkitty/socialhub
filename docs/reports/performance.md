@@ -44,3 +44,11 @@ Both clients restrict autoplay to visible cards and play one muted video at a ti
 videos still download and decrypt on the viewing device when playback is requested. The
 3 December cold-start timings predate these changes. Private feed latency on physical Apple
 devices still needs a measured breakdown.
+
+After the deploy, three cold 390 × 844 browser contexts per engine measured the first real
+public post card. Chromium rendered it in 1.05–1.55 s and WebKit in 2.30–3.19 s. The public
+preview request took 39–105 ms in Chromium and 68–102 ms in WebKit. In one additional trace
+per engine, the browser started that request 581 ms and 793 ms after navigation, respectively.
+Those measurements select the first real public card, while the 3 December headline numbers
+select the first visible card in the whole section. The results locate part of the wait before
+the API request begins and leave the cost of startup and rendering to be measured separately.

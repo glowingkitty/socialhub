@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 import { proofCaptions } from './proof';
 import { settled } from '../settle';
 import { mockPlaces } from '../contact-helpers';
-import { enrollAuthenticator, account, addContact, cliDevice, expectContact, logIn, opened, openContact, signUp, signedIn, PASSWORD } from './backend';
+import { enrollAuthenticator, account, addContact, cliDevice, expectContact, logIn, opened, openContact, openGuestLogin, signUp, signedIn, PASSWORD } from './backend';
 
 test('a second browser logs in and contacts sync both ways', async ({ browser }) => {
   const a = account('two');
@@ -42,7 +42,7 @@ test('link a new browser with the QR link and match code, without the account pa
 
   await fresh.goto('/#people');
   await opened(fresh);
-  await fresh.getByRole('button', { name: 'Sign up', exact: true }).click();
+  await openGuestLogin(fresh);
   await fresh.getByRole('tab', { name: 'Link this device' }).click();
   await fresh.getByRole('button', { name: 'Show link' }).click();
   await expect(fresh.getByRole('img', { name: 'QR code to link this device' })).toBeVisible();
