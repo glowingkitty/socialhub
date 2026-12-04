@@ -338,6 +338,10 @@ pub struct Account {
     pub profile_status: String,
     pub public_profile: Value,
     pub created_at: chrono::DateTime<chrono::Utc>,
+    /// Listed in the public People directory (docs/specs/message-requests.md).
+    pub discovery_listed: bool,
+    /// Accepts message requests from people they haven't met.
+    pub message_requests_open: bool,
 }
 impl Account {
     pub fn anonymous(&self) -> bool {

@@ -105,7 +105,8 @@ pub async fn voip_pushes(s: &AppState, account: &str, call: &str, chat: &str) ->
 /// Visible notifications (new connection requests) to the account's Apple devices that
 /// registered an alert token. The text is fixed and names no one; the app loads the request
 /// itself. The topic is the app's bundle id (the VoIP topic without `.voip`).
-pub async fn alert_pushes(s: &AppState, account: &str, body: &str) -> Result<()> {
+/// `kind` tells the app which list to open (`connection_request`, `message_request`).
+pub async fn alert_pushes_kind(s: &AppState, account: &str, body: &str, kind: &str) -> Result<()> {
     let (Some(key), Some(key_id), Some(team)) = (
         s.settings.apns_key.as_deref(),
         s.settings.apns_key_id.as_deref(),
@@ -126,8 +127,7 @@ pub async fn alert_pushes(s: &AppState, account: &str, body: &str) -> Result<()>
         .timeout(std::time::Duration::from_secs(10))
         .build()?;
     let topic = s.settings.calls.apns_topic.trim_end_matches(".voip");
-    let payload =
-        json!({"aps": {"alert": {"body": body}, "sound": "default"}, "kind": "connection_request"});
+    let payload = json!({"aps": {"alert": {"body": body}, "sound": "default"}, "kind": kind});
     for row in tokens {
         let token: String = row.get("token");
         let host = if row.get::<String, _>("environment") == "sandbox" {

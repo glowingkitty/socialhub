@@ -220,15 +220,14 @@ fn project(
                 }
             }
             MessageAction::CloseMedia { .. }
-                if actor == account && matches!(expiry(original), Some(MediaExpiry::Once)) =>
+                if actor == account
+                    && matches!(expiry(original), Some(MediaExpiry::Once))
+                    && state
+                        .opened
+                        .as_ref()
+                        .is_some_and(|(_, device)| event["sender_device_id"] == *device) =>
             {
-                if state
-                    .opened
-                    .as_ref()
-                    .is_some_and(|(_, device)| event["sender_device_id"] == *device)
-                {
-                    state.closed = true;
-                }
+                state.closed = true;
             }
             _ => {}
         }
@@ -245,9 +244,9 @@ fn project(
             }
             let mut message = original.clone();
             let hidden_media = if let Some(policy) = expiry(original) {
-                let ends_at = state.opened.as_ref().and_then(|(at, _)| match policy {
-                    MediaExpiry::Timed { seconds } => Some(at + seconds * 1000),
-                    MediaExpiry::Once => Some(at + 3_600_000),
+                let ends_at = state.opened.as_ref().map(|(at, _)| match policy {
+                    MediaExpiry::Timed { seconds } => at + seconds * 1000,
+                    MediaExpiry::Once => at + 3_600_000,
                 });
                 let status = match (&state.opened, policy) {
                     _ if state.closed || ends_at.is_some_and(|end| now >= end) => "expired",
@@ -449,15 +448,12 @@ impl<T: Transport> Client<T> {
             _ => None,
         };
         let result = self.send_chat_body_with_retirement(chat, json!({"control":action}), route);
-        match action {
-            MessageAction::OpenMedia { message } => {
-                if result.is_ok()
-                    && find(&history, &message)?["media_expiry"]["policy"]["kind"] == "once"
-                {
-                    self.view_once_open = Some((chat.to_owned(), message));
-                }
+        if let MessageAction::OpenMedia { message } = action {
+            if result.is_ok()
+                && find(&history, &message)?["media_expiry"]["policy"]["kind"] == "once"
+            {
+                self.view_once_open = Some((chat.to_owned(), message));
             }
-            _ => {}
         }
         result
     }

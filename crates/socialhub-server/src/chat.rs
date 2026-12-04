@@ -362,9 +362,20 @@ async fn check_new_members(
         "SELECT owner_id,peer_id FROM connections WHERE owner_id=ANY($1) AND peer_id=ANY($1) AND active",
     )
     .bind(&ids)
+    .fetch_all(&mut *conn)
+    .await?
+    .into_iter()
+    .collect();
+    // An accepted message request allows the pair's chat without an in-person connection
+    // (docs/specs/message-requests.md); it never makes them connected.
+    let requested: HashSet<(String, String)> = sqlx::query_as(
+        "SELECT sender_id,recipient_id FROM message_requests WHERE state='accepted' AND sender_id=ANY($1) AND recipient_id=ANY($1)",
+    )
+    .bind(&ids)
     .fetch_all(conn)
     .await?
     .into_iter()
+    .flat_map(|(a, b): (String, String)| [(a.clone(), b.clone()), (b, a)])
     .collect();
     for (i, a) in actors.iter().enumerate() {
         for b in &actors[i + 1..] {
@@ -381,6 +392,9 @@ async fn check_new_members(
             let unentitled = paid(settings, a).is_err() || paid(settings, b).is_err();
             if (a.anonymous() || b.anonymous() || (owner_pair && unentitled))
                 && !edges.contains(&(a.id.clone(), b.id.clone()))
+                && (a.anonymous()
+                    || b.anonymous()
+                    || !requested.contains(&(a.id.clone(), b.id.clone())))
             {
                 return Err(ApiError::new(403, "in_person_connection_required"));
             }

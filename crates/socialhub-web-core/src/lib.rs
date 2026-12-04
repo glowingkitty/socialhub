@@ -703,14 +703,47 @@ impl<T: Transport + Clone> Session<T> {
             "connection_reject" => self.authed(|c| c.reject_connection(arg(args, "id")?))?,
             "connection_restore" => self.authed(|c| c.restore_connection(arg(args, "id")?))?,
             "email_settings" => self.authed(|c| c.get("/settings/email"))?,
-            "email_settings_set" => self.authed(|c| {
-                c.call(
-                    "PUT",
-                    "/settings/email",
-                    Some(json!({"connection_requests":args["connection_requests"] == true})),
-                    BTreeMap::new(),
-                )
+            "email_settings_set" => {
+                // Only the settings the caller names (`connection_requests`, `message_requests`).
+                let mut body = json!({});
+                for key in ["connection_requests", "message_requests"] {
+                    if let Some(on) = args[key].as_bool() {
+                        body[key] = json!(on);
+                    }
+                }
+                self.authed(|c| c.call("PUT", "/settings/email", Some(body.clone()), BTreeMap::new()))?
+            }
+            // The public People directory and message requests (docs/specs/message-requests.md).
+            "directory" => {
+                let near = args["near"].as_str().map(str::to_owned);
+                let offset = args["offset"].as_u64().unwrap_or(0);
+                self.authed(|c| c.directory(near.as_deref(), offset))?
+            }
+            "directory_person" => self.authed(|c| c.directory_person(arg(args, "id")?))?,
+            "public_profile" => self.authed(|c| c.public_profile())?,
+            "public_profile_set" => {
+                let body = json!({"name":args["name"],"city":args["city"],"city_point":args["city_point"]});
+                self.authed(|c| c.set_public_profile(body.clone()))?
+            }
+            "discovery_settings" => self.authed(|c| c.discovery_settings())?,
+            "discovery_settings_set" => {
+                let mut body = json!({});
+                for key in ["listed", "message_requests"] {
+                    if let Some(on) = args[key].as_bool() {
+                        body[key] = json!(on);
+                    }
+                }
+                self.authed(|c| c.set_discovery_settings(body.clone()))?
+            }
+            "message_request_send" => self.authed(|c| {
+                c.send_message_request(arg(args, "recipient_id")?, arg(args, "text")?)
             })?,
+            "message_requests" => self.authed(|c| c.message_requests(args["declined"] == true))?,
+            "message_request_accept" => self.authed(|c| c.accept_message_request(arg(args, "id")?))?,
+            "message_request_decline" => self.authed(|c| c.decline_message_request(arg(args, "id")?))?,
+            "message_request_restore" => self.authed(|c| c.restore_message_request(arg(args, "id")?))?,
+            "block" => self.authed(|c| c.block_account(arg(args, "id")?))?,
+            "unblock" => self.authed(|c| c.unblock_account(arg(args, "id")?))?,
             "alert_token" => self.authed(|c| {
                 c.call(
                     "PUT",
@@ -784,6 +817,21 @@ impl<T: Transport + Clone> Session<T> {
                 } else {
                     self.client.local_chat_history(id)
                 };
+                // A chat opened by an accepted message request starts with the request text
+                // (docs/specs/message-requests.md). Look the requests up once per chat.
+                if !self.client.request_chat_known(id) && !self.client.is_anonymous() {
+                    let _ = self.authed(|c| c.message_requests(false));
+                    if !self.client.request_chat_known(id) {
+                        self.client.state["request_chats"][id] = json!({"none": true});
+                        let _ = self.client.persist();
+                    }
+                }
+                if let Some(first) = self.client.request_chat_message(id) {
+                    let list = messages.as_array_mut().context("invalid_history")?;
+                    if !list.iter().any(|m| m["id"] == first["id"]) {
+                        list.insert(0, first);
+                    }
+                }
                 for message in messages.as_array_mut().context("invalid_history")? {
                     // Photos and videos: what the bubble needs to lay them out at once (kind,
                     // size, duration, the tiny blurred preview, file name), never the keys.

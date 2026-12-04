@@ -232,7 +232,7 @@ async fn create(
     let reason = d.reason.clone().unwrap_or_else(|| category.clone());
     if !REASONS.contains(&reason.as_str())
         || !CATEGORIES.contains(&category.as_str())
-        || !["post", "profile", "message"].contains(&d.target_kind.as_str())
+        || !["post", "profile", "message", "message_request"].contains(&d.target_kind.as_str())
         || d.note.chars().count() > 1000
         || d.evidence.images.len() > 4
         || d.evidence
@@ -319,6 +319,17 @@ async fn create(
             kind => {
                 let subject = if kind == "profile" {
                     Some(d.target_id.clone())
+                } else if kind == "message_request" {
+                    // Only its recipient can report a message request; the text is what their
+                    // device decrypted (the server holds ciphertext only), so it stays unverified.
+                    let sender: Option<String> = sqlx::query_scalar(
+                        "SELECT sender_id FROM message_requests WHERE id=$1 AND recipient_id=$2",
+                    )
+                    .bind(&d.target_id)
+                    .bind(&a.id)
+                    .fetch_optional(&s.pool)
+                    .await?;
+                    Some(sender.ok_or_else(ApiError::unavailable)?)
                 } else {
                     d.evidence.chat_id.as_deref().map(opaque_id).transpose()?;
                     None

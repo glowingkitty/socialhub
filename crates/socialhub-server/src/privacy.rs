@@ -110,6 +110,7 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         json!({"kind": if guest {"guest"} else {"account"}, "id": a.id, "email": a.email, "username": a.username,
             "created_at": a.created_at.to_rfc3339(), "plan": a.plan, "profile_status": a.profile_status,
             "public_profile": a.public_profile, "share_met_history": a.share_met_history,
+            "listed_in_people": a.discovery_listed, "message_requests_open": a.message_requests_open,
             "public_keys": {"auth": a.auth_public_key, "signing": a.signing_public_key, "receiving": a.receiving_public_key},
             "key_bundle": a.bundle}),
     );
@@ -150,7 +151,11 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("voip_tokens", "SELECT platform, environment, created_at FROM voip_tokens WHERE account_id=$1"),
         ("alert_tokens", "SELECT platform, environment, created_at FROM alert_tokens WHERE account_id=$1"),
         ("invite_link", "SELECT version, expires_at, created_at FROM invite_links WHERE owner_id=$1"),
-        ("email_settings", "SELECT connection_requests, updated_at FROM email_settings WHERE account_id=$1"),
+        ("email_settings", "SELECT connection_requests, message_requests, updated_at FROM email_settings WHERE account_id=$1"),
+        // Message requests: the sealed text stays sealed (only your devices can open it); a
+        // request you sent that was declined reads as pending, as it does in the app.
+        ("message_requests", "SELECT id, sender_id, recipient_id, CASE WHEN state='declined' AND sender_id=$1 THEN 'pending' ELSE state END AS state, chat_id, created_at, CASE WHEN state='declined' AND sender_id=$1 THEN NULL ELSE decided_at END AS decided_at, CASE WHEN sender_id=$1 THEN 'sent' ELSE 'received' END AS direction, CASE WHEN sender_id=$1 THEN sender_copy ELSE message END AS sealed_message FROM message_requests WHERE sender_id=$1 OR recipient_id=$1"),
+        ("blocks", "SELECT blocked_id, created_at FROM account_blocks WHERE blocker_id=$1"),
         ("chat_messages_on_server", "SELECT conversation_id, kind, created_at, expires_at, length(packet::text) AS bytes FROM chat_messages WHERE sender_id=$1 ORDER BY created_at"),
         ("reports_filed", "SELECT id, target_kind, target_id, reason, category, note, status, decision, review_requested_at, created_at, decided_at FROM reports WHERE reporter_id=$1"),
         // Reports about you: never who reported or their note (Art. 15(4): rights of others).
@@ -509,6 +514,14 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         (
             "email_settings",
             "DELETE FROM email_settings WHERE account_id=$1",
+        ),
+        (
+            "message_requests",
+            "DELETE FROM message_requests WHERE sender_id=$1 OR recipient_id=$1",
+        ),
+        (
+            "account_blocks",
+            "DELETE FROM account_blocks WHERE blocker_id=$1 OR blocked_id=$1",
         ),
     ] {
         step(c, &mut counts, name, sql, id).await?;

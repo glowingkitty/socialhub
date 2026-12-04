@@ -9,6 +9,7 @@ mod chat_media_retirement;
 pub mod community_catalog;
 mod connection_codes;
 pub mod csam;
+pub mod directory;
 pub mod error;
 pub mod gatherings;
 pub mod interests;
@@ -16,6 +17,7 @@ pub mod invite_links;
 pub mod key_release;
 pub mod limits;
 pub mod media;
+pub mod message_requests;
 pub mod moderation;
 pub mod moderation_flow;
 pub mod pairing;
@@ -60,6 +62,8 @@ pub fn app(state: AppState) -> Router {
         .merge(anonymous::router())
         .merge(connection_codes::router())
         .merge(invite_links::router())
+        .merge(directory::router())
+        .merge(message_requests::router())
         .merge(private_profile::router())
         .merge(verification::router())
         .merge(key_release::router())

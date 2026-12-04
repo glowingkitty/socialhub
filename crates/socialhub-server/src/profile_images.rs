@@ -625,14 +625,13 @@ async fn remove_private_background(State(s): State<AppState>, h: HeaderMap) -> R
     Ok(Json(json!({"removed":PRIVATE_BACKGROUND})))
 }
 
-/// The public background (any signed-in device, guests too): `size=card|header`.
+/// The public background, like the public picture also for signed-out visitors (the People
+/// directory shows it on cards): `size=card|header`.
 async fn public_background(
     State(s): State<AppState>,
-    h: HeaderMap,
     Path(id): Path<String>,
     Query(q): Query<SizeQuery>,
 ) -> Result<Response> {
-    current_device(&s, &h).await?;
     opaque_id(&id)?;
     let objects: Option<Vec<String>> =
         sqlx::query_scalar("SELECT objects FROM profile_images WHERE account_id=$1 AND kind=$2")

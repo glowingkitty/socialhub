@@ -1,0 +1,109 @@
+# Public profiles in People and message requests
+
+Owner request: Marco, 4 Dec 2026. Server and core first, then web, then Apple (parity).
+
+Code: server `crates/socialhub-server/src/directory.rs`, `message_requests.rs`, migration
+`0038_directory_message_requests.sql`; core `crates/socialhub-client-core/src/message_requests.rs`;
+ops in `crates/socialhub-web-core/src/lib.rs` (also used by the Apple bridge). Web:
+`lib/public-directory.ts`, `components/MessageRequestCards.tsx`, `components/MessageRequestSheet.tsx`,
+`components/MessageRequestSettings.tsx`, `components/PublicProfileForm.tsx`. Apple: see
+`apple/README.md`.
+
+## Public profiles in People
+
+- Every signed-up account (email verified, a public username, not a guest) appears in People for
+  everyone, signed-out visitors and guests included, unless it turned on **Settings → Privacy and
+  security → Hide me from People discovery** (added; default off).
+- A directory entry carries only public fields: account id, public username, public display name
+  (falls back to the username), public city (text), the distance in whole kilometres from the
+  viewer's city, the public picture and public background versions, and whether the person takes
+  message requests. Never the email, the private name, private photo, keys of other people's
+  devices, or anyone's precise location.
+- **Location is city-level only.** The public city is set in Edit profile ("Public city",
+  optional). The device looks the city up and sends the city's centre, which the server rounds to
+  two decimals (about 1 km, the city, not an address). Nobody's private location is used.
+- Order in People: the viewer's own circles first (close friends nearby, met nearby, close friends
+  elsewhere, met elsewhere), then **Other people**: real public profiles sorted by distance from
+  the viewer's city (the same city first, for example Berlin, then the next cities), then real
+  profiles without a city ("Around the world"), and only then the dummy profiles.
+- The viewer's city: the signed-in viewer's own public city, else the city People already uses
+  (`circleContext`, Berlin by default). The client sends it as `near=lat,lon` (rounded to one
+  decimal); the server never stores it.
+- Excluded: the viewer, accounts the viewer blocked or that blocked the viewer, suspended accounts
+  (and those waiting for human review), guests, hidden accounts. People the viewer is already
+  connected to stay in their circle and are not repeated.
+- `GET /public/people?near=&offset=&limit=` is paginated (≤ 48 per page, offset ≤ 1000) and
+  rate-limited per address (`directory`: 60/min, 600/h, 3000/day) and, with a session, per
+  account. It needs no session; with one it also hides blocks and the viewer.
+- The client caches the last pages (web: localStorage, Apple: Caches folder) and shows them at
+  once; cards keep a fixed square size and new pages are loaded as the end of the list comes into
+  view, so nothing jumps.
+- Tapping a card opens their public profile: public posts, their public events and spaces.
+- The public background is now served without a session (it is public, like the picture).
+
+## Message requests
+
+- From a public profile, a **signed-up** account taps **Message** and writes a short first message
+  (text only, 1–500 characters). Guests and signed-out visitors see "Sign up to send message
+  requests". If the profile has message requests off, the button is not shown.
+- Already connected people just open the chat; there is no request.
+- **End-to-end encrypted**: the client seals the text to the recipient's receiving key (HPKE,
+  `grant_wrap`, context `message-request` with request id, sender and recipient) and a second copy
+  to the sender's own receiving key, padded to 256-byte steps. The server stores only the two
+  ciphertexts and routing data (ids, state, times).
+- The recipient sees requests at the top of People as a **separate section** above "These people
+  say you've met", with the same swipeable card stack: one card at a time, label "Wants to message
+  you", the public name, picture and city, and the first message on the card. X on the left
+  declines, a green check "Accept" on the right accepts; buttons outside the card; arrow keys and
+  screen-reader actions; "N more requests". Below the card: Report, Block.
+- **Accept** opens a normal end-to-end encrypted 1:1 chat (MLS, like every chat) whose first
+  message is the request message, shown as sent by the requester. It does **not** make them met:
+  they stay in Other people. The server allows the 1:1 chat for a pair with an accepted request.
+- **Decline is silent**: the sender keeps seeing "Request sent"; sending again resolves to the
+  same request. Settings → Privacy and security → **Declined message requests** lists them with
+  Undo, which puts the card back.
+- **Report** uses the report flow and checks of other messages (the reporter discloses the text,
+  marked as disclosed by the recipient; the server can't verify it). **Block** stores a
+  server-side block (`account_blocks`): the blocked person's requests disappear, they can't send
+  new ones, and neither sees the other in the directory. Blocks still also live in the encrypted
+  preferences.
+- **Settings → Privacy and security → "Allow message requests from people you haven't met"**
+  (default on). Off: the Message button is hidden on your public profile for people you haven't
+  met, and the server refuses new requests (`403 message_requests_off`, the same answer as for a
+  block, so a block can't be told apart).
+- Limits (`limits.rs`): `message_requests` per sender (2/min, 10/h, 20/day); one open request per
+  pair (a request the other way gives `409 message_request_waiting`); one request per sender and
+  recipient ever (no re-sending after a decline).
+- Notifications like connection requests: in-app banner "Someone wants to message you", web push
+  and APNs alert that name no one ("You have a new message request"), email only when no native
+  app is registered and Settings → Notifications → Email → New message requests is on (default
+  on), at most one per hour.
+
+## API
+
+- `GET /public/people?near=lat,lon&offset=0&limit=24` → `{"people":[{id, username, name, city,
+  distance_km, photo_version, background_version, message_requests}], "next_offset"}`.
+- `GET /public/people/{id}` → one entry (no distance), `404` for hidden, suspended or guests.
+- `GET|PUT /me/public-profile {"name","city","city_point":[lat,lon]|null}`.
+- `GET|PUT /settings/discovery {"listed","message_requests"}`.
+- `POST /message-requests {"id","recipient_id","message","sender_copy"}` → `{"id","state":"pending"}`.
+- `GET /message-requests?declined=true` → `{"incoming":[…],"outgoing":[…]}`; incoming rows carry
+  the sender's public fields and receiving key, outgoing rows show a decline as `pending`.
+- `POST /message-requests/{id}/accept|decline|restore`, `PUT /message-requests/{id}/chat {"chat_id"}`.
+- `POST /blocks {"account_id"}`, `DELETE /blocks/{id}`, `GET /blocks`.
+- Reports: `target_kind: "message_request"`, `target_id` = request id, evidence `text`.
+- Core ops: `directory {near?, offset?}`, `directory_person {id}`, `public_profile`,
+  `public_profile_set {name, city, city_point}`, `discovery_settings`, `discovery_settings_set`,
+  `message_request_send {recipient_id, text}`, `message_requests {declined?}`,
+  `message_request_accept {id}` (→ `{chat_id}`), `message_request_decline`,
+  `message_request_restore`, `block {id}`, `unblock {id}`.
+
+## Tests
+
+- Server: `crates/socialhub-server/tests/message_requests.rs` (directory fields, order and
+  exclusions, pagination, hide setting, ciphertext only, limits, decline/undo/re-send, setting
+  off, block, accept unlocks the chat without a connection, report).
+- Core unit tests in `message_requests.rs` (seal/open, padding, context binding).
+- Web: `tests/unit/public-directory.spec.ts`, `tests/components/message-request-cards.spec.ts`,
+  `tests/real/message-requests.spec.ts` (three browsers against the real server).
+- Apple: `apple/README.md` "Written but unrun".

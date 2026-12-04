@@ -207,6 +207,19 @@ pub struct Limits {
     /// each requester's own `connection_requests` limit applies as well.
     #[serde(default = "default_invite_link_requests")]
     pub invite_link_requests: Window,
+    /// Message requests one account sends to people it hasn't met (docs/specs/message-requests.md).
+    /// One request per pair is enforced by the database; this caps how many people per day.
+    #[serde(default = "default_message_requests")]
+    pub message_requests: Window,
+    /// Public People directory pages per address (and per account with a session).
+    #[serde(default = "default_directory")]
+    pub directory: Window,
+}
+fn default_message_requests() -> Window {
+    Window::new(Some(2), Some(10), Some(20))
+}
+fn default_directory() -> Window {
+    Window::new(Some(60), Some(600), Some(3000))
 }
 fn default_invite_link_resets() -> Window {
     Window::new(Some(5), Some(20), Some(50))
@@ -320,6 +333,8 @@ impl Default for Limits {
             calls: crate::calls::CallLimits::default(),
             invite_link_resets: default_invite_link_resets(),
             invite_link_requests: default_invite_link_requests(),
+            message_requests: default_message_requests(),
+            directory: default_directory(),
         }
     }
 }

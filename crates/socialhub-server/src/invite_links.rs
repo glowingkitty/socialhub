@@ -201,6 +201,10 @@ struct LinkRequest {
 }
 /// A sealed introduction: the `grant_wrap` shape (`{v:1, enc, ciphertext}`), size-checked.
 pub fn valid_intro(v: &Value) -> bool {
+    valid_sealed(v, INTRO_CHARS)
+}
+/// A `grant_wrap` ciphertext (`{v:1, enc, ciphertext}`) of at most `max` base64 characters.
+pub fn valid_sealed(v: &Value, max: usize) -> bool {
     let Some(o) = v.as_object() else {
         return false;
     };
@@ -215,7 +219,7 @@ pub fn valid_intro(v: &Value) -> bool {
             .is_some_and(|e| (40..=64).contains(&e.len()) && b64(e))
         && v["ciphertext"]
             .as_str()
-            .is_some_and(|c| (24..=INTRO_CHARS).contains(&c.len()) && b64(c))
+            .is_some_and(|c| (24..=max).contains(&c.len()) && b64(c))
 }
 
 async fn request(
@@ -474,27 +478,38 @@ async fn has_native_app(s: &AppState, account: &str) -> Result<bool> {
     .fetch_one(&s.pool)
     .await?)
 }
-async fn email_on(s: &AppState, account: &str) -> Result<bool> {
-    Ok(sqlx::query_scalar::<_, bool>(
-        "SELECT connection_requests FROM email_settings WHERE account_id=$1",
-    )
+/// One email setting (`connection_requests` or `message_requests`; default on).
+async fn email_setting(s: &AppState, account: &str, column: &str) -> Result<bool> {
+    let column = match column {
+        "message_requests" => "message_requests",
+        _ => "connection_requests",
+    };
+    Ok(sqlx::query_scalar::<_, bool>(&format!(
+        "SELECT {column} FROM email_settings WHERE account_id=$1"
+    ))
     .bind(account)
     .fetch_optional(&s.pool)
     .await?
     .unwrap_or(true))
 }
 
+async fn email_view(s: &AppState, account: &str) -> Result<Value> {
+    Ok(json!({
+        "connection_requests": email_setting(s, account, "connection_requests").await?,
+        "message_requests": email_setting(s, account, "message_requests").await?,
+        "native_app": has_native_app(s, account).await?,
+    }))
+}
 async fn email_settings(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
-    Ok(Json(json!({
-        "connection_requests": email_on(&s, &a.id).await?,
-        "native_app": has_native_app(&s, &a.id).await?,
-    })))
+    Ok(Json(email_view(&s, &a.id).await?))
 }
+/// Each setting is optional, so older apps that send only `connection_requests` keep working.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct EmailSettings {
-    connection_requests: bool,
+    connection_requests: Option<bool>,
+    message_requests: Option<bool>,
 }
 async fn email_settings_set(
     State(s): State<AppState>,
@@ -502,18 +517,22 @@ async fn email_settings_set(
     ApiJson(d): ApiJson<EmailSettings>,
 ) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
+    if d.connection_requests.is_none() && d.message_requests.is_none() {
+        return Err(ApiError::invalid("invalid_settings"));
+    }
     sqlx::query(
-        "INSERT INTO email_settings(account_id,connection_requests) VALUES($1,$2)
-         ON CONFLICT (account_id) DO UPDATE SET connection_requests=excluded.connection_requests, updated_at=now()",
+        "INSERT INTO email_settings(account_id,connection_requests,message_requests)
+         VALUES($1,coalesce($2,true),coalesce($3,true))
+         ON CONFLICT (account_id) DO UPDATE SET
+           connection_requests=coalesce($2,email_settings.connection_requests),
+           message_requests=coalesce($3,email_settings.message_requests), updated_at=now()",
     )
     .bind(&a.id)
     .bind(d.connection_requests)
+    .bind(d.message_requests)
     .execute(&s.pool)
     .await?;
-    Ok(Json(json!({
-        "connection_requests": d.connection_requests,
-        "native_app": has_native_app(&s, &a.id).await?,
-    })))
+    Ok(Json(email_view(&s, &a.id).await?))
 }
 
 #[derive(Deserialize)]
@@ -582,16 +601,40 @@ async fn alert_token_delete(
 /// devices (APNs alert) get content-free pushes; an email goes out only when no Apple app is
 /// registered and the account has email on. Nothing names the requester.
 pub fn notify_request(s: &AppState, recipient: &str) {
+    notify(s, recipient, Notice::CONNECTION);
+}
+/// What a request notification says and which email setting turns its email off.
+#[derive(Clone, Copy)]
+pub struct Notice {
+    /// The push payload's flag (`request` / `message_request`) and the APNs `kind`.
+    pub push_flag: &'static str,
+    pub apns_kind: &'static str,
+    pub subject: &'static str,
+    /// The `email_settings` column.
+    pub email_column: &'static str,
+    pub email_body: fn(&str, &str) -> String,
+}
+impl Notice {
+    pub const CONNECTION: Notice = Notice {
+        push_flag: "request",
+        apns_kind: "connection_request",
+        subject: EMAIL_SUBJECT,
+        email_column: "connection_requests",
+        email_body,
+    };
+}
+pub fn notify(s: &AppState, recipient: &str, notice: Notice) {
     let s = s.clone();
     let recipient = recipient.to_owned();
     tokio::spawn(async move {
-        if let Err(e) = deliver(&s, &recipient).await {
+        if let Err(e) = deliver(&s, &recipient, notice).await {
             eprintln!("requests: notification failed: {e:#}");
         }
     });
 }
-async fn deliver(s: &AppState, recipient: &str) -> anyhow::Result<()> {
-    let body = json!({"v": 1, "request": true});
+async fn deliver(s: &AppState, recipient: &str, notice: Notice) -> anyhow::Result<()> {
+    let mut body = json!({"v": 1});
+    body[notice.push_flag] = json!(true);
     let subs = sqlx::query(
         "SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE account_id=$1",
     )
@@ -635,13 +678,15 @@ async fn deliver(s: &AppState, recipient: &str) -> anyhow::Result<()> {
             }
         }
     }
-    if let Err(e) = crate::apns::alert_pushes(s, recipient, EMAIL_SUBJECT).await {
+    if let Err(e) =
+        crate::apns::alert_pushes_kind(s, recipient, notice.subject, notice.apns_kind).await
+    {
         eprintln!("requests: apns failed: {e:#}");
     }
     if has_native_app(s, recipient)
         .await
         .map_err(|e| anyhow::anyhow!("{e:?}"))?
-        || !email_on(s, recipient)
+        || !email_setting(s, recipient, notice.email_column)
             .await
             .map_err(|e| anyhow::anyhow!("{e:?}"))?
     {
@@ -671,15 +716,15 @@ async fn deliver(s: &AppState, recipient: &str) -> anyhow::Result<()> {
         return Ok(());
     }
     let product = &s.settings.product_name;
-    let body = email_body(product, s.settings.web_url());
+    let body = (notice.email_body)(product, s.settings.web_url());
     let id = uid();
     crate::api::deliver_email(
         s,
         &email,
-        EMAIL_SUBJECT,
+        notice.subject,
         &body,
         &id,
-        json!({"email":email,"kind":"connection_request","subject":EMAIL_SUBJECT,"body":body}),
+        json!({"email":email,"kind":notice.apns_kind,"subject":notice.subject,"body":body}),
     )
     .await
     .map_err(|e| anyhow::anyhow!("{e:?}"))?;
