@@ -165,6 +165,12 @@ enum MediaCommand {
     Resume,
 }
 #[derive(Subcommand)]
+enum AuthenticatorCommand {
+    Start,
+    Confirm { code: String },
+    Status,
+}
+#[derive(Subcommand)]
 enum RecoveryCommand {
     /// Create (or replace) the recovery key and print it once.
     Create,
@@ -263,6 +269,12 @@ enum Command {
     Media {
         #[command(subcommand)]
         action: MediaCommand,
+    },
+    /// Authenticator app (TOTP) for password login on new devices: `start` prints the setup key,
+    /// `confirm CODE` enables it with a current code, `status` shows whether it is on.
+    Authenticator {
+        #[command(subcommand)]
+        action: AuthenticatorCommand,
     },
     /// Recovery key (optional): create, status, remove.
     RecoveryKey {
@@ -1453,6 +1465,11 @@ fn run() -> Result<()> {
         | Command::ImportContacts { .. }
         | Command::ImportSignal { .. }) => local_contacts(&mut c, action, false)?,
         Command::Media { action } => media_command(&mut c, action, false)?,
+        Command::Authenticator { action } => match action {
+            AuthenticatorCommand::Start => c.authenticator_start()?,
+            AuthenticatorCommand::Confirm { code } => c.authenticator_confirm(&code)?,
+            AuthenticatorCommand::Status => c.authenticator_status()?,
+        },
         Command::RecoveryKey { action } => match action {
             RecoveryCommand::Create => {
                 let key = c.create_recovery_key()?;
