@@ -21,6 +21,7 @@ use subtle::ConstantTimeEq;
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/pairing", post(create))
+        .route("/pairing/lookup", post(lookup))
         .route("/pairing/{pair_id}", get(status))
         .route("/pairing/{pair_id}/complete", post(complete))
         .route("/pairing/{pair_id}/approve", post(approve))
@@ -76,10 +77,41 @@ async fn create(
     security::binary(&data["receiving_public_key"], Some(32))?;
     let token = security::random_token();
     let id = security::uid();
-    sqlx::query("INSERT INTO device_pairs (id, receiving_public_key, poll_token_hash, expires_at, claimed) VALUES ($1,$2,$3,$4,false)")
+    let digest =
+        security::digest(&json!({"purpose":"device-pair","pair_id":id,"receiving_public_key":key}));
+    sqlx::query("INSERT INTO device_pairs (id, receiving_public_key, poll_token_hash, expires_at, claimed, match_code) VALUES ($1,$2,$3,$4,false,$5)")
         .bind(&id).bind(key).bind(hex::encode(Sha256::digest(token.as_bytes())))
-        .bind(Utc::now()+Duration::minutes(5)).execute(&state.pool).await?;
+        .bind(Utc::now()+Duration::minutes(5)).bind(&digest[..12]).execute(&state.pool).await?;
     Ok(Json(json!({"id":id,"poll_token":token,"expires_in":300})))
+}
+
+async fn lookup(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    ApiJson(data): ApiJson<Value>,
+) -> Result<Json<Value>> {
+    let _account = security::current(&state, &headers).await?;
+    let code = data["code"]
+        .as_str()
+        .filter(|value| value.len() <= 24)
+        .ok_or_else(|| ApiError::invalid("invalid_pair_code"))?
+        .replace([' ', '-'], "")
+        .to_ascii_lowercase();
+    if code.len() != 12 || !code.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(ApiError::invalid("invalid_pair_code"));
+    }
+    let mut matches = sqlx::query_as::<_, (String, String)>(
+        "SELECT id, receiving_public_key FROM device_pairs
+         WHERE match_code=$1 AND NOT claimed AND approved_packet IS NULL AND expires_at > now() LIMIT 2",
+    )
+    .bind(code)
+    .fetch_all(&state.pool)
+    .await?;
+    if matches.len() != 1 {
+        return Err(ApiError::unavailable());
+    }
+    let (id, key) = matches.pop().expect("single match");
+    Ok(Json(json!({"pair_id":id,"receiving_public_key":key})))
 }
 
 async fn status(

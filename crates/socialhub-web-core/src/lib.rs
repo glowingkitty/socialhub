@@ -564,6 +564,10 @@ impl<T: Transport + Clone> Session<T> {
                 let fields = json!({"purpose":"device-pair","pair_id":arg(args,"pair_id")?,"receiving_public_key":arg(args,"receiving_public_key")?});
                 json!({"code":&socialhub_client_core::digest(&fields)?[..12]})
             }
+            "pairing_lookup" => {
+                let code = arg(args, "code")?.to_owned();
+                self.authed(|c| c.post_json("/pairing/lookup", json!({"code":code})))?
+            }
             "pairing_approve" => {
                 let (id, key) = (
                     arg(args, "pair_id")?.to_owned(),

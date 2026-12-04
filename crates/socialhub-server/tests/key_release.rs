@@ -167,8 +167,25 @@ fn pairing_from_a_signed_in_device_needs_no_email_code_and_is_audited() {
     let mut a = s.user("pair_owner", false);
     let mut fresh = s.client();
     let pairing = fresh.start_pairing().unwrap();
-    a.approve_pairing(&pairing.id, pairing.keys["public_key"].as_str().unwrap())
+    assert!(fresh
+        .post_json("/pairing/lookup", json!({"code":pairing.code}))
+        .is_err());
+    let code = pairing.code.to_ascii_uppercase();
+    let formatted = format!("{}-{}-{}", &code[..4], &code[4..8], &code[8..]);
+    let link = a
+        .post_json("/pairing/lookup", json!({"code":formatted}))
         .unwrap();
+    assert_eq!(link["pair_id"], pairing.id);
+    assert_eq!(link["receiving_public_key"], pairing.keys["public_key"]);
+    assert!(link.get("poll_token").is_none());
+    a.approve_pairing(
+        link["pair_id"].as_str().unwrap(),
+        link["receiving_public_key"].as_str().unwrap(),
+    )
+    .unwrap();
+    assert!(a
+        .post_json("/pairing/lookup", json!({"code":pairing.code}))
+        .is_err());
     let approval = fresh.poll_pairing(&pairing).unwrap().unwrap();
     fresh
         .finish_pairing(&pairing, &approval, "local device password 2026")

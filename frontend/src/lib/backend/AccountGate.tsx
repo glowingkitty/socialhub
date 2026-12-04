@@ -368,8 +368,27 @@ function SignedOut({ initialTab, onClose }: { initialTab: GuestAccountTab; onClo
   );
 }
 
-/** Approve a device-pair link (opened from a QR/link, or pasted in the account sheet). */
-function ApprovePairing({ link, onDone }: { link: { pair_id: string; receiving_public_key: string }; onDone: () => void }) {
+type PairLink = { pair_id: string; receiving_public_key: string };
+
+function PairCodeEntry({ onApprove }: { onApprove: (link: PairLink) => void }) {
+  const { busy, error, run } = useBusy();
+  const [value, setValue] = useState("");
+  return (
+    <form className="ag-form" onSubmit={(event) => {
+      event.preventDefault();
+      const link = parsePairLink(value);
+      if (link) onApprove(link);
+      else void run(async () => onApprove(await core<PairLink>("pairing_lookup", { code: value.trim() })));
+    }}>
+      <Field label="Pairing code or device link" value={value} onChange={(event) => setValue(event.target.value)} />
+      {error ? <p className="ag-error" role="alert">Couldn’t find that pairing. Check the code or get a new one on the other device.</p> : null}
+      <button className="button outline" disabled={busy || !value.trim()}>Review device</button>
+    </form>
+  );
+}
+
+/** Confirm the same match code before approving a new device. */
+function ApprovePairing({ link, onDone }: { link: PairLink; onDone: () => void }) {
   const { busy, error, run } = useBusy();
   const [code, setCode] = useState("");
   useEffect(() => {
@@ -505,9 +524,8 @@ function AuthenticatorSetup() {
   </div>;
 }
 
-function AccountSheet({ onClose, onApprove }: { onClose: () => void; onApprove: (link: { pair_id: string; receiving_public_key: string }) => void }) {
-  const { busy, error, run, setError } = useBusy();
-  const [paste, setPaste] = useState("");
+function AccountSheet({ onClose, onApprove }: { onClose: () => void; onApprove: (link: PairLink) => void }) {
+  const { busy, error, run } = useBusy();
   const status = session.status;
   return (
     <div className="ag-dialog" role="dialog" aria-modal="true" aria-labelledby="ag-account-title" onClick={(e) => e.target === e.currentTarget && onClose()}>
@@ -532,18 +550,7 @@ function AccountSheet({ onClose, onApprove }: { onClose: () => void; onApprove: 
         })}>Add a passkey</button>
         <AuthenticatorSetup />
         <ConnectionsSettings />
-        <form
-          className="ag-form"
-          onSubmit={(e) => {
-            e.preventDefault();
-            const link = parsePairLink(paste);
-            if (link) onApprove(link);
-            else setError("That isn’t a device link.");
-          }}
-        >
-          <Field label="Approve a device (paste its link)" value={paste} onChange={(e) => setPaste(e.target.value)} />
-          <button className="button outline" disabled={!paste}>Approve device…</button>
-        </form>
+        <PairCodeEntry onApprove={onApprove} />
         {error ? <p className="ag-error" role="alert">{error}</p> : null}
         <div className="ag-row">
           <button className="button outline" onClick={onClose}>Close</button>
@@ -603,7 +610,8 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     if (signedInAs === null) delete document.documentElement.dataset.signedIn;
     else document.documentElement.dataset.signedIn = signedInAs;
   }, [signedInAs]);
-  const [approve, setApprove] = useState<{ pair_id: string; receiving_public_key: string } | null>(() => parsePairLink(location.hash));
+  const [approve, setApprove] = useState<PairLink | null>(() => parsePairLink(location.hash));
+  const [enterPairCode, setEnterPairCode] = useState(() => new URLSearchParams(location.search).has("link"));
   useEffect(() => {
     const onHash = () => setApprove(parsePairLink(location.hash) ?? null);
     window.addEventListener("hashchange", onHash);
@@ -611,7 +619,11 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   }, []);
   function closeApprove() {
     setApprove(null);
-    if (parsePairLink(location.hash)) history.replaceState(null, "", location.pathname + location.search + "#people");
+    setEnterPairCode(false);
+    const url = new URL(location.href);
+    if (parsePairLink(url.hash)) url.hash = "people";
+    url.searchParams.delete("link");
+    if (url.href !== location.href) history.replaceState(null, "", url);
   }
   if (session.phase === "passive") return <OpenElsewhere />;
   if (session.phase !== "signed_in")
@@ -619,10 +631,10 @@ export default function AccountGate({ children }: { children: ReactNode }) {
       <GuestAccount.Provider value={setGuestTab}>
         {children}
         <UseHereDialog />
-        {guestTab || approve ? (
+        {guestTab || approve || enterPairCode ? (
           <SignedOut key={guestTab ?? "login"} initialTab={guestTab ?? "login"} onClose={() => {
             setGuestTab(null);
-            if (approve) closeApprove();
+            if (approve || enterPairCode) closeApprove();
           }} />
         ) : null}
       </GuestAccount.Provider>
@@ -631,6 +643,13 @@ export default function AccountGate({ children }: { children: ReactNode }) {
     <>
       {children}
       {sheet ? <AccountSheet onClose={() => setSheet(false)} onApprove={(link) => { setSheet(false); setApprove(link); }} /> : null}
+      {enterPairCode && !approve ? (
+        <Modal className="ag-card ag-guest-dialog" aria-label="Link a device" onClose={closeApprove}>
+          <h2>Link a device</h2>
+          <PairCodeEntry onApprove={setApprove} />
+          <button className="button outline" onClick={closeApprove}>Cancel</button>
+        </Modal>
+      ) : null}
       {approve ? <ApprovePairing link={approve} onDone={closeApprove} /> : null}
       <SignupPhotos />
       <UseHereDialog />
