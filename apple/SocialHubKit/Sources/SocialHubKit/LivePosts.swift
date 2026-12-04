@@ -218,7 +218,7 @@ public enum ReportCopy {
 // MARK: Core posts
 
 /// A media item of a live post as the core describes it.
-public struct LivePostMedia: Equatable, Sendable {
+public struct LivePostMedia: Codable, Hashable, Sendable {
     public var index: Int
     public var mime: String
     public var size: Int

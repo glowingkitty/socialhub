@@ -11,11 +11,12 @@ extension AppModel {
     func loadLiveContacts() async {
         guard let live = guest.live, live.status?.signedIn == true else { return }
         guard let contacts = try? await live.loadContacts() else { return }
+        guard guest.live === live, live.status?.signedIn == true else { return }
+        state.contacts = contacts
         for photo in contacts.flatMap({ [$0.photoId, $0.backgroundId].compactMap { $0 } }) {
             guard LiveContactMap.isCorePhoto(photo), !ContactPhotoStore.shared.has(photo) else { continue }
             if let data = try? await live.contactPhoto(photo) { ContactPhotoStore.shared.put(id: photo, data: data) }
         }
-        state.contacts = contacts
     }
 
     /// Writes a contact saved on screen into the core, then swaps in the core's id and photo id.

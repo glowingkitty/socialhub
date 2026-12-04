@@ -180,6 +180,16 @@ struct Avatar: View {
         Group {
             if let path, DemoMediaMode.replaces(path) {
                 DemoAvatar(id: id ?? path, name: name ?? "")
+            } else if let path, let url = URL(string: path), url.scheme == "https" || url.scheme == "http" {
+                AsyncImage(url: url) { phase in
+                    if let image = phase.image {
+                        image.resizable().scaledToFill()
+                    } else if let id, GeneratedAvatars.shows(id) {
+                        GeneratedAvatarFill(personId: id)
+                    } else {
+                        Circle().fill(theme.surfaceStrong)
+                    }
+                }
             } else if (path ?? "").isEmpty, let id, GeneratedAvatars.shows(id) {
                 // No profile picture: the generated avatar of their public key (web avatarSrc).
                 GeneratedAvatarFill(personId: id)

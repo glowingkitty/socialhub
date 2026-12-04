@@ -85,7 +85,8 @@ struct ConnectionScanSheet: View {
     }
 
     private func savePlace() async {
-        guard let live = model.guest.live, let scan, let contact, let place else { return }
+        guard let live = model.guest.live, let scan, let contact, var place else { return }
+        place.date = contact.meetingPlace?.date ?? ISO8601DateFormatter().string(from: Date())
         busy = true
         error = ""
         defer { busy = false }

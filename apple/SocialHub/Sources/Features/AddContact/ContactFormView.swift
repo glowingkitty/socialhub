@@ -198,6 +198,18 @@ struct ContactFormView: View {
                         previousPlaces: model.state.contacts.compactMap(\.meetingPlace),
                         onLocated: { here in prefillCity(at: here) },
                         onChoose: changePlace)
+            if draft.meetingPlace != nil {
+                if let when = MeetingDate.parse(draft.meetingPlace?.date) {
+                    DatePicker("When you met", selection: Binding(get: { MeetingDate.parse(draft.meetingPlace?.date) ?? when },
+                        set: { draft.meetingPlace?.date = ISO8601DateFormatter().string(from: $0) }))
+                        .font(.lexend(14)).accessibilityIdentifier("contact-meeting-time")
+                    Button("Clear meeting time") { draft.meetingPlace?.date = nil }
+                        .buttonStyle(.pressableFlat)
+                } else {
+                    Button("Add meeting time") { draft.meetingPlace?.date = ISO8601DateFormatter().string(from: Date()) }
+                        .buttonStyle(.pressableFlat)
+                }
+            }
             HomeCitiesField(value: draft.homeCities) { cities, added in
                 draft.homeCities = cities
                 draft.homeCitiesTouched = true

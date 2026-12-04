@@ -96,7 +96,7 @@ struct ContactDetailScreen: View {
         let name = ContactBook.displayName(contact)
         let photo = ContactPhotoStore.shared.data(contact.photoId)
         let lives = (contact.homeCities ?? []).joined(separator: " · ")
-        let metAt = contact.meetingPlace.flatMap { $0.name.isEmpty ? nil : $0.name }
+        let metAt = contact.meetingPlace.flatMap { $0.name.isEmpty ? nil : MeetingDate.summary($0) }
         return ProfileHeaderView(name: name, photo: nil, photoData: photo,
                                  portraitLabel: photo == nil ? name : "Photo of \(name)",
                                  lives: lives, metAt: metAt, topOffset: topOffset, wide: wide,

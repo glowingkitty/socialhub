@@ -273,6 +273,10 @@ struct AppShell: View {
                         .id(media.contactId + media.kind.rawValue)
                         .zIndex(29)
                 }
+                if let media = model.visibleProfileMedia {
+                    ReadOnlyProfileMediaViewer(selection: media) { model.visibleProfileMedia = nil }
+                        .id(media.path).zIndex(29)
+                }
                 if let kind = model.guest.profileMediaSheet, let live = model.guest.live, live.isSignedIn {
                     ProfileMediaSheet(kind: kind, live: live, name: live.ownPrivateName ?? live.username, origin: model.profilePictureOrigin,
                                       close: {
@@ -436,7 +440,7 @@ struct AppShell: View {
             .animation(Motion.fade, value: model.itemSheet)
             .holdsShellControls(when: model.guest.prompt != nil || model.inviteLink != nil || model.guest.renameOpen
                                 || model.guest.profileImagesOpen || model.guest.live?.signupPhotoStep != nil
-                                || model.contactMedia != nil || model.connectionScan != nil || model.guest.profileMediaSheet != nil || model.guest.live?.signupBackgroundStep == true
+                                || model.contactMedia != nil || model.visibleProfileMedia != nil || model.connectionScan != nil || model.guest.profileMediaSheet != nil || model.guest.live?.signupBackgroundStep == true
                                 || model.guest.live?.signupInterestsStep == true || model.signupInterestsOpen
                                 || model.guest.legalDoc != nil || model.postDialog != nil || model.postMenu != nil
                                 || model.commentMenu != nil || model.itemSheet != nil)

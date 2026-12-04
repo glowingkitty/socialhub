@@ -14,7 +14,8 @@ public struct PublicProfile: Codable, Hashable, Sendable {
     public var city: String?
     /// Their public signing key: the generated avatar (docs/specs/generated-avatars.md).
     public var signingPublicKey: String?
-    enum CodingKeys: String, CodingKey { case id, username, name, city, signingPublicKey = "signing_public_key" }
+    public var photoVersion: Int?
+    enum CodingKeys: String, CodingKey { case id, username, name, city, signingPublicKey = "signing_public_key", photoVersion = "photo_version" }
     public init(id: String, username: String, name: String, city: String? = nil, signingPublicKey: String? = nil) {
         self.id = id; self.username = username; self.name = name; self.city = city; self.signingPublicKey = signingPublicKey
     }
@@ -27,7 +28,33 @@ public struct PublicPost: Codable, Hashable, Sendable {
     public var createdAt: String
     /// The author's public signing key: their generated avatar.
     public var signingPublicKey: String?
-    enum CodingKeys: String, CodingKey { case id, username, text, createdAt = "created_at", signingPublicKey = "signing_public_key" }
+    public var authorId: String?
+    public var photoVersion: Int?
+    public var location: Location?
+    public var media: [LivePostMedia]?
+    public var labels: [MediaLabel]?
+
+    public struct MediaLabel: Codable, Hashable, Sendable {
+        public var index: Int
+        public var ai: Bool?
+    }
+
+    public struct Location: Codable, Hashable, Sendable {
+        public var precision: String
+        public var label: String
+        public var latitude: Int
+        public var longitude: Int
+        enum CodingKeys: String, CodingKey { case precision, label, latitude = "lat_e6", longitude = "lon_e6" }
+        var postLocation: PostLocation {
+            PostLocation(precision: precision, label: label, latitude: Double(latitude) / 1e6, longitude: Double(longitude) / 1e6)
+        }
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case id, username, text, media, location, labels
+        case createdAt = "created_at", signingPublicKey = "signing_public_key"
+        case authorId = "author_id", photoVersion = "photo_version"
+    }
     public init(id: String, username: String, text: String, createdAt: String, signingPublicKey: String? = nil) {
         self.id = id; self.username = username; self.text = text; self.createdAt = createdAt; self.signingPublicKey = signingPublicKey
     }
@@ -51,6 +78,19 @@ public enum PublicPreviewAPI {
         api.appendingPathComponent("public/posts").appendingPathComponent(id).appendingPathComponent("replies")
     }
 
+    public static func photoURL(api: URL?, author id: String?, version: Int?) -> String {
+        guard let api, let id, let version else { return "" }
+        var parts = URLComponents(url: api.appendingPathComponent("people").appendingPathComponent(id).appendingPathComponent("profile-image"),
+                                  resolvingAgainstBaseURL: false)
+        parts?.queryItems = [URLQueryItem(name: "size", value: "thumb"), URLQueryItem(name: "v", value: String(version))]
+        return parts?.url?.absoluteString ?? ""
+    }
+
+    public static func mediaURL(api: URL, post: String, index: Int, part: PostMediaPart) -> URL {
+        api.appendingPathComponent("public/posts").appendingPathComponent(post)
+            .appendingPathComponent("media").appendingPathComponent(String(index)).appendingPathComponent(part.rawValue)
+    }
+
     public static func decodePreview(_ data: Data) throws -> PublicPreview {
         try JSONDecoder().decode(PublicPreview.self, from: data)
     }
@@ -62,11 +102,12 @@ public enum PublicPreviewAPI {
 
     /// A public profile as a People card (web GuestBrowse `displayPerson`): never connected or
     /// followed, generated avatar.
-    public static func person(_ profile: PublicProfile) -> Person {
-        // No photo in the preview: the generated avatar of their public key.
+    public static func person(_ profile: PublicProfile) -> Person { person(profile, api: nil) }
+
+    public static func person(_ profile: PublicProfile, api: URL?) -> Person {
         IdentityKeys.shared.remember(personPrefix + profile.id, profile.signingPublicKey)
         return Person(id: personPrefix + profile.id, name: profile.name, handle: profile.username,
-               location: profile.city ?? "", tagline: "", about: "", avatar: "", cover: "",
+               location: profile.city ?? "", tagline: "", about: "", avatar: photoURL(api: api, author: profile.id, version: profile.photoVersion), cover: "",
                connected: false, following: false, mutual: 0, interests: [],
                currentCity: nil, homeCity: nil, country: nil, closeFriend: false,
                privateName: nil, contacts: nil, homeAddress: nil, meetingPlace: nil)
@@ -85,7 +126,10 @@ public enum PublicPreviewAPI {
         IdentityKeys.shared.remember(authorPrefix + item.username, item.signingPublicKey)
         var post = Post(id: item.id, authorId: authorPrefix + item.username, text: item.text,
                         time: item.createdAt, audience: "public", image: nil, imageAlt: nil, video: nil,
-                        mediaLayout: nil, ai: nil, liked: false, likes: 0, comments: [], location: nil)
+                        mediaLayout: nil, ai: nil, liked: false, likes: 0, comments: [], location: item.location?.postLocation)
+        let labels = Set((item.labels ?? []).filter { $0.ai == true }.map(\.index))
+        let aiMedia = (item.media ?? []).enumerated().compactMap { labels.contains($0.element.index) ? $0.offset : nil }
+        if !aiMedia.isEmpty { post.ai = true; post.aiMedia = aiMedia }
         post.createdAt = LivePosts.date(item.createdAt)
         return post
     }
@@ -94,9 +138,9 @@ public enum PublicPreviewAPI {
 
     /// Public profiles shown for the People filters (web PeoplePage `publicProfiles`): only for
     /// All and Discover without interest chips, matching the search by name or city.
-    public static func profiles(_ preview: PublicPreview, filter: CircleFilter, interests: [String], search: String) -> [Person] {
+    public static func profiles(_ preview: PublicPreview, filter: CircleFilter, interests: [String], search: String, api: URL? = nil) -> [Person] {
         guard filter == .all || filter == .discover, interests.isEmpty else { return [] }
-        return preview.people.map(person).filter { SearchText.matches(search, $0.name, $0.location) }
+        return preview.people.map { person($0, api: api) }.filter { SearchText.matches(search, $0.name, $0.location) }
     }
 
     /// Public posts shown for the Posts filters (web PostsPage `publicPosts`): the All or Discover

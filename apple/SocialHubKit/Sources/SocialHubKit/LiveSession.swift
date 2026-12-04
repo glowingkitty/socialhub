@@ -587,7 +587,13 @@ public final class LiveSession {
                     }
                 }
             }
-            if isSignedIn, (try? await call("contact_invites_sync")) == .bool(true) { onContactsChanged?() }
+            if isSignedIn {
+                let contacts = try? await call("contacts_sync")
+                let invitationsChanged = (try? await call("contact_invites_sync")) == .bool(true)
+                if (contacts?["pulled"].int ?? 0) > 0 || (contacts?["pushed"].int ?? 0) > 0 || invitationsChanged {
+                    onContactsChanged?()
+                }
+            }
             if ready {
                 let known = Set(incoming.map(\.id))
                 for request in nextIncoming where !known.contains(request.id) {

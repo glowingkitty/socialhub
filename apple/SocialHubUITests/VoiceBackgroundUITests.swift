@@ -60,6 +60,24 @@ final class VoiceBackgroundUITests: SocialHubUITestCase {
         waitFor(app.buttons.matching(identifier: "voice-play").firstMatch, timeout: 30)
     }
 
+    func testRecorderAndPreviewKeepControlsInsideTheScreen() {
+        let app = launch(section: "chats", extra: ["-SHTestVoice"])
+        app.buttons["chat-christopher"].tap()
+        app.buttons["voice-record"].tap()
+        let stop = app.buttons["voice-stop"]
+        let timer = app.descendants(matching: .any)["voice-timer"]
+        waitFor(stop)
+        waitFor(timer)
+        XCTAssertTrue(app.frame.contains(stop.frame))
+        XCTAssertTrue(app.frame.contains(timer.frame))
+        snapshot(app, "\(device)-light-chat-recording-controls")
+        stop.tap()
+        let preview = app.buttons["voice-preview-play"]
+        waitFor(preview)
+        XCTAssertTrue(app.frame.contains(preview.frame))
+        XCTAssertTrue(app.frame.contains(app.buttons["send-message"].frame))
+    }
+
     func testCancelAndStopFromThePillAndACallWaits() {
         let app = launch(section: "chats", extra: ["-SHTestVoice"])
         app.buttons["chat-christopher"].tap()

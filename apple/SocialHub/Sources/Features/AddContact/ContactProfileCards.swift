@@ -37,9 +37,7 @@ struct ContactProfileCards: View {
                 }
                 Group {
                     if let place = contact.meetingPlace {
-                        AboutRow(label: "We met here", value: MapsLink.placeLine(place),
-                                 action: { open(MapsLink.url(label: MapsLink.placeLabel(place), point: place.point)) },
-                                 actionLabel: "Open \(place.name) in Maps")
+                        MeetingPlaceDetails(place: place)
                     } else {
                         AboutRow(label: "We met here", value: "Not recorded", empty: true)
                     }
@@ -148,5 +146,33 @@ struct ContactInviteState: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(tab.rawValue): invite")
         .accessibilityIdentifier("contact-invite-panel")
+    }
+}
+
+// Web counterpart: frontend/src/lib/components/ProfileCards.tsx.
+struct MeetingPlaceDetails: View {
+    @Environment(\.openURL) private var openURL
+    @Environment(\.theme) private var theme
+    let place: MeetingPlace
+
+    var body: some View {
+        VStack(spacing: 8) {
+            AboutRow(label: "We met here", value: MapsLink.placeLine(place), action: open,
+                     actionLabel: "Open \(place.name) in Maps")
+            if let date = MeetingDate.detail(place.date) {
+                Text(date).font(.lexend(13)).foregroundStyle(theme.ink)
+                    .accessibilityIdentifier("profile-meeting-date")
+            }
+            if let point = place.point {
+                Button(action: open) { MapPreviewView(point: point, small: true, span: 2_500) }
+                    .buttonStyle(.pressableFlat)
+                    .accessibilityLabel("Open map of \(place.name)")
+                    .accessibilityIdentifier("profile-meeting-map")
+            }
+        }
+    }
+
+    private func open() {
+        if let url = MapsLink.url(label: MapsLink.placeLabel(place), point: place.point) { openURL(url) }
     }
 }

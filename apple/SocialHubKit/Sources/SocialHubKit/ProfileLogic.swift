@@ -66,8 +66,8 @@ public enum ProfileInfo {
 
     /// Where you met, only for confirmed connections.
     public static func metAt(_ person: Person) -> String? {
-        guard CircleOrder.isMet(person), let name = person.meetingPlace?.name, !name.isEmpty else { return nil }
-        return name
+        guard CircleOrder.isMet(person), let place = person.meetingPlace, !place.name.isEmpty else { return nil }
+        return MeetingDate.summary(place)
     }
 
     public static func relation(_ person: Person) -> ProfileRelation {

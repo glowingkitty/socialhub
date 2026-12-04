@@ -169,15 +169,22 @@ standard algorithm, not provided within the Apple operating system" must upload 
 declaration when it is distributed on the App Store in France. Nothing is proprietary, so no CCATS is
 needed (US: mass-market encryption, Category 5 Part 2, 5D992.c).
 
-The iOS beta sets `ITSAppUsesNonExemptEncryption` to `NO`, matching the value
-recorded in App Store Connect for the last iOS TestFlight build. The last macOS build has an
-unset value in App Store Connect, and Apple has issued no approved declaration code. macOS
-keeps the per-build questionnaire. Choose standard encryption algorithms in addition to
-Apple’s operating system, and answer the France question for the actual distribution. For
-French App Store distribution, upload the French encryption declaration under **App Information
-→ App Encryption Documentation**, then record the approved code in `ITSEncryptionExportComplianceCode`.
+The iOS and macOS beta plists set `ITSAppUsesNonExemptEncryption` to `NO` for the
+existing TestFlight distribution. App Store Connect recorded that classification for iOS
+build `202612040002` and macOS build `202611252151`. Later Mac builds omitted the key
+and App Store Connect opened a questionnaire for each upload. The build reuses the recorded
+Mac classification. Review it again if the release territories or cryptography change.
+For French App Store distribution, upload the requested declaration and record the approved
+`ITSEncryptionExportComplianceCode`.
 
 ## Written but unrun
+
+- Public video and profile fixes (4 Dec 2026). `PublicPreviewTests.testPublicMediaAndClearProfilePhotoDecode`
+  covers the full public preview response. `VoiceBackgroundUITests.testRecorderAndPreviewKeepControlsInsideTheScreen`
+  checks the Stop and Send buttons fit while recording and previewing, with the named
+  `chat-recording-controls` screenshot. The profile meeting map uses MapKit on Apple and OpenStreetMap
+  in the browser. The contact date input uses the platform date picker. The SwiftUI viewer uses
+  native zoom gestures and a macOS sheet.
 
 - Chat link previews (4 Dec 2026). `ChatMessageControlsTests` checks the preview wire shape and its
   removal when a message is edited. `ChatMediaUITests.testStandaloneLinkCardAndOptInPreviewControl`

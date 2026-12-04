@@ -197,15 +197,17 @@ struct ProfileTabContent: View {
 
     // MARK: Events and projects
 
+    @State private var eventOrigin: GeoPoint?
+
     @ViewBuilder private var events: some View {
-        let items = ProfileInfo.events(of: person, in: model.state.events, own: own)
+        let items = model.profileEvents(of: person, own: own, origin: eventOrigin)
         let events = Gatherings.filterEvents(items, search: views.eventsSearch, goingOnly: views.eventsGoing, hostName: { model.person($0)?.name })
         let groups = Gatherings.eventGroups(events, sort: views.eventsSort, grouper: model.grouper, here: model.here,
                                             pointOf: { model.point(of: $0) })
         let results = GatheringResults(kind: .event, places: model.mapPlaces(events),
                                        groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
                                        emptyText: views.eventsGoing ? "You haven’t joined any matching events yet." : "No events match your search.",
-                                       center: model.hereCenter, large: largeEvents, cardColumns: eventColumns,
+                                       center: eventOrigin ?? model.hereCenter, large: largeEvents, cardColumns: eventColumns,
                                        onSelect: { id in
                                            animate(reduced, Motion.page(reduced:)) { model.push(.event(id)) }
                                        },
@@ -226,19 +228,25 @@ struct ProfileTabContent: View {
         }
         .transition(postsViewTransition(reduced: reduced))
         .animation(Motion.page(reduced: reduced), value: views.eventsMap)
+        .task(id: own && model.guest.isLive) {
+            model.refreshEvents()
+            if own && model.guest.isLive && LocationFetcher.isGranted {
+                let fetcher = LocationFetcher()
+                if let location = try? await fetcher.current(), !Task.isCancelled {
+                    eventOrigin = GeoPoint(latitude: location.coordinate.latitude, longitude: location.coordinate.longitude)
+                }
+            }
+        }
     }
 
     /// Live accounts: this person's projects as this account may see them (end-to-end encrypted
     /// ones are opened by the core); the demo keeps its sample projects and the ones made here.
     @ViewBuilder private var projects: some View {
         let personKey = own ? "me" : person.id
-        let items = model.liveItems != nil ? model.projects(of: personKey)
+        let items = model.guest.isLive && !DemoFiller.isDemoFiller(person)
+            ? (model.liveItems != nil ? model.projects(of: personKey) : [])
             : (own ? model.projects(of: "me") : []) + ProfileInfo.projects(of: person.id, in: model.state.projects).filter { $0.own != true }
         VStack(spacing: 18) {
-            if own && !GuestPreviewLabel.enabled {
-                ItemButton(title: "Create project", identifier: "profile-new-project") { model.itemSheet = .project(nil) }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-            }
             ForEach(items) { project in
                 ProfileProjectCard(project: project) { openProject(project.id) }
             }
@@ -319,9 +327,7 @@ struct ProfileCardsView: View {
                             .accessibilityIdentifier("profile-home-address")
                     }
                     if let place {
-                        AboutRow(label: "We met here", value: MapsLink.placeLine(place),
-                                 action: { open(MapsLink.url(label: MapsLink.placeLabel(place), point: place.point)) },
-                                 actionLabel: "Open \(place.name) in Maps")
+                        MeetingPlaceDetails(place: place)
                             .metHereScrollTarget()
                             .accessibilityIdentifier("profile-met-here")
                     }

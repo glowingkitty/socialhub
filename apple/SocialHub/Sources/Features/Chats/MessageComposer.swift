@@ -391,12 +391,18 @@ struct MessageComposer: View {
     }
 
     private func bars(_ values: [Double]) -> some View {
-        HStack(spacing: 2) {
-            ForEach(Array(values.enumerated()), id: \.offset) { _, value in
-                Capsule().fill(theme.accent.opacity(0.75)).frame(width: 3, height: max(3, 26 * (0.12 + 0.88 * value)))
+        Canvas { context, size in
+            let count = min(values.count, Int(size.width / 5))
+            guard count > 0 else { return }
+            for index in 0..<count {
+                let sample = values[index * values.count / count]
+                let height = max(3, 26 * (0.12 + 0.88 * sample))
+                let x = size.width - CGFloat(count - index) * 5 + 2
+                let rect = CGRect(x: x, y: (size.height - height) / 2, width: 3, height: height)
+                context.fill(Path(roundedRect: rect, cornerRadius: 1.5), with: .color(theme.accent.opacity(0.75)))
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: 28, alignment: .trailing)
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 28, maxHeight: 28)
         .clipped()
     }
 

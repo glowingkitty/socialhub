@@ -215,7 +215,8 @@ struct MessengerCirclesView: View {
         if let platform = entry.profilePlatform { return PlatformIconView(platform, size: 48) }
         return switch entry.field {
         case .phone: PlatformIconView(phone: 48)
-        case .email, .other: PlatformIconView(.link, size: 48)
+        case .email: PlatformIconView(email: 48)
+        case .other: PlatformIconView(.link, size: 48)
         case .signal: PlatformIconView(.signal, size: 48)
         case .whatsapp: PlatformIconView(.whatsapp, size: 48)
         case .telegram: PlatformIconView(.telegram, size: 48)
@@ -303,14 +304,7 @@ struct MessengerCirclesView: View {
                 .truncationMode(.tail)
                 .frame(maxWidth: 64)
                 .accessibilityHidden(true)
-            if entry.field == .signal && entry.href == nil {
-                Text(entry.value)
-                    .font(.lexend(11))
-                    .foregroundStyle(theme.muted)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: 64)
-            }
+
         }
         .frame(width: 64)
     }

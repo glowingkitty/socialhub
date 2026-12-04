@@ -202,10 +202,9 @@ targets:
         NSMicrophoneUsageDescription: SocialHub uses the microphone for voice calls and records voice messages for your chats. Recordings are encrypted on this Mac.
         # Live API host (build setting SOCIALHUB_API_URL, read by the app from Bundle.main).
         SocialHubAPIURL: $(SOCIALHUB_API_URL)
-        # No ITSAppUsesNonExemptEncryption key on purpose: the Rust core uses standard end-to-end
-        # encryption (not exempt), and `true` without an approved compliance code is refused at
-        # upload. Without the key App Store Connect asks the export compliance questions per build.
-        # See apple/README.md "Export compliance".
+        # Reuse the Mac beta classification recorded by App Store Connect for this distribution.
+        # Review this when App Store territories or the encryption implementation change.
+        ITSAppUsesNonExemptEncryption: false
     entitlements:
       path: SocialHub/SocialHub-macOS.entitlements
       properties:

@@ -68,7 +68,7 @@ struct PostMediaViewer: View {
     @State private var wheelUsed = false
     @GestureState private var pinch: CGFloat = 1
     @State private var touchPinch: CGFloat = 1
-    @GestureState(resetTransaction: Transaction(animation: .easeOut(duration: 0.2))) private var drag: CGSize = .zero
+    @GestureState private var drag: CGSize = .zero
     @FocusState private var keyboardFocused: Bool
 
     static let stageColor = Color.hex(0x151515)
@@ -909,7 +909,7 @@ struct PostMediaViewer: View {
     private func authorRow(_ item: Post, time: String) -> some View {
         let author = model.person(item.authorId)
         // The name the post's audience sees (web `postAuthorName`): public posts the username.
-        let name = author.map { DisplayName.postAuthor($0, post: item) } ?? ""
+        let name = author.map { DisplayName.postAuthor($0, post: item, own: model.isOwnPost(item)) } ?? ""
         // Only the author sees who a post is for, as its icon (web viewer, 29 Nov 2026).
         let ownAudience = model.isOwnPost(item) ? AudienceKind(audience: item.audience) : nil
         return HStack(spacing: 8) {

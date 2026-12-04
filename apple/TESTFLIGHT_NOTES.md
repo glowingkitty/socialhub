@@ -23,5 +23,6 @@ SocialHub 0.2.0 uses the same service as https://socialhub.glowingkitty.com.
 - Long-press a message or right-click on Mac. Try a reply and tap its quote, edit your own message, pin it, react, and forward to two chats. Try selecting several messages and deleting them for you.
 - In a group chat, check the sender photos and colored names. Edit a message and check the time at its lower right. Open an inline link, tap through two pins, and use the down arrow to return to the newest messages. Open message actions and check that the selected bubble stays readable against the blurred chat.
 - Send a URL on its own and check that its domain card opens the link. Then paste a URL, tap Add link preview, and send it. Check that the title and any available image appear for the recipient.
+- Browse a public post signed out and check its author's photo, location and video. Sign in, open a chat, and check that all voice recording controls fit. Open a profile picture or background and zoom the photo.
 - Try the same flows on macOS and iPad. Report crashes or differences from the web app with a screenshot if possible.
 <!-- what-to-test:end -->

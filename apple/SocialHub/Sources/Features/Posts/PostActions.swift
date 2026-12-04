@@ -243,8 +243,8 @@ extension AppModel {
     /// launch (web `registerRemoteMedia`): the thumb first (grid; its size reserves the card's
     /// space), then the feed size for cards. The full photo or the video waits for the viewer.
     func loadLiveMedia() {
-        guard let live = guest.live, live.isSignedIn else { return }
-        for (postId, items) in live.postMediaItems
+        let itemsByPost = publicPostMedia.merging(guest.live?.postMediaItems ?? [:]) { _, signedIn in signedIn }
+        for (postId, items) in itemsByPost
         where liveMedia[postId] == nil && !liveMediaLoading.contains(postId) && !liveMediaFailed.contains(postId) {
             liveMediaLoading.insert(postId)
             let store = postMedia
@@ -254,7 +254,7 @@ extension AppModel {
                 do {
                     for item in sorted {
                         let first = LivePostMediaPlan.card(item)[0]
-                        let data = try await live.postMedia(post: postId, index: item.index, part: first)
+                        let data = try await postMediaBytes(post: postId, index: item.index, part: first)
                         stored.append(try store.storeLiveFirst(item, part: first, data: data))
                     }
                     liveMedia[postId] = stored
@@ -269,7 +269,7 @@ extension AppModel {
                 // Feed sizes replace the thumbs in the cards (the thumb stays underneath).
                 for (position, item) in sorted.enumerated() where LivePostMediaPlan.card(item).count > 1 {
                     guard let attachments = liveMedia[postId], attachments.indices.contains(position),
-                          let data = try? await live.postMedia(post: postId, index: item.index, part: PostMediaPart.feed),
+                          let data = try? await postMediaBytes(post: postId, index: item.index, part: PostMediaPart.feed),
                           (try? await store.storeLive(attachments[position], part: .feed, data: data)) != nil else { continue }
                     liveMediaRevision += 1
                 }
@@ -280,7 +280,7 @@ extension AppModel {
     /// The viewer opened a live post: fetch its full photos, or the video and its full poster
     /// (web `loadFullMedia`), once per launch.
     func loadFullLiveMedia(_ postId: String) {
-        guard let live = guest.live, live.isSignedIn, let items = live.postMediaItems[postId],
+        guard let items = guest.live?.postMediaItems[postId] ?? publicPostMedia[postId],
               liveMedia[postId] != nil, !liveMediaFull.contains(postId) else { return }
         liveMediaFull.insert(postId)
         let store = postMedia
@@ -289,7 +289,7 @@ extension AppModel {
                 for part in LivePostMediaPlan.viewer(item) {
                     guard let attachments = liveMedia[postId], attachments.indices.contains(position) else { return }
                     do {
-                        let data = try await live.postMedia(post: postId, index: item.index, part: part)
+                        let data = try await postMediaBytes(post: postId, index: item.index, part: part)
                         let updated = try await store.storeLive(attachments[position], part: part, data: data)
                         if updated != attachments[position] {
                             liveMedia[postId]?[position] = updated
@@ -306,11 +306,19 @@ extension AppModel {
         }
     }
 
+    private func postMediaBytes(post: String, index: Int, part: PostMediaPart) async throws -> Data {
+        if let live = guest.live, live.isSignedIn, live.postMediaItems[post] != nil {
+            return try await live.postMedia(post: post, index: index, part: part)
+        }
+        return try await publicMediaBytes(post: post, index: index, part: part)
+    }
+
     /// Signed out: forget the feed's decrypted media and the posts pages.
     func forgetLivePosts() {
         postMedia.remove(liveMedia.values.flatMap { $0 })
         postMedia.wipeLive()
         liveMedia = [:]
+        publicPostMedia = [:]
         liveMediaFailed = []
         liveMediaFull = []
         // An unfinished post belongs to this account (web real.ts signOut → discardPostDraft).

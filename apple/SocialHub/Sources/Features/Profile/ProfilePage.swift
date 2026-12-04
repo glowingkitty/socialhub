@@ -85,7 +85,7 @@ struct ProfilePage: View {
         guard let person = model.person(personId) else { return false }
         switch tab {
         case .posts: return !ProfileInfo.posts(of: person, in: model.profilePosts(person.id), own: own).isEmpty
-        case .events: return !ProfileInfo.events(of: person, in: model.state.events, own: own).isEmpty
+        case .events: return !model.profileEvents(of: person, own: own).isEmpty
         default: return false
         }
     }
@@ -264,6 +264,17 @@ struct ProfilePage: View {
                     .padding(.bottom, ScrollChrome.edgeBottom)
             }
         }
+        .overlay(alignment: .bottomTrailing) {
+            if own && !GuestPreviewLabel.enabled && (tab == .events || tab == .projects) {
+                FloatingAddButton(label: tab == .events ? "Create event" : "Create project",
+                                  identifier: tab == .events ? "profile-new-event" : "profile-new-project") {
+                    model.guest.require(.profile) {
+                        model.itemSheet = tab == .events ? .event(nil) : .project(nil)
+                    }
+                }
+                .padding(.trailing, 12).padding(.bottom, controlBottom)
+            }
+        }
         .overlay(alignment: .topTrailing) {
             if own && model.topRoute?.isOwnProfile == true {
                 Button { model.guest.require(.share) { model.push(.shareProfile) } } label: {
@@ -368,7 +379,7 @@ struct ProfilePage: View {
     private func header(_ person: Person, wide: Bool, topOffset: CGFloat) -> some View {
         // Own profile: the private name large, @username small below (web ProfileHeader, display-name.ts).
         let name = own ? DisplayName.privateName(person) : person.name
-        let saved = PrivateMessengers.record(for: person.id, in: model.state.contacts)
+        let background = ProfileBackgrounds.shown(for: person)
         return ProfileHeaderView(name: name, handle: own ? DisplayName.ownHandleLine(name: name, handle: person.handle) : nil,
                           photo: person.avatar, personId: person.id,
                           dummy: !own && model.isFiller(person: person),
@@ -377,12 +388,16 @@ struct ProfilePage: View {
                           lives: ProfileInfo.livesIn(person), metAt: ProfileInfo.metAt(person),
                           bio: person.tagline, topOffset: topOffset, wide: wide,
                           onMetAt: showMetHere,
-                          background: ProfileBackgrounds.shown(for: person),
-                          onEditPicture: ownMediaEditable ? { openMediaSheet(.picture, origin: $0) } : saved.map { contact in
-                              { origin in model.contactMedia = .init(contactId: contact.id, kind: .picture, personId: person.id, origin: origin) }
-                          },
+                          background: background,
+                          mediaEditable: ownMediaEditable,
+                          onEditPicture: ownMediaEditable ? { openMediaSheet(.picture, origin: $0) }
+                            : person.avatar.isEmpty ? nil : { origin in
+                                model.visibleProfileMedia = VisibleProfileMedia(path: person.avatar, kind: .picture, origin: origin)
+                            },
                           onEditBackground: ownMediaEditable && model.guest.live?.profileBackgroundsAvailable == true
-                            ? { openMediaSheet(.background) } : nil,
+                            ? { openMediaSheet(.background) } : background.map { shown in
+                                { model.visibleProfileMedia = VisibleProfileMedia(path: shown.header, kind: .background, origin: nil) }
+                            },
                           cornerTop: own && model.topRoute?.isOwnProfile != true ? 72 : (topOffset > 0 ? 118 : 72)) {
             actions(person)
         }

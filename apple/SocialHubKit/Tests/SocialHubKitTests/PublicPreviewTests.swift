@@ -32,6 +32,18 @@ final class PublicPreviewTests: XCTestCase {
         XCTAssertEqual(PublicPreviewAPI.author(username: "jo").name, "jo")
     }
 
+    func testPublicMediaAndClearProfilePhotoDecode() throws {
+        let data = Data(#"{"people":[{"id":"a1","username":"mika","name":"Mika","photo_version":2}],"posts":[{"id":"p1","author_id":"a1","username":"mika","text":"Video","created_at":"2026-12-03T10:00:00Z","location":{"precision":"city","label":"Berlin","lat_e6":52500000,"lon_e6":13400000},"media":[{"index":0,"mime":"video/mp4","size":888,"preview":true,"feed":true,"poster":false}]}]}"#.utf8)
+        let preview = try PublicPreviewAPI.decodePreview(data)
+        let api = try XCTUnwrap(URL(string: "https://api.example.org/api"))
+        XCTAssertEqual(PublicPreviewAPI.person(preview.people[0], api: api).avatar,
+                       "https://api.example.org/api/people/a1/profile-image?size=thumb&v=2")
+        XCTAssertEqual(PublicPreviewAPI.post(preview.posts[0]).location?.label, "Berlin")
+        XCTAssertEqual(preview.posts[0].media?.first?.isVideo, true)
+        XCTAssertEqual(PublicPreviewAPI.mediaURL(api: api, post: "p1", index: 0, part: .full).path,
+                       "/api/public/posts/p1/media/0/full")
+    }
+
     func testProfilesOnlyForNearbyAndDiscoverWithoutInterestsMatchingNameOrCity() throws {
         let preview = try PublicPreviewAPI.decodePreview(json)
         XCTAssertEqual(PublicPreviewAPI.profiles(preview, filter: .all, interests: [], search: "").count, 2)

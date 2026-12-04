@@ -12,14 +12,16 @@ extension AppModel {
     /// Whether the public preview applies: live mode, no account on this device.
     var showsPublicPreview: Bool { guest.isLive && guest.active }
 
-    private var publicAPI: URL? { URL(string: DataMode.apiURL) }
+    var publicAPI: URL? { URL(string: DataMode.apiURL) }
 
     /// Loads (or reloads) the public preview when People or Posts appears (web GuestBrowse effect).
     func loadPublicPreview() async {
         guard showsPublicPreview, let api = publicAPI else { return }
         do {
             let data = try await Self.publicGet(PublicPreviewAPI.previewURL(api: api))
-            publicPreview = try PublicPreviewAPI.decodePreview(data)
+            let preview = try PublicPreviewAPI.decodePreview(data)
+            publicPreview = preview
+            registerPublicMedia(preview.posts)
             publicPreviewFailed = false
         } catch is CancellationError {
             return
@@ -40,14 +42,36 @@ extension AppModel {
     func publicAuthorPosts(_ personId: String) async -> [Post]? {
         guard DataMode.live, let api = publicAPI, let author = PublicAuthorPosts.coreId(personId: personId),
               let data = try? await Self.publicGet(PublicAuthorPosts.url(api: api, author: author)) else { return nil }
-        return try? PublicAuthorPosts.decode(data, personId: personId)
+        guard let items = try? PublicAuthorPosts.decodePayload(data) else { return nil }
+        registerPublicMedia(items)
+        return items.map { item in
+            var card = PublicPreviewAPI.post(item)
+            card.authorId = personId
+            return card
+        }
     }
 
     /// Public posts as post cards for the Posts filters (web PostsPage `publicPosts`).
     func publicPostCards(filterAll: Bool, visibilityAllOrPublic: Bool) -> [Post] {
         guard showsPublicPreview, let preview = publicPreview else { return [] }
         return PublicPreviewAPI.posts(preview, filterAll: filterAll, visibilityAllOrPublic: visibilityAllOrPublic,
-                                      search: searches[.posts] ?? "").map(PublicPreviewAPI.post)
+                                      search: searches[.posts] ?? "").map { item in
+            var post = PublicPreviewAPI.post(item)
+            post.attachments = liveMedia[item.id]
+            return post
+        }
+    }
+
+    private func registerPublicMedia(_ items: [PublicPost]) {
+        for item in items {
+            if let media = item.media, !media.isEmpty { publicPostMedia[item.id] = media }
+        }
+        loadLiveMedia()
+    }
+
+    func publicMediaBytes(post: String, index: Int, part: PostMediaPart) async throws -> Data {
+        guard let api = publicAPI else { throw URLError(.badURL) }
+        return try await Self.publicGet(PublicPreviewAPI.mediaURL(api: api, post: post, index: index, part: part))
     }
 
     private static func publicGet(_ url: URL) async throws -> Data {

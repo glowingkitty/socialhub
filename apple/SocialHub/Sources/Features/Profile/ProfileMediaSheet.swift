@@ -19,14 +19,24 @@ struct ProfileMediaSheet: View {
 
     @State private var audience: ProfileImageKind = .private
     @State private var editingBackground = false
+    @State private var showBackgroundControls = false
+    private var background: ProfileBackground? { live.currentBackground(audience == .private ? .private : .public) }
 
     var body: some View {
-        FullProfileMediaViewer(title: kind.title, picture: kind == .picture, origin: origin, close: close) {
+        FullProfileMediaViewer(title: kind.title, picture: kind == .picture || (background != nil && !showBackgroundControls),
+                               origin: origin, close: close) {
             if kind == .picture {
                 ProfilePictureSlot(kind: audience, live: live, previewSize: 280)
                     .id(audience)
                     .overlay(alignment: .top) {
                         ProfilePictureControls(top: true) { tabs }
+                    }
+            } else if let background, !showBackgroundControls {
+                FullscreenProfilePicture { _ in WebPhoto(path: background.header, contentMode: .fit) }
+                    .id(background.header)
+                    .overlay(alignment: .top) { ProfilePictureControls(top: true) { tabs } }
+                    .overlay(alignment: .bottom) {
+                        ProfilePictureControls { ProfileButton(title: "Edit background", kind: .outline) { showBackgroundControls = true } }
                     }
             } else {
                 tabs
@@ -34,8 +44,12 @@ struct ProfileMediaSheet: View {
                     editingBackground = $0
                 }
                 .id(audience)
+                if background != nil {
+                    ProfileButton(title: "View full background", kind: .outline) { showBackgroundControls = false }
+                }
             }
         }
+        .id(kind == .background && background != nil && !showBackgroundControls)
         .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { drag in
             guard !editingBackground, abs(drag.translation.width) > abs(drag.translation.height) * 1.5 else { return }
             audience = drag.translation.width < 0 ? .public : .private

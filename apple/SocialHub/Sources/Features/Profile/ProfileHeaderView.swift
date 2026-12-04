@@ -172,6 +172,7 @@ struct ProfileHeaderView<Actions: View>: View {
     var background: ProfileBackground? = nil
     /// Own profile (accounts): tapping the picture or the background opens its sheet.
     var backgroundData: Data? = nil
+    var mediaEditable = true
     var onEditPicture: ((CGRect) -> Void)? = nil
     var onEditBackground: (() -> Void)? = nil
     /// Top of the "AI generated" corner label (below the back button); the pencil badge sits 12 lower.
@@ -216,9 +217,8 @@ struct ProfileHeaderView<Actions: View>: View {
             }
             if let metAt {
                 Button(action: onMetAt) {
-                    Text("You met at \(metAt)")
+                    Text(metAt)
                         .font(.lexend(13.6))
-                        .underline(true, color: theme.accent)
                         .foregroundStyle(theme.accent)
                         .multilineTextAlignment(.center)
                         .padding(.vertical, 4).padding(.horizontal, 2)
@@ -286,7 +286,7 @@ struct ProfileHeaderView<Actions: View>: View {
                     }
                     .buttonStyle(.plain)
                     .frame(width: proxy.size.width, height: visible)
-                    .accessibilityLabel(ProfileMediaKind.background.editLabel)
+                    .accessibilityLabel(mediaEditable ? ProfileMediaKind.background.editLabel : "View profile background")
                     .accessibilityIdentifier("profile-change-background")
                 }
             }
@@ -343,7 +343,7 @@ struct ProfileHeaderView<Actions: View>: View {
                         Circle().fill(Color.clear).contentShape(Circle())
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel(ProfileMediaKind.picture.editLabel)
+                    .accessibilityLabel(mediaEditable ? ProfileMediaKind.picture.editLabel : "View profile picture")
                     .accessibilityIdentifier("profile-change-pictures")
                 }
             }

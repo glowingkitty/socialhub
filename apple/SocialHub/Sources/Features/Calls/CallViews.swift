@@ -650,29 +650,27 @@ struct ChatRowCallIndicator: View {
 
 // MARK: - History and settings
 
-/// A call in the chat history: a centred, muted system line like the group events ("Voice call
-/// started", "Call ended · 4 min 12 s", "Missed voice call", "Declined voice call", "Call
-/// cancelled") with the time (web `CallLine`, `.system-line`). Not a button. A missed incoming
-/// call uses the accent colour.
+/// Encrypted call history follows incoming and outgoing message alignment (web CallLine).
 struct CallLineView: View {
     @Environment(\.theme) private var theme
     let message: Message
     var body: some View {
         let record = message.call
-        let missed = record?.missed ?? false
+        let outgoing = record?.outgoing == true
         let text = record.map { CallText.line($0) } ?? message.text
-        HStack(spacing: 6) {
-            Image(systemName: record?.media == "video" ? "video.fill" : "phone.fill").font(.system(size: 10)).opacity(0.8)
-            Text(text)
-            Text(message.time).opacity(0.75)
+        HStack(spacing: 9) {
+            Image(systemName: record?.media == "video" ? "video.fill" : "phone.fill")
+                .font(.system(size: 16)).foregroundStyle(record?.missed == true ? theme.accent : theme.ink)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(text).font(.lexend(14, .semibold)).foregroundStyle(theme.ink)
+                Text("\(outgoing ? "Outgoing" : "Incoming") · \(message.time)")
+                    .font(.lexend(11.5)).foregroundStyle(theme.muted)
+            }
         }
-        .font(.lexend(11.5))
-        .foregroundStyle(missed ? theme.accent : theme.muted)
-        .multilineTextAlignment(.center)
-        .padding(.horizontal, 12.8).padding(.vertical, 5.6)
-        .background(Capsule().fill(theme.surfaceSoft))
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 6.4)
+        .padding(.horizontal, 12).padding(.vertical, 8)
+        .background(RoundedRectangle(cornerRadius: 14).fill(outgoing ? theme.accent.opacity(0.18) : theme.surfaceStrong))
+        .frame(maxWidth: .infinity, alignment: outgoing ? .trailing : .leading)
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("call-line")
     }

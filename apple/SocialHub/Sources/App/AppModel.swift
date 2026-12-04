@@ -168,6 +168,7 @@ final class AppModel: DemoStateHolder {
     /// Live guests without an account: public profiles and posts from the server (web
     /// GuestBrowse `/public/preview`); nil until loaded. `publicPreviewFailed`: the last load failed.
     var publicPreview: PublicPreview?
+    var publicPostMedia: [String: [LivePostMedia]] = [:]
     var publicPreviewFailed = false
     /// Profile verification (Features/Verification): the flow is open, the recommendation card was
     /// hidden on this device, and the demo's own status (live accounts: `guest.live?.verification`).
@@ -178,6 +179,7 @@ final class AppModel: DemoStateHolder {
     /// logged; the invite sheet shows while it is set (Features/Guest/InviteSheet.swift).
     var connectionScan: ConnectionQR.Code?
     var contactMedia: ContactMediaSelection?
+    var visibleProfileMedia: VisibleProfileMedia?
     var profilePictureOrigin: CGRect?
     var inviteLink: InviteLink?
     /// The fixture demo's invite link version and email setting (web fixtures.ts `demoInvite`).
@@ -516,10 +518,15 @@ final class AppModel: DemoStateHolder {
         if let person = state.people.first(where: { $0.id == id }) { return shown(person) }
         if let visitor = visitPeople[id] { return visitor }
         if id.hasPrefix(PublicPreviewAPI.personPrefix) {
-            return publicPreview?.people.map(PublicPreviewAPI.person).first { $0.id == id }
+            return publicPreview?.people.map { PublicPreviewAPI.person($0, api: publicAPI) }.first { $0.id == id }
         }
         if id.hasPrefix(PublicPreviewAPI.authorPrefix) {
-            return PublicPreviewAPI.author(username: String(id.dropFirst(PublicPreviewAPI.authorPrefix.count)))
+            let username = String(id.dropFirst(PublicPreviewAPI.authorPrefix.count))
+            var author = PublicPreviewAPI.author(username: username)
+            if let item = publicPreview?.posts.first(where: { $0.username == username }) {
+                author.avatar = PublicPreviewAPI.photoURL(api: publicAPI, author: item.authorId, version: item.photoVersion)
+            }
+            return author
         }
         if let edited = state.populationEdits.first(where: { $0.id == id }) { return edited }
         return fixtures.population.first { $0.id == id }

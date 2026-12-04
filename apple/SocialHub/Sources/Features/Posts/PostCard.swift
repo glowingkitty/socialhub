@@ -181,7 +181,7 @@ struct PostCard: View {
     private var authorName: String {
         if let sharedAuthor { return sharedAuthor.name }
         guard let author else { return "" }
-        return DisplayName.postAuthor(author, post: current)
+        return DisplayName.postAuthor(author, post: current, own: model.isOwnPost(current))
     }
     /// Your own post: the audience (and link) icons beside the name (web PostCard `own`).
     private var ownIcons: Bool { PostOwnIcons.shows(own: model.isOwnPost(current), sharedLink: shared) }
@@ -464,7 +464,10 @@ struct PostCard: View {
                 .background(theme.surfaceStrong)
                 .clipped()
                 .overlay {
-                    if isVideo { PostPlaySymbol(size: 60) }
+                    if isVideo {
+                        PostPlaySymbol(size: 60)
+                        FeedVideoView(post: item, attachment: local, enabled: !fullscreen)
+                    }
                 }
                 .overlay(alignment: .topTrailing) {
                     MediaBadgeColumn(badges: MediaBadgeKind.column(

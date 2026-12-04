@@ -12,12 +12,15 @@ extension AppModel {
     func peopleListing(filter: CircleFilter, interests: [String]) -> PeopleDirectory.Result {
         let query = PeopleDirectory.Query(filter: filter, interests: interests, search: searches[.people] ?? "",
                                           sort: listSort(for: .people))
-        let available = guest.isLive ? allPeople.filter { !$0.id.hasPrefix(LiveMirror.personPrefix) } : allPeople
-        // Live connections (names exchanged end-to-end) join the same circles as everyone else.
-        let connections = guest.isLive ? state.people.filter { $0.id.hasPrefix(LiveMirror.personPrefix) } : []
-        let guestPreview = GuestPreviewLabel.fixtureGuest || guest.isLive
+        let guestPreview = GuestPreviewLabel.fixtureGuest || (guest.isLive && guest.active)
+        let connections = guest.isLive && guestPreview ? state.people.filter { $0.id.hasPrefix(LiveMirror.personPrefix) } : []
+        let available = guest.isLive
+            ? allPeople.filter { person in
+                if !person.id.hasPrefix(LiveMirror.personPrefix) { return true }
+                return !guestPreview && (person.connected || person.following)
+            } : allPeople
         let publicProfiles = guest.isLive && guest.active
-            ? PublicPreviewAPI.profiles(publicPreview ?? PublicPreview(), filter: filter, interests: interests, search: query.search)
+            ? PublicPreviewAPI.profiles(publicPreview ?? PublicPreview(), filter: filter, interests: interests, search: query.search, api: publicAPI)
             : []
         // Your interests as your profile shows them (live: account + private profile).
         var me = state.me

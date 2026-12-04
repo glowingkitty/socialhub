@@ -25,7 +25,8 @@ public enum DisplayName {
     public static func privateName(_ person: Person) -> String { privateName(name: person.name, privateName: person.privateName) }
 
     /// The author's name on a post, by who can see it (web `postAuthorName`).
-    public static func postAuthor(name: String, handle: String?, privateName: String?, audience: String, sharedLink: Bool = false) -> String {
+    public static func postAuthor(name: String, handle: String?, privateName: String?, audience: String, sharedLink: Bool = false, own: Bool = false) -> String {
+        if own && !sharedLink { return Self.privateName(name: name, privateName: privateName) }
         if audience == "public" || sharedLink {
             let user = username(handle)
             return user.isEmpty ? name : user
@@ -33,8 +34,8 @@ public enum DisplayName {
         return Self.privateName(name: name, privateName: privateName)
     }
 
-    public static func postAuthor(_ author: Person, post: Post, sharedLink: Bool = false) -> String {
-        postAuthor(name: author.name, handle: author.handle, privateName: author.privateName, audience: post.audience, sharedLink: sharedLink)
+    public static func postAuthor(_ author: Person, post: Post, sharedLink: Bool = false, own: Bool = false) -> String {
+        postAuthor(name: author.name, handle: author.handle, privateName: author.privateName, audience: post.audience, sharedLink: sharedLink, own: own)
     }
 
     /// The "@username" line under the own profile's name; nil when it would repeat the name.

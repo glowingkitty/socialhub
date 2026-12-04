@@ -42,6 +42,7 @@ public struct HomeAddress: Codable, Hashable, Sendable {
 /// Where two people met: a nearby place, a searched place, typed text or just coordinates.
 public struct MeetingPlace: Codable, Hashable, Sendable {
     public var name: String
+    public var date: String?
     public var address: String?
     public var city: String?
     public var country: String?
@@ -50,8 +51,8 @@ public struct MeetingPlace: Codable, Hashable, Sendable {
     /// "nearby" | "search" | "typed" | "here"
     public var source: String
     public init(name: String, address: String? = nil, city: String? = nil, country: String? = nil,
-                latitude: Double? = nil, longitude: Double? = nil, source: String = "typed") {
-        self.name = name; self.address = address; self.city = city; self.country = country
+                latitude: Double? = nil, longitude: Double? = nil, source: String = "typed", date: String? = nil) {
+        self.name = name; self.date = date; self.address = address; self.city = city; self.country = country
         self.latitude = latitude; self.longitude = longitude; self.source = source
     }
     public var point: GeoPoint? {

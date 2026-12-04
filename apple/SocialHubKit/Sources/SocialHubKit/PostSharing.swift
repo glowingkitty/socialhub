@@ -430,12 +430,16 @@ public enum PublicAuthorPosts {
     }
 
     public static func decode(_ data: Data, personId: String) throws -> [Post] {
-        struct Body: Decodable { var posts: [PublicPost] }
-        return try JSONDecoder().decode(Body.self, from: data).posts.map { item in
+        try decodePayload(data).map { item in
             var post = PublicPreviewAPI.post(item)
             post.authorId = personId
             return post
         }
+    }
+
+    public static func decodePayload(_ data: Data) throws -> [PublicPost] {
+        struct Body: Decodable { var posts: [PublicPost] }
+        return try JSONDecoder().decode(Body.self, from: data).posts
     }
 }
 

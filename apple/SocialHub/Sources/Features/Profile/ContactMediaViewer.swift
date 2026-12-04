@@ -12,6 +12,33 @@ struct ContactMediaSelection {
     var origin: CGRect?
 }
 
+struct VisibleProfileMedia {
+    let path: String
+    let kind: ProfileMediaKind
+    let origin: CGRect?
+}
+
+struct ReadOnlyProfileMediaViewer: View {
+    let selection: VisibleProfileMedia
+    let close: () -> Void
+
+    var body: some View {
+        FullProfileMediaViewer(title: selection.kind == .picture ? "Profile picture" : "Profile background",
+                               picture: true, origin: selection.origin, close: close) {
+            FullscreenProfilePicture { expanded in
+                if let url = URL(string: selection.path), url.scheme == "https" || url.scheme == "http" {
+                    AsyncImage(url: url) { phase in
+                        if let image = phase.image { image.resizable().aspectRatio(contentMode: expanded ? .fit : .fill) }
+                        else { ProgressView() }
+                    }
+                } else {
+                    WebPhoto(path: selection.path, contentMode: expanded ? .fit : .fill)
+                }
+            }
+        }
+    }
+}
+
 struct ProfilePictureFlight {
     let origin: CGRect?
     let expanded: Bool
@@ -113,6 +140,17 @@ struct FullscreenProfilePicture<Picture: View>: View {
     var hasPicture = true
     @ViewBuilder var picture: (Bool) -> Picture
 
+    @State private var scale: CGFloat = 1
+    @State private var position: CGSize = .zero
+    @GestureState private var pinch: CGFloat = 1
+    @GestureState private var movement: CGSize = .zero
+
+    private func bounded(_ value: CGSize, size: CGSize, zoom: CGFloat) -> CGSize {
+        let limits = CGSize(width: size.width * (zoom - 1) / 2, height: size.height * (zoom - 1) / 2)
+        return CGSize(width: max(-limits.width, min(limits.width, value.width)),
+                      height: max(-limits.height, min(limits.height, value.height)))
+    }
+
     var body: some View {
         GeometryReader { proxy in
             let frame = proxy.frame(in: .global)
@@ -121,8 +159,31 @@ struct FullscreenProfilePicture<Picture: View>: View {
             let expanded = flight?.expanded == true
             let collapsed = !expanded && origin != nil
             let rect = collapsed ? origin ?? CGRect(origin: .zero, size: proxy.size) : CGRect(origin: .zero, size: proxy.size)
+            let zoom = expanded ? CGFloat(ViewerZoom.clamp(Double(scale * pinch))) : 1
+            let translation = bounded(CGSize(width: position.width + movement.width,
+                                             height: position.height + movement.height), size: proxy.size, zoom: zoom)
             picture(!collapsed)
                 .frame(width: rect.width, height: rect.height)
+                .scaleEffect(zoom)
+                .offset(translation)
+                .contentShape(Rectangle())
+                .gesture(MagnifyGesture()
+                    .updating($pinch) { value, state, _ in if expanded { state = value.magnification } }
+                    .onEnded { value in
+                        scale = CGFloat(ViewerZoom.clamp(Double(scale * value.magnification)))
+                        position = bounded(position, size: proxy.size, zoom: scale)
+                    })
+                .simultaneousGesture(DragGesture()
+                    .updating($movement) { value, state, _ in if scale > 1 { state = value.translation } }
+                    .onEnded { value in
+                        guard scale > 1 else { return }
+                        position = bounded(CGSize(width: position.width + value.translation.width,
+                                                  height: position.height + value.translation.height), size: proxy.size, zoom: scale)
+                    })
+                .onTapGesture(count: 2) {
+                    scale = CGFloat(ViewerZoom.toggled(Double(scale)))
+                    position = .zero
+                }
                 .clipShape(RoundedRectangle(cornerRadius: collapsed ? rect.width / 2 : 0))
                 .position(x: rect.midX, y: rect.midY)
                 .opacity(origin == nil && !expanded ? 0 : 1)
@@ -166,7 +227,7 @@ struct ContactMediaViewer: View {
 
     var body: some View {
         FullProfileMediaViewer(title: selection.kind == .picture ? "Profile picture" : "Background",
-                               picture: selection.kind == .picture, origin: selection.origin, close: close) {
+                               picture: true, origin: selection.origin, close: close) {
             if let contact = model.savedContact(selection.contactId) {
                 let linkedPhoto = selection.personId.flatMap { model.guest.live?.person($0)?.picture }
                 if selection.kind == .picture {
@@ -203,9 +264,16 @@ struct ContactMediaViewer: View {
                         }
                     }
                 } else {
-                    preview(contact.backgroundId)
-                    actions(contact, id: contact.backgroundId)
-                    status
+                    FullscreenProfilePicture(hasPicture: contact.backgroundId != nil) { _ in
+                        if let image = PlatformImage.image(ContactPhotoStore.shared.data(contact.backgroundId)) {
+                            image.resizable().scaledToFit()
+                        } else {
+                            Text("No background added yet.").font(.lexend(14)).foregroundStyle(.white)
+                        }
+                    }
+                    .overlay(alignment: .bottom) {
+                        ProfilePictureControls { actions(contact, id: contact.backgroundId); status }
+                    }
                 }
             }
         }
