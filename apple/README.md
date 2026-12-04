@@ -181,6 +181,17 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 - Media crash hardening (Apple-only, 4 Dec 2026; no web change): Kit:
   `PostComposerTests.testVideoDisplayPixelsRejectNonFiniteAndEmptyEdges` (a video track with a
   NaN, infinite or empty display size is reported unreadable instead of trapping).
+- People card hover (4 Dec 2026, fixes the saved-contact regression from `3208cb2`): every People
+  card (saved contacts included) shows the large profile picture at rest; pointer hover on iPad and
+  Mac shrinks it into the corner and reveals the background from `ProfileBackgrounds.display`
+  (`CardCover`), reduce motion swaps without animating, touch keeps the large picture. Mac UI:
+  `PeopleCardHoverUITests.testHoverRevealsTheBackgroundAndRestoresTheLargePicture` (attachments
+  `mac-light-people-card-rest`, `mac-light-people-card-hover`). The existing
+  `ContactPhotoUITests` screenshot `people-contact-photo` now shows the large contact picture.
+  Web counterpart: `frontend/tests/components/profile-card-modes.spec.ts`. Allowed difference:
+  none beyond native pointer handling (`.onHover`; the web gates hover on `(hover: hover) and
+  (pointer: fine)`).
+
 - Public profiles in People and message requests (web `9e169ed`, ported 4 Dec 2026;
   docs/specs/message-requests.md). Kit: `PublicDirectoryTests`, `LivePublicDirectoryTests`,
   `MessageRequestsTests` (incl. `testChatMessageCarriesTheRequestFlag`, `testReportKindAndBanner`),

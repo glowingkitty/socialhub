@@ -64,7 +64,10 @@ struct ProfileCardFace: View {
     @Environment(\.reducedMotion) private var reduced
     let person: Person
     let portraitReveal: Bool
-    private var showsLargePortrait: Bool { portraitReveal && !ProfileBackgrounds.isSavedContact(person) }
+    /// Every People card (saved contacts, directory entries, dummies) shows the large profile
+    /// picture by default; pointer hover (iPad, Mac) shrinks it into the corner to reveal the
+    /// background from the shared resolver (`CardCover`). Touch keeps the large picture.
+    private var showsLargePortrait: Bool { portraitReveal }
     let revealed: Bool
 
     private static let shadeColor = Color.hex(0x171717, alpha: 0xaa)
@@ -89,7 +92,7 @@ struct ProfileCardFace: View {
             CardCover(person: person)
                 .frame(width: side, height: side)
                 .clipped()
-            if !showsLargePortrait && !ProfileBackgrounds.isSavedContact(person) {
+            if !showsLargePortrait {
                 CardCover(person: person)
                     .grayscale(ProfileBackgrounds.shown(for: person) == nil ? 0 : 1)
                     .frame(width: side, height: side)
