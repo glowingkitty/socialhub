@@ -173,9 +173,13 @@ while IFS= read -r tree; do
       fi
     done
   # Per-run release and test folders (apple/build/testflight-<build>, mac-check-<time>): logs,
-  # archives and exports of finished runs; the newest of each kind stays for its logs.
+  # archives and exports of finished runs. Keep the latest of each kind and the inputs to a retry.
   for kind in testflight mac-check; do
     { ls -dt "$tree/apple/build/$kind-"* 2>/dev/null || true; } | tail -n +2 | while IFS= read -r dir; do
+      if [[ "$dir" == "$root/apple/build/testflight-${SOCIALHUB_KEEP_TESTFLIGHT_BUILD:-}" ]]; then
+        log "kept TestFlight retry inputs in $dir"
+        continue
+      fi
       if git -C "$tree" check-ignore -q -- "${dir#"$tree"/}" 2>/dev/null; then
         remove "$dir" "old $kind run folder"
       fi

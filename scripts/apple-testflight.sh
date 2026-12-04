@@ -151,8 +151,11 @@ api_url="${SOCIALHUB_API_URL:-https://socialhub-api.glowingkitty.com/api}"
 [[ "$api_url" == https://* ]] || die "SOCIALHUB_API_URL must be https"
 [[ -z "$(git status --porcelain)" ]] || { git status --short | head -20; die "working tree is not clean"; }
 # Earlier SocialHub build outputs are regenerated on every run; keep the small Mac disk free.
+keep_build="${SOCIALHUB_APPLE_CORE_FROM_BUILD:-}"
+if (( resume )); then keep_build="$build"; fi
+[[ "$keep_build" =~ ^[0-9]{1,18}$ ]] || keep_build=""
 rm -rf "$root"/apple/build/mac-check-* "$root"/apple/build/signal-import "$root"/apple/build/compile-check
-find "$root/apple/build" -maxdepth 1 -name 'testflight-*' -type d -mtime +2 -exec rm -rf {} + 2>/dev/null || true
+find "$root/apple/build" -maxdepth 1 -name 'testflight-*' ! -name "testflight-$keep_build" -type d -mtime +2 -exec rm -rf {} + 2>/dev/null || true
 out_early="$root/apple/build/preflight"; mkdir -p "$out_early"
 # Low disk space must never stop the workflow (owner rule): below SOCIALHUB_CLEANUP_BELOW_GB the
 # safe cleanup (apple/scripts/mac-free-space.sh) runs toward SOCIALHUB_CLEANUP_TARGET_GB and logs
@@ -162,7 +165,8 @@ clean_below="${SOCIALHUB_CLEANUP_BELOW_GB:-30}"
 free_gb="$(df -g "$HOME" | awk 'NR==2 {print $4}')"
 if (( free_gb < clean_below )); then
   say "only ${free_gb} GB free (< ${clean_below} GB): running the safe disk cleanup"
-  "$root/apple/scripts/mac-free-space.sh" --target-gb "${SOCIALHUB_CLEANUP_TARGET_GB:-40}" | tee "$out_early/free-space.log"
+  SOCIALHUB_KEEP_TESTFLIGHT_BUILD="$keep_build" "$root/apple/scripts/mac-free-space.sh" \
+    --target-gb "${SOCIALHUB_CLEANUP_TARGET_GB:-40}" | tee "$out_early/free-space.log"
   free_gb="$(df -g "$HOME" | awk 'NR==2 {print $4}')"
 fi
 (( free_gb >= need_gb )) || die "only ${free_gb} GB free on this Mac after the safe cleanup (see the [free-space] lines); a release needs at least ${need_gb} GB. Free space by hand on the Mac (for example unused simulators in Xcode > Settings > Components) and rerun"
@@ -187,7 +191,8 @@ if (( resume )); then
   original="$(<"$out/source-commit")"
   [[ "$original" =~ ^[0-9a-f]{40}$ ]] && git merge-base --is-ancestor "$original" "$commit" \
     || die "the archive's source commit is invalid or does not precede this release"
-  git diff --quiet "$original" "$commit" -- . ':(exclude)scripts/apple-testflight.sh' ':(exclude)scripts/apple-remote-release.sh' \
+  git diff --quiet "$original" "$commit" -- . ':(exclude)scripts/apple-testflight.sh' \
+    ':(exclude)scripts/apple-remote-release.sh' ':(exclude)apple/scripts/mac-free-space.sh' \
     || die "application source changed since the saved archives"
   (( ! ios )) || grep -q '^\*\* ARCHIVE SUCCEEDED \*\*$' "$out/archive-SocialHub-iOS.log" || die "no successful iOS archive"
   (( ! mac )) || grep -q '^\*\* ARCHIVE SUCCEEDED \*\*$' "$out/archive-SocialHub-macOS.log" || die "no successful macOS archive"
