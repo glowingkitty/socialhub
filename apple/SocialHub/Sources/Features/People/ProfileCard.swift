@@ -88,9 +88,9 @@ struct ProfileCardFace: View {
             CardCover(person: person)
                 .frame(width: side, height: side)
                 .clipped()
-            if !portraitReveal, CardCover.hasCover(person) {
+            if !portraitReveal {
                 CardCover(person: person)
-                    .grayscale(1)
+                    .grayscale(ProfileBackgrounds.shown(for: person) == nil ? 0 : 1)
                     .frame(width: side, height: side)
                     .clipped()
                     .opacity(revealed ? 0 : 1)
@@ -146,43 +146,17 @@ struct ProfileCardFace: View {
     }
 }
 
-/// Cover photo: the contact's stored photo (web uses it as the cover too), or the contact
-/// placeholder (grey with a lighter circle top right).
+/// A stored background or generated cover. The portrait always has its own layer.
 struct CardCover: View {
     let person: Person
 
-    static func isContact(_ person: Person) -> Bool {
-        ContactBook.photoId(fromPath: person.cover) != nil || person.id.hasPrefix(PeopleDirectory.contactPrefix)
-    }
-
-    /// Something to draw: a contact's photo or placeholder, or a background.
-    static func hasCover(_ person: Person) -> Bool { isContact(person) || ProfileBackgrounds.shown(for: person) != nil }
-
     var body: some View {
-        if Self.isContact(person) { contact } else if let background = ProfileBackgrounds.shown(for: person) {
+        if let backgroundId = ContactBook.photoId(fromPath: person.cover) {
+            ContactPhotoFill(photoId: backgroundId, name: "", showsInitials: false)
+        } else if let background = ProfileBackgrounds.shown(for: person) {
             BackgroundFill(path: background.card, crop: background.crop.card, placeholderKey: "cover/\(person.id)")
         } else {
-            // No background: the card's surface colour.
-            Color.clear
-        }
-    }
-
-    @ViewBuilder private var contact: some View {
-        if let photoId = ContactBook.photoId(fromPath: person.cover) {
-            ContactPhotoFill(photoId: photoId, name: person.name, showsInitials: false)
-        } else if person.id.hasPrefix(PeopleDirectory.contactPrefix), person.cover.isEmpty {
-            GeometryReader { proxy in
-                let side = proxy.size.width
-                ZStack(alignment: .topLeading) {
-                    Color.hex(0xd9d4cc)
-                    Circle().fill(Color.hex(0xebe6de))
-                        .frame(width: side * 0.75, height: side * 0.75)
-                        .offset(x: side * (250 - 120) / 320, y: side * (70 - 120) / 320)
-                }
-            }
-            .clipped()
-        } else {
-            WebPhoto(path: person.cover, placeholderKey: "cover/\(person.id)")
+            GeneratedProfileBackground(id: person.id)
         }
     }
 }

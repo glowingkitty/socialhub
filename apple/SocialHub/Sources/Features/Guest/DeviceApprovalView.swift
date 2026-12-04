@@ -34,9 +34,7 @@ struct DeviceApprovalView: View {
         }
         .font(.lexend(14))
         .foregroundStyle(theme.ink)
-        .padding(24)
-        .frame(width: 350)
-        .background(theme.surface)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func submit(_ review: PairingApproval?) {

@@ -670,9 +670,10 @@ impl<T: Transport> Client<T> {
         let connections = &self.state["connections"];
         // Older journals only retained the pinned keys. Reload those rows once to recover names.
         let cached = connections["revision"].as_u64().filter(|_| {
-            connections["rows"]
-                .as_object()
-                .is_some_and(|rows| rows.values().all(|row| row["username"].is_string()))
+            connections["rows"].as_object().is_some_and(|rows| {
+                rows.values()
+                    .all(|row| row["username"].is_string() && row.get("connected_at").is_some())
+            })
         });
         let response = match cached {
             Some(r) => self.query("/connections", "since", &r.to_string())?,
@@ -692,7 +693,7 @@ impl<T: Transport> Client<T> {
             if row["active"] == false {
                 rows.remove(&id);
             } else {
-                let mut cached = json!({"username":peer["username"],"min_met_version":row["min_met_version"],"min_close_version":row["min_close_version"]});
+                let mut cached = json!({"username":peer["username"],"min_met_version":row["min_met_version"],"min_close_version":row["min_close_version"],"connected_at":row["connected_at"]});
                 // Public interests (docs/specs/interests.md); a change bumps the row's revision.
                 if peer["interests"].is_object() {
                     cached["interests"] = peer["interests"].clone();

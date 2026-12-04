@@ -31,34 +31,40 @@ struct ChatScreen: View {
     @State private var jumpId: String?
     @State private var jumpCount = 0
 
-    private var messageMenuOpen: Bool {
-        if case .actions? = controls { return true }
-        return false
+    private var focusedMessage: String? {
+        if case .actions(let id)? = controls { return id }
+        return nil
     }
 
     var body: some View {
         ZStack {
             chatBody
-                .blur(radius: messageMenuOpen ? 7 : 0)
-                .accessibilityHidden(messageMenuOpen)
-            if let controls, let chat = model.conversation(conversationId) {
-                ChatMessageControlSheet(panel: controls, chat: chat, close: { self.controls = nil },
-                                        show: { self.controls = $0 }, reply: { reply = $0 },
-                                        select: { toggleSelected($0.id) }, submit: { action in
-                    try await model.runMessageAction(action, in: conversationId)
-                    if case .hide = action { selection = nil }
-                    if case .delete = action { selection = nil }
-                }, forward: { messages, destinations in
-                    for destination in model.state.conversations where destinations.contains(destination.id) {
-                        for message in messages {
-                            try await model.forwardChatMessage(message, from: conversationId, to: destination.id)
+                .overlayPreferenceValue(MessageBubbleBounds.self) { anchors in
+                    GeometryReader { proxy in
+                        #if os(macOS)
+                        if controls == nil, selection == nil, let chat = model.conversation(conversationId) {
+                            MessageSecondaryClick { point in
+                                guard let log = anchors[MessageBubbleBounds.log], proxy[log].contains(point),
+                                      let message = chat.messages.first(where: { message in
+                                    message.upload == nil && anchors[message.id].map { proxy[$0].contains(point) } == true
+                                }) else { return false }
+                                controls = .actions(message.id)
+                                return true
+                            }
+                        }
+                        #endif
+                        if let id = focusedMessage, let anchor = anchors[id], let controls,
+                           let chat = model.conversation(conversationId) {
+                            messageControls(controls, chat: chat, anchor: proxy[anchor])
+                                .id(controls)
                         }
                     }
-                    selection = nil
-                })
-                .id(controls)
-                .transition(.opacity.combined(with: .scale(scale: reduced ? 1 : 0.96)))
-                .zIndex(3)
+                }
+            if let controls, focusedMessage == nil, let chat = model.conversation(conversationId) {
+                messageControls(controls, chat: chat)
+                    .id(controls)
+                    .transition(.opacity.combined(with: .scale(scale: reduced ? 1 : 0.96)))
+                    .zIndex(3)
             }
             if groupInfoOpen {
                 GroupInfoView(conversationId: conversationId, close: { animate(reduced, Motion.small(reduced:)) { groupInfoOpen = false } })
@@ -69,6 +75,23 @@ struct ChatScreen: View {
         .animation(Motion.small(reduced: reduced), value: controls)
     }
 
+    private func messageControls(_ panel: MessageControlPanel, chat: Conversation, anchor: CGRect? = nil) -> some View {
+        ChatMessageControlSheet(panel: panel, chat: chat, anchor: anchor, close: { controls = nil },
+                                show: { controls = $0 }, reply: { reply = $0 },
+                                select: { toggleSelected($0.id) }, submit: { action in
+            try await model.runMessageAction(action, in: conversationId)
+            if case .hide = action { selection = nil }
+            if case .delete = action { selection = nil }
+        }, forward: { messages, destinations in
+            for destination in model.state.conversations where destinations.contains(destination.id) {
+                for message in messages {
+                    try await model.forwardChatMessage(message, from: conversationId, to: destination.id)
+                }
+            }
+            selection = nil
+        })
+    }
+
     private var chatBody: some View {
         GeometryReader { proxy in
             VStack(spacing: 0) {
@@ -76,12 +99,13 @@ struct ChatScreen: View {
                     ChatHeader(conversation: chat, partner: model.chatPartner(chat), backTitle: model.breadcrumbTitle,
                                met: model.chatMet(chat), back: back, viewProfile: viewProfile,
                                showOptions: { controls = .chatOptions })
+                        .blur(radius: focusedMessage == nil ? 0 : 7)
                     if let selection { selectionBar(chat, selection) }
-                    pinBar(chat)
+                    pinBar(chat).blur(radius: focusedMessage == nil ? 0 : 7)
                     ChatMessageLog(conversation: chat, width: proxy.size.width,
                                    openMedia: openMedia, showActions: { controls = .actions($0.id) },
                                    showReaction: showReaction, expireMedia: expireMedia,
-                                   selection: selection, onSelect: toggleSelected,
+                                   selection: selection, focusedMessage: focusedMessage, onSelect: toggleSelected,
                                    jumpId: jumpId, jumpCount: jumpCount, jump: jump)
                         .onPinchClose(enabled: true, back)
                     if let reply {
@@ -90,6 +114,7 @@ struct ChatScreen: View {
                             ChatControlButton(title: "×") { self.reply = nil }.accessibilityLabel("Dismiss reply")
                             Spacer()
                         }.padding(.horizontal, 12).padding(.vertical, 4)
+                            .blur(radius: focusedMessage == nil ? 0 : 7)
                     }
                     if selection == nil {
                         MessageComposer(onSend: send, onSticker: sendSticker,
@@ -112,6 +137,7 @@ struct ChatScreen: View {
                                             reply = nil
                                         })
                             .id(chat.id)
+                            .blur(radius: focusedMessage == nil ? 0 : 7)
                     }
                 } else {
                     missing
@@ -130,7 +156,7 @@ struct ChatScreen: View {
         .onDisappear {
             if model.guest.live?.openChatId == conversationId { model.setOpenLiveChat(nil) }
         }
-        .coverPresentation(item: $viewer, onDismiss: closeViewer) { target in
+        .postViewerPresentation(item: $viewer, onDismiss: closeViewer) { target in
             ChatMediaViewer(chatId: conversationId, start: target, close: closeViewer)
         }
         .accessibilityElement(children: .contain)
@@ -386,6 +412,15 @@ struct ChatHeader: View {
 // MARK: - Messages
 
 /// The scrolling message log; stays at the newest message when one arrives.
+private struct MessageBubbleBounds: PreferenceKey {
+    static let defaultValue: [String: Anchor<CGRect>] = [:]
+    static let log = "chat-log-viewport"
+
+    static func reduce(value: inout [String: Anchor<CGRect>], nextValue: () -> [String: Anchor<CGRect>]) {
+        value.merge(nextValue()) { _, latest in latest }
+    }
+}
+
 struct ChatMessageLog: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -399,6 +434,7 @@ struct ChatMessageLog: View {
     var showReaction: (Message, ChatReaction) -> Void = { _, _ in }
     var expireMedia: (String) -> Void = { _ in }
     var selection: Set<String>? = nil
+    var focusedMessage: String? = nil
     var onSelect: (String) -> Void = { _ in }
     var jumpId: String? = nil
     var jumpCount = 0
@@ -423,6 +459,15 @@ struct ChatMessageLog: View {
                         .frame(maxWidth: .infinity)
                         .padding(.top, 4.8)
                         .padding(.bottom, 24)
+                    if let meeting = ChatMet.historyLine(conversation, people: model.state.people, contacts: model.state.contacts) {
+                        Text(meeting)
+                            .font(.lexend(11.5))
+                            .foregroundStyle(theme.muted)
+                            .multilineTextAlignment(.center)
+                            .padding(.horizontal, 12.8).padding(.bottom, 12)
+                            .blur(radius: focusedMessage == nil ? 0 : 7)
+                            .accessibilityIdentifier("chat-meeting-date")
+                    }
                     if conversation.group?.pending == true {
                         Text("This device is being added to the group. Open SocialHub on one of your other devices, or wait for an admin.")
                             .font(.lexend(11.2, .medium)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
@@ -435,6 +480,7 @@ struct ChatMessageLog: View {
                     ForEach(conversation.messages) { message in
                         if message.call != nil {
                             CallLineView(message: message)
+                                .blur(radius: focusedMessage == nil ? 0 : 7)
                         } else if let system = message.system {
                             // Group events: a centred line (web `.system-line`).
                             HStack(spacing: 6) {
@@ -450,10 +496,13 @@ struct ChatMessageLog: View {
                             .padding(.vertical, 6.4)
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("system-line")
+                            .blur(radius: focusedMessage == nil ? 0 : 7)
                         } else {
                             messageRow(message, authorColor: senderColors[message.authorId])
                                 .id(message.id)
                                 .padding(.vertical, 3.2)
+                                .blur(radius: focusedMessage == nil || focusedMessage == message.id ? 0 : 7)
+                                .accessibilityHidden(focusedMessage != nil && focusedMessage != message.id)
                                 .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
                         }
                     }
@@ -476,11 +525,13 @@ struct ChatMessageLog: View {
                     if highlighted == jumpId { withAnimation { highlighted = nil } }
                 }
             }
+            .scrollDisabled(focusedMessage != nil)
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)
             .coordinateSpace(name: "chat-message-log")
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { viewportHeight = $0 }
             .accessibilityIdentifier("chat-messages")
+            .transformAnchorPreference(key: MessageBubbleBounds.self, value: .bounds) { $0[MessageBubbleBounds.log] = $1 }
             .onAppear { reader.scrollTo(Self.bottomId, anchor: .bottom) }
             // A new message keeps you at the newest only when you were there or sent it; reading
             // older messages is never interrupted (web ChatsPage `stick`).
@@ -570,13 +621,6 @@ struct ChatMessageLog: View {
         .accessibilityAction(named: Text("Message actions")) {
             if selection == nil && message.upload == nil { showActions(message) }
         }
-        #if os(macOS)
-        .background {
-            if selection == nil && message.upload == nil {
-                MessageSecondaryClick { showActions(message) }
-            }
-        }
-        #endif
     }
 
     @ViewBuilder private func selectionCheck(_ message: Message) -> some View {
@@ -643,6 +687,7 @@ struct MessageBubble: View {
         HStack(spacing: 0) {
             if own { Spacer(minLength: 0) }
             content
+                .anchorPreference(key: MessageBubbleBounds.self, value: .bounds) { [message.id: $0] }
                 .frame(maxWidth: maxWidth, alignment: own ? .trailing : .leading)
             if !own { Spacer(minLength: 0) }
         }

@@ -103,12 +103,14 @@ struct ChatMessageControlSheet: View {
     @Environment(\.theme) private var theme
     let panel: MessageControlPanel
     let chat: Conversation
+    var anchor: CGRect?
     let close: () -> Void
     let show: (MessageControlPanel) -> Void
     let reply: (Message) -> Void
     let select: (Message) -> Void
     let submit: (ChatMessageAction) async throws -> Void
     let forward: ([Message], Set<String>) async throws -> Void
+    @State private var menuHeight: CGFloat = 340
     @State private var edited = ""
     @State private var browseEmoji = false
     @State private var query = ""
@@ -122,14 +124,47 @@ struct ChatMessageControlSheet: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { if !busy { close() } }
-            ViewThatFits(in: .vertical) {
-                card
-                ScrollView { card }.scrollBounceBehavior(.basedOnSize)
+            if let anchor {
+                GeometryReader { proxy in
+                    let size = proxy.size
+                    let width = min(278, max(1, size.width - 16))
+                    let height = min(menuHeight, max(1, size.height - 16))
+                    let below = anchor.maxY + 6
+                    let above = anchor.minY - height - 6
+                    let own: Bool = { if case let .actions(id) = panel { return message(id)?.authorId == "me" }; return false }()
+                    let hasMedia: Bool = {
+                        if case let .actions(id) = panel { return message(id)?.media?.contains(where: ChatMediaLogic.isVisual) == true }
+                        return false
+                    }()
+                    let side = own ? anchor.minX - width + 10 : anchor.maxX - 10
+                    let beside = hasMedia && side >= 8 && side + width <= size.width - 8
+                    let left = min(max(8, beside ? side : own ? anchor.maxX - width : anchor.minX),
+                                   max(8, size.width - width - 8))
+                    let top = beside ? min(max(8, anchor.minY), max(8, size.height - height - 8))
+                        : below + height <= size.height - 8 ? below
+                        : (above >= 8 ? above : max(8, size.height - height - 8))
+                    Color.clear.contentShape(Rectangle()).onTapGesture { if !busy { close() } }
+                    ViewThatFits(in: .vertical) {
+                        card
+                        ScrollView { card }.scrollBounceBehavior(.basedOnSize)
+                    }
+                    .frame(width: width)
+                    .frame(maxHeight: max(1, size.height - 16))
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { menuHeight = $0 }
+                    .padding(.leading, left)
+                    .padding(.top, top)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+            } else {
+                Color.black.opacity(0.35).ignoresSafeArea().onTapGesture { if !busy { close() } }
+                ViewThatFits(in: .vertical) {
+                    card
+                    ScrollView { card }.scrollBounceBehavior(.basedOnSize)
+                }
+                .frame(maxWidth: 420, maxHeight: 390)
+                .background(cardSurface)
+                .padding(10)
             }
-            .frame(maxWidth: 420, maxHeight: isActions ? 690 : 390)
-            .background { if !isActions { cardSurface } }
-            .padding(10)
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-message-dialog")
@@ -258,21 +293,6 @@ struct ChatMessageControlSheet: View {
                 .frame(maxWidth: .infinity)
             }
         }
-        let own = message.authorId == "me"
-        let groupSender = GroupChats.isGroup(chat) && !own
-        let person = groupSender ? model.person(message.authorId) : nil
-        HStack(alignment: .bottom, spacing: 8) {
-            if groupSender { ChatSenderAvatar(person: person, id: message.authorId) }
-            MessageBubble(message: message, own: own, authorName: groupSender ? chatSenderName(person) : nil,
-                          authorColorSlot: chatSenderColors(chat)[message.authorId], maxWidth: 360,
-                          chat: chat, quote: message.details?.replyTo.flatMap(self.message))
-        }
-        .frame(maxHeight: 224, alignment: .top)
-        .clipped()
-        .allowsHitTesting(false)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(message.text.isEmpty ? "Selected media message" : message.text)
-        .accessibilityIdentifier("chat-focused-message")
         let visible = message.details?.deleted != true && message.details?.expiry == nil
         VStack(alignment: .leading, spacing: 0) {
             if visible {
@@ -321,20 +341,21 @@ struct ChatMessageControlSheet: View {
 #if os(macOS)
 /// The native secondary click opens the custom message menu on macOS.
 struct MessageSecondaryClick: NSViewRepresentable {
-    let action: () -> Void
+    let action: (CGPoint) -> Bool
     func makeNSView(context: Context) -> Monitor { Monitor() }
     func updateNSView(_ view: Monitor, context: Context) { view.action = action }
 
     final class Monitor: NSView {
-        var action: (() -> Void)?
+        override var isFlipped: Bool { true }
+        var action: ((CGPoint) -> Bool)?
         private var token: Any?
         override func viewDidMoveToWindow() {
             if let token { NSEvent.removeMonitor(token); self.token = nil }
             guard window != nil else { return }
             token = NSEvent.addLocalMonitorForEvents(matching: .rightMouseDown) { [weak self] event in
-                guard let self, event.window == self.window,
-                      self.visibleRect.contains(self.convert(event.locationInWindow, from: nil)) else { return event }
-                self.action?()
+                guard let self, event.window === self.window else { return event }
+                let point = self.convert(event.locationInWindow, from: nil)
+                guard self.bounds.contains(point), self.action?(point) == true else { return event }
                 return nil
             }
         }

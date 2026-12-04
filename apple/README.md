@@ -170,13 +170,11 @@ standard algorithm, not provided within the Apple operating system" must upload 
 declaration when it is distributed on the App Store in France. Nothing is proprietary, so no CCATS is
 needed (US: mass-market encryption, Category 5 Part 2, 5D992.c).
 
-The iOS and macOS beta plists set `ITSAppUsesNonExemptEncryption` to `NO` for the
-existing TestFlight distribution. App Store Connect recorded that classification for iOS
-build `202612040002` and macOS build `202611252151`. Later Mac builds omitted the key
-and App Store Connect opened a questionnaire for each upload. The build reuses the recorded
-Mac classification. Review it again if the release territories or cryptography change.
-For French App Store distribution, upload the requested declaration and record the approved
-`ITSEncryptionExportComplianceCode`.
+The iOS/iPadOS, macOS and watchOS plists share the TestFlight export declaration in
+`apple/project.yml`. It is `NO` for the current classification of published standard
+algorithms with France excluded. The release verifies the key in all three signed apps.
+App Store Connect manages the distribution territories. For French App Store distribution,
+upload the requested declaration and record the approved `ITSEncryptionExportComplianceCode`.
 
 ## Written but unrun
 

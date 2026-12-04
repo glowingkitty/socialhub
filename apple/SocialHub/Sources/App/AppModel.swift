@@ -252,6 +252,9 @@ final class AppModel: DemoStateHolder {
         if Self.stickerFixtureRequested { Task { await self.seedStickerFixture() } }
     }
 
+    var contactPhotoRevision = 0
+    @ObservationIgnored var loadingContactPhotos: Set<String> = []
+
     // MARK: Live core
 
     /// Starts (or reopens) the live session once the UI shows.

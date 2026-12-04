@@ -55,7 +55,7 @@ struct PostMediaViewer: View {
     @State private var overlaysFaded = false
     /// Measured per post: its two-line caption preview is really cut.
     @State private var captionCut: [String: Bool] = [:]
-    @AppStorage("socialhub-video-muted") private var muted = true
+    @State private var muted = false
     @State private var playback = PostVideoPlayback()
     @State private var scrubTime: Double?
     @State private var scale: CGFloat = 1

@@ -7,6 +7,7 @@
 // Web counterpart: frontend/src/lib/backend/real.ts (navigator.credentials.get / create)
 import AuthenticationServices
 import CryptoKit
+import OSLog
 import SocialHubKit
 #if canImport(UIKit)
 import UIKit
@@ -16,11 +17,13 @@ import AppKit
 
 struct SystemPasskeys: PasskeyAuthorizer {
     func assert(_ request: PasskeyRequest) async throws -> PasskeyAssertion {
-        let credential = try await PasskeyCeremony.run { () -> ASAuthorizationRequest in
+        let credential = try await PasskeyCeremony.run(stage: request.prfSalt == nil ? "discover" : "unlock") { () -> ASAuthorizationRequest in
             let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: request.rpId)
             let assertion = provider.createCredentialAssertionRequest(challenge: request.challenge)
-            assertion.allowedCredentials = request.allowCredentialIds.map {
-                ASAuthorizationPlatformPublicKeyCredentialDescriptor(credentialID: $0)
+            if !request.allowCredentialIds.isEmpty {
+                assertion.allowedCredentials = request.allowCredentialIds.map {
+                    ASAuthorizationPlatformPublicKeyCredentialDescriptor(credentialID: $0)
+                }
             }
             assertion.userVerificationPreference = request.userVerificationRequired ? .required : .preferred
             if let salt = request.prfSalt {
@@ -37,7 +40,7 @@ struct SystemPasskeys: PasskeyAuthorizer {
     }
 
     func register(_ creation: PasskeyCreation) async throws -> PasskeyRegistration {
-        let credential = try await PasskeyCeremony.run { () -> ASAuthorizationRequest in
+        let credential = try await PasskeyCeremony.run(stage: "register") { () -> ASAuthorizationRequest in
             let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: creation.rpId)
             let registration = provider.createCredentialRegistrationRequest(challenge: creation.challenge,
                                                                             name: creation.userName, userID: creation.userId)
@@ -66,12 +69,17 @@ private final class PasskeyCeremony: NSObject, ASAuthorizationControllerDelegate
     private var continuation: CheckedContinuation<ASAuthorizationCredential, Error>?
     private var controller: ASAuthorizationController?
     private let anchor: ASPresentationAnchor
+    private let stage: String
+    private static let logger = Logger(subsystem: "dev.socialhub.app", category: "Passkey")
     /// Keeps the running ceremony alive until the OS answers.
     private static var running: PasskeyCeremony?
 
-    init(anchor: ASPresentationAnchor) { self.anchor = anchor }
+    init(anchor: ASPresentationAnchor, stage: String) {
+        self.anchor = anchor
+        self.stage = stage
+    }
 
-    static func run(_ makeRequest: @MainActor @escaping () -> ASAuthorizationRequest) async throws -> ASAuthorizationCredential {
+    static func run(stage: String, _ makeRequest: @MainActor @escaping () -> ASAuthorizationRequest) async throws -> ASAuthorizationCredential {
         guard running == nil else { throw CoreError("passkey_failed") }
         #if canImport(UIKit)
         let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
@@ -80,9 +88,12 @@ private final class PasskeyCeremony: NSObject, ASAuthorizationControllerDelegate
         #else
         let window = NSApplication.shared.keyWindow ?? NSApplication.shared.mainWindow
         #endif
-        guard let window else { throw CoreError("passkey_failed") }
+        guard let window else {
+            logger.error("No presentation window for passkey \(stage, privacy: .public)")
+            throw CoreError("passkey_window_unavailable")
+        }
         return try await withCheckedThrowingContinuation { continuation in
-            let ceremony = PasskeyCeremony(anchor: window)
+            let ceremony = PasskeyCeremony(anchor: window, stage: stage)
             ceremony.continuation = continuation
             let controller = ASAuthorizationController(authorizationRequests: [makeRequest()])
             controller.delegate = ceremony
@@ -100,9 +111,15 @@ private final class PasskeyCeremony: NSObject, ASAuthorizationControllerDelegate
     }
 
     nonisolated func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
+        let osError = error as NSError
+        let code = osError.code
         let cancelled = (error as? ASAuthorizationError)?.code == .canceled
-        let message = cancelled ? "passkey_cancelled" : "passkey_failed"
-        MainActor.assumeIsolated { finish(.failure(CoreError(message))) }
+        MainActor.assumeIsolated {
+            if !cancelled {
+                Self.logger.error("Passkey \(self.stage, privacy: .public) failed with OS code \(code, privacy: .public)")
+            }
+            finish(.failure(CoreError(cancelled ? "passkey_cancelled" : "passkey_\(stage)_failed")))
+        }
     }
 
     nonisolated func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {

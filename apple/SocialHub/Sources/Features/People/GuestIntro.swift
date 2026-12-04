@@ -97,23 +97,7 @@ struct GuestSignupPreview: View {
     private var tabs: [String] { model.guest.isLive ? ["Sign up", "Log in"] : ["Sign up", "Log in", "Link device"] }
 
     var body: some View {
-        sheet
-    }
-
-    @ViewBuilder
-    private var sheet: some View {
-        // The live forms grow with their steps and scroll; the fixture preview keeps its layout.
-        if model.guest.isLive {
-            ScrollView { content }
-                .frame(maxWidth: 432)
-                .foregroundStyle(theme.ink)
-                .background(theme.surface)
-        } else {
-            content
-                .frame(maxWidth: 432)
-                .foregroundStyle(theme.ink)
-                .background(theme.surface)
-        }
+        AccountDialogOverlay(label: "SocialHub account", close: onClose) { content }
     }
 
     private var content: some View {
@@ -129,10 +113,26 @@ struct GuestSignupPreview: View {
                     .buttonStyle(.pressable)
                     .accessibilityLabel("Close")
                 }
-                Picker("Account options", selection: $tab) {
-                    ForEach(tabs, id: \.self) { Text($0).tag($0) }
+                HStack(spacing: 3) {
+                    ForEach(tabs, id: \.self) { label in
+                        Button {
+                            tab = label
+                        } label: {
+                            Text(label)
+                                .font(.lexend(12.8, tab == label ? .semibold : .regular))
+                                .foregroundStyle(tab == label ? theme.ink : theme.muted)
+                                .frame(maxWidth: .infinity, minHeight: 42)
+                                .background(tab == label ? theme.surface : .clear,
+                                            in: RoundedRectangle(cornerRadius: 11.2))
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(tab == label ? .isSelected : [])
+                    }
                 }
-                .pickerStyle(.segmented)
+                .padding(3)
+                .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 14))
+                .accessibilityLabel("Account options")
                 if model.guest.isLive {
                     if tab == "Log in" { LiveLoginForm(done: onClose) } else { LiveSignupForm(done: onClose) }
                 } else {
@@ -146,8 +146,45 @@ struct GuestSignupPreview: View {
                         .accessibilityIdentifier("guest-signup-web-only")
                 }
             }
-            .padding(24)
     }
+}
+
+/// The centred web account dialog used for sign-in, sign-up and device approval.
+struct AccountDialogOverlay<Content: View>: View {
+    @Environment(\.theme) private var theme
+    let label: String
+    let close: () -> Void
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        GeometryReader { proxy in
+            let padding = min(24, max(16, proxy.size.width * 0.04))
+            let shape = RoundedRectangle(cornerRadius: 23, style: .continuous)
+            ZStack {
+                Color(red: 15 / 255, green: 18 / 255, blue: 16 / 255).opacity(0.52)
+                    .ignoresSafeArea()
+                    .onTapGesture(perform: close)
+                    .accessibilityHidden(true)
+                ViewThatFits(in: .vertical) {
+                    content().padding(padding)
+                    ScrollView { content().padding(padding) }
+                }
+                .frame(width: min(432, max(0, proxy.size.width - 32)))
+                .foregroundStyle(theme.ink)
+                .background(theme.surface, in: shape)
+                .clipShape(shape)
+                .overlay(shape.strokeBorder(theme.line, lineWidth: 1).allowsHitTesting(false))
+                .shadow(color: theme.shadow, radius: 3, y: 3)
+                .padding(.vertical, 16)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(label)
+                .accessibilityAddTraits(.isModal)
+                .accessibilityAction(.escape, close)
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+        }
+    }
+
 }
 
 /// The signup Username field: checked 300 ms after typing (the server's `username_check` in

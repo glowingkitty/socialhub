@@ -850,6 +850,7 @@ struct ConnectionRow {
     min_met_version: i32,
     min_close_version: i32,
     revision: i64,
+    connected_at: Option<chrono::DateTime<chrono::Utc>>,
 }
 async fn connections(
     State(s): State<AppState>,
@@ -862,7 +863,7 @@ async fn connections(
     }
     let mut c = s.pool.acquire().await?;
     let rows: Vec<ConnectionRow> = sqlx::query_as(
-        "SELECT peer_id,active,min_met_version,min_close_version,revision FROM connections WHERE owner_id=$1 AND ($2::bigint IS NULL OR revision>$2) AND ($2::bigint IS NOT NULL OR active)",
+        "SELECT c.peer_id,c.active,c.min_met_version,c.min_close_version,c.revision,coalesce(r.decided_at,r.created_at) AS connected_at FROM connections c LEFT JOIN connection_requests r ON r.id=c.request_id WHERE c.owner_id=$1 AND ($2::bigint IS NULL OR c.revision>$2) AND ($2::bigint IS NOT NULL OR c.active)",
     )
     .bind(&a.id)
     .bind(q.since)
@@ -896,7 +897,7 @@ async fn connections(
     let mut result = Vec::with_capacity(rows.len());
     for p in rows {
         let a = accounts.get(&p.peer_id).ok_or_else(ApiError::unavailable)?;
-        result.push(json!({"peer":public(a),"active":p.active,"min_met_version":p.min_met_version,"min_close_version":p.min_close_version,"revision":p.revision}));
+        result.push(json!({"peer":public(a),"active":p.active,"min_met_version":p.min_met_version,"min_close_version":p.min_close_version,"revision":p.revision,"connected_at":p.connected_at.map(timestamp)}));
     }
     // `active_count` lets a client with a cached list notice rows it can no longer see.
     Ok(Json(

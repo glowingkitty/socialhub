@@ -58,6 +58,7 @@ struct ContactPhotoView: View {
 /// Shows the cached thumbnail at once, else loads it in the background (`.task(id:)` restarts
 /// when the photo id or size changes, so an edited photo appears immediately).
 struct ContactPhotoContent: View {
+    @Environment(AppModel.self) private var model
     let photoId: String?
     let name: String
     let showsInitials: Bool
@@ -77,7 +78,7 @@ struct ContactPhotoContent: View {
         Color.hex(0xeee6d9)
             .overlay { face }
             .clipped()
-            .task(id: key) { await load() }
+            .task(id: "\(key):\(model.contactPhotoRevision)") { await load() }
     }
 
     @ViewBuilder
@@ -96,7 +97,8 @@ struct ContactPhotoContent: View {
     private var currentImage: CGImage? {
         guard let photoId, !photoId.isEmpty else { return nil }
         if let hit = ContactPhotoThumbnails.shared.cached(photoId, pixels: pixels) { return hit }
-        return loaded?.key == key ? loaded?.image : nil
+        return (loaded?.key == key ? loaded?.image : nil)
+            ?? ContactPhotoThumbnails.shared.cached(photoId, pixels: ContactPhotoThumbnails.listPixels)
     }
 
     private func load() async {

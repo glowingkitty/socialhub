@@ -37,6 +37,15 @@ struct ShellMetrics: Equatable {
     static let fallback = ShellMetrics(wide: false, contentWidth: 402, topInset: 80, bottomInset: 150)
 }
 
+private struct PostViewportHeightKey: EnvironmentKey { static let defaultValue: CGFloat = 844 }
+
+extension EnvironmentValues {
+    var postViewportHeight: CGFloat {
+        get { self[PostViewportHeightKey.self] }
+        set { self[PostViewportHeightKey.self] = newValue }
+    }
+}
+
 private struct InContextPaneKey: EnvironmentKey { static let defaultValue = false }
 extension EnvironmentValues {
     /// True for detail pages shown in the wide layout's rounded pane (no top bar above them).
@@ -286,6 +295,18 @@ struct AppShell: View {
                         .id(kind)
                         .zIndex(29)
                 }
+                if let code = model.deviceApprovalCode {
+                    AccountDialogOverlay(label: "Link a device", close: { model.deviceApprovalCode = nil }) {
+                        DeviceApprovalView(code: code) { model.deviceApprovalCode = nil }
+                    }
+                    .zIndex(26)
+                    .transition(.opacity)
+                }
+                if model.guest.signupOpen {
+                    GuestSignupPreview(initialTab: model.guest.signupTab) { model.guest.signupOpen = false }
+                        .zIndex(25)
+                        .transition(.opacity)
+                }
                 if let live = model.guest.live, let step = live.signupPhotoStep, !model.guest.signupOpen {
                     SignupPhotosSheet(live: live, step: step)
                         .zIndex(31)
@@ -377,6 +398,7 @@ struct AppShell: View {
                         .transition(.opacity)
                 }
             }
+            .environment(\.postViewportHeight, proxy.size.height)
             .environment(\.scrollChrome, chrome)
             .environment(\.scrollActivity, { idle.touch() })
             // The open post menu sits over everything under its card's options button.
@@ -434,6 +456,7 @@ struct AppShell: View {
             .animation(Motion.small(reduced: reduced), value: model.overlay)
             .animation(Motion.fade, value: model.toast)
             .animation(Motion.fade, value: model.guest.prompt)
+            .animation(Motion.fade, value: model.guest.signupOpen)
             .animation(Motion.fade, value: model.guest.legalDoc)
             .animation(Motion.fade, value: model.inviteLink)
             .animation(Motion.fade, value: model.postDialog)
@@ -446,13 +469,8 @@ struct AppShell: View {
                                 || model.commentMenu != nil || model.itemSheet != nil)
             .onChange(of: model.topRoute) { _, _ in model.postMenu = nil; model.commentMenu = nil }
             .onChange(of: model.section) { _, _ in model.postMenu = nil; model.commentMenu = nil }
-            .sheet(isPresented: Bindable(model.guest).signupOpen, onDismiss: { model.guest.signupTab = "Sign up" }) {
-                GuestSignupPreview(initialTab: model.guest.signupTab) { model.guest.signupOpen = false }
-                    .environment(model)
-                    .environment(\.theme, theme)
-                    #if os(iOS)
-                    .presentationDetents([.medium, .large])
-                    #endif
+            .onChange(of: model.guest.signupOpen) { _, open in
+                if !open { model.guest.signupTab = "Sign up" }
             }
             // The own verification status for the settings menu and the badge (web VerificationFlowHost).
             .task(id: model.guest.live?.isSignedIn) { await model.refreshVerification() }

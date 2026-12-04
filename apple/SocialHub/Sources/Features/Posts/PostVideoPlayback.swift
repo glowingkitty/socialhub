@@ -61,7 +61,7 @@ final class PostVideoPlayback {
         layer.player = player
         layer.videoGravity = .resizeAspect
         active = true
-        playing = localURL == nil
+        playing = true
 
         observers = [
             player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in

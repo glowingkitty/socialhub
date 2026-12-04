@@ -658,6 +658,46 @@ impl<T: Transport> Client<T> {
         Ok((pushed, again))
     }
 
+    /// Fill a missing date on an existing private place from the connection metadata.
+    /// The new value follows the same encrypted journal and record upload as any contact edit.
+    fn backfill_meeting_dates(&mut self) -> Result<()> {
+        for id in self.visible_ids() {
+            let Some(doc) = self.contact_doc(&id)? else {
+                continue;
+            };
+            let mut place = doc.field("met").clone();
+            if !place.is_object() || !place["date"].is_null() {
+                continue;
+            }
+            let peer = doc.live_accounts().into_iter().find_map(|account| {
+                (account["kind"] == "socialhub-peer")
+                    .then(|| {
+                        account["raw"]
+                            .as_str()?
+                            .strip_prefix("acct:")
+                            .map(str::to_owned)
+                    })
+                    .flatten()
+            });
+            let date = if let Some(peer) = peer {
+                self.state["connections"]["rows"][&peer]["connected_at"]
+                    .as_str()
+                    .map(str::to_owned)
+            } else {
+                doc.field("created_at")
+                    .as_u64()
+                    .filter(|ms| *ms > 0)
+                    .map(model::iso)
+            };
+            let Some(date) = date else { continue };
+            place["date"] = json!(date);
+            let mut edit = Edit::default();
+            edit.fields.insert("met".into(), place);
+            self.contact_edit_unsaved(Some(&id), edit, None, false)?;
+        }
+        Ok(())
+    }
+
     /// Pull, merge and push until every queued edit is on the server. Returns counts and the
     /// conflicts resolved in this run (edits overwritten by newer ones, edits of deleted contacts).
     pub fn sync_contacts(&mut self) -> Result<Value> {
@@ -668,6 +708,7 @@ impl<T: Transport> Client<T> {
         }
         self.contacts()["conflicts"] = json!([]);
         let mut pulled = self.pull_contacts()?;
+        self.backfill_meeting_dates()?;
         let mut pushed = 0;
         for _ in 0..PUSH_ROUNDS {
             if self.contacts_pending() == 0 {

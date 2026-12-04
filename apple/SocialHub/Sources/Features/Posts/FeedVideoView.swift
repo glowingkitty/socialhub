@@ -21,7 +21,7 @@ private final class FeedPlayback {
         queue.isMuted = true
         loop = AVPlayerLooper(player: queue, templateItem: AVPlayerItem(url: url))
         player = queue
-        layer.videoGravity = .resizeAspectFill
+        layer.videoGravity = .resizeAspect
         layer.player = queue
         observation = layer.observe(\.isReadyForDisplay, options: [.initial, .new]) { [weak self] _, _ in
             Task { @MainActor in

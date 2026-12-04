@@ -279,6 +279,11 @@ struct ProfileHeaderView<Actions: View>: View {
                         .frame(width: proxy.size.width, height: visible)
                         .clipShape(FixedEllipse(rect: rect))
                         .accessibilityIdentifier("profile-header-background")
+                } else {
+                    GeneratedProfileBackground(id: personId ?? name)
+                        .frame(width: proxy.size.width, height: visible)
+                        .clipShape(FixedEllipse(rect: rect))
+                        .accessibilityIdentifier("profile-header-background-placeholder")
                 }
                 if let onEditBackground {
                     Button(action: onEditBackground) {

@@ -25,6 +25,9 @@ public struct WatchCard: Codable, Hashable, Sendable, Identifiable {
     public var canCall: Bool
     public var listingSource: ListingSource?
 
+    public var mediaIndex: Int? = nil
+    public var cover: String? = nil
+
     public init(id: String, title: String, detail: String = "", body: String = "", point: GeoPoint? = nil, canCall: Bool = false, listingSource: ListingSource? = nil) {
         self.id = id
         self.title = title

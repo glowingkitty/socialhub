@@ -83,6 +83,10 @@ struct ChatMediaGridView: View {
 }
 
 /// One tile: the blurred preview, then the decrypted thumb fading in.
+private struct DecodedChatThumbnail: @unchecked Sendable {
+    let image: CGImage?
+}
+
 struct ChatMediaTile: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
@@ -92,7 +96,9 @@ struct ChatMediaTile: View {
     let index: Int
     let more: Int
     let open: () -> Void
-    @State private var thumb: Data?
+    @Environment(\.displayScale) private var displayScale
+    @State private var tileSize: CGSize = .zero
+    @State private var thumb: CGImage?
     @State private var state = "loading"
 
     private var item: ChatMedia? { message.media?[safe: index] }
@@ -113,7 +119,10 @@ struct ChatMediaTile: View {
                     .accessibilityIdentifier("chat-media-tile-\(index)")
             }
         }
-        .task(id: "\(message.id)/\(index)/\(item?.local?["thumb"] ?? "")") { await load() }
+        .onGeometryChange(for: CGSize.self) { $0.size } action: { tileSize = $0 }
+        .task(id: "\(message.id)/\(index)/\(requestedPixels)/\(preferredPart.rawValue)/\(item?.local?["thumb"] ?? "")") {
+            await load()
+        }
     }
 
     private var label: String {
@@ -127,8 +136,8 @@ struct ChatMediaTile: View {
             if let blur = PlatformImage.image(ChatMediaImaging.data(item?.blur)) {
                 blur.resizable().aspectRatio(contentMode: .fill).blur(radius: 10)
             }
-            if let image = PlatformImage.image(thumb) {
-                image.resizable().aspectRatio(contentMode: .fill)
+            if let thumb {
+                Image(decorative: thumb, scale: 1).resizable().aspectRatio(contentMode: .fill)
                     .transition(.opacity)
             }
             if state == "failed" {
@@ -157,13 +166,45 @@ struct ChatMediaTile: View {
         .contentShape(Rectangle())
     }
 
+    private var requestedPixels: Int {
+        let longest = max(tileSize.width, tileSize.height)
+        return ContactPhotoThumbnails.pixels(points: longest, scale: displayScale)
+    }
+
+    private var preferredPart: ChatMediaLogic.Part {
+        let full = ChatMediaCache.key(chat.id, message.id, index, .full)
+        if item?.kind == .image, item?.local?["full"] != nil || item?.stored?["full"] != nil || ChatMediaCache.shared.data[full] != nil {
+            return .full
+        }
+        let rasterRatio = item.map { Double(max($0.width, $0.height)) / Double(max(1, min($0.width, $0.height))) } ?? 1
+        let extra = (message.media?.count ?? 1) > 1 ? rasterRatio : 1
+        return Double(requestedPixels) * extra > Double(PostImageVariant.thumb.maxEdge) ? .feed : .thumb
+    }
+
     private func load() async {
-        guard let item, item.width > 1 || item.local != nil || item.stored != nil else { return }
+        guard tileSize.width > 0, let item, item.width > 1 || item.local != nil || item.stored != nil else { return }
+        let preferred = preferredPart
+        let size = requestedPixels
         do {
-            let data = try await model.chatMediaData(chat, message, index: index, part: .thumb)
-            withAnimation(reduced ? nil : .easeOut(duration: 0.25)) { thumb = data; state = "ready" }
+            let data: Data
+            do {
+                data = try await model.chatMediaData(chat, message, index: index, part: preferred)
+            } catch {
+                guard preferred != .thumb, !ChatMediaLogic.isExpired(error) else { throw error }
+                data = try await model.chatMediaData(chat, message, index: index, part: .thumb)
+            }
+            guard !Task.isCancelled else { return }
+            // The rendition stays at full resolution for a square crop of a very tall image.
+            let cropped = (message.media?.count ?? 1) > 1
+            let rasterRatio = Double(max(item.width, item.height)) / Double(max(1, min(item.width, item.height)))
+            let pixels = min(2048, Int(Double(size) * (cropped ? rasterRatio : 1)))
+            let decoded = await Task.detached(priority: .userInitiated) {
+                DecodedChatThumbnail(image: ContactPhotoImaging.thumbnail(data, maxPixels: pixels))
+            }.value
+            guard !Task.isCancelled else { return }
+            withAnimation(reduced ? nil : .easeOut(duration: 0.25)) { thumb = decoded.image; state = "ready" }
         } catch {
-            state = ChatMediaLogic.isExpired(error) ? "expired" : "failed"
+            if !Task.isCancelled { state = ChatMediaLogic.isExpired(error) ? "expired" : "failed" }
         }
     }
 }
@@ -208,18 +249,7 @@ struct ChatMediaViewer: View {
         ZStack {
             Color.black.ignoresSafeArea()
             if let chat, !all.isEmpty {
-                TabView(selection: $position) {
-                    ForEach(Array(all.enumerated()), id: \.offset) { offset, entry in
-                        ChatMediaPage(chat: chat, message: entry.message, index: entry.index,
-                                      toggleChrome: { withAnimation(.easeInOut(duration: 0.2)) { chromeHidden.toggle() } },
-                                      close: close,
-                                      startScale: offset == startPosition ? openingScale : 1)
-                            .tag(offset)
-                    }
-                }
-                #if os(iOS)
-                .tabViewStyle(.page(indexDisplayMode: .never))
-                #endif
+                mediaPages(chat)
                 .offset(y: dragDown)
                 .opacity(1 - Double(min(dragDown, 300) / 600))
                 .simultaneousGesture(
@@ -250,6 +280,36 @@ struct ChatMediaViewer: View {
         .onKeyPress(.rightArrow) { if position < all.count - 1 { position += 1 }; return .handled }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-media-viewer")
+    }
+
+    @ViewBuilder private func mediaPages(_ chat: Conversation) -> some View {
+        #if os(iOS)
+        TabView(selection: $position) {
+            ForEach(Array(all.enumerated()), id: \.offset) { offset, entry in
+                mediaPage(chat, entry: entry, position: offset).tag(offset)
+            }
+        }
+        .tabViewStyle(.page(indexDisplayMode: .never))
+        #else
+        let index = min(position, all.count - 1)
+        mediaPage(chat, entry: all[index], position: index)
+            .id(index)
+            .simultaneousGesture(DragGesture(minimumDistance: 28).onEnded { value in
+                guard abs(value.translation.width) > abs(value.translation.height) else { return }
+                move(value.translation.width < 0 ? 1 : -1)
+            })
+        #endif
+    }
+
+    private func mediaPage(_ chat: Conversation, entry: (message: Message, index: Int), position: Int) -> some View {
+        ChatMediaPage(chat: chat, message: entry.message, index: entry.index,
+                      toggleChrome: { withAnimation(.easeInOut(duration: 0.2)) { chromeHidden.toggle() } },
+                      close: close, startScale: position == startPosition ? openingScale : 1)
+    }
+
+    private func move(_ step: Int) {
+        let next = position + step
+        if all.indices.contains(next) { position = next }
     }
 
     @ViewBuilder private func chrome(_ chat: Conversation) -> some View {
@@ -301,7 +361,27 @@ struct ChatMediaViewer: View {
             .padding(16)
             .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
         }
+        #if os(macOS)
+        .overlay {
+            HStack {
+                if position > 0 { mediaArrow(-1) }
+                Spacer().allowsHitTesting(false)
+                if position + 1 < all.count { mediaArrow(1) }
+            }
+            .padding(.horizontal, 12)
+        }
+        #endif
         .onChange(of: position) { _, _ in exportURL = nil }
+    }
+
+    private func mediaArrow(_ step: Int) -> some View {
+        Button { move(step) } label: {
+            Image(systemName: step < 0 ? "chevron.left" : "chevron.right")
+                .foregroundStyle(.white).frame(width: 44, height: 44)
+                .background(.black.opacity(0.55), in: Circle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(step < 0 ? "Previous media" : "Next media")
     }
 
     /// Decrypt (if needed) and name the full file, then the share sheet button appears.

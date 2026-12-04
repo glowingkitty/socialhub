@@ -13,10 +13,30 @@ extension AppModel {
         guard let contacts = try? await live.loadContacts() else { return }
         guard guest.live === live, live.status?.signedIn == true else { return }
         state.contacts = contacts
-        for photo in contacts.flatMap({ [$0.photoId, $0.backgroundId].compactMap { $0 } }) {
-            guard LiveContactMap.isCorePhoto(photo), !ContactPhotoStore.shared.has(photo) else { continue }
-            if let data = try? await live.contactPhoto(photo) { ContactPhotoStore.shared.put(id: photo, data: data) }
+        await warmContactPhotos(contacts.compactMap(\.photoId), portraits: true, live: live)
+        await warmContactPhotos(contacts.compactMap(\.backgroundId), portraits: false, live: live)
+    }
+
+    private func warmContactPhotos(_ ids: [String], portraits: Bool, live: LiveSession) async {
+        let identity = live.status?.accountId
+        var filled = false
+        for photo in ids {
+            guard !Task.isCancelled, guest.live === live, live.status?.signedIn == true, live.status?.accountId == identity else { return }
+            if LiveContactMap.isCorePhoto(photo), !ContactPhotoStore.shared.has(photo) {
+                guard loadingContactPhotos.insert(photo).inserted else { continue }
+                let data = try? await live.contactPhoto(photo)
+                loadingContactPhotos.remove(photo)
+                guard guest.live === live, live.status?.signedIn == true, live.status?.accountId == identity else { return }
+                if let data {
+                    ContactPhotoStore.shared.put(id: photo, data: data)
+                    filled = true
+                }
+            }
+            if portraits, ContactPhotoStore.shared.has(photo) {
+                _ = await ContactPhotoThumbnails.shared.thumbnail(photo, pixels: ContactPhotoThumbnails.listPixels)
+            }
         }
+        if filled { contactPhotoRevision += 1 }
     }
 
     /// Writes a contact saved on screen into the core, then swaps in the core's id and photo id.

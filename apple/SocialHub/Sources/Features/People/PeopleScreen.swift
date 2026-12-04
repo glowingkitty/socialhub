@@ -23,7 +23,6 @@ struct PeopleScreen: View {
     /// model so the filter button can count them.
     private var filter: CircleFilter { model.peopleFilter }
     private var interests: [String] { model.sectionInterests[.people] ?? [] }
-    @State private var guestSignupOpen = false
     private let guestDataPreview = ProcessInfo.processInfo.arguments.contains("-SHGuestDataPreview")
     /// The guest intro (fixture guest preview, or a live guest without an account).
     private var showsIntro: Bool { GuestPreviewLabel.fixtureGuest || (model.guest.isLive && model.guest.active) }
@@ -75,7 +74,7 @@ struct PeopleScreen: View {
 
     private func grid(_ groups: [ListGroup<PeopleEntry>]) -> some View {
         let hasGuestData = guestDataPreview || (model.guest.isLive && (!livePeople.isEmpty || !model.state.conversations.isEmpty))
-        let header = showsIntro ? AnyView(GuestIntro(hasGuestData: hasGuestData) { guestSignupOpen = true }) : nil
+        let header = showsIntro ? AnyView(GuestIntro(hasGuestData: hasGuestData) { model.guest.signupOpen = true }) : nil
         return SectionScroll(identifier: "people-list", topGap: 0,
                              collectionMaxWidth: CollectionLayout.maxWidth, fullWidthHeader: header) {
             VStack(alignment: .leading, spacing: 0) {
@@ -105,13 +104,7 @@ struct PeopleScreen: View {
                 }
             }
         }
-        .sheet(isPresented: $guestSignupOpen) {
-            GuestSignupPreview { guestSignupOpen = false }
-                .environment(model)
-                #if os(iOS)
-                .presentationDetents([.medium])
-                #endif
-        }
+
     }
 
     private func groupView(_ group: ListGroup<PeopleEntry>, first: Bool) -> some View {

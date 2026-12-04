@@ -214,8 +214,11 @@ final class WatchStore: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
             try await live.refreshFeed()
             return (live.posts ?? []).map { post in
                 let author = post.authorId == "me" ? live.ownPrivateName ?? live.username : live.person(post.authorId)?.name
-                return WatchCard(id: post.id, title: author ?? "SocialHub",
-                                 detail: PostTime.label(post, now: Date()), body: post.text, point: post.location?.point)
+                var card = WatchCard(id: post.id, title: author ?? "SocialHub",
+                                     detail: PostTime.label(post, now: Date()), body: post.text, point: post.location?.point)
+                let media = live.postMediaItems[post.id]?.first
+                if media?.preview == true { card.mediaIndex = media?.index }
+                return card
             }
         case .events:
             try await live.refreshEvents()
@@ -238,6 +241,11 @@ final class WatchStore: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
                                  canCall: chat.group == nil)
             }
         }
+    }
+
+    func postThumbnail(_ card: WatchCard) async -> Data? {
+        guard let live, live.isSignedIn, let index = card.mediaIndex else { return nil }
+        return try? await live.postMedia(post: card.id, index: index, part: .thumb)
     }
 
     private func point(_ latitude: Double?, _ longitude: Double?) -> GeoPoint? {

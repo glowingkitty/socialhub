@@ -73,7 +73,7 @@ struct PostsMediaGrid: View {
                     .id(post.id)
             }
         }
-        .coverPresentation(item: $selection, onDismiss: openDetail) { post in
+        .postViewerPresentation(item: $selection, onDismiss: openDetail) { post in
             let index = gallery.firstIndex { $0.id == post.id }
             PostMediaViewer(posts: index == nil ? [post] : gallery, initialIndex: index ?? 0,
                             close: { present(nil) }, onPost: { id in

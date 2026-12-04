@@ -84,6 +84,10 @@ public enum CoreErrors {
         ("invalid_verification", "That code isn’t right or has expired. Check the email and try again."),
         ("wrong_password", "That password isn’t right. Try again (no new code needed)."),
         ("too_many_attempts", "Too many attempts. Wait a little, then try again."),
+        ("passkey_window_unavailable", "Open SocialHub in the foreground and try again."),
+        ("passkey_discover_failed", "The system couldn’t open a passkey for SocialHub. Check Passwords for a SocialHub passkey on this device and try again."),
+        ("passkey_unlock_failed", "The passkey was found, but the system couldn’t use it to unlock this account. Try again with the same passkey."),
+        ("passkey_register_failed", "The system couldn’t create a passkey. Try again."),
         ("passkey_cancelled", "The passkey prompt was closed."),
         ("passkey_prf_unavailable", "This passkey can’t unlock your account here (no PRF support)."),
         ("passkey_setup_incomplete", "This passkey was never fully set up, so it can’t unlock your account. Log in with an email code, then add a passkey in Settings → Account."),
@@ -279,7 +283,9 @@ public actor CoreClient {
 
     public func contactPhoto(id: String) async throws -> Data {
         if poisoned { throw CoreError("journal_write_failed_reopen_required") }
-        return try await bridge.contactPhoto(id: id)
+        let bytes = try await bridge.contactPhoto(id: id)
+        try await commit()
+        return bytes
     }
 
     public func postMedia(post: String, index: Int, part: String) async throws -> Data {

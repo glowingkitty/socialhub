@@ -241,7 +241,7 @@ struct PostComposer: View {
         }
         #endif
         // Tapping an attachment: the post viewer in draft mode, photos with Edit (web ComposerMediaPreview).
-        .coverPresentation(isPresented: viewingMedia) {
+        .postViewerPresentation(isPresented: viewingMedia) {
             ComposerMediaPreview(composer: composer, files: model.postDraft.files) {
                 composer.viewing = nil
                 composer.editing = nil

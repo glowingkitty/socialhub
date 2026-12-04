@@ -217,11 +217,22 @@ public enum ChatMet {
         return city.isEmpty ? nil : city
     }
 
-    public static func place(_ chat: Conversation, people: [Person], contacts: [SavedContact]) -> String? {
+    private static func meetingPlace(_ chat: Conversation, people: [Person], contacts: [SavedContact]) -> MeetingPlace? {
         guard !GroupChats.isGroup(chat), chat.personIds.count == 1, let id = chat.personIds.first else { return nil }
-        if let record = PrivateMessengers.record(for: id, in: contacts), let place = record.meetingPlace { return label(place) }
+        if let place = PrivateMessengers.record(for: id, in: contacts)?.meetingPlace { return place }
         guard let person = people.first(where: { $0.id == id }), person.connected, person.dummy != true else { return nil }
-        return label(person.meetingPlace)
+        return person.meetingPlace
+    }
+
+    public static func place(_ chat: Conversation, people: [Person], contacts: [SavedContact]) -> String? {
+        label(meetingPlace(chat, people: people, contacts: contacts))
+    }
+
+    public static func historyLine(_ chat: Conversation, people: [Person], contacts: [SavedContact]) -> String? {
+        let place = meetingPlace(chat, people: people, contacts: contacts)
+        guard let name = label(place) else { return nil }
+        let date = MeetingDate.detail(place?.date)
+        return "You met at \(name)" + (date.map { " · \($0)" } ?? "")
     }
 
     /// The header's second line.

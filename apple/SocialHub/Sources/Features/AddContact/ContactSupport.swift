@@ -190,6 +190,7 @@ enum ContactPhotoImaging {
 /// photo is stored or deleted (an edited photo gets a new id, so nothing stale is shown).
 final class ContactPhotoThumbnails: @unchecked Sendable {
     static let shared = ContactPhotoThumbnails()
+    static let listPixels = 192
 
     /// Immutable holder, so a decoded image can leave the background task.
     private final class Entry: @unchecked Sendable {

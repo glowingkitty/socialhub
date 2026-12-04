@@ -143,6 +143,9 @@ struct RootView: View {
     var body: some View {
         let theme = Theme.resolve(palette: model.settings.palette, dark: dark)
         AppShell()
+            #if os(macOS)
+            .modifier(PostViewerOverlayHost())
+            #endif
             // Chat reminders fire wherever you are in the app (web AppShell startChatReminders).
             .task { ChatReminders.shared.start(model) }
             // The live core: reopen this device, then poll every 3 s while the app is active.
@@ -152,13 +155,6 @@ struct RootView: View {
                 if DataMode.live && !ProcessInfo.processInfo.arguments.contains("-SHUITest") { WatchCompanion.shared.start(model) }
             }
             #endif
-            .sheet(isPresented: Binding(get: { model.deviceApprovalCode != nil }, set: {
-                if !$0 { model.deviceApprovalCode = nil }
-            })) {
-                DeviceApprovalView(code: model.deviceApprovalCode ?? "") { model.deviceApprovalCode = nil }
-                    .environment(model)
-                    .environment(\.theme, theme)
-            }
             // Request pushes: the device token, sent again whenever an account signs in.
             .task { AlertPushes.shared.start(model) }
             .task(id: model.guest.live?.isSignedIn == true) { await AlertPushes.shared.sync() }

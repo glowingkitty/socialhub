@@ -125,9 +125,8 @@ targets:
         NSPhotoLibraryUsageDescription: SocialHub uses the photos and videos you choose for posts or contact photos.
         # Live API host (build setting SOCIALHUB_API_URL, read by the app from Bundle.main).
         SocialHubAPIURL: $(SOCIALHUB_API_URL)
-        # Matches the recorded iOS TestFlight classification for this beta distribution.
-        # Review this when App Store territories change (apple/README.md "Export compliance").
-        ITSAppUsesNonExemptEncryption: false
+        # Current TestFlight classification, with France excluded (apple/README.md).
+        ITSAppUsesNonExemptEncryption: &testflightEncryptionExempt false
     # Core NFC: the App ID dev.socialhub.app has "NFC Tag Reading" enabled (23 Nov 2026). The
     # signed build's provisioning profile must be regenerated after enabling it; with Automatic
     # signing Xcode does that when it signs.
@@ -176,7 +175,7 @@ targets:
         WKRunsIndependentlyOfCompanionApp: true
         SocialHubAPIURL: $(SOCIALHUB_API_URL)
         NSLocationWhenInUseUsageDescription: SocialHub sorts people you’ve met nearby.
-        ITSAppUsesNonExemptEncryption: false
+        ITSAppUsesNonExemptEncryption: *testflightEncryptionExempt
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app.watchkitapp
@@ -252,9 +251,7 @@ targets:
         NSMicrophoneUsageDescription: SocialHub uses the microphone for voice calls and records voice messages for your chats. Recordings are encrypted on this Mac.
         # Live API host (build setting SOCIALHUB_API_URL, read by the app from Bundle.main).
         SocialHubAPIURL: $(SOCIALHUB_API_URL)
-        # Reuse the Mac beta classification recorded by App Store Connect for this distribution.
-        # Review this when App Store territories or the encryption implementation change.
-        ITSAppUsesNonExemptEncryption: false
+        ITSAppUsesNonExemptEncryption: *testflightEncryptionExempt
     entitlements:
       path: SocialHub/SocialHub-macOS.entitlements
       properties:

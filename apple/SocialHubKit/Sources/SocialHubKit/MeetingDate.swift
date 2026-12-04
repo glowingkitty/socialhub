@@ -19,21 +19,24 @@ public enum MeetingDate {
 
     public static func summary(_ place: MeetingPlace, now: Date = Date(), calendar: Calendar = .current) -> String {
         guard let date = parse(place.date) else { return "You met at \(place.name)" }
-        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
-                                           to: calendar.startOfDay(for: now)).day ?? 0
+        let today = calendar.startOfDay(for: now)
+        let meetingDay = calendar.startOfDay(for: date)
+        let days = calendar.dateComponents([.day], from: meetingDay, to: today).day ?? 0
         let when: String
         switch days {
-        case 0: when = "today"
-        case 1: when = "yesterday"
-        case 2..<14: when = "\(days) days ago"
-        case 14..<60: when = "\(days / 7) weeks ago"
+        case 0..<7:
+            when = today.formatted(Date.AnchoredRelativeFormatStyle(
+                anchor: meetingDay, allowedFields: [.day], presentation: .named, calendar: calendar))
+        case 7..<28:
+            let week = calendar.date(byAdding: .weekOfYear, value: -(days / 7), to: today) ?? meetingDay
+            when = today.formatted(Date.AnchoredRelativeFormatStyle(
+                anchor: week, allowedFields: [.week], presentation: .named, calendar: calendar))
         default:
             let month = DateFormatter()
-            month.locale = Locale(identifier: "en")
-            month.dateFormat = "MMMM yyyy"
-            when = "in \(month.string(from: date))"
+            month.setLocalizedDateFormatFromTemplate("MMMM yyyy")
+            when = month.string(from: date)
         }
-        return "You met \(when) at \(place.name)"
+        return "You met at \(place.name) · \(when)"
     }
 
     public static func detail(_ value: String?) -> String? {

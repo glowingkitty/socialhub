@@ -85,7 +85,7 @@ extension View {
         }
         #else
         return sheet(item: item, onDismiss: onDismiss) { value in
-            content(value).frame(minWidth: 720, idealWidth: 1000, minHeight: 600, idealHeight: 760).holdsShellControls()
+            content(value).modifier(PostViewerOverlayHost()).frame(minWidth: 720, idealWidth: 1000, minHeight: 600, idealHeight: 760).holdsShellControls()
         }
         #endif
     }
@@ -102,8 +102,80 @@ extension View {
         }
         #else
         return sheet(isPresented: isPresented, onDismiss: onDismiss) {
-            content().frame(minWidth: 720, idealWidth: 1000, minHeight: 600, idealHeight: 760).holdsShellControls()
+            content().modifier(PostViewerOverlayHost()).frame(minWidth: 720, idealWidth: 1000, minHeight: 600, idealHeight: 760).holdsShellControls()
         }
+        #endif
+    }
+}
+
+#if os(macOS)
+@MainActor
+@Observable
+private final class PostViewerOverlay {
+    var content: AnyView?
+}
+
+struct PostViewerOverlayHost: ViewModifier {
+    @State private var presentation = PostViewerOverlay()
+
+    func body(content: Content) -> some View {
+        ZStack {
+            content
+                .allowsHitTesting(presentation.content == nil)
+                .accessibilityHidden(presentation.content != nil)
+            if let viewer = presentation.content {
+                viewer.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .accessibilityAddTraits(.isModal)
+                    .zIndex(1)
+            }
+        }
+        .environment(presentation)
+    }
+}
+
+private struct WindowPostViewer<Viewer: View>: ViewModifier {
+    @Environment(PostViewerOverlay.self) private var overlay
+    let presented: Bool
+    var onDismiss: (() -> Void)?
+    @ViewBuilder let viewer: () -> Viewer
+
+    func body(content: Content) -> some View {
+        content.onChange(of: presented) { _, open in
+            if open {
+                overlay.content = AnyView(viewer().holdsShellControls())
+            } else {
+                overlay.content = nil
+                onDismiss?()
+            }
+        }
+    }
+}
+#endif
+
+extension View {
+    func postViewerPresentation<Viewer: View>(
+        isPresented: Binding<Bool>,
+        onDismiss: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping () -> Viewer
+    ) -> some View {
+        #if os(macOS)
+        modifier(WindowPostViewer(presented: isPresented.wrappedValue, onDismiss: onDismiss, viewer: content))
+        #else
+        coverPresentation(isPresented: isPresented, onDismiss: onDismiss, content: content)
+        #endif
+    }
+
+    func postViewerPresentation<Item: Identifiable, Viewer: View>(
+        item: Binding<Item?>,
+        onDismiss: (() -> Void)? = nil,
+        @ViewBuilder content: @escaping (Item) -> Viewer
+    ) -> some View {
+        #if os(macOS)
+        modifier(WindowPostViewer(presented: item.wrappedValue != nil, onDismiss: onDismiss) {
+            if let selection = item.wrappedValue { content(selection) }
+        })
+        #else
+        coverPresentation(item: item, onDismiss: onDismiss, content: content)
         #endif
     }
 }

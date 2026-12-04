@@ -45,6 +45,37 @@ enum BackgroundImageCache {
 }
 
 /// A background filling its box (web BackgroundImage): "cover" with the chosen visible area.
+/// The same deterministic rounded artwork as the web background placeholder.
+struct GeneratedProfileBackground: View {
+    let id: String
+
+    var body: some View {
+        Canvas { context, size in
+            var seed = id.utf8.reduce(UInt32(2166136261)) { ($0 ^ UInt32($1)) &* 16777619 }
+            func next(_ range: UInt32) -> Double {
+                seed = seed &* 1664525 &+ 1013904223
+                return Double((seed >> 8) % range)
+            }
+            let hue = next(360)
+            let bounds = CGRect(origin: .zero, size: size)
+            context.fill(Path(bounds), with: .color(Color(hue: hue / 360, saturation: 0.30, brightness: 0.82)))
+            for layer in 0..<4 {
+                let x = next(105) - 25
+                let y = next(105) - 25
+                let width = next(48) + 35
+                let height = next(54) + 29
+                let rect = CGRect(x: size.width * x / 100, y: size.height * y / 100,
+                                  width: size.width * width / 100, height: size.height * height / 100)
+                let fill = Color(hue: (hue + next(105)).truncatingRemainder(dividingBy: 360) / 360,
+                                 saturation: 0.34 + Double(layer) * 0.08, brightness: 0.94 - Double(layer) * 0.09)
+                context.fill(Path(ellipseIn: rect), with: .color(fill.opacity(0.78)))
+            }
+        }
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+}
+
 /// Decorative; the AI label is added by the caller.
 struct BackgroundFill: View {
     let path: String

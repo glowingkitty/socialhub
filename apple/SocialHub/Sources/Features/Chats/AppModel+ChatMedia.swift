@@ -7,11 +7,13 @@
 import CoreGraphics
 import Foundation
 import ImageIO
+import Observation
 import SocialHubKit
 import UniformTypeIdentifiers
 
 /// The sizes decrypted so far (memory only) and media that expired on the server.
 @MainActor
+@Observable
 final class ChatMediaCache {
     static let shared = ChatMediaCache()
     var data: [String: Data] = [:]

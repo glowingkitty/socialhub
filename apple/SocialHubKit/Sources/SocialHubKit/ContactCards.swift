@@ -227,7 +227,7 @@ public enum ContactBook {
         return Person(id: cardPrefix + contact.id, name: name, handle: handle,
                       location: city ?? contact.meetingPlace?.city ?? "",
                       tagline: metAt.isEmpty ? "" : "Met at \(metAt)", about: "",
-                      avatar: photoPath(contact.photoId), cover: photoPath(contact.photoId),
+                      avatar: photoPath(contact.photoId), cover: photoPath(contact.backgroundId),
                       connected: true, following: false, mutual: 0, interests: [],
                       currentCity: known, homeCity: city, closeFriend: contact.closeFriend == true)
     }

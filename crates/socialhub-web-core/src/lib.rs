@@ -1835,7 +1835,7 @@ impl<T: Transport + Clone> Session<T> {
         self.signed_in()?;
         match id.strip_prefix("background:") {
             Some(id) => self.client.contact_background(id),
-            None => self.client.contact_photo(id),
+            None => self.authed(|client| client.contact_photo(id)),
         }
     }
 }

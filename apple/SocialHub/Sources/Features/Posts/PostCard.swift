@@ -159,6 +159,14 @@ struct PostCard: View {
     @State private var panel: Panel?
     @State private var visiblePanel: Panel?
     @State private var expanded = false
+    @Environment(\.postViewportHeight) private var viewportHeight
+    @State private var cardHeight: CGFloat = 0
+    @State private var mediaHeight: CGFloat = 0
+
+    private var mediaHeightLimit: CGFloat {
+        max(48, viewportHeight - (cardHeight > 0 ? max(0, cardHeight - mediaHeight) : 220))
+    }
+
     @State private var fullscreen = false
     /// How the viewer was left, applied once it is gone (the list lands on the post last viewed).
     @State private var viewerExit: PostViewerExit?
@@ -220,16 +228,23 @@ struct PostCard: View {
                     .padding(.top, 6)
             }
             if !shared, model.isOwnPost(item) { ownStatus(item) }
-            Text(SearchHighlight.text(item.text, query: query, theme: theme))
+            let postText = Text(SearchHighlight.text(item.text, query: query, theme: theme))
                 .font(.lexend(16, .medium))
                 .lineSpacing(metrics.wide ? 6 : 0)
                 .foregroundStyle(theme.ink)
-                .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, 19)
-                .padding(.top, hasMedia ? (metrics.wide ? 16 : 7) : 17)
-                .padding(.bottom, hasMedia ? (metrics.wide ? 18 : 14) : 13)
-            if item.pendingMediaCount > 0 { pendingMedia } else if hasMedia { media(item) }
+            ViewThatFits(in: .vertical) {
+                postText.fixedSize(horizontal: false, vertical: true)
+                ScrollView { postText }
+            }
+            .frame(maxHeight: hasMedia ? 112 : max(64, viewportHeight - 190))
+            .padding(.horizontal, 19)
+            .padding(.top, hasMedia ? (metrics.wide ? 16 : 7) : 17)
+            .padding(.bottom, hasMedia ? (metrics.wide ? 18 : 14) : 13)
+            Group {
+                if item.pendingMediaCount > 0 { pendingMedia } else if hasMedia { media(item) }
+            }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { mediaHeight = $0 }
             if PostAI.hasAi(item) { aiNote(item) }
             if shared {
                 Color.clear.frame(height: 6)
@@ -250,6 +265,9 @@ struct PostCard: View {
             }
         }
         .padding(1) // inside the 1pt border, like the web's border box
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
+            if visiblePanel == nil { cardHeight = height }
+        }
         .background(theme.surface)
         .clipShape(RoundedRectangle(cornerRadius: 23, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 23, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
@@ -263,7 +281,7 @@ struct PostCard: View {
                 expanded = true
             }
         }
-        .coverPresentation(isPresented: $fullscreen, onDismiss: {
+        .postViewerPresentation(isPresented: $fullscreen, onDismiss: {
             guard let exit = viewerExit else { return }
             viewerExit = nil
             viewerLanding?(exit)
@@ -461,13 +479,14 @@ struct PostCard: View {
         } label: {
             Color.clear
                 .aspectRatio(ratio, contentMode: .fit)
+                .frame(maxHeight: mediaHeightLimit)
                 .frame(maxWidth: .infinity)
                 .overlay {
                     if let local {
                         // Cards show the feed size over the thumb (web PostCard).
                         LocalPostImage(attachment: local, part: .feed, contentMode: .fit)
                     } else {
-                        WebPhoto(path: item.image ?? item.video, contentMode: metrics.wide && portrait ? .fit : .fill,
+                        WebPhoto(path: item.image ?? item.video, contentMode: .fit,
                                  placeholderKey: "post/\(item.id)", shape: portrait ? .portrait : .landscape)
                     }
                 }
@@ -506,6 +525,7 @@ struct PostCard: View {
         let ratio: CGFloat = metrics.wide ? 700.0 / 437.0 : 1.6
         return Color.clear
             .aspectRatio(ratio, contentMode: .fit)
+            .frame(maxHeight: mediaHeightLimit)
             .frame(maxWidth: .infinity)
             .background(theme.surfaceStrong)
             .accessibilityElement(children: .ignore)
@@ -863,7 +883,6 @@ struct PostComments: View {
     @Environment(\.theme) private var theme
     let post: Post
     @State private var reply = ""
-    @State private var signupOpen = false
     @State private var sending = false
     /// Replies read from the server (live or public posts); nil while loading.
     @State private var loaded: [Comment]?
@@ -916,7 +935,7 @@ struct PostComments: View {
                     .padding(.vertical, 2.04) // web p: 21.08pt line (1.55)
             }
             if isGuest {
-                Button { signupOpen = true } label: {
+                Button { model.guest.signupOpen = true } label: {
                     Text("Sign up to comment")
                         .font(.lexend(14))
                         .underline()
@@ -965,10 +984,7 @@ struct PostComments: View {
         .background(theme.surface)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Comments")
-        .sheet(isPresented: $signupOpen) {
-            GuestSignupPreview { signupOpen = false }
-                .environment(model)
-        }
+
         .task(id: post.id) { await load() }
     }
 
