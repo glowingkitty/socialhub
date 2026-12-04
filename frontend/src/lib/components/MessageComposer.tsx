@@ -351,7 +351,11 @@ export default function MessageComposer(props: Props) {
       {!disabled && draftAddress && canFetchLinkPreview(draftAddress) && (
         <div className="chat-link-draft">
           {currentPreview?.data && <ChatLinkCard text={draftAddress.href} preview={currentPreview.data} draft />}
-          {currentPreview?.data ? <button type="button" className="button outline" onClick={() => setLinkPreview(undefined)}>Remove link preview</button>
+          {currentPreview?.data ? <button type="button" className="button outline chat-link-remove" aria-label="Remove link preview" onClick={() => setLinkPreview(undefined)}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                <path d="m6 6 12 12M18 6 6 18" />
+              </svg>
+            </button>
             : <button type="button" className="button outline" disabled={currentPreview?.loading} onClick={() => void addLinkPreview(draftAddress)}>
               {currentPreview?.loading ? "Loading link preview…" : "Add link preview"}
             </button>}

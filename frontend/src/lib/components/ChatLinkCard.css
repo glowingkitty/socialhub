@@ -44,4 +44,13 @@ a.chat-link-card:active { transform: scale(0.98); }
 }
 .chat-link-draft .chat-link-card { flex: 1; }
 .chat-link-draft .button { font-size: 0.78rem; padding: 0.5rem 0.7rem; }
+.chat-link-draft .chat-link-remove {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0;
+  border-radius: 50%;
+}
+.chat-link-remove svg { width: 1rem; height: 1rem; }
 .chat-link-draft [role="status"] { font-size: 0.78rem; color: var(--muted); }
