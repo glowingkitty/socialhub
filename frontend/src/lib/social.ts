@@ -47,6 +47,8 @@ export const social = observable({
   /** Message requests waiting for you, and the ones you sent. */
   messageIncoming: [] as MessageRequest[],
   messageOutgoing: [] as MessageRequest[],
+  /** Accepted requests' chats → the other person's public name (sent or received). */
+  messageChatNames: {} as Record<string, { personId: string; name: string }>,
   incoming: [] as PendingRequest[],
   outgoing: [] as PendingRequest[],
   direct: [] as PendingRequest[],
@@ -135,6 +137,10 @@ export async function pollSocial() {
             });
         }
       }
+      for (const request of [...messages.incoming, ...messages.outgoing]) {
+        if (request.chatId && request.name && social.messageChatNames[request.chatId]?.name !== request.name)
+          social.messageChatNames[request.chatId] = { personId: request.personId, name: request.name };
+      }
       social.messageIncoming = pendingIn;
       social.messageOutgoing = messages.outgoing;
       outgoingChanged?.();
@@ -191,6 +197,7 @@ export function stopSocial(reset = true) {
     social.direct = [];
     social.messageIncoming = [];
     social.messageOutgoing = [];
+    social.messageChatNames = {};
     social.names = {};
     social.sequences = {};
     social.ready = false;

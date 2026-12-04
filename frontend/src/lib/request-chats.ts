@@ -96,6 +96,15 @@ export function syncRequestChats() {
     changed = true;
   }
   if (changed) demo.conversations = chats;
+  // A chat that started as a request is named by their public name until you've met
+  // (it may have arrived before the request list did).
+  for (const [chatId, { personId, name }] of Object.entries(social.messageChatNames)) {
+    const person = demo.people.find((p) => p.id === personId);
+    if (person?.connected) continue;
+    const chat = demo.conversations.find((c) => c.id === chatId);
+    if (chat && !chat.group && chat.title !== name) chat.title = name;
+    if (person && person.name !== name && !person.publicDirectory) person.name = name;
+  }
 }
 
 /** Send the first message of a request chat as the message request. */
