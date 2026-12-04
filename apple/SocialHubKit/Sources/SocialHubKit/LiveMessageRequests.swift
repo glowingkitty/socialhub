@@ -74,7 +74,12 @@ extension LiveSession {
     /// declined incoming ones (Settings → Declined message requests).
     public func messageRequests(declined: Bool = false) async throws -> MessageRequestList {
         let args: JSONValue = declined ? ["declined": .bool(true)] : [:]
-        return MessageRequestList(try await call("message_requests", args), api: directoryAPI)
+        let list = MessageRequestList(try await call("message_requests", args), api: directoryAPI)
+        // Their public name names the chat once accepted (web real.ts `requestNames`).
+        for request in list.incoming + list.outgoing where !request.person.name.isEmpty {
+            requestNames[request.person.id] = request.person.name
+        }
+        return list
     }
 
     /// Re-reads the requests into `messageIncoming` / `messageOutgoing` (after an answer).

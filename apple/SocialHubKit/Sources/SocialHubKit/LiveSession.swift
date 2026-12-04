@@ -245,6 +245,8 @@ public final class LiveSession {
     @ObservationIgnored public let profileImageStore: ProfileImageStore
     /// People's shown pictures by core id.
     @ObservationIgnored var peerImages: [String: PeerProfileImage] = [:]
+    /// Public names from message requests by core account id: a stranger's chat keeps it.
+    @ObservationIgnored var requestNames: [String: String] = [:]
     @ObservationIgnored var peerImageRefresh: Task<Void, Never>?
     @ObservationIgnored var peerImageAgain = false
     /// People's shown backgrounds by core id (LiveProfileBackgrounds.swift).
@@ -743,7 +745,7 @@ public final class LiveSession {
         let cardName = json["card_name"].text
         let privateName = json["private_name"].text
         let name = PrivateName.display(privateName: privateName, cardName: nil, username: nil)
-            ?? displayName(coreId, fallback: cardName ?? username)
+            ?? displayName(coreId, fallback: cardName ?? requestNames[coreId] ?? username)
         // Public interests, when this result carries the public profile (connections, people).
         let interests = json["interests"].isNull ? nil : Interests.fromWire(json["interests"])
         if let index = people.firstIndex(where: { $0.id == id }) {
