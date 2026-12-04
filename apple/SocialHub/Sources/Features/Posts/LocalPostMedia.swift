@@ -53,7 +53,7 @@ struct PickerPostVideo: Transferable {
         FileRepresentation(importedContentType: .movie) { received in
             // Videos are transcoded on this device, so the source may be large (web 4 GiB).
             if let size = try received.file.resourceValues(forKeys: [.fileSizeKey]).fileSize,
-               size > PostMediaLimits.maxVideoSourceBytes {
+               Int64(size) > PostMediaLimits.maxVideoSourceBytes {
                 throw PostVideoError.tooLarge
             }
             let ext = try PostMediaPreparation.videoExtension(received.file)

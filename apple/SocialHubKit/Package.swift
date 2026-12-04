@@ -6,7 +6,7 @@ import PackageDescription
 
 let package = Package(
     name: "SocialHubKit",
-    platforms: [.iOS(.v18), .macOS(.v15), .watchOS(.v11)],
+    platforms: [.iOS(.v18), .macOS(.v15), .watchOS("26.0")],
     products: [.library(name: "SocialHubKit", targets: ["SocialHubKit"])],
     targets: [
         .target(name: "SocialHubKit"),

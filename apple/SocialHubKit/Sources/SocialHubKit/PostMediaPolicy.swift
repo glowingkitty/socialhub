@@ -17,7 +17,7 @@ public enum PostMediaLimits {
     /// Longest video a post can carry (one constant for the whole app).
     public static let maxVideoSeconds: Double = 3 * 60
     /// Videos as chosen: they are transcoded on this device, so the source may be large.
-    public static let maxVideoSourceBytes = 4 * 1024 * 1024 * 1024
+    public static let maxVideoSourceBytes: Int64 = 4 * 1024 * 1024 * 1024
     public static let photoQuality = 0.82
     /// Byte limits of the small variants (core contract; the feed size stays below the core's 3 MiB).
     public static let thumbMaxBytes = 1024 * 1024
@@ -143,10 +143,10 @@ public struct PostVideoSource: Equatable, Sendable {
     public var hdr: Bool
     /// Audio codec ("aac", "alac", …), nil without audio.
     public var audioCodec: String?
-    public var bytes: Int
+    public var bytes: Int64
 
     public init(codec: String, width: Int, height: Int, fps: Double, bitrate: Double, duration: Double,
-                hdr: Bool = false, audioCodec: String? = nil, bytes: Int = 0) {
+                hdr: Bool = false, audioCodec: String? = nil, bytes: Int64 = 0) {
         self.codec = codec; self.width = width; self.height = height; self.fps = fps; self.bitrate = bitrate
         self.duration = duration; self.hdr = hdr; self.audioCodec = audioCodec; self.bytes = bytes
     }

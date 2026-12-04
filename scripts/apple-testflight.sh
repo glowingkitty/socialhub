@@ -203,7 +203,20 @@ say "version $version build $build commit $short platforms: $platforms upload: $
 # --- 3. Rust XCFrameworks + project --------------------------------------------------------------
 if (( ! resume )); then
   step="3. Rust core XCFramework (apple/scripts/build-core.sh)"
-  run_logged rust-core 'error(\[|:)' "$root/apple/scripts/build-core.sh" || die "$step"
+  prior_core_build="${SOCIALHUB_APPLE_CORE_FROM_BUILD:-}"
+  prior_core="$root/apple/build/testflight-$prior_core_build"
+  framework="$root/apple/build/core/SocialHubCore.xcframework"
+  if [[ "$prior_core_build" =~ ^[0-9]{12}$ && -f "$prior_core/source-commit" && -f "$framework/Info.plist" ]] &&
+     grep -q '^xcframework successfully written out' "$prior_core/rust-core.log" &&
+     [[ "$framework/Info.plist" -nt "$prior_core/source-commit" && ! "$framework/Info.plist" -nt "$prior_core/rust-core.log" ]] &&
+     [[ -z "$(find "$framework" -type f -name '*.a' \( ! -newer "$prior_core/source-commit" -o -newer "$prior_core/rust-core.log" \) -print -quit)" ]] &&
+     git diff --quiet "$(<"$prior_core/source-commit")" "$commit" -- \
+       Cargo.toml Cargo.lock rust-toolchain.toml apple/CoreHeaders apple/SignalImportHeaders apple/scripts/build-core.sh \
+       crates ':(exclude)crates/socialhub-server' ':(exclude)crates/socialhub-cli' ':(exclude)crates/socialhub-tui'; then
+    say "reusing the verified Rust XCFramework from $prior_core_build"
+  else
+    run_logged rust-core 'error(\[|:)' "$root/apple/scripts/build-core.sh" || die "$step"
+  fi
   # The Signal import bridge is linked into the core library (one Rust staticlib per app).
   step="3. xcodegen generate"
   run_logged xcodegen 'error|Created project' xcodegen generate --spec apple/project.yml || die "$step"
@@ -257,7 +270,7 @@ fi
 
 # --- 6. archive -----------------------------------------------------------------------------------
 settings=(DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$build"
-  SOCIALHUB_API_URL="$api_url")
+  SOCIALHUB_API_URL="$api_url" 'EXCLUDED_ARCHS[sdk=watchos*]=arm64_32')
 archive() { # $1 scheme, $2 destination, $3 archive name
   step="6. archive $1"
   run_logged "archive-$3" 'error:|\*\* ARCHIVE (SUCCEEDED|FAILED)' \

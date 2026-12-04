@@ -214,7 +214,7 @@ enum PostMediaProcessing {
         }
         return PostVideoSource(codec: codec, width: Int(abs(oriented.width).rounded()), height: Int(abs(oriented.height).rounded()),
                                fps: Double(fps), bitrate: Double(rate), duration: duration,
-                               hdr: traits.contains(.containsHDRVideo), audioCodec: audioCodec, bytes: bytes)
+                               hdr: traits.contains(.containsHDRVideo), audioCodec: audioCodec, bytes: Int64(bytes))
     }
 
     /// The composition that scales, rotates, caps the frame rate and maps HDR to SDR BT.709.
