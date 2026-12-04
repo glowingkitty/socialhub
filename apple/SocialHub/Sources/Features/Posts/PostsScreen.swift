@@ -289,6 +289,7 @@ struct PostsScreen: View {
     @ViewBuilder private var publicPosts: some View {
         let cards = model.publicPostCards(filterAll: filter == .all || filter == .discover,
                                           visibilityAllOrPublic: visibility == .all || visibility == .public)
+        let gallery = cards.filter(PostsMediaGrid.hasMedia)
         VStack(alignment: .leading, spacing: 12) {
             if model.publicPreviewFailed {
                 Text("Public posts couldn’t load.")
@@ -302,7 +303,7 @@ struct PostsScreen: View {
                     .foregroundStyle(theme.muted)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(cards) { post in
-                    PostCard(post: post)
+                    PostCard(post: post, gallery: gallery)
                 }
             }
         }

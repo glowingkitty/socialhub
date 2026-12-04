@@ -180,6 +180,11 @@ For French App Store distribution, upload the requested declaration and record t
 
 ## Written but unrun
 
+- TestFlight profile and viewer feedback (4 Dec 2026). `PublicPreviewTests` checks that the
+  post and profile use the same public account ID. `PostMediaViewerUITests` covers the vertical
+  photo-to-video transition, returning to the photo, and rightward dismissal, with the
+  `post-viewer-chevrons` web reference.
+
 - Apple passkeys (4 Dec 2026). Check the Log in action on iPhone, iPad in both orientations, and
   Mac. The passkey button uses the active window to present AuthenticationServices. An enrolled
   passkey with PRF still needs a device test on iPad and Mac.

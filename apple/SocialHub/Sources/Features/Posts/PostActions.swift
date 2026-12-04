@@ -216,19 +216,22 @@ extension AppModel {
     /// Live mode: loads one person's posts page for their profile (own posts include their
     /// moderation state).
     func loadAuthorPosts(_ personId: String) async {
-        if personId.hasPrefix(PublicPreviewAPI.personPrefix) || guest.live?.isSignedIn != true {
+        if personId.hasPrefix(PublicPreviewAPI.personPrefix) || PublicPreviewAPI.isPublicAuthor(personId)
+            || guest.live?.isSignedIn != true {
             guard let list = await publicAuthorPosts(personId) else { return }
             authorPosts[personId] = list
             return
         }
         guard let live = guest.live else { return }
         guard let list = try? await live.authorPosts(personId) else { return }
+        guard !Task.isCancelled else { return }
         authorPosts[personId] = list
         loadLiveMedia()
     }
 
     /// The posts a profile's Posts tab chooses from: the feed plus that person's posts page.
     func profilePosts(_ personId: String) -> [Post] {
+        _ = liveMediaRevision
         // People you blocked are left out (web ProfilePosts `isBlocked`).
         guard let extra = authorPosts[personId], !extra.isEmpty else { return withoutBlocked(state.posts) }
         let known = Set(state.posts.map(\.id))

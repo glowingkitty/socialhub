@@ -37,12 +37,18 @@ extension AppModel {
         return try PublicPreviewAPI.decodeReplies(try await Self.publicGet(PublicPreviewAPI.repliesURL(api: api, post: postId)))
     }
 
-    /// Without an account: an author's public posts (a profile opened by share link; web real.ts
-    /// `authorPosts`, `GET /public/authors/{id}/posts`). nil when there is nothing to ask for.
+    func profileAccountId(_ personId: String) -> String? {
+        if let id = PublicAuthorPosts.coreId(personId: personId) { return id }
+        guard PublicPreviewAPI.isPublicAuthor(personId) else { return nil }
+        let key = String(personId.dropFirst(PublicPreviewAPI.authorPrefix.count))
+        return publicPreview?.posts.first { $0.authorId == key }?.authorId
+    }
+
+    /// The public Posts tab for a post author, directory profile or share link.
     func publicAuthorPosts(_ personId: String) async -> [Post]? {
-        guard DataMode.live, let api = publicAPI, let author = PublicAuthorPosts.coreId(personId: personId),
+        guard DataMode.live, let api = publicAPI, let author = profileAccountId(personId),
               let data = try? await Self.publicGet(PublicAuthorPosts.url(api: api, author: author)) else { return nil }
-        guard let items = try? PublicAuthorPosts.decodePayload(data) else { return nil }
+        guard !Task.isCancelled, let items = try? PublicAuthorPosts.decodePayload(data) else { return nil }
         registerPublicMedia(items)
         return items.map { item in
             var card = PublicPreviewAPI.post(item)
@@ -54,6 +60,7 @@ extension AppModel {
     /// Public posts as post cards for the Posts filters (web PostsPage `publicPosts`).
     func publicPostCards(filterAll: Bool, visibilityAllOrPublic: Bool) -> [Post] {
         guard showsPublicPreview, let preview = publicPreview else { return [] }
+        _ = liveMediaRevision
         return PublicPreviewAPI.posts(preview, filterAll: filterAll, visibilityAllOrPublic: visibilityAllOrPublic,
                                       search: searches[.posts] ?? "").map { item in
             var post = PublicPreviewAPI.post(item)

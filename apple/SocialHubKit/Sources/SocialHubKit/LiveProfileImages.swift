@@ -96,11 +96,11 @@ extension LiveSession: ProfileImageBackend {
     }
 
     /// People's shown pictures: status per person, the thumb only when the shown picture changed.
-    public func refreshPeerImages() async {
+    public func refreshPeerImages(accountId: String? = nil) async {
         guard online else { return }
         let generation = imageGeneration
         var changed = false
-        for person in people {
+        for person in people where accountId == nil || person.coreId == accountId {
             let known = peerImages[person.coreId]
             guard let json = try? await call("profile_image_status", ["person": .string(person.coreId)]) else {
                 // Not reachable now: keep what is shown and try again on a later refresh.

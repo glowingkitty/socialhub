@@ -245,6 +245,7 @@ public final class LiveSession {
     @ObservationIgnored var peerImageAgain = false
     /// People's shown backgrounds by core id (LiveProfileBackgrounds.swift).
     @ObservationIgnored var peerBackgrounds: [String: PeerBackground] = [:]
+    @ObservationIgnored var publicProfileBackgrounds: [String: PeerBackground] = [:]
     @ObservationIgnored var peerBackgroundRefresh: Task<Void, Never>?
     @ObservationIgnored var peerBackgroundAgain = false
     /// Bumped on sign out, so a late own-image load is dropped.

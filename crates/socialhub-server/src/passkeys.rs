@@ -23,11 +23,12 @@ use openssl::{
     sign::{RsaPssSaltlen, Verifier},
 };
 use rand::RngCore;
-use serde_cbor_2::Value as Cbor;
+use serde::Deserialize;
+use serde_cbor_2::{Deserializer, Value as Cbor};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use sqlx::{FromRow, PgConnection};
-use std::{collections::BTreeMap, io::Cursor};
+use std::collections::BTreeMap;
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -227,7 +228,8 @@ async fn authenticate(
         settings,
         &public_key,
         key.sign_count,
-    )?;
+    )
+    .inspect_err(|_| eprintln!("passkey: assertion rejected during {purpose}"))?;
     if id != binary(&json!(key.id), None).map_err(|_| fail())? {
         return Err(ApiError::new(403, "wrong_passkey"));
     }
@@ -417,15 +419,19 @@ fn auth_data(raw: &[u8], settings: &Settings) -> Result<AuthData> {
         }
         credential_id = Some(raw[55..offset].to_vec());
         let start = offset;
-        let mut cursor = Cursor::new(&raw[start..]);
-        let _: Cbor = serde_cbor_2::from_reader(&mut cursor).map_err(|_| fail())?;
-        offset += cursor.position() as usize;
+        // The COSE key is one CBOR value and may be followed by signed extension data.
+        let mut decoder = Deserializer::from_slice(&raw[start..]);
+        Cbor::deserialize(&mut decoder).map_err(|_| fail())?;
+        offset += decoder.byte_offset();
         public_key = Some(raw[start..offset].to_vec());
     }
     if raw[32] & 0x80 != 0 {
-        let mut cursor = Cursor::new(&raw[offset..]);
-        let _: Cbor = serde_cbor_2::from_reader(&mut cursor).map_err(|_| fail())?;
-        offset += cursor.position() as usize;
+        let mut decoder = Deserializer::from_slice(&raw[offset..]);
+        let extensions = Cbor::deserialize(&mut decoder).map_err(|_| fail())?;
+        if !matches!(extensions, Cbor::Map(_)) {
+            return Err(fail());
+        }
+        offset += decoder.byte_offset();
     }
     if offset != raw.len() {
         return Err(fail());
@@ -1132,6 +1138,25 @@ mod tests {
         credential["response"]["authenticatorData"] = json!(URL_SAFE_NO_PAD.encode(raw));
         assert!(authentication(&credential, &challenge, &settings, &cose, 0).is_err());
     }
+    #[test]
+    fn attested_key_can_be_followed_by_signed_extensions() {
+        let (_, cose) = ec_key();
+        let settings = settings();
+        let mut raw = Sha256::digest(settings.rp_id.as_bytes()).to_vec();
+        raw.push(0xc5); // user presence, verification, attested credential and extensions
+        raw.extend_from_slice(&[0; 20]); // counter and AAGUID
+        raw.extend_from_slice(&4u16.to_be_bytes());
+        raw.extend_from_slice(b"cred");
+        raw.extend_from_slice(&cose);
+        assert!(auth_data(&raw, &settings).is_err());
+        raw.push(0xa0); // empty extension map
+        let parsed = auth_data(&raw, &settings).unwrap();
+        assert_eq!(parsed.credential_id.as_deref(), Some(b"cred".as_slice()));
+        assert_eq!(parsed.public_key, Some(cose));
+        raw.push(0);
+        assert!(auth_data(&raw, &settings).is_err());
+    }
+
     #[test]
     fn none_attestation_requires_binding_flags_and_empty_statement() {
         let (_, cose) = ec_key();

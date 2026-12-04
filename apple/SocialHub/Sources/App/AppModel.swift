@@ -524,11 +524,12 @@ final class AppModel: DemoStateHolder {
             return publicPreview?.people.map { PublicPreviewAPI.person($0, api: publicAPI) }.first { $0.id == id }
         }
         if id.hasPrefix(PublicPreviewAPI.authorPrefix) {
-            let username = String(id.dropFirst(PublicPreviewAPI.authorPrefix.count))
-            var author = PublicPreviewAPI.author(username: username)
-            if let item = publicPreview?.posts.first(where: { $0.username == username }) {
-                author.avatar = PublicPreviewAPI.photoURL(api: publicAPI, author: item.authorId, version: item.photoVersion)
+            let key = String(id.dropFirst(PublicPreviewAPI.authorPrefix.count))
+            guard let item = publicPreview?.posts.first(where: { ($0.authorId ?? $0.username) == key }) else {
+                return PublicPreviewAPI.author(username: key)
             }
+            var author = PublicPreviewAPI.author(username: item.username, accountId: item.authorId)
+            author.avatar = PublicPreviewAPI.photoURL(api: publicAPI, author: item.authorId, version: item.photoVersion)
             return author
         }
         if let edited = state.populationEdits.first(where: { $0.id == id }) { return edited }

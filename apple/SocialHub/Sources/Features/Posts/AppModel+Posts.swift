@@ -10,6 +10,7 @@ import SocialHubKit
 
 extension AppModel {
     func postById(_ id: String) -> Post? {
+        _ = liveMediaRevision
         let stored = state.posts.first { $0.id == id } ?? authorPosts.values.lazy.flatMap { $0 }.first { $0.id == id }
         var post = stored ?? (publicPreview?.posts.first { $0.id == id }).map(PublicPreviewAPI.post)
         if let attachments = liveMedia[id], !attachments.isEmpty { post?.attachments = attachments }

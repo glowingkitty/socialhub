@@ -42,6 +42,7 @@ struct ProfilePage: View {
     let personId: String
     var destination: OwnPostDestination? = nil
 
+    @State private var externalBackground: ProfileBackground?
     @State private var filterOpen = false
     @State private var controlsCollapsed = false
     /// Controls collapsed here (not by the shell) reopen once scrolling stops, like the bars.
@@ -59,7 +60,7 @@ struct ProfilePage: View {
     /// This profile's Posts tab as a list (post places open its own map; web ProfilePosts `scope`).
     private var listScope: PostListScope { .profile(personId) }
     private var preferences: Binding<ProfileViews> {
-        Binding(get: { model.profileViews[personId] ?? ProfileViews(postsGrid: !own && !personId.hasPrefix(PublicPreviewAPI.personPrefix)) },
+        Binding(get: { model.profileViews[personId] ?? ProfileViews(postsGrid: !own && !personId.hasPrefix(PublicPreviewAPI.personPrefix) && !PublicPreviewAPI.isPublicAuthor(personId)) },
                 set: { model.profileViews[personId] = $0 })
     }
     private var views: ProfileViews {
@@ -379,7 +380,7 @@ struct ProfilePage: View {
     private func header(_ person: Person, wide: Bool, topOffset: CGFloat) -> some View {
         // Own profile: the private name large, @username small below (web ProfileHeader, display-name.ts).
         let name = own ? DisplayName.privateName(person) : person.name
-        let background = ProfileBackgrounds.shown(for: person)
+        let background = ProfileBackgrounds.shown(for: person) ?? externalBackground
         return ProfileHeaderView(name: name, handle: own ? DisplayName.ownHandleLine(name: name, handle: person.handle) : nil,
                           photo: person.avatar, personId: person.id,
                           dummy: !own && model.isFiller(person: person),
@@ -401,10 +402,17 @@ struct ProfilePage: View {
                           cornerTop: own && model.topRoute?.isOwnProfile != true ? 72 : (topOffset > 0 ? 118 : 72)) {
             actions(person)
         }
-        // The sharp header size of a real person's background (the card size shows meanwhile).
         .task(id: person.id) {
-            guard !own, let live = model.guest.live else { return }
-            await live.loadBackgroundHeader(person.id)
+            externalBackground = nil
+            guard !own, let live = model.guest.live, let accountId = model.profileAccountId(person.id) else { return }
+            if person.id.hasPrefix(LiveMirror.personPrefix) {
+                async let photo: Void = live.refreshPeerImages(accountId: accountId)
+                await live.loadBackgroundHeader(person.id)
+                await photo
+            } else {
+                let background = await live.loadPublicProfileBackground(accountId)
+                if !Task.isCancelled { externalBackground = background }
+            }
         }
     }
 

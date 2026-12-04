@@ -90,11 +90,11 @@ struct PostMediaViewer: View {
     private var endsHere: Bool { closesPastEnd && draft == nil && !canGoForward }
     private func step(_ direction: Int) -> PostViewerStep {
         PostViewerFlow.step(direction, post: currentIndex, attachment: attachmentIndex, posts: posts.count,
-                            count: { $0 == currentIndex ? attachmentCount(post) : attachmentCount(posts[$0]) },
+                            count: { attachmentCount(model.postById(posts[$0].id) ?? posts[$0]) },
                             closesPastEnd: closesPastEnd && draft == nil)
     }
     /// A post's attachments in this viewer (draft mode: the composer's).
-    private func attachmentCount(_ item: Post) -> Int { draft?.items.count ?? item.attachments?.count ?? 0 }
+    private func attachmentCount(_ item: Post) -> Int { draft?.items.count ?? item.attachments?.count ?? item.mediaCount ?? 0 }
     /// Draft mode: the composer attachment shown.
     private var draftItem: PreparedPostMedia? {
         guard let items = draft?.items, items.indices.contains(attachmentIndex) else { return nil }
@@ -144,6 +144,7 @@ struct PostMediaViewer: View {
         .modifier(PostActionsHost())
         .environment(\.colorScheme, .dark)
         .presentationBackground(.clear)
+        .interactiveDismissDisabled()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(draft == nil ? "Fullscreen post media" : "Attachment preview")
         .accessibilityIdentifier("media-viewer")
@@ -166,7 +167,10 @@ struct PostMediaViewer: View {
         }
         .onDisappear { playback.unload() }
         .onChange(of: muted) { _, value in playback.mute(value) }
-        .onChange(of: model.liveMediaRevision) { _, _ in loadVideoIfReady() }
+        .onChange(of: model.liveMediaRevision) { _, _ in
+            if draft == nil { model.loadFullLiveMedia(post.id) }
+            loadVideoIfReady()
+        }
         // Draft mode: an edit replaced an attachment (new id and size) or one was removed.
         .onChange(of: draft?.items.map(\.id) ?? []) { _, ids in
             if attachmentIndex >= ids.count { attachmentIndex = max(0, ids.count - 1) }
@@ -381,8 +385,7 @@ struct PostMediaViewer: View {
                 }
                 let y = value.translation.height
                 guard abs(y) >= abs(value.translation.width) else { return }
-                if abs(y) > 65, move(y < 0 ? 1 : -1, size: size, from: browseOffset(value.translation)) { return }
-                if y > 115, !canGoBack { leave() }
+                if abs(y) > 65 { move(y < 0 ? 1 : -1, size: size, from: browseOffset(value.translation)) }
             }
     }
 
@@ -421,7 +424,8 @@ struct PostMediaViewer: View {
         }
         let adjacent = currentIndex + direction
         guard posts.indices.contains(adjacent) else { return nil }
-        let item = posts[adjacent]
+        let fallback = posts[adjacent]
+        let item = model.postById(fallback.id) ?? fallback
         return (item, direction < 0 ? item.attachments?.last : item.attachments?.first, nil)
     }
 

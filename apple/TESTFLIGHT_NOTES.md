@@ -9,7 +9,9 @@ Update the text for every new version.
 SocialHub 0.2.0 uses the same service as https://socialhub.glowingkitty.com.
 
 - In Add contact, scan a LinkedIn, TikTok, Bluesky or Mastodon profile QR. In a saved contact, use About me → Add to enter a Bluesky or Mastodon handle. Open the saved icons to check each link.
-- If an unfinished passkey is still offered, check the recovery message, log in with an email code, and add a new passkey in Settings → Account.
+- Tap a post author to open their profile. Check the portrait, background and posts against the same profile on the web.
+- Open a photo in a feed with several media posts. Swipe up to the next post and down to return. Swipe beyond either end or drag right to dismiss.
+- Try logging in with an existing passkey. If it was never fully set up, use an email code, add a passkey from the app menu, and verify that it can sign in after signing out.
 - Type a post draft, tap outside or scroll it away, then return to the draft. Open post options and press the same spot again. In chat, pick a different reaction, then tap your reaction below the message to remove it.
 - Open your own picture and a contact picture, then close each. In a fullscreen post, like and unlike it, browse vertically, then swipe right to close.
 

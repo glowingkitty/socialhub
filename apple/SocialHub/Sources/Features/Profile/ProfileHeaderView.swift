@@ -306,7 +306,7 @@ struct ProfileHeaderView<Actions: View>: View {
                 ProfileImageFill(path: photo)
                     .frame(width: 170, height: 170)
                     .clipShape(Circle())
-            } else if let photo, DemoMediaMode.replaces(photo) || AssetName.forWebPath(photo) != nil {
+            } else if let photo, !photo.isEmpty {
                 Avatar(path: photo, size: 170, id: personId, name: name)
             } else if personId == "me", !GeneratedAvatars.shows("me") {
                 // An own profile before this device has an identity: the person glyph, never a

@@ -176,6 +176,28 @@ extension LiveSession: ProfileBackgroundBackend {
         applyPeerBackground(coreId)
     }
 
+    /// Public directory and post-author routes have no entry in the local People list.
+    public func loadPublicProfileBackground(_ coreId: String) async -> ProfileBackground? {
+        guard online else { return nil }
+        let generation = imageGeneration
+        guard let json = try? await call("profile_background_status", ["person": .string(coreId)]) else { return nil }
+        let status = ProfileBackgroundStatus(["public": json["public"]])
+        guard generation == imageGeneration, !Task.isCancelled else { return nil }
+        if let cached = publicProfileBackgrounds[coreId], cached.key == status.shownKey { return cached.background }
+        guard status.shownKind == .public else {
+            forget(publicProfileBackgrounds.removeValue(forKey: coreId))
+            return nil
+        }
+        guard let bytes = try? await client.profileBackground(person: coreId, kind: "public", size: "header"),
+              generation == imageGeneration, !Task.isCancelled else { return nil }
+        if let cached = publicProfileBackgrounds[coreId], cached.key == status.shownKey { return cached.background }
+        let path = profileImageStore.add(bytes, name: "public-\(coreId)-background-header")
+        let background = ProfileBackground(card: path, header: path, crop: status.shownCrop, ai: status.shownAi)
+        forget(publicProfileBackgrounds[coreId])
+        publicProfileBackgrounds[coreId] = PeerBackground(key: status.shownKey, kind: .public, background: background, header: true)
+        return background
+    }
+
     private func applyPeerBackground(_ coreId: String) {
         guard let index = people.firstIndex(where: { $0.coreId == coreId }) else { return }
         // No background (or it was removed): nil shows the default style.
@@ -205,5 +227,7 @@ extension LiveSession: ProfileBackgroundBackend {
         ownBackgrounds = [:]
         for entry in peerBackgrounds.values { forget(entry) }
         peerBackgrounds = [:]
+        for entry in publicProfileBackgrounds.values { forget(entry) }
+        publicProfileBackgrounds = [:]
     }
 }

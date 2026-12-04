@@ -69,8 +69,7 @@ public struct PublicPreview: Codable, Hashable, Sendable {
 public enum PublicPreviewAPI {
     /// Person ids of public profiles (web `public-preview:<id>`).
     public static let personPrefix = "public-preview:"
-    /// Author ids of public posts: the username (web `authorId: username`), prefixed so they never
-    /// collide with fixture or account ids.
+    /// Public post authors have their own route namespace, including when a guest has met them.
     public static let authorPrefix = "public-author:"
 
     public static func previewURL(api: URL) -> URL { api.appendingPathComponent("public/preview") }
@@ -114,8 +113,8 @@ public enum PublicPreviewAPI {
     }
 
     /// The author of a public post, shown with the username as name (web PostsPage `author`).
-    public static func author(username: String) -> Person {
-        Person(id: authorPrefix + username, name: username, handle: username, location: "", tagline: "",
+    public static func author(username: String, accountId: String? = nil) -> Person {
+        Person(id: authorPrefix + (accountId ?? username), name: username, handle: username, location: "", tagline: "",
                about: "", avatar: "", cover: "", connected: false, following: false, mutual: 0, interests: [],
                currentCity: nil, homeCity: nil, country: nil, closeFriend: false,
                privateName: nil, contacts: nil, homeAddress: nil, meetingPlace: nil)
@@ -123,13 +122,15 @@ public enum PublicPreviewAPI {
 
     /// A public post as a post card (no media, no likes; comments load from the server).
     public static func post(_ item: PublicPost) -> Post {
-        IdentityKeys.shared.remember(authorPrefix + item.username, item.signingPublicKey)
-        var post = Post(id: item.id, authorId: authorPrefix + item.username, text: item.text,
+        let authorId = authorPrefix + (item.authorId ?? item.username)
+        IdentityKeys.shared.remember(authorId, item.signingPublicKey)
+        var post = Post(id: item.id, authorId: authorId, text: item.text,
                         time: item.createdAt, audience: "public", image: nil, imageAlt: nil, video: nil,
                         mediaLayout: nil, ai: nil, liked: false, likes: 0, comments: [], location: item.location?.postLocation)
         let labels = Set((item.labels ?? []).filter { $0.ai == true }.map(\.index))
         let aiMedia = (item.media ?? []).enumerated().compactMap { labels.contains($0.element.index) ? $0.offset : nil }
         if !aiMedia.isEmpty { post.ai = true; post.aiMedia = aiMedia }
+        post.mediaCount = item.media?.count
         post.createdAt = LivePosts.date(item.createdAt)
         return post
     }

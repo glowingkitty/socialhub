@@ -185,6 +185,9 @@ final class PostMediaViewerUITests: SocialHubUITestCase {
 
         swipeNext(stage)
         expectItem(app, "!=", first)
+        XCTAssertTrue(element(app, "media-viewer").exists)
+        waitFor(app.buttons["media-playback"])
+        snapshot(app, "\(device)-light-post-viewer-chevrons")
         swipePrevious(stage)
         expectItem(app, "==", first)
         XCTAssertTrue(element(app, "media-viewer").exists, "Swipe down with a previous item moves back, it does not close")

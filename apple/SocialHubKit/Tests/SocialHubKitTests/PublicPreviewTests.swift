@@ -38,7 +38,10 @@ final class PublicPreviewTests: XCTestCase {
         let api = try XCTUnwrap(URL(string: "https://api.example.org/api"))
         XCTAssertEqual(PublicPreviewAPI.person(preview.people[0], api: api).avatar,
                        "https://api.example.org/api/people/a1/profile-image?size=thumb&v=2")
-        XCTAssertEqual(PublicPreviewAPI.post(preview.posts[0]).location?.label, "Berlin")
+        let post = PublicPreviewAPI.post(preview.posts[0])
+        XCTAssertEqual(post.authorId, "public-author:a1")
+        XCTAssertEqual(PublicPreviewAPI.author(username: "mika", accountId: "a1").id, post.authorId)
+        XCTAssertEqual(post.location?.label, "Berlin")
         XCTAssertEqual(preview.posts[0].media?.first?.isVideo, true)
         XCTAssertEqual(PublicPreviewAPI.mediaURL(api: api, post: "p1", index: 0, part: .full).path,
                        "/api/public/posts/p1/media/0/full")
