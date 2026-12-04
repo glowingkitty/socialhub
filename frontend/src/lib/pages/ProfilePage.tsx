@@ -300,7 +300,8 @@ export default function ProfilePage({
       if (panel) openPanel({ kind: "chat", id });
       else void goto(sectionHref("chats", { query: { panel: `chat:${id}` } }));
     }
-    const existing = demo.conversations.find((c) => !c.group && c.personIds.length === 1 && c.personIds[0] === person.id);
+    // A request chat (lib/request-chats.ts) is not a chat yet: Message reopens it below.
+    const existing = demo.conversations.find((c) => !c.group && !c.request && c.personIds.length === 1 && c.personIds[0] === person.id);
     // People you haven't met get a message request (docs/specs/message-requests.md).
     if (!person.connected && !existing && (person.id.startsWith("acct:") || person.publicDirectory)) {
       // Guests keep the same Message button; tapping it explains why and offers sign-up.

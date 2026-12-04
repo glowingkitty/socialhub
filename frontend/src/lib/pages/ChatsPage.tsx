@@ -57,7 +57,7 @@ import type { Conversation } from "#lib/types";
 import MessageBubble from "#lib/components/MessageBubble";
 import MessageComposer from "#lib/components/MessageComposer";
 import RequestComposer from "#lib/components/RequestComposer";
-import { isRequestChat, REQUEST_CHAT_PREFIX } from "#lib/request-chats";
+import { isRequestChat, REQUEST_CHAT_PREFIX, syncRequestChats } from "#lib/request-chats";
 import { avatarSrc } from "#lib/media";
 import NewGroupDialog from "#lib/components/NewGroupDialog";
 import GroupInfo from "#lib/components/GroupInfo";
@@ -513,6 +513,8 @@ export default function ChatsPage({
         // A request chat (lib/request-chats.ts) is not on the server until it is accepted.
         if (chatId && !chatId.startsWith(REQUEST_CHAT_PREFIX)) await remoteChats.read(chatId);
         else await remoteChats.refresh();
+        // An accepted request hands over once its real chat has arrived.
+        syncRequestChats();
       } catch (error) {
         if (active) notify((error as Error).message);
       } finally {

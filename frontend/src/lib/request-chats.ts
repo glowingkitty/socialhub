@@ -71,7 +71,8 @@ export function syncRequestChats() {
     const id = chatIdFor(request.personId);
     const chat = chats.find((c) => c.id === id);
     if (request.state === "accepted") {
-      if (!chat) continue;
+      // Hand over only once the real chat is on this device, so an open chat never points at nothing.
+      if (!chat || !request.chatId || !chats.some((c) => c.id === request.chatId)) continue;
       chats = chats.filter((c) => c.id !== id);
       changed = true;
       const selected = panels.selected;
