@@ -150,6 +150,10 @@ struct ProfileCardFace: View {
 struct CardCover: View {
     let person: Person
 
+    static func isContact(_ person: Person) -> Bool {
+        ContactBook.photoId(fromPath: person.cover) != nil || person.id.hasPrefix(PeopleDirectory.contactPrefix)
+    }
+
     var body: some View {
         if let backgroundId = ContactBook.photoId(fromPath: person.cover) {
             ContactPhotoFill(photoId: backgroundId, name: "", showsInitials: false)
