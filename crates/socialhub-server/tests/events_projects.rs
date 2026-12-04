@@ -91,6 +91,47 @@ fn raw_public(c: &mut Sdk, kind: &str, payload: Value) -> anyhow::Result<Value> 
 }
 
 #[test]
+fn signed_out_catalog_lists_published_events_and_spaces_without_private_state() {
+    let s = system();
+    let mut host = s.user("catalog_host", true);
+    let mut visitor = s.client();
+    let open = create(&mut host, event("Open workshop"), "public", &[]);
+    let closed = create(&mut host, event("Friends' workshop"), "met", &[]);
+    host.join_event(&open).unwrap();
+    let catalog = visitor.get("/public/events?interests=picnics").unwrap();
+    let events = catalog["events"].as_array().unwrap();
+    let open_view = events.iter().find(|row| row["id"] == open).unwrap();
+    assert_eq!(open_view["item"]["place"]["lat_e6"], 52_473_000);
+    assert_eq!(open_view["rsvp"]["going"], 1);
+    assert_eq!(open_view["rsvp"]["connections_going"], json!([]));
+    assert!(open_view["rsvp"]["mine"].is_null());
+    assert!(!events.iter().any(|row| row["id"] == closed));
+
+    let space = host
+        .create_space(
+            "Canal Workshop",
+            json!({
+                "category":"Makerspace", "description":"A community workshop.",
+                "city":"Berlin", "address":"Canal Road 10", "lat_e6":52_500_000, "lon_e6":13_400_000
+            }),
+        )
+        .unwrap();
+    host.save_space(&space, true).unwrap();
+    let catalog = visitor.get("/public/spaces?city=berlin").unwrap();
+    let entry = catalog["spaces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|row| row["id"] == space)
+        .unwrap();
+    assert_eq!(entry["latitude"], 52.5);
+    assert_eq!(entry["longitude"], 13.4);
+    assert_eq!(entry["saves"], 1);
+    assert_eq!(entry["saved"], false);
+    assert!(entry.get("owner_id").is_none());
+}
+
+#[test]
 fn create_edit_rsvp_leave_and_delete_a_public_event() {
     let s = system();
     let mut alice = s.user("alice", true);
