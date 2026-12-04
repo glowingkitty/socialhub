@@ -90,7 +90,7 @@ export default function AvatarViewer({ onClose, origin, header, children, classN
     const from = reduced ? null : visibleOrigin(origin);
     if (forward) await ready(image);
     if (!node?.isConnected || id !== transitionId.current) return;
-    const flight = from && image && image.naturalWidth
+    const flight = from && image && image.naturalWidth && Number(image.parentElement?.dataset.zoom ?? 1) <= 1
       ? avatarFlight(from, image.getBoundingClientRect(), { width: image.naturalWidth, height: image.naturalHeight })
       : null;
     const duration = flight ? pageDuration : reduced ? fadeDuration : pageDuration * 0.6;

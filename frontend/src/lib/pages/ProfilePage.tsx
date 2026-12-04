@@ -1,3 +1,6 @@
+import AvatarViewer from "#lib/components/AvatarViewer";
+import ProfileZoomImage from "#lib/components/ProfileZoomImage";
+import { backgroundOf } from "#lib/profile-backgrounds";
 import EventComposer from "#lib/components/EventComposer";
 import ContactMediaViewer from "#lib/components/ContactMediaViewer";
 import { avatarSrc } from "#lib/media";
@@ -45,7 +48,7 @@ import ViewControls from "#lib/components/ViewControls";
 import { canViewPost } from "#lib/circles";
 import { mutualConnections } from "#lib/mutual";
 import { relationOf } from "#lib/circle-order";
-import { fixtureSharedEntries, privateRecordFor, type MessengerEntry } from "#lib/private-messengers";
+import { fixtureSharedEntries, type MessengerEntry } from "#lib/private-messengers";
 import ProfileCard from "#lib/components/ProfileCard";
 import EventsPage from "./EventsPage";
 import HomeAddressInput from "#lib/components/HomeAddressInput";
@@ -181,10 +184,10 @@ export default function ProfilePage({
     project.memberIds.includes(personId),
   );
 
-  const linkedContact = !own && !guestSample && !publicProfile && person.connected ? privateRecordFor(personId, demo.contacts) : undefined;
-  const mediaContact = contact
-    ? demo.contacts.find(({ id }) => id === contact.id) ?? contact
-    : linkedContact;
+  const mediaContact = contact ? demo.contacts.find(({ id }) => id === contact.id) ?? contact : undefined;
+  const ownMediaEditable = REAL_BACKEND && own && !publicProfile && !contact && backend().profileImages?.available();
+  const shownBackground = backgroundOf(displayPerson);
+  const readOnlyMedia = state.mediaSheet === "background" ? shownBackground?.header : displayPerson.avatar ? avatarSrc(displayPerson) : undefined;
   const tabKey = contact ? `contact:${contact.id}` : personId;
   // Only real shared connections; the tab is left out when there are none.
   const mutuals = contact || own ? [] : mutualConnections(person, demo.people);
@@ -453,20 +456,25 @@ export default function ProfilePage({
               : own && backend().profileImages?.available() ? () => (state.editingImages = true) : undefined
             : edit}
           onMetAt={showMetHere}
-          {...(mediaContact ? {
-            onEditPicture: (origin: HTMLElement | null) => { pictureOrigin.current = origin; state.mediaSheet = "picture"; },
-            onEditBackground: contact ? () => (state.mediaSheet = "background") : undefined,
-          } : {})}
-          {...(REAL_BACKEND && own && !publicProfile && !contact && backend().profileImages?.available() ? {
-            onEditPicture: (origin: HTMLElement | null) => { pictureOrigin.current = origin; state.mediaSheet = "picture"; },
-            onEditBackground: backend().profileBackgrounds?.available() ? () => (state.mediaSheet = "background") : undefined,
-          } : {})}
+          onEditPicture={mediaContact || ownMediaEditable || displayPerson.avatar ? (origin) => {
+            pictureOrigin.current = origin;
+            state.mediaSheet = "picture";
+          } : undefined}
+          onEditBackground={mediaContact || shownBackground || (ownMediaEditable && backend().profileBackgrounds?.available())
+            ? () => { pictureOrigin.current = null; state.mediaSheet = "background"; } : undefined}
+          mediaEditable={!!(mediaContact || ownMediaEditable)}
         ></ProfileHeader>
         {state.mediaSheet ? (
           mediaContact
-            ? <ContactMediaViewer contact={mediaContact} kind={state.mediaSheet} origin={pictureOrigin.current}
-                mainPhoto={linkedContact && !contact ? avatarSrc(displayPerson) : undefined} onClose={() => (state.mediaSheet = null)} />
-            : <ProfileMediaSheet kind={state.mediaSheet} origin={pictureOrigin.current} name={displayPerson.privateName || displayPerson.name} onClose={() => (state.mediaSheet = null)} />
+            ? <ContactMediaViewer contact={mediaContact} kind={state.mediaSheet} origin={pictureOrigin.current} onClose={() => (state.mediaSheet = null)} />
+            : ownMediaEditable
+              ? <ProfileMediaSheet kind={state.mediaSheet} origin={pictureOrigin.current} name={displayPerson.privateName || displayPerson.name} onClose={() => (state.mediaSheet = null)} />
+              : readOnlyMedia ? <AvatarViewer aria-label={state.mediaSheet === "picture" ? "Profile picture" : "Profile background"}
+                  origin={pictureOrigin.current} onClose={() => (state.mediaSheet = null)}
+                  header={(close) => <div className="av-heading"><h2>{state.mediaSheet === "picture" ? "Profile picture" : "Profile background"}</h2>
+                    <button className="button outline" type="button" onClick={close}>Close</button></div>}>
+                  <ProfileZoomImage key={readOnlyMedia} src={readOnlyMedia} alt={displayPerson.name} />
+                </AvatarViewer> : null
         ) : null}
         <p role="status" className="sc-profilepage sr-only">
           {state.closeFriendNote}

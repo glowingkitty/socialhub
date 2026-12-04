@@ -2,7 +2,7 @@ import { useState, type ChangeEvent } from "react";
 import { backend } from "#lib/backend";
 import { draftFromContact } from "#lib/demo";
 import { friendlyError } from "#lib/backend/errors";
-import Modal from "#lib/Modal";
+import ProfileZoomImage from "./ProfileZoomImage";
 import { photoUrl, preparePhoto } from "#lib/photo-store";
 import type { SavedContact } from "#lib/types";
 import { useStore } from "#lib/store";
@@ -65,20 +65,11 @@ export default function ContactMediaViewer({ contact, kind, mainPhoto, origin, o
         {id ? <button type="button" className="button outline" disabled={busy} onClick={() => void save()}>Remove</button> : null}
       </div> : null}
   </>;
-  if (kind === "picture") return (
-    <AvatarViewer origin={origin} aria-label={title} onClose={onClose}
+  return (
+    <AvatarViewer origin={kind === "picture" ? origin : null} aria-label={title} onClose={onClose}
       header={(close) => <><div className="av-heading">{heading(close)}</div>{tabs}</>}>
-      {image ? <img src={image} alt={title} data-avatar-image /> : <p className="av-empty">No profile picture added yet.</p>}
+      {image ? <ProfileZoomImage key={image} src={image} alt={title} /> : <p className="av-empty">No {kind === "picture" ? "profile picture" : "background"} added yet.</p>}
       {saved || error ? <div className="av-bottom av-chrome">{tools}</div> : null}
     </AvatarViewer>
-  );
-  return (
-    <Modal className="profile-media-viewer" aria-label={title} onClose={onClose}>
-      <header>{heading(onClose)}</header>
-      <div className="contact-media-frame">
-        {image ? <img src={image} alt={title} /> : <p>No background added yet.</p>}
-      </div>
-      {tools}
-    </Modal>
   );
 }

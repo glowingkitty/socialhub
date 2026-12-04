@@ -58,3 +58,10 @@ dialog.avatar-viewer[data-component="AvatarViewer"] {
 .avatar-viewer .av-empty .person-icon { width: min(35vw, 170px); height: min(35vw, 170px); }
 .avatar-viewer .av-bottom > p { margin: 0; }
 .avatar-viewer .av-label { position: absolute; z-index: 1; bottom: max(94px, env(safe-area-inset-bottom)); inset-inline-end: 20px; }
+
+.profile-zoom-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
+.avatar-viewer .profile-zoom-stage img[data-avatar-image] {
+  transform: translate3d(var(--viewer-x, 0), var(--viewer-y, 0), 0) scale(var(--viewer-scale, 1));
+  user-select: none;
+  pointer-events: none;
+}

@@ -1,3 +1,6 @@
+import { backend } from "#lib/backend";
+import { useStore } from "#lib/store";
+import ProfileZoomImage from "./ProfileZoomImage";
 import { useId, useRef, useState, type ChangeEvent, type TouchEvent } from "react";
 import { PROFILE_PHOTO_ACCEPT } from "#lib/demo-post-media";
 import { REJECTION_TEXT, useProfileImagePicker, type ProfileImageKind } from "#lib/profile-images";
@@ -20,12 +23,15 @@ const AUDIENCE: Record<ProfileImageKind, string> = {
 export default function ProfileMediaSheet({ kind, name, origin, onClose }: {
   kind: ProfileMediaKind; name?: string; origin?: HTMLElement | null; onClose: () => void;
 }) {
+  useStore();
   const titleId = useId();
   const title = kind === "picture" ? "Profile pictures" : "Backgrounds";
   const [audience, setAudience] = useState<ProfileImageKind>("private");
+  const [editingBackground, setEditingBackground] = useState(false);
+  const ownBackground = kind === "background" ? backend().profileBackgrounds?.current(audience) : undefined;
   const touch = useRef<{ x: number; y: number } | null>(null);
   const startSwipe = (event: TouchEvent) => {
-    if (event.touches.length === 1 && !(event.target as Element).closest("button,input,.background-crop-editor"))
+    if (event.touches.length === 1 && !(event.target as Element).closest("button,input,.background-crop-editor,.profile-zoom-stage[data-zoom]:not([data-zoom='1'])"))
       touch.current = { x: event.touches[0].clientX, y: event.touches[0].clientY };
     else touch.current = null;
   };
@@ -56,14 +62,24 @@ export default function ProfileMediaSheet({ kind, name, origin, onClose }: {
       <PictureSlot key={audience} kind={audience} />
     </AvatarViewer>
   );
-  return (
+  if (editingBackground || !ownBackground) return (
     <Modal className="profile-media-viewer" aria-labelledby={titleId} onClose={onClose} onTouchStart={startSwipe} onTouchEnd={endSwipe}>
       <header>{heading(onClose)}</header>
       {tabs}
       <div className={`profile-media-sheet ${kind}`} data-component="ProfileMediaSheet">
         <BackgroundSlot key={audience} kind={audience} name={name} />
       </div>
+      {ownBackground ? <button className="button outline" onClick={() => setEditingBackground(false)}>View full background</button> : null}
     </Modal>
+  );
+  return (
+    <AvatarViewer aria-labelledby={titleId} onClose={onClose}
+      header={(close) => <><div className="av-heading">{heading(close)}</div>{tabs}</>}>
+      <ProfileZoomImage key={ownBackground.header} src={ownBackground.header} alt="Your profile background" />
+      <div className="av-bottom av-chrome">
+        <button type="button" className="button outline" onClick={() => setEditingBackground(true)}>Edit background</button>
+      </div>
+    </AvatarViewer>
   );
 }
 
@@ -92,7 +108,7 @@ function PictureSlot({ kind }: { kind: ProfileImageKind }) {
   return (
     <section aria-labelledby={`${id}-title`} data-step={state.step} data-component="ProfileMediaSheet">
         {preview ? (
-          <img src={preview} alt={alt} data-avatar-image data-component="ProfileMediaSheet" />
+          <ProfileZoomImage key={preview} src={preview} alt={alt} />
         ) : (
           <span className="av-empty" aria-hidden="true" data-component="ProfileMediaSheet"><PersonIcon /></span>
         )}

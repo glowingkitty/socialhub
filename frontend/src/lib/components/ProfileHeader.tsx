@@ -51,6 +51,7 @@ interface Props {
   /** "You met at …": scroll to the We met here card. */
   onMetAt?: () => void;
   /** Own profile (accounts): tapping the picture or the background opens its edit sheet. */
+  mediaEditable?: boolean;
   onEditPicture?: (origin: HTMLElement | null) => void;
   onEditBackground?: () => void;
 }
@@ -358,7 +359,7 @@ export default function ProfileHeader(props: Props) {
       </div> : null}
       {background?.ai ? <AiLabel compact className="header-ai" /> : null}
       {onEditBackground ? (
-        <button type="button" className="header-bg-edit" onClick={onEditBackground} aria-label="Change background" title="Change background" data-component="ProfileHeader" />
+        <button type="button" className="header-bg-edit" onClick={onEditBackground} aria-label={props.mediaEditable === false ? "View profile background" : "Change background"} title={props.mediaEditable === false ? "View profile background" : "Change background"} data-component="ProfileHeader" />
       ) : null}
       <div className="portrait-wrap" data-component="ProfileHeader">
         {photo ? (
@@ -376,7 +377,7 @@ export default function ProfileHeader(props: Props) {
         )}
         {photo && !contact && person?.avatarAi ? <AiLabel compact className="portrait-ai" /> : null}
         {onEditPicture ? (
-          <button type="button" className="portrait-edit" onClick={(event) => onEditPicture(event.currentTarget.parentElement)} aria-label="Change profile pictures" title="Change profile pictures" data-component="ProfileHeader" />
+          <button type="button" className="portrait-edit" onClick={(event) => onEditPicture(event.currentTarget.parentElement)} aria-label={props.mediaEditable === false ? "View profile picture" : "Change profile pictures"} title={props.mediaEditable === false ? "View profile picture" : "Change profile pictures"} data-component="ProfileHeader" />
         ) : null}
         {props.dummy ? <DummyLabel overlay /> : null}
       </div>
