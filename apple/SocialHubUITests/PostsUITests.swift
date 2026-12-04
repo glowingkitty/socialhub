@@ -18,6 +18,21 @@ final class PostsUITests: SocialHubUITestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
+    func testPostAuthorOpensProfileWithPictureBackgroundAndPosts() {
+        let app = launch(section: "posts")
+        let author = app.buttons["post-author-drawing"]
+        for _ in 0..<12 where !author.isHittable { app.swipeUp() }
+        waitFor(author)
+        author.tap()
+        let name = element(app, "profile-name")
+        waitFor(name)
+        XCTAssertEqual(name.label, "Lena")
+        waitFor(app.buttons["profile-change-pictures"])
+        waitFor(app.buttons["profile-change-background"])
+        waitFor(element(app, "profile-posts-grid"))
+        snapshot(app, "\(device)-light-post-author-profile")
+    }
+
     func testLikeTogglesCount() {
         let app = launch(section: "posts")
         let like = app.buttons["like-\(firstPost)"]

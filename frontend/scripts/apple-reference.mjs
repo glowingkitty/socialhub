@@ -69,6 +69,13 @@ const publishPost = { click: '#main-content .post-composer button[type="submit"]
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
+  { id: "post-author-profile", hash: "posts", fresh: true, devices: composerDevices,
+    steps: [{ click: '[data-post-id="drawing"] button.author', waitFor: ".profile-posts-content .post-grid-tile" }],
+    measure: [".portrait-wrap", ".header-bg", ".profile-header h1", ".profile-posts-content", ".post-grid-tile"] },
+  { id: "post-viewer-next", hash: "posts", fresh: true, devices: composerDevices,
+    steps: [{ click: '[data-post-id="craft-night"] .media-button', waitFor: viewerStage },
+      { click: 'role=button[name="Next media"]' }],
+    measure: [...viewerMeasure, ".viewer-previous", ".viewer-next"] },
   { id: "profile-contact-methods", hash: "people", fresh: true, devices: composerDevices,
     steps: [{ click: lena }, { click: profileTab("About me"), waitFor: ".about-messengers" }],
     measure: [".about-messengers", ".messenger-heading", ".profile-page .panel.stack"] },

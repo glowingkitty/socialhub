@@ -27,6 +27,29 @@ Reviewed 3 December 2026 for iPhone, iPad and Mac against the live web capture a
 
 See the [onboarding handover](../handovers/3d0fd39f-d078-45b1-a22e-7c8f0ebc0147.md), [invite link handover](../handovers/ae6c6a39.md), [profile background handover](../handovers/profile-backgrounds-1e.md), and [posting and moderation handover](../handovers/00794807-posting-moderation.md).
 
+## TestFlight feedback on profiles, post viewing and passkeys
+
+- Author profiles (4 December 2026). The native public feed carries the author’s account ID
+  through to the author posts endpoint. The header accepts remote profile pictures, signed-in
+  profiles refresh both the picture and background, and public author routes with an online device session
+  load the public background. A guest without an online device session can see public posts
+  and pictures. The web guest panel has no background. Native guest profiles use the full
+  profile layout, while the web guest panel presents a compact profile and public posts.
+- The native guest feed gives the viewer its media sequence. The viewer’s own drag follows the
+  finger at either end or on a rightward swipe, while vertical drags between items browse the
+  sequence. The comparison used the phone and desktop web recordings and SwiftUI source.
+  System safe areas and the macOS sheet are allowed platform differences.
+- The live relying-party ID, expected HTTPS origin, iOS and macOS entitlements, and the origin
+  and Apple CDN association files agree. The previous investigation found an unfinished
+  enrollment, which older server revisions reported as a generic 403 on discovery. There is
+  no captured device assertion that identifies the cause of the reported repeat. The server
+  parser now reads the credential’s CBOR key and a following signed extension map separately.
+  The exact origin, RP hash, challenge, signature, user verification and counter checks still
+  apply. The verifier regression passed, along with browser PRF unlock and unfinished-passkey
+  recovery in `E2B web-core passed 95a6f010ad64 6m52s`.
+- Apple tests were skipped. A physical-device passkey login and native visual comparison
+  are pending. The web reference records the corresponding browser states.
+
 ## Release prerequisites
 
 - Standalone cleanup left 9.7 GB free. The shared release queue’s own cleanup cleared another 5.8 GB and let build 202612030146 start with 15.5 GB available.

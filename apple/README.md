@@ -182,8 +182,9 @@ For French App Store distribution, upload the requested declaration and record t
 
 - TestFlight profile and viewer feedback (4 Dec 2026). `PublicPreviewTests` checks that the
   post and profile use the same public account ID. `PostMediaViewerUITests` covers the vertical
-  photo-to-video transition, returning to the photo, and rightward dismissal, with the
-  `post-viewer-chevrons` web reference.
+  photo-to-video transition, returning to the photo, and rightward dismissal. `PostsUITests`
+  opens an author from the feed and checks the picture, background and posts controls. The
+  screenshot references are `post-viewer-next` and `post-author-profile`.
 
 - Apple passkeys (4 Dec 2026). Check the Log in action on iPhone, iPad in both orientations, and
   Mac. The passkey button uses the active window to present AuthenticationServices. An enrolled
@@ -1892,6 +1893,13 @@ reminder cancelled on another device before this device syncs) will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- TestFlight author and viewer parity (4 Dec 2026). Compared the browser recordings with the
+  Swift views. Photos, posts and viewer navigation use the same author IDs and media order.
+  Allowed differences include native safe areas, the macOS sheet, and the system passkey
+  prompt. The native guest author route uses the full profile while the web guest route has
+  a compact public profile. Anonymous sessions lack the authenticated public background
+  request on both platforms. Device checks remain open for the gestures and passkey login.
 
 - Public posts, contact methods, meeting details and the community catalog (4 Dec 2026). The web
   references and Apple code use public avatars for guest cards, an authenticated owner's private
