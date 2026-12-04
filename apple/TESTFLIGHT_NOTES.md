@@ -6,14 +6,10 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
-- On iPad, iPhone and Mac, open Log in, enter the account email, and tap Log in with a passkey. Select the existing credential and confirm once. Check that People and Chats load without a second prompt. Repeat on iPad with Stage Manager on and off.
-- In People, switch between portrait and background card styles. On a manually added contact with a background, compare its square card and full profile. Repeat with a portrait-only contact. Its square and profile should show the same generated artwork behind the portrait.
-- Open People signed in and signed out. Below your own circles you should now see every real public profile, with its public picture, background, name and city: your city first, then further away, then people without a city, and the dummy profiles only after all of them. Scroll to the end to load more.
-- In Edit profile, set "Public city" and "Public display name". Check that People reorders around your city and that others see your city on your public profile.
-- Tap a public profile and check posts and events. Signed out, the button reads "Sign up to send message requests".
-- Signed in, tap Message on someone you haven't met. Write a first message (up to 500 characters) and send it. The button then reads "Request sent".
-- On the other account, check the "Wants to message you" card above "These people say you've met": the first message is under the card. Swipe left (or tap X) to decline: nothing is sent back. In Settings > Privacy and security > Message requests and People, undo it. Then swipe right to accept: a normal chat opens that starts with the request, marked "Message request". Accepting doesn't make you "met".
-- Try Report and Block under a request card.
-- Turn off "Allow message requests from people you haven't met": the Message button disappears for people you haven't met. Turn on "Hide me from People discovery" and check you're gone from People on the other account.
-- Check the push for a new message request with the app closed (it names no one), and the in-app banner with it open.
+- Posting no longer crashes: on iPhone and iPad, post a photo (and a video) to Met, then to Everyone. Leave the app while it posts: the system progress shows and the post finishes. Delete it again.
+- Chat attachments: pick several large photos (panoramas, 48 MP) and a video in a chat, cancel a "Preparing video" tile, and attach a photo from Files. Nothing should freeze or crash. Save a received photo with the share sheet ("Save Image" asks for Photos access once).
+- On the Mac, take a post photo with the built-in camera, then unplug or close an external camera and try again: an error shows instead of a crash.
+- People cards: every card (contacts, public profiles, dummies) shows the large profile picture or initials. With a pointer (Mac, iPad with trackpad or mouse), hover a card: the picture shrinks into the corner and shows the background; move away and it grows back. On touch, cards always stay large.
+- Location picker ("Where is this post from?" and "Where you met"): events show only from 2 h before they start until 2 h after they end, labelled "Event · starts in 40 min", "Event · now" or "Event · ended 1 h ago". Spaces always show as "Space · <kind>".
+- Passkey login on iPad, iPhone and Mac still asks only once.
 <!-- what-to-test:end -->
