@@ -125,12 +125,14 @@ export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy
     onPointerUp={release} onPointerCancel={release}
     onClickCapture={(event) => {
       release();
-      if ((event.target as Element).closest(".chat-action-layer")) return;
       if (longPressed.current) {
         longPressed.current = false;
         event.preventDefault();
         event.stopPropagation();
-      } else if (checked !== undefined && !(event.target as Element).closest("dialog")) {
+        return;
+      }
+      if ((event.target as Element).closest(".chat-action-layer, dialog")) return;
+      if (checked !== undefined) {
         event.preventDefault();
         event.stopPropagation();
         onSelect();

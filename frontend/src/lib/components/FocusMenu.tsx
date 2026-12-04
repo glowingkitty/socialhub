@@ -116,7 +116,7 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
         onClick={(event) => { if (event.target === event.currentTarget) close(); }}
         onContextMenu={(event) => { event.preventDefault(); if (event.target === event.currentTarget) close(); }}
         onKeyDown={(event) => {
-          if (event.key === "Escape") { event.preventDefault(); close(); return; }
+          if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); close(); return; }
           if (event.key === "Tab") {
             const focusable = [...(panel.current?.querySelectorAll<HTMLElement>("button:not([disabled]), input") ?? [])];
             if (focusable.length) {

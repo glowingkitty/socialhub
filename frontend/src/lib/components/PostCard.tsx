@@ -322,6 +322,7 @@ export default function PostCard(props: Props) {
             // A post opened by share link shows its media in the card only (no viewer with actions).
             onOpen={shared ? () => {} : onMediaOpen ?? (() => (fullscreenRef.current = true))}
             className="media-button"
+            style={first ? { "--post-media-ratio": `${first.width} / ${first.height}` } as React.CSSProperties : undefined}
             data-component="PostCard"
           >
             <img

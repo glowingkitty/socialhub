@@ -295,6 +295,7 @@ export default function AppShell({
 
   useMount(() => {
     const escape = (event: KeyboardEvent) => {
+      if (event.defaultPrevented) return;
       if (event.key === "Escape" && state.menuOpen) {
         event.preventDefault();
         event.stopPropagation();

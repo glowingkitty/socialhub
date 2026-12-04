@@ -110,9 +110,11 @@ final class ChatMediaUITests: SocialHubUITestCase {
             waitFor(rows.firstMatch)
             let action = rows.element(boundBy: rows.count - 1)
             waitFor(action)
+            let originalFrame = action.frame
             action.press(forDuration: 0.6)
             waitFor(app.descendants(matching: .any)["chat-message-dialog"])
-            waitFor(app.descendants(matching: .any)["chat-focused-message"])
+            XCTAssertEqual(action.frame, originalFrame)
+            XCTAssertFalse(app.descendants(matching: .any)["chat-focused-message"].exists)
             snapshot(app, "\(device)-\(appearance)-chat-message-actions")
             app.buttons["Reply"].tap()
             waitFor(app.buttons["chat-reply-preview"])
