@@ -1896,6 +1896,19 @@ reminder cancelled on another device before this device syncs) will need:
 | Visual parity with web | report-only comparison: chats/profile 2–6%, people/posts 3–13%; maps differ (Apple Maps vs OSM tiles) | — | — |
 
 ## Pending web changes
+
+- **Native feedback, 4 Dec 2026.** The updated account dialog, message menu, contact surfaces,
+  post viewer and Watch sections were implemented with the web reference and the SocialHub
+  Figma iPhone, desktop and Watch frames. Browser screenshots cover the iPad-sized account dialog
+  and the chat menu at the top, at the bottom, on short and long messages, and on an image.
+  Compare the corresponding native states on an installed TestFlight build. The complete native
+  overlay and Watch visual comparison is still pending. The Keychain stores the linked device's
+  local key on Apple. The web asks for a local device password.
+- **iPad passkey.** The iPad's TestFlight screenshot showed `passkey_failed` from the native
+  authorization path. The staging RP and signed app's domain point to the same web host, and
+  the host and Apple CDN serve the AASA as JSON. The native app now records the failing ceremony
+  stage and OS error code. Verify both prompts on the affected iPad with an existing passkey.
+  Repeat on iPhone. The physical-device run and precise OS failure remain open.
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
 
