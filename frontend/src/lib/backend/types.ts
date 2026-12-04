@@ -208,7 +208,7 @@ export interface ChatBackend {
 }
 /** What a person can report and why (matches the server's reasons). */
 export type ReportReason = "harassment" | "hate" | "threat" | "violence" | "sexual" | "child_safety" | "self_harm" | "disinformation" | "toxic" | "spam" | "other";
-export interface ReportTarget { kind: "post" | "profile" | "message"; id: string; reason: ReportReason; note?: string; text?: string; chatId?: string; /** Message reports: decrypted images as evidence (base64 PNG/JPEG/WebP, at most four). */ images?: string[] }
+export interface ReportTarget { kind: "post" | "profile" | "message" | "message_request"; id: string; reason: ReportReason; note?: string; text?: string; chatId?: string; /** Message reports: decrypted images as evidence (base64 PNG/JPEG/WebP, at most four). */ images?: string[] }
 /** An account's strikes and restrictions (`moderation_status`, or `moderation.strikes` of a post). */
 export interface ModerationStanding {
   active_strikes: number;
@@ -409,8 +409,29 @@ export interface RemindersBackend extends PushApi {
   /** Manual reminder id → chat id, for the service worker's snapshot. */
   wakes(): Record<string, string>;
 }
+/** The own public profile fields (docs/specs/message-requests.md); the city centre is city-level. */
+export interface PublicProfileFields { name: string | null; city: string | null; city_point: [number, number] | null; username?: string | null }
+export interface DiscoverySettings { listed: boolean; message_requests: boolean }
+export interface MessageRequestsBackend {
+  /** `personId`: "acct:<id>". Sending again returns the same request. */
+  send(personId: string, text: string): Promise<{ id: string; state: string }>;
+  /** Opens the 1:1 chat (its first message is the request); returns the chat id. */
+  accept(id: string): Promise<string>;
+  /** Silent: the sender keeps seeing "Request sent". */
+  decline(id: string): Promise<void>;
+  restore(id: string): Promise<void>;
+  declined(): Promise<import("../social").MessageRequest[]>;
+}
 export interface Backend {
   mode: BackendMode;
+  /** The public People directory (accounts; guests and visitors use the public endpoint). */
+  directory?: { page(near: string | undefined, offset: number): Promise<import("../public-directory").DirectoryPage> };
+  publicProfile?: { get(): Promise<PublicProfileFields>; set(fields: PublicProfileFields): Promise<PublicProfileFields> };
+  discovery?: { get(): Promise<DiscoverySettings>; set(settings: Partial<DiscoverySettings>): Promise<DiscoverySettings> };
+  messageRequests?: MessageRequestsBackend;
+  /** Server-side block (message requests and the directory), besides the synced list. */
+  block?: (personId: string) => Promise<void>;
+  unblock?: (personId: string) => Promise<void>;
   /** Private account settings, end-to-end encrypted and synced (accounts only). */
   preferences?: {
     get(): Promise<Record<string, unknown> | null>;
@@ -623,9 +644,12 @@ export interface InvitesBackend {
   rejected(): Promise<import("../social").PendingRequest[]>;
   email(): Promise<EmailSettings>;
   setEmail(connectionRequests: boolean): Promise<EmailSettings>;
+  /** The message request email (docs/specs/message-requests.md). */
+  setMessageEmail?(on: boolean): Promise<EmailSettings>;
 }
 export interface EmailSettings {
   connectionRequests: boolean;
+  messageRequests?: boolean;
   /** An Apple app is registered: pushes reach it, so no emails are sent. */
   nativeApp: boolean;
 }

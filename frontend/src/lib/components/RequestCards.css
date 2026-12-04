@@ -131,3 +131,23 @@
   .request-action.accept { grid-area: accept; }
   .request-caption { position: static; }
 }
+/* Message requests (MessageRequestCards): the first message under the card, then Report and Block. */
+.message-request-cards { display: grid; justify-items: center; margin-bottom: 8px; }
+.message-request-text {
+  max-width: min(100%, 360px);
+  margin: 6px 0 0;
+  padding: 10px 14px;
+  border-radius: 14px 14px 14px 4px;
+  background: var(--surface-strong);
+  color: var(--ink);
+  font-size: .95rem;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.message-request-tools { display: flex; gap: 18px; font-size: .85rem; }
+.message-request-tools .text-button { color: var(--muted); text-decoration: underline; }
+.message-request-confirm { display: grid; gap: 8px; max-width: 360px; text-align: center; font-size: .9rem; }
+.message-request-confirm > div { display: flex; gap: 8px; justify-content: center; }
+.request-cards.message-request-cards .request-caption,
+.message-request-cards .request-caption { color: var(--success); }

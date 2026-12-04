@@ -41,6 +41,7 @@ export default function MessageBubble(props: Props) {
           {author && <strong data-component="MessageBubble" data-author-color={color}
             style={customHue === undefined ? undefined : { "--message-author-hue": customHue } as CSSProperties}>{author}</strong>}
           {message.forwarded && <small>Forwarded</small>}
+          {message.messageRequest && <small data-testid="message-request-label">Message request</small>}
           {quote}
           {media}
           {media && !message.text ? null : message.sticker ? (

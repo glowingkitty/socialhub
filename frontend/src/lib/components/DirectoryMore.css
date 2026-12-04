@@ -1,0 +1,7 @@
+.directory-more { display: grid; justify-items: center; gap: 10px; margin: 8px 0 24px; color: var(--muted); font-size: .9rem; }
+.directory-more-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; width: 100%; }
+.directory-placeholder { aspect-ratio: 1; border-radius: 14px; background: var(--surface-soft); }
+@media (prefers-reduced-motion: no-preference) {
+  .directory-placeholder { animation: directory-pulse 1.4s ease-in-out infinite alternate; }
+}
+@keyframes directory-pulse { from { opacity: .55 } to { opacity: 1 } }

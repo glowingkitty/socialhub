@@ -7,6 +7,9 @@ import type { Person } from "#lib/types";
 import FilterPanel from "#lib/components/FilterPanel";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import RequestCards from "#lib/components/RequestCards";
+import MessageRequestCards from "#lib/components/MessageRequestCards";
+import DirectoryMore from "#lib/components/DirectoryMore";
+import { directory, directoryPeople, loadDirectory, nearOf, ownPublic, publicDirectoryFetch, type DirectoryMode } from "#lib/public-directory";
 import { social, type PendingRequest } from "#lib/social";
 import { acceptDemoRequest, demoRequests, rejectDemoRequest } from "#lib/demo-requests";
 import { handOverAccepted } from "#lib/accepted-contact";
@@ -130,6 +133,15 @@ export default function PeoplePage({
       : populationPeople(demo.people, demoSettings.nearbyPeople);
   const fillerPool = showFiller ? asDemoFiller(populationPeople(samplePeople, demoSettings.nearbyPeople)) : [];
   const context = circleContext(guestPreview ? sampleMe : demo.me);
+  // Guests and visitors read the public endpoint; accounts go through the core (which also hides
+  // blocks and themselves). The fixture demo has only its sample people.
+  const directoryMode: DirectoryMode | null = guestPreview ? (REAL_BACKEND ? "public" : null) : REAL_BACKEND && backend().directory ? "account" : null;
+  const near = nearOf(context.city, directoryMode === "account" ? ownPublic.point : null);
+  const fetchDirectory = directoryMode === "account" ? backend().directory!.page : publicDirectoryFetch;
+  useEffect(() => {
+    if (directoryMode) void loadDirectory(fetchDirectory, directoryMode, near);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [directoryMode, near]);
   // Your interests (public and private), compared with others' on this device only.
   const mine = ownMatchKeys(demo.me);
 
@@ -165,16 +177,20 @@ export default function PeoplePage({
     // Guests' accepted connections (names exchanged end-to-end) sit with their contacts.
     ...demo.people.filter((person) => person.id.startsWith("acct:") && person.connected && matchesSearch(query, person.name)),
   ] : [];
-  const publicProfiles = (guestPreview?.people ?? []).filter((person) =>
-    (state.filter === "all" || state.filter === "discover") && !state.interests.length &&
-    matchesSearch(query, person.name, person.location));
   const searching = state.filter === "discover" || !!query;
-  const shown = [
+  const own = [
     ...(guestPreview ? guestContacts : contactCards(contactMatches)),
-    ...publicProfiles,
     ...orderPeople(matches),
   ];
-  const filler = orderPeople(fillerMatches);
+  // Every signed-up account with a public profile (docs/specs/message-requests.md): after your
+  // own circles, nearest city first (the server's order), before any dummy profile.
+  const publicProfiles = directoryMode && (state.filter === "all" || state.filter === "discover") && !state.interests.length
+    ? directoryPeople(new Set(own.map(({ id }) => id))).filter((person) => matchesSearch(query, person.name, person.handle, person.location))
+    : [];
+  const shown = [...own, ...publicProfiles];
+  // Dummy profiles come only after every real one: once the directory has no more pages.
+  const directoryDone = !directoryMode || directory.next === null || directory.failed;
+  const filler = directoryDone ? orderPeople(fillerMatches) : [];
 
   // The list: nearby first (widening circles a–e), A–Z (flat), or search results; the filler
   // always after every real group.
@@ -318,11 +334,20 @@ export default function PeoplePage({
           >
             <h1 className="sc-peoplepage sr-only">People</h1>
             {/* "These people say you've met" (docs/specs/invite-links.md): one card at a time. */}
+            {/* "Wants to message you" (docs/specs/message-requests.md): its own stack, first. */}
+            {!guestPreview ? <MessageRequestCards /> : null}
             {!REAL_BACKEND || connections ? (
               <RequestCards requests={incomingRequests} onAccept={acceptRequest} onReject={rejectRequest} />
             ) : null}
-            {guestPreview?.unavailable ? <p role="status" className="guest-data-label">Public profiles couldn’t load.</p> : null}
             {sampleList}
+            {directoryMode && (!directoryDone || directory.failed) ? (
+              <DirectoryMore
+                loading={directory.loading}
+                failed={directory.failed}
+                empty={!directory.entries.length}
+                onMore={() => void loadDirectory(fetchDirectory, directoryMode, near, directory.entries.length > 0 && !directory.failed)}
+              />
+            ) : null}
           </SectionOverview>
         </div>
         {selected &&

@@ -4,6 +4,9 @@ import { backgroundOf } from "#lib/profile-backgrounds";
 import EventComposer from "#lib/components/EventComposer";
 import ContactMediaViewer from "#lib/components/ContactMediaViewer";
 import { avatarSrc } from "#lib/media";
+import { social } from "#lib/social";
+import MessageRequestSheet from "#lib/components/MessageRequestSheet";
+import PublicProfileForm from "#lib/components/PublicProfileForm";
 import { draftFromContact } from "#lib/demo";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import {
@@ -115,6 +118,8 @@ export default function ProfilePage({
   useStore();
   const page = usePage();
   const state = useMutableState(() => ({
+    /** The message request sheet is open (docs/specs/message-requests.md). */
+    messageRequest: false,
     tab: "Posts",
     signup: false,
     signupName: "",
@@ -296,6 +301,25 @@ export default function ProfilePage({
       if (panel) openPanel({ kind: "chat", id });
       else void goto(sectionHref("chats", { query: { panel: `chat:${id}` } }));
     }
+    const existing = demo.conversations.find((c) => !c.group && c.personIds.length === 1 && c.personIds[0] === person.id);
+    // People you haven't met get a message request (docs/specs/message-requests.md).
+    if (!person.connected && !existing && (person.id.startsWith("acct:") || person.publicDirectory)) {
+      if (guestAccount) {
+        guestAccount("signup");
+        return;
+      }
+      const sent = social.messageOutgoing.find((request) => request.personId === person.id);
+      if (sent?.state === "accepted" && sent.chatId) {
+        showChat(sent.chatId);
+        return;
+      }
+      if (sent) {
+        notify(`Request sent. ${person.name} hasn’t replied yet.`);
+        return;
+      }
+      state.messageRequest = true;
+      return;
+    }
     const chats = backend().chats;
     if (chats && person.id.startsWith("acct:")) {
       void chats.create(person.id).then(showChat, (error: Error) => notify(error.message));
@@ -303,6 +327,15 @@ export default function ProfilePage({
     }
     startChat(person);
     showChat(demo.selectedChat);
+  }
+
+  async function sendMessageRequest(text: string) {
+    const api = backend().messageRequests;
+    if (api) await api.send(person.id, text);
+    else social.messageOutgoing = [...social.messageOutgoing, {
+      id: `demo-sent-${person.id}`, personId: person.id, name: person.name, username: person.handle, city: person.homeCity ?? null,
+      avatar: avatarSrc(person), text, state: "pending", chatId: null,
+    }];
   }
 
   function edit() {
@@ -444,8 +477,10 @@ export default function ProfilePage({
           contact={contact}
           own={own && !publicProfile && !contact}
           pending={requestSent}
+          messageLabel={guestAccount && !displayPerson.connected && person.id.startsWith("acct:") ? "Sign up to send message requests" : undefined}
+          pendingMessage={social.messageOutgoing.some((request) => request.personId === person.id && request.state === "pending")}
           onFollow={follow}
-          onMessage={message}
+          onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false ? undefined : message}
           onMeet={sendMeetingRequest}
           onWithdraw={withdrawMeetingRequest}
           onRelation={setRelation}
@@ -464,6 +499,9 @@ export default function ProfilePage({
             ? () => { pictureOrigin.current = null; state.mediaSheet = "background"; } : undefined}
           mediaEditable={!!(mediaContact || ownMediaEditable)}
         ></ProfileHeader>
+        {state.messageRequest ? (
+          <MessageRequestSheet name={displayPerson.name} onSend={sendMessageRequest} onClose={() => (state.messageRequest = false)} />
+        ) : null}
         {state.mediaSheet ? (
           mediaContact
             ? <ContactMediaViewer contact={mediaContact} kind={state.mediaSheet} origin={pictureOrigin.current} onClose={() => (state.mediaSheet = null)} />
@@ -826,6 +864,7 @@ export default function ProfilePage({
             <h2 id="profile-images-title" className="sc-profilepage">Edit profile</h2>
             <p className="sc-profilepage muted">Your private name and photo are for people you meet; your username and public photo are what everyone sees.</p>
             <OwnNamesEditor guest={false} />
+            <PublicProfileForm />
             <ProfileImagesEditor />
             <ProfileBackgroundsEditor />
             <InterestsEditor />

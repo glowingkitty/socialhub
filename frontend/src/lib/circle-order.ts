@@ -62,7 +62,9 @@ export function placementOf(person: Person, here: string): Placement {
   const centre = city ? knownCity(city) : undefined;
   const distance = !city ? undefined
     : key(city) === key(here) ? 0
-    : origin && centre ? Math.round(distanceKm(origin, centre)) : undefined;
+    : origin && centre ? Math.round(distanceKm(origin, centre))
+    // People directory entries carry the server's distance between the two city centres.
+    : person.distanceKm != null ? Math.round(person.distanceKm) : undefined;
   const nearby = distance !== undefined && distance <= NEARBY_KM;
   const circle: Circle = relation === "other" ? 4
     : relation === "close" ? (nearby ? 0 : 2)

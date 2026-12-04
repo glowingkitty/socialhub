@@ -49,6 +49,8 @@ interface DemoData {
   projects: Project[];
   activeSharePreset: string;
   dismissedMeetingRequests: string[];
+  /** Demo message requests answered in this browser (docs/specs/message-requests.md). */
+  messageRequestsDone?: Record<string, "accepted" | "declined">;
   profileTabs: Record<string, string>;
   sectionScroll: Record<string, number>;
   sectionQueries: Record<string, string>;

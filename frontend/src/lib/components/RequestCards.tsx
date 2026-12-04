@@ -1,14 +1,56 @@
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import type { PendingRequest } from "#lib/social";
 import { generatedAvatarSrc } from "#lib/generated-avatar";
 import "./RequestCards.css";
 
-interface Props {
-  requests: PendingRequest[];
+/** What a stack of request cards needs of each request. */
+export interface RequestCardItem { id: string; personId: string; name: string; avatar: string; photo?: string; via?: string }
+
+/** The words of one kind of request stack ("say you've met", or message requests). */
+export interface RequestCardsCopy {
+  /** Section id prefix and test id (`<id>-title`, `data-testid=<id>`). */
+  id: string;
+  title: string;
+  roleDescription: string;
+  /** The line under the name on the card. */
+  detail(request: RequestCardItem): string;
+  label(request: RequestCardItem): string;
+  accept: string;
+  acceptLabel(request: RequestCardItem): string;
+  rejectLabel(request: RequestCardItem): string;
+  rejectTitle: string;
+  rejectStamp: string;
+  accepted(request: RequestCardItem): string;
+  rejected(request: RequestCardItem): string;
+}
+const viaText = (request: RequestCardItem) =>
+  request.via === "qr" ? "Scanned your code" : request.via === "link" ? "Through your invite link" : "Sent you a request";
+export const MEET_COPY: RequestCardsCopy = {
+  id: "request-card",
+  title: "These people say you’ve met",
+  roleDescription: "connection request",
+  detail: viaText,
+  label: (request) => `${request.name} says you’ve met. ${viaText(request)}.`,
+  accept: "We’ve met",
+  acceptLabel: (request) => `We’ve met: accept ${request.name}`,
+  rejectLabel: (request) => `Reject ${request.name}`,
+  rejectTitle: "Reject (they aren’t told)",
+  rejectStamp: "Reject",
+  accepted: (request) => `Connected with ${request.name}.`,
+  rejected: (request) => `Rejected ${request.name}. You can undo this in Settings.`,
+};
+
+interface Props<T extends RequestCardItem> {
+  requests: T[];
   /** Accept ("We've met"): runs the full connect; the caller opens "where you met" after. */
-  onAccept: (request: PendingRequest) => Promise<void>;
+  onAccept: (request: T) => Promise<void>;
   /** Silent reject: nothing is sent to them; it is listed under Settings to undo. */
-  onReject: (request: PendingRequest) => Promise<void>;
+  onReject: (request: T) => Promise<void>;
+  copy?: RequestCardsCopy;
+  /** Under the card: a message request's first message. */
+  body?: (request: T) => ReactNode;
+  /** Under the buttons: Report and Block. */
+  footer?: (request: T, hide: () => void) => ReactNode;
 }
 
 /** How far (px) a drag must go before letting go decides; a fast flick decides earlier. */
@@ -26,7 +68,7 @@ function reducedMotion() {
  * and "We've met" (check, right) sit outside the card; the card can also be dragged left or
  * right with a slight tilt. Arrow keys on the focused card do the same. "N more requests" below.
  */
-export default function RequestCards({ requests, onAccept, onReject }: Props) {
+export default function RequestCards<T extends RequestCardItem>({ requests, onAccept, onReject, copy = MEET_COPY, body, footer }: Props<T>) {
   const [hidden, setHidden] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
@@ -63,11 +105,11 @@ export default function RequestCards({ requests, onAccept, onReject }: Props) {
         await new Promise((resolve) => setTimeout(resolve, wait));
         setHidden((list) => [...list, request.id]);
         await onReject(request);
-        setStatus(`Rejected ${request.name}. You can undo this in Settings.`);
+        setStatus(copy.rejected(request));
       } else {
         await Promise.all([onAccept(request), new Promise((resolve) => setTimeout(resolve, wait))]);
         setHidden((list) => [...list, request.id]);
-        setStatus(`Connected with ${request.name}.`);
+        setStatus(copy.accepted(request));
       }
     } catch (error) {
       setHidden((list) => list.filter((id) => id !== request.id));
@@ -106,14 +148,14 @@ export default function RequestCards({ requests, onAccept, onReject }: Props) {
   const tilt = Math.max(-MAX_TILT, Math.min(MAX_TILT, offset * 0.07));
   const lean = leaving || (dx > 40 ? "accept" : dx < -40 ? "reject" : "");
   const photo = current.photo || current.avatar || generatedAvatarSrc(current.personId);
-  const viaText = current.via === "qr" ? "Scanned your code" : current.via === "link" ? "Through your invite link" : "Sent you a request";
+  const titleId = `${copy.id}s-title`;
   return (
-    <section className="request-cards" aria-labelledby="request-cards-title" data-component="RequestCards">
-      <h2 id="request-cards-title" className="request-title" data-component="RequestCards">These people say you’ve met</h2>
+    <section className={["request-cards", copy.id === MEET_COPY.id ? "" : copy.id + "s"].filter(Boolean).join(" ")} aria-labelledby={titleId} data-component="RequestCards">
+      <h2 id={titleId} className="request-title" data-component="RequestCards">{copy.title}</h2>
       <div className="request-stage" data-component="RequestCards">
         <div className="request-action reject" data-component="RequestCards">
           <button type="button" className="request-button reject" disabled={busy} onClick={() => void decide("reject")}
-            aria-label={`Reject ${current.name}`} title="Reject (they aren’t told)" data-component="RequestCards">
+            aria-label={copy.rejectLabel(current)} title={copy.rejectTitle} data-component="RequestCards">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" /></svg>
           </button>
         </div>
@@ -121,8 +163,8 @@ export default function RequestCards({ requests, onAccept, onReject }: Props) {
           ref={card}
           className={["request-card", "card", dx || leaving ? "moving" : "", drag.current ? "dragging" : "", lean ? `lean-${lean}` : ""].filter(Boolean).join(" ")}
           role="group"
-          aria-roledescription="connection request"
-          aria-label={`${current.name} says you’ve met. ${viaText}.`}
+          aria-roledescription={copy.roleDescription}
+          aria-label={copy.label(current)}
           aria-keyshortcuts="ArrowLeft ArrowRight"
           tabIndex={0}
           style={{ transform: offset ? `translateX(${offset}px) rotate(${tilt}deg)` : undefined }}
@@ -134,27 +176,29 @@ export default function RequestCards({ requests, onAccept, onReject }: Props) {
             if (event.key === "ArrowRight") { event.preventDefault(); void decide("accept"); }
             if (event.key === "ArrowLeft") { event.preventDefault(); void decide("reject"); }
           }}
-          data-testid="request-card"
+          data-testid={copy.id}
           data-request-id={current.id}
           data-component="RequestCards"
         >
           <img src={photo} alt="" draggable={false} className="request-photo" data-component="RequestCards" />
           <span className="request-shade" aria-hidden="true" data-component="RequestCards" />
-          <span className="request-stamp accept" aria-hidden="true" data-component="RequestCards">We’ve met</span>
-          <span className="request-stamp reject" aria-hidden="true" data-component="RequestCards">Reject</span>
+          <span className="request-stamp accept" aria-hidden="true" data-component="RequestCards">{copy.accept}</span>
+          <span className="request-stamp reject" aria-hidden="true" data-component="RequestCards">{copy.rejectStamp}</span>
           <span className="request-identity" data-component="RequestCards">
             <strong data-component="RequestCards">{current.name}</strong>
-            <small data-component="RequestCards">{viaText}</small>
+            <small data-component="RequestCards">{copy.detail(current)}</small>
           </span>
         </div>
         <div className="request-action accept" data-component="RequestCards">
           <button type="button" className="request-button accept" disabled={busy} onClick={() => void decide("accept")}
-            aria-label={`We’ve met: accept ${current.name}`} data-component="RequestCards">
+            aria-label={copy.acceptLabel(current)} data-component="RequestCards">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </button>
-          <span className="request-caption" aria-hidden="true" data-component="RequestCards">We’ve met</span>
+          <span className="request-caption" aria-hidden="true" data-component="RequestCards">{copy.accept}</span>
         </div>
       </div>
+      {body ? body(current) : null}
+      {footer ? footer(current, () => setHidden((list) => [...list, current.id])) : null}
       {more > 0 ? <p className="request-more" data-component="RequestCards">{more === 1 ? "1 more request" : `${more} more requests`}</p> : null}
       <p className="request-status" role="status" data-component="RequestCards">{status}</p>
     </section>

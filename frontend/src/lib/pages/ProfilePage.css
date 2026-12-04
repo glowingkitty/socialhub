@@ -279,3 +279,6 @@
   box-shadow: 0 5px 18px color-mix(in srgb, var(--accent) 26%, transparent);
   z-index: 20;
 }
+.public-profile-form { display: grid; gap: 10px; margin: 18px 0; }
+.public-profile-form h3 { font-size: .95rem; }
+.public-profile-form .button { justify-self: start; }

@@ -37,6 +37,10 @@ interface Props {
   pending?: boolean;
   onFollow?: () => void;
   onMessage?: () => void;
+  /** A message request to them waits for their answer. */
+  pendingMessage?: boolean;
+  /** Guests: "Sign up to send message requests" instead of "Message". */
+  messageLabel?: string;
   /** Sends the "We've met" request (after the confirmation sheet). */
   onMeet?: () => void;
   /** Withdraws a pending request ("Request sent"). */
@@ -292,7 +296,7 @@ function ConfirmSheet({ title, body, confirm, danger = false, onConfirm, onCance
  */
 export default function ProfileHeader(props: Props) {
   useStore();
-  const { person, contact, own = false, readOnly = false, pending = false, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onEdit, onMetAt, onEditPicture, onEditBackground } = props;
+  const { person, contact, own = false, readOnly = false, pending = false, pendingMessage = false, messageLabel, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onEdit, onMetAt, onEditPicture, onEditBackground } = props;
   // The background fills the visible part of the big circle (real accounts: the one this viewer
   // sees; demo people: their cover). None: the plain accent circle.
   const background = contact ? null : backgroundOf(person);
@@ -434,10 +438,11 @@ export default function ProfileHeader(props: Props) {
                 {person.following ? icons.following : icons.follow}
               </SideAction>
             ) : null}
-            <button type="button" onClick={onMessage} title={messageTitle} className="primary-action" data-component="ProfileHeader">
+            {/* Hidden for people who don't take message requests (docs/specs/message-requests.md). */}
+            {onMessage ? <button type="button" onClick={onMessage} title={messageTitle} className="primary-action" data-component="ProfileHeader">
               {icons.message}
-              <span data-component="ProfileHeader">Message</span>
-            </button>
+              <span data-component="ProfileHeader">{pendingMessage ? "Request sent" : messageLabel ?? "Message"}</span>
+            </button> : null}
             {met ? (
               <RelationMenu relation={relation} onRelation={onRelation} onRemove={() => setSheet("remove")} />
             ) : pending ? (

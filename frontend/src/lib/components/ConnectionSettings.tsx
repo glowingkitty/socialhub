@@ -26,10 +26,10 @@ export function EmailNotificationSettings() {
     return () => { active = false; };
   }, []);
   if (!invites?.available()) return null;
-  async function toggle(on: boolean) {
+  async function toggle(on: boolean, kind: "connection" | "message" = "connection") {
     setStatus("");
     try {
-      setSettings(await invites!.setEmail(on));
+      setSettings(kind === "message" ? await invites!.setMessageEmail!(on) : await invites!.setEmail(on));
       setStatus("Saved.");
     } catch (error) {
       setStatus(friendlyError(error, "Couldn’t save the email setting."));
@@ -43,10 +43,17 @@ export function EmailNotificationSettings() {
           onChange={(event) => void toggle(event.currentTarget.checked)} data-component="ConnectionSettings" />
         <span data-component="ConnectionSettings">New connection requests</span>
       </label>
+      {invites.setMessageEmail ? (
+        <label className="toggle-row" data-component="ConnectionSettings">
+          <input type="checkbox" checked={settings?.messageRequests ?? true} disabled={!settings}
+            onChange={(event) => void toggle(event.currentTarget.checked, "message")} data-component="ConnectionSettings" />
+          <span data-component="ConnectionSettings">New message requests</span>
+        </label>
+      ) : null}
       <p className="note" data-component="ConnectionSettings">
         {settings?.nativeApp
           ? "The SocialHub app on your iPhone, iPad or Mac notifies you, so no emails are sent."
-          : "Sent only while no SocialHub app is installed on your devices. The email says “You have a new connection request” and never who it is from."}
+          : "Sent only while no SocialHub app is installed on your devices. The email says “You have a new connection request” (or message request) and never who it is from."}
       </p>
       <p className="status" role="status" data-component="ConnectionSettings">{status}</p>
     </div>

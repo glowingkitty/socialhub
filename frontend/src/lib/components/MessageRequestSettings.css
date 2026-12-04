@@ -1,0 +1,28 @@
+.message-request-settings {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+}
+.message-request-settings h3 { font-size: .95rem; }
+.message-request-settings .note { color: var(--muted); font-size: .8rem; line-height: 1.45; }
+.message-request-settings .status { font-size: .8rem; color: var(--muted); }
+.message-request-settings .status:empty { display: none; }
+.message-request-settings .toggle-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: .9rem;
+}
+.message-request-settings .toggle-row input { width: 20px; height: 20px; accent-color: var(--accent); }
+.message-request-settings ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.message-request-settings li {
+  display: grid;
+  grid-template-columns: 40px 1fr auto;
+  align-items: center;
+  gap: 10px;
+}
+.message-request-settings li img { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+.message-request-settings .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.message-request-settings .button { min-height: 36px; padding: 6px 14px; }
+.message-request-settings h4 { font-size: .9rem; margin: 10px 0 0; }

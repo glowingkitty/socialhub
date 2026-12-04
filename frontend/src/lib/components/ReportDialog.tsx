@@ -28,7 +28,7 @@ interface Props {
   noun?: string;
 }
 
-const NOUN: Record<ReportTarget["kind"], string> = { post: "post", profile: "profile", message: "message" };
+const NOUN: Record<ReportTarget["kind"], string> = { post: "post", profile: "profile", message: "message", message_request: "message request" };
 
 /** Report a post, profile or chat message; says plainly what leaves the device. */
 export default function ReportDialog({ kind, encrypted, onSend, onClose, noun: named }: Props) {

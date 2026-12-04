@@ -1,0 +1,201 @@
+/**
+ * The public People directory (docs/specs/message-requests.md): every signed-up account with a
+ * public profile, nearest city first. Pages load lazily; the last pages are cached in this
+ * browser so People shows them at once. Only public fields arrive here (public username and
+ * display name, public city, distance in km, public picture and background), never anyone's
+ * precise location.
+ *
+ * Signed-in viewers get the entries as ordinary account people (`acct:` ids, so their profile
+ * page, Follow and Message work); guests and signed-out visitors as public-preview people.
+ */
+import { API_URL } from "./backend/mode";
+import { publicPhotoUrl } from "./backend/public-posts";
+import { isBlocked } from "./blocks";
+import { demo } from "./demo";
+import { rememberIdentityKey } from "./generated-avatar";
+import { panels, PUBLIC_PREVIEW_PROFILE_PREFIX } from "./panels";
+import { knownCity } from "./places";
+import { cropFromWire, type WireCrop } from "./profile-backgrounds";
+import { observable } from "./store";
+import type { GeoPoint, Person } from "./types";
+
+export const ACCOUNT_PREFIX = "acct:";
+export interface DirectoryEntry {
+  id: string;
+  username: string;
+  name: string;
+  city: string | null;
+  distance_km: number | null;
+  photo_version: number | null;
+  background_version: number | null;
+  background_crop: WireCrop | null;
+  message_requests: boolean;
+  signing_public_key?: string;
+}
+export interface DirectoryPage { people: DirectoryEntry[]; next_offset: number | null }
+export type DirectoryFetch = (near: string | undefined, offset: number) => Promise<DirectoryPage>;
+export type DirectoryMode = "account" | "public";
+
+/** Signed-out visitors and guests: the public endpoint, no session. */
+export const publicDirectoryFetch: DirectoryFetch = async (near, offset) => {
+  const query = new URLSearchParams({ offset: String(offset) });
+  if (near) query.set("near", near);
+  const response = await fetch(`${API_URL}/public/people?${query}`);
+  if (!response.ok) throw new Error(`directory_${response.status}`);
+  return await response.json() as DirectoryPage;
+};
+
+/** The viewer's city centre as the server takes it: one decimal (about 10 km), never more. */
+export function nearOf(city: string | undefined | null, point?: GeoPoint | null): string | undefined {
+  const centre = point ?? knownCity(city);
+  return centre ? `${centre.latitude.toFixed(1)},${centre.longitude.toFixed(1)}` : undefined;
+}
+
+/** The signed-in viewer's own public name and city (Edit profile); its centre sorts People. */
+export const ownPublic = observable({ name: null as string | null, city: null as string | null, point: null as GeoPoint | null, loaded: false });
+export function applyPublicProfile(fields: { name: string | null; city: string | null; city_point: [number, number] | null }) {
+  ownPublic.name = fields.name;
+  ownPublic.city = fields.city;
+  ownPublic.point = fields.city_point ? { latitude: fields.city_point[0], longitude: fields.city_point[1] } : null;
+  ownPublic.loaded = true;
+  // People orders around this city (lib/circles.ts circleContext).
+  if (fields.city) demo.me.homeCity = fields.city;
+}
+
+export const directory = observable({
+  key: "",
+  mode: "public" as DirectoryMode,
+  entries: [] as DirectoryEntry[],
+  /** The next page's offset; null when every page is here. */
+  next: 0 as number | null,
+  loading: false,
+  failed: false,
+});
+
+const CACHE = "socialhub-directory-v1";
+const CACHE_MS = 24 * 3600_000;
+function cached(key: string): Pick<typeof directory, "entries" | "next"> | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(CACHE) ?? "null");
+    if (saved?.key !== key || Date.now() - saved.at > CACHE_MS || !Array.isArray(saved.entries)) return null;
+    return { entries: saved.entries, next: saved.next ?? null };
+  } catch {
+    return null;
+  }
+}
+function remember() {
+  try {
+    localStorage.setItem(CACHE, JSON.stringify({ key: directory.key, at: Date.now(), entries: directory.entries.slice(0, 96), next: directory.entries.length > 96 ? 96 : directory.next }));
+  } catch { /* this visit only */ }
+}
+export function forgetDirectory() {
+  try { localStorage.removeItem(CACHE); } catch { /* nothing stored */ }
+  Object.assign(directory, { key: "", entries: [], next: 0, loading: false, failed: false });
+}
+
+let pending: Promise<void> | undefined;
+/**
+ * Load the first page for this viewer (`key` = mode and city; a new key starts over, showing
+ * the cached pages first) or, with `more`, the next page.
+ */
+export function loadDirectory(fetchPage: DirectoryFetch, mode: DirectoryMode, near: string | undefined, more = false): Promise<void> {
+  const key = `${mode}:${near ?? ""}`;
+  if (key !== directory.key) {
+    const saved = cached(key);
+    Object.assign(directory, { key, mode, entries: saved?.entries ?? [], next: saved ? saved.next : 0, failed: false });
+    register(directory.entries, mode);
+    more = false;
+  } else if (more && (directory.next === null || directory.loading)) {
+    return pending ?? Promise.resolve();
+  } else if (!more && pending) {
+    return pending;
+  }
+  const offset = more ? directory.next ?? 0 : 0;
+  directory.loading = true;
+  const run = fetchPage(near, offset).then((page) => {
+    if (directory.key !== key) return;
+    const fresh = page.people.filter((entry) => typeof entry?.id === "string");
+    if (more) {
+      const seen = new Set(directory.entries.map(({ id }) => id));
+      directory.entries = [...directory.entries, ...fresh.filter(({ id }) => !seen.has(id))];
+    } else {
+      // A refresh of the first page keeps further cached pages only if it changed nothing.
+      const same = fresh.every((entry, index) => directory.entries[index]?.id === entry.id);
+      directory.entries = same && directory.entries.length > fresh.length ? [...fresh, ...directory.entries.slice(fresh.length)] : fresh;
+      if (!same || directory.entries.length === fresh.length) directory.next = page.next_offset;
+    }
+    if (more) directory.next = page.next_offset;
+    register(fresh, mode);
+    directory.failed = false;
+    remember();
+  }, () => {
+    if (directory.key === key) directory.failed = true;
+  }).finally(() => {
+    if (directory.key === key) directory.loading = false;
+    pending = undefined;
+  });
+  pending = run;
+  return run;
+}
+
+function backgroundOf(entry: DirectoryEntry) {
+  if (entry.background_version == null) return null;
+  const url = (size: string) => `${API_URL}/people/${encodeURIComponent(entry.id)}/profile-background?size=${size}&v=${entry.background_version}`;
+  return { card: url("card"), header: url("header"), crop: cropFromWire(entry.background_crop) };
+}
+
+/**
+ * The entry as a person for People. Accounts: merged into `demo.people` (an existing entry, say
+ * someone you follow, keeps its relationship). Public mode: registered for the public profile
+ * panel.
+ */
+export function directoryPerson(entry: DirectoryEntry, mode: DirectoryMode): Person {
+  const id = idOf(entry, mode);
+  rememberIdentityKey(id, entry.signing_public_key);
+  const fields = {
+    name: entry.name || entry.username,
+    handle: mode === "account" ? `@${entry.username}` : entry.username,
+    location: entry.city ?? "",
+    homeCity: entry.city ?? undefined,
+    avatar: publicPhotoUrl(entry.id, entry.photo_version),
+    background: backgroundOf(entry),
+    distanceKm: entry.distance_km,
+    publicDirectory: true,
+    messageRequests: entry.message_requests,
+  };
+  if (mode === "public") {
+    const person: Person = { id, cover: "", tagline: "", about: "", connected: false, following: false, mutual: 0, interests: [], ...fields };
+    panels.publicProfiles[id] = person;
+    return person;
+  }
+  const existing = demo.people.find((person) => person.id === id);
+  if (existing) {
+    // Their own private name stays for connections; strangers see the public name.
+    Object.assign(existing, existing.connected ? { ...fields, name: existing.name } : fields);
+    return existing;
+  }
+  const person: Person = { id, cover: "", tagline: "", about: "", connected: false, following: false, mutual: 0, interests: [], ...fields };
+  demo.people.push(person);
+  return person;
+}
+
+function register(entries: DirectoryEntry[], mode: DirectoryMode) {
+  for (const entry of entries) directoryPerson(entry, mode);
+}
+const idOf = (entry: DirectoryEntry, mode: DirectoryMode) => (mode === "account" ? ACCOUNT_PREFIX : PUBLIC_PREVIEW_PROFILE_PREFIX) + entry.id;
+
+/**
+ * The loaded directory as people (read only; pages register them as they arrive), without
+ * blocked people, connections and anyone listed already.
+ */
+export function directoryPeople(exclude: Set<string>): Person[] {
+  const mode = directory.mode;
+  const people: Person[] = [];
+  for (const entry of directory.entries) {
+    const id = idOf(entry, mode);
+    if (exclude.has(id) || isBlocked(id)) continue;
+    const person = mode === "account" ? demo.people.find((p) => p.id === id) : panels.publicProfiles[id];
+    if (person && !person.connected) people.push(person);
+  }
+  return people;
+}

@@ -21,7 +21,28 @@ export interface PendingRequest {
   via?: string;
 }
 
+/**
+ * A message request (docs/specs/message-requests.md): a first message from someone who hasn't
+ * met you (incoming) or that you sent (outgoing). The text was opened on this device.
+ */
+export interface MessageRequest {
+  id: string;
+  /** "acct:<id>" of the other person. */
+  personId: string;
+  name: string;
+  username: string;
+  city: string | null;
+  avatar: string;
+  text: string | null;
+  /** Outgoing requests show a silent decline as pending. */
+  state: "pending" | "accepted" | "declined";
+  chatId: string | null;
+}
+
 export const social = observable({
+  /** Message requests waiting for you, and the ones you sent. */
+  messageIncoming: [] as MessageRequest[],
+  messageOutgoing: [] as MessageRequest[],
   incoming: [] as PendingRequest[],
   outgoing: [] as PendingRequest[],
   direct: [] as PendingRequest[],
@@ -39,6 +60,8 @@ export interface SocialSource {
   /** Newest message of a chat (sender name, text, own?) for the banner. */
   latest(chatId: string): Promise<{ sender: string; text: string; own: boolean; avatar?: string } | null>;
   connected(personId: string): boolean;
+  /** Accounts only. */
+  messageRequests?(): Promise<{ incoming: MessageRequest[]; outgoing: MessageRequest[] }>;
 }
 
 export const POLL_MS = Number(import.meta.env?.VITE_SOCIALHUB_SOCIAL_MS) || 3000;
@@ -94,6 +117,23 @@ export async function pollSocial() {
     social.incoming = incoming;
     social.outgoing = outgoing;
     social.direct = direct;
+    const messages = await source.messageRequests?.().catch(() => null);
+    if (messages) {
+      const pendingIn = messages.incoming.filter(({ state }) => state === "pending");
+      if (social.ready) {
+        const known = new Set(social.messageIncoming.map(({ id }) => id));
+        for (const request of pendingIn) {
+          if (!known.has(request.id))
+            pushBanner({
+              id: `message-request-${request.id}`, kind: "request", title: `${request.name} wants to message you`,
+              body: "Tap to read their first message in People", avatar: request.avatar,
+              href: sectionHref("people", { preservePanel: false, query: { requests: "1" } }),
+            });
+        }
+      }
+      social.messageIncoming = pendingIn;
+      social.messageOutgoing = messages.outgoing;
+    }
     const chats = await source.chats().catch(() => null);
     if (chats) {
       const open = currentChat();
@@ -144,6 +184,8 @@ export function stopSocial(reset = true) {
     social.incoming = [];
     social.outgoing = [];
     social.direct = [];
+    social.messageIncoming = [];
+    social.messageOutgoing = [];
     social.names = {};
     social.sequences = {};
     social.ready = false;

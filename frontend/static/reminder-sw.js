@@ -70,6 +70,7 @@ async function onPush(event) {
   }
   if (data && data.call && typeof data.call === "object") return onCallPush(data.call);
   if (data && data.request === true) return onRequestPush();
+  if (data && data.message_request === true) return onRequestPush(true);
   if (data && data.moderation && typeof data.moderation === "object") return onModerationPush(data.moderation);
   const reply = ids(data.reply);
   const remind = ids(data.remind);
@@ -156,13 +157,14 @@ async function onCallPush(call) {
  * A new connection request (docs/specs/invite-links.md). The push names no one; an open page
  * loads the request itself and shows its in-app banner.
  */
-async function onRequestPush() {
+async function onRequestPush(message = false) {
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   for (const client of windows) client.postMessage({ type: "socialhub-request" });
   if (windows.some((client) => client.visibilityState === "visible")) return;
-  await self.registration.showNotification("New connection request", {
-    body: "Someone says you’ve met. Open People to see who it is.",
-    tag: "connection-request",
+  // A message request (docs/specs/message-requests.md): also nameless; People shows who it is.
+  await self.registration.showNotification(message ? "New message request" : "New connection request", {
+    body: message ? "Someone wants to message you. Open People to read it." : "Someone says you’ve met. Open People to see who it is.",
+    tag: message ? "message-request" : "connection-request",
     data: { people: true },
   });
 }

@@ -11,7 +11,10 @@
 }
 .guest-public-posts { margin: 1rem 0 2rem; }
 .guest-profile { padding: 1.25rem; }
-.guest-profile > img { width: 4.5rem; border-radius: 50%; margin-bottom: .75rem; }
+.guest-profile > .guest-profile-photo { width: 4.5rem; aspect-ratio: 1; object-fit: cover; border-radius: 50%; margin-bottom: .75rem; }
+.guest-profile > .guest-profile-background { width: 100%; aspect-ratio: 3 / 1; object-fit: cover; border-radius: 14px; margin: .75rem 0 -2.25rem; }
+.guest-profile > .guest-profile-background + .guest-profile-photo { position: relative; margin-left: 1rem; border: 3px solid var(--page); }
+.guest-profile-events ul { list-style: none; padding: 0; margin: .5rem 0 0; }
 .guest-profile > :is(p, .button) { margin-top: .85rem; }
 .guest-profile > .button + .button { margin-inline-start: .5rem; }
 .guest-profile-posts { display: grid; gap: .75rem; margin-block-start: 1.5rem; max-width: 46rem; }

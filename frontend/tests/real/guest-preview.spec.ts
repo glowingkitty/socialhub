@@ -5,12 +5,20 @@ import { revealPost } from "../helpers";
 
 test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   const captions = proofCaptions(info);
-  await page.route("**/api/public/preview", (route) => route.fulfill({ json: {
+  // People come from the public directory (docs/specs/message-requests.md), posts from the preview.
+  const entry = (id: string, username: string, name: string) => ({
+    id, username, name, city: "Berlin", distance_km: 0, photo_version: null, background_version: null, background_crop: null, message_requests: true,
+  });
+  await page.route("**/api/public/people?*", (route) => route.fulfill({ json: {
     people: [
-      { id: "one", username: "ana", name: "Ana", city: "Berlin" },
-      { id: "two", username: "bea", name: "Bea", city: "Berlin" },
-      ...Array.from({ length: 17 }, (_, index) => ({ id: `person-${index}`, username: `person${index}`, name: `Person ${index}`, city: "Berlin" })),
+      entry("one", "ana", "Ana"),
+      entry("two", "bea", "Bea"),
+      ...Array.from({ length: 17 }, (_, index) => entry(`person-${index}`, `person${index}`, `Person ${index}`)),
     ],
+    next_offset: null,
+  } }));
+  await page.route("**/api/public/preview", (route) => route.fulfill({ json: {
+    people: [],
     posts: [{ id: "post", username: "ana", text: "Coffee in Berlin", created_at: "2026-11-24T10:00:00Z" }],
   } }));
   await page.route("**/api/public/posts/post/replies", (route) => route.fulfill({ json: {
@@ -105,8 +113,9 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
 });
 
 test("a guest profile loads the author’s older public posts @phone", async ({ page }) => {
-  await page.route("**/api/public/preview", (route) => route.fulfill({ json: {
-    people: [{ id: "one", username: "ana", name: "Ana", city: "Berlin" }], posts: [],
+  await page.route("**/api/public/people?*", (route) => route.fulfill({ json: {
+    people: [{ id: "one", username: "ana", name: "Ana", city: "Berlin", distance_km: 0, photo_version: null, background_version: null, background_crop: null, message_requests: true }],
+    next_offset: null,
   } }));
   await page.route("**/api/public/authors/one/posts", (route) => route.fulfill({ json: {
     posts: [{ id: "older-post", username: "ana", text: "Last week’s gallery opening", created_at: "2026-11-17T10:00:00Z" }],
@@ -116,6 +125,9 @@ test("a guest profile loads the author’s older public posts @phone", async ({ 
   const profile = page.getByRole("region", { name: "Profile details" });
   await expect(profile.getByRole("heading", { name: "Ana" })).toBeVisible();
   await expect(profile.getByRole("region", { name: "Public posts" }).getByText("Last week’s gallery opening")).toBeVisible();
+  // Guests can't write: the button asks them to sign up (docs/specs/message-requests.md).
+  await profile.getByRole("button", { name: "Sign up to send message requests" }).click();
+  await expect(page.getByRole("dialog", { name: "SocialHub account" }).getByRole("form", { name: "Sign up" })).toBeVisible();
 });
 
 test("pinching photo and video previews opens fullscreen media without zooming the page @phone", async ({ page }) => {

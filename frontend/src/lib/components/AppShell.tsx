@@ -71,6 +71,7 @@ import { replySettings } from "#lib/reply-reminders";
 import { pushState, pushSupport } from "#lib/web-push";
 import ReminderSettings from "./ReminderSettings";
 import { EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
+import MessageRequestSettings from "./MessageRequestSettings";
 import InviteSheet from "./InviteSheet";
 import SettingsMenu, { SettingsSubpage } from "./SettingsMenu";
 import ModerationStatus from "./ModerationStatus";
@@ -822,6 +823,7 @@ export default function AppShell({
                     <p className="sc-appshell">Your contacts, close friends and private profile are end-to-end encrypted.</p>
                     <CallRelaySetting onChange={(value) => void import("#lib/calls/real").then(({ setAlwaysRelay }) => setAlwaysRelay(value))} />
                     <RejectedRequests />
+                    <MessageRequestSettings />
                   </>,
                 },
                 {

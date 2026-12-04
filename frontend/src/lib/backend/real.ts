@@ -1,4 +1,5 @@
-import { publicPostView, registerPublicPostMedia, type PublicPost } from "./public-posts";
+import { publicPhotoUrl, publicPostView, registerPublicPostMedia, type PublicPost } from "./public-posts";
+import { applyPublicProfile, forgetDirectory, ownPublic, type DirectoryPage } from "../public-directory";
 import { privateRecordFor, profileLinkAccount, PROFILE_LINK } from "../private-messengers";
 /**
  * The real backend (hidden test build only): the shared Rust client core in a Worker.
@@ -22,6 +23,7 @@ import { installBackend } from "./index";
 import { API_URL } from "./mode";
 import { sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
 import type { GroupBackend, GroupPhoto } from "./types";
+import type { DiscoverySettings, PublicProfileFields } from "./types";
 import type { Backend, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, VerificationStatus } from "./types";
 import type { ItemNotice, ItemSave, PublishProgress, PublishResult, ReportAnswer, ReportCategory } from "./types";
 import { isBlocked, syncBlocks } from "../blocks";
@@ -38,7 +40,7 @@ import { inviteUrl } from "../invite-link";
 import { sharedAuthor } from "../shared-post";
 import { PUBLIC_PREVIEW_PROFILE_PREFIX } from "../panels";
 import { localProfile, requireLocalProfile, setLocalName, setLocalUsername, type ProfileReason } from "../local-profile";
-import { displayName, pollSocial, social, startSocial, stopSocial, type PendingRequest } from "../social";
+import { displayName, pollSocial, social, startSocial, stopSocial, type MessageRequest, type PendingRequest } from "../social";
 
 export const session = observable({
   /**
@@ -518,7 +520,7 @@ type ChatRecord = {
 };
 type ChatMessage = {
   id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string; system?: GroupEvent | null;
-  sequence?: number; reply_to?: string; forwarded?: boolean; edited?: boolean; edited_at?: number; deleted?: boolean; pinned_at?: number;
+  sequence?: number; reply_to?: string; forwarded?: boolean; message_request?: boolean; edited?: boolean; edited_at?: number; deleted?: boolean; pinned_at?: number;
   link_preview?: import("../types").LinkPreview | null;
   can_edit?: boolean; can_delete?: boolean; reactions?: import("../types").MessageReaction[]; media_expiry?: import("../types").MessageExpiry;
   call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string } | null;
@@ -646,6 +648,7 @@ async function readChat(id: string) {
     replyTo: message.reply_to ?? undefined,
     linkPreview: message.link_preview ?? undefined,
     forwarded: message.forwarded ?? undefined,
+    messageRequest: message.message_request ?? undefined,
     edited: message.edited ?? undefined,
     editedAt: message.edited_at ?? undefined,
     deleted: message.deleted ?? undefined,
@@ -789,6 +792,10 @@ function signedIn(status: CoreStatus) {
   // Private settings synced from the account's other devices (e.g. hiding posts with AI media).
   void import("../ai-filter").then(({ syncAiFilter }) => syncAiFilter()).catch(() => {});
   void syncBlocks().catch(() => {});
+  // The public name and city (People sorts by it; docs/specs/message-requests.md).
+  void core<PublicProfileFields>("public_profile").then((fields) => {
+    if (session.phase === "signed_in" && session.status?.account?.id === status.account?.id) applyPublicProfile(fields);
+  }).catch(() => {});
 }
 
 /**
@@ -890,7 +897,33 @@ function requestView(row: CoreRequest): PendingRequest {
   const known = demo.people.find((entry) => entry.id === id);
   return { id: row.id, personId: id, name, avatar: photo || avatarSrc({ id, name, avatar: known?.avatar ?? "" }), photo: photo || undefined, via: row.via ?? undefined };
 }
+type CoreEmail = { connection_requests: boolean; message_requests?: boolean; native_app: boolean };
+const emailView = (r: CoreEmail) => ({ connectionRequests: r.connection_requests, messageRequests: r.message_requests ?? true, nativeApp: r.native_app });
+
+/** A core `message_requests` row as presentation state (docs/specs/message-requests.md). */
+interface CoreMessageRequest {
+  id: string; state: "pending" | "accepted" | "declined"; chat_id: string | null; text: string | null;
+  person: { id: string; username: string; name: string; city: string | null; photo_version: number | null };
+}
+function messageRequestView(row: CoreMessageRequest): MessageRequest {
+  const id = personId(row.person.id);
+  const avatar = publicPhotoUrl(row.person.id, row.person.photo_version);
+  return {
+    id: row.id, personId: id, name: row.person.name || row.person.username, username: row.person.username,
+    city: row.person.city, avatar: avatar || avatarSrc({ id, name: row.person.name, avatar: "" }),
+    text: row.text, state: row.state, chatId: row.chat_id,
+  };
+}
+async function messageRequestList(declined = false) {
+  const r = await core<{ incoming: CoreMessageRequest[]; outgoing: CoreMessageRequest[] }>("message_requests", { declined });
+  return { incoming: r.incoming.map(messageRequestView), outgoing: r.outgoing.map(messageRequestView) };
+}
+
 const socialSource = {
+  async messageRequests() {
+    if (session.phase !== "signed_in") return { incoming: [], outgoing: [] };
+    return messageRequestList();
+  },
   async requests() {
     const rows = await core<CoreRequest[]>("connection_requests");
     const map = requestView;
@@ -969,6 +1002,8 @@ export async function signOut() {
   await discardVoiceDrafts().catch(() => {});
   stopSyncLoop();
   stopSocial();
+  forgetDirectory();
+  Object.assign(ownPublic, { name: null, city: null, point: null, loaded: false });
   ++feedRevision;
   await core("sign_out").catch(() => undefined);
   stopCore();
@@ -1533,12 +1568,13 @@ const realBackend: Backend = {
       return (await core<CoreRequest[]>("connection_requests", { rejected: true })).map(requestView);
     },
     async email() {
-      const r = await core<{ connection_requests: boolean; native_app: boolean }>("email_settings");
-      return { connectionRequests: r.connection_requests, nativeApp: r.native_app };
+      return emailView(await core<CoreEmail>("email_settings"));
     },
     async setEmail(on) {
-      const r = await core<{ connection_requests: boolean; native_app: boolean }>("email_settings_set", { connection_requests: on });
-      return { connectionRequests: r.connection_requests, nativeApp: r.native_app };
+      return emailView(await core<CoreEmail>("email_settings_set", { connection_requests: on }));
+    },
+    async setMessageEmail(on) {
+      return emailView(await core<CoreEmail>("email_settings_set", { message_requests: on }));
     },
   },
   connectionCodes: {
@@ -1606,6 +1642,50 @@ const realBackend: Backend = {
       await core("connection_decline", { id });
       social.incoming = social.incoming.filter((request) => request.id !== id);
     },
+  },
+  // The public People directory and message requests (docs/specs/message-requests.md).
+  directory: {
+    page: (near, offset) => core<DirectoryPage>("directory", { near, offset }),
+  },
+  publicProfile: {
+    get: () => core<PublicProfileFields>("public_profile"),
+    async set(fields) {
+      const saved = await core<PublicProfileFields>("public_profile_set", fields);
+      applyPublicProfile(saved);
+      return saved;
+    },
+  },
+  discovery: {
+    get: () => core<DiscoverySettings>("discovery_settings"),
+    set: (settings) => core<DiscoverySettings>("discovery_settings_set", settings),
+  },
+  messageRequests: {
+    async send(id, text) {
+      const r = await core<{ id: string; state: string }>("message_request_send", { recipient_id: id.slice(AUTHOR_PREFIX.length), text });
+      void pollSocial();
+      return r;
+    },
+    async accept(id) {
+      const { chat_id } = await core<{ chat_id: string }>("message_request_accept", { id });
+      await applyChat(await chatInfo(chat_id));
+      social.messageIncoming = social.messageIncoming.filter((request) => request.id !== id);
+      return chat_id;
+    },
+    async decline(id) {
+      await core("message_request_decline", { id });
+      social.messageIncoming = social.messageIncoming.filter((request) => request.id !== id);
+    },
+    async restore(id) {
+      await core("message_request_restore", { id });
+      await pollSocial();
+    },
+    declined: async () => (await messageRequestList(true)).incoming,
+  },
+  async block(id) {
+    await core("block", { id: id.slice(AUTHOR_PREFIX.length) });
+  },
+  async unblock(id) {
+    await core("unblock", { id: id.slice(AUTHOR_PREFIX.length) });
   },
   chats: {
     refresh: refreshChats,

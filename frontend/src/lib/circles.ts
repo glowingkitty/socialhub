@@ -7,7 +7,8 @@ export interface CircleContext {city:string;country:string;}
 export type CircleFilter='all'|'close'|'met'|'following'|'discover';
 export type PostAudienceFilter='all'|'public'|'met'|'close';
 
-export function circleContext(me:Person):CircleContext {return {city:me.currentCity?.trim()||'Berlin',country:me.country?.trim()||'Germany'};}
+/** Your city: where you are now, else your public city (accounts), else Berlin. */
+export function circleContext(me:Person):CircleContext {return {city:me.currentCity?.trim()||me.homeCity?.split(',')[0].trim()||'Berlin',country:me.country?.trim()||'Germany'};}
 
 let visitSeed:string|undefined;
 export function circleVisitSeed():string {
