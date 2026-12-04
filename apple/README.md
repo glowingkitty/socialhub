@@ -193,9 +193,9 @@ no watchOS slice for wrist audio. Chat and catalog operations use the watch's ow
 
 The watch caches its chat list and recent messages from opened conversations, excluding
 disappearing messages. Its Apple Watch-only simulator tests cover the five sections, cached chat
-navigation and the initial pairing state. Test phone-off delivery on a physical Watch with Wi-Fi
-and, for cellular models, with Wi-Fi disabled. The named UI captures are `watch-link-device` and
-`watch-offline-chat`.
+navigation and the initial pairing state. Both tests passed on an Apple Watch Series 11 simulator
+at `768be0cd63ea`. Phone-off message delivery over Wi-Fi and cellular still needs a physical Watch.
+The named UI captures are `watch-link-device` and `watch-offline-chat`.
 
 - Public video and profile fixes (4 Dec 2026). `PublicPreviewTests.testPublicMediaAndClearProfilePhotoDecode`
   covers the full public preview response. `VoiceBackgroundUITests.testRecorderAndPreviewKeepControlsInsideTheScreen`

@@ -307,11 +307,11 @@ check_info() { # $1 Info.plist, rest: required keys
   [[ "$url" == "$api_url" ]] || die "Info.plist SocialHubAPIURL differs from the release configuration"
   [[ "$(plist "$info" CFBundleShortVersionString)" == "$version" ]] || die "CFBundleShortVersionString is not $version"
   [[ "$(plist "$info" CFBundleVersion)" == "$build" ]] || die "CFBundleVersion is not $build"
-  # Export compliance is answered per build in App Store Connect until a compliance code exists
-  # (apple/README.md "Export compliance"); a code then goes in as ITSEncryptionExportComplianceCode.
-  if plist "$info" ITSAppUsesNonExemptEncryption >/dev/null 2>&1 && ! plist "$info" ITSEncryptionExportComplianceCode >/dev/null 2>&1; then
-    [[ "$(plist "$info" ITSAppUsesNonExemptEncryption)" != true ]] \
-      || die "ITSAppUsesNonExemptEncryption is true without ITSEncryptionExportComplianceCode: App Store Connect refuses that upload"
+  # A missing key sends the build back to the per-build questionnaire in App Store Connect.
+  local encryption
+  encryption="$(plist "$info" ITSAppUsesNonExemptEncryption)" || die "Info.plist lacks ITSAppUsesNonExemptEncryption"
+  if [[ "$encryption" == true ]] && ! plist "$info" ITSEncryptionExportComplianceCode >/dev/null 2>&1; then
+    die "ITSAppUsesNonExemptEncryption is true without ITSEncryptionExportComplianceCode: App Store Connect refuses that upload"
   fi
   say "  Info.plist: $* present; API $url; $version ($build)"
 }

@@ -2,6 +2,19 @@
 
 ## Current staging deployment, 4 December 2026
 
+Browser bundle `index-BDEtJoe1.js` and the Rust API at `4f43fbb8359e` serve public
+author avatars, locations, and byte-range video. Chromium and WebKit played the December 1
+embroidery post as a signed-out visitor. The feed also uses live Events and Spaces, and an
+authenticated browser can approve a device at `/?link`.
+
+- `E2B playwright passed a437de46fdeb 2m24s` covered posts, contact methods, call history and events.
+- `E2B shell passed a437de46fdeb 2m12s` covered public range requests and private or deleted media.
+- `E2B web-core passed a8fd3f844e9a 7m03s` covered device pairing across two sessions.
+- `E2B shell passed 38cf4cac6013 2m19s` covered the catalog and private attendance.
+- `E2B playwright passed 4e02b49b9636 1m48s` covered the signed-in author's private name on a public post.
+
+## Earlier staging deployment, 4 December 2026
+
 Browser bundle `index-DPNxBxoB.js` serves chat link cards. Sending a URL alone creates a
 clickable domain card. Add link preview fetches metadata on the sender's device and the encrypted
 message carries the title and thumbnail to the recipient. Browser CORS can limit metadata

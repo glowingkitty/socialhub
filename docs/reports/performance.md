@@ -11,7 +11,7 @@ Five direct GETs to the staging preview endpoint took 11–61 ms end to end and 
 
 Five GETs to one staging public author's post endpoint returned 168 bytes in 43–79 ms. The guest directory had zero opt-in profiles at the time, so this measures the endpoint without an in-browser profile render. Three separate cold People visits measured 18–39 ms for the first visible sample image's request, 1–43 ms from finding its element until the image was decoded, and 807–1,113 ms from navigation to the first two animation frames after decode. The decode wait can include an in-flight download. The sample image timing does not measure opening an encrypted contact photo.
 
-## What shows from device storage today
+## What showed from device storage on 3 December
 
 | View | What happens when it opens |
 |---|---|
