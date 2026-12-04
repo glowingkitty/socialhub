@@ -29,7 +29,17 @@ export default async function steps(page, { caption, checkpoint }) {
   await checkpoint("next-post");
   await page.waitForTimeout(550);
 
-  caption("Swipe down to return to the photo.");
+  const next = await current();
+  caption("Swipe up again to open the video post.");
+  await drag(x, y, x, y - box.height * 0.33);
+  await expect.poll(current).not.toBe(next);
+  await expect(stage.locator(".viewer-media video, .viewer-media [data-media-placeholder=video]")).toBeVisible();
+  await checkpoint("video-post");
+  await page.waitForTimeout(600);
+
+  caption("Swipe down to go back through the photos.");
+  await drag(x, y - box.height * 0.28, x, y + box.height * 0.08);
+  await expect.poll(current).toBe(next);
   await drag(x, y - box.height * 0.28, x, y + box.height * 0.08);
   await expect.poll(current).toBe(first);
   await page.waitForTimeout(900);
