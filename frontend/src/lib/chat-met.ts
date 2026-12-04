@@ -39,6 +39,7 @@ export function chatMeetingLine(chat: Conversation): string | null {
   const place = chatMeetingPlace(chat);
   const label = metLabel(place);
   if (!label) return null;
-  const when = meetingDetail(place?.date);
+  const date = place?.date;
+  const when = date && date.length > 10 ? meetingDetail(date) : "";
   return `You met at ${label}${when ? ` · ${when}` : ""}`;
 }
