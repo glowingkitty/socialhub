@@ -1899,7 +1899,10 @@ reminder cancelled on another device before this device syncs) will need:
 
 - **Native feedback, 4 Dec 2026.** The updated account dialog, message menu, contact surfaces,
   post viewer and Watch sections were implemented with the web reference and the SocialHub
-  Figma iPhone, desktop and Watch frames. Browser screenshots cover the iPad-sized account dialog
+  Figma iPhone, desktop and Watch frames. TestFlight 0.2.0 build `202612041311` from
+  `03390d1` is in beta testing on iOS/iPadOS and macOS. The signed iOS/iPadOS, macOS and watchOS
+  plists all contain `ITSAppUsesNonExemptEncryption=false`. Apple tests were skipped.
+  Browser screenshots cover the iPad-sized account dialog
   and the chat menu at the top, at the bottom, on short and long messages, and on an image.
   Compare the corresponding native states on an installed TestFlight build. The complete native
   overlay and Watch visual comparison is still pending. The Keychain stores the linked device's
