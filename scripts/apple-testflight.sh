@@ -150,9 +150,34 @@ fi
 api_url="${SOCIALHUB_API_URL:-https://socialhub-api.glowingkitty.com/api}"
 [[ "$api_url" == https://* ]] || die "SOCIALHUB_API_URL must be https"
 [[ -z "$(git status --porcelain)" ]] || { git status --short | head -20; die "working tree is not clean"; }
-# Earlier SocialHub build outputs are regenerated on every run; keep the small Mac disk free.
+# Reuse the current framework only if a completed core build produced all its slices
+# from the same Rust sources and SDK headers as this release.
+verified_core_build() {
+  local number="$1" commit="$2" original prior_core="$root/apple/build/testflight-$1"
+  local framework="$root/apple/build/core/SocialHubCore.xcframework"
+  [[ "$number" =~ ^[0-9]{12}$ && -f "$prior_core/source-commit" && -f "$prior_core/rust-core.log" &&
+    -f "$framework/Info.plist" ]] || return 1
+  original="$(<"$prior_core/source-commit")"
+  [[ "$original" =~ ^[0-9a-f]{40}$ ]] &&
+    grep -q '^xcframework successfully written out' "$prior_core/rust-core.log" &&
+    [[ "$framework/Info.plist" -nt "$prior_core/source-commit" && ! "$framework/Info.plist" -nt "$prior_core/rust-core.log" ]] &&
+    [[ "$(find "$framework" -type f -name 'libsocialhub_apple_core.a' | wc -l)" -eq 5 ]] &&
+    [[ -z "$(find "$framework" -type f -name '*.a' \( ! -newer "$prior_core/source-commit" -o -newer "$prior_core/rust-core.log" \) -print -quit)" ]] &&
+    git diff --quiet "$original" "$commit" -- \
+      Cargo.toml Cargo.lock rust-toolchain.toml apple/CoreHeaders apple/SignalImportHeaders apple/scripts/build-core.sh \
+      crates ':(exclude)crates/socialhub-server' ':(exclude)crates/socialhub-cli' ':(exclude)crates/socialhub-tui'
+}
+
 keep_build="${SOCIALHUB_APPLE_CORE_FROM_BUILD:-}"
-if (( resume )); then keep_build="$build"; fi
+if (( resume )); then
+  keep_build="$build"
+elif [[ -z "$keep_build" ]]; then
+  core_head="$(git rev-parse HEAD)"
+  for prior in "$root"/apple/build/testflight-*; do
+    number="${prior##*testflight-}"
+    if verified_core_build "$number" "$core_head"; then keep_build="$number"; fi
+  done
+fi
 [[ "$keep_build" =~ ^[0-9]{1,18}$ ]] || keep_build=""
 rm -rf "$root"/apple/build/mac-check-* "$root"/apple/build/signal-import "$root"/apple/build/compile-check
 find "$root/apple/build" -maxdepth 1 -name 'testflight-*' ! -name "testflight-$keep_build" -type d -mtime +2 -exec rm -rf {} + 2>/dev/null || true
@@ -210,17 +235,10 @@ say "version $version build $build commit $short platforms: $platforms upload: $
 # --- 3. Rust XCFrameworks + project --------------------------------------------------------------
 if (( ! resume )); then
   step="3. Rust core XCFramework (apple/scripts/build-core.sh)"
-  prior_core_build="${SOCIALHUB_APPLE_CORE_FROM_BUILD:-}"
-  prior_core="$root/apple/build/testflight-$prior_core_build"
-  framework="$root/apple/build/core/SocialHubCore.xcframework"
-  if [[ "$prior_core_build" =~ ^[0-9]{12}$ && -f "$prior_core/source-commit" && -f "$framework/Info.plist" ]] &&
-     grep -q '^xcframework successfully written out' "$prior_core/rust-core.log" &&
-     [[ "$framework/Info.plist" -nt "$prior_core/source-commit" && ! "$framework/Info.plist" -nt "$prior_core/rust-core.log" ]] &&
-     [[ -z "$(find "$framework" -type f -name '*.a' \( ! -newer "$prior_core/source-commit" -o -newer "$prior_core/rust-core.log" \) -print -quit)" ]] &&
-     git diff --quiet "$(<"$prior_core/source-commit")" "$commit" -- \
-       Cargo.toml Cargo.lock rust-toolchain.toml apple/CoreHeaders apple/SignalImportHeaders apple/scripts/build-core.sh \
-       crates ':(exclude)crates/socialhub-server' ':(exclude)crates/socialhub-cli' ':(exclude)crates/socialhub-tui'; then
-    say "reusing the verified Rust XCFramework from $prior_core_build"
+  # Recheck after the optional git pull and after preflight cleanup.
+  if verified_core_build "$keep_build" "$commit"; then
+    say "reusing the verified Rust XCFramework from $keep_build"
+    run_logged face-model 'error|fetch-face-model' "$root/apple/scripts/fetch-face-model.sh" || die "$step"
   else
     run_logged rust-core 'error(\[|:)' "$root/apple/scripts/build-core.sh" || die "$step"
   fi
