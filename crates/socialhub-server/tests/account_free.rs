@@ -59,7 +59,7 @@ fn guest_preview_excludes_private_accounts_and_posts() {
         preview["people"],
         // The public signing key draws the generated avatar (docs/specs/generated-avatars.md).
         json!([{"id":id(&author.account),"username":"guest_author","name":"Public Name","city":"Berlin",
-            "signing_public_key":author.account["signing_public_key"]}])
+            "signing_public_key":author.account["signing_public_key"],"photo_version":null}])
     );
     assert_eq!(
         preview["posts"][0]["signing_public_key"],

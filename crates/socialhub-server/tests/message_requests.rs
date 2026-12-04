@@ -70,6 +70,7 @@ fn the_directory_lists_signed_up_people_by_city_distance_with_public_fields_only
     assert_eq!(
         keys,
         [
+            "background_crop",
             "background_version",
             "city",
             "distance_km",

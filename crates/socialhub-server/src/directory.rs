@@ -91,6 +91,7 @@ struct Row {
     distance: Option<f64>,
     photo_version: Option<i64>,
     background_version: Option<i64>,
+    background_crop: Option<Value>,
     message_requests_open: bool,
     receiving_public_key: String,
 }
@@ -100,6 +101,7 @@ impl Row {
             "id": self.id, "username": self.username, "name": self.name, "city": self.city,
             "distance_km": self.distance.map(|d| d.round() as i64),
             "photo_version": self.photo_version, "background_version": self.background_version,
+            "background_crop": self.background_crop,
             "message_requests": self.message_requests_open,
         });
         if keys {
@@ -124,6 +126,7 @@ SELECT * FROM (
                        * power(sin(radians((a.public_profile::jsonb->'city_point'->>1)::float8 - $3::float8) / 2), 2))))
          END AS distance,
          image.version AS photo_version, background.version AS background_version,
+         background.crop::jsonb AS background_crop,
          a.message_requests_open, a.receiving_public_key, a.created_at
   FROM accounts a
   LEFT JOIN profile_images image ON image.account_id = a.id AND image.kind = 'public'
