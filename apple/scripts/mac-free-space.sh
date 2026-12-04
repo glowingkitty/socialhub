@@ -20,7 +20,8 @@
 #      Anything uncertain is skipped and listed.
 #   7. Unavailable simulator devices. If still below the minimum, remove idle, deletable runtime
 #      images in least recently used order. Preserve active devices and the runtime versions
-#      required by the selected Xcode's iOS and watchOS SDKs, even for device archives.
+#      required by the selected Xcode's iOS and watchOS SDKs, even for device archives (only the
+#      most recently used image of a runtime; older duplicate images of it can go).
 # Never touched: personal files, keychains, certificates,
 # provisioning profiles, tracked files or any repository with unsaved work.
 #
@@ -269,6 +270,12 @@ if ! minimum_reached && command -v jq >/dev/null; then
   # SDK's major/minor so a patch release still protects its platform runtime.
   ios_sdk="$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1,2)" || ios_sdk=""
   watch_sdk="$(xcrun --sdk watchos --show-sdk-version | cut -d. -f1,2)" || watch_sdk=""
+  # Several images of one runtime (e.g. iOS 26.5 builds 23F73 and 23F77 after a reinstall): only
+  # the most recently used image per runtime identifier is protected; the other copies are idle
+  # duplicates (4 Dec 2026: a never-used 7.9 GB duplicate kept the Mac under the build minimum).
+  newest_images="$(xcrun simctl runtime list -j | jq -r '
+    to_entries | map(select(.value.runtimeIdentifier | type == "string"))
+    | group_by(.value.runtimeIdentifier)[] | max_by(.value.lastUsedAt // "") | .key' 2>/dev/null)" || newest_images=""
   if images="$(xcrun simctl runtime list -j | jq -r '
     to_entries | map(select(.value.deletable == true and .value.state == "Ready"
       and (.value.runtimeIdentifier | type == "string")))
@@ -284,7 +291,9 @@ if ! minimum_reached && command -v jq >/dev/null; then
         com.apple.CoreSimulator.SimRuntime.watchOS-*) sdk="$watch_sdk" ;;
         *) sdk="other" ;;
       esac
-      if [[ -z "$sdk" || "$version" == unknown || "$version" == "$sdk" ]]; then
+      duplicate=0
+      if [[ -n "$newest_images" ]] && ! grep -qxF "$image" <<<"$newest_images"; then duplicate=1; fi
+      if (( ! duplicate )) && [[ -z "$sdk" || "$version" == unknown || "$version" == "$sdk" ]]; then
         log "kept $runtime (required by the selected Xcode or version could not be checked)"
         continue
       fi
