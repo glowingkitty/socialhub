@@ -88,7 +88,15 @@ const personId = (id: string) => id === session.status?.account?.id ? "me" : AUT
  * A connection's private name (how they introduce themselves), else the username they sent
  * end-to-end encrypted, else their account username.
  */
-const peerName = (person: CorePerson) => person.private_name || displayName(person.id, person.card_name || person.username);
+// Someone you haven't met (a message request) has no private or card name: keep the public
+// name the People directory gave them rather than falling back to the username.
+const publicName = (id: string) => {
+  const key = personId(id);
+  return demo.people.find((p) => p.id === key && p.publicDirectory && !p.connected)?.name
+    || [...social.messageOutgoing, ...social.messageIncoming].find((r) => r.personId === key)?.name;
+};
+const peerName = (person: CorePerson) =>
+  person.private_name || displayName(person.id, person.card_name || publicName(person.id) || person.username);
 
 function displayPerson(person: CorePerson) {
   rememberIdentityKey(personId(person.id), person.signing_public_key);
