@@ -215,26 +215,21 @@ fn synthetic_test_accounts_show_only_to_other_synthetic_accounts() {
 }
 
 #[test]
-fn signup_flags_synthetic_test_addresses_outside_development() {
-    let s = System::configured(|settings| {
-        settings.anonymous_pow_bits = 0;
-        settings.development = false;
-    });
-    let _test = s.user("sy_flagged", false);
+fn synthetic_test_addresses_are_recognised_and_development_signups_stay_unflagged() {
+    // Outside development signup sets `synthetic` for these (the server needs Vault secrets
+    // there, so the rule itself is checked here); in development nothing is flagged, so the
+    // real-backend browser tests still see each other.
+    use socialhub_server::directory::synthetic_test_address as synthetic;
+    assert!(synthetic("socialhub-check-1a2b@x.dev"));
+    assert!(synthetic("Me+SocialHub-Smoke-9@x.dev"));
+    assert!(synthetic("robin@example.test") && synthetic("robin@example.org"));
+    assert!(!synthetic("marco@x.dev") && !synthetic("not-an-address"));
+    let s = system();
+    let _test = s.user("sy_dev", false);
     assert_eq!(
-        s.count("SELECT count(*) FROM accounts WHERE username='sy_flagged' AND synthetic"),
-        1,
-        "example.test addresses are synthetic"
+        s.count("SELECT count(*) FROM accounts WHERE username='sy_dev' AND synthetic"),
+        0
     );
-    assert!(socialhub_server::directory::synthetic_test_address(
-        "socialhub-check-1a2b@x.dev"
-    ));
-    assert!(socialhub_server::directory::synthetic_test_address(
-        "me+socialhub-smoke-9@x.dev"
-    ));
-    assert!(!socialhub_server::directory::synthetic_test_address(
-        "marco@x.dev"
-    ));
 }
 
 #[test]
