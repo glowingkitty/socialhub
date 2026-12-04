@@ -54,6 +54,7 @@ pub const RSVP: [&str; 3] = ["going", "interested", "not_going"];
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/events", get(events))
+        .route("/public/events", get(public_events))
         .route("/events/{id}", get(event_get))
         .route("/events/{id}/attendees", get(attendees))
         .route("/events/{id}/rsvp", put(rsvp_put).delete(rsvp_delete))
@@ -729,6 +730,40 @@ async fn events(
         .fetch_all(&mut *c)
         .await?;
     Ok(Json(json!({"events": views(&mut c, &a.id, rows).await?})))
+}
+
+/// A signed-out visitor receives the published event itself and its aggregate attendance.
+async fn public_events(
+    State(s): State<AppState>,
+    Query(q): Query<EventQuery>,
+) -> Result<Json<Value>> {
+    if !(1..=200).contains(&q.limit) {
+        return Err(ApiError::invalid("invalid_page"));
+    }
+    let tags = q.interests.as_deref().map(|tags| {
+        tags.split(',')
+            .filter(|tag| !tag.is_empty())
+            .map(str::to_owned)
+            .collect::<Vec<_>>()
+    });
+    let mut conn = s.pool.acquire().await?;
+    let rows: Vec<(String, String, String, Value)> = sqlx::query_as(
+        "SELECT p.id,p.author_id,a.username,p.payload FROM posts p
+         JOIN event_index i ON i.post_id=p.id JOIN accounts a ON a.id=p.author_id
+         WHERE p.kind='event' AND p.parent_id IS NULL AND p.visibility='public' AND p.status='published'
+           AND i.ends_at>now() AND a.username IS NOT NULL AND ($2::text[] IS NULL OR i.interests && $2)
+         ORDER BY i.starts_at, p.sequence DESC LIMIT $1",
+    ).bind(q.limit).bind(tags).fetch_all(&mut *conn).await?;
+    let ids = rows.iter().map(|row| row.0.clone()).collect::<Vec<_>>();
+    let counts = rsvp_extras(&mut conn, "", &ids).await?;
+    Ok(Json(
+        json!({"events":rows.into_iter().map(|(id, author_id, author, mut item)| {
+        if let Some(fields) = item.as_object_mut() { fields.remove("media"); }
+        let rsvp = counts.get(&id);
+        json!({"id":id,"author_id":author_id,"author":author,"item":item,"rsvp":rsvp,
+            "body_access":"available","visibility":"public"})
+    }).collect::<Vec<_>>()}),
+    ))
 }
 
 /// A readable event or project with its RSVP state.

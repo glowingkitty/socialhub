@@ -61,9 +61,9 @@ export default function SpacesPage({
   useStore();
   const sample = !!useGuestAccount();
   // Real spaces, then the demo filler (demo-filler.ts; guests have no real spaces here).
-  const allItems = withFiller(sample ? [] : demo.spaces, fillerSpaces);
+  const allItems = REAL_BACKEND ? demo.spaces.filter(space => space.live === true) : withFiller(demo.spaces, fillerSpaces);
   useEffect(() => {
-    if (!panel && !sample) void backend().spaces?.refresh().catch((error: Error) => notify(error.message));
+    if (!panel && (!sample || REAL_BACKEND)) void backend().spaces?.refresh().catch((error: Error) => notify(error.message));
   }, [panel, sample]);
 
   const state = useMutableState(() => ({

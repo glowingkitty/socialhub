@@ -379,6 +379,30 @@ enum Command {
         message_id: String,
         destination: PathBuf,
     },
+    /// Community spaces, optionally restricted to one city.
+    Spaces {
+        #[arg(long)]
+        city: Option<String>,
+    },
+    /// Add a community space to the catalog.
+    SpaceCreate {
+        title: String,
+        #[arg(long)]
+        city: String,
+        #[arg(long)]
+        address: String,
+        /// Decimal latitude and longitude, e.g. 52.52,13.405.
+        #[arg(long)]
+        coordinates: String,
+        #[arg(long, default_value = "Makerspace")]
+        category: String,
+        #[arg(long, default_value = "")]
+        description: String,
+        #[arg(long)]
+        hours: Option<String>,
+        #[arg(long)]
+        interest: Vec<String>,
+    },
     /// Upcoming events you may see (public ones, and private ones of your audiences/invites).
     Events {
         /// Only public events with one of these curated interest ids (comma separated).
@@ -395,6 +419,11 @@ enum Command {
         timezone: String,
         #[arg(long)]
         address: Option<String>,
+        /// Decimal latitude and longitude of a physical event.
+        #[arg(long, requires = "address")]
+        coordinates: Option<String>,
+        #[arg(long, requires = "address")]
+        venue: Option<String>,
         #[arg(long)]
         online_url: Option<String>,
         #[arg(long, default_value = "")]
@@ -1558,6 +1587,24 @@ fn run() -> Result<()> {
             write_private(&destination, &data)?;
             json!({"saved":destination})
         }
+        Command::Spaces { city } => c.spaces(city.as_deref())?,
+        Command::SpaceCreate {
+            title,
+            city,
+            address,
+            coordinates,
+            category,
+            description,
+            hours,
+            interest,
+        } => {
+            let (lat, lon) = contact_model::parse_coordinates(&coordinates)?;
+            let id = c.create_space(&title, json!({
+                "city": city, "address": address, "category": category, "description": description,
+                "lat_e6": lat, "lon_e6": lon, "hours": hours, "interests": interest,
+            }))?;
+            json!({"id": id, "title": title})
+        }
         Command::Events { interests } => c.events_list(interests.as_deref())?,
         Command::EventCreate {
             title,
@@ -1565,6 +1612,8 @@ fn run() -> Result<()> {
             ends_at,
             timezone,
             address,
+            coordinates,
+            venue,
             online_url,
             description,
             external_url,
@@ -1573,7 +1622,18 @@ fn run() -> Result<()> {
         } => {
             let mut e = json!({"title":title,"text":description,"starts_at":starts_at,"ends_at":ends_at,"timezone":timezone});
             match (address, online_url) {
-                (Some(a), None) => e["place"] = json!({"address":a}),
+                (Some(a), None) => {
+                    let mut place = json!({"address": a});
+                    if let Some(label) = venue {
+                        place["label"] = json!(label);
+                    }
+                    if let Some(coordinates) = coordinates {
+                        let (lat, lon) = contact_model::parse_coordinates(&coordinates)?;
+                        place["lat_e6"] = json!(lat);
+                        place["lon_e6"] = json!(lon);
+                    }
+                    e["place"] = place;
+                }
                 (None, Some(u)) => e["online"] = json!({"url":u}),
                 (None, None) => anyhow::bail!("address_required"),
                 _ => anyhow::bail!("invalid_event_place"),

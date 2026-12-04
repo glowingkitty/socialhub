@@ -413,6 +413,11 @@ const verification: NonNullable<Backend["verification"]> = {
 };
 type FeedPage = { posts: CorePost[]; next_cursor: number | null };
 
+async function publicCatalog<T>(path: string): Promise<T> {
+  const response = await fetch(`${API_URL}/public/${path}`);
+  if (!response.ok) throw new Error("Couldn’t load the public listings.");
+  return response.json() as Promise<T>;
+}
 const STATUSES = new Set(["published", "pending_moderation", "held", "blocked", "restricted", "removed", "awaiting_paid_answer"]);
 function toPost(p: CorePost): Post | null {
   if (p.body_access !== "available" || typeof p.text !== "string") return null;
@@ -1338,7 +1343,10 @@ const realBackend: Backend = {
   },
   events: {
     async refresh(interests) {
-      const { items } = await core<{ items: CoreItemView[] }>("events", interests?.length ? { interests: interests.join(",") } : {});
+      const tags = interests?.length ? interests.join(",") : undefined;
+      const items = session.phase === "signed_in"
+        ? (await core<{ items: CoreItemView[] }>("events", tags ? { interests: tags } : {})).items
+        : (await publicCatalog<{ events: CoreItemView[] }>(`events${tags ? `?interests=${encodeURIComponent(tags)}` : ""}`)).events;
       demo.events = items.map(toEvent).filter((e): e is EventItem => !!e);
     },
     async save(save, progress) {
@@ -1403,12 +1411,13 @@ const realBackend: Backend = {
   },
   spaces: {
     async refresh() {
-      const { spaces } = await core<{ spaces: {
+      type Spaces = { spaces: {
         id: string; title: string; category: string; description: string; address: string | null;
         hours: string | null; city: string | null; latitude: number | null; longitude: number | null; saved: boolean; saves: number; interests?: string[];
-      }[] }>("spaces");
+      }[] };
+      const { spaces } = session.phase === "signed_in" ? await core<Spaces>("spaces") : await publicCatalog<Spaces>("spaces");
       demo.spaces = spaces.map((space) => ({
-        id: space.id, title: space.title, category: space.category, description: space.description, saved: space.saved,
+        id: space.id, title: space.title, category: space.category, description: space.description, saved: space.saved, live: true,
         address: space.address ?? "", hours: space.hours ?? "", city: space.city ?? undefined,
         latitude: space.latitude ?? undefined, longitude: space.longitude ?? undefined,
         distance: space.city ?? "", rating: `${space.saves} saved`, image: "", visitors: [], x: 0, y: 0,

@@ -29,6 +29,7 @@ pub fn router() -> Router<AppState> {
         .route("/posts/likes", get(likes))
         .route("/posts/{id}/like", post(like).delete(unlike))
         .route("/spaces", post(space_create).get(spaces))
+        .route("/public/spaces", get(public_spaces))
         .route("/spaces/{id}/save", post(save).delete(unsave))
 }
 
@@ -193,11 +194,22 @@ async fn spaces(
     Query(q): Query<SpaceQuery>,
 ) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
+    list_spaces(s, Some(&a.id), q).await
+}
+
+async fn public_spaces(
+    State(s): State<AppState>,
+    Query(q): Query<SpaceQuery>,
+) -> Result<Json<Value>> {
+    list_spaces(s, None, q).await
+}
+
+async fn list_spaces(s: AppState, account_id: Option<&str>, q: SpaceQuery) -> Result<Json<Value>> {
     if !(1..=500).contains(&q.limit) {
         return Err(ApiError::invalid("invalid_page"));
     }
     let rows = sqlx::query("SELECT s.*, (SELECT count(*) FROM space_saves v WHERE v.space_id=s.id) AS saves, EXISTS(SELECT 1 FROM space_saves v WHERE v.space_id=s.id AND v.account_id=$1) AS saved FROM spaces s WHERE ($2::text IS NULL OR lower(s.city)=lower($2)) ORDER BY s.created_at DESC LIMIT $3")
-        .bind(&a.id)
+        .bind(account_id)
         .bind(&q.city)
         .bind(q.limit)
         .fetch_all(&s.pool)

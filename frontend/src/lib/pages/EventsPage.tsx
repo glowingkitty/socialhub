@@ -57,9 +57,9 @@ export default function EventsPage({
   const inProfile = !!profile;
   const sample = !!useGuestAccount();
   // Real events, then the demo filler (demo-filler.ts; guests have no real events here).
-  const allItems = profile?.items ?? withFiller(sample ? [] : demo.events, fillerEvents);
+  const allItems = profile?.items ?? (REAL_BACKEND ? demo.events.filter(item => !!item.body) : withFiller(demo.events, fillerEvents));
   useEffect(() => {
-    if (!panel && !sample) void backend().events?.refresh().catch((error: Error) => notify(error.message));
+    if (!panel && (!sample || REAL_BACKEND)) void backend().events?.refresh().catch((error: Error) => notify(error.message));
   }, [panel, inProfile, sample]);
 
   const state = useMutableState(() => ({

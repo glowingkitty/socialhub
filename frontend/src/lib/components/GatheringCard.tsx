@@ -1,3 +1,4 @@
+import MapPreview from "./MapPreview";
 import DummyLabel from "./DummyLabel";
 import { Highlight } from "#lib/search";
 import { matchesSearch } from "#lib/search-text";
@@ -65,7 +66,9 @@ export default function GatheringCard(props: Props) {
             alt={""}
             className={["thumbnail"].filter(Boolean).join(" ")}
             data-component="GatheringCard"
-          /> : null}
+          /> : item.latitude !== undefined && item.longitude !== undefined
+            ? <MapPreview passive latitude={item.latitude} longitude={item.longitude} zoom={14} small description={`Map of ${item.title}`} />
+            : null}
           {isEvent(item) && item.ai && cover ? <MediaBadges ai compact /> : null}
           {isEvent(item) && item.going ? (
             <>

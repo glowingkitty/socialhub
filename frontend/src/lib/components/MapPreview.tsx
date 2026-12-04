@@ -15,6 +15,8 @@ interface Props {
   zoom?: number;
   /** Compact height (home address). */
   small?: boolean;
+  /** When embedded in another control, show plain attribution. */
+  passive?: boolean;
   /** Tapping the map opens this link (e.g. the address in a maps app). */
   href?: string;
   linkLabel?: string;
@@ -30,7 +32,7 @@ const tileOffsets = (radius: number) => Array.from({ length: radius * 2 + 1 }, (
  * and attribution. Never a drawn placeholder: without coordinates there is no map at
  * all, and while tiles load a neutral skeleton shows.
  */
-export default function MapPreview({ latitude, longitude, label, zoom = 16, small = false, href, linkLabel, description }: Props) {
+export default function MapPreview({ latitude, longitude, label, zoom = 16, small = false, href, linkLabel, description, passive = false }: Props) {
   const [loaded, setLoaded] = useState(false);
   const node = useRef<HTMLDivElement>(null);
   const [radius, setRadius] = useState({ x: 0, y: 0 });
@@ -92,9 +94,8 @@ export default function MapPreview({ latitude, longitude, label, zoom = 16, smal
       />
       {label ? <span className="map-label">{label}</span> : null}
       {href ? <a className="map-open" href={href} target={href.startsWith("http") ? "_blank" : undefined} rel="noopener noreferrer" aria-label={linkLabel ?? "Open in Maps"} /> : null}
-      <a className="map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">
-        {OSM_ATTRIBUTION}
-      </a>
+      {passive ? <span className="map-attribution">{OSM_ATTRIBUTION}</span>
+        : <a className="map-attribution" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">{OSM_ATTRIBUTION}</a>}
     </div>
   );
 }
