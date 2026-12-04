@@ -3,6 +3,7 @@ import "./PlacePicker.css";
 import "#lib/map-pin.css";
 import { currentPosition, locationGranted, nearbyPlaces, searchPlaces, type NearbyPlace } from "#lib/places";
 import { placePinSvg } from "#lib/map-pin-svg";
+import { metres, nearestGathering, type GatheringPlace } from "#lib/gathering-geo";
 import type { GeoPoint, MeetingPlace } from "#lib/types";
 
 // The Leaflet map loads with the picker's first opening, not with every form.
@@ -17,8 +18,9 @@ interface Props {
   fallback?: GeoPoint;
   /** After a scan: locate right away when location is already granted (never prompts by itself). */
   autoLocate?: boolean;
-  /** Events and spaces: the closest one within 300 m is preferred over map places. */
-  gatherings?: MeetingPlace[];
+  /** Events and spaces: the closest one within 300 m is preferred over map places (events only
+   * from 2 h before they start until 2 h after they end; `gatheringLabel`). */
+  gatherings?: GatheringPlace[];
   /** What the place is for: where you met someone (add contact) or where a post is from (composer). */
   purpose?: PlacePurpose;
   /** Look up your position as soon as the picker opens (the person just asked for a place). */
@@ -67,15 +69,7 @@ const DEFAULT_CENTER: GeoPoint = { latitude: 52.52, longitude: 13.405 };
  * map at the home city (or the last place used) where a tap or a drag sets the pin.
  * Never a drawn placeholder map.
  */
-const GATHERING_RADIUS_M = 300;
 const PREVIOUS_RADIUS_M = 1_500;
-function metres(a: GeoPoint, b: GeoPoint) {
-  const rad = Math.PI / 180;
-  const dLat = (b.latitude - a.latitude) * rad;
-  const dLon = (b.longitude - a.longitude) * rad;
-  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.latitude * rad) * Math.cos(b.latitude * rad) * Math.sin(dLon / 2) ** 2;
-  return 2 * 6371000 * Math.asin(Math.sqrt(h));
-}
 
 export default function PlacePicker({ value, onChange, onLocated, fallback, autoLocate = false, gatherings = [], purpose = "met", startLocating = false, previousPlaces = [] }: Props) {
   const copy = COPY[purpose];
@@ -130,28 +124,27 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
       .filter(({ distance }) => distance <= PREVIOUS_RADIUS_M)
       .sort((a, b) => a.distance - b.distance)
       .filter((place, index, list) => list.findIndex(({ id }) => id === place.id) === index);
+    // A nearby event (only while it is on, about to start or just ended) or space comes first:
+    // that is most likely where you met.
+    const gathering = nearestGathering(here, gatherings, new Date());
+    const nearGathering: NearbyPlace[] = gathering
+      ? [{ ...gathering.place, id: `gathering:${gathering.place.name}`, kind: gathering.label, distance: gathering.distance }]
+      : [];
+    const notUsed = (place: NearbyPlace) => !previous.some((used) => located(place) && used.name === place.name && metres(used, place) < 30);
     try {
       const found = await nearbyPlaces(here.latitude, here.longitude, AbortSignal.timeout(12000));
-      // A nearby event or space comes first: that is most likely where you met.
-      const gathering = gatherings
-        .filter((place): place is MeetingPlace & GeoPoint => located(place))
-        .map((place) => ({ place, distance: metres(here, place) }))
-        .filter(({ distance }) => distance <= GATHERING_RADIUS_M)
-        .sort((a, b) => a.distance - b.distance)[0];
-      const places: NearbyPlace[] = gathering
-        ? [{ ...gathering.place, id: `gathering:${gathering.place.name}`, kind: "Event or space", distance: gathering.distance }, ...found]
-        : found;
       if (!open.current) return;
-      const ranked = [...previous, ...places.filter((place) =>
-        !previous.some((used) => located(place) && used.name === place.name && metres(used, place) < 30))];
+      const ranked = [...previous, ...[...nearGathering, ...found].filter(notUsed)];
       setNearby(ranked);
       setNearbyState("ready");
       if (!valueRef.current) onChange(ranked[0] ?? { name: "Here", ...here, source: "here" });
     } catch {
       if (!open.current) return;
+      // Map places failed; the nearby event or space and the places used before still help.
+      const kept = [...previous, ...nearGathering.filter(notUsed)];
       setNearbyState("failed");
-      setNearby(previous);
-      if (!valueRef.current) onChange(previous[0] ?? { name: "Here", ...here, source: "here" });
+      setNearby(kept);
+      if (!valueRef.current) onChange(kept[0] ?? { name: "Here", ...here, source: "here" });
     }
   }
 

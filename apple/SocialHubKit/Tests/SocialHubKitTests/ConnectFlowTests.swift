@@ -155,19 +155,20 @@ final class ConnectFlowTests: XCTestCase {
 
     func testAnEventOrSpaceWithin300MetresIsPreferred() throws {
         let here = GeoPoint(latitude: 52.5132, longitude: 13.4537)
-        let near = MeetingPlace(name: "Crafting Night", latitude: 52.5140, longitude: 13.4540, source: "nearby")
-        let nearer = MeetingPlace(name: "xHain", latitude: 52.5133, longitude: 13.4538, source: "nearby")
-        let far = MeetingPlace(name: "Far away", latitude: 52.53, longitude: 13.40, source: "nearby")
-        let unplaced = MeetingPlace(name: "No coordinates")
-        let found = try XCTUnwrap(PrivateProfile.nearestGathering(to: here, in: [far, near, unplaced, nearer]))
+        let space = { (place: MeetingPlace) in GatheringPlace(place: place, gathering: .space(kind: nil)) }
+        let near = space(MeetingPlace(name: "Crafting Night", latitude: 52.5140, longitude: 13.4540, source: "nearby"))
+        let nearer = space(MeetingPlace(name: "xHain", latitude: 52.5133, longitude: 13.4538, source: "nearby"))
+        let far = space(MeetingPlace(name: "Far away", latitude: 52.53, longitude: 13.40, source: "nearby"))
+        let unplaced = space(MeetingPlace(name: "No coordinates"))
+        let found = try XCTUnwrap(PrivateProfile.nearestGathering(to: here, in: [far, near, unplaced, nearer], now: now))
         XCTAssertEqual(found.place.name, "xHain")
         XCTAssertLessThan(found.distance, 20)
-        XCTAssertNil(PrivateProfile.nearestGathering(to: here, in: [far, unplaced]))
+        XCTAssertNil(PrivateProfile.nearestGathering(to: here, in: [far, unplaced], now: now))
         XCTAssertEqual(PrivateProfile.metres(here, here), 0, accuracy: 0.001)
         // About 300 m north: in at 290 m, out at 310 m.
         let metre = 1 / 111_195.0
-        XCTAssertNotNil(PrivateProfile.nearestGathering(to: here, in: [MeetingPlace(name: "a", latitude: here.latitude + 290 * metre, longitude: here.longitude)]))
-        XCTAssertNil(PrivateProfile.nearestGathering(to: here, in: [MeetingPlace(name: "b", latitude: here.latitude + 310 * metre, longitude: here.longitude)]))
+        XCTAssertNotNil(PrivateProfile.nearestGathering(to: here, in: [space(MeetingPlace(name: "a", latitude: here.latitude + 290 * metre, longitude: here.longitude))], now: now))
+        XCTAssertNil(PrivateProfile.nearestGathering(to: here, in: [space(MeetingPlace(name: "b", latitude: here.latitude + 310 * metre, longitude: here.longitude))], now: now))
     }
 
     // MARK: Scanner ↔ form progress
