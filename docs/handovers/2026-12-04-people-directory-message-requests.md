@@ -2,7 +2,32 @@
 
 Spec: [docs/specs/message-requests.md](../specs/message-requests.md). Everything is on `main`.
 
-## Live on staging (API `58e062771a93`, web `index-C70D5BVR.js`)
+## Owner corrections, 4 Dec 2026 (evening)
+
+1. **One profile screen.** The separate guest profile page (GuestProfile) is deleted; every
+   public profile opens the existing ProfilePage with public data only. Message stays in the
+   action row (guests: "Sign up to send message requests." and sign-up). No "We've met" on a
+   stranger's public profile. A stranger's posts open as a list. Apple already used ProfilePage
+   and got the same action changes.
+2. **No test accounts in discovery.** `accounts.synthetic` (migration 0039): flagged at signup
+   outside development for `socialhub-check-…`, `…socialhub-smoke-…` and example.* addresses,
+   backfilled for the existing ones (99 on staging). Left out of the directory, a directory
+   profile, user search, guest preview, public posts, replies, media and events, except for
+   other synthetic viewers.
+3. **Message requests in the regular chat.** The Message request dialog is gone (web and Apple).
+   Message opens a normal chat `request:<acct id>` (built on the device from the sent requests);
+   its first message is the request; then "Request sent · waiting for …" in the header and in
+   place of the composer. Once accepted the real chat replaces it. The receiver gets the card in
+   People and a chat only after accepting. Chats born from a request keep the public name on
+   both sides (`social.messageChatNames`, Apple `requestNames`).
+
+E2B: `E2B shell passed c543943320fe` (server, incl. synthetic accounts and the fixed legacy
+upgrade test), `E2B frontend passed f1c9cbd10258`, `E2B web-core failed(1) 4b488771df09`: the
+message request flow and privacy passed; the two guest-preview failures (signup button, pinch)
+fail the same way on `e98b624`. Account contacts passed on Chromium, Firefox and WebKit at
+`8c68c3542147`.
+
+## Earlier: live on staging (API `58e062771a93`, web `index-C70D5BVR.js`)
 
 - People lists every signed-up public profile for everyone, guests included. Order: your own
   circles, then other people by distance between public cities (your city first), then people
@@ -19,7 +44,8 @@ Spec: [docs/specs/message-requests.md](../specs/message-requests.md). Everything
   - Sealed to the recipient and to the sender's own key. The server stores only ciphertext and
     routing data.
   - The card stack "Wants to message you" sits above "These people say you've met". The first
-    message is shown under the card, with Report and Block below it.
+    message is shown under the card, with Report and Block below it. (Sending: see the
+    corrections above.)
   - Accept opens a normal E2E chat that starts with the request (marked "Message request"). It
     does not connect you.
   - Decline is silent; the sender still sees "Request sent".
