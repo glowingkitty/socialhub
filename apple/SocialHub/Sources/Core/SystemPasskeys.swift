@@ -59,7 +59,8 @@ struct SystemPasskeys: PasskeyAuthorizer {
     }
 
     func assert(_ request: PasskeyRequest) async throws -> PasskeyAssertion {
-        let credential = try await run(stage: request.prfSalt == nil ? "discover" : "unlock") { () -> ASAuthorizationRequest in
+        let usesPRF = request.prfSalt != nil || !request.prfSaltsByCredential.isEmpty
+        let credential = try await run(stage: usesPRF ? "unlock" : "assert") { () -> ASAuthorizationRequest in
             let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: request.rpId)
             let assertion = provider.createCredentialAssertionRequest(challenge: request.challenge)
             if !request.allowCredentialIds.isEmpty {
@@ -68,7 +69,12 @@ struct SystemPasskeys: PasskeyAuthorizer {
                 }
             }
             assertion.userVerificationPreference = request.userVerificationRequired ? .required : .preferred
-            if let salt = request.prfSalt {
+            if !request.prfSaltsByCredential.isEmpty {
+                let inputs = request.prfSaltsByCredential.mapValues {
+                    ASAuthorizationPublicKeyCredentialPRFAssertionInput.InputValues(saltInput1: $0)
+                }
+                assertion.prf = .perCredentialInputValues(inputs)
+            } else if let salt = request.prfSalt {
                 assertion.prf = .inputValues(.init(saltInput1: salt))
             }
             return assertion

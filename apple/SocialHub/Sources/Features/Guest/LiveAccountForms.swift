@@ -189,10 +189,10 @@ struct LiveLoginForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ProfileButton(title: "Log in with a passkey", kind: .primary, identifier: "login-passkey", fillsRow: true, action: passkey)
-                .disabled(busy)
-                .opacity(busy ? 0.6 : 1)
             AccountField(label: "Email", text: $email, identifier: "login-email", kind: .email)
+            ProfileButton(title: "Log in with a passkey", kind: .primary, identifier: "login-passkey", fillsRow: true, action: passkey)
+                .disabled(busy || !byEmail)
+                .opacity(busy || !byEmail ? 0.6 : 1)
             if byEmail {
                 AccountField(label: "Password", text: $password, secure: true, identifier: "login-password", kind: .password)
                 AccountField(label: "Authenticator code", text: Binding(get: { code }, set: { code = String($0.filter(\.isNumber).prefix(6)) }),
@@ -213,7 +213,8 @@ struct LiveLoginForm: View {
     }
 
     private func passkey() {
-        guard let live = model.guest.live, !busy else { return }
+        guard let live = model.guest.live, !busy, byEmail else { return }
+        let accountEmail = email
         #if canImport(UIKit)
         let authorizer = passkeyWindow.begin()
         #else
@@ -224,7 +225,7 @@ struct LiveLoginForm: View {
         Task {
             defer { busy = false }
             do {
-                try await live.passkeyLogin(authorizer)
+                try await live.passkeyLogin(email: accountEmail, authorizer)
                 model.mirrorLive()
                 model.notify("You’re logged in.")
                 done()

@@ -16,6 +16,7 @@ public struct PasskeyRequest: Equatable, Sendable {
     public var userVerificationRequired: Bool
     /// The PRF `eval.first` salt, when the server asks for the PRF output.
     public var prfSalt: Data?
+    public var prfSaltsByCredential: [Data: Data] = [:]
 }
 
 /// A `navigator.credentials.create` request (PublicKeyCredentialCreationOptionsJSON).
@@ -76,9 +77,19 @@ public enum WebAuthnJSON {
             throw CoreError("passkey_options_invalid")
         }
         let allowed = (options["allowCredentials"].array ?? []).compactMap { $0["id"].string.flatMap(data(base64URL:)) }
-        let salt = options["extensions"]["prf"]["eval"]["first"].string.flatMap(data(base64URL:))
+        let prf = options["extensions"]["prf"]
+        let salt = prf["eval"]["first"].string.flatMap(data(base64URL:))
+        var salts: [Data: Data] = [:]
+        for (encodedID, input) in prf["evalByCredential"].object ?? [:] {
+            guard let id = data(base64URL: encodedID), allowed.contains(id),
+                  let value = input["first"].string.flatMap(data(base64URL:)) else {
+                throw CoreError("passkey_options_invalid")
+            }
+            salts[id] = value
+        }
         return PasskeyRequest(challenge: challenge, rpId: rpId, allowCredentialIds: allowed,
-                              userVerificationRequired: options["userVerification"].string == "required", prfSalt: salt)
+                              userVerificationRequired: options["userVerification"].string == "required",
+                              prfSalt: salt, prfSaltsByCredential: salts)
     }
 
     public static func creation(_ options: JSONValue) throws -> PasskeyCreation {
@@ -120,17 +131,13 @@ public enum WebAuthnJSON {
 }
 
 extension LiveSession {
-    /// Log in with a passkey (web `passkeyLogin`): discoverable credential first, then the
-    /// account's own challenge with PRF, which unlocks the account key on this device.
-    public func passkeyLogin(_ authorizer: PasskeyAuthorizer) async throws {
+    /// One assertion verifies the account and returns the PRF output that unlocks it.
+    public func passkeyLogin(email: String, _ authorizer: PasskeyAuthorizer) async throws {
         await start()
-        let discovery = try await call("passkey_login_options")
-        let chosen = try await authorizer.assert(try WebAuthnJSON.request(discovery["options"]))
-        let next = try await call("passkey_login_discover", ["challenge_id": discovery["challenge_id"],
-                                                             "credential": WebAuthnJSON.credential(chosen)])
-        let assertion = try await authorizer.assert(try WebAuthnJSON.request(next["options"]))
+        let start = try await call("passkey_login_options", ["email": .string(email.trimmingCharacters(in: .whitespacesAndNewlines))])
+        let assertion = try await authorizer.assert(try WebAuthnJSON.request(start["options"]))
         adopt(CoreStatus(try await call("passkey_login_finish", [
-            "challenge_id": next["challenge_id"], "credential": WebAuthnJSON.credential(assertion),
+            "challenge_id": start["challenge_id"], "credential": WebAuthnJSON.credential(assertion),
             "prf": .string(try WebAuthnJSON.prf(assertion)),
         ])))
         _ = try? await refreshChats()

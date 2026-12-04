@@ -398,7 +398,9 @@ struct ProfileFaceCard: View {
                 .aspectRatio(1, contentMode: .fit)
                 .overlay {
                     // The background with its card crop (web ProfileCard), else the photo.
-                    if !CardCover.isContact(person), let background = ProfileBackgrounds.shown(for: person) {
+                    if ProfileBackgrounds.isSavedContact(person) {
+                        CardCover(person: person)
+                    } else if let background = ProfileBackgrounds.shown(for: person) {
                         BackgroundFill(path: background.card, crop: background.crop.card, placeholderKey: "cover/\(person.id)")
                     } else if person.cover.isEmpty { PersonPhotoFill(person: person) }
                     else { WebPhoto(path: person.cover, placeholderKey: "cover/\(person.id)") }

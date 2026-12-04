@@ -44,6 +44,25 @@ enum BackgroundImageCache {
     }
 }
 
+struct ProfileBackgroundSurface: View {
+    let display: ProfileBackgroundDisplay
+    let isHeader: Bool
+    var placeholderKey: String?
+
+    var body: some View {
+        switch display {
+        case .contactPhoto(let photoId):
+            ContactPhotoFill(photoId: photoId, name: "", showsInitials: false)
+        case .profile(let background):
+            BackgroundFill(path: isHeader ? background.header : background.card,
+                           crop: isHeader ? background.crop.header : background.crop.card,
+                           placeholderKey: placeholderKey)
+        case .placeholder(let id):
+            GeneratedProfileBackground(id: id)
+        }
+    }
+}
+
 /// A background filling its box (web BackgroundImage): "cover" with the chosen visible area.
 /// The same deterministic rounded artwork as the web background placeholder.
 struct GeneratedProfileBackground: View {

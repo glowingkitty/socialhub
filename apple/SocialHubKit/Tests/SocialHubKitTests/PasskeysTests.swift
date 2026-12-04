@@ -70,18 +70,28 @@ final class PasskeysTests: XCTestCase {
         XCTAssertThrowsError(try WebAuthnJSON.prf(none))
     }
 
-    func testPasskeyLoginDiscoversThenFinishesWithThePRF() async throws {
+    func testPasskeyLoginUsesOneAssertionForVerificationAndPRF() async throws {
         let bridge = FakeBridge(), authorizer = FakeAuthorizer()
         let live = session(bridge)
-        try await live.passkeyLogin(authorizer)
+        try await live.passkeyLogin(email: "ari@example.org", authorizer)
         XCTAssertEqual(live.phase, .signedIn)
-        XCTAssertEqual(authorizer.requests.count, 2)
-        XCTAssertNil(authorizer.requests[0].prfSalt, "the discovery step asks for no PRF")
-        XCTAssertEqual(bridge.args(of: "passkey_login_discover")?["challenge_id"], "c1")
+        XCTAssertEqual(authorizer.requests.count, 1)
+        XCTAssertNotNil(authorizer.requests.first?.prfSalt)
+        XCTAssertEqual(bridge.args(of: "passkey_login_options")?["email"], "ari@example.org")
+        XCTAssertNil(bridge.args(of: "passkey_login_discover"))
         let finish = try XCTUnwrap(bridge.args(of: "passkey_login_finish"))
-        XCTAssertEqual(finish["challenge_id"], "c2")
+        XCTAssertEqual(finish["challenge_id"], "c1")
         XCTAssertEqual(finish["prf"].string, Data("prf-out".utf8).base64EncodedString())
         XCTAssertEqual(finish["credential"]["id"], "Cg")
+    }
+
+    func testPRFUsesTheSaltForEachAllowedCredential() throws {
+        let request = try WebAuthnJSON.request([
+            "challenge": "AAEC", "rpId": "example.org",
+            "allowCredentials": [["id": "Cg"], ["id": "Cw"]],
+            "extensions": ["prf": ["evalByCredential": ["Cg": ["first": "YQ"], "Cw": ["first": "Yg"]]]],
+        ])
+        XCTAssertEqual(request.prfSaltsByCredential, [Data([10]): Data("a".utf8), Data([11]): Data("b".utf8)])
     }
 
     func testEnrollCreatesThenWrapsTheKeyWithAnAssertion() async throws {

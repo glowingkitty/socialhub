@@ -209,9 +209,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "email_code": return ["verification_id": "ver1"]
             case "signup_prepare": return status
             case "passkey_login_options":
-                return ["challenge_id": "c1", "options": ["challenge": "AAEC", "rpId": "example.org", "userVerification": "required"]]
-            case "passkey_login_discover":
-                return ["challenge_id": "c2", "options": ["challenge": "AwQF", "rpId": "example.org", "userVerification": "required",
+                return ["challenge_id": "c1", "options": ["challenge": "AAEC", "rpId": "example.org", "userVerification": "required",
                         "allowCredentials": [["id": "Cg", "type": "public-key"]], "extensions": ["prf": ["eval": ["first": "c2FsdA"]]]]]
             case "passkey_register_options":
                 return ["challenge_id": "r1", "options": ["rp": ["name": "SocialHub", "id": "example.org"],

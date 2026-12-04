@@ -171,7 +171,7 @@ struct ProfileHeaderView<Actions: View>: View {
     /// The background this viewer sees (`ProfileBackgrounds.shown`); nil: the plain accent circle.
     var background: ProfileBackground? = nil
     /// Own profile (accounts): tapping the picture or the background opens its sheet.
-    var backgroundData: Data? = nil
+    var backgroundContactPhotoId: String? = nil
     var mediaEditable = true
     var onEditPicture: ((CGRect) -> Void)? = nil
     var onEditBackground: (() -> Void)? = nil
@@ -268,23 +268,14 @@ struct ProfileHeaderView<Actions: View>: View {
                     .frame(width: rect.width, height: rect.height)
                     .offset(x: rect.minX, y: rect.minY)
                     .accessibilityHidden(true)
-                if let image = PlatformImage.image(backgroundData) {
-                    image.resizable().scaledToFill()
-                        .frame(width: proxy.size.width, height: visible)
-                        .clipShape(FixedEllipse(rect: rect))
-                        .accessibilityIdentifier("profile-header-background")
-                } else if let background {
-                    BackgroundFill(path: background.header, crop: background.crop.header,
-                                   placeholderKey: personId.map { "cover/\($0)" })
-                        .frame(width: proxy.size.width, height: visible)
-                        .clipShape(FixedEllipse(rect: rect))
-                        .accessibilityIdentifier("profile-header-background")
-                } else {
-                    GeneratedProfileBackground(id: personId ?? name)
-                        .frame(width: proxy.size.width, height: visible)
-                        .clipShape(FixedEllipse(rect: rect))
-                        .accessibilityIdentifier("profile-header-background-placeholder")
-                }
+                let display = ProfileBackgrounds.display(id: personId ?? name, background: background,
+                                                         contactPhotoId: backgroundContactPhotoId)
+                ProfileBackgroundSurface(display: display, isHeader: true,
+                                         placeholderKey: personId.map { "cover/\($0)" })
+                    .frame(width: proxy.size.width, height: visible)
+                    .clipShape(FixedEllipse(rect: rect))
+                    .accessibilityIdentifier(display == .placeholder(personId ?? name)
+                                             ? "profile-header-background-placeholder" : "profile-header-background")
                 if let onEditBackground {
                     Button(action: onEditBackground) {
                         Color.clear.contentShape(FixedEllipse(rect: rect))

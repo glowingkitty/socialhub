@@ -64,6 +64,7 @@ struct ProfileCardFace: View {
     @Environment(\.reducedMotion) private var reduced
     let person: Person
     let portraitReveal: Bool
+    private var showsLargePortrait: Bool { portraitReveal && !ProfileBackgrounds.isSavedContact(person) }
     let revealed: Bool
 
     private static let shadeColor = Color.hex(0x171717, alpha: 0xaa)
@@ -88,7 +89,7 @@ struct ProfileCardFace: View {
             CardCover(person: person)
                 .frame(width: side, height: side)
                 .clipped()
-            if !portraitReveal {
+            if !showsLargePortrait && !ProfileBackgrounds.isSavedContact(person) {
                 CardCover(person: person)
                     .grayscale(ProfileBackgrounds.shown(for: person) == nil ? 0 : 1)
                     .frame(width: side, height: side)
@@ -97,7 +98,7 @@ struct ProfileCardFace: View {
             }
             shade(from: 0.25)
             portrait(side: side)
-            if portraitReveal {
+            if showsLargePortrait {
                 shade(from: 0.35).opacity(revealed ? 0 : 1)
             }
             Text(SearchHighlight.text(person.name, query: query, theme: theme))
@@ -114,9 +115,9 @@ struct ProfileCardFace: View {
                 // the card, top right; on the round avatar, at the circle's top-right edge.
                 let edge = side * 0.49 * 0.854 - 14
                 AiLabel(compact: true)
-                    .padding(portraitReveal ? EdgeInsets(top: 8, leading: 0, bottom: 0, trailing: 8)
+                    .padding(showsLargePortrait ? EdgeInsets(top: 8, leading: 0, bottom: 0, trailing: 8)
                              : EdgeInsets(top: 0, leading: edge, bottom: edge, trailing: 0))
-                    .frame(width: side, height: side, alignment: portraitReveal ? .topTrailing : .bottomLeading)
+                    .frame(width: side, height: side, alignment: showsLargePortrait ? .topTrailing : .bottomLeading)
                     .accessibilityHidden(true)
             }
         }
@@ -133,11 +134,11 @@ struct ProfileCardFace: View {
     /// the bottom-left corner (filling the card) and shrinks back while pressed.
     private func portrait(side: CGFloat) -> some View {
         let size = side * 0.49
-        let rounded = !portraitReveal || revealed
+        let rounded = !showsLargePortrait || revealed
         let radius: CGFloat = rounded ? size / 2 : 0
         let shape = UnevenRoundedRectangle(topLeadingRadius: radius, bottomLeadingRadius: 0,
                                            bottomTrailingRadius: radius, topTrailingRadius: radius, style: .circular)
-        let scale: CGFloat = portraitReveal && !revealed ? 1 / 0.49 : 1
+        let scale: CGFloat = showsLargePortrait && !revealed ? 1 / 0.49 : 1
         return CardAvatar(person: person)
             .frame(width: size, height: size)
             .clipShape(shape)
@@ -150,18 +151,9 @@ struct ProfileCardFace: View {
 struct CardCover: View {
     let person: Person
 
-    static func isContact(_ person: Person) -> Bool {
-        ContactBook.photoId(fromPath: person.cover) != nil || person.id.hasPrefix(PeopleDirectory.contactPrefix)
-    }
-
     var body: some View {
-        if let backgroundId = ContactBook.photoId(fromPath: person.cover) {
-            ContactPhotoFill(photoId: backgroundId, name: "", showsInitials: false)
-        } else if let background = ProfileBackgrounds.shown(for: person) {
-            BackgroundFill(path: background.card, crop: background.crop.card, placeholderKey: "cover/\(person.id)")
-        } else {
-            GeneratedProfileBackground(id: person.id)
-        }
+        ProfileBackgroundSurface(display: ProfileBackgrounds.display(id: person.id, background: ProfileBackgrounds.shown(for: person)),
+                                 isHeader: false, placeholderKey: "cover/\(person.id)")
     }
 }
 

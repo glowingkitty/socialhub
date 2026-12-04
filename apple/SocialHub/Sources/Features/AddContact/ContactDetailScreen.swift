@@ -102,7 +102,7 @@ struct ContactDetailScreen: View {
                                  portraitLabel: photo == nil ? name : "Photo of \(name)",
                                  lives: lives, metAt: metAt, topOffset: topOffset, wide: wide,
                                  onMetAt: showMetHere,
-                                 backgroundData: ContactPhotoStore.shared.data(contact.backgroundId),
+                                 backgroundContactPhotoId: contact.backgroundId,
                                  onEditPicture: { origin in model.contactMedia = .init(contactId: contact.id, kind: .picture, origin: origin) },
                                  onEditBackground: { model.contactMedia = .init(contactId: contact.id, kind: .background) }) {
             actions(contact, name: name)

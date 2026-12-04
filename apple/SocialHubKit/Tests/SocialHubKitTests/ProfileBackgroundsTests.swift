@@ -41,6 +41,18 @@ final class ProfileBackgroundsTests: XCTestCase {
     nonisolated static let picture = PreparedBackground(card: Data("card".utf8), header: Data("header".utf8), width: 1600, height: 1200)
     static let moved = BackgroundCrop(header: CropPoint(x: 0.2, y: 0.8, zoom: 2), card: CropPoint(x: 0.9, y: 0.1, zoom: 1.5))
 
+    func testManualContactCardAndHeaderUseOnlyTheBackgroundPhoto() {
+        let withBackground = SavedContact(id: "robin", name: "Robin", photoId: "portrait", backgroundId: "background")
+        let person = PeopleDirectory.contactPerson(withBackground)
+        XCTAssertEqual(ProfileBackgrounds.display(id: person.id, background: ProfileBackgrounds.shown(for: person)),
+                       .contactPhoto("background"))
+        XCTAssertEqual(ProfileBackgrounds.display(id: person.id, background: nil, contactPhotoId: withBackground.backgroundId),
+                       .contactPhoto("background"))
+        let withoutBackground = PeopleDirectory.contactPerson(SavedContact(id: "robin", name: "Robin", photoId: "portrait"))
+        XCTAssertEqual(ProfileBackgrounds.display(id: withoutBackground.id, background: ProfileBackgrounds.shown(for: withoutBackground)),
+                       .placeholder(person.id))
+    }
+
     // MARK: Crop maths
 
     func testFrameIsCoverWithTheFocusPointAtTheSameRelativePlace() {

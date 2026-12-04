@@ -147,6 +147,12 @@ public struct ProfileBackground: Codable, Hashable, Sendable {
     }
 }
 
+public enum ProfileBackgroundDisplay: Equatable, Sendable {
+    case contactPhoto(String)
+    case profile(ProfileBackground)
+    case placeholder(String)
+}
+
 public enum ProfileBackgrounds {
     /// The background a viewer sees (web `backgroundOf`): real accounts carry `background` (the
     /// private one for connections, else the public one; decided where it is loaded), demo
@@ -155,8 +161,22 @@ public enum ProfileBackgrounds {
     public static func shown(for person: Person?) -> ProfileBackground? {
         guard let person else { return nil }
         if let background = person.background { return background }
-        guard !person.cover.isEmpty else { return nil }
+        guard !person.cover.isEmpty,
+              !isSavedContact(person) || person.cover != person.avatar else { return nil }
         return ProfileBackground(card: person.cover, header: person.cover)
+    }
+
+    public static func isSavedContact(_ person: Person) -> Bool {
+        person.id.hasPrefix(PeopleDirectory.contactPrefix)
+    }
+
+    public static func display(id: String, background: ProfileBackground?, contactPhotoId: String? = nil) -> ProfileBackgroundDisplay {
+        if let contactPhotoId { return .contactPhoto(contactPhotoId) }
+        if let background {
+            if let photoId = ContactBook.photoId(fromPath: background.card) { return .contactPhoto(photoId) }
+            return .profile(background)
+        }
+        return .placeholder(id)
     }
 
     /// Long edges of the two prepared sizes (web `BACKGROUND_CARD_EDGE`/`BACKGROUND_HEADER_EDGE`).
