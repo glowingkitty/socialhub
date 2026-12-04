@@ -47,10 +47,15 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
   });
   expect(left).toBe(0);
 
+  let assertions = 0;
+  cdp.on('WebAuthn.credentialAsserted', () => { assertions++; });
   await openGuestLogin(page);
   const form = page.getByRole('form', { name: 'Log in' });
+  await form.getByLabel('Email').fill(a.email);
   await form.getByRole('button', { name: 'Log in with a passkey' }).click();
   await signedIn(page, a);
+  expect(assertions).toBe(1);
+  expect(bodies.some((body) => body.includes('clientExtensionResults'))).toBe(false);
   await expectContact(page, 'Fia Holm');
 });
 
@@ -102,9 +107,9 @@ test('a passkey whose setup never finished explains itself and can be replaced',
   await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
   await openGuestLogin(page);
   const form = page.getByRole('form', { name: 'Log in' });
+  await form.getByLabel('Email').fill(a.email);
   await form.getByRole('button', { name: 'Log in with a passkey' }).click();
-  // Not "403 passkey verification failed": what happened and what to do.
-  await expect(page.getByText(/never fully set up/)).toBeVisible();
+  await expect(page.getByText(/No ready passkey was found/)).toBeVisible();
 
   // The same device can make a working passkey afterwards (the unfinished one is not excluded).
   await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });

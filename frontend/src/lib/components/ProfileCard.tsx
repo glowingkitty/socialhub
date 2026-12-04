@@ -17,7 +17,7 @@ import "./ProfileCard.css";
 import type { Person } from "#lib/types";
 import { demoSettings } from "#lib/demo-settings";
 import { avatarSrc } from "#lib/media";
-import { backgroundOf, cropStyle, generatedProfileBackground } from "#lib/profile-backgrounds";
+import { displayProfileBackground, cropStyle } from "#lib/profile-backgrounds";
 interface Props {
   query?: string;
   dummy?: boolean;
@@ -31,8 +31,9 @@ export default function ProfileCard(props: Props) {
   const { person, query, onOpen, variant = "public", mode } = props;
   let displayName =
     variant === "private" ? person.privateName || person.name : person.name;
-  let portraitReveal = (mode ?? demoSettings.profileCards) === "portrait";
-  const background = backgroundOf(person);
+  const contact = person.id.startsWith("contact:");
+  const portraitReveal = !contact && (mode ?? demoSettings.profileCards) === "portrait";
+  const background = displayProfileBackground(person);
   return (
     <>
       <button
@@ -43,7 +44,7 @@ export default function ProfileCard(props: Props) {
         className={[
           "profile-card card",
           variant === "private" ? "private-profile" : "",
-          variant === "portrait" ? "portrait-profile" : "",
+          variant === "portrait" && !contact ? "portrait-profile" : "",
           portraitReveal ? "portrait-reveal" : "",
         ]
           .filter(Boolean)
@@ -63,7 +64,7 @@ export default function ProfileCard(props: Props) {
               className={["cover"].filter(Boolean).join(" ")}
               data-component="ProfileCard"
             />
-            {!portraitReveal ? (
+            {!portraitReveal && !contact && !background.generated ? (
               <img
                 loading={"lazy"}
                 decoding={"async"}
@@ -75,7 +76,7 @@ export default function ProfileCard(props: Props) {
               />
             ) : null}
           </>
-        ) : <img className="cover" src={generatedProfileBackground(person.id)} alt="" data-component="ProfileCard" />}
+        ) : null}
         <div
           className={["shade"].filter(Boolean).join(" ")}
           data-component="ProfileCard"

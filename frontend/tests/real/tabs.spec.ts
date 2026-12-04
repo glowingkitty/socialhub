@@ -15,6 +15,7 @@ const lockText = (page: Page) => page.getByText(/open in another tab|Close the o
 async function useHereFromLogin(page: Page) {
   await page.getByRole('button', { name: 'Sign up', exact: true }).click();
   await page.getByRole('tab', { name: 'Log in' }).click();
+  await page.getByRole('form', { name: 'Log in' }).getByLabel('Email').fill(account('tabs-passkey').email);
   await page.getByRole('form', { name: 'Log in' }).getByRole('button', { name: 'Log in with a passkey' }).click();
   await expect(useHereDialog(page)).toBeVisible();
   await useHereDialog(page).getByRole('button', { name: 'Use here' }).click();
@@ -78,6 +79,7 @@ test('Use here moves the device both ways without losing a write in flight', asy
   await entry.getByLabel('Name', { exact: true }).fill('Robin Lee');
   await second.getByRole('button', { name: 'Sign up', exact: true }).click();
   await second.getByRole('tab', { name: 'Log in' }).click();
+  await second.getByRole('form', { name: 'Log in' }).getByLabel('Email').fill(a.email);
   await second.getByRole('form', { name: 'Log in' }).getByRole('button', { name: 'Log in with a passkey' }).click();
   await expect(useHereDialog(second)).toBeVisible();
   await entry.getByRole('button', { name: 'Save contact' }).click();

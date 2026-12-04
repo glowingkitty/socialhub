@@ -77,17 +77,45 @@ fn url_bytes(v: &Value) -> Result<Vec<u8>> {
 }
 
 async fn auth_options(s: &AppState, a: &Account, key: &Passkey, purpose: &str) -> Result<Value> {
+    auth_options_for_keys(s, a, std::slice::from_ref(key), purpose).await
+}
+
+async fn auth_options_for_keys(
+    s: &AppState,
+    a: &Account,
+    keys: &[Passkey],
+    purpose: &str,
+) -> Result<Value> {
     let challenge = random_bytes();
     let id = uid();
+    let mut credentials = Vec::with_capacity(keys.len());
+    let mut salts = BTreeMap::new();
+    for key in keys {
+        let id = URL_SAFE_NO_PAD.encode(binary(&json!(key.id), None)?);
+        let salt = URL_SAFE_NO_PAD.encode(binary(&json!(key.prf_salt), None)?);
+        credentials.push(json!({"id": id, "type": "public-key"}));
+        salts.insert(id, json!({"first":salt}));
+    }
+    let (payload, prf) = if let [key] = keys {
+        (
+            json!({"purpose":purpose,"challenge":STANDARD.encode(challenge),"credential_id":key.id}),
+            json!({"eval":salts.values().next()}),
+        )
+    } else {
+        let ids: Vec<_> = keys.iter().map(|key| &key.id).collect();
+        (
+            json!({"purpose":purpose,"challenge":STANDARD.encode(challenge),"credential_ids":ids}),
+            json!({"evalByCredential":salts}),
+        )
+    };
     let options = json!({"challenge":URL_SAFE_NO_PAD.encode(challenge),"timeout":60000,"rpId":s.settings.rp_id,
-        "allowCredentials":[{"id":URL_SAFE_NO_PAD.encode(binary(&json!(key.id),None)?),"type":"public-key"}],"userVerification":"required",
-        "extensions":{"prf":{"eval":{"first":key.prf_salt.replace('+',"-").replace('/',"_").trim_end_matches('=')}}}});
+        "allowCredentials":credentials,"userVerification":"required","extensions":{"prf":prf}});
     sqlx::query(
         "INSERT INTO challenges(id,account_id,payload,expires_at,used) VALUES($1,$2,$3,$4,false)",
     )
     .bind(&id)
     .bind(&a.id)
-    .bind(json!({"purpose":purpose,"challenge":STANDARD.encode(challenge),"credential_id":key.id}))
+    .bind(payload)
     .bind(Utc::now() + Duration::minutes(2))
     .execute(&s.pool)
     .await?;
@@ -188,6 +216,15 @@ async fn authenticate(
     // cannot both accept the same authenticator counter.
     let selected = if purpose == "passkey-discovery" {
         STANDARD.encode(url_bytes(&d["credential"]["rawId"])?)
+    } else if let Some(ids) = ch.payload["credential_ids"].as_array() {
+        let id = STANDARD.encode(url_bytes(&d["credential"]["rawId"])?);
+        if !ids
+            .iter()
+            .any(|allowed| allowed.as_str() == Some(id.as_str()))
+        {
+            return Err(fail());
+        }
+        id
     } else {
         ch.payload["credential_id"]
             .as_str()
@@ -299,6 +336,7 @@ async fn login_options(
     {
         return Err(ApiError::invalid("invalid_request"));
     }
+    security::rate(&s, "passkey-account-options", 600).await?;
     let email = string(&d, "email")?.trim().to_lowercase();
     let a: Account = sqlx::query_as("SELECT * FROM accounts WHERE email=$1")
         .bind(email)
@@ -306,13 +344,17 @@ async fn login_options(
         .await?
         .ok_or_else(|| ApiError::new(401, "passkey_unavailable"))?;
     crate::key_release::check(&s, &crate::key_release::login_key(&a.id)).await?;
-    let key: Passkey =
-        sqlx::query_as("SELECT * FROM passkeys WHERE account_id=$1 AND verified LIMIT 1")
+    let keys: Vec<Passkey> =
+        sqlx::query_as("SELECT * FROM passkeys WHERE account_id=$1 AND verified ORDER BY id")
             .bind(&a.id)
-            .fetch_optional(&s.pool)
-            .await?
-            .ok_or_else(|| ApiError::new(401, "passkey_unavailable"))?;
-    Ok(Json(auth_options(&s, &a, &key, "passkey-login").await?))
+            .fetch_all(&s.pool)
+            .await?;
+    if keys.is_empty() {
+        return Err(ApiError::new(401, "passkey_unavailable"));
+    }
+    Ok(Json(
+        auth_options_for_keys(&s, &a, &keys, "passkey-login").await?,
+    ))
 }
 async fn login_discover(
     State(s): State<AppState>,

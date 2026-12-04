@@ -18,7 +18,7 @@ import { photoUrl } from "#lib/photo-store";
 import type { Person, SavedContact } from "#lib/types";
 import { avatarSrc } from "#lib/media";
 import { relationOf } from "#lib/circle-order";
-import { backgroundOf, generatedProfileBackground } from "#lib/profile-backgrounds";
+import { displayProfileBackground } from "#lib/profile-backgrounds";
 import { backend } from "#lib/backend";
 import BackgroundImage from "./BackgroundImage";
 
@@ -299,8 +299,7 @@ export default function ProfileHeader(props: Props) {
   const { person, contact, own = false, readOnly = false, pending = false, pendingMessage = false, messageLabel, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onEdit, onMetAt, onEditPicture, onEditBackground } = props;
   // The background fills the visible part of the big circle (real accounts: the one this viewer
   // sees; demo people: their cover). None: the plain accent circle.
-  const background = contact ? null : backgroundOf(person);
-  const contactBackground = contact ? photoUrl(contact.backgroundId) : undefined;
+  const background = displayProfileBackground(person, contact ?? undefined);
   const personId = person?.id;
   useEffect(() => {
     if (personId && !own) backend().profileBackgrounds?.loadHeader?.(personId);
@@ -308,8 +307,7 @@ export default function ProfileHeader(props: Props) {
   // The visible part of the circle as laid out (breakpoints and page layouts move it).
   const section = useRef<HTMLElement>(null);
   const [circle, setCircle] = useState<CSSProperties>({});
-  const backgroundId = contact ? `contact:${contact.id}` : personId;
-  const shaped = !!backgroundId || !!background || !!contactBackground || !!onEditBackground;
+  const shaped = !!background || !!onEditBackground;
   useLayoutEffect(() => {
     const node = section.current?.querySelector<HTMLElement>(".header-circle");
     if (!shaped || !node) return;
@@ -355,16 +353,11 @@ export default function ProfileHeader(props: Props) {
     <section ref={section} style={circle} data-node-id="144:1577" className={["profile-header", contact ? "contact-header" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
       <div aria-hidden="true" className="header-circle" data-component="ProfileHeader"></div>
       {background ? (
-        <div className="header-bg" data-has-background="true" aria-hidden="true" data-component="ProfileHeader">
-          <BackgroundImage src={background.header} crop={background.crop.header} />
-        </div>
-      ) : null}
-      {contactBackground ? <div className="header-bg" data-has-background="true" aria-hidden="true" data-component="ProfileHeader">
-        <img className="contact-background" src={contactBackground} alt="" />
-      </div> : null}
-      {!background && !contactBackground && backgroundId ? (
-        <div className="header-bg" data-background-placeholder="" aria-hidden="true" data-component="ProfileHeader">
-          <img className="contact-background" src={generatedProfileBackground(backgroundId)} alt="" />
+        <div className="header-bg" data-has-background={background.generated ? undefined : "true"}
+          data-background-placeholder={background.generated ? "" : undefined} aria-hidden="true" data-component="ProfileHeader">
+          {contact || background.generated
+            ? <img className="contact-background" src={background.header} alt="" />
+            : <BackgroundImage src={background.header} crop={background.crop.header} />}
         </div>
       ) : null}
       {background?.ai ? <AiLabel compact className="header-ai" /> : null}

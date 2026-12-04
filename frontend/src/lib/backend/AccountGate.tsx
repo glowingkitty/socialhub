@@ -72,6 +72,7 @@ function message(error: unknown) {
     "invalid_verification": "That code isn’t right or has expired. Check the email and try again.",
     wrong_password: "That password isn’t right. Try again (no new code needed).",
     too_many_attempts: "Too many attempts. Wait a little, then try again.",
+    passkey_unavailable: "No ready passkey was found for this email. Check the address or sign in another way and add a passkey.",
     passkey_cancelled: "The passkey prompt was closed.",
     passkey_prf_unavailable: "This passkey can’t unlock your account here (no PRF support).",
     passkey_setup_incomplete: "This passkey was never fully set up, so it can’t unlock your account. Log in with an email code, then add a passkey in Settings → Account.",
@@ -139,10 +140,10 @@ function LogIn() {
   }
   return (
     <form className="ag-form" onSubmit={submit} aria-label="Log in">
-      <button type="button" className="button primary" disabled={busy} onClick={() => void run(passkeyLogin)}>
+      <Field label="Email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      <button type="button" className="button primary" disabled={busy || !byEmail} onClick={() => void run(() => passkeyLogin(email))}>
         Log in with a passkey
       </button>
-      <Field label="Email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
       {byEmail && <>
         <Field label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
         <Field label="Authenticator code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required

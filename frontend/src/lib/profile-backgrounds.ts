@@ -10,7 +10,8 @@ import { backend } from "./backend";
 import { coverSrc } from "./media";
 import { prepareProfileBackground } from "./demo-post-media";
 import { profileImageRejection, type ProfileImageRejection } from "./profile-images";
-import type { Person } from "./types";
+import { photoUrl } from "./photo-store";
+import type { Person, SavedContact } from "./types";
 
 export type BackgroundKind = "private" | "public";
 /** The visible area of one shape: focus point (0…1 of the picture) and zoom (1…4) over "cover". */
@@ -60,9 +61,23 @@ export function cropStyle(c: CropPoint): CSSProperties {
 export function backgroundOf(person: Person | undefined): ProfileBackground | null {
   if (!person) return null;
   if (person.background !== undefined) return person.background;
-  if (!person.cover) return null;
+  if (!person.cover || (person.id.startsWith("contact:") && person.cover === person.avatar)) return null;
   const src = coverSrc(person);
   return src ? { card: src, header: src, crop: DEFAULT_CROP } : null;
+}
+
+/** One display source for a profile, its People cards and contact lists. */
+export function displayProfileBackground(person?: Person, contact?: SavedContact): ProfileBackground & { generated?: boolean } | null {
+  const id = contact ? `contact:${contact.id}` : person?.id;
+  const stored = contact ? photoUrl(contact.backgroundId) : undefined;
+  if (stored) return { card: stored, header: stored, crop: DEFAULT_CROP };
+  if (!contact) {
+    const background = backgroundOf(person);
+    if (background) return background;
+  }
+  if (!id) return null;
+  const generated = generatedProfileBackground(id);
+  return { card: generated, header: generated, crop: DEFAULT_CROP, generated: true };
 }
 
 /** Same seeded HSV ellipses as the native profile background. */

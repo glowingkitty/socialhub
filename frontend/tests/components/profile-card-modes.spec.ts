@@ -56,3 +56,20 @@ test('touch opens directly without a hover-only extra tap',async({browser},info)
  await expect.poll(()=>portraitRatio(card)).toBeCloseTo(1,2);
  await healthy(page);await context.close();
 });
+
+test("saved contacts keep their own background visible in portrait mode", async ({ page }) => {
+  for (const variant of ["contactBackground", "contactPlaceholder"]) {
+    await page.goto(`/dev/preview/ProfileCard?chrome=0&variant=${variant}`);
+    const card = page.getByRole("button", { name: "View Robin's profile" });
+    const portrait = card.locator("img.portrait");
+    const cover = card.locator("img.cover");
+    await expect(cover).toBeVisible();
+    await expect(portrait).toBeVisible();
+    const [photo, background] = await Promise.all([portrait.getAttribute("src"), cover.getAttribute("src")]);
+    expect(background).not.toBe(photo);
+    expect(background?.startsWith("data:image/svg+xml")).toBe(variant === "contactPlaceholder");
+    const frame = (await card.boundingBox())!;
+    const headshot = (await portrait.boundingBox())!;
+    expect(headshot.width).toBeLessThan(frame.width * 0.6);
+  }
+});

@@ -1074,13 +1074,8 @@ function prfOf(credential: PublicKeyCredential) {
   return toB64(first instanceof ArrayBuffer ? first : (first as ArrayBufferView).buffer as ArrayBuffer);
 }
 type Options = { challenge_id: string; options: PublicKeyCredentialRequestOptionsJSON };
-export async function passkeyLogin() {
-  const discovery = await core<Options>("passkey_login_options");
-  const chosen = await navigator.credentials.get({
-    publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(discovery.options),
-  }) as PublicKeyCredential | null;
-  if (!chosen) throw new Error("passkey_cancelled");
-  const start = await core<Options>("passkey_login_discover", { challenge_id: discovery.challenge_id, credential: credentialJson(chosen) });
+export async function passkeyLogin(email: string) {
+  const start = await core<Options>("passkey_login_options", { email: email.trim() });
   const credential = (await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(start.options) })) as PublicKeyCredential | null;
   if (!credential) throw new Error("passkey_cancelled");
   adoptStatus(await core<CoreStatus>("passkey_login_finish", { challenge_id: start.challenge_id, credential: credentialJson(credential), prf: prfOf(credential) }));

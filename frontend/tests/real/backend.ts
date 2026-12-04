@@ -140,8 +140,8 @@ export async function logIn(page: Page, a: Account, secret: string) {
   await opened(page);
   await openGuestLogin(page);
   const form = page.getByRole('form', { name: 'Log in' });
-  await expect(form.getByRole('button', { name: 'Log in with a passkey' })).toBeEnabled();
   await form.getByLabel('Email').fill(a.email);
+  await expect(form.getByRole('button', { name: 'Log in with a passkey' })).toBeEnabled();
   await form.getByLabel('Password').fill(a.password);
   await form.getByLabel('Authenticator code').fill(totp(secret));
   await expect(form.getByRole('button', { name: 'Send code' })).toHaveCount(0);
