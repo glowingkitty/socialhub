@@ -94,7 +94,7 @@ struct GuestSignupPreview: View {
         self.onClose = onClose
     }
 
-    private var tabs: [String] { model.guest.isLive ? ["Sign up", "Log in"] : ["Sign up", "Log in", "Link device"] }
+    private let tabs = ["Sign up", "Log in", "Link device"]
 
     var body: some View {
         AccountDialogOverlay(label: "SocialHub account", close: onClose) { content }
@@ -134,7 +134,11 @@ struct GuestSignupPreview: View {
                 .background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 14))
                 .accessibilityLabel("Account options")
                 if model.guest.isLive {
-                    if tab == "Log in" { LiveLoginForm(done: onClose) } else { LiveSignupForm(done: onClose) }
+                    switch tab {
+                    case "Log in": LiveLoginForm(done: onClose)
+                    case "Link device": LiveLinkDeviceForm(done: onClose)
+                    default: LiveSignupForm(done: onClose)
+                    }
                 } else {
                     if tab == "Sign up" {
                         SignupUsernameField(name: $name, check: $check)

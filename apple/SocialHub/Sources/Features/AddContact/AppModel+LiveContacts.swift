@@ -1,6 +1,6 @@
 // Live mode contacts: the encrypted core journal is the only store (data-inventory F4, owner
 // decision 28 Nov 2026). Nothing about a contact is written to the app's JSON files or to disk
-// unencrypted; photos are held in memory and stored inside the journal by the core.
+// unencrypted. Live photos have a device-encrypted rendering cache for fast startup.
 //
 // Web counterparts: frontend/src/lib/backend/real.ts (contacts), contact-map.ts
 import Foundation
@@ -11,10 +11,26 @@ extension AppModel {
     func loadLiveContacts() async {
         guard let live = guest.live, live.status?.signedIn == true else { return }
         guard let contacts = try? await live.loadContacts() else { return }
-        guard guest.live === live, live.status?.signedIn == true else { return }
+        let identity = live.status?.accountId
+        guard identity != nil, guest.live === live, live.status?.signedIn == true else { return }
+        let portraits = contacts.compactMap(\.photoId)
+        let backgrounds = contacts.compactMap(\.backgroundId)
+        let photos = portraits + backgrounds
+        let missing = photos.filter { LiveContactMap.isCorePhoto($0) && !ContactPhotoStore.shared.has($0) }
+        let cached = await LiveContactPhotoCache.shared.restore(missing)
+        guard guest.live === live, live.status?.signedIn == true, live.status?.accountId == identity else { return }
+        for (photo, data) in cached { ContactPhotoStore.shared.put(id: photo, data: data) }
+        for photo in portraits where cached[photo] != nil {
+            _ = await ContactPhotoThumbnails.shared.thumbnail(photo, pixels: ContactPhotoThumbnails.listPixels)
+        }
+        guard guest.live === live, live.status?.signedIn == true, live.status?.accountId == identity else { return }
         state.contacts = contacts
-        await warmContactPhotos(contacts.compactMap(\.photoId), portraits: true, live: live)
-        await warmContactPhotos(contacts.compactMap(\.backgroundId), portraits: false, live: live)
+        if !cached.isEmpty { contactPhotoRevision += 1 }
+        await warmContactPhotos(portraits, portraits: true, live: live)
+        await warmContactPhotos(backgrounds, portraits: false, live: live)
+        if live.status?.signedIn == true, live.status?.accountId == identity, state.contacts == contacts {
+            await LiveContactPhotoCache.shared.keep(Set(photos))
+        }
     }
 
     private func warmContactPhotos(_ ids: [String], portraits: Bool, live: LiveSession) async {
@@ -29,6 +45,7 @@ extension AppModel {
                 guard guest.live === live, live.status?.signedIn == true, live.status?.accountId == identity else { return }
                 if let data {
                     ContactPhotoStore.shared.put(id: photo, data: data)
+                    await LiveContactPhotoCache.shared.save(data, id: photo)
                     filled = true
                 }
             }

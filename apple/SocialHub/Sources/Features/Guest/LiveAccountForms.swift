@@ -1,7 +1,7 @@
 // Live account forms of the compact account sheet: Sign up (email code, then the code, username
 // with availability check and suggestions, password) and Log in (email, password, authenticator
 // code, or a passkey through the OS passkey sheet). Every step is a core op through
-// `LiveSession`; errors show the web's sentences. Device linking is not on the native app yet.
+// `LiveSession`; errors show the web's sentences.
 //
 // Web counterparts: frontend/src/lib/backend/AccountGate.tsx (SignUp, LogIn, UsernameField,
 // useUsernameCheck, message), AccountGate.css
@@ -41,7 +41,7 @@ struct AccountField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(label).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink)
+            Text(label).font(.lexend(13.6)).foregroundStyle(theme.muted)
             Group {
                 if secure {
                     SecureField("", text: $text)
@@ -118,7 +118,7 @@ struct LiveSignupForm: View {
             }
             AccountError(text: error)
             ProfileButton(title: verification.isEmpty ? "Send code" : "Create account", kind: .primary,
-                          identifier: "signup-submit", action: { submit() })
+                          identifier: "signup-submit", fillsRow: true, action: { submit() })
                 .disabled(busy)
                 .opacity(busy ? 0.6 : 1)
         }
@@ -185,7 +185,7 @@ struct LiveLoginForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            ProfileButton(title: "Log in with a passkey", kind: .primary, identifier: "login-passkey", action: passkey)
+            ProfileButton(title: "Log in with a passkey", kind: .primary, identifier: "login-passkey", fillsRow: true, action: passkey)
                 .disabled(busy)
                 .opacity(busy ? 0.6 : 1)
             AccountField(label: "Email", text: $email, identifier: "login-email", kind: .email)
@@ -193,7 +193,7 @@ struct LiveLoginForm: View {
                 AccountField(label: "Password", text: $password, secure: true, identifier: "login-password", kind: .password)
                 AccountField(label: "Authenticator code", text: Binding(get: { code }, set: { code = String($0.filter(\.isNumber).prefix(6)) }),
                              identifier: "login-code", numeric: true, kind: .code)
-                ProfileButton(title: "Log in with password", kind: .outline, identifier: "login-submit", action: submit)
+                ProfileButton(title: "Log in with password", kind: .outline, identifier: "login-submit", fillsRow: true, action: submit)
                     .disabled(busy || !ready)
                     .opacity(busy || !ready ? 0.6 : 1)
             }
@@ -235,4 +235,82 @@ struct LiveLoginForm: View {
         }
     }
 
+}
+
+/// The receiving device's side of the web account dialog's Link device tab.
+struct LiveLinkDeviceForm: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @State private var pairing: DevicePairing?
+    @State private var qr: CGImage?
+    @State private var approved = false
+    @State private var busy = false
+    @State private var error = ""
+    let done: () -> Void
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if let pairing, !approved {
+                if let qr {
+                    Image(decorative: qr, scale: 1)
+                        .interpolation(.none).resizable().scaledToFit()
+                        .padding(6).background(.white, in: RoundedRectangle(cornerRadius: 12))
+                        .frame(maxWidth: 240)
+                        .accessibilityLabel("QR code to link this device")
+                }
+                Text("Scan this on a signed-in device, or open the link there. Then check both show the same code.")
+                    .multilineTextAlignment(.center)
+                Text(DevicePairing.formatted(pairing.code))
+                    .font(.lexend(20, .semibold).monospacedDigit())
+                    .padding(8).background(theme.surfaceSoft, in: RoundedRectangle(cornerRadius: 12))
+                    .accessibilityLabel("Match code")
+                Text(pairing.url.absoluteString).lineLimit(1).textSelection(.enabled).accessibilityLabel("Link for the other device")
+                Text("Waiting for approval…")
+            } else if approved {
+                Text("Approved. Finish linking this device.").frame(maxWidth: .infinity, alignment: .leading)
+                ProfileButton(title: "Finish linking", kind: .primary, fillsRow: true) { submit() }
+                    .disabled(busy)
+            } else {
+                Text("Already signed in on another device? Link this one without typing your account password.")
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                ProfileButton(title: "Show link", kind: .primary, fillsRow: true) { submit() }
+                    .disabled(busy)
+            }
+            AccountError(text: error)
+        }
+        .font(.lexend(14.4))
+        .foregroundStyle(theme.muted)
+        .task(id: pairing?.code) {
+            guard pairing != nil, let live = model.guest.live else { return }
+            while !Task.isCancelled {
+                if (try? await live.devicePairingApproved()) == true {
+                    if !Task.isCancelled { approved = true }
+                    break
+                }
+                try? await Task.sleep(for: .milliseconds(1500))
+            }
+        }
+    }
+
+    private func submit() {
+        guard let live = model.guest.live, !busy else { return }
+        busy = true
+        error = ""
+        Task {
+            defer { busy = false }
+            do {
+                if approved {
+                    try await live.finishDevicePairing()
+                    model.mirrorLive()
+                    done()
+                } else {
+                    let result = try await live.beginDevicePairing()
+                    qr = ProfileQRCode.image(for: result.url.absoluteString)
+                    pairing = result
+                }
+            } catch {
+                self.error = CoreErrors.accountMessage(error)
+            }
+        }
+    }
 }

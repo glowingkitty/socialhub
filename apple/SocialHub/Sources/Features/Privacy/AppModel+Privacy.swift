@@ -83,6 +83,7 @@ extension AppModel {
         voice.discardAll()
         for contact in state.contacts { if let id = contact.photoId { ContactPhotoStore.shared.delete(id) } }
         ContactPhotoStore.shared.clearMemory()
+        Task { await LiveContactPhotoCache.shared.clear() }
         try? postMedia.reset()
         try? repository.reset()
         if let support = Self.applicationSupport {

@@ -545,6 +545,7 @@ struct ProfileButton: View {
     let title: String
     var kind: ProfileButtonKind = .plain
     var identifier: String?
+    var fillsRow = false
     let action: () -> Void
 
     var body: some View {
@@ -553,7 +554,7 @@ struct ProfileButton: View {
                 .font(.lexend(14.4, .medium))
                 .foregroundStyle(ink)
                 .padding(.vertical, 11).padding(.horizontal, 19)
-                .frame(minHeight: 44)
+                .frame(maxWidth: fillsRow ? .infinity : nil, minHeight: 44)
                 .background(Capsule().fill(fill))
                 .overlay(Capsule().strokeBorder(theme.line, lineWidth: kind == .outline ? 1 : 0))
         }

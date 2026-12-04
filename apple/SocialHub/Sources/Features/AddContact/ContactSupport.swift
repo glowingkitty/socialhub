@@ -13,6 +13,7 @@ import MapKit
 import Observation
 import SocialHubKit
 import ImageIO
+import CryptoKit
 import UniformTypeIdentifiers
 #if canImport(UIKit)
 import UIKit
@@ -55,7 +56,7 @@ final class ContactPhotoStore: @unchecked Sendable {
     private let directory: URL?
 
     init() {
-        // Live mode: photos are held in memory only; the encrypted core journal keeps them (F4).
+        // Live mode: this store holds decrypted bytes only in memory (F4).
         if ProcessInfo.processInfo.arguments.contains("-SHUITest") || DataMode.live {
             directory = nil
         } else {
@@ -132,6 +133,57 @@ final class ContactPhotoStore: @unchecked Sendable {
         lock.lock(); memory[id] = nil; lock.unlock()
         if let url = url(id) { try? FileManager.default.removeItem(at: url) }
         ContactPhotoThumbnails.shared.evict(id)
+    }
+}
+
+/// A device-local rendering cache. Live photos stay encrypted at rest under a separate
+/// key derived from the core's device-only master key. The server and backups never receive it.
+actor LiveContactPhotoCache {
+    static let shared = LiveContactPhotoCache()
+    private let folder = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first?
+        .appendingPathComponent("SocialHubContactPhotos", isDirectory: true)
+
+    private func key() -> SymmetricKey? {
+        guard let stored = KeychainMasterKeyStore().load(), let master = Data(base64Encoded: stored) else { return nil }
+        return HKDF<SHA256>.deriveKey(inputKeyMaterial: SymmetricKey(data: master),
+                                      info: Data("socialhub/contact-photo-cache/v1".utf8), outputByteCount: 32)
+    }
+
+    private func file(_ id: String) -> URL? {
+        let hash = SHA256.hash(data: Data(id.utf8)).map { String(format: "%02x", $0) }.joined()
+        return folder?.appendingPathComponent(hash)
+    }
+
+    func restore(_ ids: [String]) -> [String: Data] {
+        guard let key = key() else { return [:] }
+        var result: [String: Data] = [:]
+        for id in ids {
+            guard let file = file(id), let bytes = try? Data(contentsOf: file),
+                  let box = try? AES.GCM.SealedBox(combined: bytes),
+                  let data = try? AES.GCM.open(box, using: key, authenticating: Data(id.utf8)) else { continue }
+            result[id] = data
+        }
+        return result
+    }
+
+    func save(_ data: Data, id: String) {
+        guard let folder, let file = file(id), let key = key(),
+              let bytes = try? AES.GCM.seal(data, using: key, authenticating: Data(id.utf8)).combined else { return }
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? bytes.write(to: file, options: .atomic)
+    }
+
+    func keep(_ ids: Set<String>) {
+        guard let folder,
+              let files = try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) else { return }
+        let current = Set(ids.compactMap { file($0)?.lastPathComponent })
+        for item in files where !current.contains(item.lastPathComponent) {
+            try? FileManager.default.removeItem(at: item)
+        }
+    }
+
+    func clear() {
+        if let folder { try? FileManager.default.removeItem(at: folder) }
     }
 }
 
