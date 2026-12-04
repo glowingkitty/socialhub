@@ -1,6 +1,19 @@
 # Separate Vercel UI testing project
 
-## Current staging deployment, 3 December 2026
+## Current staging deployment, 4 December 2026
+
+Browser bundle `index-DPNxBxoB.js` serves chat link cards. Sending a URL alone creates a
+clickable domain card. Add link preview fetches metadata on the sender's device and the encrypted
+message carries the title and thumbnail to the recipient. Browser CORS can limit metadata
+availability. The API server stays on the existing deployment and the web bundle, API health,
+passkey association, and phone and desktop smoke checks passed.
+
+- `E2B playwright passed 76ffe7f8494c 1m59s` covered the cards and preview composer.
+- `E2B web-core passed c6253274a189 6m53s` verified local fetching and encrypted delivery.
+- `E2B shell passed 116e9d18328c 1m03s` checked metadata extraction and thumbnail bounds.
+- `E2B web-core passed 0d62f5ae98bd 6m38s` verified direct voice and video with the API blocked after setup.
+
+## Earlier staging deployment, 3 December 2026
 
 Browser bundle `index-De8PL68q.js` serves the group chat presentation and the profile-first
 QR flow. Group conversations show sender photos and distinct names, edit times, reactions,
