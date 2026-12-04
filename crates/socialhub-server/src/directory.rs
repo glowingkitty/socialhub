@@ -135,6 +135,8 @@ SELECT * FROM (
   LEFT JOIN profile_images image ON image.account_id = a.id AND image.kind = 'public'
   LEFT JOIN profile_images background ON background.account_id = a.id AND background.kind = 'background'
   WHERE a.email IS NOT NULL AND a.username IS NOT NULL AND a.discovery_listed
+    -- Synthetic test/check accounts only ever show to other synthetic accounts (migration 0039).
+    AND (NOT a.synthetic OR EXISTS (SELECT 1 FROM accounts v WHERE v.id = $1 AND v.synthetic))
     AND NOT EXISTS (SELECT 1 FROM account_restrictions r WHERE r.account_id = a.id
                     AND (r.review_required OR r.suspended_until > $4))
     AND ($1::text IS NULL OR (
@@ -367,4 +369,17 @@ mod tests {
         );
         assert_eq!(city_point(&json!({"city_point":"52,13"})), None);
     }
+}
+
+/// A synthetic test or check address made by this project's own automation. Such accounts are
+/// flagged `synthetic` at signup (outside development) and never shown to real people in public
+/// discovery; migration 0039 backfills the same rule.
+pub fn synthetic_test_address(email: &str) -> bool {
+    let email = email.trim().to_ascii_lowercase();
+    let Some((local, domain)) = email.rsplit_once('@') else {
+        return false;
+    };
+    local.starts_with("socialhub-check-")
+        || local.contains("socialhub-smoke-")
+        || matches!(domain, "example.test" | "example.org" | "example.com")
 }

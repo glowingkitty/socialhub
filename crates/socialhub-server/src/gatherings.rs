@@ -763,7 +763,7 @@ async fn public_events(
         "SELECT p.id,p.author_id,a.username,p.payload FROM posts p
          JOIN event_index i ON i.post_id=p.id JOIN accounts a ON a.id=p.author_id
          WHERE p.kind='event' AND p.parent_id IS NULL AND p.visibility='public' AND p.status='published'
-           AND i.ends_at>now() AND a.username IS NOT NULL AND ($2::text[] IS NULL OR i.interests && $2)
+           AND i.ends_at>now() AND a.username IS NOT NULL AND NOT a.synthetic AND ($2::text[] IS NULL OR i.interests && $2)
          ORDER BY i.starts_at, p.sequence DESC LIMIT $1",
     ).bind(q.limit).bind(tags.as_deref()).fetch_all(&mut *conn).await?;
     let ids = rows.iter().map(|row| row.0.clone()).collect::<Vec<_>>();

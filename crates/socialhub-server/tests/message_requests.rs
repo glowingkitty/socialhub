@@ -188,6 +188,56 @@ fn hidden_suspended_blocked_and_connected_people_are_left_out() {
 }
 
 #[test]
+fn synthetic_test_accounts_show_only_to_other_synthetic_accounts() {
+    let s = system();
+    let mut viewer = s.user("sy_viewer", false);
+    let mut smoke = s.user("sy_smoke", false);
+    let mut checker = s.user("sy_checker", false);
+    let _real = s.user("sy_real", false);
+    city(&mut smoke, "Berlin", BERLIN);
+    // As migration 0039 backfills them and signup flags them outside development.
+    s.sql(&format!(
+        "UPDATE accounts SET synthetic=true WHERE id IN ('{}','{}')",
+        field(&smoke.account, "id"),
+        field(&checker.account, "id")
+    ));
+    let public: Value = s
+        .request("GET", "/public/people", None, json!(null))
+        .json()
+        .unwrap();
+    assert!(!ids(&public).contains(&"sy_smoke".into()) && ids(&public).contains(&"sy_real".into()));
+    let seen = ids(&viewer.directory(None, 0).unwrap());
+    assert!(!seen.contains(&"sy_smoke".into()) && !seen.contains(&"sy_checker".into()));
+    fail(viewer.directory_person(&field(&smoke.account, "id")), "404");
+    // Test automation still finds its own accounts.
+    let checks = ids(&checker.directory(None, 0).unwrap());
+    assert!(checks.contains(&"sy_smoke".into()) && checks.contains(&"sy_real".into()));
+}
+
+#[test]
+fn signup_flags_synthetic_test_addresses_outside_development() {
+    let s = System::configured(|settings| {
+        settings.anonymous_pow_bits = 0;
+        settings.development = false;
+    });
+    let _test = s.user("sy_flagged", false);
+    assert_eq!(
+        s.count("SELECT count(*) FROM accounts WHERE username='sy_flagged' AND synthetic"),
+        1,
+        "example.test addresses are synthetic"
+    );
+    assert!(socialhub_server::directory::synthetic_test_address(
+        "socialhub-check-1a2b@x.dev"
+    ));
+    assert!(socialhub_server::directory::synthetic_test_address(
+        "me+socialhub-smoke-9@x.dev"
+    ));
+    assert!(!socialhub_server::directory::synthetic_test_address(
+        "marco@x.dev"
+    ));
+}
+
+#[test]
 fn a_request_is_sealed_accepted_into_a_chat_and_does_not_connect() {
     let s = system();
     let mut sender = s.user("mr_sender", false);

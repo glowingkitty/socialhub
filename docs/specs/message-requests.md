@@ -34,13 +34,25 @@ ops in `crates/socialhub-web-core/src/lib.rs` (also used by the Apple bridge). W
 - Excluded: the viewer, accounts the viewer blocked or that blocked the viewer, suspended accounts
   (and those waiting for human review), guests, hidden accounts. People the viewer is already
   connected to stay in their circle and are not repeated.
+- **Test and check accounts never show to real people** (owner, 4 Dec 2026). Accounts made by
+  this project's own automation (`socialhub-check-…` or `…socialhub-smoke-…` addresses, or an
+  `example.test/.org/.com` domain) are flagged `synthetic` at signup outside development;
+  migration 0039 backfilled the existing ones. They are left out of the directory, a directory
+  profile, user search, the guest preview, public posts, replies, post media and public events,
+  except for viewers that are synthetic themselves (so checks still find each other).
 - `GET /public/people?near=&offset=&limit=` is paginated (≤ 48 per page, offset ≤ 1000) and
   rate-limited per address (`directory`: 60/min, 600/h, 3000/day) and, with a session, per
   account. It needs no session; with one it also hides blocks and the viewer.
 - The client caches the last pages (web: localStorage, Apple: Caches folder) and shows them at
   once; cards keep a fixed square size and new pages are loaded as the end of the list comes into
   view, so nothing jumps.
-- Tapping a card opens their public profile: public posts, their public events and spaces.
+- Tapping a card opens the same profile screen used for contacts and your own profile (the large
+  picture on the background in the rounded header, name, action row, tabs, gestures and bottom
+  bar), filled with their public data only: public picture, background, name, username, public
+  posts and events. The action row has **Message** where contacts have it: signed up, it opens
+  the message request sheet; as a guest it says "Sign up to send message requests" and offers
+  sign-up. No met or close-friend controls for people you haven't met. Every entry point (People
+  cards, post authors, search, map, links) opens this one screen; there is no separate page.
 - The public background is now served without a session (it is public, like the picture).
 
 ## Message requests

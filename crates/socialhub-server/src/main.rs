@@ -104,20 +104,9 @@ enum Access {
     Check { email: String },
 }
 
-/// A synthetic test or check address made by this project's own automation.
-fn synthetic_test_address(email: &str) -> bool {
-    let email = email.trim().to_ascii_lowercase();
-    let Some((local, domain)) = email.rsplit_once('@') else {
-        return false;
-    };
-    local.starts_with("socialhub-check-")
-        || local.contains("socialhub-smoke-")
-        || matches!(domain, "example.test" | "example.org" | "example.com")
-}
-
 async fn erase_test_account(state: &AppState, email: &str, dry_run: bool) -> anyhow::Result<()> {
     anyhow::ensure!(
-        synthetic_test_address(email),
+        socialhub_server::directory::synthetic_test_address(email),
         "{email} is not a synthetic test address; refusing to erase it"
     );
     let id: Option<String> = sqlx::query_scalar("SELECT id FROM accounts WHERE email=$1")

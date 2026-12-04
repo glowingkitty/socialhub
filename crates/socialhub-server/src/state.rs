@@ -342,6 +342,9 @@ pub struct Account {
     pub discovery_listed: bool,
     /// Accepts message requests from people they haven't met.
     pub message_requests_open: bool,
+    /// Made by this project's own test/check automation (migration 0039): never shown to real
+    /// people in public discovery.
+    pub synthetic: bool,
 }
 impl Account {
     pub fn anonymous(&self) -> bool {

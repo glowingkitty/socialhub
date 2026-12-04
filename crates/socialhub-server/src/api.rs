@@ -160,7 +160,7 @@ const PUBLIC_POST_SELECT: &str =
      FROM posts p JOIN accounts a ON a.id = p.author_id
      LEFT JOIN profile_images image ON image.account_id=a.id AND image.kind='public'
      WHERE p.parent_id IS NULL AND p.visibility = 'public' AND p.status = 'published'
-       AND a.username IS NOT NULL AND p.payload->>'text' IS NOT NULL";
+       AND a.username IS NOT NULL AND NOT a.synthetic AND p.payload->>'text' IS NOT NULL";
 
 async fn public_preview(State(s): State<AppState>) -> Result<Json<Value>> {
     let people: Vec<PublicPersonRow> = sqlx::query_as(
@@ -168,7 +168,7 @@ async fn public_preview(State(s): State<AppState>) -> Result<Json<Value>> {
                 nullif(left(a.public_profile->>'city', 80), '') AS city, a.public_profile::jsonb AS profile,
                 a.signing_public_key, image.version AS photo_version
          FROM accounts a LEFT JOIN profile_images image ON image.account_id=a.id AND image.kind='public'
-         WHERE a.username IS NOT NULL AND a.profile_status = 'validated'
+         WHERE a.username IS NOT NULL AND NOT a.synthetic AND a.profile_status = 'validated'
            AND a.public_profile::jsonb->'guest_visible' = 'true'::jsonb
          ORDER BY a.created_at DESC, a.id LIMIT 20",
     ).fetch_all(&s.pool).await?;
@@ -216,7 +216,7 @@ async fn public_post_media(
     let payload: Value = sqlx::query_scalar(
         "SELECT p.payload FROM posts p JOIN accounts a ON a.id=p.author_id
          WHERE p.id=$1 AND p.parent_id IS NULL AND p.visibility='public' AND p.status='published'
-           AND a.username IS NOT NULL AND p.payload->>'text' IS NOT NULL",
+           AND a.username IS NOT NULL AND NOT a.synthetic AND p.payload->>'text' IS NOT NULL",
     )
     .bind(&id)
     .fetch_optional(&s.pool)
@@ -245,9 +245,9 @@ async fn public_replies(State(s): State<AppState>, Path(id): Path<String>) -> Re
          JOIN accounts author ON author.id = reply.author_id
          WHERE parent.id = $1 AND parent.parent_id IS NULL
            AND parent.visibility = 'public' AND parent.status = 'published'
-           AND parent_author.username IS NOT NULL AND parent.payload->>'text' IS NOT NULL
+           AND parent_author.username IS NOT NULL AND NOT parent_author.synthetic AND parent.payload->>'text' IS NOT NULL
            AND reply.visibility = 'public' AND reply.status = 'published'
-           AND author.username IS NOT NULL AND reply.payload->>'text' IS NOT NULL
+           AND author.username IS NOT NULL AND NOT author.synthetic AND reply.payload->>'text' IS NOT NULL
          ORDER BY reply.sequence DESC LIMIT 100",
     )
     .bind(id)
@@ -539,7 +539,7 @@ async fn signup(State(s): State<AppState>, ApiJson(d): ApiJson<Signup>) -> Resul
     }
     crate::key_release::consume(&mut tx, &d.verification_id).await?;
     crate::key_release::succeed(&s, &crate::key_release::email_key(&email)).await?;
-    let a=sqlx::query_as::<_,Account>("INSERT INTO accounts(id,email,username,bundle,auth_public_key,signing_public_key,receiving_public_key)VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *").bind(string(&d.bundle,"account_id")?).bind(email).bind(d.username).bind(&d.bundle).bind(string(&d.bundle,"auth_public_key")?).bind(string(&d.bundle,"signing_public_key")?).bind(string(&d.bundle,"receiving_public_key")?).fetch_one(&mut *tx).await?;
+    let a=sqlx::query_as::<_,Account>("INSERT INTO accounts(id,email,username,bundle,auth_public_key,signing_public_key,receiving_public_key,synthetic)VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *").bind(string(&d.bundle,"account_id")?).bind(&email).bind(d.username).bind(&d.bundle).bind(string(&d.bundle,"auth_public_key")?).bind(string(&d.bundle,"signing_public_key")?).bind(string(&d.bundle,"receiving_public_key")?).bind(!s.settings.development && crate::directory::synthetic_test_address(&email)).fetch_one(&mut *tx).await?;
     // The email was just verified: the launch promo goes to the first signups.
     crate::quota::grant_launch_promo(&mut tx, &s, &a.id).await?;
     let token = token_for(&mut tx, &a.id).await?;
@@ -699,7 +699,8 @@ async fn people(
     h: HeaderMap,
     Query(d): Query<People>,
 ) -> Result<Json<Value>> {
-    paid(&s.settings, &current_device(&s, &h).await?)?;
+    let viewer = current_device(&s, &h).await?;
+    paid(&s.settings, &viewer)?;
     if !(1..=100).contains(&d.limit) || d.q.chars().count() > 40 {
         return Err(ApiError::invalid("invalid_page"));
     }
@@ -709,11 +710,12 @@ async fn people(
             .replace('_', "\\_")
             + "%";
     let rows = sqlx::query_as::<_, Account>(
-        "SELECT * FROM accounts WHERE username ILIKE $1 ESCAPE '\\' AND plan <> 'free' AND (profile_status='validated' OR ($3 AND profile_status='development_fixture')) ORDER BY username LIMIT $2",
+        "SELECT * FROM accounts WHERE username ILIKE $1 ESCAPE '\\' AND plan <> 'free' AND (profile_status='validated' OR ($3 AND profile_status='development_fixture')) AND (NOT synthetic OR $4) ORDER BY username LIMIT $2",
     )
     .bind(q)
     .bind(d.limit)
     .bind(s.settings.development && s.settings.allow_development_fixtures)
+    .bind(viewer.synthetic)
     .fetch_all(&s.pool)
     .await?;
     Ok(Json(
