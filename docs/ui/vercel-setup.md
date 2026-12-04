@@ -2,6 +2,21 @@
 
 ## Current staging deployment, 4 December 2026
 
+Browser bundle `index-C70D5BVR.js` (`dpl_FcvC8L54vzRQVycWJjuDZCyBL758`) and the Rust API at
+`58e062771a93` (migration `0038_directory_message_requests`) serve
+[public profiles in People and message requests](../specs/message-requests.md). Signed out, People
+lists the real public profiles before the dummy profiles. `/public/people` returns only the public
+fields.
+
+- `E2B shell passed e98b624fab5e 3m23s` covered the account deletion inventory. The rest of the
+  server suite (`message_requests`, `invite_links`) passed at `afd6fd19f38a`.
+- `E2B frontend passed ffd8eddf03b7 1m45s`.
+- `E2B web-core passed 5911243ef4ac 10m01s` covered the message request flow, sign-out and account
+  contacts in Chromium, Firefox and WebKit. The full Playwright and web-core suites fail the same
+  way on `e98b624`, before this change (see the handover).
+
+## Earlier staging deployment, 4 December 2026
+
 Browser bundle `index-TuJDVQ6v.js` (`dpl_CvvX2U6xZ6qdbFQ9Smv1EfWYE76Z`) and the Rust API at
 `7746e2dfdbc0` serve the [German community catalog](../reports/community-catalog-december-2026.md).
 The 19 spaces and 12 events show source links and map pins. Their records have no creator.
