@@ -12,6 +12,7 @@ authenticated browser can approve a device at `/?link`.
 - `E2B web-core passed a8fd3f844e9a 7m03s` covered device pairing across two sessions.
 - `E2B shell passed 38cf4cac6013 2m19s` covered the catalog and private attendance.
 - `E2B playwright passed 4e02b49b9636 1m48s` covered the signed-in author's private name on a public post.
+- `E2B web-core passed 788b914bd458 8m26s` covered short-code and QR pairing, encrypted contact sync, and event and project creation.
 
 ## Earlier staging deployment, 4 December 2026
 

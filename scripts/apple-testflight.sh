@@ -338,7 +338,7 @@ if (( ios )); then
     [[ "$(plist "$watch_app/Info.plist" WKRunsIndependentlyOfCompanionApp)" == true ]] ||
       die "the Watch archive is missing its independent installation flag"
     check_info "$watch_app/Info.plist" WKCompanionAppBundleIdentifier WKRunsIndependentlyOfCompanionApp
-    lipo -verify_arch arm64 arm64_32 "$watch_app/$(plist "$watch_app/Info.plist" CFBundleExecutable)" ||
+    lipo "$watch_app/$(plist "$watch_app/Info.plist" CFBundleExecutable)" -verify_arch arm64 arm64_32 ||
       die "the Watch executable needs both arm64 and arm64_32 for watchOS 26"
   fi
 fi

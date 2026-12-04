@@ -60,11 +60,10 @@ Version 0.2.0 talks to the live API (`SocialHubAPIURL` in Info.plist, from build
 `SOCIALHUB_API_URL=… scripts/apple-testflight.sh`). Both apps share bundle id `dev.socialhub.app`
 and one App Store Connect app record. Build number = UTC timestamp (`yyyymmddHHMM`).
 
-On 4 December 2026, App Store Connect processed both platforms for build `202612040002`
-(`116e9d18328c`). The iOS and iPadOS build is in beta testing with the internal Team group.
-The macOS build reports **Missing Compliance**. In SocialHub's TestFlight macOS Builds list,
-choose **Manage** beside this build and submit the export compliance answers before testers can
-install it. Both archives compiled and passed signing verification. Apple device tests remain unrun.
+On 4 December 2026, App Store Connect cleared macOS build `202612040304` for the internal Team
+group. The app came from archive source `ee58343717fe`. App Store Connect recorded
+`usesNonExemptEncryption: false`, and the TestFlight notes were set. The earlier macOS build
+`202612040002` omitted the classification and still shows Missing Compliance.
 
 **Normal way: from the dev server** (nobody needs to be at the Mac, it only has to be awake):
 ```sh
@@ -185,7 +184,7 @@ For French App Store distribution, upload the requested declaration and record t
 
 ### Apple Watch
 
-The watchOS 26 app uses the arm64 Rust core and a device-only Keychain. It installs independently
+The watchOS 26 app uses the Rust core and a device-only Keychain. It installs independently
 and talks to the same API over URLSession. Link through a signed-in iPhone, iPad, Mac, or browser.
 The short pairing page and the native Account settings both require explicit code confirmation.
 The iPhone connection also offers a voice call handoff. The current LiveKit XCFramework has
