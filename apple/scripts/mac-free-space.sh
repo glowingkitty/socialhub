@@ -19,7 +19,8 @@
 #      changed in the last 6 hours; removed with `git worktree remove` (never --force) + prune.
 #      Anything uncertain is skipped and listed.
 #   7. Unavailable simulator devices. If still below the minimum, remove idle, deletable runtime
-#      images in least recently used order. Preserve any runtime with a device that is running.
+#      images in least recently used order. Preserve active devices and the runtime versions
+#      required by the selected Xcode's iOS and watchOS SDKs, even for device archives.
 # Never touched: personal files, keychains, certificates,
 # provisioning profiles, tracked files or any repository with unsaved work.
 #
@@ -264,15 +265,29 @@ else
 fi
 
 if ! minimum_reached && command -v jq >/dev/null; then
+  # Xcode can require the matching runtime for a generic device archive too. Use the
+  # SDK's major/minor so a patch release still protects its platform runtime.
+  ios_sdk="$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1,2)" || ios_sdk=""
+  watch_sdk="$(xcrun --sdk watchos --show-sdk-version | cut -d. -f1,2)" || watch_sdk=""
   if images="$(xcrun simctl runtime list -j | jq -r '
     to_entries | map(select(.value.deletable == true and .value.state == "Ready"
       and (.value.runtimeIdentifier | type == "string")))
     | sort_by(.value.lastUsedAt // "") | .[]
-    | [.key, .value.runtimeIdentifier, (.value.sizeBytes // 0)] | @tsv
+    | [.key, .value.runtimeIdentifier, (.value.sizeBytes // 0),
+       ((.value.version // "unknown") | split(".") | .[:2] | join("."))] | @tsv
   ')"; then
-    while IFS=$'\t' read -r image runtime bytes; do
+    while IFS=$'\t' read -r image runtime bytes version; do
       [[ -n "$image" ]] || continue
       minimum_reached && break
+      case "$runtime" in
+        com.apple.CoreSimulator.SimRuntime.iOS-*) sdk="$ios_sdk" ;;
+        com.apple.CoreSimulator.SimRuntime.watchOS-*) sdk="$watch_sdk" ;;
+        *) sdk="other" ;;
+      esac
+      if [[ -z "$sdk" || "$version" == unknown || "$version" == "$sdk" ]]; then
+        log "kept $runtime (required by the selected Xcode or version could not be checked)"
+        continue
+      fi
       if ! xcrun simctl list -j devices | jq -e --arg runtime "$runtime" '
         (.devices | type == "object") and all(.devices[$runtime][]?; .state == "Shutdown")
       ' >/dev/null; then

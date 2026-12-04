@@ -77,8 +77,9 @@ Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
   30 GiB free, aims for 40 GiB and requires at least 10 GiB to build. The cleanup can remove
   DerivedData, tool caches, old archives (keep the newest per app and platform), stale device
   support, ignored build output, fully saved worktrees and unavailable simulator devices. It can
-  remove idle runtime images if still below the minimum. Preserve live workloads, personal
-  files and unsaved work. Use `apple/build/preflight/free-space.log` to diagnose and retry.
+  remove idle runtime images if still below the minimum. Preserve the selected Xcode's iOS
+  and watchOS platform runtimes, live workloads, personal files and unsaved work. Use
+  `apple/build/preflight/free-space.log` to diagnose and retry.
 - **No tests on the Mac** (owner rule, 28 Nov 2026, standing): the release skips Apple tests by
   default. Don't pass `--with-tests` or `--tests-only` (the script refuses them unless
   `SOCIALHUB_APPLE_MAC_TESTS=1`, which is only for when Marco asks for a Mac test run in that chat),
