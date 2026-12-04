@@ -185,32 +185,44 @@ struct MessageComposer: View {
             let type = UTType(filenameExtension: url.pathExtension)
             // Accounts: any other file goes as a chat file (encrypted chunks, up to 100 MB).
             if onSendMedia != nil, !(type?.conforms(to: .image) == true || type?.conforms(to: .movie) == true) {
-                let scoped = url.startAccessingSecurityScopedResource()
-                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                do {
-                    let bytes = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0
-                    try ChatFilesLogic.check(name: url.lastPathComponent, bytes: bytes)
-                    guard mediaItems.count + fileItems.count < ChatMediaLogic.maxItems else {
-                        fileTooMany = true
-                        return
+                guard mediaItems.count + fileItems.count < ChatMediaLogic.maxItems else {
+                    fileTooMany = true
+                    return
+                }
+                // Read off the main thread, after the size check (up to 100 MB).
+                Task { @MainActor in
+                    do {
+                        let name = url.lastPathComponent
+                        let data = try await Self.readPicked(url) { try ChatFilesLogic.check(name: name, bytes: $0) }
+                        guard mediaItems.count + fileItems.count < ChatMediaLogic.maxItems else {
+                            fileTooMany = true
+                            return
+                        }
+                        let clean = ChatFilesLogic.cleanName(name)
+                        fileItems.append(ChatFileUpload(kind: .file, data: data, filename: clean,
+                                                        mime: type?.preferredMIMEType ?? ChatFilesLogic.mime(clean)))
+                    } catch {
+                        fileError = (error as? LocalizedError)?.errorDescription ?? "That file couldn’t be read."
                     }
-                    let data = try Data(contentsOf: url)
-                    let name = ChatFilesLogic.cleanName(url.lastPathComponent)
-                    fileItems.append(ChatFileUpload(kind: .file, data: data, filename: name,
-                                                    mime: type?.preferredMIMEType ?? ChatFilesLogic.mime(name)))
-                } catch {
-                    fileError = (error as? LocalizedError)?.errorDescription ?? "That file couldn’t be read."
                 }
                 return
             }
             if onSendMedia != nil, let type, type.conforms(to: .image) || type.conforms(to: .movie) {
-                let scoped = url.startAccessingSecurityScopedResource()
-                defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-                if type.conforms(to: .image), let data = try? Data(contentsOf: url) {
-                    add([.photo(data)])
-                } else if type.conforms(to: .movie) {
-                    let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + url.pathExtension)
-                    if (try? FileManager.default.copyItem(at: url, to: copy)) != nil { add([.videoFile(copy)]) }
+                Task { @MainActor in
+                    do {
+                        if type.conforms(to: .image) {
+                            // Photos are capped like the post composer (40 MB) and read off the main thread.
+                            let data = try await Self.readPicked(url) { bytes in
+                                guard bytes <= PostMediaPreparation.byteLimit else { throw PostMediaError.tooLarge }
+                            }
+                            guard data.count <= PostMediaPreparation.byteLimit else { throw PostMediaError.tooLarge }
+                            add([.photo(data)])
+                        } else if let copy = await Self.copyPicked(url) {
+                            add([.videoFile(copy)])
+                        }
+                    } catch {
+                        fileError = (error as? LocalizedError)?.errorDescription ?? "That file couldn’t be read."
+                    }
                 }
                 return
             }
@@ -704,6 +716,26 @@ struct MessageComposer: View {
         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("composer-file-\(number)")
+    }
+
+    /// A chosen file's bytes, read off the main thread once `check` accepts its size.
+    private static func readPicked(_ url: URL, check: @escaping @Sendable (Int) throws -> Void) async throws -> Data {
+        try await Task.detached(priority: .userInitiated) {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            try check((try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize) ?? 0)
+            return try Data(contentsOf: url)
+        }.value
+    }
+
+    /// A chosen video copied to a temporary file off the main thread, or nil.
+    private static func copyPicked(_ url: URL) async -> URL? {
+        await Task.detached(priority: .userInitiated) {
+            let scoped = url.startAccessingSecurityScopedResource()
+            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+            let copy = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + "." + url.pathExtension)
+            return (try? FileManager.default.copyItem(at: url, to: copy)) != nil ? copy : nil
+        }.value
     }
 
     private func add(_ sources: [PostAttachSource]) {

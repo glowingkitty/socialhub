@@ -11,6 +11,7 @@ private final class PostCameraSession: NSObject, ObservableObject, AVCapturePhot
     private var didCapture: ((Data) -> Void)?
     private var rotation: AVCaptureDevice.RotationCoordinator?
     private var previewRotation: NSKeyValueObservation?
+    private var observers: [NSObjectProtocol] = []
     @Published var ready = false
     @Published var error = ""
 
@@ -43,6 +44,7 @@ private final class PostCameraSession: NSObject, ObservableObject, AVCapturePhot
             session.addInput(input)
             session.addOutput(output)
             session.commitConfiguration()
+            observeSession()
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 queue.async { [session] in
                     session.startRunning()
@@ -67,9 +69,34 @@ private final class PostCameraSession: NSObject, ObservableObject, AVCapturePhot
         }
     }
 
+    /// A runtime error or an interruption (another app took the camera, the lid closed …)
+    /// clears `ready`, so Capture is disabled until the session runs again.
+    private func observeSession() {
+        guard observers.isEmpty else { return }
+        let center = NotificationCenter.default
+        for name in [Notification.Name.AVCaptureSessionRuntimeError, .AVCaptureSessionWasInterrupted, .AVCaptureSessionDidStopRunning] {
+            observers.append(center.addObserver(forName: name, object: session, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    self?.ready = false
+                    self?.didCapture = nil
+                }
+            })
+        }
+        for name in [Notification.Name.AVCaptureSessionInterruptionEnded, .AVCaptureSessionDidStartRunning] {
+            observers.append(center.addObserver(forName: name, object: session, queue: .main) { [weak self] _ in
+                Task { @MainActor in
+                    guard let self, self.rotation != nil else { return }
+                    self.ready = self.session.isRunning
+                }
+            })
+        }
+    }
+
     func stop() {
         ready = false
         didCapture = nil
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        observers = []
         previewRotation = nil
         rotation = nil
         queue.async { [session] in
@@ -79,9 +106,14 @@ private final class PostCameraSession: NSObject, ObservableObject, AVCapturePhot
 
     func capture(_ completion: @escaping (Data) -> Void) {
         guard ready, didCapture == nil else { return }
+        // capturePhoto raises an exception without an active, enabled video connection.
+        guard session.isRunning, let connection = output.connection(with: .video), connection.isActive, connection.isEnabled else {
+            ready = false
+            error = "Couldn’t capture a photo. Try again or choose a photo."
+            return
+        }
         didCapture = completion
-        if let angle = rotation?.videoRotationAngleForHorizonLevelCapture,
-           let connection = output.connection(with: .video), connection.isVideoRotationAngleSupported(angle) {
+        if let angle = rotation?.videoRotationAngleForHorizonLevelCapture, connection.isVideoRotationAngleSupported(angle) {
             connection.videoRotationAngle = angle
         }
         output.capturePhoto(with: AVCapturePhotoSettings(), delegate: self)

@@ -123,6 +123,7 @@ targets:
         NFCReaderUsageDescription: SocialHub reads a contact when you tap phones together.
         NSLocationWhenInUseUsageDescription: SocialHub suggests the place where you met.
         NSPhotoLibraryUsageDescription: SocialHub uses the photos and videos you choose for posts or contact photos.
+        NSPhotoLibraryAddUsageDescription: SocialHub saves the photos and videos you choose to your library.
         # Live API host (build setting SOCIALHUB_API_URL, read by the app from Bundle.main).
         SocialHubAPIURL: $(SOCIALHUB_API_URL)
         # Current TestFlight classification, with France excluded (apple/README.md).
@@ -248,6 +249,7 @@ targets:
         NSLocationWhenInUseUsageDescription: SocialHub suggests the place where you met.
         NSLocationUsageDescription: SocialHub suggests the place where you met.
         NSPhotoLibraryUsageDescription: SocialHub uses the photos and videos you choose for posts or contact photos.
+        NSPhotoLibraryAddUsageDescription: SocialHub saves the photos and videos you choose to your library.
         NSMicrophoneUsageDescription: SocialHub uses the microphone for voice calls and records voice messages for your chats. Recordings are encrypted on this Mac.
         # Live API host (build setting SOCIALHUB_API_URL, read by the app from Bundle.main).
         SocialHubAPIURL: $(SOCIALHUB_API_URL)

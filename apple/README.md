@@ -178,6 +178,9 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Media crash hardening (Apple-only, 4 Dec 2026; no web change): Kit:
+  `PostComposerTests.testVideoDisplayPixelsRejectNonFiniteAndEmptyEdges` (a video track with a
+  NaN, infinite or empty display size is reported unreadable instead of trapping).
 - Public profiles in People and message requests (web `9e169ed`, ported 4 Dec 2026;
   docs/specs/message-requests.md). Kit: `PublicDirectoryTests`, `LivePublicDirectoryTests`,
   `MessageRequestsTests` (incl. `testChatMessageCarriesTheRequestFlag`, `testReportKindAndBanner`),

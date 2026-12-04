@@ -199,6 +199,15 @@ public enum PostVideoPolicy {
         return min(target, Int(sourceBitrate.rounded()))
     }
 
+    /// A track's display edge (natural size with the preferred transform applied) in whole
+    /// pixels, or nil when it is zero, negative, NaN, infinite or absurdly large, so a
+    /// malformed file is reported as unreadable instead of trapping in `Int(_:)`.
+    public static func displayPixels(_ value: Double) -> Int? {
+        let edge = abs(value).rounded()
+        guard edge.isFinite, edge >= 1, edge <= 1_000_000 else { return nil }
+        return Int(edge)
+    }
+
     /// Longer than the limit (with the web's half-second grace).
     public static func tooLong(_ duration: Double) -> Bool {
         duration.isFinite && duration > PostMediaLimits.maxVideoSeconds + 0.5

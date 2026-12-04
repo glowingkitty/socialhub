@@ -320,7 +320,7 @@ struct ItemMediaField: View {
             }
             if !error.isEmpty { ItemError(text: error) }
         }
-        .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: Swift.max(1, max - entries.count),
+        .photosPicker(isPresented: $picking, selection: $picked, maxSelectionCount: Swift.max(1, room),
                       matching: .any(of: [.images, .videos]))
         .onChange(of: picked) { _, items in
             guard !items.isEmpty else { return }
@@ -362,11 +362,14 @@ struct ItemMediaField: View {
         else { picking = true }
     }
 
+    /// Free slots, never negative (`prefix` traps on a negative count, e.g. when an edited
+    /// item already holds more media than the limit or picks are still preparing).
+    private var room: Int { Swift.max(0, max - entries.count - preparing) }
+
     private func attach(_ sources: [PostAttachSource]) {
         error = ""
         let files = model.postDraft.files
         let live = model.liveItems
-        let room = max - entries.count
         let chosen = Array(sources.prefix(room))
         preparing += chosen.count
         busy = true

@@ -29,6 +29,9 @@ struct ChatMediaComposer: View {
         let source: PostAttachSource
         var photo: Data?
         var dimensions: CGSize?
+        /// Downsampled once off the main thread, so a body pass never decodes the picked bytes.
+        var preview: CGImage?
+        var thumb: CGImage?
         var ready: PreparedChatItem?
         var strokes: [Stroke] = []
         var redo: [Stroke] = []
@@ -41,6 +44,8 @@ struct ChatMediaComposer: View {
         Ink(id: "Red", rgba: (0.98, 0.24, 0.34)), Ink(id: "Yellow", rgba: (1, 0.80, 0.28)),
         Ink(id: "Green", rgba: (0.26, 0.85, 0.56)), Ink(id: "Blue", rgba: (0.33, 0.63, 1)),
     ]
+    /// Longest side of the stage preview and the strip thumbnails, in pixels.
+    private static let stagePixels = 1600, stripPixels = 120
     private static let times = [(10, "10 seconds"), (60, "1 minute"), (3600, "1 hour"), (86400, "1 day")]
 
     @Environment(AppModel.self) private var model
@@ -91,10 +96,17 @@ struct ChatMediaComposer: View {
                     if let change {
                         do {
                             let next = try PhotoEditRenderer.export(editing, edit: change)
+                            let id = items[index].id
                             items[index].photo = next
-                            items[index].dimensions = dimensions(next)
+                            items[index].dimensions = nil
                             items[index].strokes = []
                             items[index].redo = []
+                            Task { @MainActor in
+                                let decoded = await Self.decode(next)
+                                guard let position = items.firstIndex(where: { $0.id == id }), items[position].photo == next else { return }
+                                apply(decoded, at: position)
+                                if decoded.preview == nil { items[position].error = "This media couldn’t be prepared." }
+                            }
                         } catch { failure = "Couldn’t apply the crop." }
                     }
                 }
@@ -153,7 +165,8 @@ struct ChatMediaComposer: View {
                         VideoPlayer(player: AVPlayer(url: model.chatMediaDrafts.url(ready.prepared, .full)))
                             .id(item.id)
                             .accessibilityLabel("Video preview")
-                    } else if let size = item.dimensions, let image = PlatformImage.image(item.photo) {
+                    } else if let size = item.dimensions, let preview = item.preview {
+                        let image = Image(decorative: preview, scale: 1)
                         let scale = min(proxy.size.width / size.width, proxy.size.height / size.height)
                         let width = max(1, size.width * scale), height = max(1, size.height * scale)
                         ZStack {
@@ -257,8 +270,7 @@ struct ChatMediaComposer: View {
                     Button { select(position) } label: {
                         ZStack {
                             RoundedRectangle(cornerRadius: 8).fill(.white.opacity(0.14))
-                            if let photo = entry.photo ?? entry.ready.flatMap({ try? Data(contentsOf: $0.thumb) }),
-                               let image = PlatformImage.image(photo) { image.resizable().scaledToFill() }
+                            if let thumb = entry.thumb { Image(decorative: thumb, scale: 1).resizable().scaledToFill() }
                             if entry.source.isVideo { Image(systemName: "play.fill").font(.system(size: 12)) }
                         }.frame(width: 54, height: 54).clipShape(RoundedRectangle(cornerRadius: 8))
                         .overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(position == index ? 1 : 0.2)))
@@ -306,24 +318,33 @@ struct ChatMediaComposer: View {
             do {
                 if entry.source.isVideo {
                     let ready = try await model.prepareChatItem(entry.source) { _ in }
-                    if let position = items.firstIndex(where: { $0.id == id }) { items[position].ready = ready }
-                    else { model.discardChatItem(ready) }
+                    let thumb = await Self.thumbnail(ready.thumb)
+                    if let position = items.firstIndex(where: { $0.id == id }) {
+                        items[position].ready = ready
+                        items[position].thumb = thumb
+                    } else { model.discardChatItem(ready) }
                 } else {
                     let data: Data?
                     switch entry.source {
                     case let .photo(value): data = value
-                    case let .picker(pick): data = try await pick.loadTransferable(type: Data.self)
+                    // Capped like the post composer (40 MB), so a huge pick can't exhaust memory.
+                    case let .picker(pick): data = try await pick.loadTransferable(type: PickerPostImage.self)?.data
                     case .testPhoto: data = try PhotoEditorPreview.standIn()
                     default: data = nil
                     }
-                    guard let data, let size = dimensions(data) else { throw PhotoEditError.unreadable }
+                    guard let data, data.count <= PostMediaPreparation.byteLimit else {
+                        throw data == nil ? PhotoEditError.unreadable : PostMediaError.tooLarge
+                    }
+                    let decoded = await Self.decode(data)
+                    guard decoded.size != nil, decoded.preview != nil else { throw PhotoEditError.unreadable }
                     if let position = items.firstIndex(where: { $0.id == id }) {
                         items[position].photo = data
-                        items[position].dimensions = size
+                        apply(decoded, at: position)
                     }
                 }
             } catch {
-                if let position = items.firstIndex(where: { $0.id == id }) { items[position].error = "This media couldn’t be prepared." }
+                let message = (error as? PostMediaError).flatMap(\.errorDescription) ?? "This media couldn’t be prepared."
+                if let position = items.firstIndex(where: { $0.id == id }) { items[position].error = message }
             }
         }
     }
@@ -353,9 +374,36 @@ struct ChatMediaComposer: View {
         busy = false
     }
 
-    private func dimensions(_ data: Data) -> CGSize? {
-        guard let photo = try? PhotoEditRenderer.open(data) else { return nil }
-        return CGSize(width: CGFloat(photo.width), height: CGFloat(photo.height))
+    /// A photo's upright size and its downsampled stage and strip images.
+    private struct Decoded: @unchecked Sendable {
+        var size: CGSize?
+        var preview: CGImage?
+        var thumb: CGImage?
+    }
+
+    /// Reads the size and decodes the downsampled images once, off the main thread.
+    private static func decode(_ data: Data) async -> Decoded {
+        let stagePixels = Self.stagePixels, stripPixels = Self.stripPixels
+        return await Task.detached(priority: .userInitiated) {
+            let size = (try? PhotoEditRenderer.open(data)).map { CGSize(width: CGFloat($0.width), height: CGFloat($0.height)) }
+            return Decoded(size: size,
+                           preview: ContactPhotoImaging.thumbnail(data, maxPixels: stagePixels),
+                           thumb: ContactPhotoImaging.thumbnail(data, maxPixels: stripPixels))
+        }.value
+    }
+
+    /// A video's strip thumbnail from its prepared thumb file, read once off the main thread.
+    private static func thumbnail(_ url: URL) async -> CGImage? {
+        let stripPixels = Self.stripPixels
+        return await Task.detached(priority: .userInitiated) {
+            Decoded(thumb: ContactPhotoImaging.thumbnail(try? Data(contentsOf: url), maxPixels: stripPixels))
+        }.value.thumb
+    }
+
+    private func apply(_ decoded: Decoded, at position: Int) {
+        items[position].dimensions = decoded.size
+        items[position].preview = decoded.preview
+        items[position].thumb = decoded.thumb
     }
 
     private func path(_ stroke: Stroke, in size: CGSize) -> Path {

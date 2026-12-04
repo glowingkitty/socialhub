@@ -126,6 +126,17 @@ final class PostComposerTests: XCTestCase {
 
     // MARK: Video policy
 
+    func testVideoDisplayPixelsRejectNonFiniteAndEmptyEdges() {
+        XCTAssertEqual(PostVideoPolicy.displayPixels(1920), 1920)
+        XCTAssertEqual(PostVideoPolicy.displayPixels(-1080.4), 1080, "a rotation transform can make an edge negative")
+        XCTAssertNil(PostVideoPolicy.displayPixels(.nan))
+        XCTAssertNil(PostVideoPolicy.displayPixels(.infinity))
+        XCTAssertNil(PostVideoPolicy.displayPixels(-.infinity))
+        XCTAssertNil(PostVideoPolicy.displayPixels(0))
+        XCTAssertNil(PostVideoPolicy.displayPixels(0.3))
+        XCTAssertNil(PostVideoPolicy.displayPixels(1e300))
+    }
+
     func testVideoTargetSizeAndBitrate() {
         XCTAssertEqual(PostVideoPolicy.targetSize(width: 3840, height: 2160).size, PixelSize(width: 1920, height: 1080))
         XCTAssertEqual(PostVideoPolicy.targetSize(width: 2160, height: 3840).size, PixelSize(width: 1080, height: 1920))

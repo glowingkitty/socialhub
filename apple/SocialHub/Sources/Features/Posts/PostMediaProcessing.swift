@@ -206,13 +206,15 @@ enum PostMediaProcessing {
         let (natural, transform, fps, rate, formats, traits) = try await video.load(
             .naturalSize, .preferredTransform, .nominalFrameRate, .estimatedDataRate, .formatDescriptions, .mediaCharacteristics)
         let oriented = CGRect(origin: .zero, size: natural).applying(transform)
+        guard let width = PostVideoPolicy.displayPixels(Double(oriented.width)),
+              let height = PostVideoPolicy.displayPixels(Double(oriented.height)) else { throw PostVideoError.unreadable }
         let codec = formats.first.map { fourCC(CMFormatDescriptionGetMediaSubType($0)) } ?? ""
         var audioCodec: String?
         if let audio, let format = try await audio.load(.formatDescriptions).first {
             let subtype = CMFormatDescriptionGetMediaSubType(format)
             audioCodec = subtype == kAudioFormatMPEG4AAC ? "aac" : fourCC(subtype)
         }
-        return PostVideoSource(codec: codec, width: Int(abs(oriented.width).rounded()), height: Int(abs(oriented.height).rounded()),
+        return PostVideoSource(codec: codec, width: width, height: height,
                                fps: Double(fps), bitrate: Double(rate), duration: duration,
                                hdr: traits.contains(.containsHDRVideo), audioCodec: audioCodec, bytes: Int64(bytes))
     }
@@ -343,16 +345,22 @@ enum PostMediaProcessing {
                     group.addTask { await pump(audioPump, reader: shared) { _ in } }
                 }
             }
-            if Task.isCancelled || reader.status == .cancelled { throw CancellationError() }
-            guard reader.status == .completed else {
-                writer.cancelWriting()
+            // The writer is cancelled only here, after both pumps have stopped appending, and
+            // only while it is still writing (cancelWriting during an append or after
+            // finishWriting raises an Objective-C exception).
+            if Task.isCancelled || reader.status == .cancelled {
+                if writer.status == .writing { writer.cancelWriting() }
+                throw CancellationError()
+            }
+            guard reader.status == .completed, writer.status == .writing else {
+                if writer.status == .writing { writer.cancelWriting() }
                 throw PostVideoError.unreadable
             }
             await writer.finishWriting()
             guard writer.status == .completed else { throw PostVideoError.unreadable }
         } onCancel: {
+            // Only stop reading: the pumps see the reader stop, mark their inputs finished and end.
             shared.value.0.cancelReading()
-            shared.value.1.cancelWriting()
         }
     }
 
