@@ -84,7 +84,7 @@ public enum CoreErrors {
         ("invalid_verification", "That code isn’t right or has expired. Check the email and try again."),
         ("wrong_password", "That password isn’t right. Try again (no new code needed)."),
         ("too_many_attempts", "Too many attempts. Wait a little, then try again."),
-        ("passkey_window_unavailable", "Open SocialHub in the foreground and try again."),
+        ("passkey_window_unavailable", "SocialHub couldn’t show the passkey prompt in this window. Tap this window and try again."),
         ("passkey_discover_failed", "The system couldn’t open a passkey for SocialHub. Check Passwords for a SocialHub passkey on this device and try again."),
         ("passkey_unlock_failed", "The passkey was found, but the system couldn’t use it to unlock this account. Try again with the same passkey."),
         ("passkey_register_failed", "The system couldn’t create a passkey. Try again."),

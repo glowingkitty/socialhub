@@ -172,6 +172,14 @@ while IFS= read -r tree; do
         remove "$dir" "ignored build output"
       fi
     done
+  # These loose libraries are inputs to xcodebuild -create-xcframework. The completed
+  # XCFramework contains its own copies and is the only one Xcode links into the apps.
+  for slice in device simulator macos watch watch-simulator; do
+    dir="$tree/apple/build/core/$slice"
+    if git -C "$tree" check-ignore -q -- "${dir#"$tree"/}" 2>/dev/null; then
+      remove "$dir" "intermediate Apple Rust library"
+    fi
+  done
   # Per-run release and test folders (apple/build/testflight-<build>, mac-check-<time>): logs,
   # archives and exports of finished runs. Keep the latest of each kind and the inputs to a retry.
   for kind in testflight mac-check; do

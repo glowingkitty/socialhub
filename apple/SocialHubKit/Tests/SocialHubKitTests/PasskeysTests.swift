@@ -128,5 +128,7 @@ final class PasskeysTests: XCTestCase {
                        "This passkey isn’t linked to an account any more. Log in with an email code, then add a new passkey in Settings → Account.")
         XCTAssertEqual(CoreErrors.accountMessage(CoreError("403: passkey_verification_failed")),
                        "The passkey couldn’t be verified. Try again, or log in with an email code.")
+        XCTAssertEqual(CoreErrors.accountMessage(CoreError("passkey_window_unavailable")),
+                       "SocialHub couldn’t show the passkey prompt in this window. Tap this window and try again.")
     }
 }

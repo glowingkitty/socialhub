@@ -15,9 +15,51 @@ import UIKit
 import AppKit
 #endif
 
+#if canImport(UIKit)
+/// Keeps both passkey prompts in the scene where the user tapped Log in.
+@MainActor
+final class PasskeyWindowSource {
+    weak var view: UIView?
+    private weak var scene: UIWindowScene?
+
+    func begin() -> SystemPasskeys {
+        scene = view?.window?.windowScene
+        return SystemPasskeys(windowSource: self)
+    }
+
+    var initiatingScene: UIWindowScene? {
+        if let scene { return scene }
+        let attached = view?.window?.windowScene
+        scene = attached
+        return attached
+    }
+}
+#endif
+
+struct PasskeySystemFailure: LocalizedError {
+    let stage: String
+    let domain: String
+    let code: Int
+
+    var errorDescription: String? {
+        let message = CoreErrors.accountMessage(CoreError("passkey_\(stage)_failed"))
+        return "\(message) (\(domain) \(code))"
+    }
+}
+
 struct SystemPasskeys: PasskeyAuthorizer {
+    #if canImport(UIKit)
+    let windowSource: PasskeyWindowSource?
+
+    init(windowSource: PasskeyWindowSource? = nil) { self.windowSource = windowSource }
+    #endif
+
+    private func run(stage: String, _ makeRequest: @MainActor @escaping () -> ASAuthorizationRequest) async throws -> ASAuthorizationCredential {
+        try await PasskeyCeremony.run(stage: stage, authorizer: self, makeRequest)
+    }
+
     func assert(_ request: PasskeyRequest) async throws -> PasskeyAssertion {
-        let credential = try await PasskeyCeremony.run(stage: request.prfSalt == nil ? "discover" : "unlock") { () -> ASAuthorizationRequest in
+        let credential = try await run(stage: request.prfSalt == nil ? "discover" : "unlock") { () -> ASAuthorizationRequest in
             let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: request.rpId)
             let assertion = provider.createCredentialAssertionRequest(challenge: request.challenge)
             if !request.allowCredentialIds.isEmpty {
@@ -40,7 +82,7 @@ struct SystemPasskeys: PasskeyAuthorizer {
     }
 
     func register(_ creation: PasskeyCreation) async throws -> PasskeyRegistration {
-        let credential = try await PasskeyCeremony.run(stage: "register") { () -> ASAuthorizationRequest in
+        let credential = try await run(stage: "register") { () -> ASAuthorizationRequest in
             let provider = ASAuthorizationPlatformPublicKeyCredentialProvider(relyingPartyIdentifier: creation.rpId)
             let registration = provider.createCredentialRegistrationRequest(challenge: creation.challenge,
                                                                             name: creation.userName, userID: creation.userId)
@@ -79,15 +121,15 @@ private final class PasskeyCeremony: NSObject, ASAuthorizationControllerDelegate
         self.stage = stage
     }
 
-    static func run(stage: String, _ makeRequest: @MainActor @escaping () -> ASAuthorizationRequest) async throws -> ASAuthorizationCredential {
+    static func run(stage: String, authorizer: SystemPasskeys,
+                    _ makeRequest: @MainActor @escaping () -> ASAuthorizationRequest) async throws -> ASAuthorizationCredential {
         guard running == nil else { throw CoreError("passkey_failed") }
         #if canImport(UIKit)
-        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            .filter { $0.activationState == .foregroundActive }.flatMap(\.windows)
-        let window = windows.first(where: \.isKeyWindow) ?? windows.first { !$0.isHidden && $0.windowLevel == .normal }
+        let window = try await keyWindow(for: authorizer.windowSource, stage: stage)
         #else
         let window = NSApplication.shared.keyWindow ?? NSApplication.shared.mainWindow
         #endif
+        guard running == nil else { throw CoreError("passkey_failed") }
         guard let window else {
             logger.error("No presentation window for passkey \(stage, privacy: .public)")
             throw CoreError("passkey_window_unavailable")
@@ -104,6 +146,45 @@ private final class PasskeyCeremony: NSObject, ASAuthorizationControllerDelegate
         }
     }
 
+    #if canImport(UIKit)
+    private static func keyWindow(for source: PasskeyWindowSource?, stage: String) async throws -> UIWindow? {
+        // Stage Manager can activate the tapped scene after the action starts. The PRF
+        // prompt can also follow before the system has returned focus after discovery.
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(2)
+        repeat {
+            try Task.checkCancellation()
+            if let source {
+                if let scene = source.initiatingScene, let window = readyWindow(in: scene) { return window }
+            } else {
+                let windows = UIApplication.shared.connectedScenes.compactMap { connected -> UIWindow? in
+                    guard let scene = connected as? UIWindowScene else { return nil }
+                    return readyWindow(in: scene)
+                }
+                if windows.count == 1 { return windows[0] }
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        } while clock.now < deadline
+
+        let state = source?.initiatingScene?.activationState.rawValue ?? -1
+        let hasKeyWindow = source?.initiatingScene?.keyWindow != nil
+        logger.error("Passkey \(stage, privacy: .public) anchor timeout; bound=\(source != nil, privacy: .public) sceneState=\(state, privacy: .public) hasKeyWindow=\(hasKeyWindow, privacy: .public)")
+        return nil
+    }
+
+    private static func readyWindow(in scene: UIWindowScene) -> UIWindow? {
+        guard scene.activationState == .foregroundActive, let window = scene.keyWindow,
+              window.isKeyWindow, !window.isHidden, window.windowLevel == .normal,
+              let root = window.rootViewController else { return nil }
+        var controller: UIViewController? = root
+        while let current = controller {
+            if current.isBeingPresented || current.isBeingDismissed { return nil }
+            controller = current.presentedViewController
+        }
+        return window
+    }
+    #endif
+
     nonisolated func authorizationController(controller: ASAuthorizationController,
                                              didCompleteWithAuthorization authorization: ASAuthorization) {
         let credential = authorization.credential
@@ -112,13 +193,16 @@ private final class PasskeyCeremony: NSObject, ASAuthorizationControllerDelegate
 
     nonisolated func authorizationController(controller: ASAuthorizationController, didCompleteWithError error: Error) {
         let osError = error as NSError
+        let domain = osError.domain
         let code = osError.code
         let cancelled = (error as? ASAuthorizationError)?.code == .canceled
         MainActor.assumeIsolated {
-            if !cancelled {
-                Self.logger.error("Passkey \(self.stage, privacy: .public) failed with OS code \(code, privacy: .public)")
+            if cancelled {
+                finish(.failure(CoreError("passkey_cancelled")))
+            } else {
+                Self.logger.error("Passkey \(self.stage, privacy: .public) failed with \(domain, privacy: .public) code \(code, privacy: .public)")
+                finish(.failure(PasskeySystemFailure(stage: stage, domain: domain, code: code)))
             }
-            finish(.failure(CoreError(cancelled ? "passkey_cancelled" : "passkey_\(stage)_failed")))
         }
     }
 

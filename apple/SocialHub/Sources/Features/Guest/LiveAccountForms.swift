@@ -180,6 +180,10 @@ struct LiveLoginForm: View {
     @State private var busy = false
     @State private var error = ""
 
+    #if canImport(UIKit)
+    @State private var passkeyWindow = PasskeyWindowSource()
+    #endif
+
     private var byEmail: Bool { email.trimmingCharacters(in: .whitespaces).contains("@") }
     private var ready: Bool { byEmail && !password.isEmpty && code.count == 6 && code.allSatisfy(\.isNumber) }
 
@@ -199,21 +203,33 @@ struct LiveLoginForm: View {
             }
             AccountError(text: error)
         }
+        #if canImport(UIKit)
+        .background {
+            PasskeyWindowReader(source: passkeyWindow)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+        #endif
     }
 
     private func passkey() {
         guard let live = model.guest.live, !busy else { return }
+        #if canImport(UIKit)
+        let authorizer = passkeyWindow.begin()
+        #else
+        let authorizer = SystemPasskeys()
+        #endif
         busy = true
         error = ""
         Task {
             defer { busy = false }
             do {
-                try await live.passkeyLogin(SystemPasskeys())
+                try await live.passkeyLogin(authorizer)
                 model.mirrorLive()
                 model.notify("You’re logged in.")
                 done()
             } catch {
-                self.error = CoreErrors.accountMessage(error)
+                self.error = (error as? PasskeySystemFailure)?.errorDescription ?? CoreErrors.accountMessage(error)
             }
         }
     }
@@ -236,6 +252,15 @@ struct LiveLoginForm: View {
     }
 
 }
+
+#if canImport(UIKit)
+private struct PasskeyWindowReader: UIViewRepresentable {
+    let source: PasskeyWindowSource
+
+    func makeUIView(context: Context) -> UIView { UIView() }
+    func updateUIView(_ view: UIView, context: Context) { source.view = view }
+}
+#endif
 
 /// The receiving device's side of the web account dialog's Link device tab.
 struct LiveLinkDeviceForm: View {
