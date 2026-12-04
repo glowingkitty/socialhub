@@ -73,6 +73,38 @@ fn signed_out_public_posts_deliver_location_and_video_without_exposing_private_m
     assert_eq!(post["media"][0]["mime"], "video/mp4");
     assert_eq!(post["media"][0]["preview"], true);
     assert!(post["media"][0].get("key").is_none());
+    let url = format!("{}/public/posts/{public}/media/0/full", s.base);
+    let http = reqwest::blocking::Client::new();
+    let split = socialhub_crypto::stream::CHUNK_SIZE;
+    for (range, start, end) in [
+        (
+            format!("bytes={}-{}", split - 2, split + 3),
+            split - 2,
+            split + 3,
+        ),
+        (
+            "bytes=-16".to_string(),
+            public_bytes.len() - 16,
+            public_bytes.len() - 1,
+        ),
+    ] {
+        let response = http.get(&url).header("Range", range).send().unwrap();
+        assert_eq!(response.status(), 206);
+        assert_eq!(
+            response.headers()["content-range"].to_str().unwrap(),
+            format!("bytes {start}-{end}/{}", public_bytes.len())
+        );
+        assert_eq!(
+            response.bytes().unwrap().as_ref(),
+            &public_bytes[start..=end]
+        );
+    }
+    let invalid = http
+        .get(&url)
+        .header("Range", "bytes=9000000-")
+        .send()
+        .unwrap();
+    assert_eq!(invalid.status(), 416);
     for (part, bytes) in [("thumb", poster), ("full", public_bytes)] {
         let response = s.request(
             "GET",

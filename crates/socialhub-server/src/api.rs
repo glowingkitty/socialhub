@@ -199,6 +199,7 @@ async fn public_author_posts(
 async fn public_post_media(
     State(s): State<AppState>,
     Path((id, index, part)): Path<(String, usize, String)>,
+    headers: HeaderMap,
 ) -> Result<axum::response::Response> {
     opaque_id(&id)?;
     let payload: Value = sqlx::query_scalar(
@@ -220,7 +221,7 @@ async fn public_post_media(
         "poster" => &item["poster"],
         _ => return Err(ApiError::unavailable()),
     };
-    crate::media::public_media(s, &id, manifest).await
+    crate::media::public_media(s, &id, manifest, headers.get(axum::http::header::RANGE)).await
 }
 
 async fn public_replies(State(s): State<AppState>, Path(id): Path<String>) -> Result<Json<Value>> {

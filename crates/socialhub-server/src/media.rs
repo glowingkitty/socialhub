@@ -18,7 +18,7 @@ use crate::{
 use axum::{
     body::Body,
     extract::{Path, State},
-    http::{header, HeaderMap},
+    http::{header, HeaderMap, StatusCode},
     response::Response,
     routing::{get, post, put},
     Json, Router,
@@ -717,6 +717,7 @@ pub(crate) async fn public_media(
     state: AppState,
     post: &str,
     manifest: &Value,
+    range: Option<&header::HeaderValue>,
 ) -> Result<Response> {
     let mime = match manifest["mime"].as_str() {
         Some(
@@ -726,6 +727,9 @@ pub(crate) async fn public_media(
         _ => return Err(ApiError::unavailable()),
     };
     let (id, size, key) = disclosed_key(manifest, MAX_PLAINTEXT as u64)?;
+    if size == 0 {
+        return Err(ApiError::unavailable());
+    }
     let chunks = socialhub_crypto::stream::chunk_count(size);
     let linked: bool = sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM post_media p JOIN media_objects m ON m.id=p.object_id
@@ -741,9 +745,28 @@ pub(crate) async fn public_media(
     if !linked {
         return Err(ApiError::unavailable());
     }
+    let (start, end) = if let Some(range) = range {
+        let Some(bounds) = range
+            .to_str()
+            .ok()
+            .and_then(|value| public_byte_range(value, size))
+        else {
+            return Ok(Response::builder()
+                .status(StatusCode::RANGE_NOT_SATISFIABLE)
+                .header(header::CONTENT_RANGE, format!("bytes */{size}"))
+                .body(Body::empty())
+                .expect("public media range response"));
+        };
+        bounds
+    } else {
+        (0, size - 1)
+    };
+    let stride = CHUNK_SIZE as u64;
+    let first = start / stride;
+    let last = end / stride;
     let id = id.to_owned();
     let key = std::sync::Arc::new(key);
-    let stream = futures_util::stream::iter(0..chunks).then(move |index| {
+    let stream = futures_util::stream::iter(first..=last).then(move |index| {
         let object = chunk_storage_key(&id, index as i32);
         let objects = state.objects.clone();
         let key = key.clone();
@@ -752,16 +775,42 @@ pub(crate) async fn public_media(
             let plain = key
                 .open(index, index + 1 == chunks, &ciphertext)
                 .map_err(|_| ApiError::invalid("media_integrity_failed"))?;
-            Ok::<_, ApiError>(axum::body::Bytes::copy_from_slice(&plain))
+            let offset = index * stride;
+            let lower = start.saturating_sub(offset) as usize;
+            let upper = (end - offset + 1).min(plain.len() as u64) as usize;
+            Ok::<_, ApiError>(axum::body::Bytes::copy_from_slice(&plain[lower..upper]))
         }
     });
-    Ok(Response::builder()
+    let mut response = Response::builder()
         .header(header::CONTENT_TYPE, mime)
-        .header(header::CONTENT_LENGTH, size)
+        .header(header::CONTENT_LENGTH, end - start + 1)
+        .header(header::ACCEPT_RANGES, "bytes")
         .header(header::CACHE_CONTROL, "private, no-store")
-        .header("x-content-type-options", "nosniff")
+        .header("x-content-type-options", "nosniff");
+    if range.is_some() {
+        response = response
+            .status(StatusCode::PARTIAL_CONTENT)
+            .header(header::CONTENT_RANGE, format!("bytes {start}-{end}/{size}"));
+    }
+    Ok(response
         .body(Body::from_stream(stream))
         .expect("public media response"))
+}
+
+fn public_byte_range(value: &str, size: u64) -> Option<(u64, u64)> {
+    let end = size.checked_sub(1)?;
+    let (left, right) = value.strip_prefix("bytes=")?.split_once('-')?;
+    if left.is_empty() {
+        let suffix: u64 = right.parse().ok()?;
+        return (suffix > 0).then(|| (size.saturating_sub(suffix), end));
+    }
+    let start: u64 = left.parse().ok()?;
+    let end = if right.is_empty() {
+        end
+    } else {
+        end.min(right.parse().ok()?)
+    };
+    (start <= end).then_some((start, end))
 }
 
 #[cfg(test)]

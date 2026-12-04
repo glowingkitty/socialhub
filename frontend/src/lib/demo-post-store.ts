@@ -95,7 +95,8 @@ async function measure(blob: Blob) {
  * the thumb first (grid, and its size reserves the card's space), then the feed variant. The full
  * photo or the video loads only when the viewer opens it (`loadFullMedia`).
  */
-export function registerRemoteMedia(postId: string, items: RemoteMediaItem[], load: (index: number, part: RemoteMediaPart) => Promise<ArrayBuffer>) {
+export function registerRemoteMedia(postId: string, items: RemoteMediaItem[], load: (index: number, part: RemoteMediaPart) => Promise<ArrayBuffer>,
+  publicVideo?: (index: number) => string) {
   if (!items.length || mediaByPost.has(postId) || remoteLoading.has(postId)) return;
   remoteLoading.add(postId);
   remoteFull.set(postId, { items, load });
@@ -106,10 +107,12 @@ export function registerRemoteMedia(postId: string, items: RemoteMediaItem[], lo
       // Posts from before the variants: the full photo stands in for the missing sizes.
       const small = item.preview || item.feed || kind === "video";
       const full = small ? undefined : new Blob([await load(item.index, "full")], { type: item.mime });
-      const thumb = item.preview ? new Blob([await load(item.index, "thumb")]) : full ?? new Blob([await load(item.index, "feed")]);
-      const { width, height } = await measure(thumb);
-      const thumbnail = URL.createObjectURL(thumb);
-      views.push({ kind, source: full ? URL.createObjectURL(full) : "", feed: thumbnail, thumbnail, width, height });
+      const part = item.preview ? "thumb" : item.feed ? "feed" : item.poster ? "poster" : undefined;
+      const thumb = full ?? (part ? new Blob([await load(item.index, part)]) : undefined);
+      const { width, height } = thumb ? await measure(thumb) : { width: 4, height: 3 };
+      const thumbnail = thumb ? URL.createObjectURL(thumb) : "";
+      const source = full ? URL.createObjectURL(full) : (kind === "video" ? publicVideo?.(item.index) ?? "" : "");
+      views.push({ kind, source, feed: thumbnail, thumbnail, width, height });
     }
     mediaByPost.set(postId, views);
     changed();

@@ -22,11 +22,12 @@ export function publicPhotoUrl(id?: string, version?: number | null): string {
 
 export function registerPublicPostMedia(post: PublicPost) {
   if (!post.media?.length) return;
+  const mediaURL = (index: number, part: string) => `${API_URL}/public/posts/${encodeURIComponent(post.id)}/media/${index}/${part}`;
   registerRemoteMedia(post.id, post.media, async (index, part) => {
-    const response = await fetch(`${API_URL}/public/posts/${encodeURIComponent(post.id)}/media/${index}/${part}`);
+    const response = await fetch(mediaURL(index, part));
     if (!response.ok) throw new Error("Public post media couldn’t load.");
     return response.arrayBuffer();
-  });
+  }, index => mediaURL(index, "full"));
 }
 
 export function publicPostView(post: PublicPost, authorId: string): Post {
