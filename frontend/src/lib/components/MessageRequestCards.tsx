@@ -45,6 +45,8 @@ export default function MessageRequestCards({ requests: given, onAccept, onDecli
   const [reporting, setReporting] = useState<MessageRequest | null>(null);
   const [blockAsk, setBlockAsk] = useState<{ request: MessageRequest; hide: () => void } | null>(null);
   const [status, setStatus] = useState("");
+  /** The card stack says this itself while cards are left. */
+  const [declined, setDeclined] = useState("");
   const requests = given ?? (REAL_BACKEND ? social.messageIncoming : demoMessageRequests());
   const api = backend().messageRequests;
 
@@ -53,9 +55,11 @@ export default function MessageRequestCards({ requests: given, onAccept, onDecli
     if (chatId && !given) void goto(sectionHref("chats", { preservePanel: false, query: { panel: `chat:${chatId}` } }));
   }
   async function decline(request: MessageRequest) {
-    if (onDecline) return onDecline(request);
-    if (api) await api.decline(request.id);
+    if (onDecline) await onDecline(request);
+    else if (api) await api.decline(request.id);
     else declineDemoMessageRequest(request.id);
+    // The stack goes once the last request is declined: the status stays here.
+    setDeclined(MESSAGE_COPY.rejected(request));
   }
   async function block(request: MessageRequest, hide: () => void) {
     await backend().block?.(request.personId);
@@ -67,7 +71,7 @@ export default function MessageRequestCards({ requests: given, onAccept, onDecli
     setBlockAsk(null);
   }
 
-  if (!requests.length && !status) return null;
+  if (!requests.length && !status && !declined) return null;
   return (
     <div className="message-request-cards" data-component="MessageRequestCards">
       {requests.length ? (
@@ -98,7 +102,7 @@ export default function MessageRequestCards({ requests: given, onAccept, onDecli
           </div>
         </div>
       ) : null}
-      {status ? <p className="request-status" role="status">{status}</p> : null}
+      {status || (declined && !requests.length) ? <p className="request-status" role="status">{status || declined}</p> : null}
       {reporting ? (
         <ReportDialog kind="message_request" encrypted onClose={() => setReporting(null)} onSend={async (reason, note) => {
           await backend().posts?.report?.({ kind: "message_request", id: reporting.id, reason, note, text: reporting.text ?? "" });
