@@ -25,7 +25,8 @@ struct PlacePicker: View {
     /// After a scan: locate right away when location is already granted (never prompts by itself).
     var autoLocate = false
     /// Events and spaces: the closest one within 300 m is preferred over map places.
-    var gatherings: [MeetingPlace] = []
+    /// Events (only from 2 h before they start until 2 h after they end) and spaces.
+    var gatherings: [GatheringPlace] = []
     var previousPlaces: [MeetingPlace] = []
     /// What the place is for: where you met someone (add contact) or where a post is from (composer).
     var purpose: PlacePurpose = .met
@@ -375,9 +376,10 @@ struct PlacePicker: View {
             stage = .here
             nearbyState = .loading
             showNearby = true
-            // A nearby event or space comes first: that is most likely where you met (or posted from).
-            let gathering = PrivateProfile.nearestGathering(to: here, in: gatherings).map {
-                NearbyPlace(id: "gathering:\($0.place.name)", place: $0.place, kind: "Event or space", distance: $0.distance)
+            // A nearby event (only while it is on, about to start or just ended) or space comes
+            // first: that is most likely where you met (or posted from).
+            let gathering = PrivateProfile.nearestGathering(to: here, in: gatherings, now: Date()).map {
+                NearbyPlace(id: "gathering:\($0.place.name)", place: $0.place, kind: $0.label, distance: $0.distance)
             }
             let position = CLLocation(latitude: here.latitude, longitude: here.longitude)
             var seen: Set<String> = []

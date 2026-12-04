@@ -29,7 +29,7 @@ struct ContactFormView: View {
     /// After a scan: find where you met from your position right away (when location is granted).
     var autoLocate = false
     /// Events and spaces you might be at right now: preferred as "where you met" when close by.
-    var gatherings: [MeetingPlace] = []
+    var gatherings: [GatheringPlace] = []
     let onAddPlatform: (TypedPlatform) -> Void
     let onSave: () -> Void
     let onOpenContact: (String) -> Void

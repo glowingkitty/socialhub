@@ -183,21 +183,92 @@ public enum PrivateProfile {
         return 2 * 6_371_000 * asin(min(1, sqrt(h)))
     }
 
-    /// The closest event or space within `gatheringRadius` of where you are: most likely where
-    /// you met.
-    public static func nearestGathering(to here: GeoPoint, in gatherings: [MeetingPlace]) -> (place: MeetingPlace, distance: Double)? {
-        gatherings.compactMap { place in place.point.map { (place: place, distance: metres(here, $0)) } }
-            .filter { $0.distance <= gatheringRadius }
-            .min { $0.distance < $1.distance }
+    /// Events are suggested from this long before they start until this long after they end
+    /// (web `EVENT_RELEVANCE_MARGIN_MS`).
+    public static let eventRelevanceMargin: TimeInterval = 2 * 60 * 60
+    /// An event without an end time is assumed to last 3 hours, a typical meetup or evening
+    /// (web `ASSUMED_EVENT_DURATION_MS`).
+    public static let assumedEventDuration: TimeInterval = 3 * 60 * 60
+
+    /// "40 min" under an hour, else whole hours ("1 h", "2 h").
+    private static func span(_ seconds: TimeInterval) -> String {
+        seconds < 3600 ? "\(max(1, Int((seconds / 60).rounded()))) min" : "\(Int((seconds / 3600).rounded())) h"
     }
 
-    /// Events and spaces as meeting places (web ContactForm `gatherings`).
-    public static func gatheringPlaces(events: [EventItem], spaces: [SpaceItem], fixtures: DemoFixtures? = nil) -> [MeetingPlace] {
-        let records: [any GatheringRecord] = events.map { $0 as any GatheringRecord } + spaces.map { $0 as any GatheringRecord }
-        return records.map { item in
+    /// An RFC 3339 instant; a time without an offset is read in this device's time zone.
+    static func instant(_ value: String?) -> Date? {
+        guard let value, !value.isEmpty else { return nil }
+        if let date = ItemDates.date(value) { return date }
+        let local = DateFormatter()
+        local.locale = Locale(identifier: "en_US_POSIX")
+        local.timeZone = .current
+        for format in ["yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm"] {
+            local.dateFormat = format
+            if let date = local.date(from: value) { return date }
+        }
+        return nil
+    }
+
+    /// The picker's label for an event or space at `now` ("Event · now", "Event · starts in 40 min",
+    /// "Event · ended 1 h ago", "Space · hackerspace"), or nil while an event is not relevant: more
+    /// than 2 h before its start or after its end, or without a readable start time. Times are
+    /// RFC 3339 instants with their offset, so they compare correctly in any time zone. Spaces are
+    /// never time-limited. Web counterpart: gathering-geo.ts `gatheringLabel`.
+    public static func gatheringLabel(_ gathering: GatheringTiming, now: Date) -> String? {
+        switch gathering {
+        case .space(let kind):
+            let kind = kind?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() ?? ""
+            return kind.isEmpty ? "Space" : "Space · \(kind)"
+        case .event(let startsAt, let endsAt):
+            guard let start = instant(startsAt) else { return nil }
+            let end = instant(endsAt).flatMap { $0 < start ? nil : $0 } ?? start.addingTimeInterval(assumedEventDuration)
+            guard now >= start.addingTimeInterval(-eventRelevanceMargin), now <= end.addingTimeInterval(eventRelevanceMargin) else { return nil }
+            if now < start { return "Event · starts in \(span(start.timeIntervalSince(now)))" }
+            if now < end { return "Event · now" }
+            let ago = now.timeIntervalSince(end)
+            return ago < 60 ? "Event · just ended" : "Event · ended \(span(ago)) ago"
+        }
+    }
+
+    /// The closest event or space within `gatheringRadius` of where you are that is relevant at
+    /// `now` (events only around their time), with its label: most likely where you met.
+    public static func nearestGathering(to here: GeoPoint, in gatherings: [GatheringPlace], now: Date) -> (place: MeetingPlace, label: String, distance: Double)? {
+        var best: (place: MeetingPlace, label: String, distance: Double)?
+        for item in gatherings {
+            guard let point = item.place.point else { continue }
+            let distance = metres(here, point)
+            guard distance <= gatheringRadius, distance < (best?.distance ?? .infinity),
+                  let label = gatheringLabel(item.gathering, now: now) else { continue }
+            best = (item.place, label, distance)
+        }
+        return best
+    }
+
+    /// Events and spaces as places to pick (web gathering-geo.ts `gatheringPlaces`).
+    public static func gatheringPlaces(events: [EventItem], spaces: [SpaceItem], fixtures: DemoFixtures? = nil) -> [GatheringPlace] {
+        func place(_ item: some GatheringRecord) -> MeetingPlace {
             let point = Gatherings.point(item, fixtures: fixtures)
             return MeetingPlace(name: item.title, address: item.address, latitude: point.latitude, longitude: point.longitude,
                                 source: "nearby")
         }
+        return events.map { GatheringPlace(place: place($0), gathering: .event(startsAt: $0.startsAt, endsAt: $0.endsAt)) }
+            + spaces.map { GatheringPlace(place: place($0), gathering: .space(kind: $0.category.isEmpty ? nil : $0.category)) }
+    }
+}
+
+/// An event with its times (RFC 3339) or a space with its kind (e.g. "Hackerspace").
+public enum GatheringTiming: Hashable, Sendable {
+    case event(startsAt: String?, endsAt: String?)
+    case space(kind: String?)
+}
+
+/// A place the picker may suggest: the meeting place plus what kind of gathering it is
+/// (web `GatheringPlace`).
+public struct GatheringPlace: Hashable, Sendable {
+    public var place: MeetingPlace
+    public var gathering: GatheringTiming
+    public init(place: MeetingPlace, gathering: GatheringTiming) {
+        self.place = place
+        self.gathering = gathering
     }
 }

@@ -178,6 +178,15 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Time-aware event suggestions in the shared place picker (web and Apple together, 4 Dec 2026):
+  events only from 2 h before the start until 2 h after the end (3 h assumed without an end time),
+  spaces always, labelled "Event · now", "Event · starts in 40 min", "Event · ended 1 h ago",
+  "Space · hackerspace". Logic in SocialHubKit `PrivateProfile.gatheringLabel` /
+  `nearestGathering(to:in:now:)` (web `frontend/src/lib/gathering-geo.ts`). Kit:
+  `GatheringSuggestionsTests` (all cases) and the updated
+  `ConnectFlowTests.testAnEventOrSpaceWithin300MetresIsPreferred`; kit compiled locally
+  (`--build-tests`). Parity differences: none (the web now also keeps the nearby event or space
+  when map places fail to load, as Apple did).
 - Public profiles in People and message requests (web `9e169ed`, ported 4 Dec 2026;
   docs/specs/message-requests.md). Kit: `PublicDirectoryTests`, `LivePublicDirectoryTests`,
   `MessageRequestsTests` (incl. `testChatMessageCarriesTheRequestFlag`, `testReportKindAndBanner`),
