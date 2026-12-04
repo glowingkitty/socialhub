@@ -60,10 +60,12 @@ Version 0.2.0 talks to the live API (`SocialHubAPIURL` in Info.plist, from build
 `SOCIALHUB_API_URL=… scripts/apple-testflight.sh`). Both apps share bundle id `dev.socialhub.app`
 and one App Store Connect app record. Build number = UTC timestamp (`yyyymmddHHMM`).
 
-On 4 December 2026, App Store Connect cleared macOS build `202612040304` for the internal Team
-group. The app came from archive source `ee58343717fe`. App Store Connect recorded
-`usesNonExemptEncryption: false`, and the TestFlight notes were set. The earlier macOS build
-`202612040002` omitted the classification and still shows Missing Compliance.
+On 4 December 2026, App Store Connect made iOS and iPadOS build `202612040342` and macOS build
+`202612040304` available to the internal Team group. Their archive sources are `9d5c668ebd91`
+and `ee58343717fe`, respectively. The iOS archive includes the independent watchOS 26 app with
+both `arm64` and `arm64_32`. App Store Connect recorded `usesNonExemptEncryption: false` on both
+builds, and the TestFlight notes were set. The earlier macOS build `202612040002` omitted the
+classification and still shows Missing Compliance.
 
 **Normal way: from the dev server** (nobody needs to be at the Mac, it only has to be awake):
 ```sh
@@ -185,7 +187,8 @@ For French App Store distribution, upload the requested declaration and record t
 ### Apple Watch
 
 The watchOS 26 app uses the Rust core and a device-only Keychain. It installs independently
-and talks to the same API over URLSession. Link through a signed-in iPhone, iPad, Mac, or browser.
+and talks to the same API over URLSession. The release includes the two Watch device architectures.
+Link through a signed-in iPhone, iPad, Mac, or browser.
 The short pairing page and the native Account settings both require explicit code confirmation.
 The iPhone connection also offers a voice call handoff. The current LiveKit XCFramework has
 no watchOS slice for wrist audio. Chat and catalog operations use the watch's own connection.
