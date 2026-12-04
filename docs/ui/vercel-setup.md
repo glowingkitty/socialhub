@@ -1,6 +1,22 @@
 # Separate Vercel UI testing project
 
-## Current staging deployment, 4 December 2026 (People cards and event suggestions)
+## Current staging deployment, 4 December 2026 (profile and message request corrections)
+
+Browser bundle `index-DVxbt7DW.js` (`dpl_DZBoqg3rMdc64jVLiPXjYCYn4ANu`) and the Rust API at
+`4b48877` (migration `0039_synthetic_accounts`) apply the owner's corrections to
+[public profiles and message requests](../specs/message-requests.md):
+- Public profiles open the regular profile screen.
+- Message requests are sent from the regular chat.
+- Test and check accounts are hidden from discovery: 99 are flagged, and the live directory
+  lists only real profiles.
+
+- `E2B shell passed c543943320fe 3m12s` covered the synthetic accounts and the legacy upgrade test.
+- `E2B frontend passed f1c9cbd10258 1m36s`.
+- `E2B web-core failed(1) 4b488771df09 6m05s`: the request chat flow (two accounts, before and
+  after acceptance) and privacy passed. The two guest-preview failures (signup button, pinch)
+  fail the same way on `e98b624`.
+
+## Earlier staging deployment, 4 December 2026 (People cards and event suggestions)
 
 Browser bundle `index-WUw3BseH.js` (`dpl_8zLgwtrDnDYompnHqtwXBShUock3`, web source `4951143`; the
 Rust API stays at `58e062771a93`). People cards show the large profile picture or initials at rest
