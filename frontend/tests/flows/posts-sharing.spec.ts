@@ -33,6 +33,7 @@ test('the author changes who can see a post in both directions and is told peopl
   await dialog.getByRole('button', { name: 'Change', exact: true }).click();
   await expect(audience).toHaveAttribute('data-audience', 'public');
   await expect(audience.locator('[data-audience-icon="globe"]')).toBeVisible();
+  await expect(pin.locator('.author strong')).toHaveText('Alex');
 
   await pin.getByRole('button', { name: 'Post options' }).click();
   await page.getByRole('menuitem', { name: 'Change who can see this' }).click();

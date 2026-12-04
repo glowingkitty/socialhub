@@ -67,15 +67,12 @@ lines), `crates/socialhub-server/src/calls.rs` (rules, signal relay, TURN creden
   screen readers), derived from the call's keys, with one line: "Compare these with Lena: if you
   both see the same four, nobody else can listen in." **Done** or Escape hides them. Different
   emoji mean the call is not the one the other side sees (end the call).
-- **History** (owner, 30 Nov 2026): every call event is a **system event** in the chat, one
-  centred, muted line like the group events, in time order between the messages, never a button:
-  "Voice call started" / "Video call started" when the call connects, "Call ended · 4 min 12 s"
-  (under a minute "48 s", whole minutes "4 min", over an hour "1 h 2 min") when it ends, and as
-  before "Missed voice call", "Declined voice call", "Call cancelled". Several lines stack one below
-  the other. A missed incoming call uses the accent colour. Each line is an end-to-end encrypted
-  chat message written by the caller's device, so it shows on every device of both people; the
-  apps build the text from its record (`{"call": {media, outcome, seconds, caller}}`, outcome
-  `started` or the end).
+- **History**: call bubbles appear in chronological order between messages. Each includes the
+  call type, outcome, time and direction. Incoming bubbles appear on the left and outgoing ones
+  on the right. The outcome shows "Voice call started" or "Video call started" when the call
+  connects, "Call ended · 4 min 12 s" when it ends, or the reason if it never connected, such as
+  "Missed voice call". A missed incoming call uses the accent colour. The caller's device writes
+  the end-to-end encrypted record (`{"call": {media, outcome, seconds, caller}}`) for both people.
 - **Settings → Privacy → "Always relay calls to hide my IP address"**. Calls with people you
   have not met in person are always relayed (see Privacy).
 - Accessibility: every control has a label, the timer is announced only on change of state

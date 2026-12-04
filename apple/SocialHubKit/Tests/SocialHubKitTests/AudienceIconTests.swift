@@ -88,6 +88,8 @@ final class AudienceIconTests: XCTestCase {
         XCTAssertEqual(DisplayName.postAuthor(lena, post: met), "Lena Brandt")
         XCTAssertEqual(DisplayName.postAuthor(lena, post: close), "Lena Brandt")
         XCTAssertEqual(DisplayName.postAuthor(lena, post: open), "lena", "strangers never see a private name")
+        XCTAssertEqual(DisplayName.postAuthor(lena, post: open, own: true), "Lena Brandt")
+        XCTAssertEqual(DisplayName.postAuthor(lena, post: open, sharedLink: true, own: true), "lena")
         XCTAssertEqual(DisplayName.postAuthor(lena, post: met, sharedLink: true), "lena", "a share link shows the username")
         // Without a private name: the shown name (web `privateNameOf`).
         let marco = try XCTUnwrap(fixtures.people.first { $0.id == "marco" })
