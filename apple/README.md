@@ -1917,6 +1917,15 @@ reminder cancelled on another device before this device syncs) will need:
 
 ## Pending web changes
 
+- **One passkey assertion and manual contact covers, 4 Dec 2026.** The updated login takes the
+  account email so the first assertion receives the selected credential’s existing PRF salt.
+  Existing passkeys keep their encrypted wrappers. Chromium’s virtual authenticator recorded
+  one assertion during sign-in, and existing encrypted contact data opened. Browser proof covers
+  both the saved background and generated placeholder in the square card and full profile.
+  Staging serves the scoped revision `f9ccb2b`. Native source `3208cb2` is on main. The Mac
+  has insufficient disk space for the next archive. Apple device confirmation is pending.
+
+
 - **Public profiles in People and message requests, 4 Dec 2026.** Ported from web `9e169ed`
   (docs/specs/message-requests.md): the directory after your circles, the "Wants to message you"
   stack, the Message sheet, Settings and Edit profile. The app target was only `swiftc -parse`d on
