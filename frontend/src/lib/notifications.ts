@@ -5,7 +5,7 @@
  */
 import { observable } from "./store";
 
-export type BannerKind = "request" | "accepted" | "message" | "moderation";
+export type BannerKind = "request" | "message-request" | "accepted" | "message" | "moderation";
 export interface Banner {
   id: string;
   kind: BannerKind;

@@ -90,10 +90,11 @@ const personId = (id: string) => id === session.status?.account?.id ? "me" : AUT
  */
 // Someone you haven't met (a message request) has no private or card name: keep the public
 // name the People directory gave them rather than falling back to the username.
+/** Public names from message requests (sent or received, accepted ones too), by person id. */
+const requestNames = new Map<string, string>();
 const publicName = (id: string) => {
   const key = personId(id);
-  return demo.people.find((p) => p.id === key && p.publicDirectory && !p.connected)?.name
-    || [...social.messageOutgoing, ...social.messageIncoming].find((r) => r.personId === key)?.name;
+  return demo.people.find((p) => p.id === key && p.publicDirectory && !p.connected)?.name || requestNames.get(key);
 };
 const peerName = (person: CorePerson) =>
   person.private_name || displayName(person.id, person.card_name || publicName(person.id) || person.username);
@@ -916,6 +917,7 @@ interface CoreMessageRequest {
 function messageRequestView(row: CoreMessageRequest): MessageRequest {
   const id = personId(row.person.id);
   const avatar = publicPhotoUrl(row.person.id, row.person.photo_version);
+  if (row.person.name) requestNames.set(id, row.person.name);
   return {
     id: row.id, personId: id, name: row.person.name || row.person.username, username: row.person.username,
     city: row.person.city, avatar: avatar || avatarSrc({ id, name: row.person.name, avatar: "" }),

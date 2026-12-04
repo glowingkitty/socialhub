@@ -8,6 +8,7 @@ import "./NotificationBanner.css";
 
 const label: Record<Banner["kind"], string> = {
   request: "Connection request",
+  "message-request": "Message request",
   accepted: "Connection accepted",
   message: "New message",
   moderation: "Moderation",

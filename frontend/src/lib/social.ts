@@ -129,7 +129,7 @@ export async function pollSocial() {
         for (const request of pendingIn) {
           if (!known.has(request.id))
             pushBanner({
-              id: `message-request-${request.id}`, kind: "request", title: `${request.name} wants to message you`,
+              id: `message-request-${request.id}`, kind: "message-request", title: `${request.name} wants to message you`,
               body: "Tap to read their first message in People", avatar: request.avatar,
               href: sectionHref("people", { preservePanel: false, query: { requests: "1" } }),
             });
