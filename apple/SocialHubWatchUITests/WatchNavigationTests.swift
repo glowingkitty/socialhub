@@ -21,7 +21,10 @@ final class WatchNavigationTests: XCTestCase {
         let menu = app.buttons["watch-section-menu"].firstMatch
         for section in ["people", "posts", "events", "spaces", "chats"] {
             menu.tap()
-            app.buttons["watch-tab-\(section)"].firstMatch.tap()
+            let choice = app.buttons["watch-tab-\(section)"].firstMatch
+            if !choice.isHittable { app.swipeUp() }
+            XCTAssertTrue(choice.waitForExistence(timeout: 5))
+            choice.tap()
             XCTAssertTrue(app.staticTexts[section == "chats" ? "Lena" : section.capitalized].firstMatch.exists)
         }
         app.staticTexts["Lena"].tap()
