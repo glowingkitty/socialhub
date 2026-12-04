@@ -193,6 +193,8 @@ if (( resume )); then
     || die "the archive's source commit is invalid or does not precede this release"
   git diff --quiet "$original" "$commit" -- . ':(exclude)scripts/apple-testflight.sh' \
     ':(exclude)scripts/apple-remote-release.sh' ':(exclude)apple/scripts/mac-free-space.sh' \
+    ':(exclude)apple/scripts/asc-release-profiles.swift' ':(exclude)apple/README.md' \
+    ':(exclude)apple/SocialHubKit/Tests' ':(exclude)frontend/tests' ':(exclude)docs' \
     || die "application source changed since the saved archives"
   (( ! ios )) || grep -q '^\*\* ARCHIVE SUCCEEDED \*\*$' "$out/archive-SocialHub-iOS.log" || die "no successful iOS archive"
   (( ! mac )) || grep -q '^\*\* ARCHIVE SUCCEEDED \*\*$' "$out/archive-SocialHub-macOS.log" || die "no successful macOS archive"

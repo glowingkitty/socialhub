@@ -132,14 +132,35 @@ let profileTypes = watchOnly ? [("watchOS", "IOS_APP_STORE", "mobileprovision")]
     [("iOS", "IOS_APP_STORE", "mobileprovision"), ("macOS", "MAC_APP_STORE", "provisionprofile")]
 for (label, type, ext) in profileTypes {
     let name = "SocialHub \(label) App Store release \(build)"
-    let body: JSON = ["data": ["type": "profiles", "attributes": ["name": name, "profileType": type],
-                               "relationships": ["bundleId": ["data": ["type": "bundleIds", "id": bundle]],
-                                                 "certificates": ["data": [["type": "certificates", "id": certificateID]]]]]]
-    let (status, created) = await request("POST", "/v1/profiles", body: body)
-    guard status == 201, let attributes = (created["data"] as? JSON)?["attributes"] as? JSON,
+    let (lookupStatus, found) = await request("GET", "/v1/profiles", query: [
+        ("filter[name]", name), ("filter[profileType]", type), ("filter[profileState]", "ACTIVE"),
+        ("include", "bundleId,certificates")
+    ])
+    guard lookupStatus == 200 else { fail(1, "could not look up \(name): \(lookupStatus) \(errorText(found))") }
+    let existing = (found["data"] as? [JSON])?.first { entry in
+        guard let attributes = entry["attributes"] as? JSON, attributes["name"] as? String == name,
+              let relationships = entry["relationships"] as? [String: JSON],
+              let profileBundle = relationships["bundleId"]?["data"] as? JSON,
+              let profileCertificates = relationships["certificates"]?["data"] as? [JSON] else { return false }
+        return profileBundle["id"] as? String == bundle && profileCertificates.contains { $0["id"] as? String == certificateID }
+    }
+    let profile: JSON
+    if let existing {
+        profile = existing
+    } else {
+        let body: JSON = ["data": ["type": "profiles", "attributes": ["name": name, "profileType": type],
+                                   "relationships": ["bundleId": ["data": ["type": "bundleIds", "id": bundle]],
+                                                     "certificates": ["data": [["type": "certificates", "id": certificateID]]]]]]
+        let (status, created) = await request("POST", "/v1/profiles", body: body)
+        guard status == 201, let newProfile = created["data"] as? JSON else {
+            fail(1, "could not create \(name): \(status) \(errorText(created))")
+        }
+        profile = newProfile
+    }
+    guard let attributes = profile["attributes"] as? JSON,
           let content = attributes["profileContent"] as? String, let data = Data(base64Encoded: content),
           let uuid = attributes["uuid"] as? String, UUID(uuidString: uuid) != nil else {
-        fail(1, "could not create \(name): \(status) \(errorText(created))")
+        fail(1, "the App Store profile for \(name) is missing its content or UUID")
     }
     let file = URL(fileURLWithPath: "\(folder)/\(uuid).\(ext)")
     do { try data.write(to: file, options: .atomic) } catch { fail(1, "could not install \(name)") }
