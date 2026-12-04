@@ -84,4 +84,19 @@ mod tests {
         assert!(attached_to("http://example.com/checklist", &value).is_none());
         assert!(attached_to("https://user@example.com", &value).is_none());
     }
+
+    #[test]
+    fn only_a_small_jpeg_is_attached_as_a_thumbnail() {
+        let url = "https://example.com/checklist";
+        for (height, accepted) in [(160, true), (161, false)] {
+            let mut jpeg = Vec::new();
+            image::codecs::jpeg::JpegEncoder::new(&mut jpeg)
+                .encode_image(&image::RgbImage::new(32, height))
+                .unwrap();
+            assert_eq!(
+                attached_to(url, &json!({"thumbnail": STANDARD.encode(jpeg)})).is_some(),
+                accepted
+            );
+        }
+    }
 }

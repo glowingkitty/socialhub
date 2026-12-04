@@ -49,6 +49,7 @@ public struct ChatReaction: Codable, Hashable, Identifiable, Sendable {
 public struct ChatMessageDetails: Codable, Hashable, Sendable {
     public var sequence: Int?
     public var replyTo: String?
+    public var linkPreview: ChatLinkPreview?
     public var edited: Bool?
     public var editedAt: Int?
     public var deleted: Bool?
@@ -64,6 +65,7 @@ public struct ChatMessageDetails: Codable, Hashable, Sendable {
     public init(wire: JSONValue, personId: (String) -> String) {
         sequence = wire["sequence"].int
         replyTo = wire["reply_to"].text
+        linkPreview = ChatLinkPreview(wire: wire["link_preview"])
         edited = wire["edited"].bool
         editedAt = wire["edited_at"].int
         deleted = wire["deleted"].bool
@@ -128,6 +130,7 @@ extension Conversation {
         case let .edit(id, text):
             update(id) {
                 $0.text = text
+                $1.linkPreview = nil
                 $1.edited = true
                 $1.editedAt = Int(Date().timeIntervalSince1970 * 1000)
             }

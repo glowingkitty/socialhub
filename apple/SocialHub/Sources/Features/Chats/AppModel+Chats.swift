@@ -39,14 +39,15 @@ extension AppModel {
         state.markRead(id)
     }
 
-    func sendChatMessage(_ text: String, in conversationId: String, replyTo: String? = nil) {
+    func sendChatMessage(_ text: String, in conversationId: String, replyTo: String? = nil, linkPreview: ChatLinkPreview? = nil) {
         if guest.isLive {
-            sendLive(text, in: conversationId, replyTo: replyTo)
+            sendLive(text, in: conversationId, replyTo: replyTo, linkPreview: linkPreview)
             return
         }
         var message = ChatMessages.make(text: text)
         var details = ChatMessageDetails()
         details.replyTo = replyTo
+        details.linkPreview = linkPreview
         details.sequence = Int(Date().timeIntervalSince1970 * 1000)
         message.details = details
         state.sendMessage(message, to: conversationId)
@@ -115,6 +116,7 @@ extension AppModel {
             var forwarded = ChatMessages.make(text: message.text, sticker: message.sticker)
             var details = ChatMessageDetails()
             details.forwarded = true
+            details.linkPreview = message.details?.linkPreview
             details.sequence = Int(Date().timeIntervalSince1970 * 1000)
             forwarded.details = details
             forwarded.media = message.media
@@ -157,7 +159,8 @@ extension AppModel {
     }
 
     /// Sends text (and for accounts a file) through the core, then shows the new message.
-    func sendLive(_ text: String, in conversationId: String, file: URL? = nil, replyTo: String? = nil) {
+    func sendLive(_ text: String, in conversationId: String, file: URL? = nil, replyTo: String? = nil,
+                  linkPreview: ChatLinkPreview? = nil) {
         guard let live = guest.live else { return }
         Task { @MainActor in
             do {
@@ -167,7 +170,7 @@ extension AppModel {
                     defer { if scoped { file.stopAccessingSecurityScopedResource() } }
                     attachment = (file.lastPathComponent, try Data(contentsOf: file))
                 }
-                try await live.send(text, in: conversationId, file: attachment, replyTo: replyTo)
+                try await live.send(text, in: conversationId, file: attachment, replyTo: replyTo, linkPreview: linkPreview)
                 mirrorLive()
             } catch {
                 notify(CoreErrors.message(error, fallback: "Couldn’t send the message. Try again."))

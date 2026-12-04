@@ -52,6 +52,20 @@ final class FFICore: CoreBridge, @unchecked Sendable {
         throw CoreError(envelope["error"].string ?? "core_failed")
     }
 
+    static func fetchLinkPreview(_ address: URL) async throws -> ChatLinkPreview? {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<ChatLinkPreview?, Error>) in
+            // A third-party site can be slow. Its fetch never queues behind chat operations
+            // or holds up the authenticated core's serial queue.
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(with: Result {
+                    try address.absoluteString.withCString {
+                        ChatLinkPreview(wire: try Self.unwrap(sh_core_link_preview($0)))
+                    }
+                })
+            }
+        }
+    }
+
     func call(_ op: String, _ args: JSONValue, bytes: Data?) async throws -> JSONValue {
         let json = args.isNull ? "{}" : args.jsonText
         return try await run { handle in

@@ -12,6 +12,7 @@ SHCore *sh_core_new(const char *api_url);
 void sh_core_free(SHCore *core);
 char *sh_core_restore(SHCore *core, const char *record_json, const char *master_b64);
 char *sh_core_call(SHCore *core, const char *op, const char *args_json, const uint8_t *bytes, size_t len);
+char *sh_core_link_preview(const char *address);
 char *sh_core_take_journal(SHCore *core);
 char *sh_core_master(SHCore *core);
 uint8_t *sh_core_contact_photo(SHCore *core, const char *id, size_t *len, char **error);

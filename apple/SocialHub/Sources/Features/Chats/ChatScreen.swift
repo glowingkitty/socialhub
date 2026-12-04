@@ -272,10 +272,12 @@ struct ChatScreen: View {
         }
     }
 
-    private func send(_ text: String) {
+    private func send(_ text: String, preview: ChatLinkPreview?) {
         model.guest.require(.chat) {
             Haptics.tap()
-            withAnimation(Motion.small(reduced: reduced)) { model.sendChatMessage(text, in: conversationId, replyTo: reply?.id) }
+            withAnimation(Motion.small(reduced: reduced)) {
+                model.sendChatMessage(text, in: conversationId, replyTo: reply?.id, linkPreview: preview)
+            }
             reply = nil
         }
     }
@@ -644,8 +646,14 @@ struct MessageBubble: View {
                 .frame(maxWidth: maxWidth, alignment: own ? .trailing : .leading)
             if !own { Spacer(minLength: 0) }
         }
+        .environment(\.openURL, OpenURLAction { url in
+            guard SharedPostLink.postID(from: url) != nil || ShareLinks.target(url) != nil else { return .systemAction }
+            model.openPostURL(url)
+            return .handled
+        })
         // Keep links and media controls independently reachable.
-        .accessibilityElement(children: message.sticker == nil && !messageText.runs.contains(where: { $0.link != nil }) ? .combine : .contain)
+        .accessibilityElement(children: message.sticker == nil && linkAddress == nil
+                              && !messageText.runs.contains(where: { $0.link != nil }) ? .combine : .contain)
         .accessibilityIdentifier(own ? "message-own" : "message")
     }
 
@@ -699,19 +707,16 @@ struct MessageBubble: View {
             }
             if !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {
                 GridRow {
-                    Text(messageText)
-                        .font(.lexend(16))
-                        .lineSpacing(2.4)
-                        .foregroundStyle(theme.ink)
-                        .tint(theme.ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .environment(\.openURL, OpenURLAction { url in
-                            guard SharedPostLink.postID(from: url) != nil || ShareLinks.target(url) != nil else {
-                                return .systemAction
-                            }
-                            model.openPostURL(url)
-                            return .handled
-                        })
+                    if let linkAddress {
+                        ChatLinkCard(url: linkAddress, preview: message.details?.linkPreview)
+                    } else {
+                        Text(messageText)
+                            .font(.lexend(16))
+                            .lineSpacing(2.4)
+                            .foregroundStyle(theme.ink)
+                            .tint(theme.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
             }
             GridRow {
@@ -750,6 +755,11 @@ struct MessageBubble: View {
             }
             text += segment
         }
+    }
+
+    private var linkAddress: URL? {
+        guard message.media?.isEmpty != false, message.details?.expiry == nil else { return nil }
+        return ChatLinkPreview.address(message.text)
     }
 
     private var bubbleShape: UnevenRoundedRectangle {

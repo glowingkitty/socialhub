@@ -182,6 +182,11 @@ the caller's device sends when the call ends.
 
 ### One-to-one: peer to peer with a TURN relay
 
+When both peers select a direct ICE candidate pair, voice and video travel between the
+devices. The API still handles ringing, call state, encrypted signaling and recovery.
+The real-backend call test selects a direct route after a QR connection and verifies that
+both devices keep receiving audio and video packets with application API requests blocked.
+
 - Self-hosted **coturn** (`infra/staging/turnserver.conf`) with the REST credential scheme:
   `username = expiry:opaque random`, `credential = base64(HMAC-SHA1(secret, username))`,
   valid for 10 minutes (`SOCIALHUB_TURN_SECRET`, from Vault). The server returns

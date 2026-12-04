@@ -3040,6 +3040,17 @@
           "time": "09:27"
         },
         {
+          "id": "makers-map-link",
+          "authorId": "christopher",
+          "text": "https://example.com/workshop-map",
+          "time": "09:28",
+          "details": {
+            "linkPreview": {
+              "title": "Workshop and courtyard map"
+            }
+          }
+        },
+        {
           "id": "makers-table",
           "authorId": "ellie",
           "text": "I’ve saved a table for anyone who wants help with a first repair.",

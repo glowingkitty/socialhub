@@ -15,7 +15,7 @@ import UniformTypeIdentifiers
 struct MessageComposer: View {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
-    let onSend: (String) -> Void
+    let onSend: (String, ChatLinkPreview?) -> Void
     let onSticker: (MessageSticker) -> Void
     /// Files are for accounts only: the attach button stays visible but dimmed and explains why.
     var attachLockedReason: String? = nil
@@ -38,6 +38,9 @@ struct MessageComposer: View {
     @State private var fullScreenMedia: ChatMediaComposerRequest?
 
     @State private var draft = ""
+    @State private var linkTask: Task<Void, Never>?
+    @State private var richLink: (url: URL, preview: ChatLinkPreview)?
+    @State private var linkFailed = false
     @State private var attachment: String?
     @State private var attachmentURL: URL?
     @State private var panelOpen = false
@@ -76,6 +79,12 @@ struct MessageComposer: View {
             || !fileItems.isEmpty || voice != nil
     }
 
+    private var draftLink: URL? {
+        guard attachment == nil, mediaItems.isEmpty, fileItems.isEmpty, live == nil, voice == nil,
+              let url = ChatLinkPreview.address(draft), ChatLinkPreview.canFetch(url) else { return nil }
+        return url
+    }
+
     /// cubic-bezier(0.34, 1.4, 0.64, 1): the send button's slight spring.
     private static let spring = Animation.timingCurve(0.34, 1.4, 0.64, 1, duration: 0.2)
     /// cubic-bezier(0.22, 1, 0.36, 1) 200 ms: the slot width.
@@ -83,6 +92,7 @@ struct MessageComposer: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if let url = draftLink { draftLinkControls(url).padding(.bottom, 7.2) }
             if !mediaItems.isEmpty || !fileItems.isEmpty {
                 mediaRow.padding(.bottom, 8)
             }
@@ -147,6 +157,8 @@ struct MessageComposer: View {
         .padding(.horizontal, 4)
         .padding(.bottom, panelOpen ? 0 : 4.8)
         .clipped()
+        .onChange(of: draftLink) { _, _ in clearLinkPreview() }
+        .onDisappear { clearLinkPreview() }
         .holdsShellControls(when: focused || panelOpen || pickingFile || live != nil)
         .alert(fileError ?? "", isPresented: Binding(get: { fileError != nil }, set: { if !$0 { fileError = nil } })) {
             Button("OK", role: .cancel) {}
@@ -498,6 +510,57 @@ struct MessageComposer: View {
         .background(RoundedRectangle(cornerRadius: 12.8, style: .continuous).fill(theme.accentSoft))
     }
 
+    private func draftLinkControls(_ url: URL) -> some View {
+        HStack(spacing: 7.2) {
+            if let richLink, richLink.url == url {
+                ChatLinkCard(url: url, preview: richLink.preview, draft: true)
+                Button(action: clearLinkPreview) {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(theme.ink)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(theme.surface))
+                        .overlay(Circle().strokeBorder(theme.line))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Remove link preview")
+                .accessibilityIdentifier("remove-link-preview")
+            } else {
+                choice(linkTask != nil ? "Loading link preview…" : "Add link preview", id: "add-link-preview") {
+                    loadLinkPreview(url)
+                }
+                .disabled(linkTask != nil)
+                if linkFailed {
+                    Text("Preview unavailable. The link can still be sent.")
+                        .font(.lexend(12.5)).foregroundStyle(theme.muted)
+                }
+                Spacer(minLength: 0)
+            }
+        }
+    }
+
+    private func clearLinkPreview() {
+        linkTask?.cancel()
+        linkTask = nil
+        richLink = nil
+        linkFailed = false
+    }
+
+    private func loadLinkPreview(_ url: URL) {
+        linkFailed = false
+        linkTask = Task { @MainActor in
+            #if canImport(SocialHubCore)
+            let result = try? await FFICore.fetchLinkPreview(url)
+            #else
+            let result: ChatLinkPreview? = nil
+            #endif
+            guard !Task.isCancelled, draftLink == url else { return }
+            linkTask = nil
+            if let result { richLink = (url, result) }
+            else { linkFailed = true }
+        }
+    }
+
     // MARK: Actions
 
     private func submit() {
@@ -536,8 +599,9 @@ struct MessageComposer: View {
             onSendFile(draft.trimmingCharacters(in: .whitespacesAndNewlines), attachmentURL)
         } else {
             guard let text = ChatMessages.compose(draft: draft, attachment: attachment) else { return }
-            onSend(text)
+            onSend(text, richLink?.url == draftLink ? richLink?.preview : nil)
         }
+        clearLinkPreview()
         draft = ""
         attachment = nil
         attachmentURL = nil

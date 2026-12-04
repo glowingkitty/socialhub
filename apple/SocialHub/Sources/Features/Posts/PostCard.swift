@@ -695,7 +695,8 @@ struct PostLikeButton: View {
             }
             .padding(.leading, fullscreen ? 0 : 8)
             .padding(.trailing, fullscreen ? 0 : 10)
-            .frame(width: fullscreen ? CGFloat(PostViewerLayout.actionWidth) : nil, minHeight: fullscreen ? CGFloat(PostViewerLayout.actionHeight) : 36)
+            .frame(width: fullscreen ? CGFloat(PostViewerLayout.actionWidth) : nil)
+            .frame(minHeight: fullscreen ? CGFloat(PostViewerLayout.actionHeight) : 36)
             .background(RoundedRectangle(cornerRadius: fullscreen ? 14 : 18)
                 .fill(liked ? theme.accentSoft : fullscreen ? theme.surface : .clear))
             .contentShape(Rectangle())

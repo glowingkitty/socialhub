@@ -141,6 +141,26 @@ final class ChatMediaUITests: SocialHubUITestCase {
         }
     }
 
+    func testStandaloneLinkCardAndOptInPreviewControl() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "chats")
+            waitFor(app.buttons["chat-makers"])
+            app.buttons["chat-makers"].tap()
+            let field = app.descendants(matching: .any)["message-field"].firstMatch
+            waitFor(field)
+            field.tap()
+            typeText(into: field, "https://example.com/repair-guide")
+            waitFor(app.buttons["add-link-preview"])
+            snapshot(app, "\(device)-\(appearance)-chat-link-preview")
+            app.buttons["send-message"].tap()
+            let card = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "identifier == %@ AND label == %@", "chat-link-card", "example.com")).firstMatch
+            waitFor(card)
+            XCTAssertFalse(app.buttons["add-link-preview"].exists)
+            app.terminate()
+        }
+    }
+
     /// iPhone, an open chat: no global top bar; scrolling the history keeps the chat header, the
     /// field and the tab bar in place (Marco, 29 Nov 2026: no scroll-hide in chats).
     func testOpenChatHasNoTopBarAndNothingHidesOnScroll() {

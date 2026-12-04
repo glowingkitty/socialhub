@@ -48,6 +48,31 @@ final class WideShellControlsUITests: XCTestCase {
         }
     }
 
+    func testStandaloneChatLinkCard() {
+        for appearance in ["light", "dark"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHSeed", "apple-reference",
+                                   "-SHAppearance", appearance, "-SHSection", "chats",
+                                   "-ApplePersistenceIgnoreState", "YES"]
+            app.launch()
+            let group = app.buttons["chat-makers"]
+            XCTAssertTrue(group.waitForExistence(timeout: 10))
+            group.click()
+            let field = app.descendants(matching: .any)["message-field"].firstMatch
+            XCTAssertTrue(field.waitForExistence(timeout: 5))
+            field.click()
+            field.typeText("https://example.com/repair-guide")
+            XCTAssertTrue(app.buttons["add-link-preview"].isHittable)
+            snapshot(app.windows.firstMatch, "mac-\(appearance)-chat-link-preview")
+            app.buttons["send-message"].click()
+            let card = app.descendants(matching: .any)
+                .matching(NSPredicate(format: "identifier == %@ AND label == %@", "chat-link-card", "example.com")).firstMatch
+            XCTAssertTrue(card.waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["add-link-preview"].exists)
+            app.terminate()
+        }
+    }
+
     func testWideShellLayoutHoverAndKeyboard() {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()

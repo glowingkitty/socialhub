@@ -26,6 +26,19 @@ final class ChatMessageControlsTests: XCTestCase {
                        ["https://example.com/repair", "https://www.example.org/docs?step=2"])
     }
 
+    func testLinkPreviewDecodesAndClearsWhenAMessageIsEdited() {
+        let url = "https://example.com/checklist"
+        XCTAssertEqual(ChatLinkPreview.address(url)?.absoluteString, url)
+        XCTAssertNil(ChatLinkPreview.address("See \(url)"))
+        XCTAssertFalse(ChatLinkPreview.canFetch(URL(string: "https://127.0.0.1")!))
+        var message = Message(id: "m", authorId: "me", text: url, time: "14:00")
+        message.details = ChatMessageDetails(wire: ["link_preview": ["title": "Workshop"]]) { $0 }
+        XCTAssertEqual(message.details?.linkPreview?.title, "Workshop")
+        var chat = Conversation(id: "chat", personIds: [], title: "Test", unread: 0, messages: [message])
+        chat.applyFixtureAction(.edit("m", "https://example.com/other"))
+        XCTAssertNil(chat.messages[0].details?.linkPreview)
+    }
+
     func testEveryGroupSenderGetsADistinctColorSlot() {
         let ids = (0..<30).map { "sender-\($0)" }
         let slots = ChatMessages.senderColorSlots(ids + ids)

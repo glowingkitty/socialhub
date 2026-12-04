@@ -1230,13 +1230,15 @@ public final class LiveSession {
     }
 
     /// Sends text, or (accounts only) a file of at most 4 MiB.
-    public func send(_ text: String, in chatId: String, file: (name: String, bytes: Data)? = nil, replyTo: String? = nil) async throws {
+    public func send(_ text: String, in chatId: String, file: (name: String, bytes: Data)? = nil,
+                     replyTo: String? = nil, linkPreview: ChatLinkPreview? = nil) async throws {
         if let file {
             // Guests never reach the core with a file (the server refuses them as well).
             guard phase == .signedIn else { throw CoreError.accountRequired }
             guard file.bytes.count <= Self.attachmentLimit else { throw CoreError("attachment_too_large") }
         }
-        var args: JSONValue = ["id": .string(chatId), "text": .string(text), "reply_to": replyTo.map(JSONValue.string) ?? .null]
+        var args: JSONValue = ["id": .string(chatId), "text": .string(text), "reply_to": replyTo.map(JSONValue.string) ?? .null,
+                               "link_preview": linkPreview?.wire ?? .null]
         if let file, case .object(var object) = args {
             object["filename"] = .string(file.name)
             args = .object(object)

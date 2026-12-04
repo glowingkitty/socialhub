@@ -173,6 +173,11 @@ French App Store distribution, upload the French encryption declaration under **
 
 ## Written but unrun
 
+- Chat link previews (4 Dec 2026). `ChatMessageControlsTests` checks the preview wire shape and its
+  removal when a message is edited. `ChatMediaUITests.testStandaloneLinkCardAndOptInPreviewControl`
+  and `WideShellControlsUITests.testStandaloneChatLinkCard` cover sending a URL, the preview button,
+  and the `chat-link-preview` named iPhone, iPad and Mac screenshots.
+
 - Group chat presentation (3 Dec 2026). `ChatMessageControlsTests` checks the edit time
   from the core and fixture, inline URL parsing and distinct sender color slots. `GroupChatsUITests.testGroupScreenshots`
   and `WideShellControlsUITests.testGroupChatPinnedHistoryAndMessageFocus` cover pin cycling,
@@ -1849,6 +1854,12 @@ reminder cancelled on another device before this device syncs) will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Chat link previews (4 Dec 2026). The web reference and SwiftUI chat render the domain,
+  optional title and encrypted thumbnail in a clickable card. Both clients fetch from the sender
+  only after pressing Add link preview. Browser CORS restricts which sites return metadata on web.
+  Both clients keep the plain domain card when the fetch fails. External links open in the system
+  browser on Apple. The native screenshots still need device verification.
 
 - Group chat presentation (3 Dec 2026, web `bf198b7`). Compared the light and dark web
   references on iPhone, iPad and Mac with the SwiftUI views. Both use a left sender photo

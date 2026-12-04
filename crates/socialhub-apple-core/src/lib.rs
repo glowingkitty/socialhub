@@ -125,6 +125,19 @@ fn guarded(body: impl FnOnce() -> Result<Value>) -> *mut c_char {
     to_c(envelope(result))
 }
 
+/// Fetch link metadata on this device, independently of any authenticated core session.
+///
+/// # Safety
+/// `address` must be a valid NUL-terminated UTF-8 string.
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_link_preview(address: *const c_char) -> *mut c_char {
+    guarded(|| {
+        let address = text(address, "address")?;
+        let preview = socialhub_client_core::link_preview::native::fetch_link_preview(address)?;
+        Ok(serde_json::to_value(preview)?)
+    })
+}
+
 /// A new core for `api_url` (for example `https://example.org/api`); NULL if the URL is invalid.
 ///
 /// # Safety
