@@ -12,9 +12,6 @@ options:
   createIntermediateGroups: true
   defaultConfig: Debug
   groupSortPosition: top
-  # Xcode 26 installs standalone Watch applications from PlugIns (XcodeGen #1613).
-  postGenCommand: >-
-    perl -0pi -e 's{dstPath = "\$\(CONTENTS_FOLDER_PATH\)/Watch";(\s+)dstSubfolderSpec = 16;}{dstPath = "";$1dstSubfolderSpec = 13;}' SocialHub.xcodeproj/project.pbxproj
 
 settings:
   base:
@@ -187,6 +184,7 @@ targets:
         SOCIALHUB_API_URL: "https://socialhub-api.glowingkitty.com/api"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ARCHS: arm64
+        "ARCHS[sdk=watchos*]": "arm64 arm64_32"
 
   SocialHubWatchUITests:
     type: bundle.ui-testing

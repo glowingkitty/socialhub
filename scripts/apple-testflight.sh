@@ -277,7 +277,7 @@ fi
 
 # --- 6. archive -----------------------------------------------------------------------------------
 settings=(DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$build"
-  SOCIALHUB_API_URL="$api_url" 'EXCLUDED_ARCHS[sdk=watchos*]=arm64_32')
+  SOCIALHUB_API_URL="$api_url")
 archive() { # $1 scheme, $2 destination, $3 archive name
   step="6. archive $1"
   run_logged "archive-$3" 'error:|\*\* ARCHIVE (SUCCEEDED|FAILED)' \
@@ -333,11 +333,13 @@ if (( ios )); then
   check_info "$app/Info.plist" NFCReaderUsageDescription NSCameraUsageDescription NSPhotoLibraryUsageDescription \
     NSLocationWhenInUseUsageDescription
   if [[ -d apple/SocialHubWatch ]]; then
-    watch_app="$app/PlugIns/SocialHubWatch.app"
-    [[ -d "$watch_app" ]] || die "the iOS archive is missing PlugIns/SocialHubWatch.app"
+    watch_app="$app/Watch/SocialHubWatch.app"
+    [[ -d "$watch_app" ]] || die "the iOS archive is missing Watch/SocialHubWatch.app"
     [[ "$(plist "$watch_app/Info.plist" WKRunsIndependentlyOfCompanionApp)" == true ]] ||
       die "the Watch archive is missing its independent installation flag"
     check_info "$watch_app/Info.plist" WKCompanionAppBundleIdentifier WKRunsIndependentlyOfCompanionApp
+    lipo -verify_arch arm64 arm64_32 "$watch_app/$(plist "$watch_app/Info.plist" CFBundleExecutable)" ||
+      die "the Watch executable needs both arm64 and arm64_32 for watchOS 26"
   fi
 fi
 if (( mac )); then

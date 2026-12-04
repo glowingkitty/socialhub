@@ -10,6 +10,11 @@ cd "$root"
 [[ "$(uname -s)" == Darwin ]] || { echo "Run this on the Mac."; exit 1; }
 targets=(aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-darwin x86_64-apple-darwin aarch64-apple-watchos aarch64-apple-watchos-sim)
 rustup target add "${targets[@]}"
+# App Store Connect requires arm64_32 below watchOS 27. Rust does not distribute its standard
+# library for this Tier 3 target, so compile that slice with a pinned compiler and source.
+watch_32_toolchain=nightly-2026-10-02
+watch_32_target=arm64_32-apple-watchos
+rustup toolchain install "$watch_32_toolchain" --profile minimal --component rust-src
 build="$root/apple/build/core"
 mkdir -p "$build"
 export CARGO_TARGET_DIR="$build/rust"
@@ -21,8 +26,12 @@ slices="$build/slices"
 mkdir -p "$slices" "$build/simulator" "$build/macos" "$build/device" "$build/watch" "$build/watch-simulator"
 # The Mac's disk is small: after each target only its stripped library is kept, and the target's
 # intermediate build (several hundred MB) is removed, unless SOCIALHUB_KEEP_RUST_CACHE=1.
-for target in "${targets[@]}"; do
-  cargo build --locked --release -p socialhub-apple-core --lib --target "$target"
+for target in "$watch_32_target" "${targets[@]}"; do
+  if [[ "$target" == "$watch_32_target" ]]; then
+    cargo +"$watch_32_toolchain" build -Z build-std=std,panic_abort --locked --release -p socialhub-apple-core --lib --target "$target"
+  else
+    cargo build --locked --release -p socialhub-apple-core --lib --target "$target"
+  fi
   cp "$CARGO_TARGET_DIR/$target/release/$name" "$slices/$target.a"
   strip -S "$slices/$target.a" 2>/dev/null || true
   [[ "${SOCIALHUB_KEEP_RUST_CACHE:-0}" == 1 ]] || rm -rf "${CARGO_TARGET_DIR:?}/$target"
@@ -30,7 +39,7 @@ done
 cp "$slices/aarch64-apple-ios.a" "$build/device/$name"
 lipo -create "$slices/aarch64-apple-ios-sim.a" "$slices/x86_64-apple-ios.a" -output "$build/simulator/$name"
 lipo -create "$slices/aarch64-apple-darwin.a" "$slices/x86_64-apple-darwin.a" -output "$build/macos/$name"
-mv "$slices/aarch64-apple-watchos.a" "$build/watch/$name"
+lipo -create "$slices/aarch64-apple-watchos.a" "$slices/$watch_32_target.a" -output "$build/watch/$name"
 mv "$slices/aarch64-apple-watchos-sim.a" "$build/watch-simulator/$name"
 rm -rf "$slices"
 # Both header modules in one XCFramework: include/SocialHubCore/ and include/SocialHubSignalImport/.
