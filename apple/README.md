@@ -1911,7 +1911,8 @@ reminder cancelled on another device before this device syncs) will need:
   foreground warning. That warning came from window selection before AuthenticationServices
   began, so there was no native authorization code for that attempt. Login now binds both
   prompts to the tapped scene, waits for its key window, and reports the OS error domain and
-  code if AuthenticationServices fails. Follow `apple/TESTFLIGHT_NOTES.md` on a physical iPad
+  code if AuthenticationServices fails. TestFlight 0.2.0 build `202612041356` is available on
+  iOS/iPadOS and macOS. Follow `apple/TESTFLIGHT_NOTES.md` on a physical iPad
   with Stage Manager on and off, and try a second window or Split View when supported.
 
 - TestFlight author and viewer parity (4 Dec 2026). Compared the browser recordings with the
