@@ -12,7 +12,7 @@ extension AppModel {
                      "timezone": "Europe/Berlin", "place": ["address": "Berlin", "lat_e6": 52_520_000, "lon_e6": 13_380_000]],
         ]
         let space: JSONValue = ["id": "preview-community-space", "title": "Community Workshop Space",
-                                "address": "Berlin", "city": "Berlin", "latitude": 52.52, "longitude": 13.38,
+                                "address": "Berlin", "city": "Berlin", "latitude": .number(52.52), "longitude": .number(13.38),
                                 "listing_source": source]
         state.events = [ItemViews.event(event, ownId: nil, hostPerson: nil, person: ItemPerson.init(id:name:))].compactMap { $0 }
         state.spaces = [SpaceViews.item(space)].compactMap { $0 }
