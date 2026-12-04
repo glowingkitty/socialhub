@@ -46,7 +46,7 @@ public struct WatchChatMessage: Codable, Hashable, Sendable, Identifiable {
         guard !text.isEmpty else { return nil }
         id = message.id
         self.text = text
-        time = ListGrouper.postDate(message.createdAt).map { ChatList.clock($0) } ?? ""
+        time = ListGrouper.postDate(message.createdAt).map { ChatMessages.clock($0) } ?? ""
         outgoing = message.call?.outgoing ?? (message.authorId == "me")
     }
 }

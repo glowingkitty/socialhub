@@ -21,11 +21,13 @@ let keyID = env["ASC_KEY_ID"] ?? "", issuerID = env["ASC_ISSUER_ID"] ?? ""
 let keyPath = (env["ASC_KEY_PATH"] ?? "").replacingOccurrences(of: "~", with: NSHomeDirectory())
 guard !keyID.isEmpty, !issuerID.isEmpty, !keyPath.isEmpty else { fail(1, "ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH are required") }
 var bundleIdentifier = ""
+var watchOnly = false
 var args = Array(CommandLine.arguments.dropFirst())
 while !args.isEmpty {
     let arg = args.removeFirst()
     switch arg {
     case "--bundle-id": bundleIdentifier = args.isEmpty ? "" : args.removeFirst()
+    case "--watch-only": watchOnly = true
     default: fail(1, "unknown option \(arg)")
     }
 }
@@ -126,8 +128,9 @@ do {
 } catch {
     fail(1, "cannot create the Xcode provisioning profiles directory")
 }
-for (label, type, ext) in [("iOS", "IOS_APP_STORE", "mobileprovision"),
-                           ("macOS", "MAC_APP_STORE", "provisionprofile")] {
+let profileTypes = watchOnly ? [("watchOS", "IOS_APP_STORE", "mobileprovision")] :
+    [("iOS", "IOS_APP_STORE", "mobileprovision"), ("macOS", "MAC_APP_STORE", "provisionprofile")]
+for (label, type, ext) in profileTypes {
     let name = "SocialHub \(label) App Store release \(build)"
     let body: JSON = ["data": ["type": "profiles", "attributes": ["name": name, "profileType": type],
                                "relationships": ["bundleId": ["data": ["type": "bundleIds", "id": bundle]],

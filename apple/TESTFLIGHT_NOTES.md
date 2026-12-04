@@ -24,5 +24,6 @@ SocialHub 0.2.0 uses the same service as https://socialhub.glowingkitty.com.
 - In a group chat, check the sender photos and colored names. Edit a message and check the time at its lower right. Open an inline link, tap through two pins, and use the down arrow to return to the newest messages. Open message actions and check that the selected bubble stays readable against the blurred chat.
 - Send a URL on its own and check that its domain card opens the link. Then paste a URL, tap Add link preview, and send it. Check that the title and any available image appear for the recipient.
 - Browse a public post signed out and check its author's photo, location and video. Sign in, open a chat, and check that all voice recording controls fit. Open a profile picture or background and zoom the photo.
+- On iPhone, iPad and Mac, open Settings → Account and profile → Log in and try the passkey button. On an arm64 Apple Watch running watchOS 26, link it through the iPhone app or the pairing site. Turn off the phone, then send a message from the watch and browse its five sections over Wi-Fi or cellular. Open a synced chat again while the watch is offline.
 - Try the same flows on macOS and iPad. Report crashes or differences from the web app with a screenshot if possible.
 <!-- what-to-test:end -->

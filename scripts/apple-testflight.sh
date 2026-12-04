@@ -312,6 +312,13 @@ if (( ios )); then
   say "iOS: NFC TAG entitlement in the app and its profile"
   check_info "$app/Info.plist" NFCReaderUsageDescription NSCameraUsageDescription NSPhotoLibraryUsageDescription \
     NSLocationWhenInUseUsageDescription
+  if [[ -d apple/SocialHubWatch ]]; then
+    watch_app="$(find "$app" -type d -name 'SocialHubWatch.app' -print -quit)"
+    [[ -n "$watch_app" ]] || die "the iOS archive is missing SocialHubWatch.app"
+    [[ "$(plist "$watch_app/Info.plist" WKRunsIndependentlyOfCompanionApp)" == true ]] ||
+      die "the Watch archive is missing its independent installation flag"
+    check_info "$watch_app/Info.plist" WKCompanionAppBundleIdentifier WKRunsIndependentlyOfCompanionApp
+  fi
 fi
 if (( mac )); then
   step="7. verify macOS app"; log=""
@@ -348,9 +355,13 @@ PLIST
 # through the API (apple/scripts/asc-release-profiles.swift), and the local Apple Distribution and
 # installer certificates from the build keychain.
 manual_profiles=0
+manual_watch_profile=0
 manual_options() { # $1 label (iOS|macOS) -> path of the manual ExportOptions plist
-  local name="SocialHub $1 App Store release $build" file="$out/ExportOptions-manual-$1.plist" installer=""
+  local name="SocialHub $1 App Store release $build" file="$out/ExportOptions-manual-$1.plist" installer="" watch=""
   [[ "$1" == macOS ]] && installer="<key>installerSigningCertificate</key><string>3rd Party Mac Developer Installer</string>"
+  if [[ "$1" == iOS && -n "${watch_app:-}" ]]; then
+    watch="<key>dev.socialhub.app.watchkitapp</key><string>SocialHub watchOS App Store release $build</string>"
+  fi
   cat > "$file" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -361,7 +372,7 @@ manual_options() { # $1 label (iOS|macOS) -> path of the manual ExportOptions pl
   <key>signingStyle</key><string>manual</string>
   <key>signingCertificate</key><string>Apple Distribution</string>
   ${installer}
-  <key>provisioningProfiles</key><dict><key>dev.socialhub.app</key><string>${name}</string></dict>
+  <key>provisioningProfiles</key><dict><key>dev.socialhub.app</key><string>${name}</string>${watch}</dict>
   <key>manageAppVersionAndBuildNumber</key><false/>
   <key>uploadSymbols</key><true/>
 </dict></plist>
@@ -381,6 +392,11 @@ export_upload() { # $1 archive name, $2 label
         && SOCIALHUB_RELEASE_BUILD="$build" apple/build/asc-release-profiles --bundle-id dev.socialhub.app >> "$out/asc-release-profiles.log" 2>&1 \
         || { sed 's/^/[testflight]   /' "$out/asc-release-profiles.log" | tail -5; die "could not refresh the release profiles (see $out/asc-release-profiles.log)"; }
       manual_profiles=1
+    fi
+    if [[ "$2" == iOS && -n "${watch_app:-}" && "$manual_watch_profile" == 0 ]]; then
+      SOCIALHUB_RELEASE_BUILD="$build" apple/build/asc-release-profiles --watch-only --bundle-id dev.socialhub.app.watchkitapp \
+        >> "$out/asc-release-profiles.log" 2>&1 || die "could not refresh the Watch release profile (see $out/asc-release-profiles.log)"
+      manual_watch_profile=1
     fi
     rm -rf "$out/export-$1"
     run_logged "export-$1-manual" 'error:|\*\* EXPORT (SUCCEEDED|FAILED)|Upload|Uploaded' \

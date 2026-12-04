@@ -129,7 +129,7 @@ final class WatchStore: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         let deadline = clock.now + .seconds(300)
         while pairing == pair, !Task.isCancelled, clock.now < deadline {
             do {
-                if try await live.devicePairingApproved() {
+                if !loading, try await live.devicePairingApproved(), pairing == pair, !Task.isCancelled {
                     try await live.finishDevicePairing()
                     guard let account = live.status?.accountId else { return }
                     EncryptedWatchCache.clear()
@@ -147,7 +147,7 @@ final class WatchStore: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
             }
             try? await Task.sleep(for: .seconds(3))
         }
-        if pairing == pair, !Task.isCancelled {
+        if pairing == pair, !Task.isCancelled, !loading {
             pairing = nil
             notice = "This code expired. Start a new pairing."
         }

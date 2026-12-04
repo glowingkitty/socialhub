@@ -179,6 +179,24 @@ For French App Store distribution, upload the requested declaration and record t
 
 ## Written but unrun
 
+- Apple passkeys (4 Dec 2026). Check the Log in action on iPhone, iPad in both orientations, and
+  Mac. The passkey button uses the active window to present AuthenticationServices. An enrolled
+  passkey with PRF still needs a device test on iPad and Mac.
+
+### Apple Watch
+
+The watchOS 26 app uses the arm64 Rust core and a device-only Keychain. It installs independently
+and talks to the same API over URLSession. Link through a signed-in iPhone, iPad, Mac, or browser.
+The short pairing page and the native Account settings both require explicit code confirmation.
+The iPhone connection also offers a voice call handoff. The current LiveKit XCFramework has
+no watchOS slice for wrist audio. Chat and catalog operations use the watch's own connection.
+
+The watch caches its chat list and recent messages from opened conversations, excluding
+disappearing messages. Its Apple Watch-only simulator tests cover the five sections, cached chat
+navigation and the initial pairing state. Test phone-off delivery on a physical Watch with Wi-Fi
+and, for cellular models, with Wi-Fi disabled. The named UI captures are `watch-link-device` and
+`watch-offline-chat`.
+
 - Public video and profile fixes (4 Dec 2026). `PublicPreviewTests.testPublicMediaAndClearProfilePhotoDecode`
   covers the full public preview response. `VoiceBackgroundUITests.testRecorderAndPreviewKeepControlsInsideTheScreen`
   checks the Stop and Send buttons fit while recording and previewing, with the named
@@ -1867,6 +1885,12 @@ reminder cancelled on another device before this device syncs) will need:
 ## Pending web changes
 Web UI changes not yet in the Apple app (AGENTS.md "Web and Apple parity"). Remove an entry when
 the Apple change lands; a chat that hands work to an Apple chat adds it here.
+
+- Public posts, contact methods, meeting details and the community catalog (4 Dec 2026). The web
+  references and Apple code use public avatars for guest cards, an authenticated owner's private
+  name, a dated meeting link into About me, and provider marks without visible account IDs.
+  Allowed native differences are MapKit tiles, the date picker, and macOS sheets. Live Watch
+  delivery, Apple media playback and viewport behavior still require physical device verification.
 
 - Chat link previews (4 Dec 2026). The web reference and SwiftUI chat render the domain,
   optional title and encrypted thumbnail in a clickable card. Both clients fetch from the sender
