@@ -89,7 +89,7 @@ struct GuestSignupPreview: View {
     @State private var check: UsernameCheck?
     let onClose: () -> Void
 
-    init(initialTab: String, onClose: @escaping () -> Void) {
+    init(initialTab: String = "Sign up", onClose: @escaping () -> Void) {
         _tab = State(initialValue: initialTab)
         self.onClose = onClose
     }
