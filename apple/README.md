@@ -1949,6 +1949,12 @@ reminder cancelled on another device before this device syncs) will need:
   has insufficient disk space for the next archive. Apple device confirmation is pending.
 
 
+- **One profile screen for public profiles, 4 Dec 2026 (owner correction).** The web removed its
+  separate guest profile page; every public profile opens the existing ProfilePage on both. Apple
+  already used ProfilePage. Matching the web: Message keeps its label for guests (a tap says "Sign
+  up to send message requests." and opens sign-up), and public profiles of people you haven't met
+  (and every profile a guest views) show no "We've met". No UI test covers the guest public
+  profile yet; check it on TestFlight (signed out → People → a real profile).
 - **Public profiles in People and message requests, 4 Dec 2026.** Ported from web `9e169ed`
   (docs/specs/message-requests.md): the directory after your circles, the "Wants to message you"
   stack, the Message sheet, Settings and Edit profile. The app target was only `swiftc -parse`d on

@@ -9,7 +9,8 @@
 // out when there are no real mutual connections. Message to someone you haven't met (an account
 // or a public People profile) writes a message request (MessageRequestSheet.swift,
 // docs/specs/message-requests.md); it is hidden when they don't take requests, reads "Request
-// sent" while one waits, and asks guests to sign up ("Sign up to send message requests").
+// sent" while one waits; a guest's tap says "Sign up to send message requests." and opens sign-up.
+// Public profiles of people you haven't met (and every profile a guest views) have no "We've met".
 //
 // Web counterparts: frontend/src/lib/pages/ProfilePage.tsx, ProfilePage.css,
 // frontend/src/lib/components/ProfileHeader.tsx, frontend/src/lib/circle-order.ts (relationOf),
@@ -475,9 +476,8 @@ struct ProfilePage: View {
     private func messageAction(_ person: Person) -> some View {
         let request = model.messageRequestApplies(to: person)
         let sent = request ? model.sentMessageRequest(to: person.id) : nil
-        let guestLabel = request && model.guest.active
-        ProfilePrimaryAction(title: sent?.isPending == true ? "Request sent" : guestLabel ? MessageRequestCopy.guest : "Message",
-                             accessibility: sent?.isPending == true || guestLabel ? nil : "Message \(ProfileInfo.firstName(person.name))") {
+        ProfilePrimaryAction(title: sent?.isPending == true ? "Request sent" : "Message",
+                             accessibility: sent?.isPending == true ? nil : "Message \(ProfileInfo.firstName(person.name))") {
             Haptics.tap()
             guard request else {
                 model.guest.require(.chat) {
@@ -486,6 +486,8 @@ struct ProfilePage: View {
                 return
             }
             if model.guest.active {
+                // Same button for guests (web): it explains, then offers sign-up.
+                model.notify(MessageRequestCopy.guest + ".")
                 model.guest.signupOpen = true
             } else if let sent, sent.state == "accepted", let chat = sent.chatId {
                 model.openBannerTarget(.chat(chat), reduced: reduced)
@@ -509,7 +511,9 @@ struct ProfilePage: View {
                               accessibility: "Request sent. Tap to withdraw your request to \(first)") {
                 model.profileWithdrawMeetingRequest(person.id)
             }
-        } else {
+        } else if !model.guest.active && person.publicDirectory != true
+                    && !person.id.hasPrefix(PublicPreviewAPI.personPrefix) {
+            // No "We've met" on a stranger's public profile (web ProfileHeader `hideMeet`).
             ProfileSideAction(label: "We’ve met", glyph: .met, identifier: "profile-we-met") {
                 model.guest.require(.connect) { sheet = .meet }
             }
