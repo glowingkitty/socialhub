@@ -23,6 +23,7 @@ struct GatheringCardModel: Identifiable, Hashable {
     /// Real and composed events keep their cover in the post media store.
     var cover: PostAttachment? = nil
     var ai = false
+    var mapPoint: GeoPoint? = nil
 }
 
 extension AppModel {
@@ -36,7 +37,8 @@ extension AppModel {
                                   label: Gatherings.cardLabel(kind: .event, names: shown, going: event.going),
                                   searchDetails: [event.venue, event.address, event.description, event.host, event.hostId.flatMap { person($0)?.name }].compactMap { $0 },
                                   cover: event.cover != nil ? itemAttachments(event.id).first : nil,
-                                  ai: event.ai == true)
+                                  ai: event.ai == true,
+                                  mapPoint: event.latitude.flatMap { latitude in event.longitude.map { GeoPoint(latitude: latitude, longitude: $0) } })
     }
 
     func gatheringCard(_ space: SpaceItem) -> GatheringCardModel {
@@ -44,7 +46,8 @@ extension AppModel {
                            status: space.saved ? "Saved" : nil,
                            faces: space.visitors.prefix(3).compactMap { person($0) },
                            label: Gatherings.cardLabel(kind: .space, names: names(space.visitors), going: false),
-                           searchDetails: [space.city, space.address, space.description, space.host, space.hostId.flatMap { person($0)?.name }].compactMap { $0 })
+                           searchDetails: [space.city, space.address, space.description, space.host, space.hostId.flatMap { person($0)?.name }].compactMap { $0 },
+                           mapPoint: space.latitude.flatMap { latitude in space.longitude.map { GeoPoint(latitude: latitude, longitude: $0) } })
     }
 }
 
@@ -69,6 +72,8 @@ struct GatheringCard: View {
                 Group {
                     if let cover = card.cover {
                         LocalPostImage(attachment: cover, thumbnail: true)
+                    } else if card.image.isEmpty, let point = card.mapPoint {
+                        MapPreviewView(point: point, small: true, span: 2_500)
                     } else {
                         WebPhoto(path: card.image, placeholderKey: "\(card.kind.rawValue)/\(card.id)")
                     }

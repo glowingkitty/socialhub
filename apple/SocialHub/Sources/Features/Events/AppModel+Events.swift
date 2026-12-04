@@ -7,15 +7,39 @@ import SwiftUI
 import SocialHubKit
 
 extension AppModel {
-    func event(_ id: String) -> EventItem? { state.events.first { $0.id == id } }
-    func space(_ id: String) -> SpaceItem? { state.spaces.first { $0.id == id } }
+    func event(_ id: String) -> EventItem? { catalogEvents.first { $0.id == id } }
+    func space(_ id: String) -> SpaceItem? { catalogSpaces.first { $0.id == id } }
+
+    var catalogSpaces: [SpaceItem] { guest.isLive ? liveSpaces : state.spaces }
+    var catalogEvents: [EventItem] {
+        guard guest.isLive else { return state.events }
+        return guest.active ? publicEvents : state.events.filter { $0.live == true }
+    }
+
+    func refreshSpaces() {
+        guard guest.isLive else { return }
+        Task {
+            if let live = guest.live, live.isSignedIn, let spaces = try? await live.catalogSpaces(), live.isSignedIn {
+                liveSpaces = spaces
+            } else if guest.active, let value = try? await publicCatalog("spaces") {
+                liveSpaces = (value["spaces"].array ?? []).compactMap(SpaceViews.item)
+            }
+        }
+    }
+
+    func publicCatalog(_ name: String) async throws -> JSONValue {
+        guard let url = publicAPI?.appendingPathComponent("public").appendingPathComponent(name) else { throw URLError(.badURL) }
+        let (data, response) = try await URLSession.shared.data(from: url)
+        guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { throw URLError(.badServerResponse) }
+        return try JSONDecoder().decode(JSONValue.self, from: data)
+    }
 
     func profileEvents(of person: Person, own: Bool, origin: GeoPoint? = nil) -> [EventItem] {
-        let items = state.events
+        let items = catalogEvents
         guard guest.isLive && !DemoFiller.isDemoFiller(person) else {
             return ProfileInfo.events(of: person, in: items, own: own)
         }
-        let real = items.filter { $0.live == true && $0.dummy != true }
+        let real = items.filter { $0.live == true }
         guard own else { return real.filter { $0.hostId == person.id || $0.attendees.contains(person.id) } }
         let center = origin ?? hereCenter
         func distance(_ event: EventItem) -> Double {
@@ -50,6 +74,18 @@ extension AppModel {
     }
 
     func toggleSaved(_ id: String) {
+        if guest.isLive {
+            guard let live = guest.live, live.isSignedIn, let space = space(id) else {
+                notify("Sign in to save a community space."); return
+            }
+            Task {
+                do {
+                    try await live.saveSpace(id, saved: !space.saved)
+                    refreshSpaces()
+                } catch { notify(CoreErrors.message(error)) }
+            }
+            return
+        }
         guard let index = state.spaces.firstIndex(where: { $0.id == id }) else { return }
         state.spaces[index].saved.toggle()
         Haptics.like()
@@ -72,6 +108,18 @@ extension AppModel {
     /// "Add space": a copy of the first space, saved. Returns false without a name.
     @discardableResult
     func addSpace(title: String, location: String, interests: [String] = []) -> Bool {
+        if guest.isLive {
+            guard let live = guest.live, live.isSignedIn,
+                  !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  !location.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+            Task {
+                do {
+                    try await live.createSpace(title, address: location, interests: interests)
+                    refreshSpaces()
+                } catch { notify(CoreErrors.message(error)) }
+            }
+            return true
+        }
         guard !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let template = state.spaces.first ?? fixtures.spaces.first else { return false }
         var space = Gatherings.newSpace(from: template, id: UUID().uuidString.lowercased(), title: title, location: location,
                                          interests: interests)

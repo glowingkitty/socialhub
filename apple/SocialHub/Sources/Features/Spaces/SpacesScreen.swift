@@ -18,7 +18,7 @@ struct SpacesScreen: View {
     @State private var adding = false
 
     private var items: [SpaceItem] {
-        Gatherings.filterSpaces(model.state.spaces, search: model.searches[.spaces] ?? "", savedOnly: savedOnly,
+        Gatherings.filterSpaces(model.catalogSpaces, search: model.searches[.spaces] ?? "", savedOnly: savedOnly,
                          interests: model.sectionInterests[.spaces] ?? [], hostName: { model.person($0)?.name })
             // Demo filler is never saved by you: only under All spaces (web SpacesPage).
             .filter { !savedOnly || !model.isFiller(space: $0) }
@@ -37,7 +37,7 @@ struct SpacesScreen: View {
                               emptyText: savedOnly ? "You haven’t saved any matching spaces yet." : "No spaces match your search.",
                               filterLabels: (all: "All spaces", mine: "Saved"),
                               onlyMine: model.onlyMineBinding(for: .spaces), sort: $sort,
-                              interestOptions: Interests.options(model.state.spaces.map(\.interests), mine: model.myInterestKeys),
+                              interestOptions: Interests.options(model.catalogSpaces.map(\.interests), mine: model.myInterestKeys),
                               interests: model.interestsBinding(for: .spaces))
             if adding {
                 AddGatheringModal(kind: .space, close: closeAdd)
@@ -45,7 +45,7 @@ struct SpacesScreen: View {
                     .zIndex(5)
             }
         }
-        .onAppear(perform: takePendingAdd)
+        .onAppear { takePendingAdd(); model.refreshSpaces() }
         .onChange(of: model.pendingAdd) { _, _ in takePendingAdd() }
     }
 

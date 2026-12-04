@@ -20,7 +20,12 @@ final class FFICore: CoreBridge, @unchecked Sendable {
     private let handle: CoreHandle
 
     init(apiURL: String) throws {
-        guard let raw = apiURL.withCString({ sh_core_new($0) }) else { throw CoreError("invalid_api_url") }
+        #if os(watchOS)
+        let value = apiURL.withCString { sh_core_new_watch($0, WatchNetwork.request) }
+        #else
+        let value = apiURL.withCString { sh_core_new($0) }
+        #endif
+        guard let raw = value else { throw CoreError("invalid_api_url") }
         handle = CoreHandle(raw: raw)
     }
 
@@ -52,6 +57,7 @@ final class FFICore: CoreBridge, @unchecked Sendable {
         throw CoreError(envelope["error"].string ?? "core_failed")
     }
 
+    #if !os(watchOS)
     static func fetchLinkPreview(_ address: URL) async throws -> ChatLinkPreview? {
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<ChatLinkPreview?, Error>) in
             // A third-party site can be slow. Its fetch never queues behind chat operations
@@ -65,6 +71,7 @@ final class FFICore: CoreBridge, @unchecked Sendable {
             }
         }
     }
+    #endif
 
     func call(_ op: String, _ args: JSONValue, bytes: Data?) async throws -> JSONValue {
         let json = args.isNull ? "{}" : args.jsonText

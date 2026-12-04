@@ -84,19 +84,20 @@ struct GuestIntro: View {
 struct GuestSignupPreview: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    @State private var tab = "Sign up"
+    @State private var tab: String
     @State private var name = ""
     @State private var check: UsernameCheck?
     let onClose: () -> Void
 
+    init(initialTab: String, onClose: @escaping () -> Void) {
+        _tab = State(initialValue: initialTab)
+        self.onClose = onClose
+    }
+
     private var tabs: [String] { model.guest.isLive ? ["Sign up", "Log in"] : ["Sign up", "Log in", "Link device"] }
 
     var body: some View {
-        Group { sheet }
-            .onAppear {
-                if tabs.contains(model.guest.signupTab) { tab = model.guest.signupTab }
-                model.guest.signupTab = "Sign up"
-            }
+        sheet
     }
 
     @ViewBuilder

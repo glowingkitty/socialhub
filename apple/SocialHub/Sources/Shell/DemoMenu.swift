@@ -194,6 +194,8 @@ struct DemoMenu: View {
                 }
                 .accessibilityIdentifier("menu-edit-profile")
                 if signedIn {
+                    MenuRow(title: "Link a device", trailing: "") { close(); model.deviceApprovalCode = "" }
+                        .accessibilityIdentifier("menu-link-device")
                     MenuRow(title: "Log out", trailing: "", accent: true) { close(); model.signOutLive() }
                         .accessibilityIdentifier("menu-sign-out")
                 }

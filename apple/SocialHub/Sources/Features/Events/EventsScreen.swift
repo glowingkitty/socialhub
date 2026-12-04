@@ -21,7 +21,7 @@ struct EventsScreen: View {
     @State private var sort: ListSort = .nearby
 
     private var items: [EventItem] {
-        Gatherings.filterEvents(model.state.events, search: model.searches[.events] ?? "", goingOnly: goingOnly,
+        Gatherings.filterEvents(model.catalogEvents, search: model.searches[.events] ?? "", goingOnly: goingOnly,
                          interests: model.sectionInterests[.events] ?? [], hostName: { model.person($0)?.name })
             .filter { !interestedOnly || $0.rsvp?.mine == .interested }
             // Demo filler has no answers of yours: only under All events (web EventsPage).
@@ -40,7 +40,7 @@ struct EventsScreen: View {
                           emptyText: goingOnly ? "You haven’t joined any matching events yet." : "No events match your search.",
                           filterLabels: (all: "All events", mine: "Going"),
                           onlyMine: model.onlyMineBinding(for: .events), sort: $sort,
-                          interestOptions: Interests.options(model.state.events.map(\.interests), mine: model.myInterestKeys),
+                          interestOptions: Interests.options(model.catalogEvents.map(\.interests), mine: model.myInterestKeys),
                           interests: model.interestsBinding(for: .events), interested: $interestedOnly,
                           banner: model.itemNotices.isEmpty ? nil : AnyView(ItemNoticesView()))
             .onAppear {

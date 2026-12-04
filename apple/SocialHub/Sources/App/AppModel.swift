@@ -163,12 +163,15 @@ final class AppModel: DemoStateHolder {
     /// Settings should open at Account and profile → Moderation status (`?moderation=status`, a
     /// hidden comment's notice; Shell/DemoMenu.swift takes it, Features/Posts/ModerationStatusView.swift).
     var moderationStatusPending = false
+    var deviceApprovalCode: String?
     /// Hidden-post notices announced this launch (each once; AppModel+Moderation.swift).
     var announcedNotices: Set<String> = []
     /// Live guests without an account: public profiles and posts from the server (web
     /// GuestBrowse `/public/preview`); nil until loaded. `publicPreviewFailed`: the last load failed.
     var publicPreview: PublicPreview?
     var publicPostMedia: [String: [LivePostMedia]] = [:]
+    var publicEvents: [EventItem] = []
+    var liveSpaces: [SpaceItem] = []
     var publicPreviewFailed = false
     /// Profile verification (Features/Verification): the flow is open, the recommendation card was
     /// hidden on this device, and the demo's own status (live accounts: `guest.live?.verification`).

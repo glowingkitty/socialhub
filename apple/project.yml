@@ -8,6 +8,7 @@ options:
   deploymentTarget:
     iOS: "18.0"
     macOS: "15.0"
+    watchOS: "26.0"
   createIntermediateGroups: true
   defaultConfig: Debug
   groupSortPosition: top
@@ -71,6 +72,8 @@ targets:
       - path: ../frontend/src/lib/signal-import/telegram-sample.json
         buildPhase: resources
     dependencies:
+      - target: SocialHubWatch
+        embed: true
       - package: SocialHubKit
       - package: Lottie
         product: Lottie
@@ -149,6 +152,52 @@ targets:
   # Native macOS app: same sources and resources as iOS. iOS-only APIs (UIKit, VisionKit,
   # Core NFC, fullScreenCover, keyboard types) are behind #if os(iOS) / canImport(UIKit) with
   # macOS fallbacks. Sandboxed; fonts load from the bundle's Resources (ATSApplicationFontsPath).
+  SocialHubWatch:
+    type: application
+    platform: watchOS
+    sources:
+      - path: SocialHubWatch/Sources
+      - path: SocialHub/Sources/Core/FFICore.swift
+      - path: SocialHub/Sources/Core/CoreStores.swift
+      - path: SocialHub/Resources/Assets.xcassets
+        buildPhase: resources
+    dependencies:
+      - package: SocialHubKit
+      - framework: build/core/SocialHubCore.xcframework
+        embed: false
+    info:
+      path: SocialHubWatch/Info.plist
+      properties:
+        CFBundleDisplayName: SocialHub
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        WKApplication: true
+        WKCompanionAppBundleIdentifier: dev.socialhub.app
+        WKRunsIndependentlyOfCompanionApp: true
+        SocialHubAPIURL: $(SOCIALHUB_API_URL)
+        NSLocationWhenInUseUsageDescription: SocialHub sorts people you’ve met nearby.
+        ITSAppUsesNonExemptEncryption: false
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app.watchkitapp
+        SKIP_INSTALL: YES
+        SOCIALHUB_API_URL: "https://socialhub-api.glowingkitty.com/api"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ARCHS: arm64
+
+  SocialHubWatchUITests:
+    type: bundle.ui-testing
+    platform: watchOS
+    sources:
+      - path: SocialHubWatchUITests
+    dependencies:
+      - target: SocialHubWatch
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app.watchkitapp.uitests
+        TEST_TARGET_NAME: SocialHubWatch
+        ARCHS: arm64
+
   SocialHub_macOS:
     type: application
     platform: macOS
@@ -261,6 +310,18 @@ schemes:
       config: Debug
       targets:
         - name: SocialHubUITests
+          parallelizable: false
+    run:
+      config: Debug
+  SocialHubWatch:
+    build:
+      targets:
+        SocialHubWatch: all
+        SocialHubWatchUITests: [test]
+    test:
+      config: Debug
+      targets:
+        - name: SocialHubWatchUITests
           parallelizable: false
     run:
       config: Debug

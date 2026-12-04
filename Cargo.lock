@@ -4641,6 +4641,7 @@ dependencies = [
  "socialhub-face",
  "socialhub-signal-import-bridge",
  "socialhub-web-core",
+ "url",
 ]
 
 [[package]]

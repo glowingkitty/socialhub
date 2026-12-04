@@ -15,16 +15,22 @@
 use anyhow::{Context, Result};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde_json::{json, Value};
-use socialhub_client_core::native::NativeTransport;
+#[cfg(not(target_os = "watchos"))]
+use socialhub_client_core::native::NativeTransport as PlatformTransport;
+#[cfg(target_os = "watchos")]
+mod watch_transport;
 use socialhub_web_core::Session;
 use std::{
     ffi::{c_char, CStr, CString},
     panic::{catch_unwind, AssertUnwindSafe},
     ptr,
 };
+#[cfg(target_os = "watchos")]
+use watch_transport::WatchTransport as PlatformTransport;
 
 // The Signal/Telegram import bridge (module SocialHubSignalImport) ships in this same library;
 // its `#[no_mangle]` C functions are part of the static archive through this dependency.
+#[cfg(not(target_os = "watchos"))]
 pub use socialhub_signal_import_bridge as signal_import;
 
 /// Guests from the native apps register as non-attested devices until App Attest is verified.
@@ -38,11 +44,14 @@ fn now_ms() -> u64 {
 }
 
 /// Safe Rust face of the bridge (used by the C functions and by Rust tests).
-pub struct AppleCore(Session<NativeTransport>);
+pub struct AppleCore(Session<PlatformTransport>);
 
 impl AppleCore {
+    #[cfg(not(target_os = "watchos"))]
     pub fn new(api_url: &str) -> Result<Self> {
-        let transport = NativeTransport::new(api_url)?;
+        Self::with_transport(api_url, PlatformTransport::new(api_url)?)
+    }
+    fn with_transport(api_url: &str, transport: PlatformTransport) -> Result<Self> {
         Ok(Self(
             Session::new(api_url, transport, now_ms)?.with_platform(PLATFORM),
         ))
@@ -130,6 +139,7 @@ fn guarded(body: impl FnOnce() -> Result<Value>) -> *mut c_char {
 /// # Safety
 /// `address` must be a valid NUL-terminated UTF-8 string.
 #[no_mangle]
+#[cfg(not(target_os = "watchos"))]
 pub unsafe extern "C" fn sh_core_link_preview(address: *const c_char) -> *mut c_char {
     guarded(|| {
         let address = text(address, "address")?;
@@ -143,10 +153,37 @@ pub unsafe extern "C" fn sh_core_link_preview(address: *const c_char) -> *mut c_
 /// # Safety
 /// `api_url` must be a valid NUL-terminated string.
 #[no_mangle]
+#[cfg(not(target_os = "watchos"))]
 pub unsafe extern "C" fn sh_core_new(api_url: *const c_char) -> *mut SHCore {
     catch_unwind(|| {
         let url = text(api_url, "api_url").ok()?;
         AppleCore::new(url)
+            .ok()
+            .map(|core| Box::into_raw(Box::new(SHCore(core))))
+    })
+    .ok()
+    .flatten()
+    .unwrap_or(ptr::null_mut())
+}
+
+/// Create a watchOS core using the application's URLSession callback.
+///
+/// # Safety
+/// The URL must be a NUL-terminated UTF-8 string. The callback must stay valid for the
+/// lifetime of the core and may use the borrowed pointers only until it returns.
+#[cfg(target_os = "watchos")]
+#[no_mangle]
+pub unsafe extern "C" fn sh_core_new_watch(
+    url: *const c_char,
+    request: Option<watch_transport::Network>,
+) -> *mut SHCore {
+    catch_unwind(|| {
+        let api_url = text(url, "api_url").ok()?;
+        let transport = PlatformTransport {
+            base: api_url.trim_end_matches('/').to_owned(),
+            request: request?,
+        };
+        AppleCore::with_transport(api_url, transport)
             .ok()
             .map(|core| Box::into_raw(Box::new(SHCore(core))))
     })
@@ -521,9 +558,11 @@ pub unsafe extern "C" fn sh_bytes_free(bytes: *mut u8, len: usize) {
 }
 
 /// Loaded face matchers by model path (loading takes about half a second; keep it for retries).
+#[cfg(not(target_os = "watchos"))]
 static FACE_MATCHERS: std::sync::Mutex<Vec<(String, std::sync::Arc<socialhub_face::Matcher>)>> =
     std::sync::Mutex::new(Vec::new());
 
+#[cfg(not(target_os = "watchos"))]
 fn face_matcher(path: &str) -> Result<std::sync::Arc<socialhub_face::Matcher>> {
     let mut cache = FACE_MATCHERS
         .lock()
@@ -545,6 +584,7 @@ fn face_matcher(path: &str) -> Result<std::sync::Arc<socialhub_face::Matcher>> {
 /// # Safety
 /// `model_path` must be a NUL-terminated string; `profile`/`live` must point to `*_len` floats.
 #[no_mangle]
+#[cfg(not(target_os = "watchos"))]
 pub unsafe extern "C" fn sh_face_compare(
     model_path: *const c_char,
     profile: *const f32,
@@ -568,7 +608,7 @@ pub fn b64(bytes: &[u8]) -> String {
     STANDARD.encode(bytes)
 }
 
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "watchos")))]
 mod tests {
     use super::*;
 

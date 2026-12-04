@@ -65,12 +65,24 @@ private final class PasskeyCeremony: NSObject, ASAuthorizationControllerDelegate
     ASAuthorizationControllerPresentationContextProviding {
     private var continuation: CheckedContinuation<ASAuthorizationCredential, Error>?
     private var controller: ASAuthorizationController?
+    private let anchor: ASPresentationAnchor
     /// Keeps the running ceremony alive until the OS answers.
     private static var running: PasskeyCeremony?
 
+    init(anchor: ASPresentationAnchor) { self.anchor = anchor }
+
     static func run(_ makeRequest: @MainActor @escaping () -> ASAuthorizationRequest) async throws -> ASAuthorizationCredential {
-        try await withCheckedThrowingContinuation { continuation in
-            let ceremony = PasskeyCeremony()
+        guard running == nil else { throw CoreError("passkey_failed") }
+        #if canImport(UIKit)
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .filter { $0.activationState == .foregroundActive }.flatMap(\.windows)
+        let window = windows.first(where: \.isKeyWindow) ?? windows.first { !$0.isHidden && $0.windowLevel == .normal }
+        #else
+        let window = NSApplication.shared.keyWindow ?? NSApplication.shared.mainWindow
+        #endif
+        guard let window else { throw CoreError("passkey_failed") }
+        return try await withCheckedThrowingContinuation { continuation in
+            let ceremony = PasskeyCeremony(anchor: window)
             ceremony.continuation = continuation
             let controller = ASAuthorizationController(authorizationRequests: [makeRequest()])
             controller.delegate = ceremony
@@ -94,14 +106,7 @@ private final class PasskeyCeremony: NSObject, ASAuthorizationControllerDelegate
     }
 
     nonisolated func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
-        MainActor.assumeIsolated {
-            #if canImport(UIKit)
-            let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
-            return scenes.flatMap(\.windows).first(where: \.isKeyWindow) ?? scenes.first.map { UIWindow(windowScene: $0) } ?? UIWindow()
-            #else
-            return NSApplication.shared.keyWindow ?? NSApplication.shared.windows.first ?? NSWindow()
-            #endif
-        }
+        MainActor.assumeIsolated { anchor }
     }
 
     private func finish(_ result: Result<ASAuthorizationCredential, Error>) {

@@ -3,22 +3,22 @@
 # crate socialhub-apple-core (staticlib, C ABI) + headers in apple/CoreHeaders/SocialHubCore (module
 # SocialHubCore). The headers sit in a subfolder so the module map lands in include/SocialHubCore/
 # and does not collide with the Signal import XCFramework's include/module.modulemap.
-# -> apple/build/core/SocialHubCore.xcframework (iOS device, iOS simulator, macOS).
+# -> apple/build/core/SocialHubCore.xcframework (iOS, macOS and watchOS).
 set -euo pipefail
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
 [[ "$(uname -s)" == Darwin ]] || { echo "Run this on the Mac."; exit 1; }
-targets=(aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-darwin x86_64-apple-darwin)
+targets=(aarch64-apple-ios aarch64-apple-ios-sim x86_64-apple-ios aarch64-apple-darwin x86_64-apple-darwin aarch64-apple-watchos aarch64-apple-watchos-sim)
 rustup target add "${targets[@]}"
 build="$root/apple/build/core"
 mkdir -p "$build"
 export CARGO_TARGET_DIR="$build/rust"
 # Match the app's deployment targets (project.yml), so the linker does not warn about objects
 # "built for newer" OS versions.
-export IPHONEOS_DEPLOYMENT_TARGET=18.0 MACOSX_DEPLOYMENT_TARGET=15.0 CARGO_INCREMENTAL=0
+export IPHONEOS_DEPLOYMENT_TARGET=18.0 MACOSX_DEPLOYMENT_TARGET=15.0 WATCHOS_DEPLOYMENT_TARGET=26.0 CARGO_INCREMENTAL=0
 name=libsocialhub_apple_core.a
 slices="$build/slices"
-mkdir -p "$slices" "$build/simulator" "$build/macos" "$build/device"
+mkdir -p "$slices" "$build/simulator" "$build/macos" "$build/device" "$build/watch" "$build/watch-simulator"
 # The Mac's disk is small: after each target only its stripped library is kept, and the target's
 # intermediate build (several hundred MB) is removed, unless SOCIALHUB_KEEP_RUST_CACHE=1.
 for target in "${targets[@]}"; do
@@ -30,6 +30,8 @@ done
 cp "$slices/aarch64-apple-ios.a" "$build/device/$name"
 lipo -create "$slices/aarch64-apple-ios-sim.a" "$slices/x86_64-apple-ios.a" -output "$build/simulator/$name"
 lipo -create "$slices/aarch64-apple-darwin.a" "$slices/x86_64-apple-darwin.a" -output "$build/macos/$name"
+mv "$slices/aarch64-apple-watchos.a" "$build/watch/$name"
+mv "$slices/aarch64-apple-watchos-sim.a" "$build/watch-simulator/$name"
 rm -rf "$slices"
 # Both header modules in one XCFramework: include/SocialHubCore/ and include/SocialHubSignalImport/.
 headers_src="$root/apple/CoreHeaders"
@@ -46,6 +48,8 @@ xcodebuild -create-xcframework \
   -library "$build/device/$name" -headers "$headers" \
   -library "$build/simulator/$name" -headers "$headers" \
   -library "$build/macos/$name" -headers "$headers" \
+  -library "$build/watch/$name" -headers "$headers" \
+  -library "$build/watch-simulator/$name" -headers "$headers" \
   -output "$staging/SocialHubCore.xcframework"
 rm -rf "$build/SocialHubCore.xcframework"
 mv "$staging/SocialHubCore.xcframework" "$build/"

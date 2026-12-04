@@ -45,6 +45,17 @@ extension AppModel {
     }
 
     func refreshEvents() {
+        if guest.isLive && guest.active {
+            Task {
+                guard let response = try? await publicCatalog("events"), guest.active else { return }
+                publicEvents = (response["events"].array ?? []).compactMap { view in
+                    ItemViews.event(view, ownId: nil, hostPerson: PublicPreviewAPI.authorPrefix + (view["author"].string ?? "")) { id, name in
+                        ItemPerson(id: id, name: name)
+                    }
+                }
+            }
+            return
+        }
         guard let live = liveItems else { return }
         Task {
             try? await live.refreshEvents()

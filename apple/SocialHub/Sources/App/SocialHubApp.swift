@@ -146,6 +146,18 @@ struct RootView: View {
             .task { ChatReminders.shared.start(model) }
             // The live core: reopen this device, then poll every 3 s while the app is active.
             .task { await model.startLive() }
+            #if os(iOS)
+            .task {
+                if DataMode.live && !ProcessInfo.processInfo.arguments.contains("-SHUITest") { WatchCompanion.shared.start(model) }
+            }
+            #endif
+            .sheet(isPresented: Binding(get: { model.deviceApprovalCode != nil }, set: {
+                if !$0 { model.deviceApprovalCode = nil }
+            })) {
+                DeviceApprovalView(code: model.deviceApprovalCode ?? "") { model.deviceApprovalCode = nil }
+                    .environment(model)
+                    .environment(\.theme, theme)
+            }
             // Request pushes: the device token, sent again whenever an account signs in.
             .task { AlertPushes.shared.start(model) }
             .task(id: model.guest.live?.isSignedIn == true) { await AlertPushes.shared.sync() }

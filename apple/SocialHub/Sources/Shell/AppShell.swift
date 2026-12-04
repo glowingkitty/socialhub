@@ -446,8 +446,8 @@ struct AppShell: View {
                                 || model.commentMenu != nil || model.itemSheet != nil)
             .onChange(of: model.topRoute) { _, _ in model.postMenu = nil; model.commentMenu = nil }
             .onChange(of: model.section) { _, _ in model.postMenu = nil; model.commentMenu = nil }
-            .sheet(isPresented: Bindable(model.guest).signupOpen) {
-                GuestSignupPreview { model.guest.signupOpen = false }
+            .sheet(isPresented: Bindable(model.guest).signupOpen, onDismiss: { model.guest.signupTab = "Sign up" }) {
+                GuestSignupPreview(initialTab: model.guest.signupTab) { model.guest.signupOpen = false }
                     .environment(model)
                     .environment(\.theme, theme)
                     #if os(iOS)
