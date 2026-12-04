@@ -19,6 +19,7 @@ struct SocialHubWatchApp: App {
 private struct WatchHome: View {
     @Environment(WatchStore.self) private var store
     @State private var section = WatchSection.chats
+    @State private var sectionPicker = false
     @State private var confirmSignOut = false
 
     var body: some View {
@@ -67,15 +68,7 @@ private struct WatchHome: View {
             .background(Color.black)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Menu {
-                        ForEach(WatchSection.allCases) { choice in
-                            Button { section = choice } label: { Label(choice.title, systemImage: choice.symbol) }
-                                .accessibilityIdentifier("watch-tab-\(choice.rawValue)")
-                        }
-                        Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                            confirmSignOut = true
-                        }
-                    } label: {
+                    Button { sectionPicker = true } label: {
                         Label(section.title, systemImage: section.symbol)
                             .labelStyle(.iconOnly)
                     }
@@ -89,8 +82,27 @@ private struct WatchHome: View {
             }
             .task(id: section) { await store.refresh(section) }
             .refreshable { await store.refresh(section) }
-            .confirmationDialog("Sign out of this watch?", isPresented: $confirmSignOut) {
-                Button("Sign out", role: .destructive) { Task { await store.signOut() } }
+            .sheet(isPresented: $sectionPicker) {
+                List {
+                    ForEach(WatchSection.allCases) { choice in
+                        Button {
+                            section = choice
+                            sectionPicker = false
+                        } label: {
+                            Label(choice.title, systemImage: choice.symbol)
+                        }
+                        .accessibilityIdentifier("watch-tab-\(choice.rawValue)")
+                    }
+                    Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
+                        confirmSignOut = true
+                    }
+                }
+                .confirmationDialog("Sign out of this watch?", isPresented: $confirmSignOut) {
+                    Button("Sign out", role: .destructive) {
+                        sectionPicker = false
+                        Task { await store.signOut() }
+                    }
+                }
             }
         }
     }
