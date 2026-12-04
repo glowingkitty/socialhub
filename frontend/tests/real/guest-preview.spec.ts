@@ -124,7 +124,8 @@ test("a guest profile loads the author’s older public posts @phone", async ({ 
   await page.getByRole("button", { name: "View Ana's profile" }).click();
   const profile = page.getByRole("region", { name: "Profile details" });
   await expect(profile.getByRole("heading", { name: "Ana" })).toBeVisible();
-  await expect(profile.getByRole("region", { name: "Public posts" }).getByText("Last week’s gallery opening")).toBeVisible();
+  // The one profile screen; a stranger's public posts open as a list.
+  await expect(profile.getByText("Last week’s gallery opening")).toBeVisible();
   // The one profile screen: Message sits in the action row; a guest is told to sign up first
   // (docs/specs/message-requests.md).
   await profile.getByRole("button", { name: "Message", exact: true }).click();

@@ -6,6 +6,7 @@
 import { observable } from "./store";
 import { DEFAULT_SORT, validSort, type ListSection, type ListSort } from "./list-groups";
 import type { PostAudienceFilter } from "./circles";
+import { demo } from "./demo";
 
 export const FILTER_SECTIONS = ["people", "posts", "events", "spaces", "chats"];
 export const MAP_SECTIONS = ["people", "posts", "events", "spaces"];
@@ -49,11 +50,18 @@ interface ProfileViews {
 
 const profileViews = new Map<string, ProfileViews>();
 
+function strangerPublicProfile(personId: string) {
+  const person = demo.people.find((p) => p.id === personId);
+  return !!person?.publicDirectory && !person.connected;
+}
+
 export function profileViewsOf(personId: string): ProfileViews {
   let views = profileViews.get(personId);
   if (!views) {
     views = observable<ProfileViews>({
-      posts: { grid: personId !== "me", map: false, query: "", sort: DEFAULT_SORT, audience: "all" },
+      // Your own posts and a stranger's public profile (People directory: often text posts)
+      // open as a list; people you know open as a grid.
+      posts: { grid: personId !== "me" && !strangerPublicProfile(personId), map: false, query: "", sort: DEFAULT_SORT, audience: "all" },
       events: { map: false, query: "", sort: DEFAULT_SORT, filter: "all" },
     });
     profileViews.set(personId, views);
