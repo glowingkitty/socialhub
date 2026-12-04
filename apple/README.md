@@ -1952,8 +1952,11 @@ reminder cancelled on another device before this device syncs) will need:
 - **Public profiles in People and message requests, 4 Dec 2026.** Ported from web `9e169ed`
   (docs/specs/message-requests.md): the directory after your circles, the "Wants to message you"
   stack, the Message sheet, Settings and Edit profile. The app target was only `swiftc -parse`d on
-  Linux; the first real compile is the TestFlight build. No open parity defects; the allowed
-  differences are listed under "Written but unrun".
+  Linux; it first compiled on the Mac for TestFlight 0.2.0 build `202612041630` (`5d14055`,
+  queue job `b7d4d3a9`), which is in beta testing on iOS/iPadOS and macOS with What to Test set.
+  The later build from `4951143` (job `e63d0512`) includes it too. Apple tests were skipped. No
+  open parity defects; the web's decline status after the last card (`5ede053`) already matches.
+  The allowed differences are listed under "Written but unrun".
 - **Native feedback, 4 Dec 2026.** The updated account dialog, message menu, contact surfaces,
   post viewer and Watch sections were implemented with the web reference and the SocialHub
   Figma iPhone, desktop and Watch frames. TestFlight 0.2.0 build `202612041311` from

@@ -31,7 +31,8 @@ Spec: [docs/specs/message-requests.md](../specs/message-requests.md). Everything
 ## Apple
 
 - Ported in `0cb5d6c`. The kit and its tests build on Linux; the app was only `swiftc -parse`d.
-- TestFlight: queue job `b7d4d3a9` at `5d14055`. The earlier job `83c8bd36` failed because the Mac
+- TestFlight 0.2.0 build `202612041630` (queue job `b7d4d3a9`, `5d14055`) is in beta testing on
+  iOS/iPadOS and macOS; the later `4951143` build (job `e63d0512`) also carries this work. The earlier job `83c8bd36` failed because the Mac
   lacked the iOS 26.5 platform. `xcodebuild -downloadPlatform iOS` (no version) installed it
   (23F77). The handover's `-buildVersion 26.5` form said "not available".
 - Unrun Apple tests are listed in `apple/README.md` "Written but unrun".
