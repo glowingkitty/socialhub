@@ -93,7 +93,10 @@ test('signing out clears this browser completely', async ({ page }) => {
   await page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: 'Sign out' }).click();
   await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
   const left = await page.evaluate(async () => {
-    const keys = Object.keys(localStorage).filter((k) => k.startsWith('socialhub') && !['socialhub-appearance', 'socialhub-palette'].includes(k));
+    // The signed-out page caches the public People directory again (public fields only, keyed
+    // "public:<city>"); the account's own cache is gone.
+    const publicDirectory = (k: string) => k === 'socialhub-directory-v1' && String(JSON.parse(localStorage.getItem(k) ?? '{}').key).startsWith('public:');
+    const keys = Object.keys(localStorage).filter((k) => k.startsWith('socialhub') && !['socialhub-appearance', 'socialhub-palette'].includes(k) && !publicDirectory(k));
     const db = await new Promise<IDBDatabase>((resolve) => {
       const r = indexedDB.open('socialhub-device-v1');
       r.onsuccess = () => resolve(r.result);

@@ -93,7 +93,9 @@ test('People lists public profiles by city distance; message requests: guest blo
   await publicProfile(se.page, seName, 'Copenhagen');
   await people(se.page);
   await expect(se.page.getByRole('button', { name: `View ${faName}'s profile` })).toBeVisible({ timeout: 30_000 });
+  await se.page.screenshot({ path: test.info().outputPath('sender-people.png'), fullPage: true });
   const seCards = await cardNames(se.page);
+  console.log('sender cards', JSON.stringify(seCards.slice(0, 30)));
   const roIndex = seCards.findIndex((name) => name.startsWith(`View ${roName}'s`));
   const faIndex = seCards.findIndex((name) => name.startsWith(`View ${faName}'s`));
   expect(roIndex).toBeGreaterThanOrEqual(0);

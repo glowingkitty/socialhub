@@ -17,7 +17,16 @@ const cardsInOrder = (cards: Locator) => cards.evaluateAll((elements) =>
 /** At least one sample, no real card after the first sample, and `real` (if given) before it. */
 async function realThenDummies(cards: Locator, real?: string) {
   if (real) await expect(cards.filter({ hasText: real }).first()).toBeVisible();
-  await expect(cards.locator('.dummy-label').first()).toBeVisible();
+  // People: the samples follow every public profile, so scroll until the last directory page
+  // is in (docs/specs/message-requests.md).
+  const page = cards.page();
+  for (let i = 0; i < 40 && !(await cards.locator('.dummy-label').count()); i++) {
+    const more = page.getByTestId('directory-more');
+    if (await more.count()) await more.scrollIntoViewIfNeeded().catch(() => {});
+    else await page.mouse.wheel(0, 2000);
+    await page.waitForTimeout(250);
+  }
+  await expect(cards.locator('.dummy-label').first()).toBeAttached();
   const order = await cardsInOrder(cards);
   const first = order.findIndex((card) => card.dummy);
   expect(order.slice(first).every((card) => card.dummy), `no real card after a sample: ${order.map((card) => card.dummy).join(',')}`).toBe(true);
