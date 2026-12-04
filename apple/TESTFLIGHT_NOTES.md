@@ -6,6 +6,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Browse Events and Spaces for Community listing cards. Open the source and check its map pin. Events link to their organizers for registration. Try saving a space once signed in.
 - On iPad, check Passwords for the existing SocialHub passkey for socialhub.glowingkitty.com. In SocialHub, open Log in and tap Log in with a passkey. Select that credential and complete both system prompts with Face ID or Touch ID. Confirm People and Chats load. If it fails, submit TestFlight feedback with the exact message and say whether the first or second prompt opened. Repeat on iPhone and Mac if available.
 - On iPad in portrait and landscape, open Log in and Sign up. Check that the solid, centred panel matches the web, and that the form stays usable with the keyboard open.
 - Open People after creating contacts with photos on the web. Check that their portraits appear without opening profiles. Check background-only and portrait-only contacts. Open a contact profile and chat and check the meeting date in the header, About and chat history.
