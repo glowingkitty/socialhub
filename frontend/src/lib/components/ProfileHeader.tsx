@@ -18,7 +18,7 @@ import { photoUrl } from "#lib/photo-store";
 import type { Person, SavedContact } from "#lib/types";
 import { avatarSrc } from "#lib/media";
 import { relationOf } from "#lib/circle-order";
-import { backgroundOf } from "#lib/profile-backgrounds";
+import { backgroundOf, generatedProfileBackground } from "#lib/profile-backgrounds";
 import { backend } from "#lib/backend";
 import BackgroundImage from "./BackgroundImage";
 
@@ -304,7 +304,8 @@ export default function ProfileHeader(props: Props) {
   // The visible part of the circle as laid out (breakpoints and page layouts move it).
   const section = useRef<HTMLElement>(null);
   const [circle, setCircle] = useState<CSSProperties>({});
-  const shaped = !!background || !!contactBackground || !!onEditBackground;
+  const backgroundId = contact ? `contact:${contact.id}` : personId;
+  const shaped = !!backgroundId || !!background || !!contactBackground || !!onEditBackground;
   useLayoutEffect(() => {
     const node = section.current?.querySelector<HTMLElement>(".header-circle");
     if (!shaped || !node) return;
@@ -357,6 +358,11 @@ export default function ProfileHeader(props: Props) {
       {contactBackground ? <div className="header-bg" data-has-background="true" aria-hidden="true" data-component="ProfileHeader">
         <img className="contact-background" src={contactBackground} alt="" />
       </div> : null}
+      {!background && !contactBackground && backgroundId ? (
+        <div className="header-bg" data-background-placeholder="" aria-hidden="true" data-component="ProfileHeader">
+          <img className="contact-background" src={generatedProfileBackground(backgroundId)} alt="" />
+        </div>
+      ) : null}
       {background?.ai ? <AiLabel compact className="header-ai" /> : null}
       {onEditBackground ? (
         <button type="button" className="header-bg-edit" onClick={onEditBackground} aria-label={props.mediaEditable === false ? "View profile background" : "Change background"} title={props.mediaEditable === false ? "View profile background" : "Change background"} data-component="ProfileHeader" />

@@ -261,7 +261,7 @@ export const STATES = [
   { id: "chat-message-actions", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Christopher"]',
     steps: [{ press: '[data-message-id="m3"]', key: "Shift+F10" }],
-    measure: [".chat-message-menu", ".chat-quick-reactions", ".chat-focused-message", ".chat-menu-actions"] },
+    measure: [".chat-message-menu", ".chat-quick-reactions", ".chat-message-row[data-menu-open] .bubble", ".chat-menu-actions"] },
   { id: "chat-media-composer", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Christopher"]',
     steps: [

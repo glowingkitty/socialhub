@@ -65,6 +65,34 @@ export function backgroundOf(person: Person | undefined): ProfileBackground | nu
   return src ? { card: src, header: src, crop: DEFAULT_CROP } : null;
 }
 
+/** Same seeded HSV ellipses as the native profile background. */
+export function generatedProfileBackground(id: string): string {
+  let seed = 2166136261;
+  for (const byte of new TextEncoder().encode(id)) seed = Math.imul(seed ^ byte, 16777619) >>> 0;
+  function next(range: number) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    return (seed >>> 8) % range;
+  }
+  function hsv(hue: number, saturation: number, value: number) {
+    const channel = (offset: number) => {
+      const k = (offset + hue / 60) % 6;
+      return Math.round(255 * value * (1 - saturation * Math.max(0, Math.min(k, 4 - k, 1))));
+    };
+    return `rgb(${channel(5)},${channel(3)},${channel(1)})`;
+  }
+  const hue = next(360);
+  const shapes = Array.from({ length: 4 }, (_, layer) => {
+    const x = next(105) - 25;
+    const y = next(105) - 25;
+    const width = next(48) + 35;
+    const height = next(54) + 29;
+    const fill = hsv((hue + next(105)) % 360, 0.34 + layer * 0.08, 0.94 - layer * 0.09);
+    return `<ellipse cx="${x + width / 2}" cy="${y + height / 2}" rx="${width / 2}" ry="${height / 2}" fill="${fill}" opacity=".78"/>`;
+  }).join("");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 0h100v100H0z" fill="${hsv(hue, 0.30, 0.82)}"/>${shapes}</svg>`;
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
 export type BackgroundRejection = ProfileImageRejection;
 export const BACKGROUND_REJECTION_TEXT: Record<BackgroundRejection, string> = {
   no_face: "This picture can’t be used.",

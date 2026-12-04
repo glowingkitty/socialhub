@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import Modal from "#lib/Modal";
 import { reducedMotion } from "#lib/motion";
 import "./FocusMenu.css";
@@ -19,6 +20,8 @@ interface Props {
   anchor?: FocusMenuAnchor;
   /** Focus goes back here when the menu closes. */
   opener?: HTMLElement | null;
+  /** A chat message remains in its original row while the menu follows its bubble. */
+  messageAnchor?: { bubble: HTMLElement; own: boolean; media: boolean };
   onClose: () => void;
   className?: string;
   /** Called with `close`: `close(after)` runs `after` at once (keeping the user gesture) and animates out. */
@@ -31,7 +34,7 @@ interface Props {
  * scale-and-fade (a crossfade under reduced motion), and closes on Escape or a tap anywhere
  * outside the menu. The tap is absorbed by the layer, so the opener underneath never reopens it.
  */
-export default function FocusMenu({ label, anchor, opener, onClose, className, children }: Props) {
+export default function FocusMenu({ label, anchor, opener, messageAnchor, onClose, className, children }: Props) {
   const panel = useRef<HTMLDivElement>(null);
   const [closing, setClosing] = useState(false);
   const done = useRef(false);
@@ -55,6 +58,23 @@ export default function FocusMenu({ label, anchor, opener, onClose, className, c
     const node = panel.current!;
     function place() {
       const { offsetWidth: width, offsetHeight: height } = node;
+      if (messageAnchor) {
+        const { bubble, own, media } = messageAnchor;
+        const rect = bubble.getBoundingClientRect();
+        const viewport = window.visualViewport;
+        const topEdge = (viewport?.offsetTop ?? 0) + 8;
+        const bottomEdge = (viewport?.offsetTop ?? 0) + (viewport?.height ?? innerHeight) - 8;
+        const rightEdge = innerWidth - 8;
+        const side = own ? rect.left - width + 10 : rect.right - 10;
+        const beside = media && side >= 8 && side + width <= rightEdge;
+        const below = rect.bottom + 6;
+        const above = rect.top - height - 6;
+        const top = beside ? rect.top : below + height <= bottomEdge ? below : above >= topEdge ? above : bottomEdge - height;
+        const left = beside ? side : own ? rect.right - width : rect.left;
+        node.style.left = `${Math.max(8, Math.min(left, rightEdge - width))}px`;
+        node.style.top = `${Math.max(topEdge, Math.min(top, bottomEdge - height))}px`;
+        return;
+      }
       if (!anchor) {
         node.style.left = `${Math.max(8, (innerWidth - width) / 2)}px`;
         node.style.top = `${Math.max(8, (innerHeight - height) / 2)}px`;
@@ -74,7 +94,13 @@ export default function FocusMenu({ label, anchor, opener, onClose, className, c
     // The menu can grow (the emoji search): keep it on screen.
     const observer = new ResizeObserver(place);
     observer.observe(node);
-    return () => observer.disconnect();
+    window.addEventListener("resize", place);
+    window.visualViewport?.addEventListener("resize", place);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", place);
+      window.visualViewport?.removeEventListener("resize", place);
+    };
   }, []);
   function arrows(event: KeyboardEvent) {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -83,6 +109,29 @@ export default function FocusMenu({ label, anchor, opener, onClose, className, c
     event.preventDefault();
     const index = list.indexOf(document.activeElement as HTMLElement);
     list[(index + (event.key === "ArrowDown" ? 1 : -1) + list.length) % list.length]?.focus();
+  }
+  if (messageAnchor) {
+    return createPortal(
+      <div className="chat-action-layer" role="dialog" aria-modal="true" aria-label={label} data-state={closing ? "closing" : "open"}
+        onClick={(event) => { if (event.target === event.currentTarget) close(); }}
+        onContextMenu={(event) => { event.preventDefault(); if (event.target === event.currentTarget) close(); }}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") { event.preventDefault(); close(); return; }
+          if (event.key === "Tab") {
+            const focusable = [...(panel.current?.querySelectorAll<HTMLElement>("button:not([disabled]), input") ?? [])];
+            if (focusable.length) {
+              const next = focusable.indexOf(document.activeElement as HTMLElement) + (event.shiftKey ? -1 : 1);
+              event.preventDefault();
+              focusable[(next + focusable.length) % focusable.length].focus();
+            }
+            return;
+          }
+          arrows(event);
+        }}>
+        <div ref={panel} className={["focus-menu-panel", className].filter(Boolean).join(" ")}>
+          {children(close)}
+        </div>
+      </div>, document.body);
   }
   return <Modal aria-label={label} className="focus-menu" data-component="FocusMenu" data-state={closing ? "closing" : "open"}
     animateOpening={false} onClose={() => close()}

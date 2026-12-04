@@ -1,4 +1,4 @@
-import { Children, useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Modal from "#lib/Modal";
 import FocusMenu from "./FocusMenu";
 import { demo, personById } from "#lib/demo";
@@ -61,6 +61,7 @@ export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy
   const [picker, setPicker] = useState(false);
   const [search, setSearch] = useState("");
   const row = useRef<HTMLDivElement>(null);
+  const target = useRef<HTMLElement | null>(null);
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
   const longPressed = useRef(false);
   const menuable = checked === undefined && !message.upload;
@@ -70,7 +71,8 @@ export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy
   }
   useEffect(() => release, []);
   function open() {
-    if (!menuable || document.querySelector("dialog[open]")) return;
+    if (!menuable || document.querySelector("dialog[open], .chat-action-layer")) return;
+    target.current = row.current?.querySelector<HTMLElement>(".bubble, .sticker-message") ?? row.current;
     setPicker(false);
     setSearch("");
     setMenu(true);
@@ -98,7 +100,7 @@ export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy
       }
     }}
     onContextMenu={(event) => {
-      if (!menuable) return;
+      if (!menuable || !(event.target as Element).closest(".chat-message-row") || !(event.currentTarget as HTMLElement).contains(event.target as Node)) return;
       event.preventDefault();
       release();
       if (event.nativeEvent instanceof PointerEvent && event.nativeEvent.pointerType === "touch") return;
@@ -111,7 +113,7 @@ export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy
       if ((event.target as Element).closest("dialog") || event.pointerType === "mouse" || !menuable) return;
       const { clientX: x, clientY: y } = event;
       press.current = { x, y, timer: setTimeout(() => {
-        if (document.querySelector("dialog[open]")) return;
+        if (document.querySelector("dialog[open], .chat-action-layer")) return;
         longPressed.current = true;
         open();
       }, 440) };
@@ -123,6 +125,7 @@ export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy
     onPointerUp={release} onPointerCancel={release}
     onClickCapture={(event) => {
       release();
+      if ((event.target as Element).closest(".chat-action-layer")) return;
       if (longPressed.current) {
         longPressed.current = false;
         event.preventDefault();
@@ -140,7 +143,8 @@ export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy
         aria-label={mine ? `Remove your ${emoji} reaction (${people.length})` : `${emoji} ${people.length} reactions`} aria-pressed={mine}
         onClick={() => mine ? onReact(emoji) : onDialog("reaction", emoji)}>{emoji} {people.length}</button>)}
     </div>}
-    {menu && <FocusMenu label="Message actions" className="chat-message-menu" opener={row.current}
+    {menu && target.current && <FocusMenu label="Message actions" className="chat-message-menu" opener={row.current}
+      messageAnchor={{ bubble: target.current, own: message.authorId === "me", media: !!message.media?.some(item => item.kind === "image" || item.kind === "video") }}
       onClose={() => setMenu(false)}>
       {(close) => <>
         {!message.deleted && <div className="focus-menu-reactions chat-quick-reactions" role="group" aria-label="React">
@@ -155,7 +159,6 @@ export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy
               onClick={() => close(() => onReact(char))}>{char}</button>)}
           </div>
         </div>}
-        <div className="chat-focused-message" aria-hidden="true" inert>{Children.toArray(children)[0]}</div>
         <div className="focus-menu-list chat-menu-actions" aria-label="Actions" role="group">
           {actions.map((action) => <button key={action.id} type="button" className="focus-menu-item" data-menu-item data-action={action.id}
             data-danger={action.danger || undefined} onClick={() => close(action.run)}>

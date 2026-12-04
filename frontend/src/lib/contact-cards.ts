@@ -19,7 +19,6 @@ export function initials(name: string) {
     ? firstGraphemes(parts[0], 1).concat(firstGraphemes(parts[parts.length - 1], 1))
     : firstGraphemes(parts[0] ?? "?", 2)).join("").toUpperCase();
 }
-const placeholderCover = svgData('<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320"><rect width="320" height="320" fill="#d9d4cc"/><circle cx="250" cy="70" r="120" fill="#ebe6de"/></svg>');
 export function placeholderAvatar(name: string) {
   const text = initials(name).replace(/[<&>"]/g, "");
   return svgData(`<svg xmlns="http://www.w3.org/2000/svg" width="160" height="160"><rect width="160" height="160" fill="#eee6d9"/><text x="80" y="80" dy=".35em" text-anchor="middle" font-family="Lexend Deca, Arial, sans-serif" font-size="58" font-weight="600" fill="#6b5d50">${text}</text></svg>`);
@@ -38,7 +37,7 @@ export function contactPerson(contact: SavedContact): Person {
     tagline: contact.meetingPlace?.name ? `Met at ${contact.meetingPlace.name}` : "",
     about: "",
     avatar: photo ?? placeholderAvatar(name),
-    cover: photo ?? placeholderCover,
+    cover: photoUrl(contact.backgroundId) ?? "",
     connected: true,
     following: false,
     mutual: 0,

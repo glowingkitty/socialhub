@@ -14,12 +14,13 @@ export function meetingSummary(place: { name: string; date?: string }, now = new
   const date = meetingDate(place.date);
   if (!date) return `You met at ${place.name}`;
   const days = calendarDay(now) - calendarDay(date);
-  if (days === 0) return `You met today at ${place.name}`;
-  if (days === 1) return `You met yesterday at ${place.name}`;
-  if (days >= 2 && days < 14) return `You met ${days} days ago at ${place.name}`;
-  if (days >= 14 && days < 60) return `You met ${Math.floor(days / 7)} weeks ago at ${place.name}`;
-  const month = new Intl.DateTimeFormat("en", { month: "long", year: "numeric" }).format(date);
-  return `You met in ${month} at ${place.name}`;
+  const relative = new Intl.RelativeTimeFormat(undefined, { numeric: "auto" });
+  const when = days >= 0 && days < 7
+    ? relative.format(-days, "day")
+    : days >= 7 && days < 28
+      ? relative.format(-Math.floor(days / 7), "week")
+      : new Intl.DateTimeFormat(undefined, { month: "long", year: "numeric" }).format(date);
+  return `You met at ${place.name} · ${when}`;
 }
 
 export function meetingDetail(value?: string): string {

@@ -1,6 +1,7 @@
 {$SOCIALHUB_ORIGIN} {
 	bind {$SOCIALHUB_WEB_BIND:0.0.0.0}
 	encode gzip
+	header /.well-known/apple-app-site-association Content-Type application/json
 	handle_path /api/* {
 		reverse_proxy {$SOCIALHUB_API_UPSTREAM:server:8017} {
 			# The host's proxy reaches this container from a private address: keep the client

@@ -17,7 +17,7 @@ import "./ProfileCard.css";
 import type { Person } from "#lib/types";
 import { demoSettings } from "#lib/demo-settings";
 import { avatarSrc } from "#lib/media";
-import { backgroundOf, cropStyle } from "#lib/profile-backgrounds";
+import { backgroundOf, cropStyle, generatedProfileBackground } from "#lib/profile-backgrounds";
 interface Props {
   query?: string;
   dummy?: boolean;
@@ -75,7 +75,7 @@ export default function ProfileCard(props: Props) {
               />
             ) : null}
           </>
-        ) : null}
+        ) : <img className="cover" src={generatedProfileBackground(person.id)} alt="" data-component="ProfileCard" />}
         <div
           className={["shade"].filter(Boolean).join(" ")}
           data-component="ProfileCard"

@@ -7,7 +7,7 @@ import MediaThumbnail from "./MediaThumbnail";
  * "Expired" once the server no longer keeps the media (CHAT_RETENTION_DAYS).
  * Apple: `ChatMediaGridView` in `ChatMediaViews.swift`.
  */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useStore } from "#lib/store";
 import { CHAT_MEDIA_DAYS, chatMediaUrl, isVisual, mediaClock, retryChatMedia } from "#lib/chat-media";
 import type { Conversation, Message } from "#lib/types";
@@ -26,7 +26,26 @@ const SHOWN = 4;
 
 function Tile({ chat, message, index, position, total, onOpen, more }: { chat: Conversation; message: Message; index: number; position: number; total: number; onOpen: () => void; more: number }) {
   const item = message.media![index];
+  const image = useRef<HTMLImageElement>(null);
+  const [retina, setRetina] = useState(false);
   const thumb = chatMediaUrl(chat, message, index, "thumb");
+  const full = item.kind === "image" ? chatMediaUrl(chat, message, index, "full", true) : undefined;
+  const feed = retina && !full?.url ? chatMediaUrl(chat, message, index, "feed") : undefined;
+  const sharp = full?.url ?? feed?.url ?? thumb.url;
+  useEffect(() => {
+    const node = image.current;
+    if (!node) return;
+    const update = () => {
+      const { width, height } = node.getBoundingClientRect();
+      const scale = Math.max(width / item.width, height / item.height);
+      setRetina(scale * Math.max(item.width, item.height) * devicePixelRatio > 480);
+    };
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(node);
+    window.addEventListener("resize", update);
+    return () => { observer.disconnect(); window.removeEventListener("resize", update); };
+  }, [thumb.url, item.width, item.height]);
   const [loaded, setLoaded] = useState(false);
   const label = `${item.kind === "video" ? `Video${item.duration ? ` (${mediaClock(item.duration)})` : ""}` : "Photo"} ${position + 1} of ${total}`;
   if (thumb.state === "expired") {
@@ -40,7 +59,7 @@ function Tile({ chat, message, index, position, total, onOpen, more }: { chat: C
     // The same thumbnail as posts: tap opens the viewer, a pinch opens it with the zoom carrying on.
     <MediaThumbnail className="cm-tile" aria-label={`Open ${label.charAt(0).toLowerCase()}${label.slice(1)}`} onOpen={onOpen}
       style={item.blur ? { backgroundImage: `url("${item.blur}")` } : undefined} data-state={loaded ? "ready" : thumb.state} data-component="ChatMediaGrid">
-      {thumb.url ? <img src={thumb.url} alt="" draggable={false} onLoad={() => setLoaded(true)} data-component="ChatMediaGrid" /> : null}
+      {sharp ? <img ref={image} src={sharp} alt="" draggable={false} onLoad={() => setLoaded(true)} data-component="ChatMediaGrid" /> : null}
       {thumb.state === "failed" ? (
         <span className="cm-failed" data-component="ChatMediaGrid">Couldn’t load</span>
       ) : null}

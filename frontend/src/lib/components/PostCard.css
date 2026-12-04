@@ -427,3 +427,31 @@ header[data-component="PostCard"]:has(.post-options) {
 .media-button:has(.feed-video video.playing) .play-symbol {
   opacity: 0;
 }
+
+
+@media (min-width: 900px) {
+  .post-card[data-component="PostCard"] {
+    display: flex;
+    flex-direction: column;
+    max-block-size: 100dvh;
+  }
+  .post-card[data-component="PostCard"] > :not(.media-button, .comments-reveal, .post-text) { flex-shrink: 0; }
+  .post-card[data-component="PostCard"] > .post-text {
+    flex-shrink: 0;
+    max-block-size: min(25dvh, 12rem);
+    overflow-y: auto;
+  }
+  .post-card[data-component="PostCard"] > .media-button,
+  .post-card[data-component="PostCard"] > .comments-reveal {
+    min-block-size: 0;
+  }
+  .post-card[data-component="PostCard"] > .comments-reveal[data-open] { overflow-y: auto; }
+  .post-card[data-component="PostCard"] .post-media[data-component="PostCard"] {
+    max-block-size: 100%;
+    object-fit: contain;
+    background-size: contain !important;
+    background-repeat: no-repeat;
+    background-position: center;
+  }
+  .post-card[data-component="PostCard"] .feed-video video { object-fit: contain; }
+}

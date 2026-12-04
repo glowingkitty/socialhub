@@ -119,7 +119,7 @@ const cache = new Map<string, Entry>();
 const key = (chat: string, message: string, index: number, part: ChatMediaPart) => `${chat}/${message}/${index}/${part}`;
 
 /** Where one size of a media item is: a local URL, a stored demo photo, or the core. */
-export function chatMediaUrl(chat: Conversation, message: Message, index: number, part: ChatMediaPart): Entry {
+export function chatMediaUrl(chat: Conversation, message: Message, index: number, part: ChatMediaPart, cacheOnly = false): Entry {
   if (message.expiry && !message.upload && (message.expiry.status !== "opened" ||
       (message.expiry.ends_at != null && message.expiry.ends_at <= Date.now()))) return { state: "expired" };
   const item = message.media?.[index];
@@ -136,6 +136,7 @@ export function chatMediaUrl(chat: Conversation, message: Message, index: number
   const k = key(chat.id, message.id, index, part);
   const known = cache.get(k);
   if (known) return known;
+  if (cacheOnly) return { state: "loading" };
   const entry: Entry = { state: "loading" };
   cache.set(k, entry);
   remote.media(chat.id, message.id, index, part).then(

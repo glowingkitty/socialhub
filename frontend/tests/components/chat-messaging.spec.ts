@@ -64,24 +64,24 @@ test("message actions open by right click: no ••• button, reactions first,
   await expect(message).toBeVisible();
   await expect(page.getByRole("button", { name: "Message actions" })).toHaveCount(0);
   await expect(page.locator(".chat-message-more")).toHaveCount(0);
+  const original = page.locator(".chat-message-row .bubble");
+  const originalPosition = await original.boundingBox();
   await message.click({ button: "right" });
   const menu = page.getByRole("dialog", { name: "Message actions" });
   await expect(menu).toBeVisible();
-  // The rest of the page is blurred and dimmed behind the menu.
-  await expect(menu).toHaveCSS("backdrop-filter", /blur/);
-  expect(await menu.evaluate((node) => getComputedStyle(node).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+  await expect(page.getByText("The workshop opens at six.")).toHaveCount(1);
+  await expect(page.locator(".chat-message-row[data-menu-open] .bubble")).toHaveText(/The workshop opens at six/);
+  expect(await original.boundingBox()).toEqual(originalPosition);
   const reactions = menu.getByRole("group", { name: "React" });
-  const focused = menu.locator(".chat-focused-message");
-  await expect(focused.locator("p")).toHaveText("The workshop opens at six.");
-  await expect(focused).toHaveCSS("filter", "none");
   const actions = menu.getByRole("group", { name: "Actions" }).getByRole("button");
   await expect(actions).toHaveText(["Reply", "Copy", "Edit", "Pin", "Forward", "Delete", "Select"]);
-  // Reactions above the actions; the actions stacked vertically, each with an icon.
   const bar = (await reactions.boundingBox())!;
-  const bubble = (await focused.boundingBox())!;
+  const bubble = (await original.boundingBox())!;
   const boxes = await actions.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().toJSON()));
-  expect(bubble.y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
-  expect(boxes[0].y).toBeGreaterThanOrEqual(bubble.y + bubble.height - 1);
+  const menuBox = (await menu.locator(".chat-message-menu").boundingBox())!;
+  expect(bar.y).toBeGreaterThanOrEqual(bubble.y + bubble.height - 1);
+  expect(boxes[0].y).toBeGreaterThanOrEqual(bar.y + bar.height - 1);
+  expect(menuBox.y + menuBox.height).toBeLessThanOrEqual(page.viewportSize()!.height);
   for (let index = 1; index < boxes.length; index++) {
     expect(boxes[index].y).toBeGreaterThanOrEqual(boxes[index - 1].y + boxes[index - 1].height - 1);
     expect(Math.abs(boxes[index].x - boxes[0].x)).toBeLessThan(1);

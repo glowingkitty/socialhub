@@ -427,3 +427,5 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
     background: #0000000f;
   }
 }
+
+.header-bg[data-background-placeholder] .contact-background { object-fit: fill; }

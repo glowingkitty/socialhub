@@ -1,6 +1,6 @@
 import { appendFixtureMessage } from "#lib/fixture-messages";
 import { matchesSearch } from "#lib/search-text";
-import { chatMetAt } from "#lib/chat-met";
+import { chatMeetingLine, chatMetAt } from "#lib/chat-met";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { friendlyError } from "#lib/backend/errors";
 import FilterPanel from "#lib/components/FilterPanel";
@@ -159,6 +159,7 @@ export default function ChatsPage({
   };
 
   const remoteChats = backend().chats;
+  const meetingLine = selected && chatMeetingLine(selected);
   let people = demo.people.filter((person) =>
     (!remoteChats || (person.id.startsWith("acct:") && person.connected)) && `${person.name} ${person.handle}`
       .toLowerCase()
@@ -997,6 +998,7 @@ export default function ChatsPage({
                 >
                   {remoteChats ? "End-to-end encrypted conversation" : "Demo conversation · saved on this device"}
                 </p>
+                {meetingLine && <p className="sc-chatspage system-line" data-system="meeting">{meetingLine}</p>}
                 {selected.group?.pending ? (
                   <p role="status" className="sc-chatspage device-note group-pending">
                     This device is being added to the group. Open SocialHub on one of your other devices, or wait for an admin.
