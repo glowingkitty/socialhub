@@ -1,0 +1,69 @@
+# Handover: posting crash, People cards, event suggestions, iPad device check (4 Dec 2026)
+
+Continues the Codex chat ed8bcdb7 (Apple fixes). Everything is on `main`.
+
+## Posting crash (TestFlight 202612041029, iPhone 13 Pro, iOS 27.2.1)
+
+- Cause: `PostingBackground.begin()` submitted a `BGContinuedProcessingTaskRequest` named
+  `dev.socialhub.app.posting.<UUID>`, but the launch handler had been registered at launch for the
+  Info.plist wildcard `dev.socialhub.app.posting.*`, which matches no submitted identifier.
+  `BGTaskScheduler.submit` then raised an Objective-C assertion (`_handleSubmissionWithoutRegistration`)
+  that `try?` cannot catch: SIGABRT on every post on iOS 26+, with or without media.
+- Fix `9281d29`: register the exact identifier right before submitting, submit only if the
+  registration succeeded.
+- Audit of the other media entry points, fixed in `54342fc`:
+  - chat composer full-size decodes (memory), now downsampled off the main thread with byte caps;
+  - `NSPhotoLibraryAddUsageDescription` added (share sheet "Save Image");
+  - AVAssetWriter cancel race in video preparation;
+  - macOS camera capture without an active connection;
+  - NaN/infinite video sizes;
+  - negative free slots in event item media.
+  Post composer picker, profile picture/background, contact photos, group photos and stickers
+  were already safe.
+- TestFlight feedback and crash logs: `xcrun swift apple/scripts/asc-feedback.swift --bundle-id
+  dev.socialhub.app` on the Mac (ASC_* env from `apple-remote.env`).
+
+## People cards and event suggestions (web + Apple)
+
+- `b3d4e5f`: every People card shows the large picture or initials at rest; pointer hover reveals
+  the background (shared resolver kept). Cause: `03f98fb`/`3208cb2` excluded saved contacts.
+- `b6fe21a`: the place picker suggests events only from 2 h before start to 2 h after end
+  (3 h assumed without an end), labels "Event · now / starts in … / ended … ago", "Space · <kind>".
+- Live on staging: bundle `index-WUw3BseH.js` (docs/ui/vercel-setup.md).
+
+## TestFlight
+
+- Build `202612041746` (0.2.0) at `4951143`, iOS/iPadOS and macOS, in beta testing.
+- The first attempt failed with 9.6 GiB free after cleanup: a never-used duplicate iOS 26.5
+  runtime (23F73, 7.9 GB) was kept next to the used 23F77. Removed under the Xcode lock;
+  `7fd74e2` lets `mac-free-space.sh` remove older duplicate images of a required runtime itself.
+
+## Staging test accounts (owner rule, 4 Dec 2026)
+
+- Free open-beta slots yourself when needed, but only from clearly dead synthetic test/check
+  accounts, never real users: `scripts/staging.sh <staging.env> erase-test-account [--dry-run]
+  EMAIL` (`92877ea`; refuses anything but `socialhub-check-…`, `…socialhub-smoke-…` and
+  example.test/.org/.com addresses; runs the full account erasure). Erased on 4 Dec:
+  `socialhub-check-9772320d…@euploading.com` (automated check of 3 Dec, never used again).
+- Permanent device-check account on staging: `ipad-device-check@example.org` (username
+  `ipaddevicecheck`, private name "iPad device check", authenticator enrolled). Its password and
+  TOTP setup key live only in `~/.config/socialhub/device-test-account.env` (mode 600) on the dev
+  server; never commit or print them. Don't erase it as a "dead" account.
+
+## Real-device check
+
+- `apple/SocialHubUITests/PhysicalDevicePostUITests.swift` (off unless
+  `TEST_RUNNER_SH_DEVICE_POST_CHECK=1`): log in with the account above, post a photo generated
+  on the device to Met, check it renders, delete it.
+- Run on Marco's cabled iPad (KittyPad, iPadOS 27.0.1) under the Mac's Xcode lock with a
+  development-signed build of the same commit; see the result below.
+
+### Status (19:50 CET)
+
+- The development-signed build of `e5363ee` (app sources identical to TestFlight `202612041746`;
+  `e5363ee` only adds generated Info.plists for the UI test bundles) builds and installs its test
+  runner on the iPad. The first run stopped with "Timed out while enabling automation mode": the
+  iPad needs Settings > Developer > Enable UI Automation (Marco was asked once). The Mac
+  checkout is at `e5363ee` with the xcodegen-generated entitlements; the run script is a one-off
+  over SSH under the Xcode lock (`xcodebuild test -only-testing:SocialHubUITests/PhysicalDevicePostUITests`
+  with `TEST_RUNNER_SH_DEVICE_*` from the private env file).
