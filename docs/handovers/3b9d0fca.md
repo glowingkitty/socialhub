@@ -34,10 +34,8 @@
   `--chat` isn't validated, so wake-ups get lost, and `run_entry` has no timeout.
 
 ## Next steps
-1. Free space on the Mac. The biggest items are CoreSimulator (20 GB; simulators are no longer
-   needed now that tests are off the Mac, but deleting them is Marco's decision), `.local`
-   worktrees from other chats (5.7 GB, with unsaved changes) and `apple/build/core` (3.3 GB).
-   Find out why `mac-free-space.sh` stopped early (run it with `--dry-run` on the Mac).
+1. Follow [the build Mac disk recovery handover](2026-12-04-mac-preflight.md). Marco's 4 Dec
+   instruction supersedes the earlier requirement to obtain approval for unused simulator cleanup.
 2. Enqueue the newest main:
    `python3 …/mac_testflight_queue.py enqueue --app socialhub --commit <sha> --chat <session id>`.
    The export should succeed through the manual-profile fallback. Then confirm processing, and

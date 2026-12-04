@@ -187,15 +187,21 @@ out_early="$root/apple/build/preflight"; mkdir -p "$out_early"
 # what it removed; the release stops only if SOCIALHUB_MIN_FREE_GB is still not free afterwards.
 need_gb="${SOCIALHUB_MIN_FREE_GB:-10}"
 clean_below="${SOCIALHUB_CLEANUP_BELOW_GB:-30}"
+(( clean_below >= need_gb )) || clean_below="$need_gb"
 free_gb="$(df -g "$HOME" | awk 'NR==2 {print $4}')"
 if (( free_gb < clean_below )); then
-  say "only ${free_gb} GB free (< ${clean_below} GB): running the safe disk cleanup"
+  say "only ${free_gb} GiB free (< ${clean_below} GiB): running the safe disk cleanup"
+  # With no reusable framework or archive retry, the next step rebuilds this output.
+  if (( ! resume )) && [[ -z "$keep_build" ]] &&
+    git check-ignore -q -- apple/build/core/SocialHubCore.xcframework; then
+    rm -rf "$root/apple/build/core/SocialHubCore.xcframework"
+  fi
   SOCIALHUB_KEEP_TESTFLIGHT_BUILD="$keep_build" "$root/apple/scripts/mac-free-space.sh" \
-    --target-gb "${SOCIALHUB_CLEANUP_TARGET_GB:-40}" | tee "$out_early/free-space.log"
+    --target-gb "${SOCIALHUB_CLEANUP_TARGET_GB:-40}" --minimum-gb "$need_gb" | tee "$out_early/free-space.log"
   free_gb="$(df -g "$HOME" | awk 'NR==2 {print $4}')"
 fi
-(( free_gb >= need_gb )) || die "only ${free_gb} GB free on this Mac after the safe cleanup (see the [free-space] lines); a release needs at least ${need_gb} GB. Free space by hand on the Mac (for example unused simulators in Xcode > Settings > Components) and rerun"
-say "disk: ${free_gb} GB free"
+(( free_gb >= need_gb )) || die "only ${free_gb} GiB free after automatic cleanup, need ${need_gb} GiB. The release agent owns recovery over Tailscale. See the [free-space] lines."
+say "disk: ${free_gb} GiB free"
 
 # --- 2. source ----------------------------------------------------------------------------------
 step="2. git"

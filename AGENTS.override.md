@@ -72,10 +72,13 @@ Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
   never start a second run while one is going, and never kill another chat's run.
 - **One TestFlight build at a time**: the Xcode lock queues runs; check `pgrep -f apple-testflight.sh`
   on the Mac before starting and wait instead of starting a second one.
-- **Disk-space pre-flight**: below 30 GB free the safe cleanup (`apple/scripts/mac-free-space.sh`:
-  DerivedData and tool caches, older archives, stale device support, git-ignored build output, fully
-  saved worktrees; never simulators, personal files or unsaved work) runs toward 40 GB and logs what it
-  removed (`apple/build/preflight/free-space.log`); the run stops only below 10 GB.
+- **Disk-space pre-flight**: the release agent owns disk recovery over Tailscale. Never ask Marco
+  to free disk space. Under the Xcode lock, the queue runs `apple/scripts/mac-free-space.sh` below
+  30 GiB free, aims for 40 GiB and requires at least 10 GiB to build. The cleanup can remove
+  DerivedData, tool caches, old archives (keep the newest per app and platform), stale device
+  support, ignored build output, fully saved worktrees and unavailable simulator devices. It can
+  remove idle runtime images if still below the minimum. Preserve live workloads, personal
+  files and unsaved work. Use `apple/build/preflight/free-space.log` to diagnose and retry.
 - **No tests on the Mac** (owner rule, 28 Nov 2026, standing): the release skips Apple tests by
   default. Don't pass `--with-tests` or `--tests-only` (the script refuses them unless
   `SOCIALHUB_APPLE_MAC_TESTS=1`, which is only for when Marco asks for a Mac test run in that chat),

@@ -2,13 +2,13 @@
 # Free disk space on the Mac that builds the Apple apps, using only items that are safe to delete
 # (owner rule, 27 Nov 2026: low disk space must never stop the Apple workflow).
 #
-#   apple/scripts/mac-free-space.sh [--target-gb 40] [--dry-run]
+#   apple/scripts/mac-free-space.sh [--target-gb 40] [--minimum-gb 10] [--dry-run]
 #
 # Every item is measured with du first, then removed; each removal is logged with its size, and
 # the free space before and after is printed. Categories run in this order and stop as soon as
 # the target is reached (all run when it is not):
 #   1. Xcode DerivedData (includes the module cache), Xcode and SwiftPM caches
-#   2. Xcode Archives except the newest one per app (bundle id)
+#   2. Xcode Archives except the newest one per app and platform
 #   3. device support folders for OS versions without an installed simulator runtime
 #   4. tool caches through their own commands: Homebrew, npm, pnpm, pip; Cargo registry/git caches
 #   5. rebuildable build output in the repositories and all their git worktrees: target,
@@ -18,7 +18,9 @@
 #      branch, every commit on a remote branch, not locked, not used by a running process and not
 #      changed in the last 6 hours; removed with `git worktree remove` (never --force) + prune.
 #      Anything uncertain is skipped and listed.
-# Never touched: simulators and runtimes, Documents, Downloads, Photos, keychains, certificates,
+#   7. Unavailable simulator devices. If still below the minimum, remove idle, deletable runtime
+#      images in least recently used order. Preserve any runtime with a device that is running.
+# Never touched: personal files, keychains, certificates,
 # provisioning profiles, tracked files or any repository with unsaved work.
 #
 # Repositories (step 5, 6): SOCIALHUB_CLEANUP_REPOS (space-separated paths; default: this repo).
@@ -30,16 +32,22 @@ self="$root/apple/scripts/mac-free-space.sh"
 # shellcheck source=apple/scripts/mac-env.sh
 source "$root/apple/scripts/mac-env.sh"
 
-target_gb=40 dry=0
+target_gb=40 minimum_gb=10 dry=0
 args=("$@")
 while (( $# )); do
   case "$1" in
     --target-gb) target_gb="${2:?--target-gb needs a number}"; shift ;;
+    --minimum-gb) minimum_gb="${2:?--minimum-gb needs a number}"; shift ;;
     --dry-run) dry=1 ;;
     *) echo "mac-free-space: unknown option $1" >&2; exit 1 ;;
   esac
   shift
 done
+[[ "$target_gb" =~ ^[1-9][0-9]*$ && "$minimum_gb" =~ ^[1-9][0-9]*$ ]] || {
+  echo "mac-free-space: disk thresholds must be positive integers" >&2
+  exit 1
+}
+(( target_gb >= minimum_gb )) || target_gb="$minimum_gb"
 [[ "$(uname)" == Darwin ]] || { echo "mac-free-space: run this on the Mac" >&2; exit 1; }
 mac_xcode_lock "$self" ${args[@]+"${args[@]}"}
 
@@ -104,17 +112,26 @@ remove "$HOME/Library/Caches/com.apple.dt.Xcode" "Xcode cache"
 remove "$HOME/Library/Caches/org.swift.swiftpm" "SwiftPM cache"
 done_early
 
-# --- 2. old archives (keep the newest per app) ----------------------------------------------------
+# --- 2. old archives (keep the newest per app and platform) --------------------------------------
 if [[ -d "$dev/Archives" ]]; then
   list="$(mktemp)"
   find "$dev/Archives" -maxdepth 2 -name '*.xcarchive' -type d 2>/dev/null | while IFS= read -r archive; do
     id="$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:CFBundleIdentifier' "$archive/Info.plist" 2>/dev/null || true)"
-    [[ -n "$id" ]] || id="unknown:$archive"
-    printf '%s\t%s\t%s\n' "$(stat -f %m "$archive")" "$id" "$archive"
+    app="$(/usr/libexec/PlistBuddy -c 'Print :ApplicationProperties:ApplicationPath' "$archive/Info.plist" 2>/dev/null || true)"
+    platform=""
+    if [[ -n "$app" ]]; then
+      for plist in "$archive/Products/$app/Info.plist" "$archive/Products/$app/Contents/Info.plist"; do
+        [[ -f "$plist" ]] || continue
+        platform="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$plist" 2>/dev/null || true)"
+        [[ -z "$platform" ]] || break
+      done
+    fi
+    [[ -n "$id" && -n "$platform" ]] || id="unknown:$archive"
+    printf '%s\t%s:%s\t%s\n' "$(stat -f %m "$archive")" "$platform" "$id" "$archive"
   done | sort -rn > "$list"
   awk -F '\t' 'seen[$2]++' "$list" | cut -f3 | while IFS= read -r old; do remove "$old" "old Xcode archive"; done
   rm -f "$list"
-  find "$dev/Archives" -mindepth 1 -maxdepth 1 -type d -empty -delete 2>/dev/null || true
+  (( dry )) || find "$dev/Archives" -mindepth 1 -maxdepth 1 -type d -empty -delete 2>/dev/null || true
 fi
 done_early
 
@@ -174,7 +191,7 @@ while IFS= read -r tree; do
     done
   # The completed XCFramework is the only one Xcode links into the apps. The loose
   # libraries and their Cargo build cache can be regenerated independently.
-  for core_output in device simulator macos watch watch-simulator rust; do
+  for core_output in device simulator macos watch watch-simulator rust slices; do
     dir="$tree/apple/build/core/$core_output"
     if git -C "$tree" check-ignore -q -- "${dir#"$tree"/}" 2>/dev/null; then
       remove "$dir" "intermediate Apple Rust output"
@@ -236,6 +253,52 @@ for repo in $repos; do
   (( dry )) || git -C "$repo" worktree prune
 done
 rm -f "$trees"
+done_early
+
+# --- 7. unavailable devices and idle simulator runtimes ------------------------------------------
+minimum_reached() { (( $(free_kb) >= minimum_gb * 1048576 )); }
+if (( dry )); then
+  log "would delete unavailable simulator devices"
+else
+  xcrun simctl delete unavailable || log "could not delete unavailable simulator devices"
+fi
+
+if ! minimum_reached && command -v jq >/dev/null; then
+  if images="$(xcrun simctl runtime list -j | jq -r '
+    to_entries | map(select(.value.deletable == true and .value.state == "Ready"
+      and (.value.runtimeIdentifier | type == "string")))
+    | sort_by(.value.lastUsedAt // "") | .[]
+    | [.key, .value.runtimeIdentifier, (.value.sizeBytes // 0)] | @tsv
+  ')"; then
+    while IFS=$'\t' read -r image runtime bytes; do
+      [[ -n "$image" ]] || continue
+      minimum_reached && break
+      if ! xcrun simctl list -j devices | jq -e --arg runtime "$runtime" '
+        (.devices | type == "object") and all(.devices[$runtime][]?; .state == "Shutdown")
+      ' >/dev/null; then
+        log "kept $runtime (devices are active or their state could not be checked)"
+        continue
+      fi
+      if (( dry )); then
+        log "would remove idle $runtime ($(human "$((bytes / 1024))"))"
+        continue
+      fi
+      if xcrun simctl runtime delete "$image"; then
+        log "removed idle $runtime ($(human "$((bytes / 1024))"))"
+        count "$((bytes / 1024))"
+        # CoreSimulator and APFS can take a moment to return this space to the volume.
+        for attempt in 1 2 3 4 5; do
+          minimum_reached && break
+          sleep 2
+        done
+      else
+        log "could not remove $runtime"
+      fi
+    done <<< "$images"
+  else
+    log "could not list installed simulator runtime images"
+  fi
+fi
 
 summary
 reached || log "target $target_gb GB not reached with the safe items"

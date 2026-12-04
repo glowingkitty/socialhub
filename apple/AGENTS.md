@@ -64,6 +64,7 @@ scripts/apple-remote-release.sh       # archive, sign, upload iOS + macOS, wait 
 ```
 (root `AGENTS.md` "Apple builds on Marco's Mac", `README.md` "TestFlight release"). The Mac side is
 `scripts/apple-testflight.sh`, with the disk-space pre-flight cleanup and the Mac's Xcode lock.
+The release agent handles all disk recovery over Tailscale. Never ask Marco to free space.
 `--with-tests` / `--tests-only` (mac-check) are refused unless `SOCIALHUB_APPLE_MAC_TESTS=1`, which
 is only for when Marco asks for a Mac test run in that chat.
 
