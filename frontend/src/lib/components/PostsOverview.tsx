@@ -285,9 +285,10 @@ export default function PostsOverview({
       <Fragment key={`break-${end}`}>
         <AroundYou
           {...aroundYouPicks({ me: demo.me, city: here,
-            // Live build: real people and items first, then the marked demo filler (demo-filler.ts).
+            // Fixture people still explain connection circles. Live gathering recommendations use the catalog.
             people: REAL_BACKEND ? withFiller(demo.people.filter((person) => person.id.startsWith("acct:")), fillerPeople) : demo.people,
-            events: withFiller(demo.events, fillerEvents), spaces: withFiller(demo.spaces, fillerSpaces) }, block)}
+            events: REAL_BACKEND ? demo.events.filter(event => !!event.body && (!dummy || event.audience === "public")) : withFiller(demo.events, fillerEvents),
+            spaces: REAL_BACKEND ? demo.spaces.filter(space => space.live) : withFiller(demo.spaces, fillerSpaces) }, block)}
           dummy={dummy}
           onPerson={onAuthor}
           onEvent={(id) => void openPanel({ kind: "event", id })}

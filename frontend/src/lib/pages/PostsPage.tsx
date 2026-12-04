@@ -41,6 +41,12 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
   useStore();
   const page = usePage();
   const composer = useRef<HTMLDivElement>(null);
+  const signedOut = !!guestPreview;
+  useEffect(() => {
+    if (!REAL_BACKEND) return;
+    void backend().events?.refresh().catch(() => undefined);
+    void backend().spaces?.refresh().catch(() => undefined);
+  }, [signedOut]);
   const focusComposer = () => {
     if (floating.maps.posts) setMapView("posts", false);
     focusPostComposer(composer.current);
