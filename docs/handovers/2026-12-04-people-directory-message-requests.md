@@ -27,6 +27,9 @@ message request flow and privacy passed; the two guest-preview failures (signup 
 fail the same way on `e98b624`. Account contacts passed on Chromium, Firefox and WebKit at
 `8c68c3542147`.
 
+Staging: web `index-DVxbt7DW.js`, API `4b48877`. TestFlight 0.2.0 build `202612041958`
+(`3bbab73`) is in beta testing on iOS/iPadOS and macOS.
+
 ## Earlier: live on staging (API `58e062771a93`, web `index-C70D5BVR.js`)
 
 - People lists every signed-up public profile for everyone, guests included. Order: your own

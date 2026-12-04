@@ -1963,6 +1963,10 @@ reminder cancelled on another device before this device syncs) will need:
   has insufficient disk space for the next archive. Apple device confirmation is pending.
 
 
+- **TestFlight 0.2.0 build `202612041958`** (`3bbab73`, queue job `590fe448`, 4 Dec 2026) carries
+  the owner's corrections: one profile screen, message requests in the regular chat (request
+  chats), and public names on chats born from requests. It is in beta testing on iOS/iPadOS and
+  macOS with What to Test set. Apple tests were skipped.
 - **One profile screen for public profiles, 4 Dec 2026 (owner correction).** The web removed its
   separate guest profile page; every public profile opens the existing ProfilePage on both. Apple
   already used ProfilePage. Matching the web: Message keeps its label for guests (a tap says "Sign
