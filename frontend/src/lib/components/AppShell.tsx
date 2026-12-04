@@ -50,7 +50,6 @@ import ViewControls from "./ViewControls";
 import { hasBlockingSurface, ViewChromeContext } from "#lib/view-chrome";
 import { watchScrollIdle } from "#lib/scroll-idle";
 import PostDetail from "./PostDetail";
-import GuestProfile from "./GuestProfile";
 import ProjectDetail from "./ProjectDetail";
 import { canViewPost } from "#lib/circles";
 import ShareProfile from "./ShareProfile";
@@ -242,11 +241,10 @@ export default function AppShell({
   const guestPublicSpace = REAL_BACKEND && selectedPanel?.kind === "space" &&
     demo.spaces.some(({ id, live }) => id === selectedPanel.id && live);
   const guestSamplePost = selectedPanel?.kind === "post" && samplePosts.some(({ id, audience }) => id === selectedPanel.id && audience === "public");
-  const publicProfile = guestAccount && selectedPanel?.kind === "profile" ? panels.publicProfiles[selectedPanel.id] : undefined;
   // Guests use the same own-profile and share screens as accounts; only data and actions differ.
   const guestProfile = !!guestAccount && selectedPanel?.kind === "profile" && (selectedPanel.id === "me" || selectedPanel.id.startsWith("acct:"));
   const guestConnections = guestAccount ? backend().connectionCodes : undefined;
-  const openToGuest = guestProfile || !!publicProfile || guestSampleProfile || guestSampleEvent || guestSampleSpace || guestSamplePost ||
+  const openToGuest = guestProfile || guestSampleProfile || guestSampleEvent || guestSampleSpace || guestSamplePost ||
     guestPublicEvent || guestPublicSpace ||
     (selectedPanel?.kind === "share" && !!guestConnections) ||
     selectedPanel?.kind === "contact" || selectedPanel?.kind === "chat";
@@ -257,8 +255,8 @@ export default function AppShell({
   // parent panel or the section.
   setPanelNamer((target) => {
     if (target.kind !== "profile" || target.id === "me") return undefined;
-    const person = personById(target.id) ?? panels.publicProfiles[target.id];
-    return person?.id === target.id ? person.name : panels.publicProfiles[target.id]?.name;
+    const person = personById(target.id);
+    return person?.id === target.id ? person.name : undefined;
   });
   const historyLabel = historyBackLabel();
   const detailBackLabel = historyLabel ?? (parentRoute?.startsWith("project:")
@@ -1244,9 +1242,7 @@ export default function AppShell({
                 </button>
               </div>
             ) : null}
-            {publicProfile ? (
-              <GuestProfile key={publicProfile.id} person={publicProfile} onBack={closePanel} />
-            ) : panel.kind === "contact" ? (
+            {panel.kind === "contact" ? (
               contactPanel ? (
                 <Fragment key={contactPanel.id}>
                   <SocialContactDetail

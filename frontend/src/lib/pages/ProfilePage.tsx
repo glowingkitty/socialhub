@@ -304,7 +304,9 @@ export default function ProfilePage({
     const existing = demo.conversations.find((c) => !c.group && c.personIds.length === 1 && c.personIds[0] === person.id);
     // People you haven't met get a message request (docs/specs/message-requests.md).
     if (!person.connected && !existing && (person.id.startsWith("acct:") || person.publicDirectory)) {
+      // Guests keep the same Message button; tapping it explains why and offers sign-up.
       if (guestAccount) {
+        notify("Sign up to send message requests.");
         guestAccount("signup");
         return;
       }
@@ -477,8 +479,8 @@ export default function ProfilePage({
           contact={contact}
           own={own && !publicProfile && !contact}
           pending={requestSent}
-          messageLabel={guestAccount && !displayPerson.connected && person.id.startsWith("acct:") ? "Sign up to send message requests" : undefined}
           pendingMessage={social.messageOutgoing.some((request) => request.personId === person.id && request.state === "pending")}
+          hideMeet={!!guestAccount || !!displayPerson.publicDirectory}
           onFollow={follow}
           onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false ? undefined : message}
           onMeet={sendMeetingRequest}

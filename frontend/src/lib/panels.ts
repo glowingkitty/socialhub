@@ -6,11 +6,8 @@ import { ownPostTarget } from "./own-post-route";
 export type Panel =
   | { kind: "share" }
   | { kind: "profile" | "event" | "space" | "chat" | "contact" | "post" | "project"; id: string };
-export const PUBLIC_PREVIEW_PROFILE_PREFIX = "public-preview:";
-
-export const panels = observable<{ selected: Panel | null; publicProfiles: Record<string, Person> }>({
+export const panels = observable<{ selected: Panel | null }>({
   selected: null,
-  publicProfiles: {},
 });
 function parsePanel(value: string | null): Panel | null {
   if (value === "share") return { kind: "share" };

@@ -80,11 +80,16 @@ test('People lists public profiles by city distance; message requests: guest blo
   const roAt = visitorCards.findIndex((name) => name.startsWith(`View ${roName}'s`));
   expect(firstDummy === -1 || roAt < firstDummy).toBe(true);
   await ro.click();
-  const guestProfile = visitor.getByTestId('guest-profile');
-  await expect(guestProfile.getByRole('heading', { name: roName })).toBeVisible();
-  await expect(guestProfile.getByTestId('guest-profile-city')).toHaveText('Aarhus');
-  await expect(guestProfile.getByRole('button', { name: 'Message', exact: true })).toHaveCount(0);
-  await guestProfile.getByRole('button', { name: 'Sign up to send message requests' }).click();
+  // The same profile screen as contacts and your own (no separate page), with public data only:
+  // the header, Message in the action row, no "We've met" for a stranger.
+  const guestProfile = visitor.getByRole('region', { name: 'Profile details' });
+  await expect(guestProfile.getByRole('heading', { name: roName }).first()).toBeVisible();
+  await expect(guestProfile.locator('.profile-header')).toBeVisible();
+  await expect(guestProfile.getByText('Lives in Aarhus')).toBeVisible();
+  await expect(guestProfile.getByRole('button', { name: /We’ve met/ })).toHaveCount(0);
+  await expect(visitor.getByRole('navigation', { name: 'Main navigation' })).toBeVisible();
+  await guestProfile.getByRole('button', { name: 'Message', exact: true }).click();
+  await expect(visitor.getByText('Sign up to send message requests.')).toBeVisible();
   await expect(visitor.getByRole('dialog', { name: 'SocialHub account' })).toBeVisible();
   await visitor.close();
 
@@ -93,9 +98,7 @@ test('People lists public profiles by city distance; message requests: guest blo
   await publicProfile(se.page, seName, 'Copenhagen');
   await people(se.page);
   await expect(se.page.getByRole('button', { name: `View ${faName}'s profile` })).toBeVisible({ timeout: 30_000 });
-  await se.page.screenshot({ path: test.info().outputPath('sender-people.png'), fullPage: true });
   const seCards = await cardNames(se.page);
-  console.log('sender cards', JSON.stringify(seCards.slice(0, 30)));
   const roIndex = seCards.findIndex((name) => name.startsWith(`View ${roName}'s`));
   const faIndex = seCards.findIndex((name) => name.startsWith(`View ${faName}'s`));
   expect(roIndex).toBeGreaterThanOrEqual(0);
@@ -108,6 +111,7 @@ test('People lists public profiles by city distance; message requests: guest blo
   const faProfile = se.page.getByRole('region', { name: 'Profile details' });
   await expect(faProfile.getByRole('heading', { name: faName }).first()).toBeVisible();
   await expect(faProfile.getByRole('button', { name: 'Message', exact: true })).toHaveCount(0);
+  await expect(faProfile.getByRole('button', { name: /We’ve met/ })).toHaveCount(0);
   await se.page.keyboard.press('Escape');
 
   // Ro: write the first message.

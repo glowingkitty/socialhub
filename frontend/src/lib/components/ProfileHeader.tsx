@@ -41,6 +41,9 @@ interface Props {
   pendingMessage?: boolean;
   /** Guests: "Sign up to send message requests" instead of "Message". */
   messageLabel?: string;
+  /** Public profile of someone you haven't met (People directory, or a guest viewing): no
+   * "We've met" control, only Follow and Message (docs/specs/message-requests.md). */
+  hideMeet?: boolean;
   /** Sends the "We've met" request (after the confirmation sheet). */
   onMeet?: () => void;
   /** Withdraws a pending request ("Request sent"). */
@@ -296,7 +299,7 @@ function ConfirmSheet({ title, body, confirm, danger = false, onConfirm, onCance
  */
 export default function ProfileHeader(props: Props) {
   useStore();
-  const { person, contact, own = false, readOnly = false, pending = false, pendingMessage = false, messageLabel, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onEdit, onMetAt, onEditPicture, onEditBackground } = props;
+  const { person, contact, own = false, readOnly = false, pending = false, pendingMessage = false, messageLabel, hideMeet = false, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onEdit, onMetAt, onEditPicture, onEditBackground } = props;
   // The background fills the visible part of the big circle (real accounts: the one this viewer
   // sees; demo people: their cover). None: the plain accent circle.
   const background = displayProfileBackground(person, contact ?? undefined);
@@ -442,7 +445,7 @@ export default function ProfileHeader(props: Props) {
               <SideAction label="Request sent" onClick={onWithdraw} title={`Tap to withdraw your request to ${first}`}>
                 {icons.pending}
               </SideAction>
-            ) : (
+            ) : hideMeet ? null : (
               <SideAction label="We’ve met" onClick={() => setSheet("meet")}>
                 {icons.met}
               </SideAction>

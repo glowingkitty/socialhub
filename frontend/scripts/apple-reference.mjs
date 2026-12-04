@@ -448,8 +448,9 @@ const guestMeasures = [".guest-intro", ".guest-intro h1", ".guest-intro > button
 const guestDevices = ["iphone", "ipad", "ipad-landscape", "mac"];
 STATES.push(
   { id: "guest-people", hash: "people", devices: guestDevices, explicit: true, measure: guestMeasures },
-  { id: "guest-public-profile-posts", path: "/dev/preview/GuestProfile?chrome=0", devices: guestDevices, explicit: true,
-    measure: [".guest-profile", ".guest-profile-posts", ".guest-profile-posts article"] },
+  { id: "guest-public-profile-posts", hash: "people", devices: guestDevices, explicit: true,
+    click: ".people-grid .profile-card:not(:has(.dummy-label))",
+    measure: [".profile-header", ".profile-header .actions", ".bottom-nav"] },
   { id: "guest-signup", hash: "people", devices: guestDevices, explicit: true,
     click: ".guest-intro > button", measure: [".ag-guest-dialog", ".ag-guest-close", ".ag-tabs", ".ag-form"] },
   { id: "guest-comments", hash: "posts", devices: ["iphone", "ipad"], explicit: true,

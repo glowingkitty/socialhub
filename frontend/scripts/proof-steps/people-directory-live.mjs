@@ -17,10 +17,15 @@ export default async function steps(page, { caption, checkpoint }) {
   await page.mouse.wheel(0, -300);
   await pause(page, 1200);
   await checkpoint?.("dummies-after");
-  caption("A public profile: picture, name and city; guests are asked to sign up to message");
+  caption("A public profile opens the same profile screen, with public data only");
   await page.evaluate(() => window.scrollTo({ top: 0 }));
   await cards.filter({ hasNot: page.locator(".dummy-label") }).first().click();
-  await page.getByTestId("guest-profile").waitFor();
+  const profile = page.getByRole("region", { name: "Profile details" });
+  await profile.locator(".profile-header").waitFor();
   await pause(page, 1500);
   await checkpoint?.("public-profile");
+  caption("Message is in the action row; a guest is asked to sign up first");
+  await profile.getByRole("button", { name: "Message", exact: true }).click();
+  await pause(page, 1300);
+  await checkpoint?.("message-guest");
 }

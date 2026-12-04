@@ -13,7 +13,6 @@ import { publicPhotoUrl } from "./backend/public-posts";
 import { isBlocked } from "./blocks";
 import { demo } from "./demo";
 import { rememberIdentityKey } from "./generated-avatar";
-import { panels, PUBLIC_PREVIEW_PROFILE_PREFIX } from "./panels";
 import { knownCity } from "./places";
 import { cropFromWire, type WireCrop } from "./profile-backgrounds";
 import { observable } from "./store";
@@ -150,11 +149,11 @@ function backgroundOf(entry: DirectoryEntry) {
  * panel.
  */
 export function directoryPerson(entry: DirectoryEntry, mode: DirectoryMode): Person {
-  const id = idOf(entry, mode);
+  const id = idOf(entry);
   rememberIdentityKey(id, entry.signing_public_key);
   const fields = {
     name: entry.name || entry.username,
-    handle: mode === "account" ? `@${entry.username}` : entry.username,
+    handle: `@${entry.username}`,
     location: entry.city ?? "",
     homeCity: entry.city ?? undefined,
     avatar: publicPhotoUrl(entry.id, entry.photo_version),
@@ -163,11 +162,6 @@ export function directoryPerson(entry: DirectoryEntry, mode: DirectoryMode): Per
     publicDirectory: true,
     messageRequests: entry.message_requests,
   };
-  if (mode === "public") {
-    const person: Person = { id, cover: "", tagline: "", about: "", connected: false, following: false, mutual: 0, interests: [], ...fields };
-    panels.publicProfiles[id] = person;
-    return person;
-  }
   const existing = demo.people.find((person) => person.id === id);
   if (existing) {
     // Their own private name stays for connections; strangers see the public name.
@@ -182,7 +176,8 @@ export function directoryPerson(entry: DirectoryEntry, mode: DirectoryMode): Per
 function register(entries: DirectoryEntry[], mode: DirectoryMode) {
   for (const entry of entries) directoryPerson(entry, mode);
 }
-const idOf = (entry: DirectoryEntry, mode: DirectoryMode) => (mode === "account" ? ACCOUNT_PREFIX : PUBLIC_PREVIEW_PROFILE_PREFIX) + entry.id;
+// Signed in or not, a directory person is an `acct:` person and opens the one profile screen.
+const idOf = (entry: DirectoryEntry) => ACCOUNT_PREFIX + entry.id;
 
 /**
  * The loaded directory as people (read only; pages register them as they arrive), without
@@ -192,9 +187,9 @@ export function directoryPeople(exclude: Set<string>): Person[] {
   const mode = directory.mode;
   const people: Person[] = [];
   for (const entry of directory.entries) {
-    const id = idOf(entry, mode);
+    const id = idOf(entry);
     if (exclude.has(id) || isBlocked(id)) continue;
-    const person = mode === "account" ? demo.people.find((p) => p.id === id) : panels.publicProfiles[id];
+    const person = demo.people.find((p) => p.id === id);
     if (person && !person.connected) people.push(person);
   }
   return people;

@@ -125,8 +125,10 @@ test("a guest profile loads the author’s older public posts @phone", async ({ 
   const profile = page.getByRole("region", { name: "Profile details" });
   await expect(profile.getByRole("heading", { name: "Ana" })).toBeVisible();
   await expect(profile.getByRole("region", { name: "Public posts" }).getByText("Last week’s gallery opening")).toBeVisible();
-  // Guests can't write: the button asks them to sign up (docs/specs/message-requests.md).
-  await profile.getByRole("button", { name: "Sign up to send message requests" }).click();
+  // The one profile screen: Message sits in the action row; a guest is told to sign up first
+  // (docs/specs/message-requests.md).
+  await profile.getByRole("button", { name: "Message", exact: true }).click();
+  await expect(page.getByText("Sign up to send message requests.")).toBeVisible();
   await expect(page.getByRole("dialog", { name: "SocialHub account" }).getByRole("form", { name: "Sign up" })).toBeVisible();
 });
 
