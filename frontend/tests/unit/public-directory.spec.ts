@@ -1,5 +1,9 @@
 import { test, expect } from '@playwright/test';
 
+type Dir = typeof import('../../src/lib/public-directory');
+type Demo = typeof import('../../src/lib/demo');
+type Blocks = typeof import('../../src/lib/blocks');
+
 // The People directory (docs/specs/message-requests.md): city-level `near`, lazy pages with
 // deduplication, account entries become `acct:` people after your circles, and the cache.
 // Runs in the browser page (it uses localStorage and the app's stores).
@@ -7,7 +11,7 @@ import { test, expect } from '@playwright/test';
 test('near is the city centre with one decimal, never more', async ({ page }) => {
   await page.goto('/dev/preview/RequestCards?chrome=0');
   const near = await page.evaluate(async () => {
-    const m = await import('/src/lib/public-directory.ts');
+    const m = (await import('/src/lib/public-directory.ts' as string) as Dir);
     return [m.nearOf('Berlin'), m.nearOf('Nowhere'), m.nearOf(null, { latitude: 56.1629, longitude: 10.2039 })];
   });
   expect(near).toEqual(['52.5,13.4', undefined, '56.2,10.2']);
@@ -16,9 +20,9 @@ test('near is the city centre with one decimal, never more', async ({ page }) =>
 test('pages load in turn, deduplicate, register account people and stop at the last page', async ({ page }) => {
   await page.goto('/dev/preview/RequestCards?chrome=0');
   const result = await page.evaluate(async () => {
-    const m = await import('/src/lib/public-directory.ts');
-    const { demo } = await import('/src/lib/demo.ts');
-    const { blockPerson } = await import('/src/lib/blocks.ts');
+    const m = (await import('/src/lib/public-directory.ts' as string) as Dir);
+    const { demo } = await import('/src/lib/demo.ts' as string) as Demo;
+    const { blockPerson } = await import('/src/lib/blocks.ts' as string) as Blocks;
     m.forgetDirectory();
     const entry = (id: string, city: string | null, distance: number | null) => ({
       id, username: id, name: id.toUpperCase(), city, distance_km: distance, photo_version: null,
@@ -51,7 +55,7 @@ test('pages load in turn, deduplicate, register account people and stop at the l
 test('the first pages are cached for the same viewer and city only', async ({ page }) => {
   await page.goto('/dev/preview/RequestCards?chrome=0');
   const result = await page.evaluate(async () => {
-    const m = await import('/src/lib/public-directory.ts');
+    const m = (await import('/src/lib/public-directory.ts' as string) as Dir);
     m.forgetDirectory();
     const one = { people: [{ id: 'x', username: 'x', name: 'X', city: 'Porto', distance_km: 3, photo_version: 1, background_version: null, background_crop: null, message_requests: true }], next_offset: null };
     await m.loadDirectory(async () => one, 'public', '41.1,-8.6');
