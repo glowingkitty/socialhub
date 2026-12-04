@@ -1,6 +1,17 @@
 # Separate Vercel UI testing project
 
-## Current staging deployment, 4 December 2026
+## Current staging deployment, 4 December 2026 (People cards and event suggestions)
+
+Browser bundle `index-WUw3BseH.js` (`dpl_8zLgwtrDnDYompnHqtwXBShUock3`, web source `4951143`; the
+Rust API stays at `58e062771a93`). People cards show the large profile picture or initials at rest
+and reveal the background only on pointer hover (contacts, public profiles and dummies alike); the
+place picker suggests events only from 2 h before their start to 2 h after their end, labelled
+"Event · now", "Event · starts in 40 min" or "Event · ended 1 h ago", and spaces as "Space · <kind>".
+`E2B frontend passed 5beb969e492f 1m31s`, `E2B playwright passed 5beb969e492f 2m17s`
+(profile-card-modes, gathering-suggestions), `E2B rust-lint passed 5beb969e492f 2m22s`. Proof:
+`frontend/scripts/proof-steps/people-card-hover.mjs` against the live alias.
+
+## Earlier staging deployment, 4 December 2026
 
 Browser bundle `index-C70D5BVR.js` (`dpl_FcvC8L54vzRQVycWJjuDZCyBL758`) and the Rust API at
 `58e062771a93` (migration `0038_directory_message_requests`) serve
