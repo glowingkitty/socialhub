@@ -185,7 +185,7 @@ private struct WatchHome: View {
                 Text(card.title).font(.system(size: 13, weight: .bold))
                     .lineLimit(1).padding(7)
                     .frame(maxWidth: .infinity, alignment: .trailing)
-                    .background(.black.opacity(0.55), alignment: .bottom)
+                    .background(Color.black.opacity(0.55), alignment: .bottom)
             }
         }
         .aspectRatio(1, contentMode: .fit)
