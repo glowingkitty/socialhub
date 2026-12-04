@@ -49,8 +49,11 @@ See the [onboarding handover](../handovers/3d0fd39f-d078-45b1-a22e-7c8f0ebc0147.
   recovery in `E2B web-core passed 95a6f010ad64 6m52s`.
   Staging serves that verifier. Live health, discovery options, public author posts
   and the public portrait returned successfully after deployment.
-- Apple tests were skipped. A physical-device passkey login and native visual comparison
-  are pending. The web reference records the corresponding browser states.
+- The web viewer interaction checks reported `E2B playwright passed 95a6f010ad64 1m26s`.
+  Apple tests were skipped. TestFlight 0.2.0 build 202612041029 from `95a6f010ad64` is in beta
+  testing for iOS and macOS. Both signed archives have the expected `webcredentials` domain.
+  Physical-device passkey login and native visual comparison are pending. The web reference
+  records the corresponding browser states.
 
 ## Release prerequisites
 
