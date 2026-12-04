@@ -18,10 +18,10 @@ final class WatchNavigationTests: XCTestCase {
         app.launchArguments = ["-SHWatchUITest"]
         app.launch()
         XCTAssertTrue(app.staticTexts["Lena"].waitForExistence(timeout: 10))
-        let menu = app.buttons["watch-section-menu"]
+        let menu = app.buttons["watch-section-menu"].firstMatch
         for section in ["people", "posts", "events", "spaces", "chats"] {
             menu.tap()
-            app.buttons["watch-tab-\(section)"].tap()
+            app.buttons["watch-tab-\(section)"].firstMatch.tap()
             XCTAssertTrue(app.staticTexts[section == "chats" ? "Lena" : section.capitalized].firstMatch.exists)
         }
         app.staticTexts["Lena"].tap()
