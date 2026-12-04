@@ -31,3 +31,16 @@ Relevant paths are [web loading](../../frontend/src/lib/backend/real.ts), [web p
 5. After the above measurements, decide whether more verification or decoding work needs to move off the UI thread, and whether the native lists need tighter virtualization. Web cryptography already runs in a worker. Apple uses its native core bridge and already defers full-size media.
 
 The small changes in this pass avoid repeated chat lookups when adding waiting timestamps and deduplicate author and audience IDs before the server’s page lookups. The encrypted cache and batched chat API are separate changes that need approval.
+
+## Public posts follow-up, 4 December 2026
+
+The guest feed projection had omitted public avatar versions, post locations and attachment
+descriptors. The public feed and author feed now include those fields. Guests fetch public
+avatars directly, and the public video route serves authenticated byte ranges from the published
+attachment. The December 1 embroidery clip is 19,859,755 bytes for 6.1 seconds. Chromium and
+WebKit played it with the updated staging web app. A 64-byte range returned exactly 64 bytes.
+
+Both clients restrict autoplay to visible cards and play one muted video at a time. Private
+videos still download and decrypt on the viewing device when playback is requested. The
+3 December cold-start timings predate these changes. Private feed latency on physical Apple
+devices still needs a measured breakdown.
