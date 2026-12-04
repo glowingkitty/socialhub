@@ -78,6 +78,7 @@ fn the_directory_lists_signed_up_people_by_city_distance_with_public_fields_only
             "message_requests",
             "name",
             "photo_version",
+            "signing_public_key",
             "username"
         ]
     );
@@ -219,6 +220,9 @@ fn a_request_is_sealed_accepted_into_a_chat_and_does_not_connect() {
         sender.create_chat(std::slice::from_ref(&recipient_id)),
         "in_person_connection_required",
     );
+    // Signing in publishes each device's key package (the apps do it; the test SDK doesn't).
+    sender.publish_device().unwrap();
+    recipient.publish_device().unwrap();
     let accepted = recipient.accept_message_request(&request).unwrap();
     let chat = field(&accepted, "chat_id");
     assert_eq!(

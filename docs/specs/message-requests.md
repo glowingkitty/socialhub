@@ -16,9 +16,11 @@ ops in `crates/socialhub-web-core/src/lib.rs` (also used by the Apple bridge). W
   security → Hide me from People discovery** (added; default off).
 - A directory entry carries only public fields: account id, public username, public display name
   (falls back to the username), public city (text), the distance in whole kilometres from the
-  viewer's city, the public picture and public background versions, and whether the person takes
-  message requests. Never the email, the private name, private photo, keys of other people's
-  devices, or anyone's precise location.
+  viewer's city, the public picture and public background versions with the background crop,
+  whether the person takes message requests, and the account's public signing key (it seeds the
+  generated avatar, as in the guest preview). Never the email, the private name, private photo,
+  device keys, or anyone's precise location. The single-profile endpoint adds the public
+  receiving key that a message request is sealed to.
 - **Location is city-level only.** The public city is set in Edit profile ("Public city",
   optional). The device looks the city up and sends the city's centre, which the server rounds to
   two decimals (about 1 km, the city, not an address). Nobody's private location is used.

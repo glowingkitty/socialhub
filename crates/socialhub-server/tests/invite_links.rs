@@ -298,7 +298,7 @@ fn request_email_only_without_a_native_app_and_when_switched_on() {
     .unwrap();
     assert_eq!(
         native.get("/settings/email").unwrap(),
-        json!({"connection_requests":true,"native_app":true})
+        json!({"connection_requests":true,"message_requests":true,"native_app":true})
     );
     ask(&mut native);
     assert!(mails_to(&email(&s, "mail_native"), Duration::from_millis(1500)).is_empty());
@@ -307,7 +307,7 @@ fn request_email_only_without_a_native_app_and_when_switched_on() {
     let mut plain = s.user("mail_plain", false);
     assert_eq!(
         plain.get("/settings/email").unwrap(),
-        json!({"connection_requests":true,"native_app":false})
+        json!({"connection_requests":true,"message_requests":true,"native_app":false})
     );
     ask(&mut plain);
     let mails = mails_to(&email(&s, "mail_plain"), Duration::from_secs(5));

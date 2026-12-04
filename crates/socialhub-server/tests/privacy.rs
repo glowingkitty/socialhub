@@ -12,6 +12,7 @@ use socialhub_client_core::{contact_model::Edit, media::MemorySource, uid};
 const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("accounts", "id"),
     ("audience_epochs", "owner_id"),
+    ("contact_invites", "owner_id"),
     ("audience_grants", "recipient_id"),
     ("archive_grants", "recipient_id"),
     ("challenges", "account_id"),

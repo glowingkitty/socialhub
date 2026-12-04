@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
 /// What a reporter can report.
-pub const REPORT_KINDS: [&str; 3] = ["post", "profile", "message"];
+pub const REPORT_KINDS: [&str; 4] = ["post", "profile", "message", "message_request"];
 /// What a reporter picks for a post or comment (the DSA reason; ads and spam are `spam`).
 pub const REPORT_CATEGORIES: [&str; 6] =
     ["harassment", "hate", "violence", "sexual", "spam", "other"];

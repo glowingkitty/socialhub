@@ -850,6 +850,7 @@ impl<T: Transport + Clone> Session<T> {
                     ));
                     message["reply_to"] = message["body"]["reply_to"].clone();
                     message["forwarded"] = message["body"]["forwarded"].clone();
+                    message["message_request"] = message["body"]["message_request"].clone();
                     message.as_object_mut().context("invalid_message")?.remove("sender_device_id");
                     // Group events (joined, left, renamed …), shown as system lines.
                     message["system"] = message["body"]["system"].clone();

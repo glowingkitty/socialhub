@@ -94,6 +94,7 @@ struct Row {
     background_crop: Option<Value>,
     message_requests_open: bool,
     receiving_public_key: String,
+    signing_public_key: String,
 }
 impl Row {
     fn view(self, keys: bool) -> Value {
@@ -103,6 +104,8 @@ impl Row {
             "photo_version": self.photo_version, "background_version": self.background_version,
             "background_crop": self.background_crop,
             "message_requests": self.message_requests_open,
+            // Draws the generated avatar (docs/specs/generated-avatars.md); a public key.
+            "signing_public_key": self.signing_public_key,
         });
         if keys {
             v["receiving_public_key"] = json!(self.receiving_public_key);
@@ -127,7 +130,7 @@ SELECT * FROM (
          END AS distance,
          image.version AS photo_version, background.version AS background_version,
          background.crop::jsonb AS background_crop,
-         a.message_requests_open, a.receiving_public_key, a.created_at
+         a.message_requests_open, a.receiving_public_key, a.signing_public_key, a.created_at
   FROM accounts a
   LEFT JOIN profile_images image ON image.account_id = a.id AND image.kind = 'public'
   LEFT JOIN profile_images background ON background.account_id = a.id AND background.kind = 'background'
