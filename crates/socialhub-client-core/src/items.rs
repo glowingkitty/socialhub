@@ -415,10 +415,19 @@ impl<T: Transport> Client<T> {
         if let Some(i) = interests.filter(|i| !i.is_empty()) {
             q.insert("interests".to_string(), i.to_string());
         }
-        let records = self.call("GET", "/events", None, q)?["events"].take();
+        let mut response = self.call("GET", "/events", None, q)?;
+        let mut views = self.item_views(&response["events"].take())?;
+        if let Some(listings) = response["community_events"].as_array() {
+            views.extend(listings.iter().cloned());
+            if !listings.is_empty() {
+                views.sort_by_key(|view| {
+                    let start = time(&view["item"]["starts_at"]).ok();
+                    (start.is_none(), start)
+                });
+            }
+        }
         let now =
             DateTime::<Utc>::from_timestamp_millis((self.wall_clock)() as i64).unwrap_or_default();
-        let views = self.item_views(&records)?;
         Ok(json!(views
             .into_iter()
             .filter(|v| {
@@ -430,6 +439,9 @@ impl<T: Transport> Client<T> {
 
     pub fn event_get(&mut self, id: &str) -> Result<Value> {
         let record = self.get(&format!("/events/{id}"))?;
+        if record["listing_source"].is_object() {
+            return Ok(record);
+        }
         Ok(self.item_views(&json!([record]))?.remove(0))
     }
 

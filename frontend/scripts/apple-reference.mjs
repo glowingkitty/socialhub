@@ -69,6 +69,8 @@ const publishPost = { click: '#main-content .post-composer button[type="submit"]
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
+  { id: "community-listing-source", path: "/dev/preview/CommunityListingSource", query: { chrome: "0" },
+    devices: composerDevices, measure: ["[data-component=CommunityListingSource]", "[data-component=CommunityListingSource] a"] },
   { id: "post-author-profile", hash: "posts", fresh: true, devices: composerDevices,
     steps: [{ click: '[data-post-id="drawing"] button.author', waitFor: ".profile-posts-content .post-grid-tile" }],
     measure: [".portrait-wrap", ".header-bg", ".profile-header h1", ".profile-posts-content", ".post-grid-tile"] },

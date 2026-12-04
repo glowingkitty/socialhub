@@ -9,6 +9,8 @@ struct Args {
 enum Command {
     InitDb,
     Migrate,
+    /// Publish or update sourced public listings from a JSON manifest on standard input.
+    CatalogImport,
     /// Manage signup access on this server's database.
     SignupAccess {
         #[command(subcommand)]
@@ -155,6 +157,14 @@ async fn main() -> anyhow::Result<()> {
             println!("Development schema and bucket initialized")
         }
         Command::Migrate => state.migrate().await?,
+        Command::CatalogImport => {
+            use std::io::Read;
+            let mut manifest = Vec::new();
+            std::io::stdin().read_to_end(&mut manifest)?;
+            let (spaces, events) =
+                socialhub_server::community_catalog::import(&state.pool, &manifest).await?;
+            println!("Published {spaces} community spaces and {events} community events");
+        }
         Command::SignupAccess { action } => signup_access(&state, action).await?,
         Command::Moderation { action } => match action {
             Review::Queue => {

@@ -152,7 +152,7 @@ fn coordinate(v: &Value, key: &str, limit: i64) -> Result<Option<i64>> {
 
 /// Curated interest ids: at most five, unique, known in the shared catalog and not retired
 /// (`interests::valid_place_ids`, the same check as for spaces).
-fn interests(v: &Value) -> Result<Vec<String>> {
+pub(crate) fn interests(v: &Value) -> Result<Vec<String>> {
     let Some(list) = v.get("interests") else {
         return Ok(vec![]);
     };
@@ -249,6 +249,15 @@ pub fn event_when(payload: &Value, now: Option<DateTime<Utc>>) -> Result<When> {
 
 /// The plaintext body of a PUBLIC event or project, as the client writes it.
 pub(crate) fn valid_public(kind: &str, payload: &Value, refs: &[String]) -> Result<()> {
+    valid_public_at(kind, payload, refs, Some(Utc::now()))
+}
+
+pub(crate) fn valid_public_at(
+    kind: &str,
+    payload: &Value,
+    refs: &[String],
+    now: Option<DateTime<Utc>>,
+) -> Result<()> {
     let media_ok = |max: usize| {
         payload.get("media").is_none_or(|m| {
             m.as_array()
@@ -284,7 +293,7 @@ pub(crate) fn valid_public(kind: &str, payload: &Value, refs: &[String]) -> Resu
                     return Err(ApiError::invalid("invalid_external_link"));
                 }
             }
-            event_when(payload, Some(Utc::now()))?;
+            event_when(payload, now)?;
         }
         "project" => {
             if !only(payload, &["title", "text", "media", "links", "interests"]) || !media_ok(10) {
@@ -726,10 +735,13 @@ async fn events(
     let rows: Vec<Post> = sqlx::query_as(&sql)
         .bind(&a.id)
         .bind(q.limit)
-        .bind(tags)
+        .bind(tags.as_deref())
         .fetch_all(&mut *c)
         .await?;
-    Ok(Json(json!({"events": views(&mut c, &a.id, rows).await?})))
+    let listings = crate::community_catalog::events(&mut c, q.limit, tags.as_deref()).await?;
+    Ok(Json(
+        json!({"events": views(&mut c, &a.id, rows).await?, "community_events": listings}),
+    ))
 }
 
 /// A signed-out visitor receives the published event itself and its aggregate attendance.
@@ -753,16 +765,17 @@ async fn public_events(
          WHERE p.kind='event' AND p.parent_id IS NULL AND p.visibility='public' AND p.status='published'
            AND i.ends_at>now() AND a.username IS NOT NULL AND ($2::text[] IS NULL OR i.interests && $2)
          ORDER BY i.starts_at, p.sequence DESC LIMIT $1",
-    ).bind(q.limit).bind(tags).fetch_all(&mut *conn).await?;
+    ).bind(q.limit).bind(tags.as_deref()).fetch_all(&mut *conn).await?;
     let ids = rows.iter().map(|row| row.0.clone()).collect::<Vec<_>>();
     let counts = rsvp_extras(&mut conn, "", &ids).await?;
+    let listings = crate::community_catalog::events(&mut conn, q.limit, tags.as_deref()).await?;
     Ok(Json(
         json!({"events":rows.into_iter().map(|(id, author_id, author, mut item)| {
         if let Some(fields) = item.as_object_mut() { fields.remove("media"); }
         let rsvp = counts.get(&id);
         json!({"id":id,"author_id":author_id,"author":author,"item":item,"rsvp":rsvp,
             "body_access":"available","visibility":"public"})
-    }).collect::<Vec<_>>()}),
+    }).collect::<Vec<_>>(), "community_events": listings}),
     ))
 }
 
@@ -790,6 +803,12 @@ async fn event_get(
 ) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
     let mut c = s.pool.acquire().await?;
+    if crate::community_catalog::is_event_id(&id) {
+        return crate::community_catalog::event(&mut c, &id)
+            .await?
+            .map(Json)
+            .ok_or_else(ApiError::unavailable);
+    }
     let p = readable(&mut c, &id, &a.id, "event").await?;
     Ok(Json(views(&mut c, &a.id, vec![p]).await?.remove(0)))
 }

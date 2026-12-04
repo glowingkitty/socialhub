@@ -132,6 +132,68 @@ fn signed_out_catalog_lists_published_events_and_spaces_without_private_state() 
 }
 
 #[test]
+fn community_catalog_has_sources_without_owners_and_reimports_safely() {
+    let s = system();
+    let mut member = s.user("community_reader", true);
+    let mut guest = s.client();
+    let event_id = "ef99b171-3333-5eb0-8d01-39cfde87dd62";
+    let space_id = "f73dfd84-afec-4c70-8b5a-a7924003c9b8";
+    let source = json!({"name":"Workshop Collective","url":"https://example.org/open-workshop"});
+    let mut data = json!({
+        "events": [{"id":event_id,"source":source,"item":event("Source Workshop")}],
+        "spaces": [{"id":space_id,"source":source,"title":"Source Space","category":"Makerspace",
+            "description":"A public workshop.","address":"Berlin","city":"Berlin","lat_e6":52_500_000,"lon_e6":13_400_000}]
+    });
+    let import = |data: &Value| {
+        s.runtime
+            .block_on(socialhub_server::community_catalog::import(
+                &s.state.pool,
+                &serde_json::to_vec(data).unwrap(),
+            ))
+    };
+    assert_eq!(import(&data).unwrap(), (1, 1));
+    member.save_space(space_id, true).unwrap();
+    data["spaces"][0]["title"] = json!("Source Space Updated");
+    assert_eq!(import(&data).unwrap(), (1, 1));
+
+    let public = guest.get("/public/events?interests=picnics").unwrap();
+    assert_eq!(public["events"], json!([]));
+    let listing = &public["community_events"][0];
+    assert_eq!(listing["listing_source"], source);
+    for key in ["author", "author_id", "header", "signature", "rsvp"] {
+        assert!(listing.get(key).is_none(), "unexpected field {key}");
+    }
+    assert_eq!(find(&mut member, event_id), *listing);
+    assert_eq!(member.event_get(event_id).unwrap(), *listing);
+    assert!(event_ics(listing)
+        .unwrap()
+        .contains("URL:https://example.org/open-workshop"));
+    assert!(member.join_event(event_id).is_err());
+    let member_id = id(&member.account);
+    assert_eq!(member.author_items(&member_id, "event").unwrap(), json!([]));
+
+    let space = &member.get("/spaces").unwrap()["spaces"][0];
+    assert_eq!(space["title"], "Source Space Updated");
+    assert_eq!(space["listing_source"], source);
+    assert_eq!(space["saved"], true);
+    assert!(space.get("owner_id").is_none());
+    assert_eq!(
+        s.json(&format!(
+            "SELECT row_to_json(s) FROM spaces s WHERE id='{space_id}'"
+        ))["owner_id"],
+        Value::Null
+    );
+
+    data["spaces"][0]["title"] = json!("Should Roll Back");
+    data["events"][0]["source"]["url"] = json!("javascript:alert(1)");
+    assert!(import(&data).is_err());
+    assert_eq!(
+        guest.get("/public/spaces").unwrap()["spaces"][0]["title"],
+        "Source Space Updated"
+    );
+}
+
+#[test]
 fn create_edit_rsvp_leave_and_delete_a_public_event() {
     let s = system();
     let mut alice = s.user("alice", true);

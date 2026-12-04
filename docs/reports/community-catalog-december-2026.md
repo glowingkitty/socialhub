@@ -48,5 +48,12 @@ All times are local CET. External events link to their organizers for current de
 | 19 Dec | 14:00–16:00 | [3D Printing Introduction](https://tickets.munichmakerlab.de/mumalab/courses/80/) | Munich Maker Lab, München |
 | 20 Dec | 14:00–18:00 | [Kreativgesellschaft](https://dingfabrik.de/veranstaltungen/) | DingFabrik, Köln |
 
-The CLI uses `space-create` for venue pins and `event-create --external-url` for organizer links.
-Events are community listings. The app directs attendees to each organizer's registration page.
+The operator imports [the reviewed manifest](../../catalog/community-germany-2026-12.json) with
+`socialhub-server catalog-import < catalog/community-germany-2026-12.json`. The importer checks
+and publishes the whole batch in one transaction. Re-running it updates the same listing IDs
+and preserves space saves. Staging uses `scripts/staging.sh CONFIG catalog-import` with the
+same input.
+
+Each listing shows its source without a SocialHub creator. Community events link to the source
+for registration and do not collect SocialHub RSVPs. Community spaces can be saved. Event end
+times determine when listings leave discovery. No listing references third-party images.

@@ -1,6 +1,26 @@
 import { expect, test } from '@playwright/test';
 import { events, listen, preview } from '../helpers';
 
+test('a community listing has a map card and an accessible source link', async ({ page }) => {
+  await preview(page, 'GatheringCard', 'community');
+  const card = page.getByRole('button', { name: /^View / });
+  await expect(card).toContainText('Community listing');
+  await expect(card.locator('.map-preview')).toBeVisible();
+  await expect(card).not.toContainText('Be the first to go');
+
+  await preview(page, 'CommunityListingSource');
+  const source = page.getByRole('link', { name: 'Source Community Workshop' });
+  await expect(source).toHaveAttribute('href', 'https://example.org/workshop');
+  await page.keyboard.press('Tab');
+  await expect(source).toBeFocused();
+  await page.context().route('https://example.org/workshop', route => route.fulfill({ body: 'Workshop source' }));
+  const popup = page.waitForEvent('popup');
+  await page.keyboard.press('Enter');
+  const destination = await popup;
+  await expect(destination.getByText('Workshop source')).toBeVisible();
+  await destination.close();
+});
+
 // Bare previews of the event and project composers and the event notices banner.
 test('event composer: address by default, online nudge, external link, invited picker', async ({ page }) => {
   await preview(page, 'EventComposer');

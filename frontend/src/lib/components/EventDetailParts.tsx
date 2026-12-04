@@ -7,6 +7,7 @@ import type { EventItem, RsvpStatus } from "#lib/types";
 import { AUDIENCE_BADGE, RSVP_LABELS, downloadIcs, externalLabel, itemError } from "#lib/gatherings";
 import EventComposer from "./EventComposer";
 import ReportDialog from "./ReportDialog";
+import CommunityListingSource from "./CommunityListingSource";
 import "./EventDetailParts.css";
 
 const mineOf = (event: EventItem): RsvpStatus | null => event.rsvp?.mine ?? (event.going ? "going" : null);
@@ -63,6 +64,7 @@ export function rsvpSummary(event: EventItem) {
 
 /** The external event page and the online link, opened only when the person taps them. */
 export function EventLinks({ event }: { event: EventItem }) {
+  if (event.listingSource) return <CommunityListingSource source={event.listingSource} />;
   const external = event.body?.external?.url ?? event.externalUrl;
   const online = event.body?.online?.url;
   if (!external && !online) return null;
@@ -115,7 +117,7 @@ export function EventActions({ event, disabled, onDeleted }: { event: EventItem;
               onClick={() => void events.attendees(event.id).then(setAttendees).catch((error) => notify(itemError(error)))}>See who’s coming</button>
             <button className="button outline danger" disabled={disabled} onClick={() => setConfirming(true)}>Delete event</button>
           </>
-        ) : event.body ? (
+        ) : event.body && !event.listingSource ? (
           <button className="button outline" disabled={disabled} onClick={() => setReporting(true)}>Report event</button>
         ) : null}
       </div>

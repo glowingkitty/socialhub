@@ -228,6 +228,9 @@ async fn list_spaces(s: AppState, account_id: Option<&str>, q: SpaceQuery) -> Re
         "saves": r.get::<i64,_>("saves"),
         "saved": r.get::<bool,_>("saved"),
         "interests": r.get::<Vec<String>,_>("interests"),
+        "listing_source": r.get::<Option<String>,_>("source_name").map(|name| json!({
+            "name": name, "url": r.get::<String,_>("source_url")
+        })),
     })).collect::<Vec<_>>()})))
 }
 

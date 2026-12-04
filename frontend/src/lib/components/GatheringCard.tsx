@@ -40,7 +40,7 @@ export default function GatheringCard(props: Props) {
   // Real and composed events keep their cover in the post media store.
   const cover = isEvent(item) && item.cover ? postMedia({ id: item.id } as Post)[0]?.thumbnail : item.image ? pictureSrc(`${kind}/${item.id}`, item.image) : undefined;
   const details = [...new Set([isEvent(item) ? item.venue : item.city, item.address, item.description,
-    item.host, item.hostId ? personById(item.hostId).name : undefined])]
+    item.host, item.hostId ? personById(item.hostId).name : undefined, item.listingSource?.name])]
     .filter((field): field is string => !!field && !!query?.trim() && matchesSearch(query, field));
   return (
     <>
@@ -125,7 +125,9 @@ export default function GatheringCard(props: Props) {
             className={["familiar"].filter(Boolean).join(" ")}
             data-component="GatheringCard"
           >
-            {familiar.length ? (
+            {item.listingSource ? (
+              <span className="friend-label" data-component="GatheringCard">Community listing</span>
+            ) : familiar.length ? (
               <>
                 <span
                   className={["faces"].filter(Boolean).join(" ")}

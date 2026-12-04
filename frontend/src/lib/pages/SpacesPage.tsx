@@ -9,6 +9,7 @@ import { notify } from "#lib/demo";
 import FilterPanel from "#lib/components/FilterPanel";
 import InterestFilter from "#lib/components/InterestFilter";
 import InterestChips from "#lib/components/InterestChips";
+import CommunityListingSource from "#lib/components/CommunityListingSource";
 import { interestOptions, matchesInterests, ownMatchKeys } from "#lib/interests";
 import {
   Fragment,
@@ -267,7 +268,7 @@ export default function SpacesPage({
                       .filter(Boolean)
                       .join(" ")}
                   >
-                    <button
+                    {!selected.listingSource ? <button
                       aria-expanded={state.websiteInfo}
                       onClick={() => (state.websiteInfo = !state.websiteInfo)}
                       className={["sc-spacespage", "round-action"]
@@ -275,7 +276,7 @@ export default function SpacesPage({
                         .join(" ")}
                     >
                       {"website"}
-                    </button>
+                    </button> : null}
                     <button
                       onClick={() =>
                         refs.locationElement?.scrollIntoView({
@@ -309,7 +310,7 @@ export default function SpacesPage({
                     </button>
                   </div>
                   {fillerSelected ? <DummyHint>{FILLER_HINT.space}</DummyHint> : null}
-                  {state.websiteInfo ? (
+                  {state.websiteInfo && !selected.listingSource ? (
                     <>
                       <p
                         role={"status"}
@@ -331,6 +332,7 @@ export default function SpacesPage({
                     <Highlight text={selected.description} query={query} />
                   </p>
                   <InterestChips items={(selected.interests ?? []).map((key) => ({ key, private: false }))} mine={mine} />
+                  {selected.listingSource ? <CommunityListingSource source={selected.listingSource} /> : null}
                   {matchingHosts.map((host) => <p key={host}><Highlight text={host} query={query} /></p>)}
                   <div
                     className={["sc-spacespage", "location"]

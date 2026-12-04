@@ -6,6 +6,7 @@ pub mod authenticator;
 pub mod calls;
 pub mod chat;
 mod chat_media_retirement;
+pub mod community_catalog;
 mod connection_codes;
 pub mod csam;
 pub mod error;

@@ -26,7 +26,7 @@ import type { Backend, RemindersBackend, CoreConnection, CoreContact, CorePerson
 import type { ItemNotice, ItemSave, PublishProgress, PublishResult, ReportAnswer, ReportCategory } from "./types";
 import { isBlocked, syncBlocks } from "../blocks";
 import type { PreparedPostMedia } from "../demo-post-media";
-import type { EventItem, Project } from "../types";
+import type { EventItem, ListingSource, Project } from "../types";
 import { itemProjects, linkHost, toEventItem, toProject, type CoreItemView } from "../gatherings";
 import { createMediaUploads } from "./post-uploads";
 import { discardPostDraft } from "../post-draft-store";
@@ -472,7 +472,9 @@ function registerItemMedia(view: CoreItemView) {
 }
 function toEvent(view: CoreItemView): EventItem | null {
   registerItemMedia(view);
-  const host = rememberPerson({ id: view.author_id, username: view.author, signing_public_key: view.author_key });
+  const host = !view.listing_source && view.author_id
+    ? rememberPerson({ id: view.author_id, username: view.author ?? "", signing_public_key: view.author_key })
+    : undefined;
   // Connections going: the same person entries as everywhere else (names from their cards).
   return toEventItem(view, session.status?.account?.id, (id, username) => ({ id: rememberPerson({ id, username }), name: displayName(id, username) }), host);
 }
@@ -1344,9 +1346,13 @@ const realBackend: Backend = {
   events: {
     async refresh(interests) {
       const tags = interests?.length ? interests.join(",") : undefined;
-      const items = session.phase === "signed_in"
-        ? (await core<{ items: CoreItemView[] }>("events", tags ? { interests: tags } : {})).items
-        : (await publicCatalog<{ events: CoreItemView[] }>(`events${tags ? `?interests=${encodeURIComponent(tags)}` : ""}`)).events;
+      let items: CoreItemView[];
+      if (session.phase === "signed_in") {
+        ({ items } = await core<{ items: CoreItemView[] }>("events", tags ? { interests: tags } : {}));
+      } else {
+        const catalog = await publicCatalog<{ events: CoreItemView[]; community_events?: CoreItemView[] }>(`events${tags ? `?interests=${encodeURIComponent(tags)}` : ""}`);
+        items = [...catalog.events, ...(catalog.community_events ?? [])];
+      }
       demo.events = items.map(toEvent).filter((e): e is EventItem => !!e);
     },
     async save(save, progress) {
@@ -1392,6 +1398,7 @@ const realBackend: Backend = {
       if (!author) return [];
       const { items } = await core<{ items: CoreItemView[] }>("author_items", { id: author, kind: "project" });
       return items.map((view) => {
+        if (!view.author_id) return null;
         registerItemMedia(view);
         const project = toProject(view, session.status?.account?.id, personId(view.author_id));
         if (project) itemProjects.set(project.id, project);
@@ -1414,6 +1421,7 @@ const realBackend: Backend = {
       type Spaces = { spaces: {
         id: string; title: string; category: string; description: string; address: string | null;
         hours: string | null; city: string | null; latitude: number | null; longitude: number | null; saved: boolean; saves: number; interests?: string[];
+        listing_source?: ListingSource | null;
       }[] };
       const { spaces } = session.phase === "signed_in" ? await core<Spaces>("spaces") : await publicCatalog<Spaces>("spaces");
       demo.spaces = spaces.map((space) => ({
@@ -1422,6 +1430,7 @@ const realBackend: Backend = {
         latitude: space.latitude ?? undefined, longitude: space.longitude ?? undefined,
         distance: space.city ?? "", rating: `${space.saves} saved`, image: "", visitors: [], x: 0, y: 0,
         interests: fromWire({ ids: space.interests }),
+        listingSource: space.listing_source ?? undefined,
       }));
     },
     async create(space) {

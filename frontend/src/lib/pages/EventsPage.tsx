@@ -266,7 +266,7 @@ export default function EventsPage({
                     <Highlight text={selected.title} query={query} />
                   </h1>
                   {fillerSelected ? <DummyLabel /> : null}
-                  <div
+                  {!selected.listingSource ? <><div
                     className={["sc-eventspage", "attending"]
                       .filter(Boolean)
                       .join(" ")}
@@ -314,7 +314,7 @@ export default function EventsPage({
                       )}
                     </span>
                   </div>
-                  <EventRsvp event={selected} disabled={sample || fillerSelected} />
+                  <EventRsvp event={selected} disabled={sample || fillerSelected} /></> : null}
                   {fillerSelected ? <DummyHint>{FILLER_HINT.event}</DummyHint> : null}
                   <h2 className={["sc-eventspage"].filter(Boolean).join(" ")}>
                     {selected.date}
@@ -325,7 +325,7 @@ export default function EventsPage({
                     />{" "}
                     {selected.time}
                   </h2>
-                  <AudienceBadge event={selected} />
+                  {!selected.listingSource ? <AudienceBadge event={selected} /> : null}
                   {selected.status && selected.moderationReason ? <p className="event-muted event-moderation">{selected.moderationReason}</p> : null}
                 </div>
                 <div
@@ -383,7 +383,7 @@ export default function EventsPage({
                     onSelect={select}
                   ></CommunityMap>
                   </>)}
-                  <h3 className={["sc-eventspage"].filter(Boolean).join(" ")}>
+                  {!selected.listingSource ? <><h3 className={["sc-eventspage"].filter(Boolean).join(" ")}>
                     {"People you know who are going"}
                   </h3>
                   <div
@@ -436,7 +436,7 @@ export default function EventsPage({
                         </p>
                       </>
                     )}
-                  </div>
+                  </div></> : null}
                   {!fillerSelected && (selected.rsvp || selected.body || !sample) ? (
                     <EventActions event={selected} disabled={sample} onDeleted={() => select("")} />
                   ) : null}

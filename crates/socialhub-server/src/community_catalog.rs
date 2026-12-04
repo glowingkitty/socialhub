@@ -1,0 +1,166 @@
+//! Operator-imported community listings. Source pages are linked without requesting them.
+use crate::{error::Result, gatherings, security::opaque_id};
+use anyhow::{ensure, Context};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use sqlx::{PgConnection, PgPool};
+use std::collections::HashSet;
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Source {
+    name: String,
+    url: String,
+}
+
+impl Source {
+    fn validate(&self) -> anyhow::Result<()> {
+        ensure!(bounded(&self.name, 120), "invalid source name");
+        ensure!(
+            gatherings::valid_url(&json!(self.url)),
+            "invalid source URL"
+        );
+        let url = url::Url::parse(&self.url)?;
+        ensure!(
+            url.host_str().is_some() && url.username().is_empty() && url.password().is_none(),
+            "invalid source URL"
+        );
+        Ok(())
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Event {
+    id: String,
+    source: Source,
+    item: Value,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Space {
+    id: String,
+    source: Source,
+    title: String,
+    category: String,
+    description: String,
+    address: String,
+    city: String,
+    lat_e6: i64,
+    lon_e6: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Catalog {
+    spaces: Vec<Space>,
+    events: Vec<Event>,
+}
+
+fn bounded(text: &str, max: usize) -> bool {
+    !text.trim().is_empty() && text.chars().count() <= max && !text.chars().any(char::is_control)
+}
+
+/// A separate ID space from the version 4 UUIDs accepted for account events.
+pub(crate) fn is_event_id(id: &str) -> bool {
+    uuid::Uuid::parse_str(id)
+        .is_ok_and(|value| value.get_version_num() == 5 && value.to_string() == id)
+}
+
+/// Upsert a reviewed manifest atomically. An operator can repeat an import without changing
+/// listing IDs or losing readers' saved spaces. Conflicts with account content abort the batch.
+pub async fn import(pool: &PgPool, input: &[u8]) -> anyhow::Result<(usize, usize)> {
+    let catalog: Catalog = serde_json::from_slice(input).context("invalid community catalog")?;
+    let mut ids = HashSet::new();
+    let mut tx = pool.begin().await?;
+    for space in &catalog.spaces {
+        ensure!(
+            opaque_id(&space.id).is_ok() && ids.insert(&space.id),
+            "invalid or duplicate ID {}",
+            space.id
+        );
+        space
+            .source
+            .validate()
+            .with_context(|| space.title.clone())?;
+        ensure!(
+            bounded(&space.title, 200)
+                && bounded(&space.category, 80)
+                && bounded(&space.description, 4000)
+                && bounded(&space.address, 300)
+                && bounded(&space.city, 120)
+                && (-90_000_000..=90_000_000).contains(&space.lat_e6)
+                && (-180_000_000..=180_000_000).contains(&space.lon_e6),
+            "invalid space {}",
+            space.title
+        );
+        let saved = sqlx::query("INSERT INTO spaces (id,title,category,description,address,city,lat_e6,lon_e6,source_name,source_url)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (id) DO UPDATE SET
+            title=excluded.title,category=excluded.category,description=excluded.description,address=excluded.address,
+            city=excluded.city,lat_e6=excluded.lat_e6,lon_e6=excluded.lon_e6,source_name=excluded.source_name,source_url=excluded.source_url
+            WHERE spaces.owner_id IS NULL")
+            .bind(&space.id).bind(&space.title).bind(&space.category).bind(&space.description)
+            .bind(&space.address).bind(&space.city).bind(space.lat_e6).bind(space.lon_e6)
+            .bind(&space.source.name).bind(&space.source.url).execute(&mut *tx).await?;
+        ensure!(
+            saved.rows_affected() == 1,
+            "space ID belongs to an account: {}",
+            space.id
+        );
+    }
+    for event in &catalog.events {
+        ensure!(
+            is_event_id(&event.id) && ids.insert(&event.id),
+            "invalid or duplicate ID {}",
+            event.id
+        );
+        event.source.validate().with_context(|| event.id.clone())?;
+        ensure!(
+            event.item.get("media").is_none() && event.item.get("external").is_none(),
+            "use only the listing source for URLs and no media: {}",
+            event.id
+        );
+        gatherings::valid_public_at("event", &event.item, &[], None)
+            .map_err(|error| anyhow::anyhow!("event {}: {}", event.id, error.detail))?;
+        let when = gatherings::event_when(&event.item, None)
+            .map_err(|error| anyhow::anyhow!("event {}: {}", event.id, error.detail))?;
+        let interests = gatherings::interests(&event.item)
+            .map_err(|error| anyhow::anyhow!("event {}: {}", event.id, error.detail))?;
+        sqlx::query("INSERT INTO community_events (id,source_name,source_url,starts_at,ends_at,interests,payload)
+            VALUES ($1,$2,$3,$4,$5,$6,$7) ON CONFLICT (id) DO UPDATE SET
+            source_name=excluded.source_name,source_url=excluded.source_url,starts_at=excluded.starts_at,
+            ends_at=excluded.ends_at,interests=excluded.interests,payload=excluded.payload")
+            .bind(&event.id).bind(&event.source.name).bind(&event.source.url)
+            .bind(when.starts_at).bind(when.ends_at).bind(interests).bind(&event.item).execute(&mut *tx).await?;
+    }
+    tx.commit().await?;
+    Ok((catalog.spaces.len(), catalog.events.len()))
+}
+
+fn event_view((id, name, url, mut item): (String, String, String, Value)) -> Value {
+    item["external"] = json!({"url": url}); // Shared calendar export includes the organizer URL.
+    json!({"id": id, "kind": "event", "visibility": "public", "body_access": "available", "item": item,
+        "listing_source": {"name": name, "url": url}})
+}
+
+pub(crate) async fn events(
+    c: &mut PgConnection,
+    limit: i64,
+    tags: Option<&[String]>,
+) -> Result<Vec<Value>> {
+    let rows = sqlx::query_as("SELECT id,source_name,source_url,payload FROM community_events
+        WHERE ends_at>now() AND ($2::text[] IS NULL OR interests && $2) ORDER BY starts_at,id LIMIT $1")
+        .bind(limit).bind(tags).fetch_all(c).await?;
+    Ok(rows.into_iter().map(event_view).collect())
+}
+
+pub(crate) async fn event(c: &mut PgConnection, id: &str) -> Result<Option<Value>> {
+    let row = sqlx::query_as(
+        "SELECT id,source_name,source_url,payload FROM community_events WHERE id=$1",
+    )
+    .bind(id)
+    .fetch_optional(c)
+    .await?;
+    Ok(row.map(event_view))
+}

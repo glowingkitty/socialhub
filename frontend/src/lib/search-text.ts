@@ -20,6 +20,6 @@ export function matchesPost(query: string, post: Post, author: string) {
 export function matchesGathering(query: string, item: EventItem | SpaceItem, host?: string) {
   return matchesSearch(query, item.title, item.description, item.address, item.category,
     "venue" in item ? item.venue : item.city, item.host,
-    host, (item.interests ?? []).map(interestLabel).join(" "));
+    host, item.listingSource?.name, (item.interests ?? []).map(interestLabel).join(" "));
 }
 

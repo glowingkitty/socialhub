@@ -10,7 +10,7 @@ import { demo, saveDemo } from "./demo";
 import { showFixtureMedia, forgetRemoteMedia, type PostMediaView } from "./demo-post-store";
 import type { PreparedPostMedia } from "./demo-post-media";
 import type { EventsBackend, ItemMedia, ItemNotice, ProjectsBackend, PublishResult } from "./backend/types";
-import type { EventBody, EventItem, ItemAudience, Project, ProjectBody, RsvpStatus } from "./types";
+import type { EventBody, EventItem, ItemAudience, ListingSource, Project, ProjectBody, RsvpStatus } from "./types";
 
 // ---- wording (the Apple app uses the same copy) ---------------------------------------------
 
@@ -118,10 +118,11 @@ export const validHttps = (url: string) => /^https:\/\/[^\s]{3,}$/.test(url.trim
 export interface CoreItemView {
   id: string;
   kind?: "event" | "project";
-  author: string;
-  author_id: string;
+  author?: string;
+  author_id?: string;
+  listing_source?: ListingSource;
   author_key?: string;
-  created_at: string;
+  created_at?: string;
   body_access?: string;
   visibility?: "public" | "private";
   audience_kind?: "met" | "close" | "invited" | null;
@@ -141,12 +142,13 @@ export function audienceOf(view: CoreItemView): ItemAudience {
 }
 
 /** `person` maps an account id and username to the UI's person id and shown name. */
-export function toEventItem(view: CoreItemView, ownId: string | undefined, person: (id: string, username: string) => { id: string; name: string }, hostPerson: string): EventItem | null {
+export function toEventItem(view: CoreItemView, ownId: string | undefined, person: (id: string, username: string) => { id: string; name: string }, hostPerson?: string): EventItem | null {
   const body = view.item;
   if (view.body_access !== "available" || !body || typeof body.starts_at !== "string") return null;
   const lat = body.place?.lat_e6, lon = body.place?.lon_e6;
   const cover = view.media?.[0];
   const status = view.status && view.status !== "published" && view.status !== "development_fixture" ? view.status as EventItem["status"] : undefined;
+  const own = !!view.author_id && view.author_id === ownId;
   return {
     id: view.id,
     title: body.title,
@@ -159,8 +161,9 @@ export function toEventItem(view: CoreItemView, ownId: string | undefined, perso
     venue: body.place?.label ?? "",
     address: body.place?.address ?? "",
     ...(typeof lat === "number" && typeof lon === "number" ? { latitude: lat / 1e6, longitude: lon / 1e6 } : {}),
+    listingSource: view.listing_source,
     hostId: hostPerson,
-    host: view.author_id === ownId ? undefined : view.author,
+    host: own || view.listing_source ? undefined : view.author,
     spaceId: "",
     image: "",
     category: "",
@@ -171,9 +174,9 @@ export function toEventItem(view: CoreItemView, ownId: string | undefined, perso
     body: body as EventBody,
     audience: audienceOf(view),
     invitees: view.invitees ?? undefined,
-    own: view.author_id === ownId,
+    own,
     revision: view.revision ?? 0,
-    rsvp: {
+    rsvp: view.listing_source ? undefined : {
       going: view.rsvp?.going ?? 0,
       interested: view.rsvp?.interested ?? 0,
       mine: view.rsvp?.mine ?? null,

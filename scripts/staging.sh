@@ -12,7 +12,8 @@ case "${2:-}" in
   migrate) command=(run --rm --no-deps migrate) ;;
   deploy) command=(up -d --no-build "${@:3}") ;;
   signup-access) command=(run --rm --no-deps server signup-access "${@:3}") ;;
-  *) echo "usage: scripts/staging.sh CONFIG check|up|build|migrate|deploy|signup-access" >&2; exit 2 ;;
+  catalog-import) command=(run --rm -T --no-deps server catalog-import) ;;
+  *) echo "usage: scripts/staging.sh CONFIG check|up|build|migrate|deploy|signup-access|catalog-import" >&2; exit 2 ;;
 esac
 token_file="${SOCIALHUB_VAULT_TOKEN_FILE:?set SOCIALHUB_VAULT_TOKEN_FILE to a scoped Vault token file}"
 vault_container="${SOCIALHUB_VAULT_CONTAINER:-vault}"

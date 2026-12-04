@@ -1,0 +1,512 @@
+{
+  "spaces": [
+    {
+      "id": "f5b4a9cf-0e96-4743-a1c4-720e21359f7b",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/"
+      },
+      "title": "xHain hack+makespace",
+      "category": "Hackerspace",
+      "description": "Community workshops for electronics, fabrication and textiles in Friedrichshain.",
+      "address": "Grünberger Straße 16, 10243 Berlin",
+      "city": "Berlin",
+      "lat_e6": 52512781,
+      "lon_e6": 13449798
+    },
+    {
+      "id": "763891b8-7956-42cb-9bd2-e61e9ec2e7e4",
+      "source": {
+        "name": "c-base",
+        "url": "https://termine.c-base.info/impressum/"
+      },
+      "title": "c-base",
+      "category": "Hackerspace",
+      "description": "A volunteer-run hackerspace for open technology and cultural projects.",
+      "address": "Rungestraße 20, 10179 Berlin",
+      "city": "Berlin",
+      "lat_e6": 52512362,
+      "lon_e6": 13419821
+    },
+    {
+      "id": "bb44c191-8280-4619-882d-aede8acf1786",
+      "source": {
+        "name": "Happylab Berlin",
+        "url": "https://www.happylab-berlin.de/"
+      },
+      "title": "Happylab Berlin",
+      "category": "Makerspace",
+      "description": "An open workshop for digital fabrication in Neukölln, with introductions and machine training.",
+      "address": "Rollbergstraße 28A, 12053 Berlin",
+      "city": "Berlin",
+      "lat_e6": 52479132,
+      "lon_e6": 13432585
+    },
+    {
+      "id": "6e9008c0-6c2f-4ea6-98dd-e24cd90dd9c3",
+      "source": {
+        "name": "MotionLab.Berlin Alt-Treptow",
+        "url": "https://motionlab.berlin/"
+      },
+      "title": "MotionLab.Berlin Alt-Treptow",
+      "category": "Makerspace",
+      "description": "A prototyping space and hardware community with workshops in Alt-Treptow.",
+      "address": "Bouchéstraße 12, 12435 Berlin",
+      "city": "Berlin",
+      "lat_e6": 52493637,
+      "lon_e6": 13448113
+    },
+    {
+      "id": "bb92646c-814d-4924-9356-bfb5eed9e367",
+      "source": {
+        "name": "FabLab Neukölln",
+        "url": "https://workish.berlin/fablab"
+      },
+      "title": "FabLab Neukölln",
+      "category": "Makerspace",
+      "description": "A community fabrication lab for wood, metal, textiles and electronics. Workshop access starts with onboarding and membership.",
+      "address": "Harzer Straße 39, 12059 Berlin",
+      "city": "Berlin",
+      "lat_e6": 52483934,
+      "lon_e6": 13449515
+    },
+    {
+      "id": "e08d33d4-fccd-4e6e-b78e-912295302f5d",
+      "source": {
+        "name": "Chaos Computer Club Berlin",
+        "url": "https://berlin.ccc.de/verein/anfahrt/"
+      },
+      "title": "Chaos Computer Club Berlin",
+      "category": "Hackerspace",
+      "description": "The Berlin Chaos Computer Club laboratory and meeting place near Friedrichstraße.",
+      "address": "Marienstraße 11 (courtyard), 10117 Berlin",
+      "city": "Berlin",
+      "lat_e6": 52521940,
+      "lon_e6": 13382610
+    },
+    {
+      "id": "4e6f2c4b-521b-4dfa-913b-df91592827c0",
+      "source": {
+        "name": "Anna-Seghers-Bibliothek",
+        "url": "https://www.berlin.de/stadtbibliothek-lichtenberg/angebote/makerspace/"
+      },
+      "title": "Robo und Faden",
+      "category": "Makerspace",
+      "description": "The Anna-Seghers-Bibliothek workshop hosts free maker activities with tools for fabric, coding and digital fabrication.",
+      "address": "Prerower Platz 2, 13051 Berlin",
+      "city": "Berlin",
+      "lat_e6": 52564976,
+      "lon_e6": 13506119
+    },
+    {
+      "id": "44afcbea-cce7-40d9-b093-254e7855c43f",
+      "source": {
+        "name": "GLASBOX",
+        "url": "https://zukunftstadt.berlin/event/offene-werkstatt-naehen-sticken-schrauben-im-makerspace-der-bht"
+      },
+      "title": "GLASBOX",
+      "category": "Makerspace",
+      "description": "An open workshop at the Berliner Hochschule für Technik, with craft tools, sewing machines and 3D printers.",
+      "address": "Luxemburger Straße 9, 13353 Berlin",
+      "city": "Berlin",
+      "lat_e6": 52544583,
+      "lon_e6": 13354615
+    },
+    {
+      "id": "cca88efd-f16d-4255-966c-9d9a8304c52b",
+      "source": {
+        "name": "Philipp-Schaeffer-Bibliothek",
+        "url": "https://www.berlin.de/stadtbibliothek-mitte/bibliotheken-und-besuch/philipp-schaeffer-bibliothek/"
+      },
+      "title": "Philipp-Schaeffer-Bibliothek Makerspace",
+      "category": "Makerspace",
+      "description": "Public library workshops and supervised access to digital fabrication tools in Berlin-Mitte.",
+      "address": "Brunnenstraße 181, 10119 Berlin",
+      "city": "Berlin",
+      "lat_e6": 52531620,
+      "lon_e6": 13398489
+    },
+    {
+      "id": "ad1d0f4e-e738-47ae-bf4f-b9231d6fe25b",
+      "source": {
+        "name": "Schiller-Bibliothek",
+        "url": "https://www.berlin.de/stadtbibliothek-mitte/angebote-fuer-jugendliche-und-erwachsene/kreatives-diy-und-making/artikel.1690361.php"
+      },
+      "title": "Schiller-Bibliothek Makerspace",
+      "category": "Makerspace",
+      "description": "A library workshop for digital fabrication, sewing and practical craft classes in Wedding.",
+      "address": "Müllerstraße 149, 13353 Berlin",
+      "city": "Berlin",
+      "lat_e6": 52546450,
+      "lon_e6": 13357276
+    },
+    {
+      "id": "43cc1eed-7d22-4068-a319-393eaa9fabbf",
+      "source": {
+        "name": "Humboldt-Bibliothek",
+        "url": "https://www.berlin.de/stadtbibliothek-reinickendorf/bibliotheken/humboldt-bibliothek/artikel.1173280.php"
+      },
+      "title": "Humboldt-Bibliothek Makerspace",
+      "category": "Makerspace",
+      "description": "Library-run workshops across craft and digital making in Tegel.",
+      "address": "Karolinenstraße 19, 13507 Berlin",
+      "city": "Berlin",
+      "lat_e6": 52591937,
+      "lon_e6": 13280603
+    },
+    {
+      "id": "a6c5bec8-4272-45b0-a0f3-8748867c3a68",
+      "source": {
+        "name": "Futurium Lab",
+        "url": "https://futurium.de/besuch"
+      },
+      "title": "Futurium Lab",
+      "category": "Makerspace",
+      "description": "A public workshop for experimenting with emerging technology and building things together.",
+      "address": "Alexanderufer 2, 10117 Berlin",
+      "city": "Berlin",
+      "lat_e6": 52523912,
+      "lon_e6": 13374325
+    },
+    {
+      "id": "bc8b0a09-9947-4898-bb61-21d955d86eb4",
+      "source": {
+        "name": "Attraktor",
+        "url": "https://wiki.attraktor.org/Attraktor_Wiki"
+      },
+      "title": "Attraktor",
+      "category": "Makerspace",
+      "description": "Community workshops for electronics, software, textiles, wood and metal in Altona.",
+      "address": "Eschelsweg 4, 22767 Hamburg",
+      "city": "Hamburg",
+      "lat_e6": 53549844,
+      "lon_e6": 9946661
+    },
+    {
+      "id": "b7776dc2-a896-4c08-b0ff-e9b600924d39",
+      "source": {
+        "name": "OpenLab Hamburg",
+        "url": "https://openlab-hamburg.de/adresse-kontakt/"
+      },
+      "title": "OpenLab Hamburg",
+      "category": "Makerspace",
+      "description": "Digital fabrication and community workshops at Helmut Schmidt University.",
+      "address": "Holstenhofweg 85, 22043 Hamburg",
+      "city": "Hamburg",
+      "lat_e6": 53568771,
+      "lon_e6": 10111216
+    },
+    {
+      "id": "317a101b-7b49-495a-b48d-566ed19fe2c6",
+      "source": {
+        "name": "Munich Maker Lab",
+        "url": "https://munichmakerlab.de/visit/"
+      },
+      "title": "Munich Maker Lab",
+      "category": "Makerspace",
+      "description": "A volunteer-run workshop with regular open evenings, machining, electronics and digital fabrication.",
+      "address": "Dachauer Straße 112h, 80636 München",
+      "city": "München",
+      "lat_e6": 48158737,
+      "lon_e6": 11550381
+    },
+    {
+      "id": "aece5214-9991-41d1-9876-6d87ac4b0bef",
+      "source": {
+        "name": "FabLab München",
+        "url": "https://www.fablab-muenchen.de/unser-lab/anfahrt/"
+      },
+      "title": "FabLab München",
+      "category": "Makerspace",
+      "description": "Digital fabrication and maker education in the Gewerbehof Westend.",
+      "address": "Gollierstraße 70, 80339 München",
+      "city": "München",
+      "lat_e6": 48137141,
+      "lon_e6": 11533929
+    },
+    {
+      "id": "09278480-0a3b-4d24-9eef-0998f4a69440",
+      "source": {
+        "name": "DingFabrik",
+        "url": "https://dingfabrik.de/wegbeschreibung/"
+      },
+      "title": "DingFabrik",
+      "category": "Makerspace",
+      "description": "A community workshop in Neuehrenfeld for making, repairing and sharing tools.",
+      "address": "Fritz-Voigt-Straße 1, 50823 Köln",
+      "city": "Köln",
+      "lat_e6": 50953793,
+      "lon_e6": 6930546
+    },
+    {
+      "id": "5fb8e4e5-c771-4ab7-891f-28238b73cece",
+      "source": {
+        "name": "Chaos Computer Club Cologne (C4)",
+        "url": "https://ccc.koeln/c4/faq/index.xml"
+      },
+      "title": "Chaos Computer Club Cologne (C4)",
+      "category": "Hackerspace",
+      "description": "The Cologne Chaos Computer Club laboratory in Ehrenfeld.",
+      "address": "Heliosstraße 6a, 50825 Köln",
+      "city": "Köln",
+      "lat_e6": 50950556,
+      "lon_e6": 6912778
+    },
+    {
+      "id": "af5e2476-6233-41b4-9e27-ed36ce527d9d",
+      "source": {
+        "name": "dezentrale",
+        "url": "https://dezentrale.space/ueber-uns/"
+      },
+      "title": "dezentrale",
+      "category": "Hackerspace",
+      "description": "A nonprofit community space for electronics, software, repair and technology projects.",
+      "address": "Eisenbahnstraße 9 (rear building), 04315 Leipzig",
+      "city": "Leipzig",
+      "lat_e6": 51346191,
+      "lon_e6": 12396153
+    }
+  ],
+  "events": [
+    {
+      "id": "6dbcf071-4257-5045-88b4-468e5eba4224",
+      "source": {
+        "name": "Chaos Computer Club Berlin",
+        "url": "https://www.berlin.ccc.de/post/2026/11/30/linux-l%C3%B6ten-im-cccb/"
+      },
+      "item": {
+        "title": "Linux & Löten im CCCB",
+        "text": "A workshop with help trying Linux and hands-on soldering projects.",
+        "starts_at": "2026-12-05T13:00:00+01:00",
+        "ends_at": "2026-12-05T17:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Chaos Computer Club Berlin",
+          "address": "Marienstraße 11 (courtyard), 10117 Berlin",
+          "lat_e6": 52521940,
+          "lon_e6": 13382610
+        }
+      }
+    },
+    {
+      "id": "26c86324-50b0-5b3d-a7db-0fe7c212289e",
+      "source": {
+        "name": "xHain",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "xHain Robotics Night",
+        "text": "Bring a robotics project to work on or share with other makers at xHain.",
+        "starts_at": "2026-12-06T19:00:00+01:00",
+        "ends_at": "2026-12-06T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "1e5c4b64-23a7-5e7c-af25-f25a3d177ee9",
+      "source": {
+        "name": "ApplyData Berlin",
+        "url": "https://www.meetup.com/de-de/applydata-berlin/events/317495954/"
+      },
+      "item": {
+        "title": "Computers that Plan + Pub Quiz",
+        "text": "A data engineering talk followed by a community quiz.",
+        "starts_at": "2026-12-08T18:30:00+01:00",
+        "ends_at": "2026-12-08T21:30:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "diconium Berlin",
+          "address": "Skalitzer Straße 126, 10999 Berlin",
+          "lat_e6": 52499296,
+          "lon_e6": 13421560
+        }
+      }
+    },
+    {
+      "id": "b7597f4b-59d0-520a-95f5-9507e57b978f",
+      "source": {
+        "name": "xHain",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Neurodivergent Crafting Night",
+        "text": "An open crafting evening for neurodivergent makers. Bring a project or use the shared supplies.",
+        "starts_at": "2026-12-08T20:00:00+01:00",
+        "ends_at": "2026-12-08T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "86d5a677-7d58-5102-acc5-9246a75f8465",
+      "source": {
+        "name": "Stadtbibliothek Berlin-Mitte",
+        "url": "https://www.berlin.de/stadtbibliothek-mitte/angebote-fuer-jugendliche-und-erwachsene/kreatives-diy-und-making/artikel.1690361.php"
+      },
+      "item": {
+        "title": "Sashiko and Boro",
+        "text": "Learn Japanese stitching and patchwork techniques in the library makerspace.",
+        "starts_at": "2026-12-09T16:00:00+01:00",
+        "ends_at": "2026-12-09T18:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Schiller-Bibliothek Makerspace",
+          "address": "Müllerstraße 149, 13353 Berlin",
+          "lat_e6": 52546450,
+          "lon_e6": 13357276
+        }
+      }
+    },
+    {
+      "id": "ddab1c2d-a7d1-5dc7-9967-3c89758a0298",
+      "source": {
+        "name": "AI NATION",
+        "url": "https://luma.com/aination-if41"
+      },
+      "item": {
+        "title": "Port of Entry: Building AI in Hamburg",
+        "text": "AI NATION brings together Hamburg founders for a discussion about building local companies.",
+        "starts_at": "2026-12-09T18:00:00+01:00",
+        "ends_at": "2026-12-09T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "House of AI",
+          "address": "Hongkongstraße 2, 20457 Hamburg",
+          "lat_e6": 53542888,
+          "lon_e6": 10000975
+        }
+      }
+    },
+    {
+      "id": "4dda6a9c-506e-5c69-8b51-592683b1348b",
+      "source": {
+        "name": "STARTPLATZ",
+        "url": "https://www.startplatz.de/event/startplatz-product-night-2-2026-12-10/"
+      },
+      "item": {
+        "title": "STARTPLATZ Product Night #2",
+        "text": "Try software and prototypes and share feedback with the teams. Registration is through the organizer.",
+        "starts_at": "2026-12-10T18:00:00+01:00",
+        "ends_at": "2026-12-10T20:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "STARTPLATZ Köln",
+          "address": "Im Mediapark 5, 50670 Köln",
+          "lat_e6": 50948584,
+          "lon_e6": 6945094
+        }
+      }
+    },
+    {
+      "id": "3476d000-235b-594f-9a75-f16d3767690a",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Godot Meetup",
+        "text": "A meetup for people using the open-source Godot game engine.",
+        "starts_at": "2026-12-10T19:00:00+01:00",
+        "ends_at": "2026-12-10T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "ccd0d7fb-db55-5836-8f8e-75b1658c9a9c",
+      "source": {
+        "name": "Attraktor",
+        "url": "https://wiki.attraktor.org/Attraktor_Wiki"
+      },
+      "item": {
+        "title": "Textil Craft Samstag",
+        "text": "An open sewing and textile craft session at the Attraktor makerspace.",
+        "starts_at": "2026-12-12T11:00:00+01:00",
+        "ends_at": "2026-12-12T16:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Attraktor",
+          "address": "Eschelsweg 4, 22767 Hamburg",
+          "lat_e6": 53549844,
+          "lon_e6": 9946661
+        }
+      }
+    },
+    {
+      "id": "03379ce2-0154-535f-97c9-e2dcf1431b1c",
+      "source": {
+        "name": "Kotlin User Group Munich",
+        "url": "https://www.meetup.com/de-de/kotlin-munich/events/317625912/"
+      },
+      "item": {
+        "title": "Kotlin User Group December Meetup",
+        "text": "Talks on structured concurrency, annotation processing and Android at the Kotlin user group.",
+        "starts_at": "2026-12-17T18:00:00+01:00",
+        "ends_at": "2026-12-17T20:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "JetBrains",
+          "address": "Christoph-Rapparini-Bogen 23, 80639 München",
+          "lat_e6": 48145842,
+          "lon_e6": 11505325
+        }
+      }
+    },
+    {
+      "id": "2f65303d-fd84-5e10-a00c-f12603a9474b",
+      "source": {
+        "name": "Munich Maker Lab",
+        "url": "https://tickets.munichmakerlab.de/mumalab/courses/80/"
+      },
+      "item": {
+        "title": "3D Printing Introduction",
+        "text": "A beginner class from slicing to making a small print. Check registration with the lab.",
+        "starts_at": "2026-12-19T14:00:00+01:00",
+        "ends_at": "2026-12-19T16:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Munich Maker Lab",
+          "address": "Dachauer Straße 112h, 80636 München",
+          "lat_e6": 48158737,
+          "lon_e6": 11550381
+        }
+      }
+    },
+    {
+      "id": "fe56a1cc-aef5-533f-814e-ddc7af4f27bf",
+      "source": {
+        "name": "DingFabrik",
+        "url": "https://dingfabrik.de/veranstaltungen/"
+      },
+      "item": {
+        "title": "Kreativgesellschaft",
+        "text": "An open session for quiet crafting such as knitting, painting, origami and paper work.",
+        "starts_at": "2026-12-20T14:00:00+01:00",
+        "ends_at": "2026-12-20T18:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "DingFabrik",
+          "address": "Fritz-Voigt-Straße 1, 50823 Köln",
+          "lat_e6": 50953793,
+          "lon_e6": 6930546
+        }
+      }
+    }
+  ]
+}
