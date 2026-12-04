@@ -1,0 +1,316 @@
+// The public People directory (docs/specs/message-requests.md "Public profiles in People"):
+// every signed-up account that didn't hide itself, for everyone (signed-out visitors and
+// guests included). Entries carry public fields only (username, public name, public city, the
+// distance in km from the viewer's city, picture/background versions, whether they take
+// message requests). Here: the entry model, its card (`Person`), the paged loader state
+// (pages of 24 via `offset`/`next_offset`, deduplicated by id), the `near` parameter (the
+// viewer's city centre rounded to one decimal; never stored by the server), the order
+// (nearest city first, then cities without a distance, then "Around the world"), and the small
+// JSON cache the app keeps in its Caches folder so the last pages show at once.
+//
+// Web counterparts: frontend/src/lib/public-directory.ts (load, cache, order, toPerson),
+// frontend/src/lib/pages/PeoplePage.tsx (public profiles in Other people, filler after the last page),
+// frontend/src/lib/circle-order.ts (distance-ordered circle-e sections)
+import Foundation
+
+/// One entry of `GET /public/people` (core op `directory`) or `directory_person`.
+public struct DirectoryPerson: Codable, Equatable, Sendable, Identifiable {
+    public var id: String
+    public var username: String
+    /// Public display name (the server falls back to the username).
+    public var name: String
+    /// Public city (text), nil when none.
+    public var city: String?
+    /// Whole km from the viewer's city; nil without a city centre on either side.
+    public var distanceKm: Int?
+    public var photoVersion: Int?
+    public var backgroundVersion: Int?
+    /// The public background's crop in wire form (`BackgroundCrop(wire:)`), or nil.
+    public var backgroundCrop: JSONValue?
+    /// Whether they take message requests (the Message button shows only then).
+    public var messageRequests: Bool
+    /// Their public signing key: the generated avatar (docs/specs/generated-avatars.md).
+    public var signingPublicKey: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id, username, name, city
+        case distanceKm = "distance_km", photoVersion = "photo_version", backgroundVersion = "background_version"
+        case backgroundCrop = "background_crop", messageRequests = "message_requests"
+        case signingPublicKey = "signing_public_key"
+    }
+
+    public init(id: String, username: String, name: String, city: String? = nil, distanceKm: Int? = nil,
+                photoVersion: Int? = nil, backgroundVersion: Int? = nil, backgroundCrop: JSONValue? = nil,
+                messageRequests: Bool = true, signingPublicKey: String? = nil) {
+        self.id = id; self.username = username; self.name = name; self.city = city; self.distanceKm = distanceKm
+        self.photoVersion = photoVersion; self.backgroundVersion = backgroundVersion
+        self.backgroundCrop = backgroundCrop; self.messageRequests = messageRequests
+        self.signingPublicKey = signingPublicKey
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(String.self, forKey: .id)
+        username = try c.decode(String.self, forKey: .username)
+        let name = try c.decodeIfPresent(String.self, forKey: .name)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.name = name.isEmpty ? username : name
+        let city = try c.decodeIfPresent(String.self, forKey: .city)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+        self.city = city.isEmpty ? nil : city
+        distanceKm = try c.decodeIfPresent(Double.self, forKey: .distanceKm).map { Int($0.rounded()) }
+        photoVersion = try c.decodeIfPresent(Int.self, forKey: .photoVersion)
+        backgroundVersion = try c.decodeIfPresent(Int.self, forKey: .backgroundVersion)
+        let crop = try c.decodeIfPresent(JSONValue.self, forKey: .backgroundCrop)
+        backgroundCrop = crop?.isNull == true ? nil : crop
+        messageRequests = try c.decodeIfPresent(Bool.self, forKey: .messageRequests) ?? true
+        signingPublicKey = try c.decodeIfPresent(String.self, forKey: .signingPublicKey)
+    }
+
+    /// The public background's crop (default when the entry has none).
+    public var crop: BackgroundCrop { backgroundCrop.map { BackgroundCrop(wire: $0) } ?? .default }
+}
+
+/// One page: the people and where the next page starts (nil: no more pages).
+public struct DirectoryPage: Codable, Equatable, Sendable {
+    public var people: [DirectoryPerson]
+    public var nextOffset: Int?
+    enum CodingKeys: String, CodingKey { case people, nextOffset = "next_offset" }
+    public init(people: [DirectoryPerson], nextOffset: Int? = nil) { self.people = people; self.nextOffset = nextOffset }
+
+    public init(_ json: JSONValue) throws {
+        self = try JSONDecoder().decode(DirectoryPage.self, from: JSONEncoder().encode(json))
+    }
+}
+
+/// The paged loader: what is shown, where the next page starts, and whether the dummy filler
+/// may show yet (only after the last page, or when loading failed).
+public struct PublicDirectoryState: Codable, Equatable, Sendable {
+    public var near: String?
+    public var people: [DirectoryPerson] = []
+    /// Offset of the next page; nil after the last page.
+    public var nextOffset: Int?
+    /// At least one page (or the cache) is in.
+    public var loaded = false
+    /// A page request is running (not cached).
+    public var loading = false
+    /// The last request failed (not cached).
+    public var failed = false
+
+    enum CodingKeys: String, CodingKey { case near, people, nextOffset = "next_offset", loaded }
+
+    public init(near: String? = nil) { self.near = near }
+
+    /// More pages to load.
+    public var hasMore: Bool { !loaded || nextOffset != nil }
+
+    /// The dummy filler shows only after the directory has no more pages or failed; until then
+    /// a loading row stands where it would be.
+    public var fillerReady: Bool { failed || (loaded && nextOffset == nil) }
+
+    /// Start a page request: returns its offset, or nil when one is running or there is no
+    /// more. `refresh` reloads from the first page (the cached pages stay shown meanwhile).
+    public mutating func begin(refresh: Bool = false) -> Int? {
+        guard !loading else { return nil }
+        let offset: Int?
+        if refresh || !loaded { offset = 0 } else { offset = nextOffset }
+        guard let offset else { return nil }
+        loading = true
+        failed = false
+        return offset
+    }
+
+    /// A page arrived. Later pages append, skipping ids already shown. Offset 0 is a refresh:
+    /// it replaces the list, but keeps further cached pages when the first page didn't change
+    /// (web `loadDirectory`), so nothing jumps.
+    public mutating func apply(_ page: DirectoryPage, offset: Int) {
+        var seen = Set<String>()
+        var fresh: [DirectoryPerson] = []
+        for person in page.people where seen.insert(person.id).inserted { fresh.append(person) }
+        if offset == 0 {
+            let same = fresh.indices.allSatisfy { $0 < people.count && people[$0].id == fresh[$0].id }
+            if same && people.count > fresh.count {
+                people = fresh + people.dropFirst(fresh.count)
+            } else {
+                people = fresh
+                nextOffset = page.nextOffset
+            }
+        } else {
+            let shown = Set(people.map(\.id))
+            people += fresh.filter { !shown.contains($0.id) }
+            nextOffset = page.nextOffset
+        }
+        loaded = true
+        loading = false
+        failed = false
+    }
+
+    public mutating func fail() {
+        loading = false
+        failed = true
+    }
+
+    /// The viewer's city changed: start over (the order depends on it).
+    public mutating func reset(near: String?) {
+        self = PublicDirectoryState(near: near)
+    }
+
+    /// Load the next page when the card at `index` comes into view within `margin` of the end.
+    public func shouldLoadMore(visibleIndex index: Int, margin: Int = 6) -> Bool {
+        !loading && !failed && hasMore && index >= people.count - margin
+    }
+}
+
+public enum PublicDirectory {
+    /// Page size the client asks for (the server allows up to 48).
+    public static let pageSize = 24
+    /// How many people the cache keeps (the first pages).
+    public static let cacheLimit = 96
+    /// The Caches file name the app uses.
+    public static let cacheFile = "public-directory.json"
+
+    // MARK: near
+
+    /// `lat,lon` rounded to one decimal (about 10 km): the viewer's city, never more precise.
+    public static func near(_ point: GeoPoint?) -> String? {
+        guard let point, point.latitude.isFinite, point.longitude.isFinite,
+              abs(point.latitude) <= 90, abs(point.longitude) <= 180 else { return nil }
+        func one(_ value: Double) -> String {
+            let rounded = (value * 10).rounded() / 10
+            return String(format: "%.1f", rounded == 0 ? 0 : rounded)
+        }
+        return "\(one(point.latitude)),\(one(point.longitude))"
+    }
+
+    /// The viewer's city: their own public city centre, else the city People uses
+    /// (`PeopleDirectory.context`, Berlin by default) from the known-city table.
+    public static func near(ownCityPoint: GeoPoint?, contextCity: String, grouper: ListGrouper) -> String? {
+        near(ownCityPoint ?? grouper.knownCity(contextCity))
+    }
+
+    // MARK: URLs (no session needed)
+
+    public static func peopleURL(api: URL, near: String?, offset: Int, limit: Int = pageSize) -> URL {
+        var parts = URLComponents(url: api.appendingPathComponent("public/people"), resolvingAgainstBaseURL: false)
+        var items = [URLQueryItem(name: "offset", value: String(offset)), URLQueryItem(name: "limit", value: String(limit))]
+        if let near, !near.isEmpty { items.insert(URLQueryItem(name: "near", value: near), at: 0) }
+        parts?.queryItems = items
+        return parts?.url ?? api
+    }
+
+    public static func personURL(api: URL, id: String) -> URL {
+        api.appendingPathComponent("public/people").appendingPathComponent(accountId(id))
+    }
+
+    /// The public background (`size` card or header); nil without a background.
+    public static func backgroundURL(api: URL?, person: DirectoryPerson, size: String) -> String? {
+        guard let api, let version = person.backgroundVersion else { return nil }
+        var parts = URLComponents(url: api.appendingPathComponent("people").appendingPathComponent(person.id)
+            .appendingPathComponent("profile-background"), resolvingAgainstBaseURL: false)
+        parts?.queryItems = [URLQueryItem(name: "size", value: size), URLQueryItem(name: "v", value: String(version))]
+        return parts?.url?.absoluteString
+    }
+
+    public static func decodePage(_ data: Data) throws -> DirectoryPage {
+        try JSONDecoder().decode(DirectoryPage.self, from: data)
+    }
+
+    public static func decodePerson(_ data: Data) throws -> DirectoryPerson {
+        try JSONDecoder().decode(DirectoryPerson.self, from: data)
+    }
+
+    // MARK: Cards
+
+    /// The account id of a card id (`public-preview:<id>` or `acct:<id>`), else the id itself.
+    public static func accountId(_ id: String) -> String {
+        for prefix in [PublicPreviewAPI.personPrefix, LiveMirror.personPrefix] where id.hasPrefix(prefix) {
+            return String(id.dropFirst(prefix.count))
+        }
+        return id
+    }
+
+    /// The card id: signed-in users get the live account id (`acct:<id>`, so the existing
+    /// profile page with Message works); guests and signed-out visitors `public-preview:<id>`.
+    public static func personId(_ entry: DirectoryPerson, signedIn: Bool) -> String {
+        (signedIn ? LiveMirror.personPrefix : PublicPreviewAPI.personPrefix) + entry.id
+    }
+
+    /// The card: never connected, location = public city, the public picture and background.
+    public static func person(_ entry: DirectoryPerson, api: URL?, signedIn: Bool = false) -> Person {
+        var profile = PublicProfile(id: entry.id, username: entry.username, name: entry.name, city: entry.city)
+        profile.photoVersion = entry.photoVersion
+        var person = PublicPreviewAPI.person(profile, api: api)
+        person.id = personId(entry, signedIn: signedIn)
+        IdentityKeys.shared.remember(person.id, entry.signingPublicKey)
+        person.publicDirectory = true
+        person.messageRequests = entry.messageRequests
+        person.distanceKm = entry.distanceKm
+        person.homeCity = entry.city
+        if let card = backgroundURL(api: api, person: entry, size: "card"),
+           let header = backgroundURL(api: api, person: entry, size: "header") {
+            person.background = ProfileBackground(card: card, header: header, crop: entry.crop)
+        }
+        return person
+    }
+
+    /// Directory order (spec "Order in People"): nearest first by `distance_km`, then people
+    /// with a city but no distance, then no city ("Around the world"); ties keep server order.
+    public static func ordered(_ people: [DirectoryPerson]) -> [DirectoryPerson] {
+        func bucket(_ p: DirectoryPerson) -> Int { p.distanceKm != nil ? 0 : p.city != nil ? 1 : 2 }
+        return people.enumerated().sorted { a, b in
+            let ba = bucket(a.element), bb = bucket(b.element)
+            if ba != bb { return ba < bb }
+            let da = a.element.distanceKm ?? 0, db = b.element.distanceKm ?? 0
+            if da != db { return da < db }
+            return a.offset < b.offset
+        }.map(\.element)
+    }
+
+    /// The cards People shows (Nearby and Discover, no interest filter, matching the search),
+    /// ordered; people already shown elsewhere (`exclude`: account ids) are left out.
+    public static func profiles(_ people: [DirectoryPerson], filter: CircleFilter, interests: [String], search: String,
+                                api: URL?, signedIn: Bool, exclude: Set<String> = []) -> [Person] {
+        guard filter == .all || filter == .discover, interests.isEmpty else { return [] }
+        var seen = exclude
+        return ordered(people).filter { seen.insert($0.id).inserted }
+            .map { person($0, api: api, signedIn: signedIn) }
+            .filter { SearchText.matches(search, $0.name, $0.handle, $0.location) }
+    }
+
+    /// Card id → `distance_km`, for `PeopleDirectory.build(publicDistances:)`.
+    public static func distances(_ people: [DirectoryPerson], signedIn: Bool) -> [String: Int] {
+        var result: [String: Int] = [:]
+        for entry in people { if let km = entry.distanceKm { result[personId(entry, signedIn: signedIn)] = km } }
+        return result
+    }
+
+    // MARK: Cache
+
+    struct CacheFile: Codable {
+        var version: Int
+        /// Accounts and visitors see different ids and exclusions: separate caches.
+        var signedIn: Bool
+        var savedAt: Date
+        var state: PublicDirectoryState
+    }
+    static let cacheVersion = 1
+    /// Older caches are not shown (web: 24 hours).
+    public static let cacheMaxAge: TimeInterval = 24 * 3600
+
+    /// The first pages for the Caches folder (at most `cacheLimit` people).
+    public static func encodeCache(_ state: PublicDirectoryState, signedIn: Bool, now: Date = Date()) throws -> Data {
+        var kept = state
+        if kept.people.count > cacheLimit {
+            kept.people = Array(kept.people.prefix(cacheLimit))
+            kept.nextOffset = cacheLimit
+        }
+        return try JSONEncoder().encode(CacheFile(version: cacheVersion, signedIn: signedIn, savedAt: now, state: kept))
+    }
+
+    /// The cached pages, only when they were loaded for the same `near` and kind of viewer
+    /// within `cacheMaxAge` (else nil: start over).
+    public static func decodeCache(_ data: Data, near: String?, signedIn: Bool, now: Date = Date()) -> PublicDirectoryState? {
+        guard let file = try? JSONDecoder().decode(CacheFile.self, from: data),
+              file.version == cacheVersion, file.signedIn == signedIn, file.state.near == near,
+              now.timeIntervalSince(file.savedAt) <= cacheMaxAge, now >= file.savedAt.addingTimeInterval(-60) else { return nil }
+        return file.state
+    }
+}

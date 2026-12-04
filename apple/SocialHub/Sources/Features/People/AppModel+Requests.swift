@@ -89,13 +89,13 @@ extension AppModel {
     /// The email setting. The demo runs in this native app, so it reads like a registered device.
     func emailSettings() async throws -> EmailSettings {
         if let live = guest.live { return try await live.emailSettings() }
-        return EmailSettings(connectionRequests: demoEmailRequests, nativeApp: true)
+        return EmailSettings(connectionRequests: demoEmailRequests, nativeApp: true, messageRequests: demoEmailMessageRequests)
     }
 
     func setEmailSettings(connectionRequests on: Bool) async throws -> EmailSettings {
         if let live = guest.live { return try await live.setEmailSettings(connectionRequests: on) }
         demoEmailRequests = on
-        return EmailSettings(connectionRequests: on, nativeApp: true)
+        return EmailSettings(connectionRequests: on, nativeApp: true, messageRequests: demoEmailMessageRequests)
     }
 
     /// After "We've met": the add-contact form ("where you met"), prefilled with the private

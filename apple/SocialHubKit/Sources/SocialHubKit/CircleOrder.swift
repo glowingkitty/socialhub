@@ -60,7 +60,9 @@ public enum CircleOrder {
         (city ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
     }
 
-    public static func placement(_ person: Person, here: String, grouper: ListGrouper) -> Placement {
+    /// `knownDistanceKm`: a distance someone else measured (the public directory's
+    /// `distance_km` from the viewer's city); when given it wins over the known-city table.
+    public static func placement(_ person: Person, here: String, grouper: ListGrouper, knownDistanceKm: Int? = nil) -> Placement {
         let relation = relation(person)
         let city = city(of: person)
         let origin = grouper.knownCity(here)
@@ -68,6 +70,7 @@ public enum CircleOrder {
         var distance: Int?
         if let city {
             if key(city) == key(here) { distance = 0 }
+            else if let knownDistanceKm { distance = knownDistanceKm }
             else if let origin, let centre { distance = Int(Geo.distanceKm(origin, centre).rounded()) }
         }
         let nearby = distance.map { $0 <= nearbyKm } ?? false
@@ -114,12 +117,13 @@ public enum CircleOrder {
     /// Group items (people, or posts by their author) into the circles a–e, one section per
     /// city. Inside a circle: nearby sections first, then by distance (unknown last), then A–Z.
     /// Items keep their given order inside a section; items without a person are left out.
+    /// `distanceOf`: a measured distance (public directory `distance_km`), used instead of the city table.
     public static func group<T>(_ noun: Noun, items: [T], personOf: (T) -> Person?, here: String,
-                                grouper: ListGrouper) -> [ListGroup<T>] {
+                                grouper: ListGrouper, distanceOf: (Person) -> Int? = { _ in nil }) -> [ListGroup<T>] {
         var sections: [String: (group: ListGroup<T>, place: Placement, order: Int)] = [:]
         for item in items {
             guard let person = personOf(item) else { continue }
-            let place = placement(person, here: here, grouper: grouper)
+            let place = placement(person, here: here, grouper: grouper, knownDistanceKm: distanceOf(person))
             let id = sectionKey(place)
             if sections[id] == nil {
                 sections[id] = (ListGroup(key: id, heading: heading(noun, place), city: place.city,

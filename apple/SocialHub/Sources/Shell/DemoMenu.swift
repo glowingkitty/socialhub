@@ -9,6 +9,7 @@ import SocialHubKit
 //
 // Web counterparts: frontend/src/lib/components/SettingsMenu.tsx (SettingsSubpage), AppShell.tsx
 // (group contents), ConnectionSettings.tsx (Rejected requests, Email notifications),
+// MessageRequestSettings.tsx (Message requests and People),
 // frontend/tests/flows/settings-menu.spec.ts
 struct DemoMenu: View {
     @Environment(AppModel.self) private var model
@@ -242,6 +243,8 @@ struct DemoMenu: View {
                 CallRelaySettingView()
                 // Silent rejects can be undone here (docs/specs/invite-links.md).
                 RejectedRequestsView()
+                // Message requests and People discovery (docs/specs/message-requests.md).
+                MessageRequestSettingsView()
             }
         case .notifications:
             ReminderSettingsView()

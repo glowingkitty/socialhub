@@ -188,6 +188,18 @@ final class AppModel: DemoStateHolder {
     /// The fixture demo's invite link version and email setting (web fixtures.ts `demoInvite`).
     var demoInviteVersion = 1
     var demoEmailRequests = true
+    /// The public People directory (docs/specs/message-requests.md; Features/People/AppModel+Directory.swift):
+    /// the pages shown, for which viewer and city (`directoryKey`), and the account's own public profile.
+    var directory = PublicDirectoryState()
+    @ObservationIgnored var directoryKey = ""
+    var ownPublicProfile: OwnPublicProfile?
+    /// Directory people opened from elsewhere (a request card, a link) that are not on the loaded pages.
+    var directoryVisited: [String: DirectoryPerson] = [:]
+    /// The fixture demo's message requests you sent (person ids) and its settings
+    /// (Features/People/AppModel+MessageRequests.swift).
+    var demoMessageOutgoing: [String] = []
+    var demoDiscovery = DiscoverySettings()
+    var demoEmailMessageRequests = true
     /// Live mode: one person's posts page (web ProfilePage `authorPosts`), by person id.
     var authorPosts: [String: [Post]] = [:]
     /// Events and projects (Features/Events/AppModel+Items.swift): covers and photos of items
@@ -291,6 +303,9 @@ final class AppModel: DemoStateHolder {
                 // Signing out clears this device completely (owner decision 28 Nov 2026, web
                 // real.ts signOut): keys, journal, contacts, local profile, files and settings.
                 wipeDevice()
+                // The People directory and its cache belong to the account (AppModel+Directory.swift).
+                resetDirectory()
+                AppModel.clearDirectoryCache()
                 mirrorLive()
                 notify("You’re logged out. This device has been cleared.")
             } catch {
@@ -523,6 +538,8 @@ final class AppModel: DemoStateHolder {
         }
         if let person = state.people.first(where: { $0.id == id }) { return shown(person) }
         if let visitor = visitPeople[id] { return visitor }
+        // The public People directory (signed in: `acct:<id>`; guests: `public-preview:<id>`).
+        if let listed = directoryCard(id) { return listed }
         if id.hasPrefix(PublicPreviewAPI.personPrefix) {
             return publicPreview?.people.map { PublicPreviewAPI.person($0, api: publicAPI) }.first { $0.id == id }
         }

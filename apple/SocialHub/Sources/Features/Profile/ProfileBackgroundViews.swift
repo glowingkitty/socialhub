@@ -112,6 +112,10 @@ struct BackgroundFill: View {
                         .frame(width: rect.width, height: rect.height)
                         .offset(x: rect.minX, y: rect.minY)
                 }
+            } else if let url = URL(string: path), url.scheme == "https" || url.scheme == "http" {
+                // A public background from the server (People directory cards; web BackgroundImage
+                // with its crop): loaded once, then placed with the chosen visible area.
+                RemoteBackground(url: url, crop: crop, box: proxy.size)
             } else {
                 // A demo person's fixture cover, centred (the default crop is aspect fill).
                 WebPhoto(path: path, placeholderKey: placeholderKey)
@@ -121,6 +125,35 @@ struct BackgroundFill: View {
         .clipped()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// A public background by URL, decoded at header size and cropped like a saved one.
+private struct RemoteBackground: View {
+    @Environment(\.theme) private var theme
+    let url: URL
+    let crop: CropPoint
+    let box: CGSize
+    @State private var image: CGImage?
+
+    var body: some View {
+        Group {
+            if let image {
+                let rect = crop.frame(image: CGSize(width: image.width, height: image.height), box: box)
+                Image(decorative: image, scale: 1)
+                    .resizable()
+                    .frame(width: rect.width, height: rect.height)
+                    .offset(x: rect.minX, y: rect.minY)
+            } else {
+                Rectangle().fill(theme.surfaceStrong)
+            }
+        }
+        .frame(width: box.width, height: box.height, alignment: .topLeading)
+        .task(id: url) {
+            guard let (data, response) = try? await URLSession.shared.data(from: url),
+                  (response as? HTTPURLResponse)?.statusCode == 200 else { return }
+            image = ProfileImageProcessing.whole(data, pixels: ProfileBackgrounds.headerEdge)
+        }
     }
 }
 

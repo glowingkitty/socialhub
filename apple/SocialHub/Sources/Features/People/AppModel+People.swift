@@ -1,8 +1,9 @@
 // People actions: the listing for the current filters (everyone available, fixture people as
 // filler where they carry the "Dummy" label, saved contacts and live connections in one list,
-// ordered in the widening circles) and opening a card.
+// ordered in the widening circles, then the public People directory, the filler last) and
+// opening a card.
 //
-// Web counterparts: frontend/src/lib/pages/PeoplePage.tsx (groups, guestContacts, shown, open()),
+// Web counterparts: frontend/src/lib/pages/PeoplePage.tsx (groups, guestContacts, shown, publicProfiles, open()),
 // frontend/src/lib/panels.ts (openPanel)
 import SwiftUI
 import SocialHubKit
@@ -19,16 +20,19 @@ extension AppModel {
                 if !person.id.hasPrefix(LiveMirror.personPrefix) { return true }
                 return !guestPreview && (person.connected || person.following)
             } : allPeople
-        let publicProfiles = guest.isLive && guest.active
-            ? PublicPreviewAPI.profiles(publicPreview ?? PublicPreview(), filter: filter, interests: interests, search: query.search, api: publicAPI)
-            : []
+        // Every signed-up account with a public profile (docs/specs/message-requests.md): after
+        // your own circles, nearest city first, before any dummy profile (AppModel+Directory.swift).
+        let publicProfiles = directoryProfiles(filter: filter, interests: interests, search: query.search)
         // Your interests as your profile shows them (live: account + private profile).
         var me = state.me
         me.interests = ownPerson.interests
         me.privateInterests = ownPerson.privateInterests
         return PeopleDirectory.build(available: available, contacts: state.contacts, me: me, query: query,
                                      seed: circleSeed, grouper: grouper, guestPreview: guestPreview,
-                                     connections: connections, publicProfiles: publicProfiles)
+                                     connections: connections, publicProfiles: publicProfiles,
+                                     // Live accounts get the dummy profiles in their own trailing groups too
+                                     // (web FILLER_MIXED), and only once the directory's last page is in.
+                                     fillerLast: guest.isLive, fillerReady: directoryFillerReady)
     }
 
     /// The detail page of a card: a saved contact ("contact:<id>") or a person.

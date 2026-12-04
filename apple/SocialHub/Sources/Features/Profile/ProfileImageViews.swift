@@ -16,7 +16,7 @@
 // Web counterparts: frontend/src/lib/components/ProfileImagePicker.tsx, ProfileImagePicker.css,
 // ProfileImagePicker.preview.ts, ProfilePhotosStep.tsx, ProfilePhotosStep.css, ProfilePhotosStep.preview.ts,
 // ProfileImagesEditor.tsx, profile-image-preview.ts, frontend/src/lib/profile-images.ts,
-// frontend/src/lib/pages/ProfilePage.tsx (Edit profile sheet), frontend/src/lib/backend/AccountGate.tsx
+// frontend/src/lib/pages/ProfilePage.tsx (Edit profile sheet; PublicProfileForm.tsx in it), frontend/src/lib/backend/AccountGate.tsx
 // (SignupPhotos)
 // Edit profile also holds the interests editor: frontend/src/lib/components/InterestsEditor.tsx.
 import CoreGraphics
@@ -495,6 +495,8 @@ struct ProfileImagesSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
             // The username next to the private name (web ProfilePage `OwnNamesEditor`).
             LiveProfileNamesForm(live: live)
+            // The public display name and city (docs/specs/message-requests.md; web PublicProfileForm).
+            PublicProfileFormView(live: live)
             VStack(spacing: 12) {
                 LiveProfileImagePicker(kind: .private, backend: live)
                 LiveProfileImagePicker(kind: .public, backend: live)

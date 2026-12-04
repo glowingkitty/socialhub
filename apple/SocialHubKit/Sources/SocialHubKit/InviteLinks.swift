@@ -273,19 +273,22 @@ public struct EmailSettings: Equatable, Sendable {
     public var connectionRequests: Bool
     /// An Apple app is registered: pushes reach it, so no emails are sent.
     public var nativeApp: Bool
-    public init(connectionRequests: Bool, nativeApp: Bool) {
-        self.connectionRequests = connectionRequests; self.nativeApp = nativeApp
+    /// "New message requests" (docs/specs/message-requests.md; default on).
+    public var messageRequests: Bool
+    public init(connectionRequests: Bool, nativeApp: Bool, messageRequests: Bool = true) {
+        self.connectionRequests = connectionRequests; self.nativeApp = nativeApp; self.messageRequests = messageRequests
     }
 
     public init(_ json: JSONValue) {
         connectionRequests = json["connection_requests"].bool ?? true
         nativeApp = json["native_app"].bool ?? false
+        messageRequests = json["message_requests"].bool ?? true
     }
 
     public var note: String {
         nativeApp
             ? "The SocialHub app on your iPhone, iPad or Mac notifies you, so no emails are sent."
-            : "Sent only while no SocialHub app is installed on your devices. The email says “You have a new connection request” and never who it is from."
+            : "Sent only while no SocialHub app is installed on your devices. The email says “You have a new connection request” (or message request) and never who it is from."
     }
 }
 

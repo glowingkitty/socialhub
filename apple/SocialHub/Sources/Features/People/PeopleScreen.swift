@@ -1,7 +1,9 @@
 // People: square profile cards in the widening circles, one section per city ("Close friends
 // nearby · Berlin", "People you've met nearby · Berlin", "Close friends in other cities ·
 // Leipzig", "People you've met in other cities", then "Other people" for everyone you haven't
-// met, demo filler last). Saved contacts and live connections join the same circles. Tiles
+// met, demo filler last). Saved contacts and live connections join the same circles, then the
+// public People directory (docs/specs/message-requests.md), loaded a page at a time near the end
+// (DirectoryMoreView). "Wants to message you" and "These people say you've met" come first. Tiles
 // share the Posts grid dimensions and open the person or saved contact.
 //
 // Web counterparts: frontend/src/lib/pages/PeoplePage.tsx, PeoplePage.css,
@@ -9,7 +11,8 @@
 // frontend/src/lib/components/SectionList.tsx, SectionList.css, SectionOverview.tsx,
 // PeopleGroup.tsx, ProfileCard.tsx, FilterPanel.tsx, RequestCards.tsx, frontend/src/lib/circles.ts,
 // list-groups.ts, contact-cards.ts, people-map.ts, demo-settings.ts, frontend/src/lib/interests.ts,
-// frontend/src/lib/components/InterestFilter.tsx (the Interests group; sorting inside each circle)
+// frontend/src/lib/components/InterestFilter.tsx (the Interests group; sorting inside each circle),
+// MessageRequestCards.tsx, DirectoryMore.tsx, DirectoryMore.css, frontend/src/lib/public-directory.ts
 import SwiftUI
 import SocialHubKit
 
@@ -57,6 +60,8 @@ struct PeopleScreen: View {
         .animation(Motion.small(reduced: reduced), value: model.overlay == .filter)
         .task { try? await model.guest.live?.refreshConnections() }
         .task(id: model.showsPublicPreview) { await model.loadPublicPreview() }
+        // The public People directory for this viewer and city (a new key starts over).
+        .task(id: "\(model.directoryMode?.rawValue ?? "-"):\(model.directoryNear ?? "")") { await model.loadDirectory() }
     }
 
     // MARK: Layout
@@ -78,17 +83,14 @@ struct PeopleScreen: View {
         return SectionScroll(identifier: "people-list", topGap: 0,
                              collectionMaxWidth: CollectionLayout.maxWidth, fullWidthHeader: header) {
             VStack(alignment: .leading, spacing: 0) {
-                // "These people say you've met" above everything else: one card at a time
-                // (docs/specs/invite-links.md; web RequestCards).
-                RequestCardsView(requests: model.requestCards, availableWidth: metrics.contentWidth)
-                if model.showsPublicPreview && model.publicPreviewFailed {
-                    Text("Public profiles couldn’t load.")
-                        .font(.lexend(13.6))
-                        .foregroundStyle(theme.muted)
-                        .padding(.top, 14)
-                        .accessibilityIdentifier("public-profiles-unavailable")
+                // "Wants to message you" first (docs/specs/message-requests.md; its own stack,
+                // never for guests), then "These people say you've met" (docs/specs/invite-links.md):
+                // one card at a time each (web MessageRequestCards, RequestCards).
+                if !showsIntro {
+                    MessageRequestCardsView(requests: model.messageRequestCards, availableWidth: metrics.contentWidth)
                 }
-                if groups.isEmpty {
+                RequestCardsView(requests: model.requestCards, availableWidth: metrics.contentWidth)
+                if groups.isEmpty && !model.directoryShowsMore {
                     Text("No people match. Try another name or explore Discover.")
                         .font(.lexend(14))
                         .foregroundStyle(theme.muted)
@@ -99,6 +101,14 @@ struct PeopleScreen: View {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(groups) { group in
                             groupView(group, first: group.key == groups.first?.key)
+                        }
+                        // The directory's next page loads as this comes near the screen.
+                        if model.directoryShowsMore {
+                            DirectoryMoreView(loading: model.directory.loading, failed: model.directory.failed,
+                                              empty: model.directory.people.isEmpty, columns: columns) {
+                                Task { await model.loadDirectory(more: !model.directory.people.isEmpty && !model.directory.failed) }
+                            }
+                            .padding(.top, 8)
                         }
                     }
                 }

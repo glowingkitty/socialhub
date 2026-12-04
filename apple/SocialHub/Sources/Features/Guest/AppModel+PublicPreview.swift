@@ -87,7 +87,8 @@ extension AppModel {
         return PublicPreviewAPI.mediaURL(api: api, post: post, index: media[position].index, part: .full)
     }
 
-    private static func publicGet(_ url: URL) async throws -> Data {
+    /// A plain HTTPS GET of public data (no session); also the public People directory.
+    static func publicGet(_ url: URL) async throws -> Data {
         var request = URLRequest(url: url)
         request.timeoutInterval = 20
         request.setValue("application/json", forHTTPHeaderField: "Accept")

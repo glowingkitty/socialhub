@@ -8,10 +8,12 @@ Update the text for every new version.
 <!-- what-to-test:start -->
 - On iPad, iPhone and Mac, open Log in, enter the account email, and tap Log in with a passkey. Select the existing credential and confirm once. Check that People and Chats load without a second prompt. Repeat on iPad with Stage Manager on and off.
 - In People, switch between portrait and background card styles. On a manually added contact with a background, compare its square card and full profile. Repeat with a portrait-only contact. Its square and profile should show the same generated artwork behind the portrait.
-- Browse Events and Spaces for Community listing cards. Open the source and check its map pin. Events link to their organizers for registration. Try saving a space once signed in.
-- On iPad in portrait and landscape, open Log in and Sign up. Check that the solid, centred panel matches the web, and that the form stays usable with the keyboard open.
-- Open People after creating contacts with photos on the web. Check that their portraits appear without opening profiles. Check background-only and portrait-only contacts. Open a contact profile and chat and check the meeting date in the header, About and chat history.
-- On Mac and iPad, open a feed video. It should open full screen in the app and start with sound. The feed should stay muted. Check that a tall post fits and that no image or video is cropped.
-- Open a photo and a video in chat. Check Retina thumbnail sharpness and full-screen playback. Right-click a message near the top and near the bottom, including your own long message and an image. The original message should stay in place, the rest of the chat should blur, and the menu should stay on screen. Check that Reply quotes the exact message you chose.
-- On Apple Watch, compare People, Posts, Events, Spaces and Chats against the Watch designs. Open a post with a thumbnail and check that its detail displays the image.
+- Open People signed in and signed out. Below your own circles you should now see every real public profile, with its public picture, background, name and city: your city first, then further away, then people without a city, and the dummy profiles only after all of them. Scroll to the end to load more.
+- In Edit profile, set "Public city" and "Public display name". Check that People reorders around your city and that others see your city on your public profile.
+- Tap a public profile and check posts and events. Signed out, the button reads "Sign up to send message requests".
+- Signed in, tap Message on someone you haven't met. Write a first message (up to 500 characters) and send it. The button then reads "Request sent".
+- On the other account, check the "Wants to message you" card above "These people say you've met": the first message is under the card. Swipe left (or tap X) to decline: nothing is sent back. In Settings > Privacy and security > Message requests and People, undo it. Then swipe right to accept: a normal chat opens that starts with the request, marked "Message request". Accepting doesn't make you "met".
+- Try Report and Block under a request card.
+- Turn off "Allow message requests from people you haven't met": the Message button disappears for people you haven't met. Turn on "Hide me from People discovery" and check you're gone from People on the other account.
+- Check the push for a new message request with the app closed (it names no one), and the in-app banner with it open.
 <!-- what-to-test:end -->

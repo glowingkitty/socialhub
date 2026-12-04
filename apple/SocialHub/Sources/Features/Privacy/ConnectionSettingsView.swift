@@ -1,8 +1,9 @@
 // Settings for connection requests (docs/specs/invite-links.md):
 // - Privacy and security → Rejected requests: rejecting is silent (to them the request still
 //   looks pending); each row has the photo, the name and Undo, which puts it back in People.
-// - Notifications and reminders → Email notifications → New connection requests: emailed only
-//   while no SocialHub app is installed on your devices; the email never names the person.
+// - Notifications and reminders → Email notifications → New connection requests and New message
+//   requests (docs/specs/message-requests.md): emailed only while no SocialHub app is installed
+//   on your devices; the email never names the person.
 // Accounts only in live mode (the fixture demo plays an account).
 //
 // Web counterparts: frontend/src/lib/components/ConnectionSettings.tsx, ConnectionSettings.css,
@@ -124,34 +125,19 @@ struct EmailNotificationSettingsView: View {
 
     var body: some View {
         if model.connectionSettingsAvailable {
-            let on = settings?.connectionRequests ?? true
             VStack(alignment: .leading, spacing: 8) {
                 Text("Email notifications")
                     .font(.lexend(15.2, .bold))
                     .foregroundStyle(theme.ink)
                     .accessibilityAddTraits(.isHeader)
-                Button { Task { await toggle(!on) } } label: {
-                    HStack(spacing: 10) {
-                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .fill(on ? theme.accent : theme.page)
-                            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .strokeBorder(on ? theme.accent : theme.muted, lineWidth: 1.5))
-                            .overlay {
-                                if on { StrokeGlyph(path: "M5 12.5l4.5 4.5L19 7.5", size: 16, lineWidth: 3).foregroundStyle(theme.inverse) }
-                            }
-                            .frame(width: 20, height: 20)
-                        Text("New connection requests").font(.lexend(14.4)).foregroundStyle(theme.ink)
-                        Spacer(minLength: 0)
-                    }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
+                SettingsCheckbox(title: "New connection requests", on: settings?.connectionRequests ?? true,
+                                 disabled: settings == nil, identifier: "email-connection-requests") { on in
+                    Task { await toggle(on) }
                 }
-                .buttonStyle(.pressableFlat)
-                .disabled(settings == nil)
-                .accessibilityLabel("New connection requests")
-                .accessibilityValue(on ? "On" : "Off")
-                .accessibilityAddTraits(on ? [.isToggle, .isSelected] : [.isToggle])
-                .accessibilityIdentifier("email-connection-requests")
+                SettingsCheckbox(title: MessageRequestCopy.emailSetting, on: settings?.messageRequests ?? true,
+                                 disabled: settings == nil, identifier: "email-message-requests") { on in
+                    Task { await toggle(on, message: true) }
+                }
                 Text((settings ?? EmailSettings(connectionRequests: true, nativeApp: !model.guest.isLive)).note)
                     .font(.lexend(12.8))
                     .foregroundStyle(theme.muted)
@@ -177,13 +163,51 @@ struct EmailNotificationSettingsView: View {
         }
     }
 
-    private func toggle(_ on: Bool) async {
+    private func toggle(_ on: Bool, message: Bool = false) async {
         status = ""
         do {
-            settings = try await model.setEmailSettings(connectionRequests: on)
+            settings = message ? try await model.setEmailSettings(messageRequests: on)
+                : try await model.setEmailSettings(connectionRequests: on)
             status = "Saved."
         } catch {
             status = CoreErrors.message(error, fallback: "Couldn’t save the email setting.")
         }
+    }
+}
+
+/// A settings checkbox row (web `.toggle-row` with a checkbox): the box, the label, 44pt tall.
+struct SettingsCheckbox: View {
+    @Environment(\.theme) private var theme
+    let title: String
+    let on: Bool
+    var disabled = false
+    let identifier: String
+    let change: (Bool) -> Void
+
+    var body: some View {
+        Button { change(!on) } label: {
+            HStack(spacing: 10) {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(on ? theme.accent : theme.page)
+                    .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .strokeBorder(on ? theme.accent : theme.muted, lineWidth: 1.5))
+                    .overlay {
+                        if on { StrokeGlyph(path: "M5 12.5l4.5 4.5L19 7.5", size: 16, lineWidth: 3).foregroundStyle(theme.inverse) }
+                    }
+                    .frame(width: 20, height: 20)
+                Text(title).font(.lexend(14.4)).foregroundStyle(theme.ink)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressableFlat)
+        .disabled(disabled)
+        .accessibilityLabel(title)
+        .accessibilityValue(on ? "On" : "Off")
+        .accessibilityAddTraits(on ? [.isToggle, .isSelected] : [.isToggle])
+        .accessibilityIdentifier(identifier)
     }
 }

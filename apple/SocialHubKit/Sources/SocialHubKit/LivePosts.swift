@@ -119,7 +119,9 @@ public enum DeletePostCopy {
 
 public enum ReportKind: String, CaseIterable, Sendable {
     case post, profile, message
-    public var noun: String { rawValue }
+    /// A message request's first message (docs/specs/message-requests.md; web ReportDialog NOUN).
+    case messageRequest = "message_request"
+    public var noun: String { self == .messageRequest ? "message request" : rawValue }
 }
 
 /// What a person can report and why (matches the server's reasons, web `REPORT_REASONS`).

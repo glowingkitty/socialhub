@@ -100,4 +100,96 @@ final class PeopleTests: XCTestCase {
         let delta = PeopleMapClusters.longitudeDelta(zoom: 14, width: 402)
         XCTAssertEqual(PeopleMapClusters.zoom(longitudeDelta: delta, width: 402), 14, accuracy: 0.0001)
     }
+
+    // MARK: Public directory (docs/specs/message-requests.md "Order in People")
+
+    private func directoryBuild(_ fixtures: DemoFixtures, entries: [DirectoryPerson], signedIn: Bool = true, guest: Bool = false,
+                                fillerReady: Bool = true, query: PeopleDirectory.Query = .init()) -> PeopleDirectory.Result {
+        let ids = Set(fixtures.people.map(\.id))
+        let available = fixtures.people + fixtures.population.prefix(72).filter { !ids.contains($0.id) }
+        return PeopleDirectory.build(available: available, contacts: [], me: fixtures.me, query: query,
+                                     seed: "apple-reference", grouper: ListGrouper(knownCities: fixtures.knownCities),
+                                     guestPreview: guest,
+                                     publicProfiles: PublicDirectory.profiles(entries, filter: query.filter, interests: query.interests,
+                                                                              search: query.search, api: nil, signedIn: signedIn),
+                                     publicDistances: PublicDirectory.distances(entries, signedIn: signedIn),
+                                     fillerLast: !guest, fillerReady: fillerReady)
+    }
+
+    private let directory = [
+        DirectoryPerson(id: "d-none", username: "nowhere", name: "Nowhere Person"),
+        DirectoryPerson(id: "d-avalon", username: "avalon", name: "Avalon Person", city: "Avalon", distanceKm: 2000),
+        DirectoryPerson(id: "d-berlin", username: "berlin", name: "Berlin Person", city: "Berlin", distanceKm: 0),
+        DirectoryPerson(id: "d-lyon", username: "lyon", name: "Lyon Person", city: "Lyon", distanceKm: 1050),
+        DirectoryPerson(id: "d-mystery", username: "mystery", name: "Mystery Person", city: "Mystery"),
+    ]
+
+    func testDirectoryPeopleFollowYourCirclesAndPrecedeTheFiller() throws {
+        let result = directoryBuild(try SocialHubKitTests.fixtures(), entries: directory)
+        let flat = result.groups.flatMap(\.items).map(\.person)
+        let lastMet = try XCTUnwrap(flat.lastIndex { CircleOrder.isMet($0) })
+        let publicIndices = flat.indices.filter { flat[$0].id.hasPrefix("acct:d-") }
+        XCTAssertEqual(publicIndices.count, directory.count)
+        let firstFiller = try XCTUnwrap(flat.firstIndex { DemoFiller.isDemoFiller($0) })
+        XCTAssertLessThan(lastMet, publicIndices.min()!)
+        XCTAssertLessThan(publicIndices.max()!, firstFiller, "the dummy filler comes after every real public profile")
+        XCTAssertTrue(result.groups.filter { $0.items.contains { DemoFiller.isDemoFiller($0.person) } }.allSatisfy { $0.key.hasPrefix("filler:") })
+        XCTAssertFalse(result.fillerPending)
+    }
+
+    func testDirectorySectionsAreSortedByTheServersDistance() throws {
+        let result = directoryBuild(try SocialHubKitTests.fixtures(), entries: directory)
+        let real = result.groups.filter { !$0.key.hasPrefix("filler:") }
+        func section(of id: String) -> Int? { real.firstIndex { $0.items.contains { $0.person.id == "acct:\(id)" } } }
+        let berlin = try XCTUnwrap(section(of: "d-berlin")), lyon = try XCTUnwrap(section(of: "d-lyon"))
+        let avalon = try XCTUnwrap(section(of: "d-avalon")), mystery = try XCTUnwrap(section(of: "d-mystery"))
+        let none = try XCTUnwrap(section(of: "d-none"))
+        XCTAssertEqual(real[berlin].heading?.kicker, "Other people nearby")
+        XCTAssertLessThan(berlin, lyon)
+        XCTAssertLessThan(lyon, avalon, "Lyon (1050 km) before Avalon (2000 km), not A–Z")
+        XCTAssertEqual(real[lyon].distanceKm, 1050)
+        XCTAssertLessThan(avalon, mystery, "a city without a distance after those with one")
+        XCTAssertLessThan(mystery, none)
+        XCTAssertEqual(real[none].heading?.title, "Around the world")
+    }
+
+    func testFillerWaitsForTheLastDirectoryPage() throws {
+        let fixtures = try SocialHubKitTests.fixtures()
+        let waiting = directoryBuild(fixtures, entries: directory, fillerReady: false)
+        XCTAssertTrue(waiting.fillerPending)
+        XCTAssertFalse(waiting.groups.contains { $0.key.hasPrefix("filler:") })
+        XCTAssertFalse(waiting.groups.flatMap(\.items).contains { DemoFiller.isDemoFiller($0.person) })
+        XCTAssertTrue(waiting.groups.flatMap(\.items).contains { $0.person.id == "acct:d-berlin" })
+    }
+
+    func testGuestsSeeDirectoryPeopleBeforeTheFillerToo() throws {
+        let result = directoryBuild(try SocialHubKitTests.fixtures(), entries: directory, signedIn: false, guest: true)
+        let flat = result.groups.flatMap(\.items).map(\.person)
+        let publicIndices = flat.indices.filter { flat[$0].id.hasPrefix("public-preview:d-") }
+        XCTAssertEqual(publicIndices.count, directory.count)
+        let firstFiller = try XCTUnwrap(flat.firstIndex { DemoFiller.isDemoFiller($0) })
+        XCTAssertLessThan(publicIndices.max()!, firstFiller)
+    }
+
+    func testConnectedPeopleAreNotRepeatedFromTheDirectory() throws {
+        let fixtures = try SocialHubKitTests.fixtures()
+        var friend = PublicDirectory.person(DirectoryPerson(id: "d-friend", username: "friend", name: "Friend"), api: nil, signedIn: true)
+        friend.connected = true
+        let publicCopy = PublicDirectory.person(DirectoryPerson(id: "d-friend", username: "friend", name: "Friend"), api: nil, signedIn: true)
+        let other = PublicDirectory.person(DirectoryPerson(id: "d-other", username: "other", name: "Other"), api: nil, signedIn: true)
+        let result = PeopleDirectory.build(available: fixtures.people + [friend], contacts: [], me: fixtures.me, query: .init(),
+                                           seed: "s", grouper: ListGrouper(knownCities: fixtures.knownCities),
+                                           publicProfiles: [publicCopy, other, other], fillerLast: true)
+        let ids = result.groups.flatMap(\.items).map(\.person.id)
+        XCTAssertEqual(ids.filter { $0 == "acct:d-friend" }.count, 1, "the connection keeps its circle card only")
+        XCTAssertEqual(ids.filter { $0 == "acct:d-other" }.count, 1)
+    }
+
+    func testSearchListsMetPeopleBeforeDirectoryPeople() throws {
+        let result = directoryBuild(try SocialHubKitTests.fixtures(), entries: directory, query: .init(search: "person"))
+        let flat = result.groups.flatMap(\.items).map(\.person)
+        let firstPublic = try XCTUnwrap(flat.firstIndex { $0.id.hasPrefix("acct:d-") })
+        if let lastMet = flat.lastIndex(where: { CircleOrder.isMet($0) }) { XCTAssertLessThan(lastMet, firstPublic) }
+        if let firstFiller = flat.firstIndex(where: { DemoFiller.isDemoFiller($0) }) { XCTAssertLessThan(firstPublic, firstFiller) }
+    }
 }

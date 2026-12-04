@@ -6,17 +6,22 @@
 //
 // Follow shows only for people you haven't met (met people and close friends get Message and
 // the connection menu; demo filler is never shown as connected). "We both have met" is left
-// out when there are no real mutual connections.
+// out when there are no real mutual connections. Message to someone you haven't met (an account
+// or a public People profile) writes a message request (MessageRequestSheet.swift,
+// docs/specs/message-requests.md); it is hidden when they don't take requests, reads "Request
+// sent" while one waits, and asks guests to sign up ("Sign up to send message requests").
 //
 // Web counterparts: frontend/src/lib/pages/ProfilePage.tsx, ProfilePage.css,
 // frontend/src/lib/components/ProfileHeader.tsx, frontend/src/lib/circle-order.ts (relationOf),
-// frontend/src/lib/mutual.ts, frontend/src/lib/scroll-idle.ts (controls come back). Guests use this same page for their own
+// frontend/src/lib/mutual.ts, frontend/src/lib/scroll-idle.ts (controls come back),
+// frontend/src/lib/components/MessageRequestSheet.tsx. Guests use this same page for their own
 // profile (local username, person glyph, Edit profile renames, Posts with the composer).
 import SwiftUI
 import SocialHubKit
 
 enum ProfilePageSheet: Equatable {
-    case meet, remove
+    /// `message`: a message request to someone you haven't met (MessageRequestSheet).
+    case meet, remove, message
 }
 
 /// Kept while a post, event or project detail covers the profile.
@@ -454,15 +459,41 @@ struct ProfilePage: View {
                         model.profileToggleFollow(person.id)
                     }
                 }
-                ProfilePrimaryAction(accessibility: "Message \(ProfileInfo.firstName(person.name))") {
-                    Haptics.tap()
-                    model.guest.require(.chat) {
-                        animate(reduced, Motion.page(reduced:)) { model.profileMessage(person.id) }
-                    }
+                // Hidden for people who don't take message requests (docs/specs/message-requests.md).
+                if person.connected || person.messageRequests != false {
+                    messageAction(person)
                 }
                 connection(person)
             }
             .frame(maxWidth: 360)
+        }
+    }
+
+    /// Message: the chat, or for someone you haven't met a message request (web ProfilePage
+    /// `message()`): guests sign up first; an accepted request opens its chat; a sent one says so.
+    @ViewBuilder
+    private func messageAction(_ person: Person) -> some View {
+        let request = model.messageRequestApplies(to: person)
+        let sent = request ? model.sentMessageRequest(to: person.id) : nil
+        let guestLabel = request && model.guest.active
+        ProfilePrimaryAction(title: sent?.isPending == true ? "Request sent" : guestLabel ? MessageRequestCopy.guest : "Message",
+                             accessibility: sent?.isPending == true || guestLabel ? nil : "Message \(ProfileInfo.firstName(person.name))") {
+            Haptics.tap()
+            guard request else {
+                model.guest.require(.chat) {
+                    animate(reduced, Motion.page(reduced:)) { model.profileMessage(person.id) }
+                }
+                return
+            }
+            if model.guest.active {
+                model.guest.signupOpen = true
+            } else if let sent, sent.state == "accepted", let chat = sent.chatId {
+                model.openBannerTarget(.chat(chat), reduced: reduced)
+            } else if sent != nil {
+                model.notify("Request sent. \(person.name) hasn’t replied yet.")
+            } else {
+                sheet = .message
+            }
         }
     }
 
@@ -573,6 +604,10 @@ struct ProfilePage: View {
                                      sheet = nil
                                      model.profileSendMeetingRequest(person.id)
                                  }, onCancel: { sheet = nil })
+        } else if sheet == .message {
+            MessageRequestSheet(name: person.name, onSend: { text in
+                try await model.sendMessageRequest(to: person.id, text: text)
+            }, onClose: { sheet = nil })
         } else if sheet == .remove {
             ProfileConfirmDialog(title: "Remove your connection with \(first)?",
                                  message: "You’ll no longer be connected as people who’ve met. You can send a new request later.",

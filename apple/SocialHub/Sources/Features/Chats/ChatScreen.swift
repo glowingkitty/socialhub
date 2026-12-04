@@ -726,6 +726,16 @@ struct MessageBubble: View {
                         .padding(.bottom, 4)
                 }
             }
+            // The first message of a chat an accepted message request opened (web MessageBubble).
+            if message.details?.messageRequest == true {
+                GridRow {
+                    Text(MessageRequestCopy.chatLabel)
+                        .font(.lexend(11))
+                        .foregroundStyle(theme.muted)
+                        .padding(.bottom, 4)
+                        .accessibilityIdentifier("message-request-label")
+                }
+            }
             if message.details?.forwarded == true {
                 GridRow { Text("Forwarded").font(.lexend(11)).foregroundStyle(theme.muted).padding(.bottom, 4) }
             }

@@ -82,6 +82,19 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var rsvpResult: JSONValue = ["going": 1, "interested": 0, "mine": "going", "connections_going": [["id": "p2", "username": "mika_42"]]]
     var itemNotices: [JSONValue] = []
     var attendeeList: [JSONValue] = [["id": "p2", "username": "mika_42", "status": "going"]]
+    /// Public directory and message requests (MessageRequestsTests): directory pages by offset,
+    /// one listed person, requests (incoming/outgoing rows as the core returns them), declined
+    /// ids, discovery settings, your public profile, blocks and the email setting.
+    var directoryPages: [Int: JSONValue] = [:]
+    var directoryEntry: JSONValue = ["id": "a1", "username": "mika_42", "name": "Mika", "city": "Berlin",
+                                     "distance_km": .null, "photo_version": 2, "background_version": .null, "message_requests": true]
+    var incomingMessageRequests: [JSONValue] = []
+    var outgoingMessageRequests: [JSONValue] = []
+    var declinedMessageRequests: Set<String> = []
+    var discovery: JSONValue = ["listed": true, "message_requests": true]
+    var ownPublicProfile: JSONValue = ["name": .null, "city": .null, "city_point": .null, "username": "ari_b"]
+    var blocked: [String] = []
+    var emailMessageRequests = true
 
     init(apiURL: String = "https://example.org/api") { self.apiURL = apiURL }
 
@@ -142,10 +155,54 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 if let row = rejectedRequests.first(where: { $0["id"].string == id }) { requests.append(row) }
                 rejectedRequests.removeAll { $0["id"].string == id }
                 return [:]
-            case "email_settings": return ["connection_requests": .bool(emailRequests), "native_app": .bool(nativeApp)]
+            case "email_settings":
+                return ["connection_requests": .bool(emailRequests), "native_app": .bool(nativeApp), "message_requests": .bool(emailMessageRequests)]
             case "email_settings_set":
                 emailRequests = args["connection_requests"].bool ?? emailRequests
-                return ["connection_requests": .bool(emailRequests), "native_app": .bool(nativeApp)]
+                emailMessageRequests = args["message_requests"].bool ?? emailMessageRequests
+                return ["connection_requests": .bool(emailRequests), "native_app": .bool(nativeApp), "message_requests": .bool(emailMessageRequests)]
+            case "directory":
+                return directoryPages[args["offset"].int ?? 0] ?? ["people": [], "next_offset": .null]
+            case "directory_person":
+                guard args["id"] == directoryEntry["id"] else { throw CoreError("404: unavailable") }
+                return directoryEntry
+            case "public_profile": return ownPublicProfile
+            case "public_profile_set":
+                ownPublicProfile = ["name": args["name"], "city": args["city"],
+                                    "city_point": args["city"].isNull ? .null : args["city_point"], "username": ownPublicProfile["username"]]
+                return ownPublicProfile
+            case "discovery_settings": return discovery
+            case "discovery_settings_set":
+                var next = discovery.object ?? [:]
+                for key in ["listed", "message_requests"] { if let on = args[key].bool { next[key] = .bool(on) } }
+                discovery = .object(next)
+                return discovery
+            case "message_requests":
+                let declinedOnly = args["declined"].bool == true
+                let incoming = incomingMessageRequests.filter { declinedMessageRequests.contains($0["id"].string ?? "") == declinedOnly }
+                return ["incoming": .array(incoming), "outgoing": .array(declinedOnly ? [] : outgoingMessageRequests)]
+            case "message_request_send":
+                if discovery["message_requests"].bool == false { throw CoreError("403: message_requests_off") }
+                let row: JSONValue = ["id": "mr-out-1", "state": "pending", "chat_id": .null, "created_at": "2026-12-04T10:00:00Z",
+                                      "text": args["text"], "unreadable": false,
+                                      "person": ["id": args["recipient_id"], "username": "mika_42", "name": "Mika", "city": "Berlin", "photo_version": .null]]
+                if !outgoingMessageRequests.contains(where: { $0["person"]["id"] == args["recipient_id"] }) { outgoingMessageRequests.append(row) }
+                return ["id": "mr-out-1", "state": "pending"]
+            case "message_request_accept":
+                let id = args["id"].string ?? ""
+                guard let index = incomingMessageRequests.firstIndex(where: { $0["id"].string == id }) else { throw CoreError("unavailable") }
+                var row = incomingMessageRequests[index].object ?? [:]
+                row["state"] = "accepted"; row["chat_id"] = .string("chat-\(id)")
+                incomingMessageRequests[index] = .object(row)
+                return ["chat_id": .string("chat-\(id)")]
+            case "message_request_decline": declinedMessageRequests.insert(args["id"].string ?? ""); return ["state": "declined"]
+            case "message_request_restore": declinedMessageRequests.remove(args["id"].string ?? ""); return ["state": "pending"]
+            case "block":
+                let id = args["id"].string ?? ""
+                blocked.append(id)
+                incomingMessageRequests.removeAll { $0["person"]["id"].string == id }
+                return [:]
+            case "unblock": blocked.removeAll { $0 == args["id"].string }; return [:]
             case "alert_token": nativeApp = true; return [:]
             case "connections": return .array(connections)
             case "chats": return ["chats": .array(chatList)]

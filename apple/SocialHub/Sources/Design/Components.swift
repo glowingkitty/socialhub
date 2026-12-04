@@ -163,6 +163,15 @@ struct WebPhoto: View {
             Image(name)
                 .resizable()
                 .aspectRatio(contentMode: contentMode)
+        } else if let path, let url = URL(string: path), url.scheme == "https" || url.scheme == "http" {
+            // Public pictures from the server (People directory, public profiles; web <img src>).
+            AsyncImage(url: url) { phase in
+                if let image = phase.image {
+                    image.resizable().aspectRatio(contentMode: contentMode)
+                } else {
+                    Rectangle().fill(theme.surfaceStrong)
+                }
+            }
         } else {
             Rectangle().fill(theme.surfaceStrong)
         }

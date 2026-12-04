@@ -113,6 +113,12 @@ public struct Person: Codable, Hashable, Identifiable, Sendable {
     /// public one); nil: none, or a demo person whose cover is shown centred
     /// (`ProfileBackgrounds.shown`, web `Person.background` / `backgroundOf`).
     public var background: ProfileBackground? = nil
+    /// People directory (docs/specs/message-requests.md): listed publicly, whether they take
+    /// message requests (nil: unknown), and the km from the viewer's city (web `Person.publicDirectory`,
+    /// `messageRequests`, `distanceKm`).
+    public var publicDirectory: Bool? = nil
+    public var messageRequests: Bool? = nil
+    public var distanceKm: Int? = nil
 
     public var isCloseFriend: Bool { connected && closeFriend == true }
 }

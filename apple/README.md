@@ -178,6 +178,26 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Public profiles in People and message requests (web `9e169ed`, ported 4 Dec 2026;
+  docs/specs/message-requests.md). Kit: `PublicDirectoryTests`, `LivePublicDirectoryTests`,
+  `MessageRequestsTests` (incl. `testChatMessageCarriesTheRequestFlag`, `testReportKindAndBanner`),
+  `LiveMessageRequestsTests` and the directory cases in `PeopleTests`. UI: `MessageRequestsUITests`
+  (`testMessageRequestCardIsDistinctAndShowsTheFirstMessage`,
+  `testAcceptOpensTheChatStartingWithTheRequest`, `testDeclineIsSilentAndUndoInSettings`,
+  `testBlockAsksFirstThenRemovesTheRequest`, `testReportOpensTheReportDialogForTheMessage`,
+  `testSheetCountsSendsOnceAndExplainsARefusal`, `testSettingsTogglesSave`,
+  `testEmailToggleForMessageRequests`). Screenshot states: `people-message-request-card`,
+  `message-request-accepted-chat`, `message-request-block-confirm`, `message-request-sheet`,
+  `message-request-sheet-sent`, `message-request-sheet-refused`, `settings-message-requests`,
+  `settings-email-message-requests`; `frontend/scripts/apple-reference.mjs` has the web
+  states `people-message-request-card`, `message-request-sheet`, `message-request-sheet-refused` and
+  `settings-message-requests` (the others are live-only). Allowed differences: the next directory page loads when the lazy
+  list lays out the placeholder row (the web uses a 600 px IntersectionObserver margin); public
+  pictures and backgrounds load with URLSession/AsyncImage (URL cache only); city suggestions
+  come from MapKit (as the contact form's home cities); the fixture demo keeps a request sent
+  from a profile for the session only (the fixture demo has no directory profiles to send to on
+  either platform); haptics on accept, decline, block and send are native extras.
+
 - Community catalog (4 Dec 2026). `ItemsTests.testCommunityListingsKeepSourceWithoutAHost` covers
   both mappings. `EventsProjectsUITests.testCommunityListingsHaveSourceWithoutHostActions` and
   `CollectionsUITests.testCommunityEventSourceHasNoHostControls` cover the native detail and the
@@ -1897,6 +1917,11 @@ reminder cancelled on another device before this device syncs) will need:
 
 ## Pending web changes
 
+- **Public profiles in People and message requests, 4 Dec 2026.** Ported from web `9e169ed`
+  (docs/specs/message-requests.md): the directory after your circles, the "Wants to message you"
+  stack, the Message sheet, Settings and Edit profile. The app target was only `swiftc -parse`d on
+  Linux; the first real compile is the TestFlight build. No open parity defects; the allowed
+  differences are listed under "Written but unrun".
 - **Native feedback, 4 Dec 2026.** The updated account dialog, message menu, contact surfaces,
   post viewer and Watch sections were implemented with the web reference and the SocialHub
   Figma iPhone, desktop and Watch frames. TestFlight 0.2.0 build `202612041311` from

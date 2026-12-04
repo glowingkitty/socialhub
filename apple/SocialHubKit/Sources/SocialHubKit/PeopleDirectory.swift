@@ -218,6 +218,8 @@ public enum PeopleDirectory {
         public var pins: [PeopleMapPin]
         /// Every interest the available people show you, yours first, then A–Z (filter chips).
         public var interests: [String]
+        /// The filler is held back until the directory's last page: show a loading row at the end.
+        public var fillerPending: Bool = false
     }
 
     static func matchesSearch(_ search: String, person: Person) -> Bool {
@@ -232,13 +234,15 @@ public enum PeopleDirectory {
     /// circles of `CircleOrder` (Nearby first), A–Z, or one search / Discover section.
     public static func build(available: [Person], contacts: [SavedContact], me: Person, query: Query, seed: String,
                              grouper: ListGrouper, guestPreview: Bool = false, connections: [Person] = [],
-                             publicProfiles: [Person] = []) -> Result {
+                             publicProfiles: [Person] = [], publicDistances: [String: Int] = [:],
+                             fillerLast: Bool = false, fillerReady: Bool = true) -> Result {
         let search = query.search.trimmingCharacters(in: .whitespacesAndNewlines)
         // Your interests (public and private), compared with others' on this device only.
         let mine = Interests.ownMatchKeys(me)
-        // Guest preview and live: the demo filler follows the real people in its own trailing
-        // groups and shows under Nearby and Discover only (web PeoplePage `fillerMatches`).
-        let fillerOf: (Person) -> Bool = { guestPreview && DemoFiller.isDemoFiller($0) }
+        // Guest preview and live accounts (`fillerLast`, web FILLER_MIXED): the demo filler follows
+        // the real people in its own trailing groups and shows under Nearby and Discover only
+        // (web PeoplePage `fillerMatches`).
+        let fillerOf: (Person) -> Bool = { (guestPreview || fillerLast) && DemoFiller.isDemoFiller($0) }
         let matches = available.filter { person in
             (!fillerOf(person) || query.filter == .all || query.filter == .discover)
                 && relationMatches(person, query.filter)
@@ -254,12 +258,21 @@ public enum PeopleDirectory {
         } : []
         let context = context(for: me)
         let liveConnections = connections.filter { $0.connected && SearchText.matches(search, $0.name) }
-        // Live guests: public profiles from the server join the list (web PeoplePage `shown`).
         let ordered = CircleOrder.ordered(matches, seed: seed)
-        let shown = (guestPreview ? contactMatches.map(contactPerson) + liveConnections : contactCards(contactMatches))
-            + publicProfiles + ordered.filter { !fillerOf($0) } + ordered.filter(fillerOf)
+        let real = ordered.filter { !fillerOf($0) }
+        let ownCards = guestPreview ? contactMatches.map(contactPerson) + liveConnections : contactCards(contactMatches)
+        // Real public profiles (the directory, guests and accounts alike; web PeoplePage
+        // `publicProfiles`): after your own cards and circles, before the filler, in directory
+        // order; never someone already listed (a connection, someone you follow) or twice.
+        var seenPublic = Set((ownCards + real + (available + connections).filter(\.connected)).map { PublicDirectory.accountId($0.id) })
+        let publicShown = publicProfiles.filter { seenPublic.insert(PublicDirectory.accountId($0.id)).inserted }
+        // The filler waits for the directory's last page (`fillerReady`); a loading row stands in.
+        let filler = fillerReady ? ordered.filter(fillerOf) : []
+        let shown = ownCards + real + publicShown + filler
         let searching = query.filter == .discover || !search.isEmpty
         let entries = shown.map { PeopleEntry(person: $0) }
+        // Directory people are sorted by the server's `distance_km` from your city.
+        let distanceOf: (Person) -> Int? = { publicDistances[$0.id] ?? $0.distanceKm }
 
         let groups: [ListGroup<PeopleEntry>]
         if searching {
@@ -274,7 +287,8 @@ public enum PeopleDirectory {
             }
         } else {
             groups = DemoFiller.trailing(entries, isFiller: { fillerOf($0.person) }) { list, filler in
-                let grouped = CircleOrder.group(.people, items: list, personOf: { $0.person }, here: context.city, grouper: grouper)
+                let grouped = CircleOrder.group(.people, items: list, personOf: { $0.person }, here: context.city,
+                                                grouper: grouper, distanceOf: distanceOf)
                 guard !filler else { return grouped }
                 // Inside each circle, more interests in common first (a secondary signal, on this device only).
                 return grouped.map { group in
@@ -290,7 +304,8 @@ public enum PeopleDirectory {
         }
         let pins = mapPins(shown, contacts: contacts)
         let interests = Interests.options(available.map { Interests.keys(of: $0, met: CircleOrder.isMet($0)) }, mine: mine)
-        return Result(groups: groups, pins: pins, interests: interests)
+        return Result(groups: groups, pins: pins, interests: interests,
+                      fillerPending: !fillerReady && ordered.contains(where: fillerOf))
     }
 }
 

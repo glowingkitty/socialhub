@@ -27,6 +27,9 @@ public struct DemoState: Codable, Sendable, Equatable {
     /// Share-profile preset in use (web `activeSharePreset`).
     public var activeSharePreset: String = "default"
     public var dismissedMeetingRequests: [String] = []
+    /// Demo message requests declined on this device (person ids; web `dismissedMessageRequests`).
+    /// Optional so older saved states decode.
+    public var dismissedMessageRequests: [String]? = nil
     /// Last opened profile tab per person id.
     public var profileTabs: [String: String] = [:]
     /// Sample posts deleted or reported on this device (they stay away after a relaunch).

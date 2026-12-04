@@ -59,6 +59,9 @@ public struct ChatMessageDetails: Codable, Hashable, Sendable {
     public var canDelete: Bool?
     public var reactions: [ChatReaction]?
     public var expiry: ChatMediaExpiry?
+    /// The first message of a chat opened by an accepted message request (web
+    /// `Message.messageRequest`; docs/specs/message-requests.md): "Message request" above it.
+    public var messageRequest: Bool?
 
     public init() {}
 
@@ -74,6 +77,7 @@ public struct ChatMessageDetails: Codable, Hashable, Sendable {
         canEdit = wire["can_edit"].bool
         canDelete = wire["can_delete"].bool
         expiry = ChatMediaExpiry(wire["media_expiry"])
+        messageRequest = wire["message_request"].bool == true ? true : nil
         reactions = wire["reactions"].array?.compactMap { reaction in
             guard let emoji = reaction["emoji"].text else { return nil }
             let people: [ChatReaction.Person] = (reaction["people"].array ?? []).compactMap { person in

@@ -173,6 +173,10 @@ public final class LiveSession {
     // Social state (web `social`).
     public internal(set) var incoming: [PendingRequest] = []
     public internal(set) var outgoing: [PendingRequest] = []
+    /// Message requests (docs/specs/message-requests.md; LiveMessageRequests.swift): the pending
+    /// incoming ones (the "Wants to message you" cards) and the ones you sent. Accounts only.
+    public internal(set) var messageIncoming: [MessageRequest] = []
+    public internal(set) var messageOutgoing: [MessageRequest] = []
     /// Core id → username received end-to-end from that person.
     public private(set) var names: [String: String] = [:]
     /// Peer core id → core ids of shared connections, matched on this device from the peer
@@ -417,6 +421,8 @@ public final class LiveSession {
         connectionQRText = nil
         incoming = []
         outgoing = []
+        messageIncoming = []
+        messageOutgoing = []
         names = [:]
         mutuals = nil
         forgetInterests()
@@ -551,6 +557,8 @@ public final class LiveSession {
         guard reset else { return }
         incoming = []
         outgoing = []
+        messageIncoming = []
+        messageOutgoing = []
         names = [:]
         mutuals = nil
         sequences = [:]
@@ -613,6 +621,16 @@ public final class LiveSession {
             }
             incoming = nextIncoming
             outgoing = nextOutgoing
+            // Message requests (accounts only): a banner for each new one, like web social.ts.
+            if isSignedIn, let list = try? await messageRequests() {
+                let pending = list.pendingIncoming
+                if ready {
+                    let known = Set(messageIncoming.map(\.id))
+                    for request in pending where !known.contains(request.id) { push(.messageRequest(request)) }
+                }
+                messageIncoming = pending
+                messageOutgoing = list.outgoing
+            }
             if let active = try? await refreshChats() {
                 for (id, sequence) in active {
                     let before = sequences[id]
