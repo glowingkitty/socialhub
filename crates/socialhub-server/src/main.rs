@@ -16,6 +16,15 @@ enum Command {
         #[command(subcommand)]
         action: Access,
     },
+    /// Erase a dead synthetic test/check account (the same full erasure as "Delete account") to
+    /// free an open-beta slot. Refuses anything but synthetic test addresses (`socialhub-check-…`,
+    /// `…socialhub-smoke-…` or an example.test/.org/.com domain); never a real person's account.
+    EraseTestAccount {
+        email: String,
+        /// Only print which account would be erased.
+        #[arg(long)]
+        dry_run: bool,
+    },
     Serve {
         #[arg(long, default_value = "127.0.0.1")]
         host: String,
@@ -95,6 +104,45 @@ enum Access {
     Check { email: String },
 }
 
+/// A synthetic test or check address made by this project's own automation.
+fn synthetic_test_address(email: &str) -> bool {
+    let email = email.trim().to_ascii_lowercase();
+    let Some((local, domain)) = email.rsplit_once('@') else {
+        return false;
+    };
+    local.starts_with("socialhub-check-")
+        || local.contains("socialhub-smoke-")
+        || matches!(domain, "example.test" | "example.org" | "example.com")
+}
+
+async fn erase_test_account(state: &AppState, email: &str, dry_run: bool) -> anyhow::Result<()> {
+    anyhow::ensure!(
+        synthetic_test_address(email),
+        "{email} is not a synthetic test address; refusing to erase it"
+    );
+    let id: Option<String> = sqlx::query_scalar("SELECT id FROM accounts WHERE email=$1")
+        .bind(email.trim())
+        .fetch_optional(&state.pool)
+        .await?;
+    let Some(id) = id else {
+        println!("{}", serde_json::json!({"email": email, "kind": "absent"}));
+        return Ok(());
+    };
+    if dry_run {
+        println!(
+            "{}",
+            serde_json::json!({"email": email, "id": id, "would_erase": true})
+        );
+        return Ok(());
+    }
+    let report = socialhub_server::privacy::erase(state, &id).await?;
+    println!(
+        "{}",
+        serde_json::json!({"email": email, "id": id, "report": report})
+    );
+    Ok(())
+}
+
 async fn signup_access(state: &AppState, action: Access) -> anyhow::Result<()> {
     use socialhub_server::signup_access::normalize_email;
 
@@ -166,6 +214,9 @@ async fn main() -> anyhow::Result<()> {
             println!("Published {spaces} community spaces and {events} community events");
         }
         Command::SignupAccess { action } => signup_access(&state, action).await?,
+        Command::EraseTestAccount { email, dry_run } => {
+            erase_test_account(&state, &email, dry_run).await?
+        }
         Command::Moderation { action } => match action {
             Review::Queue => {
                 for item in socialhub_server::reports::queue(&state).await? {
