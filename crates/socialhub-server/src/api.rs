@@ -110,6 +110,17 @@ async fn health(State(s): State<AppState>) -> Result<Json<Value>> {
 }
 
 #[derive(sqlx::FromRow)]
+struct PublicPersonRow {
+    id: String,
+    username: String,
+    name: String,
+    city: Option<String>,
+    profile: Value,
+    signing_public_key: String,
+    photo_version: Option<i64>,
+}
+
+#[derive(sqlx::FromRow)]
 struct PublicPostRow {
     id: String,
     author_id: String,
@@ -152,10 +163,10 @@ const PUBLIC_POST_SELECT: &str =
        AND a.username IS NOT NULL AND p.payload->>'text' IS NOT NULL";
 
 async fn public_preview(State(s): State<AppState>) -> Result<Json<Value>> {
-    let people: Vec<(String, String, String, Option<String>, Value, String, Option<i64>)> = sqlx::query_as(
-        "SELECT a.id, a.username, coalesce(nullif(left(a.public_profile->>'name', 80), ''), a.username),
-                nullif(left(a.public_profile->>'city', 80), ''), a.public_profile::jsonb,
-                a.signing_public_key, image.version
+    let people: Vec<PublicPersonRow> = sqlx::query_as(
+        "SELECT a.id, a.username, coalesce(nullif(left(a.public_profile->>'name', 80), ''), a.username) AS name,
+                nullif(left(a.public_profile->>'city', 80), '') AS city, a.public_profile::jsonb AS profile,
+                a.signing_public_key, image.version AS photo_version
          FROM accounts a LEFT JOIN profile_images image ON image.account_id=a.id AND image.kind='public'
          WHERE a.username IS NOT NULL AND a.profile_status = 'validated'
            AND a.public_profile::jsonb->'guest_visible' = 'true'::jsonb
@@ -167,10 +178,10 @@ async fn public_preview(State(s): State<AppState>) -> Result<Json<Value>> {
     .fetch_all(&s.pool)
     .await?;
     Ok(Json(json!({
-        "people": people.into_iter().map(|(id, username, name, city, profile, key, photo_version)| {
-            let mut person = json!({"id":id,"username":username,"name":name,"city":city,
-                "signing_public_key":key,"photo_version":photo_version});
-            if let Some(interests) = crate::interests::public_interests(&profile) {
+        "people": people.into_iter().map(|row| {
+            let mut person = json!({"id":row.id,"username":row.username,"name":row.name,"city":row.city,
+                "signing_public_key":row.signing_public_key,"photo_version":row.photo_version});
+            if let Some(interests) = crate::interests::public_interests(&row.profile) {
                 person["interests"] = interests;
             }
             person
