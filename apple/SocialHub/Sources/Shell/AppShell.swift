@@ -295,18 +295,6 @@ struct AppShell: View {
                         .id(kind)
                         .zIndex(29)
                 }
-                if let code = model.deviceApprovalCode {
-                    AccountDialogOverlay(label: "Link a device", close: { model.deviceApprovalCode = nil }) {
-                        DeviceApprovalView(code: code) { model.deviceApprovalCode = nil }
-                    }
-                    .zIndex(26)
-                    .transition(.opacity)
-                }
-                if model.guest.signupOpen {
-                    GuestSignupPreview(initialTab: model.guest.signupTab) { model.guest.signupOpen = false }
-                        .zIndex(25)
-                        .transition(.opacity)
-                }
                 if let live = model.guest.live, let step = live.signupPhotoStep, !model.guest.signupOpen {
                     SignupPhotosSheet(live: live, step: step)
                         .zIndex(31)
@@ -456,7 +444,6 @@ struct AppShell: View {
             .animation(Motion.small(reduced: reduced), value: model.overlay)
             .animation(Motion.fade, value: model.toast)
             .animation(Motion.fade, value: model.guest.prompt)
-            .animation(Motion.fade, value: model.guest.signupOpen)
             .animation(Motion.fade, value: model.guest.legalDoc)
             .animation(Motion.fade, value: model.inviteLink)
             .animation(Motion.fade, value: model.postDialog)

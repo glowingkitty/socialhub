@@ -231,7 +231,7 @@ public enum ChatMet {
     public static func historyLine(_ chat: Conversation, people: [Person], contacts: [SavedContact]) -> String? {
         let place = meetingPlace(chat, people: people, contacts: contacts)
         guard let name = label(place) else { return nil }
-        let date = MeetingDate.detail(place?.date)
+        let date = (place?.date).flatMap { $0.count > 10 ? MeetingDate.detail($0) : nil }
         return "You met at \(name)" + (date.map { " · \($0)" } ?? "")
     }
 

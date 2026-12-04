@@ -146,6 +146,19 @@ struct RootView: View {
             #if os(macOS)
             .modifier(PostViewerOverlayHost())
             #endif
+            .overlay {
+                if let code = model.deviceApprovalCode {
+                    AccountDialogOverlay(label: "Link a device", close: { model.deviceApprovalCode = nil }) {
+                        DeviceApprovalView(code: code) { model.deviceApprovalCode = nil }
+                    }
+                    .transition(.opacity)
+                } else if model.guest.signupOpen {
+                    GuestSignupPreview(initialTab: model.guest.signupTab) { model.guest.signupOpen = false }
+                        .transition(.opacity)
+                }
+            }
+            .animation(Motion.fade, value: model.guest.signupOpen)
+            .animation(Motion.fade, value: model.deviceApprovalCode)
             // Chat reminders fire wherever you are in the app (web AppShell startChatReminders).
             .task { ChatReminders.shared.start(model) }
             // The live core: reopen this device, then poll every 3 s while the app is active.

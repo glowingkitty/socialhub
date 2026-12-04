@@ -1,5 +1,5 @@
 // Small platform seams so iOS and the native macOS build share every view: full-screen
-// presentation (iOS fullScreenCover, a sized sheet on macOS where covers do not exist), the
+// presentation (iOS fullScreenCover and an in-window overlay on macOS), the
 // pasteboard, and images decoded from data. iOS behaviour is unchanged.
 //
 // Web counterparts: none (native platform adapters).
@@ -73,7 +73,7 @@ private struct ContentPinchGesture: UIGestureRecognizerRepresentable {
 #endif
 
 extension View {
-    /// iOS: `fullScreenCover(item:)`. macOS: a sheet sized like a large window (platform fallback).
+    /// iOS: `fullScreenCover(item:)`. macOS: full-size overlay in the active app window.
     func coverPresentation<Item: Identifiable, Content: View>(
         item: Binding<Item?>,
         onDismiss: (() -> Void)? = nil,
@@ -84,13 +84,11 @@ extension View {
             content(value).holdsShellControls()
         }
         #else
-        return sheet(item: item, onDismiss: onDismiss) { value in
-            content(value).modifier(PostViewerOverlayHost()).frame(minWidth: 720, idealWidth: 1000, minHeight: 600, idealHeight: 760).holdsShellControls()
-        }
+        return postViewerPresentation(item: item, onDismiss: onDismiss, content: content)
         #endif
     }
 
-    /// iOS: `fullScreenCover(isPresented:)`. macOS: a sheet sized like a large window.
+    /// iOS: `fullScreenCover(isPresented:)`. macOS: full-size overlay in the active app window.
     func coverPresentation<Content: View>(
         isPresented: Binding<Bool>,
         onDismiss: (() -> Void)? = nil,
@@ -101,9 +99,7 @@ extension View {
             content().holdsShellControls()
         }
         #else
-        return sheet(isPresented: isPresented, onDismiss: onDismiss) {
-            content().modifier(PostViewerOverlayHost()).frame(minWidth: 720, idealWidth: 1000, minHeight: 600, idealHeight: 760).holdsShellControls()
-        }
+        return postViewerPresentation(isPresented: isPresented, onDismiss: onDismiss, content: content)
         #endif
     }
 }
@@ -112,7 +108,12 @@ extension View {
 @MainActor
 @Observable
 private final class PostViewerOverlay {
-    var content: AnyView?
+    struct Entry {
+        let owner: UUID
+        let view: AnyView
+    }
+
+    var entry: Entry?
 }
 
 struct PostViewerOverlayHost: ViewModifier {
@@ -121,10 +122,10 @@ struct PostViewerOverlayHost: ViewModifier {
     func body(content: Content) -> some View {
         ZStack {
             content
-                .allowsHitTesting(presentation.content == nil)
-                .accessibilityHidden(presentation.content != nil)
-            if let viewer = presentation.content {
-                viewer.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .allowsHitTesting(presentation.entry == nil)
+                .accessibilityHidden(presentation.entry != nil)
+            if let entry = presentation.entry {
+                entry.view.frame(maxWidth: .infinity, maxHeight: .infinity)
                     .accessibilityAddTraits(.isModal)
                     .zIndex(1)
             }
@@ -135,18 +136,23 @@ struct PostViewerOverlayHost: ViewModifier {
 
 private struct WindowPostViewer<Viewer: View>: ViewModifier {
     @Environment(PostViewerOverlay.self) private var overlay
+    @State private var owner = UUID()
     let presented: Bool
     var onDismiss: (() -> Void)?
     @ViewBuilder let viewer: () -> Viewer
 
     func body(content: Content) -> some View {
-        content.onChange(of: presented) { _, open in
+        content.onChange(of: presented, initial: true) { _, open in
             if open {
-                overlay.content = AnyView(viewer().holdsShellControls())
-            } else {
-                overlay.content = nil
+                overlay.entry = .init(owner: owner, view: AnyView(viewer()
+                    .modifier(PostViewerOverlayHost()).holdsShellControls()))
+            } else if overlay.entry?.owner == owner {
+                overlay.entry = nil
                 onDismiss?()
             }
+        }
+        .onDisappear {
+            if overlay.entry?.owner == owner { overlay.entry = nil }
         }
     }
 }
