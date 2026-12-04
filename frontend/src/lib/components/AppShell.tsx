@@ -236,12 +236,17 @@ export default function AppShell({
     (samplePeople.some(({ id }) => id === selectedPanel.id) || isPopulationPersonId(selectedPanel.id));
   const guestSampleEvent = selectedPanel?.kind === "event" && sampleEvents.some(({ id }) => id === selectedPanel.id);
   const guestSampleSpace = selectedPanel?.kind === "space" && sampleSpaces.some(({ id }) => id === selectedPanel.id);
+  const guestPublicEvent = REAL_BACKEND && selectedPanel?.kind === "event" &&
+    demo.events.some(({ id, audience }) => id === selectedPanel.id && audience === "public");
+  const guestPublicSpace = REAL_BACKEND && selectedPanel?.kind === "space" &&
+    demo.spaces.some(({ id, live }) => id === selectedPanel.id && live);
   const guestSamplePost = selectedPanel?.kind === "post" && samplePosts.some(({ id, audience }) => id === selectedPanel.id && audience === "public");
   const publicProfile = guestAccount && selectedPanel?.kind === "profile" ? panels.publicProfiles[selectedPanel.id] : undefined;
   // Guests use the same own-profile and share screens as accounts; only data and actions differ.
   const guestProfile = !!guestAccount && selectedPanel?.kind === "profile" && (selectedPanel.id === "me" || selectedPanel.id.startsWith("acct:"));
   const guestConnections = guestAccount ? backend().connectionCodes : undefined;
   const openToGuest = guestProfile || !!publicProfile || guestSampleProfile || guestSampleEvent || guestSampleSpace || guestSamplePost ||
+    guestPublicEvent || guestPublicSpace ||
     (selectedPanel?.kind === "share" && !!guestConnections) ||
     selectedPanel?.kind === "contact" || selectedPanel?.kind === "chat";
   const panel = guestAccount && !openToGuest ? null : selectedPanel;

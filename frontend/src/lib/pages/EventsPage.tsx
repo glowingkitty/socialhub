@@ -56,7 +56,7 @@ export default function EventsPage({
   useStore();
   const inProfile = !!profile;
   const sample = !!useGuestAccount();
-  // Real events, then the demo filler (demo-filler.ts; guests have no real events here).
+  // The live catalog is public. Filler is only used in demo mode.
   const allItems = profile?.items ?? (REAL_BACKEND ? demo.events.filter(item => !!item.body) : withFiller(demo.events, fillerEvents));
   useEffect(() => {
     if (!panel && (!sample || REAL_BACKEND)) void backend().events?.refresh().catch((error: Error) => notify(error.message));

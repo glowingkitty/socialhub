@@ -61,7 +61,7 @@ export default function SpacesPage({
 }: Props) {
   useStore();
   const sample = !!useGuestAccount();
-  // Real spaces, then the demo filler (demo-filler.ts; guests have no real spaces here).
+  // The live catalog is public. Filler is only used in demo mode.
   const allItems = REAL_BACKEND ? demo.spaces.filter(space => space.live === true) : withFiller(demo.spaces, fillerSpaces);
   useEffect(() => {
     if (!panel && (!sample || REAL_BACKEND)) void backend().spaces?.refresh().catch((error: Error) => notify(error.message));
