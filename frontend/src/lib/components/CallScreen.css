@@ -304,7 +304,7 @@
   background: var(--surface-strong);
 }
 .call-line[data-component="CallLine"][data-direction="outgoing"] {
-  align-self: flex-end;
+  margin-inline-start: auto;
   border-radius: 0.85rem 0.85rem 0.28rem 0.85rem;
   background: color-mix(in srgb, var(--accent) 18%, var(--surface));
 }
