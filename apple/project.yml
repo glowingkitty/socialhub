@@ -196,6 +196,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app.watchkitapp.uitests
+        # UI test bundles need an Info.plist to be signed for a device run.
+        GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: SocialHubWatch
         ARCHS: arm64
 
@@ -286,6 +288,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app.uitests
+        # UI test bundles need an Info.plist to be signed for a device run.
+        GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: SocialHub
 
   SocialHubMacUITests:
@@ -298,6 +302,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app.mac.uitests
+        # UI test bundles need an Info.plist to be signed for a device run.
+        GENERATE_INFOPLIST_FILE: YES
         TEST_TARGET_NAME: SocialHub_macOS
 
 schemes:
