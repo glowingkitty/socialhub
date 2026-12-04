@@ -31,8 +31,10 @@ export default function ProfileCard(props: Props) {
   const { person, query, onOpen, variant = "public", mode } = props;
   let displayName =
     variant === "private" ? person.privateName || person.name : person.name;
-  const contact = person.id.startsWith("contact:");
-  const portraitReveal = !contact && (mode ?? demoSettings.profileCards) === "portrait";
+  // Every People card (saved contacts, directory entries, dummies) shows the large profile
+  // picture by default; pointer hover shrinks it into the corner to reveal the background.
+  // The shared resolver only decides which background is revealed.
+  const portraitReveal = (mode ?? demoSettings.profileCards) === "portrait";
   const background = displayProfileBackground(person);
   return (
     <>
@@ -44,7 +46,7 @@ export default function ProfileCard(props: Props) {
         className={[
           "profile-card card",
           variant === "private" ? "private-profile" : "",
-          variant === "portrait" && !contact ? "portrait-profile" : "",
+          variant === "portrait" ? "portrait-profile" : "",
           portraitReveal ? "portrait-reveal" : "",
         ]
           .filter(Boolean)
@@ -64,7 +66,7 @@ export default function ProfileCard(props: Props) {
               className={["cover"].filter(Boolean).join(" ")}
               data-component="ProfileCard"
             />
-            {!portraitReveal && !contact && !background.generated ? (
+            {!portraitReveal && !background.generated ? (
               <img
                 loading={"lazy"}
                 decoding={"async"}

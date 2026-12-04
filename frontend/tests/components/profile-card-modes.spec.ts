@@ -57,19 +57,45 @@ test('touch opens directly without a hover-only extra tap',async({browser},info)
  await healthy(page);await context.close();
 });
 
-test("saved contacts keep their own background visible in portrait mode", async ({ page }) => {
-  for (const variant of ["contactBackground", "contactPlaceholder"]) {
-    await page.goto(`/dev/preview/ProfileCard?chrome=0&variant=${variant}`);
-    const card = page.getByRole("button", { name: "View Robin's profile" });
-    const portrait = card.locator("img.portrait");
-    const cover = card.locator("img.cover");
-    await expect(cover).toBeVisible();
-    await expect(portrait).toBeVisible();
-    const [photo, background] = await Promise.all([portrait.getAttribute("src"), cover.getAttribute("src")]);
-    expect(background).not.toBe(photo);
-    expect(background?.startsWith("data:image/svg+xml")).toBe(variant === "contactPlaceholder");
-    const frame = (await card.boundingBox())!;
-    const headshot = (await portrait.boundingBox())!;
-    expect(headshot.width).toBeLessThan(frame.width * 0.6);
-  }
+// Owner rule: every People card (saved contacts, directory entries, dummies) shows the large
+// profile picture by default; only pointer hover shrinks it into the corner and reveals the
+// background chosen by the shared resolver. Touch devices (hover: none) keep the large picture.
+async function covered(card:Locator){
+ const portrait=await card.locator('img.portrait').boundingBox(),frame=await card.boundingBox();
+ if(!portrait||!frame) return false;
+ return Math.abs(portrait.x-frame.x)<2&&Math.abs(portrait.y-frame.y)<2&&Math.abs(portrait.width-frame.width)<2&&Math.abs(portrait.height-frame.height)<2;
+}
+for(const [variant,name,generated] of [['contactBackground','Robin',false],['contactPlaceholder','Robin',true],['contactInitials','Robin',false],['directoryNoPicture','Sam',true]] as const){
+ test(`${variant}: large picture by default, hover reveals its own background`,async({page})=>{
+  await page.emulateMedia({reducedMotion:'no-preference'});
+  await preview(page,'ProfileCard',variant);
+  const card=page.getByRole('button',{name:`View ${name}'s profile`});
+  const portrait=card.locator('img.portrait'),cover=card.locator('img.cover');
+  await expect(card).toHaveClass(/portrait-reveal/);
+  await expect.poll(()=>covered(card)).toBe(true);
+  await expect(card.locator('.portrait-shade')).toHaveCSS('opacity','1');
+  const [photo,background]=await Promise.all([portrait.getAttribute('src'),cover.getAttribute('src')]);
+  expect(background).toBeTruthy();
+  expect(background).not.toBe(photo);
+  if(generated) expect(background!.startsWith('data:image/svg+xml')).toBe(true);
+  if(variant==='contactInitials') expect(decodeURIComponent(photo!)).toContain('>RO</text>');
+  await card.hover();
+  await expect.poll(()=>portraitRatio(card)).toBeCloseTo(.49,2);
+  await expect(cover).toBeVisible();
+  await expect(card.locator('.portrait-shade')).toHaveCSS('opacity','0');
+  await page.mouse.move(0,0);
+  await expect.poll(()=>covered(card)).toBe(true);
+  await healthy(page);
+ });
+}
+
+test('hover: none keeps the large picture on a saved contact',async({browser},info)=>{
+ const context=await browser.newContext({baseURL:'http://127.0.0.1:5187',viewport:info.project.use.viewport,hasTouch:true,isMobile:true});
+ const page=await context.newPage();await preview(page,'ProfileCard','contactBackground');
+ expect(await page.evaluate(()=>matchMedia('(hover: none)').matches)).toBe(true);
+ const card=page.getByRole('button',{name:"View Robin's profile"});
+ await expect.poll(()=>covered(card)).toBe(true);
+ await card.hover();
+ await expect.poll(()=>covered(card)).toBe(true);
+ await healthy(page);await context.close();
 });
