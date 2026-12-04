@@ -67,3 +67,16 @@ Continues the Codex chat ed8bcdb7 (Apple fixes). Everything is on `main`.
   checkout is at `e5363ee` with the xcodegen-generated entitlements; the run script is a one-off
   over SSH under the Xcode lock (`xcodebuild test -only-testing:SocialHubUITests/PhysicalDevicePostUITests`
   with `TEST_RUNNER_SH_DEVICE_*` from the private env file).
+
+### Status (20:00 CET): UI automation blocked by a stale runner
+
+- Three runs (18:48, 18:51, 18:58 UTC) failed with "Timed out while enabling automation mode";
+  the other project's runs failed the same way since 17:35 UTC, after its last good run
+  (17:15–17:34 UTC). Device state is fine: paired, wired, tunnel connected, DDI services
+  available, Developer Mode on, unlocked. Its `OpenMatesUITests-Runner` (Runner.app, pid 25722)
+  is still running on the iPad and most likely holds the automation session. Terminating it with
+  `xcrun devicectl device process terminate` was refused by this chat's permission check (another
+  project's process), so it needs the owner's go or a swipe-up in the iPad's app switcher.
+- To rerun: the one-off script under the Xcode lock (`xcodebuild test -only-testing:
+  SocialHubUITests/PhysicalDevicePostUITests` at `e5363ee`, `TEST_RUNNER_SH_DEVICE_*` from
+  `~/.config/socialhub/device-test-account.env`).
