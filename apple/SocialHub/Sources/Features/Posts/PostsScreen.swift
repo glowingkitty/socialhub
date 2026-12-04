@@ -108,6 +108,10 @@ struct PostsScreen: View {
         .task { await model.refreshLivePosts() }
         // Live guests: public posts from the server (web GuestBrowse `/public/preview`).
         .task(id: model.showsPublicPreview) { await model.loadPublicPreview() }
+        .task(id: model.guest.active) {
+            model.refreshEvents()
+            model.refreshSpaces()
+        }
         .onChange(of: model.pendingAdd) { _, _ in takePendingAdd() }
         .onChange(of: model.topRoute) { _, route in
             // An author opened from the map dialog: the profile replaces the dialog.
@@ -311,7 +315,7 @@ struct PostsScreen: View {
 
     /// The people, events and spaces of one break (web `aroundYouPicks`).
     private func nearbyPicks(block: Int) -> NearbyPicks {
-        NearbyPicks.make(me: model.state.me, people: model.shownPeople, events: model.state.events, spaces: model.state.spaces,
+        NearbyPicks.make(me: model.state.me, people: model.shownPeople, events: model.catalogEvents, spaces: model.catalogSpaces,
                          city: PostCircles.contextCity(model.state.me), block: block, grouper: model.grouper,
                          fixtures: model.fixtures)
     }

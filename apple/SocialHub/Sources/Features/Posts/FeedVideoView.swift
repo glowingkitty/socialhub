@@ -81,6 +81,7 @@ struct FeedVideoView: View {
         if let attachment, attachment.isVideo, model.postMedia.exists(attachment, .full) {
             return model.postMedia.url(attachment, .full)
         }
+        if let publicVideo = model.publicVideoURL(post: post.id, position: 0) { return publicVideo }
         guard let path = post.video, !DemoMediaMode.replaces(path) else { return nil }
         return PostVideoPlayback.bundledURL(path)
     }

@@ -74,6 +74,12 @@ extension AppModel {
         return try await Self.publicGet(PublicPreviewAPI.mediaURL(api: api, post: post, index: index, part: part))
     }
 
+    func publicVideoURL(post: String, position: Int) -> URL? {
+        guard let api = publicAPI, let media = publicPostMedia[post]?.sorted(by: { $0.index < $1.index }),
+              media.indices.contains(position), media[position].mime.hasPrefix("video/") else { return nil }
+        return PublicPreviewAPI.mediaURL(api: api, post: post, index: media[position].index, part: .full)
+    }
+
     private static func publicGet(_ url: URL) async throws -> Data {
         var request = URLRequest(url: url)
         request.timeoutInterval = 20

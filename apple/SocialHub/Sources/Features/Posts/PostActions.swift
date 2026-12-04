@@ -287,6 +287,7 @@ extension AppModel {
         Task {
             for (position, item) in items.sorted(by: { $0.index < $1.index }).enumerated() {
                 for part in LivePostMediaPlan.viewer(item) {
+                    if part == .full, publicVideoURL(post: postId, position: position) != nil { continue }
                     guard let attachments = liveMedia[postId], attachments.indices.contains(position) else { return }
                     do {
                         let data = try await postMediaBytes(post: postId, index: item.index, part: part)

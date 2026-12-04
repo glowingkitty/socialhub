@@ -557,7 +557,12 @@ struct PostMediaViewer: View {
             }
             return
         }
-        if let local, local.isVideo {
+        if let url = model.publicVideoURL(post: post.id, position: attachmentIndex) {
+            let key = url.absoluteString
+            guard loadedVideo != key else { return }
+            loadedVideo = key
+            playback.load(nil, localURL: url, muted: muted)
+        } else if let local, local.isVideo {
             guard model.postMedia.exists(local, .full), loadedVideo != local.id.uuidString else { return }
             loadedVideo = local.id.uuidString
             playback.load(post.video, localURL: model.postMedia.url(local, .full), muted: muted)
