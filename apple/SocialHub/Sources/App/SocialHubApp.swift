@@ -35,8 +35,6 @@ struct SocialHubApp: App {
     #endif
 
     init() {
-        // Before the first post is sent: the continued-processing launch handler (iOS 26+).
-        PostingBackground.register()
         let arguments = ProcessInfo.processInfo.arguments
         func value(_ name: String) -> String? {
             guard let index = arguments.firstIndex(of: name), arguments.indices.contains(index + 1) else { return nil }

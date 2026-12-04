@@ -25,8 +25,12 @@ import UIKit
 
 @MainActor
 final class PostingBackground {
-    /// Registered once at launch (`register()`), submitted per post with a unique suffix.
+    /// Registered and submitted per post with a unique suffix (`submitContinued()`).
     static let taskPrefix = "dev.socialhub.app.posting"
+
+    /// One post's continued-processing identifier: matches `BGTaskSchedulerPermittedIdentifiers`
+    /// (`dev.socialhub.app.posting.*`) and is registered exactly before it is submitted.
+    nonisolated static func continuedIdentifier(_ id: UUID) -> String { taskPrefix + "." + id.uuidString }
 
     #if os(iOS)
     private var uploadTask: UIBackgroundTaskIdentifier = .invalid
@@ -46,24 +50,29 @@ final class PostingBackground {
         #endif
     }
 
-    /// Call once from `application(_:didFinishLaunching…)` / the app's init on iOS 26+: the
-    /// launch handler must be registered before the first request is submitted.
-    static func register() {
-        #if os(iOS) && compiler(>=6.2)
-        if #available(iOS 26.0, *) {
-            _ = BGTaskScheduler.shared.register(forTaskWithIdentifier: taskPrefix + ".*", using: .main) { task in
-                MainActor.assumeIsolated {
-                    guard let task = task as? BGContinuedProcessingTask else { return task.setTaskCompleted(success: false) }
-                    PostingBackground.adopt(task)
-                }
-            }
-        }
-        #endif
-    }
-
     #if os(iOS) && compiler(>=6.2)
     /// The instance that submitted the request (one composer posts at a time).
     private static weak var current: PostingBackground?
+
+    /// Registers the launch handler for one unique identifier, then submits the request. The
+    /// request is only submitted when the registration succeeded: an unregistered identifier makes
+    /// `submit` throw an Objective-C exception (it aborts the app) instead of a Swift error. Without
+    /// the continued task, posting still has `beginBackgroundTask`'s time.
+    @available(iOS 26.0, *)
+    private static func submitContinued() {
+        let identifier = continuedIdentifier(UUID())
+        let registered = BGTaskScheduler.shared.register(forTaskWithIdentifier: identifier, using: .main) { task in
+            MainActor.assumeIsolated {
+                guard let task = task as? BGContinuedProcessingTask else { return task.setTaskCompleted(success: false) }
+                PostingBackground.adopt(task)
+            }
+        }
+        guard registered else { return }
+        let request = BGContinuedProcessingTaskRequest(identifier: identifier,
+                                                       title: ComposerCopy.backgroundTaskTitle,
+                                                       subtitle: ComposerCopy.posting)
+        try? BGTaskScheduler.shared.submit(request)
+    }
 
     @available(iOS 26.0, *)
     private static func adopt(_ task: BGContinuedProcessingTask) {
@@ -111,10 +120,7 @@ final class PostingBackground {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             Self.current = self
-            let request = BGContinuedProcessingTaskRequest(identifier: Self.taskPrefix + "." + UUID().uuidString,
-                                                           title: ComposerCopy.backgroundTaskTitle,
-                                                           subtitle: ComposerCopy.posting)
-            try? BGTaskScheduler.shared.submit(request)
+            Self.submitContinued()
         }
         #endif
         #endif
