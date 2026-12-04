@@ -165,7 +165,7 @@ test('incoming call: the sheet, decline leaves a line; accept connects', async (
   await connected(page);
 });
 
-test('several calls stack as system lines between the messages, in order', async ({ page }) => {
+test('call bubbles are chronological and align by call direction', async ({ page }) => {
   await openLena(page);
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Before the calls');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
@@ -198,10 +198,13 @@ test('several calls stack as system lines between the messages, in order', async
   const order = await log(page).locator('[data-system="call"], [data-component="MessageBubble"].message-row').evaluateAll((nodes) =>
     nodes.map((n) => (n.getAttribute('data-system') === 'call' ? 'call' : n.textContent?.includes('Before the calls') ? 'before' : n.textContent?.includes('Between the calls') ? 'between' : 'other')).filter((k) => k !== 'other'));
   expect(order).toEqual(['before', 'call', 'call', 'call', 'between', 'call']);
-  // One below the other, centred: increasing tops, same centre, never side by side.
-  const boxes = await lines.evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect()).map((r) => ({ top: r.top, bottom: r.bottom, centre: r.left + r.width / 2 })));
+  // Outgoing bubbles share the right edge, while the incoming bubble is on the left.
+  const boxes = await lines.evaluateAll((nodes) => nodes.map((n) => n.getBoundingClientRect()).map((r) => ({ top: r.top, bottom: r.bottom, left: r.left, right: r.right })));
   for (let i = 1; i < boxes.length; i++) expect(boxes[i].top).toBeGreaterThanOrEqual(boxes[i - 1].bottom - 1);
-  expect(Math.abs(boxes[0].centre - boxes[1].centre)).toBeLessThan(2);
+  await expect(lines.nth(0)).toHaveAttribute('data-direction', 'outgoing');
+  await expect(lines.nth(3)).toHaveAttribute('data-direction', 'incoming');
+  expect(Math.abs(boxes[0].right - boxes[1].right)).toBeLessThan(2);
+  expect(boxes[3].left).toBeLessThan(boxes[0].left);
   // Not interactive: no button or link role, nothing happens on a tap.
   for (let i = 0; i < 4; i++) {
     expect(await lines.nth(i).evaluate((n) => n.closest('button, a, [role="button"]'))).toBeNull();
