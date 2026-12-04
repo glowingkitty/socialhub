@@ -60,6 +60,12 @@ Version 0.2.0 talks to the live API (`SocialHubAPIURL` in Info.plist, from build
 `SOCIALHUB_API_URL=… scripts/apple-testflight.sh`). Both apps share bundle id `dev.socialhub.app`
 and one App Store Connect app record. Build number = UTC timestamp (`yyyymmddHHMM`).
 
+On 4 December 2026, App Store Connect processed both platforms for build `202612040002`
+(`116e9d18328c`). The iOS and iPadOS build is in beta testing with the internal Team group.
+The macOS build reports **Missing Compliance**. In SocialHub's TestFlight macOS Builds list,
+choose **Manage** beside this build and submit the export compliance answers before testers can
+install it. Both archives compiled and passed signing verification. Apple device tests remain unrun.
+
 **Normal way: from the dev server** (nobody needs to be at the Mac, it only has to be awake):
 ```sh
 scripts/apple-remote-release.sh                  # iOS + macOS: archive, verify, upload, wait (no tests)
