@@ -89,7 +89,7 @@ jobs:
         with:
           name: web-reference
           path: frontend/test-results/apple-reference
-          retention-days: 14
+          retention-days: 1
 
   ios:
     name: iOS build + UI tests, macOS build
@@ -188,14 +188,14 @@ jobs:
             build/build.log
             build/build-mac.log
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         if: failure()
         with:
           name: ios-xcresult
           path: build/UITests.xcresult
           if-no-files-found: ignore
-          retention-days: 7
+          retention-days: 1
 
   compare:
     name: Native vs web screenshots (report-only)
@@ -246,4 +246,4 @@ jobs:
         with:
           name: screenshot-comparison
           path: frontend/test-results/compare
-          retention-days: 14
+          retention-days: 1

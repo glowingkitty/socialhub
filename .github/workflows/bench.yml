@@ -109,7 +109,7 @@ jobs:
         with:
           name: bench-results
           path: target/bench/
-          retention-days: 90
+          retention-days: 1
       - if: failure()
         name: Service logs
         run: docker compose logs --tail 200 dragonfly s3

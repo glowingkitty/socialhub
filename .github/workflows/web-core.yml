@@ -142,5 +142,5 @@ jobs:
             frontend/test-results/real-report
             frontend/test-results/real
             frontend/test-results/real-results.json
-          retention-days: 7
+          retention-days: 1
           if-no-files-found: ignore
