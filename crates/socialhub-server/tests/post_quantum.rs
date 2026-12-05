@@ -260,6 +260,12 @@ fn new_chats_use_the_hybrid_suite_and_old_chats_move_to_it_on_recovery() {
     // A classical member device can't be put into a hybrid group, so recovery keeps the
     // suite while any member lacks hybrid packages...
     let mut stuck = s.user_adapter("pq_chat_c", true, "openmls");
+    // An older client: no PQ identity, so it publishes classical packages only.
+    stuck.bundle.as_object_mut().unwrap().remove("pq");
+    s.sql(&format!(
+        "UPDATE accounts SET pq_identity=NULL, bundle=(bundle::jsonb - 'pq')::json WHERE id='{}'",
+        id(&stuck.account)
+    ));
     stuck.publish_device().unwrap();
     let mixed = old.create_chat(&[id(&stuck.account)]).unwrap();
     stuck.sync_chat(&mixed).unwrap();
@@ -369,6 +375,7 @@ fn classical_fallback_packages_stay_few_and_chats_with_older_clients_stay_classi
     );
     // Someone whose account has no PQ identity yet (an older client) gets a classical chat.
     let mut old = s.user_adapter("pq_pool_old", true, "openmls");
+    old.bundle.as_object_mut().unwrap().remove("pq");
     old.publish_device().unwrap();
     s.sql(&format!(
         "UPDATE accounts SET pq_identity=NULL, bundle=(bundle::jsonb - 'pq')::json WHERE id='{}'",

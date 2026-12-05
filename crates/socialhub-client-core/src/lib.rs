@@ -1288,11 +1288,17 @@ impl<T: Transport> Client<T> {
     /// Publish a fresh key package for this device. With the hybrid adapter the device also
     /// publishes a classical one, so chats created before the PQ suite can still add it; new
     /// chats only ever claim hybrid packages (docs/reports/post-quantum.md §4.5).
+    ///
+    /// A device still on the classical adapter whose account has a PQ identity publishes a
+    /// hybrid package too: joining reads the suite from the welcome, so it can be added to hybrid
+    /// chats, which only claim hybrid packages from anyone with a PQ identity.
     pub fn publish_device(&mut self) -> Result<Value> {
         let adapter = self.adapter.clone();
         let result = self.publish_package(&adapter)?;
         if adapter == "openmls-pq" {
             self.publish_package("openmls")?;
+        } else if adapter == "openmls" && self.bundle["pq"].is_object() {
+            self.publish_package("openmls-pq")?;
         }
         Ok(result)
     }
