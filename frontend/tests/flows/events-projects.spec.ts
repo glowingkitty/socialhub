@@ -148,3 +148,39 @@ test('create, edit and delete a project on the own profile', async ({ page }) =>
   await page.getByRole('alertdialog', { name: 'Delete this project?' }).getByRole('button', { name: 'Delete', exact: true }).click();
   await expect(page.getByRole('button', { name: 'View project Repair café Kreuzberg', exact: true })).toHaveCount(0);
 });
+
+test('creating an event suggests existing ones: picking opens it to join, or create anyway', async ({ page }) => {
+  let composer = await openComposer(page);
+  // Under 3 characters nothing is suggested.
+  await composer.getByLabel('Event name').fill('Cr');
+  const similar = composer.getByRole('region', { name: 'Is it one of these?' });
+  await expect(similar).toHaveCount(0);
+  await composer.getByLabel('Event name').fill('Crafting night');
+  await expect(similar.getByRole('button', { name: 'Open Neurodivergent Crafting Night' })).toBeVisible();
+  await expect(similar).toContainText('xHain Hack & Makespace');
+  // Picking one opens that event instead of creating a duplicate; you can join it there.
+  await similar.getByRole('button', { name: 'Open Neurodivergent Crafting Night' }).click();
+  await expect(composer).toHaveCount(0);
+  const pane = page.getByRole('region', { name: 'Event details', exact: true });
+  await expect(pane.getByRole('heading', { name: 'Neurodivergent Crafting Night', exact: true })).toBeVisible();
+  await pane.getByRole('button', { name: 'Join event', exact: true }).click();
+  await expect(pane.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+
+  // Create anyway: dismiss the suggestions and keep going.
+  composer = await openComposer(page);
+  await composer.getByLabel('Event name').fill('Crafting night');
+  await expect(similar.getByRole('button', { name: 'Open Neurodivergent Crafting Night' })).toBeVisible();
+  await similar.getByRole('button', { name: 'None of these, create mine' }).click();
+  await expect(similar).toHaveCount(0);
+  await composer.getByLabel('Address', { exact: true }).fill('Grünberger Straße 16, Berlin');
+  await composer.getByRole('button', { name: 'Create event', exact: true }).click();
+  await expect(composer).toHaveCount(0);
+  await expect(pane.getByRole('heading', { name: 'Crafting night', exact: true })).toBeVisible();
+
+  // One's own event is never suggested back.
+  composer = await openComposer(page);
+  await composer.getByLabel('Event name').fill('Crafting');
+  await expect(similar.getByRole('button', { name: 'Open Neurodivergent Crafting Night' })).toBeVisible();
+  await expect(similar.getByRole('button', { name: 'Open Crafting night', exact: true })).toHaveCount(0);
+  await healthy(page);
+});

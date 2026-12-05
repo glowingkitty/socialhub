@@ -193,3 +193,57 @@ test('three people: public and private events, RSVP and connections going, notic
     await Promise.all(contexts.map((context) => context.close()));
   }
 });
+
+test('creating an event suggests the same public event of someone else: open it and join', async ({ page, browser }, info) => {
+  test.setTimeout(240_000);
+  const captions = proofCaptions(info);
+  const alice = account('similarhost');
+  const bob = account('similarjoin');
+  const context = await browser.newContext();
+  try {
+    const b = await context.newPage();
+    await signUp(page, alice);
+    await signUp(b, bob);
+    // A unique word, so events of other runs on the same server never match.
+    const tag = `Lantern${Date.now().toString(36)}`;
+    const title = `${tag} walk by the canal`;
+    await createEvent(page, alice, { title, address: 'Landwehrkanal, Berlin', audience: /^Everyone/ });
+    captions.endStep('Alice creates a public lantern walk.');
+
+    // Bob starts creating the same event: the title (and the same day) finds Alice's one.
+    await go(b, '/#events', bob);
+    await b.getByRole('button', { name: 'Add event', exact: true }).click();
+    const composer = b.getByRole('form', { name: 'Create event' });
+    const day = new Date(Date.now() + 6 * 86400_000);
+    await composer.getByLabel('Start date').fill(`${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`);
+    const search = b.waitForResponse((res) => res.url().startsWith(API_URL + '/events/similar') && res.ok());
+    await composer.getByLabel('Event name').fill(`${tag.toLowerCase()} walk`);
+    await search;
+    const similar = composer.getByRole('region', { name: 'Is it one of these?' });
+    const suggestion = similar.getByRole('button', { name: `Open ${title}`, exact: true });
+    await expect(suggestion).toBeVisible();
+    await expect(similar).toContainText('Landwehrkanal, Berlin');
+    await settled(b);
+    await b.screenshot({ path: info.outputPath('similar-suggestion.png'), scale: 'css' });
+    captions.endStep('Bob types the same title: “Is it one of these?” shows Alice’s event.');
+
+    await suggestion.click();
+    await expect(composer).toHaveCount(0);
+    const event = pane(b);
+    await expect(event.getByRole('heading', { name: title, exact: true })).toBeVisible();
+    await event.getByRole('button', { name: 'Join event', exact: true }).click();
+    await expect(event.getByRole('button', { name: 'Going · Leave event', exact: true })).toHaveAttribute('aria-pressed', 'true');
+    captions.endStep('Bob opens it instead of creating a duplicate and joins: he is going.');
+
+    // Alice never gets her own event suggested back.
+    await go(page, '/#events', alice);
+    await page.getByRole('button', { name: 'Add event', exact: true }).click();
+    const own = page.getByRole('form', { name: 'Create event' });
+    const ownSearch = page.waitForResponse((res) => res.url().startsWith(API_URL + '/events/similar') && res.ok());
+    await own.getByLabel('Event name').fill(`${tag.toLowerCase()} walk`);
+    await ownSearch;
+    await expect(own.getByRole('region', { name: 'Is it one of these?' })).toHaveCount(0);
+  } finally {
+    await context.close();
+  }
+});

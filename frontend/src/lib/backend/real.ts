@@ -1413,6 +1413,19 @@ const realBackend: Backend = {
       }
       demo.events = items.map(toEvent).filter((e): e is EventItem => !!e);
     },
+    async similar({ title, startsAt, point }) {
+      let items: CoreItemView[];
+      if (session.phase === "signed_in") {
+        ({ items } = await core<{ items: CoreItemView[] }>("events_similar", {
+          title, ...(startsAt ? { starts_at: startsAt } : {}), ...(point ?? {}),
+        }));
+      } else {
+        const query = new URLSearchParams({ q: title, ...(startsAt ? { starts_at: startsAt } : {}),
+          ...(point ? { lat_e6: String(point.lat_e6), lon_e6: String(point.lon_e6) } : {}) });
+        ({ events: items } = await publicCatalog<{ events: CoreItemView[] }>(`events/similar?${query}`));
+      }
+      return items.map(toEvent).filter((e): e is EventItem => !!e);
+    },
     async save(save, progress) {
       const result = await saveItem("event", save, progress);
       if (result.status !== "blocked") await realBackend.events!.refresh().catch(() => {});

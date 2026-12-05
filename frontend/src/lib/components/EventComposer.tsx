@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import AudienceIcon, { isAudienceKind } from "./AudienceIcon";
 import Modal from "#lib/Modal";
 import { backend } from "#lib/backend";
@@ -12,6 +12,10 @@ import {
   EVENT_AUDIENCES, EXTERNAL_HINT, ONLINE_NUDGE, ONLINE_NUDGE_TITLE, fromRfc3339, itemError, localTimeZone, toRfc3339, validHttps,
 } from "#lib/gatherings";
 import { LegalDialog } from "#lib/legal/LegalDocument";
+import { pictureSrc } from "#lib/media";
+import { postMedia } from "#lib/demo-post-store";
+import { SIMILAR_DEBOUNCE_MS, SIMILAR_DISMISS, SIMILAR_HEADING, SIMILAR_HINT, shouldSearchSimilar } from "#lib/similar-events";
+import type { Post } from "#lib/types";
 import InterestPicker from "./InterestPicker";
 import ItemMediaField from "./ItemMediaField";
 import "./ItemComposer.css";
@@ -21,8 +25,10 @@ interface Props {
   event?: EventItem;
   onClose: () => void;
   onSaved?: (id: string) => void;
-  /** Component previews: no saving, no address search. */
-  preview?: { online?: boolean; external?: boolean; audience?: ItemAudience; error?: string };
+  /** "Is it one of these?": open an existing event instead (defaults to `onSaved`). */
+  onOpenExisting?: (id: string) => void;
+  /** Component previews: no saving, no address search. `similar`: suggestions to show. */
+  preview?: { online?: boolean; external?: boolean; audience?: ItemAudience; error?: string; similar?: EventItem[]; title?: string };
 }
 
 const tomorrow = () => {
@@ -44,13 +50,18 @@ function progressText(progress: PublishProgress | null) {
  * (never opened). Who sees it: everyone (default), people you've met, close friends or
  * invited connections; private events are end-to-end encrypted.
  */
-export default function EventComposer({ event, onClose, onSaved, preview }: Props) {
+/** One suggestion's cover: the stored cover of a real event, or a sample event's picture. */
+function similarCover(item: EventItem) {
+  return item.cover ? postMedia({ id: item.id } as Post)[0]?.thumbnail : item.image ? pictureSrc(`event/${item.id}`, item.image) : undefined;
+}
+
+export default function EventComposer({ event, onClose, onSaved, onOpenExisting, preview }: Props) {
   useStore();
   const id = useId();
   const body = event?.body;
   const start = fromRfc3339(body?.starts_at ?? event?.startsAt);
   const end = fromRfc3339(body?.ends_at ?? event?.endsAt);
-  const [title, setTitle] = useState(body?.title ?? event?.title ?? "");
+  const [title, setTitle] = useState(body?.title ?? event?.title ?? preview?.title ?? "");
   const [text, setText] = useState(body?.text ?? event?.description ?? "");
   const [startDate, setStartDate] = useState(start.date || tomorrow());
   const [startTime, setStartTime] = useState(start.time || "18:00");
@@ -76,9 +87,41 @@ export default function EventComposer({ event, onClose, onSaved, preview }: Prop
   const [progress, setProgress] = useState<PublishProgress | null>(null);
   const [error, setError] = useState(preview?.error ?? "");
   const [guidelines, setGuidelines] = useState(false);
+  // "Is it one of these?" (creating only): the date counts once the person changed it.
+  const [dateSet, setDateSet] = useState(false);
+  const [similar, setSimilar] = useState<EventItem[]>(preview?.similar ?? []);
+  const [dismissed, setDismissed] = useState(false);
+  const similarRequest = useRef(0);
   const zone = body?.timezone && event ? body.timezone : localTimeZone();
   const connections = demo.people.filter((person) => person.connected && !person.dummy);
   const editing = !!event;
+
+  const similarStart = dateSet ? toRfc3339(startDate, startTime) : "";
+  const similarPoint = !online && point ? `${point.lat_e6},${point.lon_e6}` : "";
+  useEffect(() => {
+    if (event || preview || dismissed) return;
+    const request = ++similarRequest.current;
+    const query = title.trim();
+    if (!shouldSearchSimilar(query) || !backend().events?.similar) {
+      setSimilar([]);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const [lat, lon] = similarPoint ? similarPoint.split(",").map(Number) : [];
+      backend().events!.similar!({ title: query, ...(similarStart ? { startsAt: similarStart } : {}),
+        ...(similarPoint ? { point: { lat_e6: lat, lon_e6: lon } } : {}) })
+        .then((found) => { if (request === similarRequest.current) setSimilar(found); })
+        .catch(() => { if (request === similarRequest.current) setSimilar([]); });
+    }, SIMILAR_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [event, preview, dismissed, title, similarStart, similarPoint]);
+
+  function openExisting(item: EventItem) {
+    if (preview) return;
+    if (!demo.events.some((entry) => entry.id === item.id)) demo.events = [...demo.events, item];
+    onClose();
+    (onOpenExisting ?? onSaved)?.(item.id);
+  }
 
   async function findAddress() {
     if (preview || address.trim().length < 3) return;
@@ -142,13 +185,38 @@ export default function EventComposer({ event, onClose, onSaved, preview }: Prop
         <label>Event name
           <input required maxLength={200} value={title} onChange={(e) => setTitle(e.currentTarget.value)} />
         </label>
+        {!editing && !dismissed && similar.length ? (
+          <section className="item-similar" aria-label={SIMILAR_HEADING} data-testid="event-similar">
+            <strong>{SIMILAR_HEADING}</strong>
+            <small>{SIMILAR_HINT}</small>
+            <ul>
+              {similar.map((item) => {
+                const cover = similarCover(item);
+                const where = item.body?.online ? "Online" : [item.venue, item.address].filter(Boolean).filter((v, i, all) => all.indexOf(v) === i).join(", ");
+                return (
+                  <li key={item.id}>
+                    <button type="button" onClick={() => openExisting(item)} aria-label={`Open ${item.title}`}>
+                      {cover ? <img src={cover} alt="" /> : <span className="item-similar-mark" aria-hidden="true" />}
+                      <span>
+                        <strong>{item.title}</strong>
+                        <small>{[item.date, item.time].filter(Boolean).join(" · ")}</small>
+                        {where ? <small>{where}</small> : null}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            <button type="button" className="button outline" onClick={() => setDismissed(true)}>{SIMILAR_DISMISS}</button>
+          </section>
+        ) : null}
         <label>Description
           <textarea maxLength={4000} rows={3} value={text} onChange={(e) => setText(e.currentTarget.value)} />
         </label>
         <fieldset className="item-times">
           <legend>When</legend>
-          <label>Start date<input type="date" required value={startDate} onChange={(e) => { setStartDate(e.currentTarget.value); if (endDate < e.currentTarget.value) setEndDate(e.currentTarget.value); }} /></label>
-          <label>Start time<input type="time" required value={startTime} onChange={(e) => setStartTime(e.currentTarget.value)} /></label>
+          <label>Start date<input type="date" required value={startDate} onChange={(e) => { setStartDate(e.currentTarget.value); setDateSet(true); if (endDate < e.currentTarget.value) setEndDate(e.currentTarget.value); }} /></label>
+          <label>Start time<input type="time" required value={startTime} onChange={(e) => { setStartTime(e.currentTarget.value); setDateSet(true); }} /></label>
           <label>End date<input type="date" required value={endDate} onChange={(e) => setEndDate(e.currentTarget.value)} /></label>
           <label>End time<input type="time" required value={endTime} onChange={(e) => setEndTime(e.currentTarget.value)} /></label>
           <small className="item-hint">{`Times are in ${zone.replace(/_/g, " ")}.`}</small>

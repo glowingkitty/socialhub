@@ -549,6 +549,12 @@ export interface EventsBackend {
   ics(id: string): Promise<{ ics: string; filename: string }>;
   notices(): Promise<ItemNotice[]>;
   seen(ids: string[]): Promise<void>;
+  /**
+   * "Is it one of these?" while creating an event: at most five upcoming public events of other
+   * people like the one being typed (lib/similar-events.ts). Accounts ask the server, the demo
+   * matches its own events.
+   */
+  similar?(query: import("../similar-events").SimilarQuery): Promise<import("../types").EventItem[]>;
   /** "lu.ma" for "https://www.lu.ma/…" (computed locally; the link is never opened). */
   linkHost(url: string): string | null;
   report?: (id: string, reason: ReportReason, note: string) => Promise<void>;

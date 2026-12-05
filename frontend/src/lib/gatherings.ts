@@ -9,6 +9,7 @@
 import { demo, saveDemo } from "./demo";
 import { showFixtureMedia, forgetRemoteMedia, type PostMediaView } from "./demo-post-store";
 import type { PreparedPostMedia } from "./demo-post-media";
+import { similarEvents } from "./similar-events";
 import type { EventsBackend, ItemMedia, ItemNotice, ProjectsBackend, PublishResult } from "./backend/types";
 import type { EventBody, EventItem, ItemAudience, ListingSource, Project, ProjectBody, RsvpStatus } from "./types";
 
@@ -261,6 +262,7 @@ export function fileName(title: string) {
 
 export const fixtureEvents: EventsBackend = {
   async refresh() {},
+  async similar(query) { return similarEvents(demo.events, query); },
   async save({ body, audience, invitees, media, id }): Promise<PublishResult> {
     checkEvent(body);
     const existing = id ? demo.events.find((e) => e.id === id) : undefined;

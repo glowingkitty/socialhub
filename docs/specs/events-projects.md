@@ -132,6 +132,25 @@ checked as text, never opened. End-to-end encrypted items are not scanned and ge
 anyone who can read one can report it, disclosing only that item's content key; the report's
 check sees the same fields.
 
+## Duplicate check ("Is it one of these?")
+
+While someone creates an event (web and Apple `EventComposer`, not when editing), the composer
+looks for the same event already on SocialHub, 300 ms after the last keystroke once the title
+has 3+ characters. It sends the typed title and, once set, the chosen start (after the person
+changed the date or time; the default "tomorrow 18:00" does not count) and the map point (after
+"Find on the map"). The server (`gatherings::similar_ids`) returns at most five upcoming
+published public events whose title shares a word (lowercase letters/digits, 3+ characters,
+a short stopword list, up to six words, `ILIKE` substring), overlapping one day around the start
+and within 10 km of the point (events without a point stay in, online ones drop out once a point
+is chosen), best first: most shared words, closest start, nearest place. Never private events
+(they have no plain index), the reader's own or hidden ones; synthetic test accounts' events only
+for other synthetic accounts. Nothing beyond what public events already show (title, time,
+address/venue, cover, counts). Picking one closes the composer and opens that event's page, where
+the person can join; "None of these, create mine" hides the suggestions, and creating stays
+possible at any time. Signed out, `/public/events/similar` gives the same (guests cannot create
+public events, but the suggestions only show public data). The demo applies the same rules to its
+browser-local events (`frontend/src/lib/similar-events.ts`, Apple `SimilarEvents`).
+
 ## Limits (`limits.rs`, `docs/specs/rate-limits.md`)
 
 Per account: events 3/min, 10/h, 20/day; projects the same; edits 10/min, 60/h, 200/day; RSVP
@@ -145,13 +164,15 @@ changes 30/min, 300/h, 1,000/day. Guests cannot create or edit events or project
 | `PUT /items/{id}` | edit (new revision) |
 | `DELETE /posts/{id}` | delete (attendees get `cancelled`) |
 | `GET /events?limit&interests=a,b` | upcoming events the reader may see, with `rsvp` |
+| `GET /events/similar?q&starts_at&lat_e6&lon_e6` | duplicate check while creating (at most 5) |
+| `GET /public/events/similar?…` | the same signed out, `/public/events` shape |
 | `GET /events/{id}` | one event with `rsvp` |
 | `GET /events/{id}/attendees` | host only |
 | `PUT`/`DELETE /events/{id}/rsvp` | answer / leave |
 | `GET /people/{id}/events`, `GET /people/{id}/projects` | profile tabs |
 | `GET /items/notices`, `POST /items/notices/seen` | banners |
 
-Core ops (web worker and Apple, `socialhub-web-core`): `events`, `event_get`, `item_get`,
+Core ops (web worker and Apple, `socialhub-web-core`): `events`, `events_similar`, `event_get`, `item_get`,
 `author_items`, `item_create`, `item_update`, `item_delete`, `event_rsvp`, `event_leave`,
 `event_attendees`, `item_notices`, `item_notices_seen`, `event_ics`, `link_host`; media through
 `post_media(id, index, part)` and reports through `report {kind: "post"}`.
