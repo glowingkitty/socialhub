@@ -120,7 +120,9 @@ test('only the signed result is sent; a connection sees the badge until the priv
     await expect(edit.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
     await edit.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Profile details' }).getByRole('img', { name: /^Verified profile/ })).toHaveCount(0, { timeout: 30_000 });
-    await expect(page.getByRole('region', { name: 'Verify your profile' })).toBeVisible();
+    // Drawn colour blocks have no face the device could compare: the badge goes and the card
+    // asks to verify the new picture.
+    await expect(page.getByRole('region', { name: 'Verify your new picture' })).toBeVisible();
     await expect.poll(async () => {
       await other.reload();
       await other.getByRole('button', { name: new RegExp(`^View ${a.username}'s profile`) }).first().click();
