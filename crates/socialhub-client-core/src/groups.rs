@@ -259,8 +259,11 @@ impl<T: Transport> Client<T> {
             } else {
                 self.mls("remove", Some(&state), json!({"indices":indices}))?
             }
+        } else if adds.is_empty() {
+            // A group with only its creator's device (people join later by link): a fresh epoch.
+            ensure!(record.is_some(), "invalid_request");
+            self.mls("update", Some(&state), json!({}))?
         } else {
-            ensure!(!adds.is_empty(), "invalid_request");
             let packages: Vec<Value> = adds.iter().map(|a| a.2.clone()).collect();
             let group = self.mls("add", Some(&state), json!({"key_packages":packages}))?;
             for (account, device, _) in adds {

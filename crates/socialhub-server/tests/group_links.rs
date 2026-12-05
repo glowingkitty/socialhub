@@ -114,6 +114,8 @@ fn guests_and_accounts_join_through_the_link_end_to_end() {
         bob.group_link_create(&chat, false, None, None, None, None),
         "admin_required",
     );
+    // "Anyone with the link can join" here, so any member's device adds people; approval (the
+    // default) has its own test below.
     let made = alice
         .group_link_create(
             &chat,
@@ -121,7 +123,7 @@ fn guests_and_accounts_join_through_the_link_end_to_end() {
             Some(b"tiny-jpeg".as_slice()),
             None,
             None,
-            None,
+            Some(false),
         )
         .unwrap();
     assert_eq!(made["version"], 1);
@@ -408,8 +410,10 @@ fn one_size_for_every_group_and_requests_wait_for_room() {
     assert_eq!(preview["capacity"], 6);
     let mut late = guest(&s, "Late2");
     fail(late.group_link_join(&token, &key), "group_full");
-    let carol = member(&s, "carol", &mut alice);
+    let mut carol = member(&s, "carol", &mut alice);
     fail(alice.group_add(&chat, &[id(&carol.account)]), "group_full");
+    // The refused add used one of Carol's key packages; her device tops them up.
+    carol.publish_device().unwrap();
     // Room again: the waiting request is added by the next member device pass.
     alice.group_remove(&chat, &id(&guests[0].account)).unwrap();
     bob.sync_chat(&chat).unwrap();
