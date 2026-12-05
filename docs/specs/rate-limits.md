@@ -25,11 +25,15 @@ Guests are device accounts without email (`docs/specs/account-free.md`). Account
 | RSVP changes (`PUT /events/{id}/rsvp`) | 10/min, 60/h, 200/day | 30/min, 300/h, 1,000/day | — | `rsvp_rate_limited` |
 | Group chats created (`POST /chats` with `kind: group`) | not allowed | 3/min, 10/h, 20/day | — | `group_rate_limited` |
 | Group names checked (`POST /chats/group-name/check`) | not allowed | 10/min, 60/h, 200/day | — | `group_check_rate_limited` |
+| Group invite links: writes (make, reset, settings, turn off) | not allowed | 10/min, 30/h, 100/day | — | `group_link_rate_limited` |
+| Group invite links opened (`POST /group-links/inspect`, unauthenticated) | — | — | 30/min, 300/h, 1,000/day (everyone) | `group_link_rate_limited` |
+| Groups joined by link (`POST /group-links/join`; per link also 20/min, 60/h, 300/day, `group_link_busy`) | 3/min, 10/h, 20/day | 5/min, 20/h, 50/day | 10/min, 30/h, 100/day | `group_join_rate_limited` |
 | Calls started (`POST /calls`, [calls](calls.md)) | 3/min, 20/h, 60/day | 6/min, 60/h, 200/day | 20/min, 120/h, 300/day | `call_rate_limited` |
 | Call signals per sender and call (`POST /calls/{id}/signals`, ≤ 32 KiB each) | 240/min | 240/min | — | `signal_rate_limited` |
 
 Members per chat (`group_members`): 100, the creator included (400 `too_many_members`); a chat
-with a guest in it stays at 5 (`anonymous_group_limit`). See [group chats](group-chats.md).
+with a guest in it stays at 5 (`anonymous_group_limit`), except a group that has had an invite link
+(up to 100; [group invite links](group-invite-links.md)). See [group chats](group-chats.md).
 
 Payload caps: a guest's `mls_message` is at most 16 KiB (accounts: 256,000 bytes), so files
 cannot travel inline; larger messages get 413 `message_too_large`. A signed peer card is at

@@ -34,7 +34,8 @@ Code: `crates/socialhub-server/src/chat.rs` (routes, rules), migration
 - **Guests** (account-free devices) join groups they are added to and **send text only** (no
   attachments, as decided for guests). **Creating groups is for accounts** (choice: simpler and
   it keeps the anti-spam rule that guests talk only to people met in person; the admin who adds a
-  guest vouches for them). A group with a guest has at most 5 members (existing rule).
+  guest vouches for them). A group with a guest has at most 5 members (existing rule), except a group
+  that has had an invite link: up to 100, guests still text-only ([group invite links](group-invite-links.md)).
 
 ## Encryption and membership (chosen behaviour)
 
@@ -104,12 +105,13 @@ becomes its creator. One-to-one chats close as before.
 
 ## Limits (`crates/socialhub-server/src/limits.rs`, see [rate limits](rate-limits.md))
 
-- `group_members`: 100 per chat, you included (v1). With a guest in it: 5.
+- `group_members`: 100 per chat, you included (v1). With a guest in it: 5, unless the group has had
+  an invite link ([group invite links](group-invite-links.md)).
 - `groups` (accounts): 3 per minute, 10 per hour, 20 per day. Guests: 0.
 - `group_checks` (name checks): 10 per minute, 60 per hour, 200 per day.
 - Messages count like other chat messages (system lines too); MLS commits and welcomes don't.
 
 ## Not in v1
 
-Invite links to groups, member-visible "seen by", @mentions, per-member nicknames, group
+Member-visible "seen by", @mentions, per-member nicknames, group
 descriptions, admin-only posting, moving history to new members.

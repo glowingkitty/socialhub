@@ -36,7 +36,7 @@ One transaction, idempotent (an absent identity returns `{kind: "absent"}`):
 
 1. Queue storage objects in `object_deletions`: own media chunks (`media-<id>-<index>`), own attachments, everything in conversations the identity created, public profile images.
 2. Conversations the identity created close: their archive grants, messages, media, attachments, members, epochs.
-3. Elsewhere: its queued messages (`sender_id`), welcomes to it, its memberships and archive grants.
+3. Elsewhere: its queued messages (`sender_id`), welcomes to it, its memberships and archive grants, its group join requests ([group invite links](group-invite-links.md)); group invite links it made stay for the group with `created_by = NULL`.
 4. Devices and keys: key packages, pairings, challenges, sessions (hashes kept in `revoked_sessions` until they expire), passkeys, authenticator, key-release log.
 5. Posts: others' replies keep existing with `parent_id = NULL`; own posts, their media links, likes and hides go; then own media objects (chunks cascade).
 6. Audiences: own epochs and all grants to or from the identity.
