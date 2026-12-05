@@ -50,7 +50,7 @@ fn every_account_publishes_a_verified_immutable_pq_identity() {
         )),
         identity
     );
-    // Others see it with the public identity: here a connection.
+    // A second account: its identity is used for the forgeries below.
     let mut b = s.user_adapter("pq_viewer", true, "openmls-pq");
 
     // Once set it can't be dropped (a downgrade) or replaced, even by the account itself.
