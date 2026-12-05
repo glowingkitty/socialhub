@@ -5,7 +5,6 @@ import { publicPhotoUrl, publicPostView, type PublicPost } from "#lib/backend/pu
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { backend } from "#lib/backend";
 import PostComposer, { focusPostComposer } from "#lib/components/PostComposer";
-import { ownPostHref, olderOwnPostsHref, fixtureCommentPost } from "#lib/own-post-route";
 import PostsOverview from "#lib/components/PostsOverview";
 import { DEMO_TODAY, groupByNewest, postDate, type ListGroup } from "#lib/list-groups";
 import { groupByCircles } from "#lib/circle-order";
@@ -13,6 +12,7 @@ import { FILLER_MIXED, fillerGroups, fillerPeople, fillerPosts } from "#lib/demo
 import FilterPanel from "#lib/components/FilterPanel";
 import { Fragment, useEffect, useRef } from "react";
 import { hasPostMedia } from "#lib/components/PostGrid";
+import { LATEST_OWN_GRID_MAX } from "#lib/components/LatestOwnPost";
 import { useStore } from "#lib/store";
 import PostSheet from "#lib/components/PostSheet";
 import { useMutableState } from "./page-state";
@@ -68,8 +68,6 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
     (dateOfPost(b)?.getTime() ?? -Infinity) - (dateOfPost(a)?.getTime() ?? -Infinity),
   );
   const latest = ownPosts[0];
-  // "Show my older posts": the own profile's Posts tab, at the post right after the latest one.
-  const olderOwn = ownPosts[1];
   const authors = demo.people;
   const authorOf = (post: Post) => (post.dummy ? fillerPeople : authors).find((person) => person.id === post.authorId) ?? personById(post.authorId);
   const shown = visiblePosts(
@@ -95,6 +93,11 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
   const aiHidden = realAi.hidden + fillerAi.hidden;
   const entries = [...realEntries, ...keptFiller];
   const pinned = latest && shown.some((post) => post.id === latest.id) ? latest : undefined;
+  // Grid: one row of the latest own photo and video posts (text-only posts skipped).
+  const ownMedia = withoutAiMedia(
+    visiblePosts(ownPosts, authors, me, state.filter, state.visibility, ui.search).filter(hasPostMedia),
+    aiFilter.hide,
+  ).kept.slice(0, LATEST_OWN_GRID_MAX);
   const countable = pinned ? [pinned, ...entries] : entries;
   const listGroups: ListGroup<Post>[] =
     sort === "newest"
@@ -211,7 +214,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
     `${username} ${text}`.toLocaleLowerCase().includes(ui.search.trim().toLocaleLowerCase()));
   return (
     <>
-      <FilterPanel section="posts" count={floating.maps.posts ? countable.filter((post) => post.location).length : floating.postsGrid ? entries.filter((post) => hasPostMedia(post)).length + Number(!!pinned) : countable.length} active={state.filter !== "all" || state.visibility !== "all" || aiFilter.hide} onReset={() => { state.filter = "all"; state.visibility = "all"; setHideAiMedia(false); }}>{controls()}</FilterPanel>
+      <FilterPanel section="posts" count={floating.maps.posts ? countable.filter((post) => post.location).length : floating.postsGrid ? entries.filter((post) => hasPostMedia(post)).length + ownMedia.length : countable.length} active={state.filter !== "all" || state.visibility !== "all" || aiFilter.hide} onReset={() => { state.filter = "all"; state.visibility = "all"; setHideAiMedia(false); }}>{controls()}</FilterPanel>
       {openPosts.length ? (
         <PostSheet
           label={openPosts.length === 1 ? "Post" : `${openPosts.length} posts from ${openPosts[0]!.location?.label ?? "here"}`}
@@ -227,9 +230,9 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
       <PostsOverview query={ui.search} dummy={!!guestPreview}
         top={<SharedVisitPost where="feed" />}
         pinned={pinned}
+        ownMedia={ownMedia}
         pinnedCollapsed={!!pinned && aiFilter.hide && hasAiMedia(pinned)}
         aiHidden={aiHidden}
-        olderOwnHref={pinned && olderOwn ? olderOwnPostsHref(olderOwn.id) : undefined}
         notice={guestPreview ? <>
           {guestPreview.unavailable ? <p role="status" className="guest-data-label">Public posts couldn’t load.</p> : null}
           {publicPosts.length ? <section aria-label="Public posts" className="guest-public-posts sc-postspage stack post-feed">
@@ -243,7 +246,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
                 onAuthor={() => {}} />;
             })}
           </section> : null}
-        </> : !REAL_BACKEND ? <a className="post-comment-notice" href={ownPostHref(fixtureCommentPost, true)}>Lena commented on your post</a> : undefined}
+        </> : undefined}
         groups={listGroups}
         map={(guestPreview || FILLER_MIXED || sectionHasItems("posts")) && !!floating.maps.posts}
         grid={floating.postsGrid}

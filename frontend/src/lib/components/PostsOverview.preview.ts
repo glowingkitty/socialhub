@@ -34,6 +34,10 @@ export const variants = {
   // "Hide AI-generated media" on: the count line, and the latest own post (with AI media)
   // collapsed instead of hidden.
   aiFilterPinned: { grid: false, pinned: { ...aiPhotosPost(), authorId: "me" }, pinnedCollapsed: true, aiHidden: 3 },
+  /** "Your latest post" (owner, 5 Dec 2026): a compact row in the list, one row of own media in the grid. */
+  latestPhoto: { grid: false, pinned: { ...photosPost(), authorId: "me", location: { label: "xHain", latitude: 52.51, longitude: 13.45, precision: "exact" as const } } },
+  latestText: { grid: false, pinned: posts.find((post) => post.authorId === "me" && !hasPostMedia(post)) },
+  latestGrid: { grid: true, ownMedia: [{ ...photosPost(), authorId: "me" }, { ...aiVideoPost(), authorId: "me", ai: false, aiMedia: [] }, { ...aiMixedPost(), id: "preview-own-3", authorId: "me" }] },
   empty: { groups: [] },
   paged: { grid: false, groups: pagedGroups, paging: {} },
   pagedGrid: { grid: true, groups: pagedGridGroups, paging: {} },

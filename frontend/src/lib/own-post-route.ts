@@ -1,7 +1,5 @@
 import { goto } from "./router";
 
-export const fixtureCommentPost = "my-workbench-update";
-
 export function ownPostTarget(url: Pick<URL, "pathname" | "searchParams">) {
   const match = /^\/profile\/own\/posts\/([^/]+)\/?$/.exec(url.pathname);
   if (!match) return null;

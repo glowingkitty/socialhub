@@ -17,6 +17,8 @@ import type { MapPin } from "#lib/people-map";
 import PostCard, { feedImageSrc } from "./PostCard";
 import PostGrid, { gridImageSrc, hasPostMedia } from "./PostGrid";
 import PostMediaViewer from "./PostMediaViewer";
+import PostSheet from "./PostSheet";
+import { LatestOwnGrid, LatestOwnRow } from "./LatestOwnPost";
 import SectionOverview from "./SectionOverview";
 import SectionList from "./SectionList";
 import AroundYou, { aroundYouPicks } from "./AroundYou";
@@ -51,9 +53,10 @@ interface Props {
   profile?: boolean;
   query?: string;
   empty?: ReactNode;
+  /** The latest own post: a compact row above the list (list view). */
   pinned?: Post;
-  /** Under the pinned latest own post: a quiet link to the rest of one's posts (own profile). */
-  olderOwnHref?: string;
+  /** The latest own media posts, newest first: one row above the grid (grid view). */
+  ownMedia?: Post[];
   /** Which list this is; a tapped post place opens this list's own map (post-place.ts). */
   scope?: PostListScope;
   /** Shown above the pinned latest own post (the feed: a post opened by share link). */
@@ -90,7 +93,7 @@ function chunksOf(items: Post[], start: number, pageSize: number): Chunk[] {
 }
 
 export default function PostsOverview({
-  groups, map, grid, dummy, profile = false, query, empty, paging, target, pinned, olderOwnHref, notice, onCollapse, onOpen, onAuthor, onPins,
+  groups, map, grid, dummy, profile = false, query, empty, paging, target, pinned, ownMedia = [], notice, onCollapse, onOpen, onAuthor, onPins,
   scope = "feed", aiHidden = 0, pinnedCollapsed = false, top,
 }: Props) {
   useStore();
@@ -99,6 +102,8 @@ export default function PostsOverview({
   const [mediaId, setMediaId] = useState<string | null>(null);
   const [highlight, setHighlight] = useState(false);
   const [showPinned, setShowPinned] = useState(false);
+  // A text-only own post opened from the compact row: on its own, with its comments.
+  const [ownOpen, setOwnOpen] = useState<string | null>(null);
   const pageSize = Math.max(1, paging?.pageSize ?? 10);
   const [limit, setLimit] = useState(pageSize);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -148,13 +153,6 @@ export default function PostsOverview({
   const visibleGroups = grid ? groups
     .map((group) => ({ ...group, items: group.items.filter(hasPostMedia) }))
     .filter((group) => group.items.length) : groups;
-  if (grid && pinned) {
-    if (visibleGroups.length) {
-      visibleGroups[0] = { ...visibleGroups[0], items: [pinned, ...visibleGroups[0].items] };
-    } else {
-      visibleGroups.push({ key: "latest", heading: null, items: [pinned] });
-    }
-  }
 
   // Paging: the first `limit` posts across the groups (a deep-link target always fits in).
   const ordered = visibleGroups.flatMap((group) => group.items);
@@ -241,10 +239,10 @@ export default function PostsOverview({
     setReveal(first);
   }
 
-  const media = mediaId ? [
-    ...(!grid && pinned && hasPostMedia(pinned) ? [pinned] : []),
-    ...shownPosts.filter(hasPostMedia),
-  ] : [];
+  // Own posts swipe among themselves; the others' posts among theirs.
+  const ownViewed = grid ? ownMedia : pinned && hasPostMedia(pinned) ? [pinned] : [];
+  const media = !mediaId ? [] : ownViewed.some((item) => item.id === mediaId) ? ownViewed : shownPosts.filter(hasPostMedia);
+  const ownOpenPost = ownOpen ? pinned?.id === ownOpen ? pinned : undefined : undefined;
   const mediaIndex = media.findIndex((item) => item.id === mediaId);
   const post = media[mediaIndex];
   // Closing the viewer leaves the list on the post last viewed; past the last one, on what follows
@@ -350,19 +348,16 @@ export default function PostsOverview({
     >
       {target && !targetAvailable ? <p role="status" className="empty">This post isn’t available on this device.</p> : null}
       {top}
-      {pinned && !grid && <div key={pinned.id} className="sc-postspage post-entry latest-own-post"
-        data-pinned-post data-post-id={pinned.id} data-author-id={pinned.authorId}
-        data-post-highlight={pinned.id === ui.publishedPostId || undefined}>
-        <p className="latest-own-label">Your latest post</p>
-        {pinnedCollapsed && !showPinned ? (
-          <div className="latest-own-collapsed" data-pinned-collapsed>
+      {pinned && !grid ? <LatestOwnRow key={pinned.id} post={pinned}
+        collapsed={pinnedCollapsed && !showPinned ? (
+          <div className="latest-own-collapsed" data-pinned-collapsed data-pinned-post data-post-id={pinned.id}>
             <AiLabel />
             <span>Hidden by your filter: this post has AI media.</span>
             <button type="button" className="text-button" onClick={() => setShowPinned(true)}>Show post</button>
           </div>
-        ) : <PostCard post={pinned} query={query} onAuthor={onAuthor} onMediaOpen={() => setMediaId(pinned.id)} />}
-        {olderOwnHref ? <a className="older-own-posts" href={olderOwnHref} data-older-own-posts>Show my older posts</a> : null}
-      </div>}
+        ) : undefined}
+        onOpen={() => hasPostMedia(pinned) ? setMediaId(pinned.id) : setOwnOpen(pinned.id)} /> : null}
+      {grid ? <LatestOwnGrid posts={ownMedia} dummy={dummy} onOpen={(item) => setMediaId(item.id)} /> : null}
       {notice}
       {aiHidden > 0 ? (
         <p className="ai-hidden-note" role="status" data-ai-hidden={aiHidden}>
@@ -382,7 +377,7 @@ export default function PostsOverview({
             return (
               <Fragment key={chunk.start}>
                 {grid ? (
-                  <PostGrid posts={chunk.items} dummy={dummy} latestId={pinned?.id} windowing={windowing}
+                  <PostGrid posts={chunk.items} dummy={dummy} windowing={windowing}
                     onOpen={(item) => hasPostMedia(item) ? setMediaId(item.id) : onOpen(item.id)} />
                 ) : (
                   <div className="sc-postspage stack post-feed">
@@ -396,6 +391,13 @@ export default function PostsOverview({
         </SectionList>
       </div>
       {!endsAtBreak ? moreButton : null}
+      {ownOpenPost ? (
+        <PostSheet label="Your latest post" onClose={() => setOwnOpen(null)}>
+          <div data-own-post-open={ownOpenPost.id}>
+            <PostCard post={ownOpenPost} query={query} onAuthor={(id) => { setOwnOpen(null); onAuthor(id); }} startsWithComments />
+          </div>
+        </PostSheet>
+      ) : null}
       {post ? (
         <PostMediaViewer
           post={post}
