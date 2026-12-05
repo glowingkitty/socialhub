@@ -97,9 +97,23 @@ step "4. generate + build for testing"
 xcodegen generate --spec apple/project.yml
 list="$(xcrun simctl list devices available)"
 uuid() { sed -E 's/^ +(.*) \(([0-9A-F-]{36})\).*/\2/'; }
-phone="$(grep -E '^\s+iPhone 17 \(' <<<"$list" | head -1 | uuid)"
-pad="$(grep -E '^\s+iPad Air 11-inch' <<<"$list" | head -1 | uuid)"
-[[ -n "$pad" ]] || pad="$(grep -E '^\s+iPad' <<<"$list" | head -1 | uuid)"
+# `|| true`: no match is a normal answer here (set -o pipefail would end the script silently).
+first() { { grep -E "$1" <<<"$list" || true; } | head -1 | uuid; }
+# A device that was deleted (cleanup, another tool) is created again from the newest installed
+# iOS runtime and the first device type matching the name; existing devices are never touched.
+create_sim() { # $1: device name, $2: device-type pattern
+  local runtime type
+  runtime="$({ xcrun simctl list runtimes available || true; } | { grep -Eo 'com\.apple\.CoreSimulator\.SimRuntime\.iOS-[0-9-]+' || true; } | tail -1)"
+  type="$({ xcrun simctl list devicetypes || true; } | { grep -E "$2" || true; } | head -1 | sed -E 's/.*\((com\.apple\.[^)]+)\).*/\1/')"
+  [[ -n "$runtime" && -n "$type" ]] || return 0
+  echo "creating the missing simulator \"$1\" ($type, $runtime)" >&2
+  xcrun simctl create "$1" "$type" "$runtime" 2>/dev/null || true
+}
+phone="$(first '^\s+iPhone 17 \(')"
+[[ -n "$phone" ]] || phone="$(create_sim "iPhone 17" '^iPhone 17 \(')"
+pad="$(first '^\s+iPad Air 11-inch')"
+[[ -n "$pad" ]] || pad="$(first '^\s+.*iPad')"
+[[ -n "$pad" ]] || pad="$(create_sim "iPad Air 11-inch" '^iPad Air 11-inch')"
 [[ -n "$phone" && -n "$pad" ]] || die "need an iPhone 17 and an iPad simulator (Xcode > Settings > Components)"
 for id in $phone $pad; do
   xcrun simctl boot "$id" 2>/dev/null || true
