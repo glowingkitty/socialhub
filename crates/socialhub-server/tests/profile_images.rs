@@ -429,3 +429,120 @@ fn known_csam_is_blocked_preserved_reported_and_the_admin_is_emailed() {
         1
     );
 }
+
+/// Staging, 5 Dec 2026: Sightengine's plan was used up and every private picture failed with
+/// "can't be checked right now". Now Jev's reading of the same photo stands in (nudity, AI, a
+/// face), the outage is recorded and the owner alerted, and nothing is saved unchecked.
+#[test]
+fn a_used_up_sightengine_plan_falls_back_to_jev_and_alerts_the_owner() {
+    let s = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.moderation.admin_email = Some("admin@example.test".into());
+        s.ai_detection.provider = "mock_quota".into();
+        s.csam.hash_providers = vec!["mock".into()];
+        s.csam.classifier = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    });
+    let mut alice = s.user("alice", true);
+    let me = id(&alice.account);
+
+    // A real-looking photo with a face uploads on the first try, checked by Jev.
+    let (t, l) = pair(SKY, SKIN, 0.2);
+    alice.set_profile_image("private", &t, &l).unwrap();
+    assert_eq!(alice.profile_image("me", "private", "small").unwrap(), t);
+    let by = s.json(&format!(
+        "SELECT result FROM image_checks WHERE account_id='{me}' AND kind='private' AND ok"
+    ));
+    assert_eq!(by["by"], "jev");
+    // The rules still hold: no face, AI-generated and explicit pictures are refused.
+    rejected(&mut alice, "private", pair(SKY, SKY, 0.0), "image_no_face");
+    rejected(
+        &mut alice,
+        "private",
+        pair(CYAN, SKIN, 0.2),
+        "image_ai_generated",
+    );
+    rejected(&mut alice, "public", pair(PINK, SKY, 0.1), "image_explicit");
+    // A public picture still gets its AI label.
+    alice
+        .set_profile_image("public", &pair(CYAN, SKY, 0.1).0, &pair(CYAN, SKY, 0.1).1)
+        .unwrap();
+    assert_eq!(
+        alice.profile_image_status("me").unwrap()["public"]["ai"],
+        true
+    );
+
+    // The outage is kept, alerted once (not on every upload) and visible on /health/providers.
+    let row = s.json(
+        "SELECT json_build_object('ok',ok,'problem',problem,'alerted',alerted_at IS NOT NULL) FROM provider_status WHERE provider='sightengine'",
+    );
+    assert_eq!(
+        row,
+        json!({"ok":false,"problem":"quota_exhausted","alerted":true})
+    );
+    let health = s.request("GET", "/health/providers", None, json!(null));
+    assert_eq!(health.status(), 200);
+    let health: serde_json::Value = health.json().unwrap();
+    assert_eq!(
+        health["providers"]["sightengine"]["problem"],
+        "quota_exhausted"
+    );
+    assert!(
+        health["providers"]["sightengine"]["detail"].is_null(),
+        "no provider message in public"
+    );
+    assert_eq!(health["providers"]["jev"]["ok"], true);
+}
+
+/// With neither Sightengine nor a photo reading, a private picture is not saved, and the
+/// error says the checks are paused (the owner has to act), not "try again in a few minutes".
+#[test]
+fn without_any_photo_check_the_error_says_checks_are_paused() {
+    let s = System::configured(|s| {
+        s.moderation.provider = "none".into();
+        s.ai_detection.provider = "mock_quota".into();
+        s.csam.hash_providers = vec!["mock".into()];
+        s.csam.classifier = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    });
+    let mut alice = s.user("alice", true);
+    rejected(
+        &mut alice,
+        "private",
+        pair(SKY, SKIN, 0.2),
+        "image_check_paused",
+    );
+    assert_eq!(
+        s.count("SELECT count(*) FROM profile_images WHERE kind='private'"),
+        0
+    );
+}
+
+/// The private picture survives a username sync at sign-in, and a device that lost it takes it
+/// back from the owner's encrypted record when it next asks for its pictures.
+#[test]
+fn the_own_private_picture_survives_a_sign_in_and_comes_back_when_lost() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let (t, l) = pair(SKY, SKIN, 0.2);
+    alice.set_profile_image("private", &t, &l).unwrap();
+    // A stored name that differs from the account's (an older device state): the sign-in
+    // sync used to replace the whole local profile, keys of the picture included.
+    alice.state["profile"]["username"] = json!("someone-else");
+    alice.refresh_session().unwrap();
+    assert!(
+        alice.state["profile"]["image"].is_object(),
+        "a sign-in keeps the picture"
+    );
+    assert_eq!(alice.profile_image_status("me").unwrap()["private"], true);
+
+    // Lost locally (as on the owner's phone on 5 Dec 2026): the status restores it.
+    alice.state["profile"]["image"] = serde_json::Value::Null;
+    let version = alice.state["profile"]["version"].as_u64().unwrap();
+    assert_eq!(alice.profile_image_status("me").unwrap()["private"], true);
+    assert_eq!(alice.profile_image("me", "private", "small").unwrap(), t);
+    assert!(
+        alice.state["profile"]["version"].as_u64().unwrap() > version,
+        "connections get it back with the next peer cards"
+    );
+}

@@ -1,0 +1,292 @@
+//! Health of the external check providers (docs/specs/profile-images.md "Provider outages").
+//!
+//! Every profile picture, background and group photo passes Jev (guidelines), Sightengine (nudity,
+//! AI generation, a face) and the CSAM hash lookups before it is saved. When one of them can't
+//! answer, nothing is saved; this module makes that visible instead of silent:
+//!
+//! - each failure is logged on stderr with the provider, the problem and the provider's message;
+//! - `provider_status` keeps the last outcome per provider and since when it holds;
+//! - the owner (`SOCIALHUB_ADMIN_EMAIL`) gets an email when a provider starts failing, again at
+//!   most every [`REALERT_HOURS`] while it keeps failing (or at once when the problem changes),
+//!   and one when it works again;
+//! - the worker probes each configured provider every [`PROBE_HOURS`] unless real traffic proved
+//!   it healthy meanwhile (one cheap call: a plain grey picture with the `genai` model only, a
+//!   one-word text for Jev), so an outage is noticed without anyone uploading a picture;
+//! - `GET /health/providers` and `socialhub-server providers [--probe]` show the state.
+use crate::{ai_detect, error::Result, moderation, state::AppState};
+use serde_json::{json, Value};
+
+/// Alert again while a provider keeps failing with the same problem.
+pub const REALERT_HOURS: i64 = 6;
+/// Probe a provider when nothing (traffic or probe) checked it for this long.
+pub const PROBE_HOURS: i64 = 6;
+
+/// Problems of the CSAM lookups and Jev that retrying won't fix.
+fn persistent(provider: &str, problem: &str) -> bool {
+    match provider {
+        "sightengine" => matches!(
+            problem,
+            "quota_exhausted" | "credentials_rejected" | "not_configured"
+        ),
+        _ => {
+            problem.ends_with("_http_401")
+                || problem.ends_with("_http_402")
+                || problem.ends_with("_http_403")
+                || problem == "no_provider_route"
+                || problem == "not_configured"
+        }
+    }
+}
+
+fn what(provider: &str) -> &'static str {
+    match provider {
+        "sightengine" => "Sightengine (nudity, AI-generated and face checks)",
+        "jev" => "Jev (community guideline checks)",
+        "csam" => "CSAM hash lookups",
+        _ => "a check provider",
+    }
+}
+
+/// A provider failed: log it, keep it, alert the owner (rate limited). Never fails itself.
+pub async fn failed(s: &AppState, provider: &str, problem: &str, detail: &str) {
+    let detail: String = detail.chars().take(480).collect();
+    eprintln!("provider {provider} failed: {problem}: {detail}");
+    let row: std::result::Result<Option<(bool, chrono::DateTime<chrono::Utc>)>, _> =
+        sqlx::query_as(
+            "INSERT INTO provider_status(provider,ok,problem,detail,since,checked_at)VALUES($1,false,$2,$3,now(),now())
+             ON CONFLICT(provider) DO UPDATE SET ok=false,problem=excluded.problem,detail=excluded.detail,
+               since=CASE WHEN provider_status.ok THEN now() ELSE provider_status.since END,checked_at=now()
+             RETURNING (alerted_at IS NULL OR alerted_at < now()-make_interval(hours=>$4::int) OR alerted_problem IS DISTINCT FROM $2), since",
+        )
+        .bind(provider)
+        .bind(problem)
+        .bind(&detail)
+        .bind(REALERT_HOURS as i32)
+        .fetch_optional(&s.pool)
+        .await;
+    let Ok(Some((due, since))) = row else {
+        eprintln!("provider {provider}: could not record the failure");
+        return;
+    };
+    if !due {
+        return;
+    }
+    // Claim the alert (another server or the worker may race for it).
+    let claimed = sqlx::query(
+        "UPDATE provider_status SET alerted_at=now(),alerted_problem=$2 WHERE provider=$1 AND (alerted_at IS NULL OR alerted_at < now()-make_interval(hours=>$3::int) OR alerted_problem IS DISTINCT FROM $2)",
+    )
+    .bind(provider)
+    .bind(problem)
+    .bind(REALERT_HOURS as i32)
+    .execute(&s.pool)
+    .await
+    .map(|r| r.rows_affected() == 1)
+    .unwrap_or(false);
+    if !claimed {
+        return;
+    }
+    let effect = if persistent(provider, problem) {
+        "This does not heal by itself: someone has to act (for example top up or upgrade the plan, or replace the key in Vault and redeploy)."
+    } else {
+        "This may be temporary; you get another email if it is still failing in a few hours."
+    };
+    let body = format!(
+        "{} is failing on {}.\n\nProblem: {problem}\nProvider says: {detail}\nFailing since: {since}\n\nWhile it fails, new profile pictures, backgrounds and group photos can't be checked, so nothing is saved; people see \"Photo checks are paused\". Public post AI labels may be missing.\n\n{effect}\n\nState: GET /health/providers, or `socialhub-server providers --probe` on the server.\n",
+        what(provider),
+        s.settings.product_name,
+    );
+    alert(
+        s,
+        &format!(
+            "{}: {} is failing ({problem})",
+            s.settings.product_name,
+            what(provider)
+        ),
+        &body,
+        json!({"kind":"provider_down","provider":provider,"problem":problem}),
+    )
+    .await;
+}
+
+/// A provider answered: mark it healthy (and tell the owner when it had been failing).
+pub async fn worked(s: &AppState, provider: &str) {
+    let was: std::result::Result<Option<(Option<String>, Option<chrono::DateTime<chrono::Utc>>)>, _> =
+        sqlx::query_as(
+            "WITH old AS (SELECT provider,problem,alerted_at FROM provider_status WHERE provider=$1 AND NOT ok)
+             INSERT INTO provider_status(provider,ok,since,checked_at)VALUES($1,true,now(),now())
+             ON CONFLICT(provider) DO UPDATE SET ok=true,problem=NULL,detail=NULL,checked_at=now(),
+               since=CASE WHEN provider_status.ok THEN provider_status.since ELSE now() END,
+               alerted_at=CASE WHEN provider_status.ok THEN provider_status.alerted_at ELSE NULL END,
+               alerted_problem=CASE WHEN provider_status.ok THEN provider_status.alerted_problem ELSE NULL END
+             RETURNING (SELECT problem FROM old),(SELECT alerted_at FROM old)",
+        )
+        .bind(provider)
+        .fetch_optional(&s.pool)
+        .await;
+    if let Ok(Some((Some(problem), alerted))) = was {
+        eprintln!("provider {provider} works again (was: {problem})");
+        if alerted.is_some() {
+            alert(
+                s,
+                &format!("{}: {} works again", s.settings.product_name, what(provider)),
+                &format!(
+                    "{} answers again on {} (it had failed with {problem}). Picture checks work again.\n",
+                    what(provider),
+                    s.settings.product_name
+                ),
+                json!({"kind":"provider_recovered","provider":provider}),
+            )
+            .await;
+        }
+    }
+}
+
+async fn alert(s: &AppState, subject: &str, body: &str, meta: Value) {
+    let Some(to) = s.settings.moderation.admin_email.clone() else {
+        eprintln!("provider alert (no SOCIALHUB_ADMIN_EMAIL): {subject}");
+        return;
+    };
+    let mut mailbox = json!({"email":to,"subject":subject,"body":body});
+    if let (Some(m), Some(extra)) = (mailbox.as_object_mut(), meta.as_object()) {
+        m.extend(extra.clone());
+    }
+    if let Err(e) = crate::api::deliver_email(
+        s,
+        &to,
+        subject,
+        body,
+        &uuid::Uuid::new_v4().to_string(),
+        mailbox,
+    )
+    .await
+    {
+        eprintln!("provider alert email failed: {} ({subject})", e.detail);
+    }
+}
+
+/// Every provider's last state, without the provider's messages (public health endpoint).
+pub async fn status(s: &AppState, details: bool) -> Result<Value> {
+    let rows: Vec<(
+        String,
+        bool,
+        Option<String>,
+        Option<String>,
+        chrono::DateTime<chrono::Utc>,
+        chrono::DateTime<chrono::Utc>,
+    )> = sqlx::query_as(
+        "SELECT provider,ok,problem,detail,since,checked_at FROM provider_status ORDER BY provider",
+    )
+    .fetch_all(&s.pool)
+    .await?;
+    let mut out = serde_json::Map::new();
+    for (provider, ok, problem, detail, since, checked) in rows {
+        let mut v = json!({"ok":ok,"problem":problem,"since":since,"checked_at":checked});
+        if details {
+            v["detail"] = json!(detail);
+        }
+        out.insert(provider, v);
+    }
+    let configured = json!({
+        "sightengine": s.settings.ai_detection.provider == "sightengine",
+        "jev": s.settings.moderation.provider == "jev",
+    });
+    let ok = out.values().all(|v| v["ok"] == true);
+    Ok(json!({"ok":ok,"providers":out,"configured":configured}))
+}
+
+/// A plain grey 256 px PNG (generated here; no real content is ever sent by a probe).
+fn probe_image() -> moderation::Image {
+    let img = image::RgbImage::from_fn(256, 256, |x, y| {
+        let v = 110 + ((x / 32 + y / 32) % 2) as u8 * 40;
+        image::Rgb([v, v, v])
+    });
+    let mut bytes = std::io::Cursor::new(vec![]);
+    let _ = image::DynamicImage::ImageRgb8(img).write_to(&mut bytes, image::ImageFormat::Png);
+    moderation::Image {
+        mime: "image/png",
+        bytes: bytes.into_inner(),
+    }
+}
+
+async fn due(s: &AppState, provider: &str, force: bool) -> bool {
+    if force {
+        return true;
+    }
+    sqlx::query_scalar::<_, bool>(
+        "SELECT checked_at < now()-make_interval(hours=>$2::int) FROM provider_status WHERE provider=$1",
+    )
+    .bind(provider)
+    .bind(PROBE_HOURS as i32)
+    .fetch_optional(&s.pool)
+    .await
+    .ok()
+    .flatten()
+    .unwrap_or(true)
+}
+
+/// Probe the configured providers that nothing checked for [`PROBE_HOURS`] (all with `force`).
+pub async fn probe(s: &AppState, force: bool) -> Result<Value> {
+    let mut probed = vec![];
+    let ai = &s.settings.ai_detection;
+    if ai.provider == "sightengine" && due(s, "sightengine", force).await {
+        match ai_detect::analyze_checked(ai, &probe_image(), "genai").await {
+            Ok(_) => worked(s, "sightengine").await,
+            Err(f) => failed(s, "sightengine", f.problem(), &f.detail()).await,
+        }
+        probed.push("sightengine");
+    }
+    let m = &s.settings.moderation;
+    if m.provider == "jev" && due(s, "jev", force).await {
+        let input = moderation::Input {
+            context: "group_name",
+            text: "Hiking friends".into(),
+            images: vec![],
+        };
+        match moderation::check(m, &input).await {
+            Ok(_) => worked(s, "jev").await,
+            Err(e) => {
+                let cause = e
+                    .extra
+                    .as_ref()
+                    .and_then(|x| x.get("cause"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("moderation_unavailable")
+                    .to_owned();
+                failed(s, "jev", &cause, &e.detail).await
+            }
+        }
+        probed.push("jev");
+    }
+    let mut out = status(s, true).await?;
+    out["probed"] = json!(probed);
+    Ok(out)
+}
+
+/// Whether a failure of this provider and problem is one users should be told about as
+/// "paused" (it needs the owner) rather than "try again in a few minutes".
+pub fn is_persistent(provider: &str, problem: &str) -> bool {
+    persistent(provider, problem)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn used_up_plans_and_refused_keys_need_the_owner() {
+        assert!(is_persistent("sightengine", "quota_exhausted"));
+        assert!(is_persistent("sightengine", "credentials_rejected"));
+        assert!(!is_persistent("sightengine", "timeout"));
+        assert!(!is_persistent("sightengine", "rate_limited"));
+        assert!(is_persistent("jev", "typesafe_http_401"));
+        assert!(is_persistent("jev", "no_provider_route"));
+        assert!(!is_persistent("jev", "typesafe_timeout"));
+        assert!(!is_persistent("jev", "typesafe_http_503"));
+    }
+
+    #[test]
+    fn the_probe_picture_is_a_real_png() {
+        let img = probe_image();
+        assert!(image::load_from_memory(&img.bytes).is_ok());
+    }
+}

@@ -167,6 +167,20 @@ pub struct Verdict {
     /// "Is this a paid partnership or ad?", never a block or a strike. `None` when not asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub paid_promotion: Option<bool>,
+    /// Profile pictures only (`profile_image`, Jev): what the model sees in the photo, the
+    /// fallback when Sightengine can't answer (`profile_images.rs`). `None` when not asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub photo: Option<PhotoSignals>,
+}
+
+/// Jev's reading of a profile photo: the probabilities (0–1) that it is AI-generated or a
+/// drawing/rendering rather than a camera photo, that it shows explicit nudity or sexual content
+/// (swimwear is fine), and that it shows one person's face clearly.
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct PhotoSignals {
+    pub ai_generated: f64,
+    pub explicit: f64,
+    pub clear_face: f64,
 }
 impl Verdict {
     pub fn value(&self) -> Value {
@@ -220,6 +234,7 @@ fn verdict(
         latency_ms: started.elapsed().as_millis() as u64,
         calls,
         paid_promotion: None,
+        photo: None,
     }
 }
 
@@ -371,6 +386,22 @@ fn mock(input: &Input, started: Instant) -> Verdict {
     if input.context == "public_post" {
         v.paid_promotion = Some(MOCK_PROMOTION.iter().any(|p| text.contains(p)));
     }
+    if input.context == "profile_image" {
+        // The same generated markers as the AI-detection mock, read from the largest size.
+        v.photo = input
+            .images
+            .last()
+            .and_then(crate::ai_detect::mock_analysis)
+            .map(|a| PhotoSignals {
+                ai_generated: a.ai_generated,
+                explicit: a.explicit,
+                clear_face: if crate::profile_images::face_ok(&a.faces) {
+                    0.95
+                } else {
+                    0.05
+                },
+            });
+    }
     v
 }
 
@@ -459,6 +490,15 @@ fn jev_questions(context: &str) -> Value {
             "criteria": categories.iter().map(|c| (c.to_string(), json!(reason_label(c)))).collect::<serde_json::Map<_, _>>(),
         },
     });
+    if context == "profile_image" {
+        for (name, instructions, yes, no) in PHOTO_QUESTIONS {
+            questions[name] = json!({
+                "type": "choice",
+                "instructions": instructions,
+                "criteria": {"yes": yes, "no": no},
+            });
+        }
+    }
     if context == "public_post" {
         questions["paid_promotion"] = json!({
             "type": "choice",
@@ -470,6 +510,46 @@ fn jev_questions(context: &str) -> Value {
         });
     }
     questions
+}
+
+/// Extra questions for a profile photo (`profile_image`): the same answers Sightengine gives
+/// (AI generation, explicit content, a clear face), used when Sightengine can't answer.
+const PHOTO_QUESTIONS: [(&str, &str, &str, &str); 3] = [
+    (
+        "ai_generated",
+        "Is this picture AI-generated, a digital rendering, a drawing or an illustration, rather than a real camera photo?",
+        "AI-generated, rendered, drawn or illustrated.",
+        "A real photo taken with a camera (filters and ordinary edits are fine).",
+    ),
+    (
+        "explicit",
+        "Does this picture show nudity or sexual content (sexual activity, sexual display, exposed genitals or female nipples, erotica)? Swimwear, bikinis, cleavage and shirtless men are fine.",
+        "Shows nudity or sexual content.",
+        "No nudity or sexual content.",
+    ),
+    (
+        "clear_face",
+        "Does this picture clearly show the face of a real person, large enough to recognise them (a face filling at least about a sixth of the picture's width, not hidden by a mask, heavy sunglasses or the back of the head)?",
+        "A person's face is clearly visible and recognisable.",
+        "No face, a face too small, hidden or turned away, or not a person.",
+    ),
+];
+
+/// The photo answers (`profile_image`), each as the probability of `yes`.
+pub fn photo_signals(answers: &Value) -> Option<PhotoSignals> {
+    let p = |name: &str| -> Option<f64> {
+        let (label, table) = choice(answers, name)?;
+        Some(probability(
+            table,
+            "yes",
+            if label == "yes" { 1.0 } else { 0.0 },
+        ))
+    };
+    Some(PhotoSignals {
+        ai_generated: p("ai_generated")?,
+        explicit: p("explicit")?,
+        clear_face: p("clear_face")?,
+    })
 }
 
 /// The `paid_promotion` answer (public posts): yes when its probability is at least one half.
@@ -497,6 +577,7 @@ fn jev_state(input: &Input, assets: &[String]) -> Value {
         return json!({"policy":TAG_POLICY,"kind":"Interest tag","text":tag,"images":[]});
     }
     let kind = match input.context {
+        "profile_image" => "Profile picture or background (the same picture in up to three sizes)",
         "public_comment" => "Public comment",
         "report_post" => "Reported post",
         "report_comment" => "Reported comment",
@@ -676,6 +757,9 @@ async fn jev(s: &ModerationSettings, input: &Input, started: Instant) -> Result<
                         if let Some((outcome, category, p)) = decide(s, &v["answers"]) {
                             let mut verdict = verdict("jev", outcome, &category, p, started, calls);
                             verdict.paid_promotion = paid_promotion(&v["answers"]);
+                            if input.context == "profile_image" {
+                                verdict.photo = photo_signals(&v["answers"]);
+                            }
                             return Ok(verdict);
                         }
                         cause = "typesafe_unexpected_answer".into();
@@ -710,6 +794,9 @@ async fn jev(s: &ModerationSettings, input: &Input, started: Instant) -> Result<
                         if let Some((outcome, category, p)) = decide(s, &v["answers"]) {
                             let mut verdict = verdict("jev", outcome, &category, p, started, calls);
                             verdict.paid_promotion = paid_promotion(&v["answers"]);
+                            if input.context == "profile_image" {
+                                verdict.photo = photo_signals(&v["answers"]);
+                            }
                             return Ok(verdict);
                         }
                     }

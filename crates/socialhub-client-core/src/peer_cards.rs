@@ -212,7 +212,13 @@ impl<T: Transport> Client<T> {
         }
         let previous = self.state["profile"]["version"].as_u64().unwrap_or(0);
         let version = (previous + 1).max((self.wall_clock)());
-        self.state["profile"] = json!({"username":name,"version":version});
+        // Only the name and the version change: the private picture and background (their
+        // keys live here) stay. Replacing the whole profile here once dropped them.
+        if !self.state["profile"].is_object() {
+            self.state["profile"] = json!({});
+        }
+        self.state["profile"]["username"] = json!(name);
+        self.state["profile"]["version"] = json!(version);
     }
 
     /// Ids of the active connections in the local cache (sorted).

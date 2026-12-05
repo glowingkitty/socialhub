@@ -75,6 +75,7 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/client-config", get(config))
         .route("/health", get(health))
+        .route("/health/providers", get(provider_health))
         .route("/public/preview", get(public_preview))
         .route("/public/posts/{id}/replies", get(public_replies))
         // A post opened by share link shows its author's profile: guests see the public posts.
@@ -107,6 +108,11 @@ async fn config(State(s): State<AppState>) -> Json<Value> {
 async fn health(State(s): State<AppState>) -> Result<Json<Value>> {
     sqlx::query("SELECT 1").execute(&s.pool).await?;
     Ok(Json(json!({"status":"ok","version":"0.1.0"})))
+}
+
+/// The check providers' last state (`provider_health.rs`), without their messages.
+async fn provider_health(State(s): State<AppState>) -> Result<Json<Value>> {
+    Ok(Json(crate::provider_health::status(&s, false).await?))
 }
 
 #[derive(sqlx::FromRow)]

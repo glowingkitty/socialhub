@@ -181,6 +181,9 @@ impl<T: Transport> Client<T> {
                 }
             }
             if changed {
+                // Connections get the picture back with the next peer cards.
+                let previous = self.state["profile"]["version"].as_u64().unwrap_or(0);
+                self.state["profile"]["version"] = json!((previous + 1).max((self.wall_clock)()));
                 self.persist()?;
             }
         }
@@ -304,6 +307,16 @@ impl<T: Transport> Client<T> {
         };
         let meta = self.get(&format!("/people/{id}/profile-image/meta"))?;
         let own = person == "me";
+        // The server keeps a private picture (or background) this device lost track of (an
+        // older device state, a username sync that dropped it): take it back from the owner's
+        // encrypted record, which holds its keys. Best effort; the status stays honest.
+        if own
+            && ((meta["private"] == true && self.state["profile"]["image"].is_null())
+                || (meta["private_background"] == true
+                    && self.state["profile"]["background"].is_null()))
+        {
+            let _ = self.restore_profile_image();
+        }
         let private_image = if own {
             self.state["profile"]["image"].clone()
         } else {

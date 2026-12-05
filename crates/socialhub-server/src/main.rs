@@ -42,6 +42,11 @@ enum Command {
         port: u16,
     },
     Maintain,
+    /// State of the check providers (Sightengine, Jev, CSAM lookups); `--probe` asks them now.
+    Providers {
+        #[arg(long)]
+        probe: bool,
+    },
     /// Human review of held posts and reports.
     Moderation {
         #[command(subcommand)]
@@ -318,9 +323,22 @@ async fn main() -> anyhow::Result<()> {
                 .await
                 .map_err(|e| anyhow::anyhow!(e.detail))?
         ),
+        Command::Providers { probe } => println!(
+            "{}",
+            if probe {
+                socialhub_server::provider_health::probe(&state, true).await
+            } else {
+                socialhub_server::provider_health::status(&state, true).await
+            }
+            .map_err(|e| anyhow::anyhow!(e.detail))?
+        ),
         Command::Worker { interval } => loop {
             if let Err(e) = socialhub_server::worker::maintain(&state).await {
                 eprintln!("maintenance failed: {}", e.detail)
+            }
+            // Notice a provider outage without anyone uploading (at most every few hours).
+            if let Err(e) = socialhub_server::provider_health::probe(&state, false).await {
+                eprintln!("provider probe failed: {}", e.detail)
             }
             tokio::time::sleep(std::time::Duration::from_secs(interval)).await;
         },

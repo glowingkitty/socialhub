@@ -213,15 +213,36 @@ async fn check(
         return Err(reject("image_not_allowed"));
     }
     if csam.unavailable {
+        crate::provider_health::failed(&s, "csam", "unavailable", "a hash provider gave no answer")
+            .await;
         return Err(ApiError::new(503, "image_check_unavailable"));
     }
-    // 2. Community guidelines (Jev): a profile image is never held for later review.
-    let verdict = crate::moderation_flow::check(&s, "profile_image", "", images.clone())
-        .await
-        .map_err(|_| ApiError::new(503, "image_check_unavailable"))?;
+    // 2. Community guidelines (Jev): a profile image is never held for later review. Jev also
+    //    reads the photo (AI-generated, explicit, a clear face): the fallback for step 3.
+    let verdict = match crate::moderation_flow::check(&s, "profile_image", "", images.clone()).await
+    {
+        Ok(v) => {
+            if v.provider == "jev" {
+                crate::provider_health::worked(&s, "jev").await;
+            }
+            v
+        }
+        Err(e) => {
+            let cause = e
+                .extra
+                .as_ref()
+                .and_then(|x| x.get("cause"))
+                .and_then(Value::as_str)
+                .unwrap_or("moderation_unavailable")
+                .to_owned();
+            crate::provider_health::failed(&s, "jev", &cause, &e.detail).await;
+            return Err(unavailable("jev", &cause));
+        }
+    };
     if verdict.outcome == Outcome::Review && verdict.provider == "none" {
         // No guideline checker configured: nothing is saved unchecked.
-        return Err(ApiError::new(503, "image_check_unavailable"));
+        crate::provider_health::failed(&s, "jev", "not_configured", "no moderation provider").await;
+        return Err(unavailable("jev", "not_configured"));
     }
     if verdict.outcome != Outcome::Allow {
         let result =
@@ -229,7 +250,8 @@ async fn check(
         record(&s, &a.id, &d.kind, &hashes, false, &result).await?;
         return Err(reject("image_guidelines"));
     }
-    // 3. Nudity, AI generation and (private) a clear face, on the largest variant.
+    // 3. Nudity, AI generation and (private) a clear face, on the largest variant: Sightengine,
+    //    or Jev's reading of the same photo when Sightengine can't answer.
     let ai_settings = &s.settings.ai_detection;
     let largest = images.last().expect("one variant");
     let models = if private {
@@ -237,36 +259,85 @@ async fn check(
     } else {
         "genai,nudity-2.1"
     };
-    let analysis = crate::ai_detect::analyze(ai_settings, largest, models).await;
-    let Some(analysis) = analysis else {
-        if ai_settings.provider == "none" && !private {
-            // Public images without the AI/nudity service: guideline check only, no label.
-            let result = json!({"ai_generated":null,"ai":false});
-            let id = record(&s, &a.id, &d.kind, &hashes, true, &result).await?;
-            return Ok(Json(
-                json!({"check_id":id,"ok":true,"ai":false,"ai_generated":null,"sha256s":hashes}),
-            ));
-        }
-        return Err(ApiError::new(503, "image_check_unavailable"));
+    let analysis = if ai_settings.provider == "none" {
+        Err(crate::ai_detect::Failure::NotConfigured)
+    } else {
+        crate::ai_detect::analyze_checked(ai_settings, largest, models).await
     };
-    let ai = analysis.ai_generated >= ai_settings.threshold;
-    let code = if analysis.explicit >= crate::ai_detect::EXPLICIT_AT {
+    let (ai_generated, explicit, face, checked_by) = match analysis {
+        Ok(analysis) => {
+            crate::provider_health::worked(&s, "sightengine").await;
+            let face = !private || face_ok(&analysis.faces);
+            (
+                Some(analysis.ai_generated),
+                analysis.explicit,
+                face,
+                "sightengine",
+            )
+        }
+        Err(failure) => {
+            if ai_settings.provider != "none" {
+                crate::provider_health::failed(
+                    &s,
+                    "sightengine",
+                    failure.problem(),
+                    &failure.detail(),
+                )
+                .await;
+            }
+            match &verdict.photo {
+                Some(p) => (
+                    Some(p.ai_generated),
+                    p.explicit,
+                    !private || p.clear_face >= JEV_FACE_AT,
+                    "jev",
+                ),
+                None if ai_settings.provider == "none" && !private => {
+                    // Public images without the AI/nudity service and no photo reading:
+                    // guideline check only, no label.
+                    let result = json!({"ai_generated":null,"ai":false});
+                    let id = record(&s, &a.id, &d.kind, &hashes, true, &result).await?;
+                    return Ok(Json(
+                        json!({"check_id":id,"ok":true,"ai":false,"ai_generated":null,"sha256s":hashes}),
+                    ));
+                }
+                None => return Err(unavailable("sightengine", failure.problem())),
+            }
+        }
+    };
+    let ai = ai_generated.is_some_and(|g| g >= ai_settings.threshold);
+    let code = if explicit >= crate::ai_detect::EXPLICIT_AT {
         Some("image_explicit")
     } else if private && ai {
         Some("image_ai_generated")
-    } else if private && !face_ok(&analysis.faces) {
+    } else if private && !face {
         Some("image_no_face")
     } else {
         None
     };
-    let result = json!({"ai_generated":analysis.ai_generated,"ai":ai,"explicit":analysis.explicit,"faces":analysis.faces.len(),"code":code});
+    let result = json!({"ai_generated":ai_generated,"ai":ai,"explicit":explicit,"face":face,"by":checked_by,"code":code});
     let id = record(&s, &a.id, &d.kind, &hashes, code.is_none(), &result).await?;
     if let Some(code) = code {
         return Err(reject(code));
     }
     Ok(Json(
-        json!({"check_id":id,"ok":true,"ai":ai,"ai_generated":analysis.ai_generated,"sha256s":hashes}),
+        json!({"check_id":id,"ok":true,"ai":ai,"ai_generated":ai_generated,"sha256s":hashes}),
     ))
+}
+
+/// Jev's "clear face" probability needed for a private photo (Sightengine's face rule is
+/// [`FACE_MIN_WIDTH`] and [`FACE_MIN_PROB`]).
+pub const JEV_FACE_AT: f64 = 0.6;
+
+/// The picture could not be checked. A provider that needs the owner (a used-up plan, a refused
+/// key, none configured) gives `image_check_paused`: the owner is alerted and people are told the
+/// checks are paused, not to keep trying. Anything else may pass: `image_check_unavailable`.
+fn unavailable(provider: &str, problem: &str) -> ApiError {
+    if crate::provider_health::is_persistent(provider, problem) {
+        ApiError::new(503, "image_check_paused")
+    } else {
+        ApiError::new(503, "image_check_unavailable").retry_after(60)
+    }
 }
 
 /// A passed check of this account and kind that is still fresh.

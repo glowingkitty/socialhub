@@ -296,6 +296,8 @@ pub async fn check(
     };
     let mut worst: Option<Verdict> = None;
     let (mut calls, mut latency, mut promotion) = (0, 0, None::<bool>);
+    // Profile photos: the strictest reading over all groups (highest AI and explicit, lowest face).
+    let mut photo: Option<moderation::PhotoSignals> = None;
     for group in groups {
         let v = moderation::check(
             s,
@@ -310,6 +312,16 @@ pub async fn check(
         latency += v.latency_ms;
         if let Some(p) = v.paid_promotion {
             promotion = Some(promotion.unwrap_or(false) || p);
+        }
+        if let Some(p) = &v.photo {
+            photo = Some(match photo {
+                None => p.clone(),
+                Some(q) => moderation::PhotoSignals {
+                    ai_generated: q.ai_generated.max(p.ai_generated),
+                    explicit: q.explicit.max(p.explicit),
+                    clear_face: q.clear_face.min(p.clear_face),
+                },
+            });
         }
         let rank = |o: Outcome| match o {
             Outcome::Allow => 0,
@@ -327,6 +339,7 @@ pub async fn check(
     v.calls = calls;
     v.latency_ms = latency;
     v.paid_promotion = promotion;
+    v.photo = photo;
     Ok(v)
 }
 
@@ -428,6 +441,7 @@ pub async fn moderate_post_nudged(
             latency_ms: 0,
             calls: 0,
             paid_promotion: None,
+            photo: None,
         }),
     };
     // Explicit nudity in public media (swimwear and the like are fine): not allowed.
@@ -444,6 +458,7 @@ pub async fn moderate_post_nudged(
                     latency_ms: v.latency_ms,
                     calls: v.calls,
                     paid_promotion: v.paid_promotion,
+                    photo: None,
                 }),
                 _ => Ok(v),
             }
