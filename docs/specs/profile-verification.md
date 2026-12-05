@@ -85,7 +85,7 @@ below 0.08 / 0.10. Unit tests project a synthetic 3D face at known angles.
   an on-device OS framework and the core makes no request for it.
 - **Web too, or only native?** **Both.** The web runs the same Rust code as WASM (SIMD, in a Web
   Worker; WebGPU is not needed). Download for a verification, once per browser and then cached:
-  face WASM 2.5–3.8 MB + packed SFace 6.2 MB + YuNet 0.2 MB = **about 9–10 MB gzip** (was 47 MB:
+  face WASM 3.4 MB + packed SFace 6.2 MB + YuNet 0.2 MB = **about 9.8 MB gzip** (was 47 MB:
   MediaPipe WASM 4.2 + landmark model 3.3 + our WASM 3.7 + SFace 35.9). Nothing of it loads unless
   someone starts a check or a verified person replaces their private picture. The size is checked by
   the real-backend test (≤ 10.5 MB gzip including tolerance, logged per file).
@@ -95,7 +95,7 @@ below 0.08 / 0.10. Unit tests project a synthetic 3D face at known angles.
 | Face detection, 5 landmarks (camera check) | YuNet `face_detection_yunet_2023mar.onnx` in `socialhub-face` (WASM) | Vision (`VNDetectFaceLandmarksRequest`) | MIT / MIT — Vision is part of the OS | 0.23 MB |
 | Face detection for picture comparison | YuNet (same file) | YuNet (same file, bundled) | MIT | 0.23 MB |
 | Face embedding | SFace, packed (`face_recognition_sface_2021dec.shface`) | the same file | Apache-2.0 / Apache-2.0 | 7.1 MB (original 38.7 MB) |
-| Inference engine | tract-onnx 0.23.11 (pure Rust) in `socialhub-face` WASM | the same crate linked into `socialhub-apple-core` | MIT OR Apache-2.0 | WASM 2.5–3.8 MB gzip |
+| Inference engine | tract-onnx 0.23.11 (pure Rust) in `socialhub-face` WASM | the same crate linked into `socialhub-apple-core` | MIT OR Apache-2.0 | WASM 3.4 MB gzip (11.7 MB raw) |
 
 **Packing** (`crates/socialhub-face/src/pack.rs`, `face-pack`): convolution weights become 8-bit
 per output channel, the large final layer 4-bit in groups of 32 with half-precision scales, the rest
@@ -232,7 +232,7 @@ expires_at, packet.
 
 - Accept SFace's undocumented training data, or ask for a different model / commercial SDK.
 - Threshold tuning on a licensed benchmark (FAR target, for example 1e-4).
-- Web model download: solved on 5 Dec 2026 (about 9–10 MB gzip, see "The answers").
+- Web model download: solved on 5 Dec 2026 (about 9.8 MB gzip, see "The answers").
 
 ## Manual test with a real camera (Marco)
 

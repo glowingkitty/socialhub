@@ -27,6 +27,13 @@ strip = true
 # the web (docs/specs/profile-verification.md "Models").
 [profile.face-wasm]
 inherits = "release"
+opt-level = "s"
 lto = "fat"
 codegen-units = 1
 panic = "abort"
+# Full speed for tract's compute kernels only: 3.4 MB gzip at 36 ms per camera frame, against
+# 3.8 MB at 29 ms (everything at 3) or 2.5 MB at 46 ms (everything at "s"); measured 5 Dec 2026.
+[profile.face-wasm.package.tract-linalg]
+opt-level = 3
+[profile.face-wasm.package.tract-core]
+opt-level = 3
