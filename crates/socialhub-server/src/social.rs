@@ -159,6 +159,11 @@ struct GrantQuery {
     epoch_ids: String,
 }
 #[derive(Deserialize)]
+struct LinkQuery {
+    /// Up to 100 comma-separated connection ids; without it, every link.
+    peer_ids: Option<String>,
+}
+#[derive(Deserialize)]
 pub(crate) struct Page {
     pub(crate) before: Option<i64>,
     #[serde(default = "thirty")]
@@ -2659,13 +2664,31 @@ async fn links_create(
     Ok(Json(json!({ "created": created.len() })))
 }
 /// This account's audience links, for its other devices: `{links: [{id, peer_id,
-/// owner_envelope, pq}]}`, oldest first.
-async fn links_own(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+/// owner_envelope, pq}]}`, oldest first; `peer_ids` limits them to some connections.
+async fn links_own(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Query(q): Query<LinkQuery>,
+) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
+    let peers: Option<Vec<String>> = match &q.peer_ids {
+        Some(list) => {
+            let ids: Vec<String> = list.split(',').map(str::to_owned).collect();
+            if ids.len() > 100 {
+                return Err(ApiError::invalid("invalid_batch"));
+            }
+            for id in &ids {
+                opaque_id(id)?;
+            }
+            Some(ids)
+        }
+        None => None,
+    };
     let rows: Vec<(String, String, Value, bool)> = sqlx::query_as(
-        "SELECT id, peer_id, owner_envelope, pq FROM audience_links WHERE owner_id=$1 ORDER BY created_at, id",
+        "SELECT id, peer_id, owner_envelope, pq FROM audience_links WHERE owner_id=$1 AND ($2::text[] IS NULL OR peer_id=ANY($2)) ORDER BY created_at, id",
     )
     .bind(&a.id)
+    .bind(&peers)
     .fetch_all(&s.pool)
     .await?;
     Ok(Json(

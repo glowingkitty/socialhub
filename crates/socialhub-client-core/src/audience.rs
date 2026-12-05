@@ -249,7 +249,12 @@ impl<T: Transport> Client<T> {
         if !peers.iter().any(|c| needs(self, &c["peer"])) {
             return Ok(());
         }
-        self.load_own_links()?;
+        let wanted: Vec<String> = peers
+            .iter()
+            .filter(|c| needs(self, &c["peer"]))
+            .filter_map(|c| c["peer"]["id"].as_str().map(str::to_owned))
+            .collect();
+        self.load_own_links(&wanted)?;
         let missing: Vec<Value> = peers
             .iter()
             .map(|c| c["peer"].clone())
@@ -287,8 +292,13 @@ impl<T: Transport> Client<T> {
 
     /// This account's links from the server (made by any of its devices), opened with the
     /// master key. A hybrid link wins over a classical one for the same connection.
-    fn load_own_links(&mut self) -> Result<()> {
-        let r = self.get("/audiences/links")?;
+    fn load_own_links(&mut self, peers: &[String]) -> Result<()> {
+        // A few new connections: ask for just their links; many (a new device): all of them.
+        let r = if peers.len() <= 100 {
+            self.query("/audiences/links", "peer_ids", &peers.join(","))?
+        } else {
+            self.get("/audiences/links")?
+        };
         for l in array(&r["links"])? {
             let (id, peer) = (text(&l["id"])?, text(&l["peer_id"])?);
             let current = &self.state["audience_links"][peer];

@@ -1,6 +1,7 @@
 # Post-quantum readiness: research, audit and migration plan
 
-Status: research and audit done 5 Dec 2026; implementation status in the last section.
+Status: research and audit done 5 Dec 2026; implementation status in §6; follow-up assessment,
+AES-256 calls and cheaper audience rotations in §7.
 
 ## 1. What actually happened ("encryption has been broken")
 
@@ -300,7 +301,7 @@ There is no separate CryptoKit path to keep in sync.
 | 3. Downgrade rule | Done. A pinned or verified PQ identity forces `require_pq`; a later response without `pq` is filled from the pin, and a different one is `identity_changed`. The server refuses to drop or replace a stored PQ identity. |
 | 4. Pairing v2 | Done. X-Wing pairing key, `sha256:` commitment in the link (the link stays QR-sized, under 200 characters), key fetched by pair id and checked, grant v2 for the master key, `require_pq` on open. Legacy 32-byte pairing keys still work. |
 | 5. MLS | Done. New chats use `openmls-pq` (0x004E); devices publish packages for both suites; `recover_chat` moves a classical chat to the hybrid suite (one-way, owner-only server step) once every member device has a hybrid package, otherwise it keeps the suite so recovery never fails. **Gap:** mls-rs stays classical (test/comparison adapter only). |
-| 6. Calls | Hybrid through MLS (5); frame cipher stays AES-128-GCM (documented above). |
+| 6. Calls | Done, revised in §7: frames are AES-256-GCM, and call keys come only from hybrid MLS chats. |
 | 7. Signatures | As decided: packet and post signatures stay Ed25519; the ML-DSA key is pinned now. |
 | 8. TLS | Done (§5). **Gap:** SMTP via lettre still uses its own classical rustls config. Email carries no end-to-end secrets. Web Push (P-256, RFC 8291) is fixed by the standard. |
 | 9. Migration | Done. Accounts migrate at their next sign-in (`ensure_pq_identity`; a race with another device adopts that device's keys). Audiences track whether every grant is v2 (`pq` in the signed manifest) and rotate once when every connection has a PQ identity. |
@@ -410,3 +411,123 @@ What this means:
 - Possible later work if large audiences become common: send rotations in parallel batches
   (the time is mostly upload and server inserts, not crypto: 0.19 ms per recipient on the
   client).
+
+## 7. Follow-up (5 Dec 2026): is hybrid still right, AES-256 calls, cheaper rotations
+
+### 7.1 Assessment of the news since §1
+
+What was checked (news from the last weeks, up to 5 Dec 2026):
+
+- **Reported breaks.** No deployed encryption was broken. No quantum computer has factored any
+  RSA key of a deployed size; the 2026 factoring records are classical. The "RSA broken"
+  headlines of late November were misreadings of Anthropic's lattice papers (§1).
+- **The lattice papers** ([The Hacker News](https://thehackernews.com/2026/12/anthropics-ai-discovers-new-attack-on.html)):
+  a quasi-polynomial *quantum* algorithm for some Ring/Module-LWE problems. CIRG (21
+  cryptographers) and the UK NCSC say it is no threat to ML-KEM or ML-DSA at real parameter
+  sizes ("galactic" cost); brute force would be faster. It does lower long-term confidence in
+  structured lattices, which is the reason to keep a non-lattice partner (X25519) in the hybrid.
+- **Quantum hardware.** IBM reported 70 error-corrected logical qubits in an unreviewed preprint
+  ([ScienceDaily](https://www.sciencedaily.com/releases/2026/11/261123231244.htm)); reviewers note
+  these are error-*detected* qubits, not fault-tolerant ones. Resource estimates for RSA-2048 keep
+  falling (about 100,000 physical qubits in a March 2026 vendor estimate,
+  [report](https://www.fanaticalfuturist.com/2026/03/using-quantum-computers-to-break-global-encryption-just-got-10-times-easier/)),
+  but today's machines are orders of magnitude short. "Harvest now, decrypt later" remains the
+  real risk for stored data.
+- **NIST.** IR 8547 is final (October 2026,
+  [summary](https://quantumcomputingreport.com/nist-releases-final-ir-8547-establishing-definitive-post-quantum-cryptography-transition-timeline-and-deprecation-schedules/)):
+  quantum-vulnerable algorithms (RSA, ECDH, EdDSA) are deprecated after 2030 and disallowed after
+  2035; ML-KEM-768 is the recommended default; HQC is still being standardised. No change to
+  ML-KEM.
+- **BSI.** TR-02102-1 version 2026-01
+  ([summary](https://postquantum.com/security-pqc/bsi-tr-02102-cryptographic-guideline-update/))
+  recommends **hybrid** key establishment (classical plus PQ KEM), classical-only key agreement
+  only until the end of 2031, and AES with 256-bit keys where long-term protection matters.
+- **NSA.** CNSA 2.0 ([FAQ](https://media.defense.gov/2022/Sep/07/2003071836/-1/-1/0/CSI_CNSA_2.0_FAQ_.PDF))
+  and the 2 Dec advisory (§1) name ML-KEM-1024, ML-DSA-87 and AES-256 for national-security
+  systems and ask for faster migration; hybrid TLS (X25519MLKEM768) is accepted on the way.
+- **X-Wing** is at draft-11 in the CFRG ([datatracker](https://datatracker.ietf.org/doc/draft-connolly-cfrg-xwing-kem/));
+  no change to the construction we use.
+
+**Verdict: the hybrid approach is still correct and proportionate.**
+
+- Correct: every body now agrees on hybrid (BSI explicitly, CIRG after the lattice papers, NSA for
+  the transition). X-Wing keeps X25519 next to ML-KEM-768, so a lattice surprise leaves us no
+  worse than classical, and a quantum computer leaves us no worse than ML-KEM.
+- Proportionate: ML-KEM-768 is NIST's default and BSI-compliant. ML-KEM-1024 (CNSA 2.0) is for
+  national-security systems; for a social app it would add 30 % to every grant for no
+  practical gain, so we stay at 768. Signatures stay Ed25519 with the ML-DSA-65 identity pinned
+  (forgery needs a *running* quantum computer; recording traffic gives nothing to forge).
+- The one place where we were below current guidance was the call frame cipher (AES-128): BSI
+  and CNSA 2.0 prefer AES-256, and LiveKit's Apple frame cryptor now takes 256-bit keys. Fixed in
+  7.2. The remaining cost problem (rotation size at 5,000 readers) is fixed in 7.3.
+
+### 7.2 Calls
+
+- Frames are **AES-256-GCM** on all platforms: `socialhub-crypto/src/calls.rs` (32-byte frame
+  keys, call-secret salt `socialhub-call-v2`), web `calls/frame-worker.ts`
+  (`{name: "AES-GCM", length: 256}`) and Apple `WebRTCCallMedia.swift`
+  (`LKRTCFrameCryptorKeyProvider(..., keySize: 256)`). An AES-128 frame from an older build does
+  not open (tested); calls are live only, so there is nothing to migrate.
+- **Call keys come only from the hybrid exchange.** The call secret is derived from the MLS
+  archive exporter of the chat's epoch. Before this change a chat still on the classical suite
+  (0x0001) produced call keys too. Now `call_archive_key` refuses (`call_needs_update`) unless the
+  local MLS group runs the hybrid suite `openmls-pq` (0x004E, X-Wing). Starting a call in a
+  classical chat first upgrades it when the caller owns it and every member device has a hybrid
+  package (the one-way `recover_chat` upgrade from §6); otherwise the caller sees "Calls need
+  everyone in this chat on the current app version." Test:
+  `calls_only_use_keys_of_hybrid_chats_and_a_classical_chat_moves_up_first`.
+- Existing chats: classical chats move to the hybrid suite automatically at their next recovery
+  or the first call by their owner; no data is wiped.
+
+### 7.3 Cheaper audience rotations: link keys
+
+Before, every audience version sent each reader its own X-Wing grant plus an Ed25519 signature:
+about 1.9 KB and one KEM encapsulation per reader per rotation.
+
+Now each connection gets one **link key** (32 random bytes), sent once in a signed hybrid grant
+(`/audiences/links`, migration 0048) and kept by the author sealed with the master key, so other
+devices of the author load it. Each new version seals its key per reader under that reader's link
+(grant v3: XChaCha20-Poly1305, context bound to author, reader and version; about 400 bytes as
+stored, no KEM and no signature).
+
+Why this does not weaken protection:
+
+- Only the author and that reader ever hold the link key; it went out in a hybrid grant, so a
+  recording attacker still has to break X-Wing once per reader, as before.
+- A removed reader gets no grant for later versions, so they cannot open new posts (tested).
+- Whoever can open a reader's link could already open every grant to that reader; nothing new
+  is exposed.
+- Forgery: the server accepts a v3 grant only with the author's own link to exactly that
+  recipient and without a signature; readers accept it only if it opens under their link with the
+  exact context. The server counts a version as post-quantum only when every link it uses is
+  hybrid. A classical link (a reader without a PQ identity yet) is replaced once they have one.
+- Close friends: real keys and decoys are sealed the same way and are the same size.
+
+Migration: automatic. The next rotation or key share creates the links (one hybrid grant per
+connection, once) and switches to v3 grants. Old grants and posts stay readable.
+
+Test: `rotations_reuse_one_hybrid_link_per_reader_and_the_server_checks_every_link_grant`.
+
+Measured with `scripts/e2b.sh bench` (E2B, 8 vCPU, release build), 5,000 readers with PQ
+identities. Before: 5d566f37 (`E2B bench passed 5d566f379fd7 14m11s`). After: link keys
+(`E2B bench passed bacbad1c1d2b 10m20s`; new-connection row from the final commit, see below).
+Time is end to end against the server; upload is what the author's device sends.
+
+| Scenario (5,000 PQ readers) | Before | After | Change |
+|---|---|---|---|
+| Rotation after a removal (met + close), eager | 3.41 s, 18.4 MiB | 0.48 s, 3.89 MiB | 7.1× faster, 4.7× less upload |
+| Next post with a lazy rotation | not measured separately | 0.55 s, 3.89 MiB | |
+| Close-friend demotion (close rotation) | 1.95 s, 9.21 MiB | 0.43 s, 1.97 MiB | 4.6× faster, 4.7× less upload |
+| Initial grants (met + close) | 1.75 s, 9.19 MiB | 0.27 s, 1.95 MiB | 6.6× faster, 4.7× less upload |
+| One-time link setup (first rotation after the update) | n/a | 3.96 s, 12.4 MiB | once per author |
+| Client crypto per reader and rotation | 155–205 µs (X-Wing + Ed25519) | 4.6 µs (XChaCha20-Poly1305) | 34× less |
+| Grant keys to one newly met person | 172 ms, 42 KiB down | NEW_PERSON | |
+| Post without rotation | 31 ms | 20 ms | unchanged path |
+
+- A rotation for 5,000 readers is now well under the 2 s target (it was 3.4 s), and a PQ
+  rotation costs the same as a classical one did: the size no longer depends on the KEM.
+- The expensive hybrid grant is paid once per connection (the link), not once per rotation.
+  The first rotation after the update makes all links at once (3.96 s, 12.4 MiB at 5,000
+  readers); every later one is cheap.
+- Readers open one extra grant (the link) once per author; after that a v3 grant opens with one
+  symmetric decryption.
