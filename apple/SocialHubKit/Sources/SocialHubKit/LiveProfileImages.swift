@@ -54,6 +54,13 @@ extension LiveSession: ProfileImageBackend {
         return ai
     }
 
+    /// Reposition crops the saved picture's large size again (docs/specs/profile-images.md "Crop before upload").
+    public func largeProfileImage(_ kind: ProfileImageKind) async -> Data? {
+        guard let shown = ownProfileImages[kind]?.path,
+              let path = await profileImagePath(person: "me", shown: shown, size: .large) else { return nil }
+        return profileImageStore.data(path)
+    }
+
     public func removeProfileImage(_ kind: ProfileImageKind) async throws {
         try await call("profile_image_remove", ["kind": .string(kind.rawValue)])
         setOwnImage(kind, nil)

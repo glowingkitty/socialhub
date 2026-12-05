@@ -1,7 +1,8 @@
 // Profile backgrounds and the own-profile tap-to-edit sheets: the background picker in every
 // state of the web's bare preview (ProfileBackgroundPicker.preview.ts; `-SHProfileBackgroundPreview
-// <variant>`): empty, preparing, positioning with the two-frame crop editor (header shape and
-// People card, zoom sliders), "Save position" for a reposition, checking, the rejections with the
+// <variant>`): empty, preparing, cropping in the one crop editor (the header's wide frame with
+// its curved edge, zoom slider; docs/specs/profile-images.md "Crop before upload"), "Save
+// position" for a reposition, checking, the rejections with the
 // exact web sentences, "Try again", saved, the public AI label and the compact sheet slots; the
 // signup step "Add a background" (`-SHSignupBackgroundPreview empty|any`, step 3 of 4); the
 // Profile pictures and Backgrounds sheets (`-SHProfileMediaSheetPreview <variant>`); and a demo
@@ -9,7 +10,7 @@
 // Named screenshots match the web states listed in apple/README.md (profile-background-picker-*,
 // profile-background-step-*, profile-media-sheet-*, person-header-background, people-card-background).
 //
-// Web counterparts: frontend/src/lib/components/ProfileBackgroundPicker.tsx, BackgroundCropEditor.tsx,
+// Web counterparts: frontend/src/lib/components/ProfileBackgroundPicker.tsx, ProfileCropEditor.tsx,
 // ProfileMediaSheet.tsx, ProfileHeader.tsx, ProfileCard.tsx, frontend/src/lib/backend/AccountGate.tsx,
 // frontend/tests/components/profile-background-picker.spec.ts
 // These run on simulators only on Marco's Mac (apple/README.md "Build and test on the Mac"), never in the cloud or on the dev server.
@@ -63,32 +64,33 @@ final class ProfileBackgroundsUITests: SocialHubUITestCase {
         }
     }
 
-    func testPositioningShowsBothFramesAndSavesTheCrops() {
-        picker("positioning") { app in
-            XCTAssertTrue(element(app, "background-crop-editor").exists)
-            XCTAssertTrue(element(app, "background-frame-header").exists)
-            XCTAssertTrue(element(app, "background-frame-card").exists)
-            XCTAssertEqual(element(app, "background-zoom-header").label, "Profile header zoom")
-            XCTAssertEqual(element(app, "background-zoom-card").value as? String, "100 %")
-            XCTAssertTrue(text(app, containing: "Drag to choose what shows in your profile header and on your People card.").exists)
-            // The header frame is the phone header's 390:247 shape.
-            let frame = element(app, "background-frame-header").frame
-            XCTAssertEqual(frame.width / frame.height, 390.0 / 247.0, accuracy: 0.03)
-            // Dragging the card frame moves its focus point.
-            element(app, "background-frame-card").swipeLeft()
+    func testCroppingShowsTheHeaderFrameAndSavesTheCrop() {
+        picker("cropping") { app in
+            XCTAssertTrue(element(app, "profile-crop-editor-header").exists)
+            let stage = element(app, "profile-crop-header")
+            XCTAssertEqual(stage.label, "Crop your private background")
+            XCTAssertEqual(element(app, "profile-crop-zoom-header").label, "Crop your private background zoom")
+            XCTAssertEqual(element(app, "profile-crop-zoom-header").value as? String, "100 %")
+            XCTAssertTrue(text(app, containing: "Only the part in the frame is uploaded").exists)
+            // The stage is 16:11 (web `.pce[data-shape=header]`); the frame inside it is 390:247.
+            XCTAssertEqual(stage.frame.width / stage.frame.height, 16.0 / 11.0, accuracy: 0.03)
+            // Pinch to zoom, drag to move: the crop changes.
+            stage.pinch(withScale: 2, velocity: 1)
+            stage.swipeLeft()
             let save = app.buttons["background-save-private"]
             XCTAssertEqual(save.label, "Use this picture")
             save.tap()
-            XCTAssertTrue(element(app, "preview-action").label.hasPrefix("save:{\"card\":{"))
+            let action = element(app, "preview-action").label
+            XCTAssertTrue(action.hasPrefix("save:{\"x\":"), action)
+            XCTAssertFalse(action.hasSuffix("\"zoom\":1}"), "the pinch zoomed in")
             XCTAssertTrue(app.buttons["background-cancel-private"].exists)
-            XCTAssertFalse(app.buttons["Choose a private background"].exists, "no choosing while positioning")
+            XCTAssertFalse(app.buttons["Choose a private background"].exists, "no choosing while cropping")
         }
         picker("repositioning") { app in
             XCTAssertEqual(app.buttons["background-save-public"].label, "Save position")
-            XCTAssertEqual(element(app, "background-zoom-header").value as? String, "200 %")
+            XCTAssertEqual(element(app, "profile-crop-zoom-header").value as? String, "200 %")
             app.buttons["background-save-public"].tap()
-            XCTAssertEqual(element(app, "preview-action").label,
-                           #"save:{"card":{"x":900,"y":100,"zoom":150},"header":{"x":200,"y":800,"zoom":200}}"#)
+            XCTAssertEqual(element(app, "preview-action").label, #"save:{"x":0.2,"y":0.8,"zoom":2}"#)
         }
         picker("checking") { app in
             XCTAssertTrue(text(app, containing: "Checking your picture…").exists)
@@ -188,6 +190,16 @@ final class ProfileBackgroundsUITests: SocialHubUITestCase {
             app.buttons["profile-media-cancel-private"].tap()
             XCTAssertEqual(element(app, "preview-action").label, "cancel")
         }
+        shots("-SHProfileMediaSheetPreview", "pictureCropping", root: "profile-media-preview", name: "profile-media-sheet") { app in
+            // Replace opens the square crop editor in the slot (docs/specs/profile-images.md "Crop before upload").
+            XCTAssertTrue(element(app, "profile-crop-editor-picture").exists)
+            app.buttons["profile-media-use-private"].tap()
+            XCTAssertEqual(element(app, "preview-action").label, #"save:{"x":0.5,"y":0.5,"zoom":1}"#)
+        }
+        shots("-SHProfileMediaSheetPreview", "picture", root: "profile-media-preview", name: "profile-media-sheet") { app in
+            app.buttons["profile-media-reposition-private"].tap()
+            XCTAssertEqual(element(app, "preview-action").label, "reposition")
+        }
     }
 
     func testBackgroundsSheetShowsBothSlots() {
@@ -200,8 +212,8 @@ final class ProfileBackgroundsUITests: SocialHubUITestCase {
             XCTAssertEqual(app.buttons["background-choose-public"].label, "Choose a public background")
             XCTAssertTrue(element(app, "background-preview-public").exists)
         }
-        shots("-SHProfileMediaSheetPreview", "backgroundPositioning", root: "profile-media-preview", name: "profile-media-sheet") { app in
-            XCTAssertTrue(element(app, "background-crop-editor").exists)
+        shots("-SHProfileMediaSheetPreview", "backgroundCropping", root: "profile-media-preview", name: "profile-media-sheet") { app in
+            XCTAssertTrue(element(app, "profile-crop-editor-header").exists)
             XCTAssertTrue(app.buttons["background-save-private"].exists)
         }
     }

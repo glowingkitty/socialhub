@@ -318,7 +318,7 @@ struct AppShell: View {
                         .id(media.path).zIndex(29)
                 }
                 if let kind = model.guest.profileMediaSheet, let live = model.guest.live, live.isSignedIn {
-                    ProfileMediaSheet(kind: kind, live: live, name: live.ownPrivateName ?? live.username, origin: model.profilePictureOrigin,
+                    ProfileMediaSheet(kind: kind, live: live, origin: model.profilePictureOrigin,
                                       close: {
                                           model.guest.profileMediaSheet = nil
                                           model.profilePictureOrigin = nil

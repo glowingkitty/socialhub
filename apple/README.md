@@ -204,6 +204,43 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Crop before upload (5 Dec 2026, owner request; web `2df6577`, docs/specs/profile-images.md
+  "Crop before upload"): profile pictures and backgrounds, private and public, are cropped on the
+  device and only the crop is prepared and uploaded. Kit: `ProfileCrop.swift` (= web
+  `profile-crop.ts`: `rect`, `isWhole`, `croppedSize`, picture/background sizes, editor `layout`,
+  `moved`, `frame`, `displayRect`, copy), picker models with a `cropping(preview, point, fresh)`
+  state, `Prepare = (Data, CropPoint)`, `validate`, `reposition()` (pictures: the saved large size
+  via `ProfileImageBackend.largeProfileImage`; backgrounds: the saved header at `crop.header`),
+  backgrounds saved with both stored crops centred (no crop-only reposition any more). App:
+  `ProfileCropViews.swift` (`ProfileCropEditor`: square + circle or header frame + curve + dashed
+  portrait, dimming outside the frame and lighter in its corners, drag, pinch, slider, arrow/+/−
+  keys, VoiceOver adjust and move actions; `CroppedProfileMedia` for full screen),
+  `ProfileImageProcessing.preparePicture(_:crop:)` / `prepareBackground(_:crop:)` (CGImage crop of
+  the oriented picture, decoded only as large as needed, re-encoded JPEG without metadata), the
+  editor in `ProfileImagePickerView`, `ProfilePictureSlotView` (full window and slot) and
+  `ProfileBackgroundPickerView` (replaces the two-frame `BackgroundCropEditor`), Reposition on
+  picture pickers and sheet slots, full screen of backgrounds cut to `crop.header` for older
+  uploads (own sheet and `ReadOnlyProfileMediaViewer` via `VisibleProfileMedia.crop`), profile
+  pictures full screen as the circle's centred square (`ProfileImageFill`).
+  Kit tests (compiled locally with `--build-tests`): `ProfileCropTests` (same cases as
+  `tests/unit/profile-crop.spec.ts`), `ProfileImagesTests` (crop, only the crop prepared, original
+  dropped, retry without a new cut, reposition from the large size, cancel, refused file),
+  `ProfileBackgroundsTests` (crop, rejection, retry, reposition uploads a new crop with centred
+  stored crops, older background starts at its header crop). XCUITests: `ProfileImagesUITests`
+  (`cropping`, `repositioning`, Reposition on `done`, step `privateCropping`),
+  `ProfileBackgroundsUITests` (`testCroppingShowsTheHeaderFrameAndSavesTheCrop` with pinch and
+  drag, `repositioning`, sheet `pictureCropping`, `backgroundCropping`, Reposition in the picture
+  sheet). Screenshots `profile-image-picker-cropping|repositioning`,
+  `profile-photos-step-privateCropping`, `profile-background-picker-<variant>` and
+  `profile-media-sheet-pictureCropping|backgroundCropping` = web states in
+  `frontend/scripts/apple-reference.mjs`. Parity differences: the system photo picker (allowed:
+  OS-owned flow); defects with follow-ups in "Pending web changes": no mouse-wheel zoom in the
+  editor on the Mac (trackpad pinch, slider and +/− work), and the bare previews draw the existing
+  landscape picture where the web uses its new 1600 × 1000 `widePicture` SVG. Not
+  testable in UI tests without the live core: the uploaded sizes and missing EXIF (covered by the
+  web's `tests/real/profile-images.spec.ts` / `profile-backgrounds.spec.ts` against the same core
+  ops, and by the kit's prepare-call tests).
+
 - About me story (5 Dec 2026, owner request; web `1945ae5`, server/core `d3599ad`): new
   `AboutStoryUITests` (`testPromptCardsAreAddedReorderedEditedAndDeleted`: add three prompt cards,
   Move up / Move down, drag the handle above the first card, edit with the n/250 count, delete,
@@ -511,8 +548,9 @@ The named UI captures are `watch-link-device` and `watch-offline-chat`.
   `LiveProfileBackgrounds.swift` (own after sign-in, people after each connections refresh, header
   size on profile open, set/crop/remove, forgotten on sign out), `SignupStep.background` (account →
   private → public → background → interests: "Step 3 of 4"), `Person.background`. App:
-  `ProfileBackgroundViews.swift` (`BackgroundFill`, `BackgroundCropEditor` with drag, pinch, zoom
-  slider, arrow/+/− keys and VoiceOver adjust/move actions, picker, editors, `SignupBackgroundSheet`),
+  `ProfileBackgroundViews.swift` (`BackgroundFill`, picker, editors, `SignupBackgroundSheet`; since
+  5 Dec 2026 the crop editor is `ProfileCropEditor` in `ProfileCropViews.swift`, see "Crop before
+  upload" under "Written but unrun"),
   `ProfileMediaSheet.swift` ("Profile pictures" / "Backgrounds": private and public slots with
   Replace/Add, Reposition, Remove; bottom sheet on iPhone, centred card on iPad/Mac, Escape),
   `ProfileHeaderView` (background clipped by the big circle, compact AI label below the back button,
@@ -525,14 +563,14 @@ The named UI captures are `watch-link-device` and `watch-offline-chat`.
   people + header size + removal + sign out); updated `LocalProfileTests`, `PrivateNameTests`,
   `ProfileImagesTests`, `InterestsTests` (4 steps). XCUITests: `ProfileBackgroundsUITests` (bare
   previews `-SHProfileBackgroundPreview <variant>`, `-SHSignupBackgroundPreview empty|any`,
-  `-SHProfileMediaSheetPreview picture|pictureChecking|pictureRejected|background|backgroundPositioning`,
+  `-SHProfileMediaSheetPreview picture|pictureCropping|pictureChecking|pictureRejected|background|backgroundCropping`,
   demo person header and card); `ProfileImagesUITests`/`PrivateNameUITests` step numbers. Named
   screenshots (light/dark): `profile-background-picker-<variant>` (default, publicEmpty, preparing,
-  positioning, repositioning, checking, explicit, guidelines, unavailable, done, publicDoneAi,
+  cropping, repositioning, checking, explicit, guidelines, unavailable, done, publicDoneAi,
   compactEmpty, compactDone), `profile-background-step-empty|any`,
   `profile-media-sheet-<variant>`, `person-header-background`, `people-card-background`. Matching web
-  states for `frontend/scripts/apple-reference.mjs` (not added from this Apple-only change):
-  `/dev/preview/ProfileBackgroundPicker?chrome=0&variant=<variant>`, the signup dialog at
+  states: `profile-background-picker-<variant>` in `frontend/scripts/apple-reference.mjs`
+  (`/dev/preview/ProfileBackgroundPicker?chrome=0&variant=<variant>`, added 5 Dec 2026), the signup dialog at
   "Add a background", the own-profile sheets after tapping the picture/background (real backend),
   a demo person's profile and People card. Not testable without the live core in UI tests: the own
   profile's tap targets and real people's backgrounds (covered by the kit live tests).
@@ -2130,6 +2168,12 @@ reminder cancelled on another device before this device syncs) will need:
 | Visual parity with web | report-only comparison: chats/profile 2–6%, people/posts 3–13%; maps differ (Apple Maps vs OSM tiles) | — | — |
 
 ## Pending web changes
+
+- Crop before upload (5 Dec 2026, web `2df6577`): (1) `ProfileCropEditor` on the Mac zooms with
+  the trackpad pinch, the slider and +/− but not with a mouse wheel (web: wheel zooms); add a
+  scroll-wheel zoom on macOS. (2) `ProfileImagePreviewPictures` has no counterpart of the web's
+  `widePicture` (1600 × 1000, quadrants, centre circle and cross); the `cropping` previews use
+  `landscape` instead. Add a drawn wide picture so the reference screenshots match.
 
 - **About me story, 5 Dec 2026 (owner request).** Web `OwnStory.tsx` / `StoryView.tsx` and the
   Apple port (`Features/Profile/StoryViews.swift`, kit `AboutStory.swift`) are in: prompt cards

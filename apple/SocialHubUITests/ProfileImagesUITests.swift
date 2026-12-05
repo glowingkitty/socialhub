@@ -1,7 +1,8 @@
 // Profile images: the picker and the signup photo steps in every state of the web's bare
 // previews (ProfileImagePicker.preview.ts, ProfilePhotosStep.preview.ts), launched with
 // `-SHProfileImagePreview <variant>` / `-SHProfilePhotosStepPreview <variant>`: empty, preparing,
-// chosen ("Use this photo"), "Checking your photo…", each rejection with the exact web sentence
+// cropping (the square crop editor with its circle, "Use this photo"; "Save position" for a
+// reposition; docs/specs/profile-images.md "Crop before upload"), "Checking your photo…", each rejection with the exact web sentence
 // (the guidelines one with its link), "Try again", saved, and the public AI label. Named
 // screenshots match the web reference states in frontend/scripts/apple-reference.mjs
 // (profile-image-picker-<variant>, profile-photos-step-<variant>).
@@ -67,17 +68,32 @@ final class ProfileImagesUITests: SocialHubUITestCase {
         }
     }
 
-    func testPickerPreparingChosenAndChecking() {
+    func testPickerPreparingCroppingAndChecking() {
         picker("preparing") { app in
             XCTAssertTrue(text(app, containing: "Preparing your photo…").exists)
             XCTAssertFalse(app.buttons["Choose a private photo"].isEnabled)
         }
-        picker("chosen") { app in
-            XCTAssertTrue(element(app, "profile-image-preview-private").exists)
+        picker("cropping") { app in
+            XCTAssertTrue(element(app, "profile-crop-editor-picture").exists)
+            let stage = element(app, "profile-crop-picture")
+            XCTAssertEqual(stage.label, "Crop your private photo")
+            XCTAssertEqual(stage.frame.width, stage.frame.height, accuracy: 1, "the picture stage is square")
+            XCTAssertTrue(text(app, containing: "Only the square is uploaded; the circle is what your picture shows.").exists)
+            XCTAssertFalse(app.buttons["Choose a private photo"].exists, "nothing else to choose while cropping")
             let use = app.buttons["profile-image-use-private"]
             XCTAssertEqual(use.label, "Use this photo")
             use.tap()
-            XCTAssertEqual(element(app, "preview-action").label, "save")
+            XCTAssertEqual(element(app, "preview-action").label, #"save:{"x":0.5,"y":0.5,"zoom":1}"#)
+            app.buttons["profile-image-cancel-private"].tap()
+            XCTAssertEqual(element(app, "preview-action").label, "cancel")
+        }
+        picker("repositioning") { app in
+            XCTAssertEqual(app.buttons["profile-image-use-private"].label, "Save position")
+            XCTAssertEqual(element(app, "profile-crop-zoom-picture").value as? String, "100 %")
+        }
+        picker("done") { app in
+            app.buttons["profile-image-reposition-private"].tap()
+            XCTAssertEqual(element(app, "preview-action").label, "reposition")
         }
         picker("checking") { app in
             XCTAssertTrue(text(app, containing: "Checking your photo…").exists)
@@ -159,7 +175,8 @@ final class ProfileImagesUITests: SocialHubUITestCase {
             next.tap()
             XCTAssertEqual(element(app, "preview-action").label, "continue")
         }
-        step("privateChosen") { app in
+        step("privateCropping") { app in
+            XCTAssertTrue(element(app, "profile-crop-editor-picture").exists)
             XCTAssertTrue(app.buttons["profile-image-use-private"].exists)
             XCTAssertTrue(app.buttons["profile-photos-continue"].isEnabled)
         }

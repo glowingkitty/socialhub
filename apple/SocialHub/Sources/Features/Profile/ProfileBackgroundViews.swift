@@ -1,21 +1,21 @@
-// Profile backgrounds (docs/specs/profile-images.md "Backgrounds"; signed-up accounts only):
+// Profile backgrounds (docs/specs/profile-images.md "Backgrounds", "Crop before upload"; signed-up
+// accounts only):
 // - `BackgroundFill`: a background filling its (already sized) box with the chosen visible area
 //   (the kit's `CropPoint.frame`, the web's `cropStyle`); fixture covers of demo people draw
 //   centred through `WebPhoto`. The box shows the colour behind it until the picture is decoded,
 //   so nothing shifts.
-// - `BackgroundCropEditor`: two frames, the phone header shape (390:247, cut at the bottom by
-//   the big circle, a dashed portrait hint) and the square People card (shade and name). Drag to
-//   move, pinch or the zoom slider to zoom; VoiceOver adjusts the zoom and has actions to move.
 // - `ProfileBackgroundPickerView`: one background (private or public): choose (system photo
-//   picker; prepared on this device), position, check and save once; later reposition, change
-//   or remove it. `compact` is the slot of the own-profile Backgrounds sheet.
+//   picker), crop it to the header's shape in `ProfileCropEditor` (ProfileCropViews.swift; only
+//   the crop is prepared on this device), check and save once; later reposition (the same
+//   editor on the saved picture, then a new check), change or remove it. `compact` is the slot
+//   of the own-profile Backgrounds sheet.
 // - `ProfileBackgroundsEditor` (Edit profile, signup) and `SignupBackgroundSheet` (step 3 of 4).
 //
 // Bare-preview states (UI tests): `-SHUITest -SHProfileBackgroundPreview <variant>` with the
 // variants of the web's ProfileBackgroundPicker.preview.ts (pictures drawn by this code).
 //
 // Web counterparts: frontend/src/lib/components/BackgroundImage.tsx/.css,
-// BackgroundCropEditor.tsx/.css, ProfileBackgroundPicker.tsx/.css, ProfileBackgroundPicker.preview.ts,
+// ProfileCropEditor.tsx/.css, ProfileBackgroundPicker.tsx/.css, ProfileBackgroundPicker.preview.ts,
 // ProfileBackgroundsEditor.tsx, frontend/src/lib/profile-backgrounds.ts,
 // frontend/src/lib/backend/AccountGate.tsx (SignupBackgroundStep)
 import CoreGraphics
@@ -163,210 +163,8 @@ struct FixedEllipse: Shape {
     func path(in bounds: CGRect) -> Path { Path(ellipseIn: rect.offsetBy(dx: bounds.minX, dy: bounds.minY)) }
 }
 
-/// The crop editor's header clip (web `ellipse(75.3% 118.8% at 50% -18.8%)`).
-private struct EditorHeaderEllipse: Shape {
-    func path(in rect: CGRect) -> Path {
-        Path(ellipseIn: ProfileHeaderCircle.editorEllipse(in: rect.size).offsetBy(dx: rect.minX, dy: rect.minY))
-    }
-}
-
-// MARK: Crop editor
-
-/// The visible area of a background in both shapes it appears in (web BackgroundCropEditor):
-/// side by side (2.4 : 1) when there is room, else stacked with a smaller card.
-struct BackgroundCropEditor: View {
-    let path: String
-    @Binding var crop: BackgroundCrop
-    var name: String?
-    var disabled = false
-    /// One column even when wide (the Backgrounds sheet's slots, web `.background .bce`).
-    var stacked = false
-
-    var body: some View {
-        CropEditorLayout(stacked: stacked) {
-            CropFrame(shape: .header, path: path, point: binding(.header), name: name, disabled: disabled)
-            CropFrame(shape: .card, path: path, point: binding(.card), name: name, disabled: disabled)
-        }
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("background-crop-editor")
-    }
-
-    private func binding(_ shape: BackgroundShape) -> Binding<CropPoint> {
-        Binding(get: { crop[shape] }, set: { crop[shape] = $0 })
-    }
-}
-
-/// Two columns (2.4fr / 1fr, 14 gap) from 480 pt, else stacked with the card at min(60%, 220).
-private struct CropEditorLayout: Layout {
-    var stacked: Bool
-    private let gap: CGFloat = 14
-
-    private func widths(_ width: CGFloat) -> (header: CGFloat, card: CGFloat, columns: Bool) {
-        if !stacked && width >= 480 {
-            let unit = (width - gap) / 3.4
-            return (unit * 2.4, unit, true)
-        }
-        return (width, min(width * 0.6, 220), false)
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let width = proposal.width ?? 360
-        let w = widths(width)
-        guard subviews.count == 2 else { return CGSize(width: width, height: 0) }
-        let header = subviews[0].sizeThatFits(ProposedViewSize(width: w.header, height: nil))
-        let card = subviews[1].sizeThatFits(ProposedViewSize(width: w.card, height: nil))
-        return CGSize(width: width, height: w.columns ? max(header.height, card.height) : header.height + gap + card.height)
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard subviews.count == 2 else { return }
-        let w = widths(bounds.width)
-        subviews[0].place(at: bounds.origin, proposal: ProposedViewSize(width: w.header, height: nil))
-        if w.columns {
-            subviews[1].place(at: CGPoint(x: bounds.minX + w.header + gap, y: bounds.minY), proposal: ProposedViewSize(width: w.card, height: nil))
-        } else {
-            let header = subviews[0].sizeThatFits(ProposedViewSize(width: w.header, height: nil))
-            subviews[1].place(at: CGPoint(x: bounds.minX, y: bounds.minY + header.height + gap), proposal: ProposedViewSize(width: w.card, height: nil))
-        }
-    }
-}
-
-/// One shape: caption, the draggable frame, the zoom slider.
-private struct CropFrame: View {
-    @Environment(\.theme) private var theme
-    let shape: BackgroundShape
-    let path: String
-    @Binding var point: CropPoint
-    var name: String?
-    let disabled: Bool
-    @State private var dragStart: CropPoint?
-    @State private var pinchStart: CropPoint?
-
-    private var imageSize: CGSize {
-        guard let image = BackgroundImageCache.image(path) else { return .zero }
-        return CGSize(width: image.width, height: image.height)
-    }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(shape.label)
-                .font(.lexend(12.8, .bold))
-                .foregroundStyle(theme.muted)
-                .accessibilityHidden(true)
-            frame
-            ZoomSlider(value: Binding(get: { point.zoom }, set: { point = CropPoint(x: point.x, y: point.y, zoom: $0).cleaned }),
-                       label: ProfileBackgroundCopy.zoomAccessibility(shape), disabled: disabled,
-                       identifier: "background-zoom-\(shape.rawValue)")
-        }
-    }
-
-    private var frame: some View {
-        Color.clear
-            .aspectRatio(shape == .header ? ProfileHeaderCircle.editorAspect : 1, contentMode: .fit)
-            .overlay {
-                GeometryReader { proxy in
-                    ZStack(alignment: .topLeading) {
-                        BackgroundFill(path: path, crop: point)
-                        if shape == .card {
-                            LinearGradient(stops: [.init(color: .clear, location: 0.25), .init(color: Color.hex(0x171717, alpha: 0xaa), location: 1)],
-                                           startPoint: .top, endPoint: .bottom)
-                            if let name, !name.isEmpty {
-                                Text(name)
-                                    .font(.lexend(12, .bold))
-                                    .foregroundStyle(.white)
-                                    .shadow(color: .black, radius: 1.5, x: 0, y: 1)
-                                    .padding(10)
-                                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .bottomLeading)
-                            }
-                        } else {
-                            let hint = ProfileHeaderCircle.editorPortrait(in: proxy.size)
-                            Circle()
-                                .fill(Color.black.opacity(0.18))
-                                .overlay(Circle().strokeBorder(Color.white.opacity(0.8), style: StrokeStyle(lineWidth: 2, dash: [6, 4])))
-                                .frame(width: hint.width, height: hint.height)
-                                .offset(x: hint.minX, y: hint.minY)
-                        }
-                    }
-                    .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
-                    .contentShape(Rectangle())
-                    .gesture(drag(box: proxy.size), including: disabled ? .none : .all)
-                    .simultaneousGesture(pinch, including: disabled ? .none : .all)
-                }
-                .allowsHitTesting(true)
-            }
-            .background(theme.surfaceStrong)
-            .modifier(FrameClip(shape: shape))
-            .opacity(disabled ? 0.7 : 1)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(shape.label)
-            .accessibilityHint(ProfileBackgroundCopy.editorHint)
-            .accessibilityValue("\(point.zoomPercent) %")
-            .accessibilityAdjustableAction { direction in
-                guard !disabled else { return }
-                switch direction {
-                case .increment: point = point.nudged(zoom: 0.1)
-                case .decrement: point = point.nudged(zoom: -0.1)
-                @unknown default: break
-                }
-            }
-            .accessibilityAction(named: "Move left") { if !disabled { point = point.nudged(dx: -0.1) } }
-            .accessibilityAction(named: "Move right") { if !disabled { point = point.nudged(dx: 0.1) } }
-            .accessibilityAction(named: "Move up") { if !disabled { point = point.nudged(dy: -0.1) } }
-            .accessibilityAction(named: "Move down") { if !disabled { point = point.nudged(dy: 0.1) } }
-            .accessibilityIdentifier("background-frame-\(shape.rawValue)")
-            .focusable(!disabled)
-            .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, "+", "=", "-", "_"]) { press in
-                guard !disabled else { return .ignored }
-                let step = press.modifiers.contains(.shift) ? 0.1 : 0.02
-                switch press.key {
-                case .leftArrow: point = point.nudged(dx: -step)
-                case .rightArrow: point = point.nudged(dx: step)
-                case .upArrow: point = point.nudged(dy: -step)
-                case .downArrow: point = point.nudged(dy: step)
-                case "+", "=": point = point.nudged(zoom: 0.1)
-                default: point = point.nudged(zoom: -0.1)
-                }
-                return .handled
-            }
-    }
-
-    private func drag(box: CGSize) -> some Gesture {
-        DragGesture(minimumDistance: 1)
-            .onChanged { value in
-                let start = dragStart ?? point
-                if dragStart == nil { dragStart = point }
-                point = start.moved(dx: value.translation.width, dy: value.translation.height, image: imageSize, box: box)
-            }
-            .onEnded { _ in dragStart = nil }
-    }
-
-    private var pinch: some Gesture {
-        MagnifyGesture()
-            .onChanged { value in
-                let start = pinchStart ?? point
-                if pinchStart == nil { pinchStart = point }
-                point = CropPoint(x: start.x, y: start.y, zoom: start.zoom * value.magnification).cleaned
-            }
-            .onEnded { _ in pinchStart = nil }
-    }
-}
-
-/// Header frame: top corners 14 and the circle's curve at the bottom; card: 14 all round.
-private struct FrameClip: ViewModifier {
-    let shape: BackgroundShape
-    func body(content: Content) -> some View {
-        if shape == .header {
-            content
-                .clipShape(UnevenRoundedRectangle(topLeadingRadius: 14, topTrailingRadius: 14, style: .continuous))
-                .clipShape(EditorHeaderEllipse())
-        } else {
-            content.clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        }
-    }
-}
-
 /// "Zoom" and a slim accent track (100 … 400 %).
-private struct ZoomSlider: View {
+struct ZoomSlider: View {
     @Environment(\.theme) private var theme
     @Binding var value: Double
     let label: String
@@ -444,18 +242,17 @@ struct ProfileBackgroundPickerView: View {
     @Environment(\.theme) private var theme
     let kind: BackgroundKind
     let state: BackgroundPickerState
-    /// Shown on the card preview while positioning.
-    var name: String?
     /// The compact slot of the own-profile Backgrounds sheet: audience heading, no note.
     var compact = false
     let onChoose: (@escaping @Sendable () async throws -> Data) -> Void
-    let onSave: (BackgroundCrop) -> Void
+    /// "Use this picture" / "Save position" with the edited crop, "Try again" with the same one.
+    let onSave: (CropPoint) -> Void
     let onReposition: () -> Void
     let onRemove: () -> Void
     let onCancel: () -> Void
     @State private var item: PhotosPickerItem?
-    /// The crops being edited (positioning and while checking).
-    @State private var crop: BackgroundCrop?
+    /// The crop being edited (cropping, checking, after a rejection).
+    @State private var point: CropPoint?
 
     private var errorColor: Color { theme.isDark ? .hex(0xff9d8f) : .hex(0xa52a2a) }
 
@@ -465,9 +262,11 @@ struct ProfileBackgroundPickerView: View {
                 .font(.lexend(compact ? 13.1 : 16, .semibold))
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
-            if state.editing, let preview = state.preview, crop != nil {
-                BackgroundCropEditor(path: preview, crop: Binding(get: { crop ?? .default }, set: { crop = $0 }),
-                                     name: name, disabled: state.busy, stacked: compact)
+            if state.editing, let preview = state.preview, point != nil {
+                ProfileCropEditor(path: preview, shape: .header,
+                                  point: Binding(get: { point ?? .center }, set: { point = $0 }),
+                                  label: ProfileCrop.label(.header, kind: kind), zoomLabel: ProfileCrop.zoomLabel(.header, kind: kind),
+                                  disabled: state.step != "cropping")
             } else {
                 previewBox
             }
@@ -496,11 +295,11 @@ struct ProfileBackgroundPickerView: View {
         .accessibilityLabel(compact ? ProfileBackgroundCopy.audience(kind) : ProfileBackgroundCopy.title(kind))
         .accessibilityValue(state.step)
         .accessibilityIdentifier("background-picker-\(kind.rawValue)")
-        .onAppear { crop = state.crop }
+        .onAppear { point = state.point }
         .onChange(of: state) { old, next in
-            // A new positioning starts from its crops; checking keeps the edited ones.
-            if case .positioning = next, old.step != "positioning" || old.preview != next.preview { crop = next.crop }
-            if next.crop == nil { crop = nil } else if crop == nil { crop = next.crop }
+            // A new crop starts from the model's point; checking and a rejection keep the edited one.
+            if case .cropping = next, old.step != "cropping" || old.preview != next.preview { point = next.point }
+            if next.point == nil { point = nil } else if point == nil { point = next.point }
         }
         .onChange(of: item) { _, picked in
             guard let picked else { return }
@@ -561,8 +360,8 @@ struct ProfileBackgroundPickerView: View {
 
     private var actions: some View {
         ButtonFlow(spacing: 8) {
-            if case .positioning = state, let crop {
-                Button { onSave(crop) } label: {
+            if case .cropping = state, let point {
+                Button { onSave(point) } label: {
                     BackgroundButton(title: state.fresh ? ProfileBackgroundCopy.use : ProfileBackgroundCopy.savePosition, primary: true)
                 }
                 .buttonStyle(.pressable)
@@ -571,8 +370,8 @@ struct ProfileBackgroundPickerView: View {
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("background-cancel-\(kind.rawValue)")
             }
-            if state.showsRetry, let crop {
-                Button { onSave(crop) } label: { BackgroundButton(title: ProfileBackgroundCopy.tryAgain, primary: true) }
+            if state.showsRetry, let point {
+                Button { onSave(point) } label: { BackgroundButton(title: ProfileBackgroundCopy.tryAgain, primary: true) }
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("background-retry-\(kind.rawValue)")
             }
@@ -656,25 +455,24 @@ struct ButtonFlow: Layout {
 struct LiveProfileBackgroundPicker: View {
     @State private var picker: ProfileBackgroundPickerModel
     let live: LiveSession
-    var name: String?
     var compact = false
 
     let onEditingChange: (Bool) -> Void
 
-    init(kind: BackgroundKind, live: LiveSession, name: String? = nil, compact: Bool = false,
+    init(kind: BackgroundKind, live: LiveSession, compact: Bool = false,
          onEditingChange: @escaping (Bool) -> Void = { _ in }) {
-        _picker = State(initialValue: ProfileBackgroundPickerModel(kind: kind, backend: live,
-                                                                   prepare: { try await ProfileImageProcessing.prepareBackground($0) }))
+        _picker = State(initialValue: ProfileBackgroundPickerModel(
+            kind: kind, backend: live, validate: { try ProfileImageProcessing.validate($0) },
+            prepare: { try await ProfileImageProcessing.prepareBackground($0, crop: $1) }))
         self.live = live
-        self.name = name
         self.compact = compact
         self.onEditingChange = onEditingChange
     }
 
     var body: some View {
-        ProfileBackgroundPickerView(kind: picker.kind, state: picker.state, name: name, compact: compact,
+        ProfileBackgroundPickerView(kind: picker.kind, state: picker.state, compact: compact,
                                     onChoose: { load in Task { await picker.choose(load) } },
-                                    onSave: { crop in Task { await picker.save(crop) } },
+                                    onSave: { point in Task { await picker.save(point) } },
                                     onReposition: { picker.reposition() },
                                     onRemove: { Task { await picker.remove() } },
                                     onCancel: { picker.reset() })
@@ -687,12 +485,11 @@ struct LiveProfileBackgroundPicker: View {
 /// Edit profile and the signup step (accounts): the private and the public background.
 struct ProfileBackgroundsEditor: View {
     let live: LiveSession
-    var name: String?
 
     var body: some View {
         VStack(spacing: 12) {
-            LiveProfileBackgroundPicker(kind: .private, live: live, name: name)
-            LiveProfileBackgroundPicker(kind: .public, live: live, name: name)
+            LiveProfileBackgroundPicker(kind: .private, live: live)
+            LiveProfileBackgroundPicker(kind: .public, live: live)
         }
         .accessibilityIdentifier("profile-backgrounds-editor")
     }
@@ -750,7 +547,7 @@ struct SignupBackgroundSheet: View {
             SignupBackgroundStepView(any: !live.ownBackgrounds.isEmpty, onNext: {
                 withAnimation(Motion.fade) { live.nextSignupPhotoStep() }
             }) {
-                ProfileBackgroundsEditor(live: live, name: live.ownPrivateName ?? (live.name.isEmpty ? nil : live.name))
+                ProfileBackgroundsEditor(live: live)
             }
         }
         .accessibilityIdentifier("profile-photos-sheet")
@@ -765,7 +562,6 @@ enum ProfileBackgroundPreviews {
         var kind: BackgroundKind = .private
         var state: BackgroundPickerState
         var compact = false
-        var name: String? = "Marco"
     }
 
     static let moved = BackgroundCrop(header: CropPoint(x: 0.2, y: 0.8, zoom: 2), card: CropPoint(x: 0.9, y: 0.1, zoom: 1.5))
@@ -775,14 +571,14 @@ enum ProfileBackgroundPreviews {
         let crop = BackgroundCrop.default
         switch name {
         case "default": return Variant(state: .empty)
-        case "publicEmpty": return Variant(kind: .public, state: .empty, name: nil)
+        case "publicEmpty": return Variant(kind: .public, state: .empty)
         case "preparing": return Variant(state: .preparing)
-        case "positioning": return Variant(state: .positioning(preview: picture, crop: crop, fresh: true))
-        case "repositioning": return Variant(kind: .public, state: .positioning(preview: picture, crop: moved, fresh: false))
-        case "checking": return Variant(state: .checking(preview: picture, crop: crop))
-        case "explicit": return Variant(state: .rejected(preview: picture, crop: crop, reason: .explicit))
-        case "guidelines": return Variant(kind: .public, state: .rejected(preview: picture, crop: crop, reason: .guidelines))
-        case "unavailable": return Variant(state: .rejected(preview: picture, crop: crop, reason: .unavailable))
+        case "cropping": return Variant(state: .cropping(preview: picture, point: .center, fresh: true))
+        case "repositioning": return Variant(kind: .public, state: .cropping(preview: picture, point: moved.header, fresh: false))
+        case "checking": return Variant(state: .checking(preview: picture, point: .center))
+        case "explicit": return Variant(state: .rejected(preview: picture, point: .center, reason: .explicit))
+        case "guidelines": return Variant(kind: .public, state: .rejected(preview: picture, point: .center, reason: .guidelines))
+        case "unavailable": return Variant(state: .rejected(preview: picture, point: .center, reason: .unavailable))
         case "done": return Variant(state: .done(preview: picture, card: picture, crop: moved, ai: false))
         case "publicDoneAi": return Variant(kind: .public, state: .done(preview: picture, card: picture, crop: crop, ai: true))
         case "compactEmpty": return Variant(state: .empty, compact: true)
@@ -807,7 +603,7 @@ enum ProfileBackgroundPreviews {
 }
 
 /// The bare preview page: the component alone, centred, 24 pt padding, at most 700 pt wide.
-/// Actions only show which callback ran ("save:<crop wire>" like the web preview).
+/// Actions only show which callback ran ("save:{x,y,zoom}" like the web preview's "change:").
 struct ProfileBackgroundPreviewLayer: View {
     @Environment(\.theme) private var theme
     let component: String
@@ -837,8 +633,8 @@ struct ProfileBackgroundPreviewLayer: View {
     private var content: some View {
         let choose: (@escaping @Sendable () async throws -> Data) -> Void = { _ in action = "choose" }
         if component == "ProfileBackgroundPicker", let preview = ProfileBackgroundPreviews.variant(variant) {
-            ProfileBackgroundPickerView(kind: preview.kind, state: preview.state, name: preview.name, compact: preview.compact,
-                                        onChoose: choose, onSave: { action = "save:\($0.wire.jsonText)" },
+            ProfileBackgroundPickerView(kind: preview.kind, state: preview.state, compact: preview.compact,
+                                        onChoose: choose, onSave: { action = "save:\(ProfileCrop.describe($0))" },
                                         onReposition: { action = "reposition" }, onRemove: { action = "remove" },
                                         onCancel: { action = "cancel" })
         } else if component == "SignupBackgroundStep" {
@@ -847,10 +643,10 @@ struct ProfileBackgroundPreviewLayer: View {
                     ProfileBackgroundPickerView(kind: .private, state: variant == "any"
                                                 ? .done(preview: ProfileImagePreviewPictures.landscape, card: ProfileImagePreviewPictures.landscape,
                                                         crop: .default, ai: false) : .empty,
-                                                name: "Marco", onChoose: choose, onSave: { _ in action = "save" },
+                                                onChoose: choose, onSave: { _ in action = "save" },
                                                 onReposition: { action = "reposition" }, onRemove: { action = "remove" },
                                                 onCancel: { action = "cancel" })
-                    ProfileBackgroundPickerView(kind: .public, state: .empty, name: "Marco", onChoose: choose,
+                    ProfileBackgroundPickerView(kind: .public, state: .empty, onChoose: choose,
                                                 onSave: { _ in action = "save" }, onReposition: { action = "reposition" },
                                                 onRemove: { action = "remove" }, onCancel: { action = "cancel" })
                 }

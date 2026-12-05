@@ -1,9 +1,10 @@
-// Profile backgrounds (docs/specs/profile-images.md "Backgrounds"): a private and a public
-// picture behind the profile header and the People card. The picture is prepared on this device
-// (orientation applied, metadata dropped, ≈640 px card and ≈2048 px header, the WHOLE picture);
-// the visible area of each shape is a crop (focus point and zoom over "cover"), stored apart from
-// the picture, so repositioning never uploads it again. The check, the encryption of the private
-// one and the upload are done by the shared core.
+// Profile backgrounds (docs/specs/profile-images.md "Backgrounds", "Crop before upload"): a
+// private and a public picture behind the profile header and the People card. The picture is
+// cropped on this device to the header's shape (ProfileCrop.swift) and only the crop is prepared
+// (orientation applied, metadata dropped, ≈640 px high card and ≤2048 px header); new ones keep
+// both stored crops centred. Backgrounds saved before 5 Dec 2026 are the whole picture with a
+// crop per shape (focus point and zoom over "cover") and still render with it. The check, the
+// encryption of the private one and the upload are done by the shared core.
 //
 // This file holds what both apps compute the same way: the crop types and their wire form, the
 // rendering formula (`CropPoint.frame`, the web's `cropStyle`), the header circle's geometry,
@@ -12,7 +13,7 @@
 // Web counterparts: frontend/src/lib/profile-backgrounds.ts (cropStyle, cropToWire/cropFromWire,
 // backgroundOf, BACKGROUND_REJECTION_TEXT, useBackgroundPicker),
 // frontend/src/lib/components/ProfileBackgroundPicker.tsx (BACKGROUND_COPY, labels),
-// frontend/src/lib/components/BackgroundCropEditor.css (header frame), ProfileHeader.css
+// frontend/src/lib/components/ProfileCropEditor.css (header frame), ProfileHeader.css
 import Foundation
 import Observation
 #if canImport(CoreGraphics)
@@ -343,6 +344,7 @@ public enum ProfileMediaKind: String, Identifiable, Sendable {
     public static func pictureStatus(_ state: ProfileImagePickerState) -> String {
         switch state {
         case .preparing: "Preparing your photo…"
+        case .cropping: ProfileCrop.pictureStatus
         case .checking: "Checking your photo…"
         case .done(_, let ai): ai ? "Saved. Labelled “AI generated”." : "Saved."
         default: ""
@@ -356,20 +358,21 @@ public enum ProfileMediaKind: String, Identifiable, Sendable {
 
 // MARK: Picker
 
-/// What a background picker shows. `preview` is the header-size picture's path.
+/// What a background picker shows. `preview` is the header-size picture's path; while cropping,
+/// the picture being cropped (it stays on this device; `point` is the header crop on it).
 public enum BackgroundPickerState: Equatable, Sendable {
     case empty
     case preparing
-    case positioning(preview: String, crop: BackgroundCrop, fresh: Bool)
-    case checking(preview: String, crop: BackgroundCrop)
-    case rejected(preview: String?, crop: BackgroundCrop?, reason: ProfileImageRejection)
+    case cropping(preview: String, point: CropPoint, fresh: Bool)
+    case checking(preview: String, point: CropPoint)
+    case rejected(preview: String?, point: CropPoint?, reason: ProfileImageRejection)
     case done(preview: String, card: String, crop: BackgroundCrop, ai: Bool)
 
     public var step: String {
         switch self {
         case .empty: "empty"
         case .preparing: "preparing"
-        case .positioning: "positioning"
+        case .cropping: "cropping"
         case .checking: "checking"
         case .rejected: "rejected"
         case .done: "done"
@@ -379,33 +382,37 @@ public enum BackgroundPickerState: Equatable, Sendable {
     public var preview: String? {
         switch self {
         case .empty, .preparing: nil
-        case .positioning(let preview, _, _), .checking(let preview, _), .done(let preview, _, _, _): preview
+        case .cropping(let preview, _, _), .checking(let preview, _), .done(let preview, _, _, _): preview
         case .rejected(let preview, _, _): preview
         }
     }
 
-    public var crop: BackgroundCrop? {
+    /// The header crop being edited (cropping, checking, after a rejection of a cropped picture).
+    public var point: CropPoint? {
         switch self {
-        case .empty, .preparing: nil
-        case .positioning(_, let crop, _), .checking(_, let crop), .done(_, _, let crop, _): crop
-        case .rejected(_, let crop, _): crop
+        case .cropping(_, let point, _), .checking(_, let point): point
+        case .rejected(_, let point, _): point
+        default: nil
         }
     }
+
+    /// The saved background's stored crops (older backgrounds render with them).
+    public var crop: BackgroundCrop? { if case .done(_, _, let crop, _) = self { crop } else { nil } }
 
     public var busy: Bool { self == .preparing || step == "checking" }
     public var isDone: Bool { step == "done" }
     public var ai: Bool { if case .done(_, _, _, true) = self { true } else { false } }
     public var rejection: ProfileImageRejection? { if case .rejected(_, _, let reason) = self { reason } else { nil } }
-    /// The crop editor shows while positioning, checking, and after a rejection of a positioned picture.
+    /// The crop editor shows while cropping, checking, and after a rejection of a cropped picture.
     public var editing: Bool {
         switch self {
-        case .positioning, .checking: true
-        case .rejected(let preview, let crop, _): preview != nil && crop != nil
+        case .cropping, .checking: true
+        case .rejected(let preview, let point, _): preview != nil && point != nil
         default: false
         }
     }
-    /// A new picture (checked on save) rather than a reposition (crops only).
-    public var fresh: Bool { if case .positioning(_, _, let fresh) = self { fresh } else { true } }
+    /// A new picture rather than a reposition of the saved one ("Use this picture" / "Save position").
+    public var fresh: Bool { if case .cropping(_, _, let fresh) = self { fresh } else { true } }
 
     public func chooseLabel(compact: Bool) -> String {
         switch self {
@@ -415,16 +422,16 @@ public enum BackgroundPickerState: Equatable, Sendable {
         }
     }
 
-    public var showsChoose: Bool { step != "positioning" }
+    public var showsChoose: Bool { step != "cropping" }
     public var showsRetry: Bool {
-        if case .rejected(let preview, let crop, let reason) = self { preview != nil && crop != nil && reason.retryable } else { false }
+        if case .rejected(let preview, let point, let reason) = self { preview != nil && point != nil && reason.retryable } else { false }
     }
 
     public var statusText: String {
         switch self {
         case .preparing: "Preparing your picture…"
         case .checking: "Checking your picture…"
-        case .positioning: "Drag to choose what shows in your profile header and on your People card."
+        case .cropping: ProfileCrop.backgroundStatus
         case .done(_, _, _, let ai): ai ? "Saved. It’s labelled “AI generated”." : "Saved."
         default: ""
         }
@@ -444,34 +451,43 @@ public struct PreparedBackground: Equatable, Sendable {
 @MainActor
 public protocol ProfileBackgroundBackend: AnyObject {
     func currentBackground(_ kind: BackgroundKind) -> ProfileBackground?
-    /// Check and save a prepared picture; returns the AI label.
+    /// Check and save a prepared picture (the header crop's sizes); returns the AI label.
     func setBackground(_ kind: BackgroundKind, _ picture: PreparedBackground, crop: BackgroundCrop) async throws -> Bool
-    /// Move the visible areas only (no new check).
+    /// Move the visible areas only (no new check). Older apps' path; this app uploads a new crop.
     func repositionBackground(_ kind: BackgroundKind, crop: BackgroundCrop) async throws
     func removeBackground(_ kind: BackgroundKind) async throws
     var profileImageStore: ProfileImageStore { get }
 }
 
-/// Picker state for one background (web `useBackgroundPicker`): choose (prepared here, then
-/// positioned for both shapes), save (checked once), reposition (crops only) and remove.
+/// Picker state for one background (web `useBackgroundPicker`): choose (opened here, then cropped
+/// to the header's shape), save (only the crop is prepared, then checked once), reposition (the
+/// saved picture cropped again from its current crop, then checked and saved like a new one) and
+/// remove.
 @MainActor
 @Observable
 public final class ProfileBackgroundPickerModel {
-    public typealias Prepare = @Sendable (Data) async throws -> PreparedBackground
+    /// Prepares the card and header sizes of the header crop at `point` from the picture's bytes.
+    public typealias Prepare = @Sendable (Data, CropPoint) async throws -> PreparedBackground
+    /// Checks a chosen file before the editor opens (type and size); throws to refuse it.
+    public typealias Validate = @Sendable (Data) async throws -> Void
 
     public let kind: BackgroundKind
     public private(set) var state: BackgroundPickerState
     @ObservationIgnored private weak var backend: ProfileBackgroundBackend?
     @ObservationIgnored private let prepare: Prepare
+    @ObservationIgnored private let validate: Validate
+    /// The picture being cropped (in memory only; never uploaded).
+    @ObservationIgnored private var source: Data?
     @ObservationIgnored private var prepared: PreparedBackground?
     @ObservationIgnored private var previews: [String] = []
     @ObservationIgnored private let store: ProfileImageStore
 
     public init(kind: BackgroundKind, backend: ProfileBackgroundBackend?, store: ProfileImageStore = .shared,
-                prepare: @escaping Prepare) {
+                validate: @escaping Validate = { _ in }, prepare: @escaping Prepare) {
         self.kind = kind
         self.backend = backend
         self.prepare = prepare
+        self.validate = validate
         self.store = backend?.profileImageStore ?? store
         state = Self.state(backend?.currentBackground(kind))
     }
@@ -487,47 +503,65 @@ public final class ProfileBackgroundPickerModel {
         if state == .empty || state.isDone { state = Self.state(backend?.currentBackground(kind)) }
     }
 
+    private func open(_ data: Data, point: CropPoint, fresh: Bool) {
+        source = data
+        prepared = nil
+        let preview = store.add(data, name: "crop-background-\(kind.rawValue)")
+        previews.append(preview)
+        state = .cropping(preview: preview, point: point.cleaned, fresh: fresh)
+    }
+
     public func choose(_ load: @escaping @Sendable () async throws -> Data) async {
         guard !state.busy else { return }
         state = .preparing
         do {
             let data = try await load()
-            let picture = try await prepare(data)
-            prepared = picture
-            let preview = store.add(picture.header, name: "chosen-background-\(kind.rawValue)")
-            previews.append(preview)
-            state = .positioning(preview: preview, crop: .default, fresh: true)
+            try await validate(data)
+            open(data, point: .center, fresh: true)
         } catch {
+            source = nil
             prepared = nil
-            state = .rejected(preview: nil, crop: nil, reason: .invalid)
+            state = .rejected(preview: nil, point: nil, reason: .invalid)
         }
     }
 
-    /// Start repositioning the saved background.
+    /// Crop the saved background again, from its current crop (older ones: on the whole picture).
     public func reposition() {
-        guard case .done(let preview, _, let crop, _) = state else { return }
-        state = .positioning(preview: preview, crop: crop, fresh: false)
+        guard case .done(let preview, _, let crop, _) = state, let data = store.data(preview) else { return }
+        open(data, point: crop.header, fresh: false)
     }
 
-    /// Save the positioned picture (a new one is checked first; a reposition only moves the crops).
-    public func save(_ crop: BackgroundCrop) async {
-        guard let backend, state.step == "positioning" || state.step == "rejected", let preview = state.preview else { return }
-        let fresh: Bool
-        if case .positioning(_, _, let isFresh) = state { fresh = isFresh } else { fresh = prepared != nil }
-        if fresh && prepared == nil { return }
-        state = .checking(preview: preview, crop: crop)
-        do {
-            if fresh, let picture = prepared {
-                let ai = try await backend.setBackground(kind, picture, crop: crop)
-                prepared = nil
-                let now = backend.currentBackground(kind)
-                state = .done(preview: now?.header ?? preview, card: now?.card ?? preview, crop: crop, ai: ai)
-            } else {
-                try await backend.repositionBackground(kind, crop: crop)
-                state = Self.state(backend.currentBackground(kind))
+    /// Prepare the crop (only those pixels), then check and save it; "Try again" (no crop) sends
+    /// the prepared one again.
+    public func save(_ point: CropPoint? = nil) async {
+        guard let backend else { return }
+        if case .cropping(let preview, let current, _) = state {
+            guard let source else { return }
+            let at = (point ?? current).cleaned
+            state = .checking(preview: preview, point: at)
+            do {
+                prepared = try await prepare(source, at)
+            } catch {
+                state = .rejected(preview: preview, point: at, reason: .invalid)
+                return
             }
+            await upload(backend, prepared!, preview: preview, point: at)
+        } else if case .rejected(let preview?, let at?, _) = state, let picture = prepared {
+            await upload(backend, picture, preview: preview, point: at)
+        }
+    }
+
+    private func upload(_ backend: ProfileBackgroundBackend, _ picture: PreparedBackground, preview: String, point: CropPoint) async {
+        state = .checking(preview: preview, point: point)
+        do {
+            // A cropped picture is the header crop itself: both stored crops stay centred.
+            let ai = try await backend.setBackground(kind, picture, crop: .default)
+            prepared = nil
+            source = nil
+            let now = backend.currentBackground(kind)
+            state = .done(preview: now?.header ?? preview, card: now?.card ?? preview, crop: now?.crop ?? .default, ai: ai)
         } catch {
-            state = .rejected(preview: preview, crop: crop, reason: ProfileImageRejection.from(error))
+            state = .rejected(preview: preview, point: point, reason: ProfileImageRejection.from(error))
         }
     }
 
@@ -540,13 +574,14 @@ public final class ProfileBackgroundPickerModel {
             prepared = nil
             state = .empty
         } catch {
-            state = before.isDone ? before : .rejected(preview: nil, crop: nil, reason: ProfileImageRejection.from(error))
+            state = before.isDone ? before : .rejected(preview: nil, point: nil, reason: ProfileImageRejection.from(error))
         }
     }
 
-    /// Back to the saved background (or empty) after a rejection or a cancelled positioning.
+    /// Back to the saved background (or empty) after a rejection or a cancelled crop.
     public func reset() {
         prepared = nil
+        source = nil
         state = Self.state(backend?.currentBackground(kind))
     }
 

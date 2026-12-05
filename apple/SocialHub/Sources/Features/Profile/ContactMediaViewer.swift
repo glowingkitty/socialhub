@@ -18,6 +18,9 @@ struct VisibleProfileMedia {
     let origin: CGRect?
     /// Whose picture (a real account's stored picture loads in its large size).
     var personId: String? = nil
+    /// A background's header crop: full screen shows what the header shows (older backgrounds
+    /// stored whole are cut to it; docs/specs/profile-images.md "Crop before upload").
+    var crop: CropPoint? = nil
 }
 
 struct ReadOnlyProfileMediaViewer: View {
@@ -29,7 +32,9 @@ struct ReadOnlyProfileMediaViewer: View {
         FullProfileMediaViewer(title: selection.kind == .picture ? "Profile picture" : "Profile background",
                                picture: true, origin: selection.origin, close: close) {
             FullscreenProfilePicture { expanded in
-                if selection.kind == .picture, ProfileImageStore.isPath(selection.path), let person = selection.personId {
+                if selection.kind == .background {
+                    CroppedProfileMedia(path: selection.path, shape: .header, point: selection.crop ?? .center)
+                } else if selection.kind == .picture, ProfileImageStore.isPath(selection.path), let person = selection.personId {
                     // A real account's picture in its large size (docs/specs/profile-images.md "Sizes").
                     SizedProfileImageFill(live: model.guest.live, person: person, shown: selection.path, size: .large,
                                           contentMode: expanded ? .fit : .fill)

@@ -120,10 +120,13 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertTrue(ProfileImagePickerState.empty.choosePrimary)
         XCTAssertEqual(ProfileImagePickerState.preparing.statusText, "Preparing your photo…")
         XCTAssertTrue(ProfileImagePickerState.preparing.busy)
-        let chosen = ProfileImagePickerState.chosen(preview: "p")
-        XCTAssertTrue(chosen.showsUse)
-        XCTAssertEqual(chosen.chooseLabel, "Choose another")
-        XCTAssertEqual(chosen.statusText, "")
+        let cropping = ProfileImagePickerState.cropping(preview: "p", point: .center, fresh: true)
+        XCTAssertTrue(cropping.showsUse)
+        XCTAssertTrue(cropping.cropping)
+        XCTAssertFalse(cropping.showsChoose, "nothing else to choose while cropping")
+        XCTAssertEqual(cropping.useLabel, "Use this photo")
+        XCTAssertEqual(ProfileImagePickerState.cropping(preview: "p", point: .center, fresh: false).useLabel, "Save position")
+        XCTAssertEqual(cropping.statusText, "Drag and zoom. Only the square is uploaded; the circle is what your picture shows.")
         let checking = ProfileImagePickerState.checking(preview: "p")
         XCTAssertEqual(checking.statusText, "Checking your photo…")
         XCTAssertTrue(checking.busy)
@@ -375,8 +378,10 @@ final class ProfileImagesTests: XCTestCase {
         var saved: [ProfileImageKind: OwnProfileImage] = [:]
         var error: CoreError?
         var ai = false
+        var large: Data?
         let profileImageStore: ProfileImageStore
         init(store: ProfileImageStore) { profileImageStore = store }
+        func largeProfileImage(_ kind: ProfileImageKind) async -> Data? { large }
         func currentProfileImage(_ kind: ProfileImageKind) -> OwnProfileImage? { saved[kind] }
         func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePicture) async throws -> Bool {
             if let error { throw error }
@@ -391,14 +396,25 @@ final class ProfileImagesTests: XCTestCase {
 
     func testPickerChooseSaveRejectRetryAndRemove() async {
         let images = FakeImages(store: store)
-        let picker = ProfileImagePickerModel(kind: .private, backend: images) { _ in Self.photo }
+        let crops = Crops()
+        let picker = ProfileImagePickerModel(kind: .private, backend: images) { data, point in
+            await crops.add(data, point)
+            return Self.photo
+        }
         XCTAssertEqual(picker.state, .empty)
         await picker.choose { Data("source".utf8) }
-        guard case .chosen(let preview) = picker.state else { return XCTFail("chosen") }
-        XCTAssertEqual(store.data(preview), Self.photo.large, "the chosen picture is previewed at its large size")
+        guard case .cropping(let source, .center, true) = picker.state else { return XCTFail("cropping a new photo") }
+        XCTAssertEqual(store.data(source), Data("source".utf8), "the editor shows the chosen picture (in memory only)")
         images.error = CoreError("422: image_no_face")
-        await picker.save()
-        XCTAssertEqual(picker.state, .rejected(preview: preview, reason: .noFace))
+        let point = CropPoint(x: 1, y: 0.5, zoom: 2)
+        await picker.save(point)
+        // Only the crop was prepared and sent; the preview is now its large size.
+        let prepared = await crops.all
+        XCTAssertEqual(prepared.map(\.1), [point])
+        XCTAssertEqual(prepared.first?.0, Data("source".utf8))
+        XCTAssertNil(store.data(source), "the original is dropped once the crop is prepared")
+        guard case .rejected(let preview?, .noFace) = picker.state else { return XCTFail("rejected") }
+        XCTAssertEqual(store.data(preview), Self.photo.large)
         XCTAssertFalse(picker.state.showsRetry)
         images.error = CoreError("503: image_check_unavailable")
         await picker.save()
@@ -406,17 +422,54 @@ final class ProfileImagesTests: XCTestCase {
         images.error = nil
         await picker.save()
         XCTAssertEqual(picker.state, .done(preview: images.saved[.private]!.path, ai: false))
+        let afterRetry = await crops.all
+        XCTAssertEqual(afterRetry.count, 1, "Try again sends the prepared crop, it is not cut again")
         await picker.remove()
         XCTAssertEqual(picker.state, .empty)
         XCTAssertNil(images.saved[.private])
     }
 
+    actor Crops {
+        var all: [(Data, CropPoint)] = []
+        func add(_ data: Data, _ point: CropPoint) { all.append((data, point)) }
+    }
+
+    func testRepositionCropsTheSavedLargeSizeAgainAndCancelKeepsIt() async {
+        let images = FakeImages(store: store)
+        images.large = Data("large".utf8)
+        images.saved[.private] = OwnProfileImage(path: store.add(Data("small".utf8), name: "saved"), ai: false)
+        let crops = Crops()
+        let picker = ProfileImagePickerModel(kind: .private, backend: images) { data, point in
+            await crops.add(data, point)
+            return Self.photo
+        }
+        XCTAssertTrue(picker.state.showsReposition)
+        await picker.reposition()
+        guard case .cropping(let preview, .center, false) = picker.state else { return XCTFail("repositioning") }
+        XCTAssertEqual(store.data(preview), Data("large".utf8))
+        XCTAssertEqual(picker.state.useLabel, "Save position")
+        picker.reset()
+        XCTAssertTrue(picker.state.isDone)
+        await picker.reposition()
+        await picker.save(CropPoint(x: 0.2, y: 0.3, zoom: 1.5))
+        let prepared = await crops.all
+        XCTAssertEqual(prepared.map(\.0), [Data("large".utf8)])
+        XCTAssertTrue(picker.state.isDone)
+    }
+
+    func testAChosenFileThatFailsTheCheckNeverOpensTheEditor() async {
+        let images = FakeImages(store: store)
+        let picker = ProfileImagePickerModel(kind: .public, backend: images, validate: { _ in throw ProfilePhotoError.unsupported }) { _, _ in Self.photo }
+        await picker.choose { Data("x".utf8) }
+        XCTAssertEqual(picker.state, .rejected(preview: nil, reason: .invalid))
+    }
+
     func testPickerStartsFromTheSavedImageAndShowsInvalidWhenPreparingFails() async {
         let images = FakeImages(store: store)
         images.saved[.public] = OwnProfileImage(path: "profile-image:saved", ai: true)
-        let picker = ProfileImagePickerModel(kind: .public, backend: images) { _ in throw ProfilePhotoError.unsupported }
+        let picker = ProfileImagePickerModel(kind: .public, backend: images) { _, _ in throw ProfilePhotoError.unsupported }
         XCTAssertEqual(picker.state, .done(preview: "profile-image:saved", ai: true))
-        await picker.choose { Data() }
+        await picker.choose { throw ProfilePhotoError.unreadable }
         XCTAssertEqual(picker.state, .rejected(preview: nil, reason: .invalid))
         picker.reset()
         XCTAssertEqual(picker.state, .done(preview: "profile-image:saved", ai: true))
@@ -425,7 +478,7 @@ final class ProfileImagesTests: XCTestCase {
     func testRemoveFailureKeepsTheSavedImage() async {
         let images = FakeImages(store: store)
         images.saved[.private] = OwnProfileImage(path: "profile-image:saved", ai: false)
-        let picker = ProfileImagePickerModel(kind: .private, backend: images) { _ in Self.photo }
+        let picker = ProfileImagePickerModel(kind: .private, backend: images) { _, _ in Self.photo }
         images.error = CoreError("transport_failed")
         await picker.remove()
         XCTAssertEqual(picker.state, .done(preview: "profile-image:saved", ai: false))

@@ -1,16 +1,20 @@
 // Profile photos are prepared on this device like post photos before anything is sent: the
 // orientation is applied and the picture is drawn into opaque 8-bit sRGB, then encoded as JPEG
 // without metadata (no EXIF, GPS or maker notes are carried over: a CGImage is encoded, not the
-// source), never upscaled: profile pictures in three sizes (`preparePicture`: small ≈160,
-// medium ≈640, large ≈2048 px; docs/specs/profile-images.md "Sizes"), group photos in two
-// (`prepare`: a ≈480 px thumb and a ≈1280 px large). The aspect ratio is kept: avatars crop the thumb to a centred square
-// (`ProfileImageLimits.avatarCrop`), and the check sees the whole picture, so an off-centre face
-// is never cut away here. Sizes and limits come from the kit (ProfileImages.swift).
-// Profile backgrounds are prepared the same way in a ≈640 px card and a ≈2048 px header size,
-// the WHOLE picture each time; their crops are stored separately (ProfileBackgrounds.swift).
+// source), never upscaled. Profile pictures and backgrounds are cropped first (docs/specs/
+// profile-images.md "Crop before upload"; the crop comes from ProfileCropEditor and the kit's
+// ProfileCrop.swift): only the pixels inside the crop are drawn and encoded, the rest of the
+// chosen picture never leaves this device.
+// - `preparePicture(_:crop:)`: the square crop in three sizes (small 160, medium 640, large the
+//   crop's side up to 2048 px; "Sizes").
+// - `prepareBackground(_:crop:)`: the header-shaped crop as a header (long edge ≤ 2048 px) and a
+//   card (≈640 px high).
+// - `prepare`: group photos, whole, a ≈480 px thumb and a ≈1280 px large (avatars crop the
+//   thumb to a centred square, `ProfileImageLimits.avatarCrop`).
+// Sizes and limits come from the kit (ProfileImages.swift, ProfileBackgrounds.swift).
 //
-// Web counterparts: frontend/src/lib/demo-post-media.ts (prepareProfilePicture, prepareProfilePhoto,
-// prepareProfileBackground, PROFILE_PHOTO_ACCEPT, openImage, renderFrame)
+// Web counterparts: frontend/src/lib/demo-post-media.ts (prepareProfilePictureCrop, prepareProfilePhoto,
+// prepareProfileBackgroundCrop, openCropSource, PROFILE_PHOTO_ACCEPT, openImage, renderFrame)
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -41,48 +45,81 @@ enum ProfileImageProcessing {
         }
     }
 
-    /// Card and header JPEG of a chosen background (runs off the main thread).
-    /// A profile picture in its three sizes (docs/specs/profile-images.md "Sizes"; web
-    /// `prepareProfilePicture`): small ≈160 and medium ≈640 px by the short edge, large ≈2048 px
-    /// by the long edge, oriented and re-encoded (metadata dropped). Group photos use `prepare`.
-    static func preparePicture(_ data: Data) async throws -> PreparedProfilePicture {
-        try await Task.detached(priority: .userInitiated) { try preparePictureNow(data) }.value
+    /// A chosen file is opened in the crop editor only when it is a supported picture of an
+    /// accepted size (web `openCropSource` with its check).
+    static func validate(_ data: Data) throws {
+        _ = try open(data)
     }
 
-    static func preparePictureNow(_ data: Data) throws -> PreparedProfilePicture {
+    private static func open(_ data: Data) throws -> (source: CGImageSource, size: PixelSize) {
         guard data.count <= ProfileImageLimits.maxFileBytes else { throw ProfilePhotoError.tooLarge }
         guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
               let type = CGImageSourceGetType(source) as String? else { throw ProfilePhotoError.unreadable }
         guard ProfileImageLimits.accepts(type: type) else { throw ProfilePhotoError.unsupported }
         guard let oriented = PostMediaProcessing.orientedSize(source) else { throw ProfilePhotoError.unreadable }
+        return (source, oriented)
+    }
+
+    /// The crop `rect` (in oriented pixels of the whole picture) drawn at `size` into opaque
+    /// sRGB. The picture is decoded only as large as that size needs.
+    static func cropped(_ source: CGImageSource, oriented: PixelSize, rect: CropRect, size: PixelSize) throws -> CGImage {
+        let scale = min(1, Double(size.width) / rect.width)
+        let edge = Int((Double(max(oriented.width, oriented.height)) * scale).rounded(.up))
+        let decoded = try PostMediaProcessing.render(source, maxEdge: max(1, edge))
+        let s = Double(decoded.width) / Double(oriented.width)
+        let area = CGRect(x: rect.x * s, y: rect.y * s, width: rect.width * s, height: rect.height * s)
+            .intersection(CGRect(x: 0, y: 0, width: decoded.width, height: decoded.height))
+        guard let cut = decoded.cropping(to: area.integral),
+              let space = CGColorSpace(name: CGColorSpace.sRGB),
+              let context = CGContext(data: nil, width: size.width, height: size.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                      space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else {
+            throw ProfilePhotoError.unreadable
+        }
+        context.interpolationQuality = .high
+        context.draw(cut, in: CGRect(x: 0, y: 0, width: size.width, height: size.height))
+        guard let image = context.makeImage() else { throw ProfilePhotoError.unreadable }
+        return image
+    }
+
+    /// A profile picture's square crop in its three sizes (docs/specs/profile-images.md "Sizes";
+    /// web `prepareProfilePictureCrop`), oriented and re-encoded (metadata dropped).
+    static func preparePicture(_ data: Data, crop: CropPoint) async throws -> PreparedProfilePicture {
+        try await Task.detached(priority: .userInitiated) { try preparePictureNow(data, crop: crop) }.value
+    }
+
+    static func preparePictureNow(_ data: Data, crop: CropPoint) throws -> PreparedProfilePicture {
+        let (source, oriented) = try open(data)
+        let rect = ProfileCrop.rect(width: Double(oriented.width), height: Double(oriented.height),
+                                    aspect: ProfileCrop.pictureAspect, point: crop)
+        let sizes = ProfileCrop.pictureSizes(side: ProfileCrop.croppedSize(rect, longEdge: ProfileImageSize.large.edge).width)
         do {
-            func encoded(_ size: ProfileImageSize) throws -> (data: Data, width: Int, height: Int) {
-                let pixels = ProfileImageLimits.pictureSize(width: oriented.width, height: oriented.height, size: size)
-                let image = try PostMediaProcessing.render(source, maxEdge: max(pixels.width, pixels.height))
-                return (try PostMediaProcessing.encodeJPEG(image, maxBytes: size.maxBytes), image.width, image.height)
+            let large = try cropped(source, oriented: oriented, rect: rect, size: sizes[.large]!)
+            func encoded(_ size: ProfileImageSize) throws -> Data {
+                let pixels = sizes[size]!
+                let image = size == .large ? large : try PostMediaProcessing.scaled(large, maxEdge: max(pixels.width, pixels.height))
+                return try PostMediaProcessing.encodeJPEG(image, maxBytes: size.maxBytes)
             }
-            let large = try encoded(.large)
-            return PreparedProfilePicture(small: try encoded(.small).data, medium: try encoded(.medium).data,
-                                          large: large.data, width: large.width, height: large.height)
+            return PreparedProfilePicture(small: try encoded(.small), medium: try encoded(.medium), large: try encoded(.large),
+                                          width: large.width, height: large.height)
         } catch {
             throw ProfilePhotoError.unreadable
         }
     }
 
-    static func prepareBackground(_ data: Data) async throws -> PreparedBackground {
-        try await Task.detached(priority: .userInitiated) { try prepareBackgroundNow(data) }.value
+    /// A background's header-shaped crop as its header (long edge ≤ 2048 px) and card (≈640 px
+    /// high) sizes (web `prepareProfileBackgroundCrop`).
+    static func prepareBackground(_ data: Data, crop: CropPoint) async throws -> PreparedBackground {
+        try await Task.detached(priority: .userInitiated) { try prepareBackgroundNow(data, crop: crop) }.value
     }
 
-    static func prepareBackgroundNow(_ data: Data) throws -> PreparedBackground {
-        guard data.count <= ProfileImageLimits.maxFileBytes else { throw ProfilePhotoError.tooLarge }
-        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
-              let type = CGImageSourceGetType(source) as String? else { throw ProfilePhotoError.unreadable }
-        guard ProfileImageLimits.accepts(type: type) else { throw ProfilePhotoError.unsupported }
-        guard let oriented = PostMediaProcessing.orientedSize(source) else { throw ProfilePhotoError.unreadable }
-        let sizes = ProfileBackgrounds.sizes(width: oriented.width, height: oriented.height)
+    static func prepareBackgroundNow(_ data: Data, crop: CropPoint) throws -> PreparedBackground {
+        let (source, oriented) = try open(data)
+        let rect = ProfileCrop.rect(width: Double(oriented.width), height: Double(oriented.height),
+                                    aspect: ProfileCrop.headerAspect, point: crop)
+        let sizes = ProfileCrop.backgroundSizes(rect)
         do {
-            let header = try PostMediaProcessing.render(source, maxEdge: max(sizes.header.width, sizes.header.height))
-            let card = try PostMediaProcessing.render(source, maxEdge: max(sizes.card.width, sizes.card.height))
+            let header = try cropped(source, oriented: oriented, rect: rect, size: sizes.header)
+            let card = try PostMediaProcessing.scaled(header, maxEdge: max(sizes.card.width, sizes.card.height))
             return PreparedBackground(
                 card: try PostMediaProcessing.encodeJPEG(card, maxBytes: ProfileBackgrounds.cardMaxBytes),
                 header: try PostMediaProcessing.encodeJPEG(header, maxBytes: ProfileBackgrounds.headerMaxBytes),

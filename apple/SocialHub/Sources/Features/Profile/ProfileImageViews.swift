@@ -4,8 +4,10 @@
 // then the optional "Add a public photo"), the account's Edit profile sheet with the username,
 // the private name (PrivateNameViews.swift) and both pickers, and the views that draw a stored picture
 // by its "profile-image:<key>" path (avatars crop it to a circle). Photos come from the system
-// photo picker (an allowed native-only difference: the OS owns that flow) and are prepared on
-// this device (ProfileImageProcessing.swift) before the one server check. Guests keep the
+// photo picker (an allowed native-only difference: the OS owns that flow), cropped to a square in
+// `ProfileCropEditor` (ProfileCropViews.swift; docs/specs/profile-images.md "Crop before upload")
+// and only the crop is prepared on this device (ProfileImageProcessing.swift) before the one
+// server check. Reposition opens the same editor on the saved picture's large size. Guests keep the
 // username sheet and never see these controls.
 //
 // Bare-preview states (UI tests): `-SHUITest -SHProfileImagePreview <variant>` and
@@ -45,7 +47,9 @@ enum ProfileImageCache {
     }
 }
 
-/// Fills its frame with a stored profile picture (aspect fill), else the placeholder tint.
+/// Fills its frame with a stored profile picture (aspect fill), else the placeholder tint. Full
+/// screen (`.fit`) shows the same centred square the circle shows: new pictures are that square
+/// already, older ones stored whole are cut to it (docs/specs/profile-images.md "Crop before upload").
 struct ProfileImageFill: View {
     @Environment(\.theme) private var theme
     @Environment(\.displayScale) private var displayScale
@@ -55,7 +59,7 @@ struct ProfileImageFill: View {
     var body: some View {
         GeometryReader { proxy in
             let pixels = Int((max(proxy.size.width, proxy.size.height) * displayScale).rounded(.up))
-            if let image = ProfileImageCache.image(path, pixels: max(1, pixels), cropped: contentMode == .fill) {
+            if let image = ProfileImageCache.image(path, pixels: max(1, pixels), cropped: true) {
                 Image(decorative: image, scale: 1)
                     .resizable()
                     .aspectRatio(contentMode: contentMode)
@@ -165,9 +169,10 @@ struct PickerSpinner: View {
     }
 }
 
-/// One profile image (private or public): choose a photo (system photo picker, prepared on this
-/// device), check and save it once ("Use this photo"), then change or remove it. Rejections are
-/// shown inline; the guidelines refusal links to the Community Guidelines.
+/// One profile image (private or public): choose a photo (system photo picker), crop it to a
+/// square (the circle shows what the picture will show; one column while cropping), check and
+/// save it once ("Use this photo"), then reposition, change or remove it. Rejections are shown
+/// inline; the guidelines refusal links to the Community Guidelines.
 struct ProfileImagePickerView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -176,13 +181,57 @@ struct ProfileImagePickerView: View {
     /// Signup: a short line on why the photo helps (hidden in Edit profile).
     var intro = false
     let onChoose: (@escaping @Sendable () async throws -> Data) -> Void
-    let onSave: () -> Void
+    /// "Use this photo" / "Save position" with the crop; "Try again" with nil (the same crop).
+    let onSave: (CropPoint?) -> Void
     let onRemove: () -> Void
+    var onReposition: (() -> Void)? = nil
+    var onCancel: (() -> Void)? = nil
     @State private var item: PhotosPickerItem?
+    @State private var point: CropPoint = .center
 
     private var errorColor: Color { theme.isDark ? .hex(0xff9d8f) : .hex(0xa52a2a) }
 
     var body: some View {
+        Group {
+            if state.cropping, let preview = state.preview { cropping(preview) } else { picker }
+        }
+        .onChange(of: state.cropPoint, initial: true) { _, next in if let next { point = next } }
+    }
+
+    /// While cropping (web `.pip-crop`): one column with the editor, the status and the actions.
+    private func cropping(_ preview: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(ProfileImageCopy.title(kind))
+                .font(.lexend(16, .semibold))
+                .foregroundStyle(theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            ProfileCropEditor(path: preview, shape: .picture, point: $point,
+                              label: ProfileCrop.label(.picture, kind: kind), zoomLabel: ProfileCrop.zoomLabel(.picture, kind: kind))
+            Text(state.statusText)
+                .font(.lexend(13.6, .medium))
+                .foregroundStyle(theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("profile-image-status-\(kind.rawValue)")
+            FlowRow(spacing: 8) {
+                Button { onSave(point) } label: { PickerButton(title: state.useLabel, primary: true) }
+                    .buttonStyle(.pressable)
+                    .accessibilityIdentifier("profile-image-use-\(kind.rawValue)")
+                if let onCancel {
+                    Button(action: onCancel) { PickerButton(title: ProfileBackgroundCopy.cancel) }
+                        .buttonStyle(.pressable)
+                        .accessibilityIdentifier("profile-image-cancel-\(kind.rawValue)")
+                }
+            }
+        }
+        .padding(16)
+        .background(RoundedRectangle(cornerRadius: 23, style: .continuous).fill(theme.surfaceSoft))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(ProfileImageCopy.title(kind))
+        .accessibilityValue(state.step)
+        .accessibilityIdentifier("profile-image-picker-\(kind.rawValue)")
+    }
+
+    private var picker: some View {
         HStack(alignment: .top, spacing: 16) {
             avatar
             VStack(alignment: .leading, spacing: 8) {
@@ -286,13 +335,8 @@ struct ProfileImagePickerView: View {
 
     private var actions: some View {
         FlowRow(spacing: 8) {
-            if state.showsUse {
-                Button(action: onSave) { PickerButton(title: ProfileImageCopy.use, primary: true) }
-                    .buttonStyle(.pressable)
-                    .accessibilityIdentifier("profile-image-use-\(kind.rawValue)")
-            }
             if state.showsRetry {
-                Button(action: onSave) { PickerButton(title: ProfileImageCopy.tryAgain, primary: true) }
+                Button { onSave(nil) } label: { PickerButton(title: ProfileImageCopy.tryAgain, primary: true) }
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("profile-image-retry-\(kind.rawValue)")
             }
@@ -304,6 +348,17 @@ struct ProfileImagePickerView: View {
             .opacity(state.busy ? 0.45 : 1)
             .accessibilityLabel(ProfileImageCopy.chooseAccessibility(kind))
             .accessibilityIdentifier("profile-image-choose-\(kind.rawValue)")
+            if state.showsReposition, let onReposition {
+                Button(action: onReposition) { PickerButton(title: ProfileBackgroundCopy.reposition) }
+                    .buttonStyle(.pressable)
+                    .disabled(state.busy)
+                    .accessibilityIdentifier("profile-image-reposition-\(kind.rawValue)")
+            }
+            if state.rejection != nil, let onCancel {
+                Button(action: onCancel) { PickerButton(title: ProfileBackgroundCopy.cancel) }
+                    .buttonStyle(.pressable)
+                    .accessibilityIdentifier("profile-image-cancel-\(kind.rawValue)")
+            }
             if state.showsRemove {
                 Button(action: onRemove) { PickerButton(title: ProfileImageCopy.remove) }
                     .buttonStyle(.pressable)
@@ -365,16 +420,18 @@ struct LiveProfileImagePicker: View {
     var intro = false
 
     init(kind: ProfileImageKind, backend: ProfileImageBackend?, intro: Bool = false) {
-        _picker = State(initialValue: ProfileImagePickerModel(kind: kind, backend: backend,
-                                                              prepare: { try await ProfileImageProcessing.preparePicture($0) }))
+        _picker = State(initialValue: ProfileImagePickerModel(kind: kind, backend: backend, validate: { try ProfileImageProcessing.validate($0) },
+                                                              prepare: { try await ProfileImageProcessing.preparePicture($0, crop: $1) }))
         self.intro = intro
     }
 
     var body: some View {
         ProfileImagePickerView(kind: picker.kind, state: picker.state, intro: intro,
                                onChoose: { load in Task { await picker.choose(load) } },
-                               onSave: { Task { await picker.save() } },
-                               onRemove: { Task { await picker.remove() } })
+                               onSave: { point in Task { await picker.save(point) } },
+                               onRemove: { Task { await picker.remove() } },
+                               onReposition: { Task { await picker.reposition() } },
+                               onCancel: { picker.reset() })
             .onDisappear { picker.discardPreviews() }
     }
 }
@@ -459,8 +516,8 @@ private struct LiveSignupPhotoStep: View {
     let onNext: () -> Void
 
     init(kind: ProfileImageKind, live: LiveSession, onNext: @escaping () -> Void) {
-        _picker = State(initialValue: ProfileImagePickerModel(kind: kind, backend: live,
-                                                              prepare: { try await ProfileImageProcessing.preparePicture($0) }))
+        _picker = State(initialValue: ProfileImagePickerModel(kind: kind, backend: live, validate: { try ProfileImageProcessing.validate($0) },
+                                                              prepare: { try await ProfileImageProcessing.preparePicture($0, crop: $1) }))
         self.live = live
         self.onNext = onNext
         // The private name entered as a guest is kept (already in the private profile), editable.
@@ -476,8 +533,10 @@ private struct LiveSignupPhotoStep: View {
                               onSkip: onNext, onContinue: picker.kind == .private ? saveName : onNext) {
             ProfileImagePickerView(kind: picker.kind, state: picker.state,
                                    onChoose: { load in Task { await picker.choose(load) } },
-                                   onSave: { Task { await picker.save() } },
-                                   onRemove: { Task { await picker.remove() } })
+                                   onSave: { point in Task { await picker.save(point) } },
+                                   onRemove: { Task { await picker.remove() } },
+                                   onReposition: { Task { await picker.reposition() } },
+                                   onCancel: { picker.reset() })
         }
         .onDisappear { picker.discardPreviews() }
     }
@@ -654,7 +713,8 @@ enum ProfileImagePreviews {
         case "publicEmpty": return (.public, .empty, false)
         case "signup": return (.private, .empty, true)
         case "preparing": return (.private, .preparing, false)
-        case "chosen": return (.private, .chosen(preview: portrait), false)
+        case "cropping": return (.private, .cropping(preview: landscape, point: .center, fresh: true), false)
+        case "repositioning": return (.private, .cropping(preview: portrait, point: .center, fresh: false), false)
         case "checking": return (.private, .checking(preview: portrait), false)
         case "noFace": return rejected(.noFace)
         case "aiGenerated": return rejected(.aiGenerated)
@@ -691,7 +751,7 @@ enum ProfileImagePreviews {
         case "privateFromGuest": return StepVariant(kind: .private, state: .empty, name: "Marco")
         case "privateNameMissing": return StepVariant(kind: .private, state: .empty, nameError: PrivateName.missing)
         case "privateSaving": return StepVariant(kind: .private, state: .empty, name: "Christopher", saving: true)
-        case "privateChosen": return StepVariant(kind: .private, state: .chosen(preview: portrait), name: "Christopher")
+        case "privateCropping": return StepVariant(kind: .private, state: .cropping(preview: portrait, point: .center, fresh: true), name: "Christopher")
         case "privateChecking": return StepVariant(kind: .private, state: .checking(preview: portrait), name: "Christopher")
         case "privateNoFace": return StepVariant(kind: .private, state: .rejected(preview: portrait, reason: .noFace))
         case "privateAi": return StepVariant(kind: .private, state: .rejected(preview: portrait, reason: .aiGenerated))
@@ -752,14 +812,16 @@ struct ProfileImagePreviewLayer: View {
         let choose: (@escaping @Sendable () async throws -> Data) -> Void = { _ in action = "choose" }
         if component == "ProfileImagePicker", let preview = ProfileImagePreviews.pickerVariant(variant) {
             ProfileImagePickerView(kind: preview.kind, state: preview.state, intro: preview.intro, onChoose: choose,
-                                   onSave: { action = "save" }, onRemove: { action = "remove" })
+                                   onSave: { action = $0.map { "save:\(ProfileCrop.describe($0))" } ?? "retry" }, onRemove: { action = "remove" },
+                                   onReposition: { action = "reposition" }, onCancel: { action = "cancel" })
         } else if component == "ProfilePhotosStep", let preview = ProfileImagePreviews.stepVariant(variant) {
             let name = SignupNameInput(name: Binding(get: { typed ?? preview.name }, set: { typed = $0; action = "name:\($0)" }),
                                        error: preview.nameError, saving: preview.saving)
             ProfilePhotosStepView(kind: preview.kind, state: preview.state, name: preview.kind == .private ? name : nil,
                                   onSkip: { action = "skip" }, onContinue: { action = "continue" }) {
                 ProfileImagePickerView(kind: preview.kind, state: preview.state, onChoose: choose,
-                                       onSave: { action = "save" }, onRemove: { action = "remove" })
+                                       onSave: { action = $0.map { "save:\(ProfileCrop.describe($0))" } ?? "retry" }, onRemove: { action = "remove" },
+                                       onCancel: { action = "cancel" })
             }
         }
     }

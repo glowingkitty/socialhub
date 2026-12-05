@@ -217,14 +217,14 @@ final class ProfileBackgroundsTests: XCTestCase {
         XCTAssertEqual(done.chooseLabel(compact: false), "Change picture")
         XCTAssertEqual(done.chooseLabel(compact: true), "Replace")
         XCTAssertEqual(done.statusText, "Saved. It’s labelled “AI generated”.")
-        let positioning = BackgroundPickerState.positioning(preview: "h", crop: .default, fresh: true)
-        XCTAssertTrue(positioning.editing)
-        XCTAssertFalse(positioning.showsChoose)
-        XCTAssertEqual(positioning.statusText, "Drag to choose what shows in your profile header and on your People card.")
-        XCTAssertTrue(BackgroundPickerState.rejected(preview: "h", crop: .default, reason: .unavailable).showsRetry)
-        XCTAssertFalse(BackgroundPickerState.rejected(preview: "h", crop: .default, reason: .explicit).showsRetry)
-        XCTAssertFalse(BackgroundPickerState.rejected(preview: nil, crop: nil, reason: .invalid).editing)
-        XCTAssertEqual(BackgroundPickerState.checking(preview: "h", crop: .default).statusText, "Checking your picture…")
+        let cropping = BackgroundPickerState.cropping(preview: "h", point: .center, fresh: true)
+        XCTAssertTrue(cropping.editing)
+        XCTAssertFalse(cropping.showsChoose)
+        XCTAssertEqual(cropping.statusText, "Drag and zoom to choose your profile header. Only the part in the frame is uploaded; People cards show its middle.")
+        XCTAssertTrue(BackgroundPickerState.rejected(preview: "h", point: .center, reason: .unavailable).showsRetry)
+        XCTAssertFalse(BackgroundPickerState.rejected(preview: "h", point: .center, reason: .explicit).showsRetry)
+        XCTAssertFalse(BackgroundPickerState.rejected(preview: nil, point: nil, reason: .invalid).editing)
+        XCTAssertEqual(BackgroundPickerState.checking(preview: "h", point: .center).statusText, "Checking your picture…")
         XCTAssertTrue(BackgroundPickerState.preparing.busy)
     }
 
@@ -257,36 +257,50 @@ final class ProfileBackgroundsTests: XCTestCase {
         }
     }
 
-    func testPickerChoosePositionSaveRejectRetryRepositionAndRemove() async {
+    actor Crops {
+        var all: [(Data, CropPoint)] = []
+        func add(_ data: Data, _ point: CropPoint) { all.append((data, point)) }
+    }
+
+    func testPickerChooseCropSaveRejectRetryRepositionAndRemove() async {
         let backgrounds = FakeBackgrounds(store: store)
-        let picker = ProfileBackgroundPickerModel(kind: .public, backend: backgrounds) { _ in Self.picture }
+        let crops = Crops()
+        let picker = ProfileBackgroundPickerModel(kind: .public, backend: backgrounds) { data, point in
+            await crops.add(data, point)
+            return Self.picture
+        }
         XCTAssertEqual(picker.state, .empty)
         await picker.choose { Data("source".utf8) }
-        guard case .positioning(let preview, let crop, true) = picker.state else { return XCTFail("positioning a new picture") }
-        XCTAssertEqual(crop, .default)
-        XCTAssertEqual(store.data(preview), Self.picture.header, "the preview is the header size")
+        guard case .cropping(let preview, .center, true) = picker.state else { return XCTFail("cropping a new picture") }
+        XCTAssertEqual(store.data(preview), Data("source".utf8), "the editor shows the chosen picture (in memory only)")
         backgrounds.error = CoreError("422: image_explicit")
-        await picker.save(Self.moved)
-        XCTAssertEqual(picker.state, .rejected(preview: preview, crop: Self.moved, reason: .explicit))
+        await picker.save(Self.moved.header)
+        XCTAssertEqual(picker.state, .rejected(preview: preview, point: Self.moved.header, reason: .explicit))
         XCTAssertFalse(picker.canRetry)
         backgrounds.error = CoreError("503: image_check_unavailable")
-        await picker.save(Self.moved)
+        await picker.save()
         XCTAssertTrue(picker.state.showsRetry)
         XCTAssertTrue(picker.canRetry)
         backgrounds.error = nil
         backgrounds.ai = true
-        await picker.save(Self.moved)
+        await picker.save()
+        // Only the crop was prepared (once) and saved with both stored crops centred.
+        let prepared = await crops.all
+        XCTAssertEqual(prepared.map(\.1), [Self.moved.header])
         let saved = backgrounds.saved[.public]!
-        XCTAssertEqual(picker.state, .done(preview: saved.header, card: saved.card, crop: Self.moved, ai: true))
+        XCTAssertEqual(saved.crop, .default)
+        XCTAssertEqual(picker.state, .done(preview: saved.header, card: saved.card, crop: .default, ai: true))
         XCTAssertEqual(backgrounds.sets, 1)
-        // Reposition: crops only, no new check.
+        // Reposition: the same editor on the saved header size; saving uploads a new crop of it.
         picker.reposition()
-        guard case .positioning(_, Self.moved, false) = picker.state else { return XCTFail("repositioning") }
-        await picker.save(.default)
-        XCTAssertEqual(backgrounds.repositions, [.default])
-        XCTAssertEqual(backgrounds.sets, 1)
-        XCTAssertEqual(picker.state.crop, .default)
-        // Cancel a positioning: back to the saved one.
+        guard case .cropping(let again, .center, false) = picker.state else { return XCTFail("repositioning") }
+        XCTAssertEqual(store.data(again), Self.picture.header)
+        await picker.save(CropPoint(x: 0.5, y: 0, zoom: 2))
+        XCTAssertEqual(backgrounds.sets, 2)
+        XCTAssertEqual(backgrounds.repositions, [], "no crop-only reposition any more")
+        let afterReposition = await crops.all
+        XCTAssertEqual(afterReposition.last?.0, Self.picture.header)
+        // Cancel a crop: back to the saved one.
         picker.reposition()
         picker.reset()
         XCTAssertTrue(picker.state.isDone)
@@ -294,18 +308,29 @@ final class ProfileBackgroundsTests: XCTestCase {
         XCTAssertEqual(picker.state, .empty)
     }
 
+    func testRepositioningAnOlderBackgroundStartsFromItsHeaderCrop() {
+        let backgrounds = FakeBackgrounds(store: store)
+        backgrounds.saved[.private] = ProfileBackground(card: store.add(Data("c".utf8), name: "c"),
+                                                        header: store.add(Data("whole".utf8), name: "h"), crop: Self.moved)
+        let picker = ProfileBackgroundPickerModel(kind: .private, backend: backgrounds) { _, _ in Self.picture }
+        picker.reposition()
+        guard case .cropping(let preview, let point, false) = picker.state else { return XCTFail("repositioning") }
+        XCTAssertEqual(point, Self.moved.header)
+        XCTAssertEqual(store.data(preview), Data("whole".utf8))
+    }
+
     func testPickerRejectsAnUnreadablePictureAndKeepsTheSavedOneWhenRemoveFails() async {
         struct Unreadable: Error {}
         let backgrounds = FakeBackgrounds(store: store)
         backgrounds.saved[.private] = ProfileBackground(card: "c", header: "h", crop: Self.moved)
-        let picker = ProfileBackgroundPickerModel(kind: .private, backend: backgrounds) { _ in throw Unreadable() }
+        let picker = ProfileBackgroundPickerModel(kind: .private, backend: backgrounds, validate: { _ in throw Unreadable() }) { _, _ in throw Unreadable() }
         XCTAssertEqual(picker.state, .done(preview: "h", card: "c", crop: Self.moved, ai: false))
         backgrounds.error = CoreError("500: server_error")
         await picker.remove()
         XCTAssertTrue(picker.state.isDone, "a failed remove keeps the saved one")
         backgrounds.error = nil
         await picker.choose { Data("x".utf8) }
-        XCTAssertEqual(picker.state, .rejected(preview: nil, crop: nil, reason: .invalid))
+        XCTAssertEqual(picker.state, .rejected(preview: nil, point: nil, reason: .invalid))
         picker.reset()
         // Another place changed it: the picker follows while idle.
         backgrounds.saved[.private] = nil

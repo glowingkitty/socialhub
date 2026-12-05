@@ -816,10 +816,14 @@ STATES.push(
 // ProfileImagePicker.preview.ts and ProfilePhotosStep.preview.ts variants; "default" is the
 // preview without a variant); the native ProfileImagesUITests launch the same states with
 // `-SHProfileImagePreview <variant>` / `-SHProfilePhotosStepPreview <variant>` and take the same names.
+// Crop before upload (5 Dec 2026, docs/specs/profile-images.md): "cropping" and "repositioning"
+// show the crop editor (ProfileCropEditor; Apple `ProfileCropEditor` in ProfileCropViews.swift).
+const cropEditorMeasure = [".profile-crop-editor", ".pce-stage", ".pce-frame", ".pce-zoom", ".pce-zoom input"];
 const profileImageMeasure = [".profile-image-picker", ".pip-avatar", ".pip-avatar img", ".pip-empty", ".pip-spinner", ".pip-ai",
-  ".pip-body h3", ".pip-intro", ".pip-status", ".pip-error", ".pip-link", ".pip-actions .button", ".pip-note"];
+  ".pip-body h3", ".pip-intro", ".pip-status", ".pip-error", ".pip-link", ".pip-actions .button", ".pip-note", ".pip-crop",
+  ...cropEditorMeasure];
 const variantQuery = (variant) => (variant === "default" ? { chrome: "0" } : { chrome: "0", variant });
-STATES.push(...["default", "publicEmpty", "signup", "preparing", "chosen", "checking", "noFace", "aiGenerated", "explicit",
+STATES.push(...["default", "publicEmpty", "signup", "preparing", "cropping", "repositioning", "checking", "noFace", "aiGenerated", "explicit",
   "guidelines", "invalid", "notAllowed", "unavailable", "suspended", "done", "publicDone", "publicDoneAi"].map((variant) => ({
   id: `profile-image-picker-${variant}`, path: "/dev/preview/ProfileImagePicker", query: variantQuery(variant),
   devices: guestSocialDevices, explicit: true, measure: profileImageMeasure,
@@ -828,12 +832,20 @@ STATES.push(...["default", "publicEmpty", "signup", "preparing", "chosen", "chec
 // it next to the username (ProfileNamesForm). Apple: `-SHProfilePhotosStepPreview <variant>` and
 // `-SHProfileNamesPreview <variant>` in ProfileImagesUITests / PrivateNameUITests, same names.
 const privateNameMeasure = [".private-name-field", ".pnf-label", ".pnf-input", ".pnf-help", ".pnf-error"];
-STATES.push(...["default", "privateNamed", "privateFromGuest", "privateNameMissing", "privateSaving", "privateChosen", "privateChecking",
+STATES.push(...["default", "privateNamed", "privateFromGuest", "privateNameMissing", "privateSaving", "privateCropping", "privateChecking",
   "privateNoFace", "privateAi", "privateDone", "public", "publicChecking", "publicDoneAi"].map((variant) => ({
   id: `profile-photos-step-${variant}`, path: "/dev/preview/ProfilePhotosStep", query: variantQuery(variant),
   devices: guestSocialDevices, explicit: true,
   measure: [".profile-photos-step", ".pps-progress", ".profile-photos-step h2", ".pps-lead", ".pps-later", ".pps-actions .button",
     ...privateNameMeasure, ...profileImageMeasure],
+})));
+// Backgrounds (29 Nov 2026; crop before upload 5 Dec 2026): ProfileBackgroundPicker.preview.ts
+// variants; Apple `-SHProfileBackgroundPreview <variant>` in ProfileBackgroundsUITests, same names.
+STATES.push(...["default", "publicEmpty", "preparing", "cropping", "repositioning", "checking", "explicit", "guidelines",
+  "unavailable", "done", "publicDoneAi", "compactEmpty", "compactDone"].map((variant) => ({
+  id: `profile-background-picker-${variant}`, path: "/dev/preview/ProfileBackgroundPicker", query: variantQuery(variant),
+  devices: guestSocialDevices, explicit: true,
+  measure: [".profile-background-picker", ".pbp-preview", ".pbp-status", ".pbp-error", ".pbp-actions .button", ...cropEditorMeasure],
 })));
 STATES.push(...["default", "noPrivateName", "guest"].map((variant) => ({
   id: `profile-names-form-${variant}`, path: "/dev/preview/ProfileNamesForm", query: variantQuery(variant),

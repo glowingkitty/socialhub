@@ -168,11 +168,12 @@ public enum ProfileImageRejection: String, CaseIterable, Sendable {
 
 // MARK: Picker state
 
-/// What the picker shows (web `ProfileImagePickerState`). `preview` is a `ProfileImageStore` path.
+/// What the picker shows (web `ProfileImagePickerState`). `preview` is a `ProfileImageStore` path:
+/// while cropping, the picture being cropped (it stays on this device; `point` is the crop).
 public enum ProfileImagePickerState: Equatable, Sendable {
     case empty
     case preparing
-    case chosen(preview: String)
+    case cropping(preview: String, point: CropPoint, fresh: Bool)
     case checking(preview: String)
     case rejected(preview: String?, reason: ProfileImageRejection)
     case done(preview: String, ai: Bool)
@@ -182,7 +183,7 @@ public enum ProfileImagePickerState: Equatable, Sendable {
         switch self {
         case .empty: "empty"
         case .preparing: "preparing"
-        case .chosen: "chosen"
+        case .cropping: "cropping"
         case .checking: "checking"
         case .rejected: "rejected"
         case .done: "done"
@@ -192,7 +193,7 @@ public enum ProfileImagePickerState: Equatable, Sendable {
     public var preview: String? {
         switch self {
         case .empty, .preparing: nil
-        case .chosen(let preview), .checking(let preview), .done(let preview, _): preview
+        case .cropping(let preview, _, _), .checking(let preview), .done(let preview, _): preview
         case .rejected(let preview, _): preview
         }
     }
@@ -216,7 +217,15 @@ public enum ProfileImagePickerState: Equatable, Sendable {
 
     /// Primary styling for the choose button only while nothing is chosen.
     public var choosePrimary: Bool { self == .empty }
-    public var showsUse: Bool { step == "chosen" }
+    public var showsUse: Bool { step == "cropping" }
+    /// "Use this photo" for a new photo, "Save position" for a reposition.
+    public var useLabel: String { if case .cropping(_, _, false) = self { "Save position" } else { "Use this photo" } }
+    /// The crop editor shows (with Cancel) while cropping.
+    public var cropping: Bool { step == "cropping" }
+    public var cropPoint: CropPoint? { if case .cropping(_, let point, _) = self { point } else { nil } }
+    /// Nothing else to choose while cropping.
+    public var showsChoose: Bool { !cropping }
+    public var showsReposition: Bool { isDone }
     /// "Try again" after a check that could not run or a failed save, with the photo still here.
     public var showsRetry: Bool {
         if case .rejected(let preview, let reason) = self { preview != nil && reason.retryable } else { false }
@@ -227,6 +236,7 @@ public enum ProfileImagePickerState: Equatable, Sendable {
     public var statusText: String {
         switch self {
         case .preparing: "Preparing your photo…"
+        case .cropping: ProfileCrop.pictureStatus
         case .checking: "Checking your photo…"
         case .done(_, let ai): ai ? "Saved. It’s labelled “AI generated” for everyone." : "Saved."
         default: ""
@@ -481,6 +491,12 @@ public protocol ProfileImageBackend: AnyObject {
     func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePicture) async throws -> Bool
     func removeProfileImage(_ kind: ProfileImageKind) async throws
     var profileImageStore: ProfileImageStore { get }
+    /// The saved picture's large size (Reposition crops it again); nil: use the small one.
+    func largeProfileImage(_ kind: ProfileImageKind) async -> Data?
+}
+
+extension ProfileImageBackend {
+    public func largeProfileImage(_ kind: ProfileImageKind) async -> Data? { nil }
 }
 
 /// An own saved image: its small size's path, (public) AI label and how many sizes it has
@@ -495,28 +511,35 @@ public struct OwnProfileImage: Equatable, Sendable {
     public var legacy: Bool { sizes < 3 }
 }
 
-/// One picker's states (web `useProfileImagePicker`): choose (prepared on this device, then
-/// shown), save ("Checking your photo…", the server check runs once), remove. Starts from the
-/// saved image.
+/// One picker's states (web `useProfileImagePicker`): choose (opened on this device, then cropped
+/// to a square), save (only the crop is prepared; "Checking your photo…", the server check runs
+/// once), reposition (the saved large size cropped again), remove. Starts from the saved image.
 @MainActor
 @Observable
 public final class ProfileImagePickerModel {
-    public typealias Prepare = @Sendable (Data) async throws -> PreparedProfilePicture
+    /// Prepares the three square sizes of the crop at `point` from the picture's bytes.
+    public typealias Prepare = @Sendable (Data, CropPoint) async throws -> PreparedProfilePicture
+    /// Checks a chosen file before the editor opens (type and size); throws to refuse it.
+    public typealias Validate = @Sendable (Data) async throws -> Void
 
     public let kind: ProfileImageKind
     public private(set) var state: ProfileImagePickerState
     @ObservationIgnored private weak var backend: ProfileImageBackend?
     @ObservationIgnored private let prepare: Prepare
+    @ObservationIgnored private let validate: Validate
+    /// The picture being cropped (in memory only; never uploaded).
+    @ObservationIgnored private var source: Data?
     @ObservationIgnored private var prepared: PreparedProfilePicture?
     /// Previews this picker added to the store (removed on reset and when it goes away).
     @ObservationIgnored private var previews: [String] = []
     @ObservationIgnored private let store: ProfileImageStore
 
     public init(kind: ProfileImageKind, backend: ProfileImageBackend?, store: ProfileImageStore = .shared,
-                prepare: @escaping Prepare) {
+                validate: @escaping Validate = { _ in }, prepare: @escaping Prepare) {
         self.kind = kind
         self.backend = backend
         self.prepare = prepare
+        self.validate = validate
         self.store = backend?.profileImageStore ?? store
         if let saved = backend?.currentProfileImage(kind) {
             state = .done(preview: saved.path, ai: saved.ai)
@@ -527,31 +550,70 @@ public final class ProfileImagePickerModel {
 
     public var canRetry: Bool { prepared != nil }
 
-    /// A photo from the system picker: `load` reads its bytes (shown as "Preparing your photo…").
+    private func open(_ data: Data, fresh: Bool) {
+        source = data
+        prepared = nil
+        let preview = store.add(data, name: "crop-\(kind.rawValue)")
+        previews.append(preview)
+        state = .cropping(preview: preview, point: .center, fresh: fresh)
+    }
+
+    /// A photo from the system picker: `load` reads its bytes; then the square crop editor opens.
     public func choose(_ load: @escaping @Sendable () async throws -> Data) async {
         guard !state.busy else { return }
         state = .preparing
         do {
             let data = try await load()
-            let photo = try await prepare(data)
-            prepared = photo
-            // The large size: the own-profile sheet shows the chosen picture full screen.
-            let preview = store.add(photo.large, name: "chosen-\(kind.rawValue)")
-            previews.append(preview)
-            state = .chosen(preview: preview)
+            try await validate(data)
+            open(data, fresh: true)
         } catch {
+            source = nil
             prepared = nil
             state = .rejected(preview: nil, reason: .invalid)
         }
     }
 
-    /// "Use this photo" / "Try again": check and save.
-    public func save() async {
-        guard let backend, let photo = prepared, let preview = state.preview,
-              state.step == "chosen" || state.step == "rejected" else { return }
+    /// Crop the saved picture again: its large size (an older, uncropped one from its centred square).
+    public func reposition() async {
+        guard let backend, case .done(let preview, _) = state else { return }
+        state = .preparing
+        guard let data = await backend.largeProfileImage(kind) ?? store.data(preview) else {
+            state = .rejected(preview: nil, reason: .invalid)
+            return
+        }
+        open(data, fresh: false)
+    }
+
+    /// "Use this photo" / "Save position": prepare the square crop (only those pixels), then
+    /// check and save it. "Try again" (no crop): send the prepared one again.
+    public func save(_ point: CropPoint? = nil) async {
+        guard let backend else { return }
+        if case .cropping(let preview, let current, _) = state {
+            guard let source else { return }
+            let at = (point ?? current).cleaned
+            state = .checking(preview: preview)
+            do {
+                prepared = try await prepare(source, at)
+            } catch {
+                state = .rejected(preview: nil, reason: .invalid)
+                return
+            }
+            self.source = nil
+            store.remove(preview)
+            // The large size: the own-profile sheet shows the chosen crop full screen.
+            let large = store.add(prepared!.large, name: "chosen-\(kind.rawValue)")
+            previews.append(large)
+            await upload(backend, prepared!, preview: large)
+        } else if state.step == "rejected", let photo = prepared, let preview = state.preview {
+            await upload(backend, photo, preview: preview)
+        }
+    }
+
+    private func upload(_ backend: ProfileImageBackend, _ photo: PreparedProfilePicture, preview: String) async {
         state = .checking(preview: preview)
         do {
             let ai = try await backend.setProfileImage(kind, photo)
+            prepared = nil
             state = .done(preview: backend.currentProfileImage(kind)?.path ?? preview, ai: ai)
         } catch {
             state = .rejected(preview: preview, reason: ProfileImageRejection.from(error))
@@ -571,9 +633,10 @@ public final class ProfileImagePickerModel {
         }
     }
 
-    /// Back to the saved image (or empty) after a rejection or a chosen photo.
+    /// Back to the saved image (or empty) after a rejection or a cancelled crop.
     public func reset() {
         prepared = nil
+        source = nil
         if let saved = backend?.currentProfileImage(kind) {
             state = .done(preview: saved.path, ai: saved.ai)
         } else {

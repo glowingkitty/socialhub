@@ -427,7 +427,7 @@ struct ProfilePage: View {
                             },
                           onEditBackground: ownMediaEditable && model.guest.live?.profileBackgroundsAvailable == true
                             ? { openMediaSheet(.background) } : background.map { shown in
-                                { model.visibleProfileMedia = VisibleProfileMedia(path: shown.header, kind: .background, origin: nil) }
+                                { model.visibleProfileMedia = VisibleProfileMedia(path: shown.header, kind: .background, origin: nil, crop: shown.crop.header) }
                             },
                           badges: own && ownMediaEditable,
                           onEditName: own ? { editName() } : nil,
