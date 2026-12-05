@@ -55,3 +55,10 @@ final class VisibleMarkersTests: XCTestCase {
         XCTAssertEqual(MapClustering.visible([near, far], in: viewport), [near])
     }
 }
+
+final class SearchFoldCacheTests: XCTestCase {
+    func testAsciiAndCachedFoldsMatchTheFullFolding() {
+        XCTAssertEqual(SearchText.fold("Berlin HUB 7"), "berlin hub 7")
+        for _ in 0..<2 { XCTAssertEqual(SearchText.fold("Große Café-Straße"), "grosse cafe-strasse") }
+    }
+}

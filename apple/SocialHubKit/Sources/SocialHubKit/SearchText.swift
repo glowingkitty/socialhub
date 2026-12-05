@@ -6,7 +6,21 @@ public enum SearchText {
     private static let diacritic = try! NSRegularExpression(pattern: #"\p{Diacritic}"#)
     private static let options: String.CompareOptions = [.caseInsensitive, .literal]
 
+    /// Folded non-ASCII texts. A search folds every field of every listing on every keystroke, on
+    /// the main thread; NSCache is thread-safe.
+    nonisolated(unsafe) private static let folded = NSCache<NSString, NSString>()
+
     public static func fold(_ text: String) -> String {
+        // ASCII has no ß, ς or combining marks: lowercasing is the whole folding.
+        if text.utf8.allSatisfy({ $0 < 128 }) { return text.lowercased() }
+        let key = text as NSString
+        if let known = folded.object(forKey: key) { return known as String }
+        let result = foldFully(text)
+        folded.setObject(result as NSString, forKey: key)
+        return result
+    }
+
+    private static func foldFully(_ text: String) -> String {
         var text = text.lowercased().replacingOccurrences(of: "ß", with: "ss").replacingOccurrences(of: "ς", with: "σ")
         let matches = letters.matches(in: text, range: NSRange(text.startIndex..., in: text))
         for match in matches.reversed() {
