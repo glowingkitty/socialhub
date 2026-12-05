@@ -38,7 +38,7 @@ fn pair(adapter: &str) -> (Value, Value) {
 }
 #[test]
 fn both_adapters_direct_persist_reorder_replay_and_tamper() {
-    for adapter in ["openmls", "mls-rs"] {
+    for adapter in ["openmls", "openmls-pq", "mls-rs"] {
         let (mut a, mut b) = pair(adapter);
         let first = op(
             adapter,
@@ -86,7 +86,7 @@ fn both_adapters_direct_persist_reorder_replay_and_tamper() {
 }
 #[test]
 fn both_adapters_group_join_removal_and_archive_epoch() {
-    for adapter in ["openmls", "mls-rs"] {
+    for adapter in ["openmls", "openmls-pq", "mls-rs"] {
         let (a, mut b) = pair(adapter);
         let old = op(
             adapter,
@@ -145,7 +145,7 @@ fn both_adapters_group_join_removal_and_archive_epoch() {
 }
 #[test]
 fn both_adapters_reject_competing_epoch_commits() {
-    for adapter in ["openmls", "mls-rs"] {
+    for adapter in ["openmls", "openmls-pq", "mls-rs"] {
         let (a, b) = pair(adapter);
         let c = op(adapter, "new", None, json!({"identity":"carol:device-1"}));
         let d = op(adapter, "new", None, json!({"identity":"dan:device-1"}));

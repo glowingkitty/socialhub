@@ -21,7 +21,15 @@ use std::{
 use tls_codec::{Deserialize as TlsDeserialize, Serialize as TlsSerialize};
 use zeroize::Zeroizing;
 
-const SUITE: Ciphersuite = Ciphersuite::MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519;
+/// Classical suite of the `openmls` adapter (existing chats).
+const CLASSICAL_SUITE: Ciphersuite = Ciphersuite::MLS_128_DHKEMX25519_AES128GCM_SHA256_Ed25519;
+/// Hybrid post-quantum suite of the `openmls-pq` adapter (docs/reports/post-quantum.md §4.5):
+/// X-Wing (ML-KEM-768 + X25519) HPKE, AES-256-GCM, SHA-384, Ed25519. OpenMLS's provisional code
+/// point 0x004E (draft-ietf-mls-pq-ciphersuites-08 assigns 0x0011): only OpenMLS clients share it,
+/// which every SocialHub client is. A group keeps the suite it was created with, so the adapter
+/// only matters for new key packages and new groups; OpenMLS rejects adding a classical key
+/// package to a hybrid group, so a group can never be downgraded.
+const PQ_SUITE: Ciphersuite = Ciphersuite::MLS_128_MLKEM768X25519_AES256GCM_SHA384_Ed25519;
 #[derive(Serialize, Deserialize)]
 struct OpenState {
     v: u8,
@@ -52,16 +60,28 @@ fn snapshot_open(
         storage,
     })?)
 }
-fn open_request(v: &Value) -> Result<Value> {
+/// Leaf capabilities. The hybrid suite must be listed explicitly: OpenMLS only adds the draft
+/// PQ suites to its default list with its own `draft-ietf-mls-pq-ciphersuites` feature, which
+/// would also pull in SQLite storage. Classical leaves keep OpenMLS's defaults.
+fn capabilities(suite: Ciphersuite) -> Capabilities {
+    if suite == PQ_SUITE {
+        Capabilities::new(None, Some(&[PQ_SUITE]), None, None, None)
+    } else {
+        Capabilities::default()
+    }
+}
+fn open_request(v: &Value, suite: Ciphersuite) -> Result<Value> {
     let action = string(v, "action")?;
     let p = OpenMlsRustCrypto::default();
     if action == "new" {
-        let signer = SignatureKeyPair::new(SUITE.signature_algorithm())?;
+        let signer = SignatureKeyPair::new(suite.signature_algorithm())?;
         let credential = CredentialWithKey {
             credential: BasicCredential::new(string(v, "identity")?.as_bytes().to_vec()).into(),
             signature_key: signer.to_public_vec().into(),
         };
-        let package = KeyPackage::builder().build(SUITE, &p, &signer, credential.clone())?;
+        let package = KeyPackage::builder()
+            .leaf_node_capabilities(capabilities(suite))
+            .build(suite, &p, &signer, credential.clone())?;
         return Ok(
             json!({"state":snapshot_open(&p,&signer,&credential,None)?,"key_package":b64(package.key_package().tls_serialize_detached()?)}),
         );
@@ -86,7 +106,8 @@ fn open_request(v: &Value) -> Result<Value> {
             &p,
             &state.signer,
             &MlsGroupCreateConfig::builder()
-                .ciphersuite(SUITE)
+                .ciphersuite(suite)
+                .capabilities(capabilities(suite))
                 .use_ratchet_tree_extension(true)
                 .build(),
             GroupId::from_slice(string(v, "group_id")?.as_bytes()),
@@ -438,7 +459,8 @@ fn packages(v: &Value) -> Result<Vec<Vec<u8>>> {
 }
 pub fn request(v: &Value) -> Result<Value> {
     match string(v, "adapter")? {
-        "openmls" => open_request(v).map_err(|_| anyhow::anyhow!("mls_rejected")),
+        "openmls" => open_request(v, CLASSICAL_SUITE).map_err(|_| anyhow::anyhow!("mls_rejected")),
+        "openmls-pq" => open_request(v, PQ_SUITE).map_err(|_| anyhow::anyhow!("mls_rejected")),
         "mls-rs" => rs_request(v).map_err(|_| anyhow::anyhow!("mls_rejected")),
         _ => bail!("invalid_request"),
     }

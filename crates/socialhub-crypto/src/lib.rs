@@ -1,6 +1,7 @@
 //! Client-side primitives. Never send user secrets to this library on the server.
 pub mod calls;
 mod mls;
+pub mod pq;
 use anyhow::{bail, ensure, Context, Result};
 use argon2::{Algorithm, Argon2, Params, Version};
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -262,15 +263,32 @@ pub fn request(value: &Value) -> Result<Value> {
                 .map_err(|_| anyhow::anyhow!("invalid_signature"))?;
             Ok(json!({"valid":true}))
         }
+        "receiving_keypair" if value["kem"] == pq::GRANT_KEM => {
+            let (secret, public) = pq::xwing_keypair()?;
+            Ok(
+                json!({"kem":pq::GRANT_KEM,"private_key":b64(secret.as_slice()),"public_key":b64(public)}),
+            )
+        }
         "receiving_keypair" => {
+            ensure!(
+                value["kem"].is_null() || value["kem"] == "x25519",
+                "invalid_request"
+            );
             let (secret, public) =
                 X25519HkdfSha256::gen_keypair(&mut rand09::rngs::OsRng.unwrap_err());
             Ok(json!({"private_key":b64(secret.to_bytes()),"public_key":b64(public.to_bytes())}))
         }
+        // The grant format follows the recipient key: an X-Wing key (1,216 bytes) gets a hybrid
+        // v2 grant, a legacy X25519 key (32 bytes) a v1 grant. `require_pq` refuses v1, so a
+        // caller that knows the recipient has a PQ key can never be talked into a classical grant.
         "grant_wrap" => {
-            let public =
-                <X25519HkdfSha256 as Kem>::PublicKey::from_bytes(&bytes(value, "public_key")?)?;
+            let raw = bytes(value, "public_key")?;
             let context = canonical(&value["context"])?;
+            if raw.len() == pq::XWING_PUBLIC {
+                return pq::grant_seal(&raw, &bytes(value, "key")?, &context);
+            }
+            ensure!(value["require_pq"] != true, "pq_required");
+            let public = <X25519HkdfSha256 as Kem>::PublicKey::from_bytes(&raw)?;
             let (enc, mut sender) = hpke::setup_sender::<
                 hpke::aead::ChaCha20Poly1305,
                 hpke::kdf::HkdfSha256,
@@ -286,11 +304,19 @@ pub fn request(value: &Value) -> Result<Value> {
                 json!({"v":1,"enc":b64(enc.to_bytes()),"ciphertext":b64(sender.seal(&bytes(value,"key")?,&context)?)}),
             )
         }
+        // v2 grants open with `pq_private_key` (X-Wing seed), v1 grants with `private_key`
+        // (X25519). A caller passes both; each format only ever uses its own key.
         "grant_open" => {
+            let g = &value["grant"];
+            if g["v"] == 2 {
+                let secret = Zeroizing::new(bytes(value, "pq_private_key")?);
+                let key = pq::grant_open(&secret, g, &canonical(&value["context"])?)?;
+                return Ok(json!({"key":b64(key.as_slice()),"v":2}));
+            }
+            ensure!(g["v"] == 1, "unsupported_format");
+            ensure!(value["require_pq"] != true, "pq_required");
             let secret_bytes = Zeroizing::new(bytes(value, "private_key")?);
             let secret = <X25519HkdfSha256 as Kem>::PrivateKey::from_bytes(&secret_bytes)?;
-            let g = &value["grant"];
-            ensure!(g["v"] == 1, "unsupported_format");
             let enc = <X25519HkdfSha256 as Kem>::EncappedKey::from_bytes(&bytes(g, "enc")?)?;
             let mut receiver = hpke::setup_receiver::<
                 hpke::aead::ChaCha20Poly1305,
@@ -303,8 +329,25 @@ pub fn request(value: &Value) -> Result<Value> {
                 b"socialhub/recipient-grant/v1",
             )?;
             Ok(
-                json!({"key":b64(receiver.open(&bytes(g,"ciphertext")?,&canonical(&value["context"] )?)?)}),
+                json!({"key":b64(receiver.open(&bytes(g,"ciphertext")?,&canonical(&value["context"] )?)?),"v":1}),
             )
+        }
+        "pq_signing_keypair" => {
+            let (secret, public) = pq::mldsa_keypair()?;
+            Ok(json!({"private_key":b64(secret.as_slice()),"public_key":b64(public)}))
+        }
+        "pq_sign" => {
+            let secret = Zeroizing::new(bytes(value, "private_key")?);
+            Ok(json!({"signature":b64(pq::mldsa_sign(&secret, &value["message"])?)}))
+        }
+        "pq_verify" => {
+            pq::mldsa_verify(
+                &bytes(value, "public_key")?,
+                &value["message"],
+                &bytes(value, "signature")?,
+            )
+            .map_err(|_| anyhow::anyhow!("invalid_signature"))?;
+            Ok(json!({"valid":true}))
         }
         "digest" => Ok(json!({"digest":b64(Sha256::digest(canonical(&value["message"])?))})),
         "mls" => mls::request(value),
@@ -331,6 +374,7 @@ pub fn dispatch(input: &str) -> Result<String, String> {
                 | "invalid_password_length"
                 | "input_too_large"
                 | "missing_group"
+                | "pq_required"
                 | "mls_rejected" => message,
                 _ => "invalid_request".into(),
             }

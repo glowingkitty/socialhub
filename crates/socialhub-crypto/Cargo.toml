@@ -20,10 +20,16 @@ ed25519-dalek = { version = "2", features = ["rand_core"] }
 aes-gcm = "0.10"
 hkdf = "0.12"
 hpke = { version = "0.13", features = ["x25519", "std"] }
+# Post-quantum grants (docs/reports/post-quantum.md): HPKE with the X-Wing hybrid KEM
+# (X25519 + ML-KEM-768) on libcrux, whose ML-KEM is formally verified.
+hpke-rs = { version = "=0.7.0", features = ["libcrux", "std"] }
+hpke-rs-crypto = "=0.7.0"
+hpke-rs-libcrux = { version = "=0.7.0", features = ["std"] }
+ml-dsa = "=0.1.2"
 openmls = "=0.9.0"
 openmls_basic_credential = "=0.6.0"
-openmls_rust_crypto = "=0.6.0"
-openmls_traits = "0.6"
+openmls_rust_crypto = { version = "=0.6.0", features = ["draft-ietf-mls-pq-ciphersuites"] }
+openmls_traits = { version = "0.6", features = ["draft-ietf-mls-pq-ciphersuites"] }
 mls-rs = { version = "=0.56.0", default-features = false, features = ["std", "rfc_compliant", "serde"] }
 mls-rs-crypto-rustcrypto = "=0.22.1"
 mls-rs-core = { version = "=0.27.0", features = ["serde"] }
@@ -42,4 +48,8 @@ openmls = { version = "=0.9.0", features = ["js", "js-test"] }
 wasm-bindgen = "=0.2.129"
 
 [dev-dependencies]
+# Independent second X-Wing implementation (RustCrypto) to cross-check the libcrux grants.
+hpke-rs-rust-crypto = { version = "=0.7.0", features = ["experimental"] }
+# Known-answer tests for X-Wing (draft-connolly-cfrg-xwing-kem test vectors).
+libcrux-kem = "=0.0.9"
 tempfile = "3"
