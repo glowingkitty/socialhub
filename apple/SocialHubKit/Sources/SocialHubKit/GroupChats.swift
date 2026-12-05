@@ -44,7 +44,10 @@ public enum GroupChats {
     }
 
     /// The line shown for a group event, e.g. "Lena added Noah and you" (web `systemText`).
-    public static func systemText(_ event: GroupEvent, authorId: String, name: (String) -> String) -> String {
+    /// `connected` says whether you know the author; a joiner you don't know shows the name they
+    /// gave in their "joined" line.
+    public static func systemText(_ event: GroupEvent, authorId: String, connected: (String) -> Bool = { _ in false },
+                                  name: (String) -> String) -> String {
         let who = authorId == "me" ? "You" : name(authorId)
         let ids = event.ids ?? []
         switch event.type {
@@ -57,6 +60,10 @@ public enum GroupChats {
         case .photo_removed: return "\(who) removed the group photo"
         case .admin:
             return event.admin == true ? "\(who) made \(names(ids, name: name)) an admin" : "\(who) made \(names(ids, name: name)) a member"
+        case .joined:
+            let given = event.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            let known = authorId == "me" ? "You" : connected(authorId) || given.isEmpty ? name(authorId) : given
+            return "\(known) joined via invite link"
         }
     }
 

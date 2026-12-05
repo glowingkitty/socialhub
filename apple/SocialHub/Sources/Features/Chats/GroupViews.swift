@@ -1,6 +1,6 @@
 // Group chats (docs/specs/group-chats.md): the group avatar, "New group" (choose people, then a
 // name and an optional photo) and group info (members, admins, rename, photo, mute, add,
-// remove, leave). Custom SocialHub dialogs like the "Say hello to someone" chooser.
+// remove, leave, and for admins "Invite via link", GroupInviteLinkView.swift). Custom SocialHub dialogs like the "Say hello to someone" chooser.
 //
 // Web counterparts: frontend/src/lib/components/NewGroupDialog.tsx (+ .css, GroupMemberPicker),
 // frontend/src/lib/components/GroupInfo.tsx (+ .css), frontend/src/lib/group-chats.ts
@@ -213,7 +213,7 @@ struct NewGroupView: View {
                 details
             }
         }
-        .onAppear { model.sectionModalOpen = true }
+        .onAppear { model.sectionModalOpen = true; view = initialView }
         .onDisappear { model.sectionModalOpen = false }
         .onChange(of: item) { _, next in load(next) }
     }
@@ -313,6 +313,9 @@ struct GroupInfoView: View {
     @Environment(\.reducedMotion) private var reduced
     let conversationId: String
     let close: () -> Void
+    /// Previews and screenshot states: open on this view ("link") with this link (web `initial`).
+    var initialView = "info"
+    var initialLink: GroupInviteLink?? = nil
     @State private var view = "info"
     @State private var renaming = false
     @State private var name = ""
@@ -332,6 +335,7 @@ struct GroupInfoView: View {
                 case "add": add(chat)
                 case "leave": leave(chat)
                 case "mute": mute(chat)
+                case "link": GroupInviteLinkView(conversationId: chat.id, groupName: chat.title, initial: initialLink)
                 default: info(chat)
                 }
             }
@@ -351,6 +355,7 @@ struct GroupInfoView: View {
         case "add": "Add people"
         case "leave": "Leave group?"
         case "mute": "Mute notifications"
+        case "link": "Invite via link"
         default: "Group info"
         }
     }
@@ -428,6 +433,10 @@ struct GroupInfoView: View {
                 let muted = ChatActions.isMuted(chat, now: Date())
                 option(muted ? "Unmute" : "Mute notifications", glyph: ChatActionStyle.mute, id: "group-mute") {
                     if muted { model.setGroupMuted(chat.id, nil) } else { view = "mute" }
+                }
+                if admin {
+                    option("Invite via link", glyph: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+                           id: "group-invite-link") { view = "link" }
                 }
                 HStack {
                     Text("\(members.count) members").font(.lexend(14.4, .bold)).foregroundStyle(theme.ink)

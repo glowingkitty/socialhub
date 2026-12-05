@@ -10,6 +10,8 @@
 //   -SHSection people|posts|events|spaces|chats|add_contact|profile
 //   -SHOpenURL <URL>     test a cold launch into an own post, a share link (/s/<token>#k=<key>)
 //                        or an invite link (/i/<token>#f=<fingerprint>&n=<name>)
+//                        or a group invite link (/g/<token>#k=<secret>)
+//   -SHGroupJoinPreview guest|signedIn|waiting|expired  a fixed group join sheet state (screenshots)
 //   -SHShareLinkWarned   the one-time share-link warning counts as seen (UI tests start without it)
 //   -SHPostPersistence <UUID>  isolate a test repository that survives relaunch
 //   -SHPublicStranger <id>  a fixture person shown as a stranger's public profile (request chats)
@@ -95,6 +97,8 @@ struct SocialHubApp: App {
         // Calls: the engine, and on iOS CallKit and VoIP pushes (a push may have launched the app).
         model.setUpCalls()
         if testing, let url = value("-SHOpenURL").flatMap(URL.init(string:)) { model.openPostURL(url) }
+        // UI tests: the group join sheet's waiting and expired states (GroupJoinSheet.swift).
+        if testing, let variant = value("-SHGroupJoinPreview") { model.groupJoinPreview = variant; model.select(.chats) }
         // UI tests: a fixture person as a stranger's public People profile, so Message opens a
         // request chat (RequestChats.swift; the fixture demo has no public directory).
         if testing, let id = value("-SHPublicStranger"), let index = model.state.people.firstIndex(where: { $0.id == id }) {

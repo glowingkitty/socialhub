@@ -308,6 +308,15 @@ struct AppShell: View {
                     InviteSheet(link: link, close: { withAnimation(Motion.fade) { model.inviteLink = nil } })
                         .zIndex(28)
                 }
+                // A group invite link opened in the app (docs/specs/group-invite-links.md).
+                if let variant = model.groupJoinPreview {
+                    GroupJoinPreviewState(variant: variant).zIndex(28)
+                }
+                if let invite = model.groupInvite {
+                    GroupJoinSheet(invite: invite, close: { withAnimation(Motion.fade) { model.groupInvite = nil } })
+                        .id(invite)
+                        .zIndex(28)
+                }
                 if let media = model.contactMedia {
                     ContactMediaViewer(selection: media, close: { model.contactMedia = nil })
                         .id(media.contactId + media.kind.rawValue)
@@ -478,9 +487,10 @@ struct AppShell: View {
             .animation(Motion.fade, value: model.guest.prompt)
             .animation(Motion.fade, value: model.guest.legalDoc)
             .animation(Motion.fade, value: model.inviteLink)
+            .animation(Motion.fade, value: model.groupInvite)
             .animation(Motion.fade, value: model.postDialog)
             .animation(Motion.fade, value: model.itemSheet)
-            .holdsShellControls(when: model.guest.prompt != nil || model.inviteLink != nil
+            .holdsShellControls(when: model.guest.prompt != nil || model.inviteLink != nil || model.groupInvite != nil
                                 || model.guest.live?.signupPhotoStep != nil
                                 || model.contactMedia != nil || model.visibleProfileMedia != nil || model.connectionScan != nil || model.guest.profileMediaSheet != nil || model.guest.live?.signupBackgroundStep == true
                                 || model.guest.live?.signupInterestsStep == true || model.signupInterestsOpen

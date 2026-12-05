@@ -566,7 +566,7 @@ struct ChatMessageLog: View {
                         } else if let system = message.system {
                             // Group events: a centred line (web `.system-line`).
                             HStack(spacing: 6) {
-                                Text(GroupChats.systemText(system, authorId: message.authorId) { model.person($0)?.name ?? "Someone" })
+                                Text(GroupChats.systemText(system, authorId: message.authorId, connected: { model.person($0)?.connected == true }) { model.person($0)?.name ?? "Someone" })
                                 Text(message.time).opacity(0.75)
                             }
                             .font(.lexend(11.5))

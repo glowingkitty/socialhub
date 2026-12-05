@@ -3,6 +3,9 @@
 // MLS commits, the sealed name/photo record, the guideline and image checks); the demo keeps
 // groups on this device (`DemoState` group actions in GroupChats.swift).
 //
+// Invite links (docs/specs/group-invite-links.md): live through `LiveGroupLinks.swift`, the demo
+// through `DemoState` link ops (GroupInvites.swift).
+//
 // Web counterparts: frontend/src/lib/group-chats.ts (groups(), demoGroups, canCreateGroups,
 // groupCandidates), frontend/src/lib/backend/real.ts (realGroups),
 // frontend/src/lib/pages/ChatsPage.tsx (NewGroupDialog / GroupInfo wiring)
@@ -43,8 +46,65 @@ extension AppModel {
     }
 
     func setGroupPhoto(_ id: String, photo: PreparedProfilePhoto?) async throws {
-        if let live = guest.live { try await live.setGroupPhoto(id, photo: photo); mirrorLive(); return }
+        if let live = guest.live {
+            try await live.setGroupPhoto(id, photo: photo)
+            mirrorLive()
+            // The invite link's preview shows the new photo (web realGroups `setPhoto`).
+            if let thumb = photo?.thumb, let small = GroupLinkPhoto.small(thumb) { await live.refreshGroupLinkPreview(id, photo: small) }
+            return
+        }
         try state.setGroupPhoto(id, photo: photo?.thumb)
+    }
+
+    // MARK: Invite links (docs/specs/group-invite-links.md)
+
+    func groupLink(_ id: String) async throws -> GroupInviteLink? {
+        if let live = guest.live { return try await live.groupLink(id) }
+        return try state.groupLink(id)
+    }
+
+    func createGroupLink(_ id: String, reset: Bool = false, expiresInDays: Int? = nil, maxJoins: Int? = nil) async throws -> GroupInviteLink {
+        if let live = guest.live {
+            let photo = conversation(id)?.group?.photo.flatMap(GroupLinkPhoto.small)
+            return try await live.createGroupLink(id, reset: reset, expiresInDays: expiresInDays, maxJoins: maxJoins, photo: photo)
+        }
+        return try state.createGroupLink(id, reset: reset, expiresInDays: expiresInDays, maxJoins: maxJoins)
+    }
+
+    func updateGroupLink(_ id: String, expiresInDays: Int? = nil, maxJoins: Int? = nil) async throws -> GroupInviteLink {
+        if let live = guest.live { return try await live.updateGroupLink(id, expiresInDays: expiresInDays, maxJoins: maxJoins) }
+        return try state.updateGroupLink(id, expiresInDays: expiresInDays, maxJoins: maxJoins)
+    }
+
+    func revokeGroupLink(_ id: String) async throws {
+        if let live = guest.live { try await live.revokeGroupLink(id); return }
+        try state.revokeGroupLink(id)
+    }
+
+    /// What an opened link shows before joining.
+    func inspectGroupLink(_ invite: GroupInvite) async throws -> GroupInvitePreview {
+        if let live = guest.live { return try await live.inspectGroupLink(invite) }
+        return try state.inspectGroupLink(invite)
+    }
+
+    /// The device needs a name and the current terms before joining as a guest (signed-in
+    /// accounts and guests with a name just tap Join).
+    var groupJoinNeedsProfile: Bool {
+        if let live = guest.live { return !live.isSignedIn && !guest.hasProfile }
+        return guest.active && !guest.hasProfile
+    }
+
+    /// Joins through the link (after the name and terms when needed) and returns the chat id;
+    /// `onWaiting` runs while a member's device is asked to add this one.
+    func joinGroupLink(_ invite: GroupInvite, name: String?, onWaiting: @escaping @MainActor () -> Void) async throws -> String {
+        if let name, groupJoinNeedsProfile { guest.accept(name: name) }
+        if let live = guest.live {
+            let id = try await live.joinGroupLink(invite, onWaiting: onWaiting)
+            mirrorLive()
+            return id
+        }
+        onWaiting()
+        return try state.joinGroupLink(invite)
     }
 
     func setGroupAdmin(_ id: String, personId: String, admin: Bool) async throws {

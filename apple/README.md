@@ -213,6 +213,12 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `ProfileImageRejection.paused.text` / `.backgroundText`; no difference.
 - `SharedFormattersTests` (main-thread hangs from per-row date formatters): run alone on Linux
   (3 passed, 5 Dec 2026), not run on the Mac.
+- Group invite links (5 Dec 2026): kit `GroupInvitesTests` (5; compiled on Linux with
+  `swift build --build-tests`, not run) and UI tests `GroupInviteLinksUITests` (6; screenshots
+  `group-invite-link`, `group-invite-link-off`, `group-join-sheet`, `group-join-guest` and the
+  `-SHGroupJoinPreview` states `group-join-guest-preview`, `group-join-signed-in-preview`,
+  `group-join-waiting-preview`, `group-join-expired-preview` in light and dark, matching the web
+  states of the same ids in `frontend/scripts/apple-reference.mjs`). Not run on the Mac.
 - dSYMs of every TestFlight build are kept on the Mac in `~/SocialHub-dSYMs/<build>/`.
 
 
@@ -1380,6 +1386,37 @@ The named UI captures are `watch-link-device` and `watch-offline-chat`.
   through the file input); the over-limit alert is a VoiceOver announcement plus a red border,
   where the web uses `role="alert"` and `aria-invalid` (native accessibility of the same state).
 
+- Group invite links (5 Dec 2026, mirrors web `956fdd78`, docs/specs/group-invite-links.md).
+  Kit: `GroupInvites.swift` (`/g/<token>#k=<secret>` parse/build = web `parseGroupInvite` /
+  `groupInviteUrl`, expiry and join-limit choices, `expiryText`, `metaLine`, `expiryChoice`,
+  `problem` = web `inviteProblem` word for word, the copy, and the demo's link ops on `DemoState`
+  = web `demoGroups`: links kept with the group, a link from elsewhere joins the sample group
+  "Climbing crew"), `LiveGroupLinks.swift` (the web-core ops `group_link`, `group_link_create`
+  with a ≤160 px / ≤48 KiB JPEG of the group photo, `group_link_settings`, `group_link_preview`,
+  `group_link_revoke`, `group_link_inspect` (works signed out), `group_link_join` with 1.5 s
+  polling of `group_link_request` until `member` (`refused`/`gone` throw), waiting for
+  `live_state: ready`, `group_link_announce` once; `group_maintain` at most every 4 s for chat
+  rows with `join_requests`), `GroupEvent.joined` (+ `via`) and "X joined via invite link" (the
+  name the joiner gave when you aren't connected), and members' `group_name` as a display-name
+  fallback. App: `GroupInviteLinkView.swift` (admins, "Invite via link" in group info: QR via
+  CoreImage, the URL, Share link via `ShareLink`, Copy link, meta line, "Link works for" and
+  "People who can join", Reset link / Turn off link with confirmation, privacy note),
+  `GroupJoinSheet.swift` (the chat blurred behind the sheet: photo, name, "N members ·
+  end-to-end encrypted", name + Terms/Privacy when the device has no profile, Join group, the
+  waiting text, link problems; Not now/Cancel; then the chat opens), `/g/*` universal links and
+  `-SHOpenURL` (`AppModel.openPostURL` → `groupInvite`), the preview hook `-SHGroupJoinPreview`,
+  and the group photo refreshing the link preview. Kit compiled on Linux (`swift build
+  --build-tests`); the app sources were never compiled for iOS/macOS here, the next TestFlight
+  build checks them. Parity pass (web `GroupInviteLink.tsx`, `GroupJoinPanel.tsx`,
+  `GroupJoinSheet.tsx` against the Swift views): same copy, steps, states and rules. Allowed
+  differences: Share link opens the system share sheet (`ShareLink`; web `navigator.share`, else
+  copy) (allowed 5); the QR code is drawn by CoreImage (web `qrcode`, both error correction M);
+  on a Mac window and from 700 pt the sheet is centred like the web from 700 px (macOS sheet
+  convention, allowed 6); links arrive as universal links instead of the web's URL capture
+  (`captureGroupInvite`; URL routing details, web-only); the haptic on joining (allowed 2).
+  Defect to follow up: the two choices are rows of chips where the web uses `<select>` elements
+  (the Apple product rule avoids stock `Picker`); same values and labels, see "Pending web changes".
+
 - Group chats (29 Nov 2026, mirrors web group chats, docs/specs/group-chats.md). Kit:
   `GroupChats.swift` (`isGroup`, `systemText`, `preview`, `candidates`, the demo's group actions
   and name check), `GroupMeta`/`GroupEvent` and `Message.system`/`Conversation.group` in
@@ -2252,6 +2289,10 @@ The core paths are covered by `crates/socialhub-server/tests/post_quantum.rs` an
 `apple_core.rs` (E2B).
 
 ## Pending web changes
+
+- **Group invite links, 5 Dec 2026.** "Link works for" and "People who can join" are chip rows
+  in `GroupInviteLinkView` and `<select>` elements in web `GroupInviteLink.tsx`. Pick one look for
+  both (chips on the web too, or a custom drop-down on Apple) in the next parity pass.
 
 - **About me audience switch, 5 Dec 2026 (owner correction).** Web `OwnAbout.tsx`,
   `OwnSharedProfile.tsx`, `AboutField.tsx`, `OwnStory.tsx` and the Apple port (`OwnAboutView`,

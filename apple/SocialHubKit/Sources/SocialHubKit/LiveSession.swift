@@ -285,6 +285,8 @@ public final class LiveSession {
     @ObservationIgnored private var polling = false
     @ObservationIgnored private var loadedChats: Set<String> = []
     @ObservationIgnored private var chatMaintenance: [String: Date] = [:]
+    /// The last join-request pass per group chat (LiveGroupLinks.swift `handleJoinRequests`).
+    @ObservationIgnored var lastJoinPass: [String: Date] = [:]
     /// Group photos (decrypted thumbs) by chat, with the record version they belong to.
     @ObservationIgnored private var groupPhotos: [String: (version: Int, data: Data)] = [:]
     /// Groups this device just left: no "you're no longer in" notice for them.
@@ -422,6 +424,7 @@ public final class LiveSession {
         stopPolling()
         loadedChats = []
         chatMaintenance = [:]
+        lastJoinPass = [:]
         people = []
         chats = []
         reminders = [:]
@@ -756,7 +759,7 @@ public final class LiveSession {
         let cardName = json["card_name"].text
         let privateName = json["private_name"].text
         let name = PrivateName.display(privateName: privateName, cardName: nil, username: nil)
-            ?? displayName(coreId, fallback: cardName ?? requestNames[coreId] ?? username)
+            ?? displayName(coreId, fallback: cardName ?? requestNames[coreId] ?? (username.isEmpty ? json["group_name"].text : username))
         // Public interests, when this result carries the public profile (connections, people).
         let interests = json["interests"].isNull ? nil : Interests.fromWire(json["interests"])
         if let index = people.firstIndex(where: { $0.id == id }) {
@@ -940,6 +943,8 @@ public final class LiveSession {
         guard online else { return [] }
         let list = try await call("chats")["chats"].array ?? []
         let active = list.compactMap { row in row["id"].text.map { ($0, row["sequence"].int ?? 0) } }
+        // People asking to join through a group's invite link: this device checks and adds them.
+        handleJoinRequests(list)
         let known = Set(chats.map(\.id))
         for (id, _) in active where !known.contains(id) {
             await applyChat(id, try await call("group_info", ["id": .string(id)]))
@@ -961,7 +966,7 @@ public final class LiveSession {
     }
 
     /// `group_info` from the core (one-to-one chats: `kind: direct`, no name). Web real.ts `applyChat`.
-    private func applyChat(_ id: String, _ info: JSONValue) async {
+    func applyChat(_ id: String, _ info: JSONValue) async {
         let members = (info["members"].array ?? []).filter { personId($0["id"].string ?? "") != "me" }
         let personIds = members.map { remember($0) }
         var group: GroupMeta? = nil
@@ -1018,7 +1023,8 @@ public final class LiveSession {
             var system: GroupEvent? = nil
             if let kind = message["system"]["type"].string.flatMap(GroupEvent.Kind.init(rawValue:)) {
                 system = GroupEvent(type: kind, ids: message["system"]["ids"].array?.compactMap { $0.text.map(personId) },
-                                    name: message["system"]["name"].text, admin: message["system"]["admin"].bool)
+                                    name: message["system"]["name"].text, admin: message["system"]["admin"].bool,
+                                    via: message["system"]["via"].string)
             }
             let media: [ChatMedia] = (message["media"].array ?? []).compactMap { m in
                 guard let kind = m["kind"].string.flatMap(ChatMedia.Kind.init(rawValue:)) else { return nil }
@@ -1061,7 +1067,9 @@ public final class LiveSession {
         let sender = found.group != nil ? "\(name) in \(found.title)" : name
         let text: String
         if let system = message.system {
-            text = GroupChats.systemText(system, authorId: message.authorId) { self.person($0)?.name ?? "Someone" }
+            text = GroupChats.systemText(system, authorId: message.authorId, connected: { self.person($0)?.connected == true }) {
+                self.person($0)?.name ?? "Someone"
+            }
         } else {
             text = message.attachment.map { "Sent \($0)" } ?? message.text
         }
@@ -1199,7 +1207,7 @@ public final class LiveSession {
         .string(id.hasPrefix(LiveMirror.personPrefix) ? String(id.dropFirst(LiveMirror.personPrefix.count)) : id)
     }
     /// After a change: the group's details and its newest messages (system lines).
-    private func refreshGroup(_ id: String) async throws {
+    func refreshGroup(_ id: String) async throws {
         await applyChat(id, try await call("group_info", ["id": .string(id)]))
         try await readChat(id)
         onChange?()

@@ -184,6 +184,13 @@ final class AppModel: DemoStateHolder {
     var visibleProfileMedia: VisibleProfileMedia?
     var profilePictureOrigin: CGRect?
     var inviteLink: InviteLink?
+    /// A group invite link the app opened (docs/specs/group-invite-links.md): kept in memory only,
+    /// never logged; the join sheet shows over Chats while it is set
+    /// (Features/Chats/GroupJoinSheet.swift).
+    var groupInvite: GroupInvite?
+    /// UI tests: a fixed join-sheet state (`-SHGroupJoinPreview signedIn|waiting|expired`;
+    /// web GroupJoinPanel preview variants).
+    var groupJoinPreview: String?
     /// The fixture demo's invite link version and email setting (web fixtures.ts `demoInvite`).
     var demoInviteVersion = 1
     var demoEmailRequests = true
@@ -428,6 +435,13 @@ final class AppModel: DemoStateHolder {
     func openPostURL(_ url: URL) {
         if guest.isLive, let code = ConnectionQR.parse(url.absoluteString) {
             openConnectionScan(code)
+            return
+        }
+        // `/g/<token>#k=<secret>`: a group invite link (docs/specs/group-invite-links.md); the join
+        // sheet opens over Chats with the group's chat blurred behind it (web captureGroupInvite).
+        if let invite = GroupInvites.parse(url) {
+            groupInvite = invite
+            if section != .chats { select(.chats) }
             return
         }
         // `/i/<token>#f=<fingerprint>&n=<name>`: someone's invite link (docs/specs/invite-links.md);

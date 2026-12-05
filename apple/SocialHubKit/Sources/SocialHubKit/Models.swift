@@ -333,13 +333,16 @@ public struct MessageSticker: Codable, Hashable, Identifiable, Sendable {
 /// A group event shown as a centred line in the chat (web `types.ts` GroupEvent,
 /// docs/specs/group-chats.md).
 public struct GroupEvent: Codable, Hashable, Sendable {
-    public enum Kind: String, Codable, Sendable { case created, added, removed, left, renamed, photo, photo_removed, admin }
+    /// `joined`: the joiner's own line after an invite link (`via: "link"`; `name` is the name
+    /// they gave, for members who don't know them; docs/specs/group-invite-links.md).
+    public enum Kind: String, Codable, Sendable { case created, added, removed, left, renamed, photo, photo_removed, admin, joined }
     public var type: Kind
     public var ids: [String]?
     public var name: String?
     public var admin: Bool?
-    public init(type: Kind, ids: [String]? = nil, name: String? = nil, admin: Bool? = nil) {
-        self.type = type; self.ids = ids; self.name = name; self.admin = admin
+    public var via: String?
+    public init(type: Kind, ids: [String]? = nil, name: String? = nil, admin: Bool? = nil, via: String? = nil) {
+        self.type = type; self.ids = ids; self.name = name; self.admin = admin; self.via = via
     }
 }
 
@@ -353,8 +356,12 @@ public struct GroupMeta: Codable, Hashable, Sendable {
     public var creatorId: String
     /// This device waits for another device or an admin to add it.
     public var pending: Bool?
-    public init(name: String, photo: Data? = nil, photoAi: Bool? = nil, admins: [String], creatorId: String, pending: Bool? = nil) {
+    /// The demo's invite link, kept with the group on this device (live: the core's sealed record).
+    public var inviteLink: GroupInviteLink?
+    public init(name: String, photo: Data? = nil, photoAi: Bool? = nil, admins: [String], creatorId: String, pending: Bool? = nil,
+                inviteLink: GroupInviteLink? = nil) {
         self.name = name; self.photo = photo; self.photoAi = photoAi; self.admins = admins; self.creatorId = creatorId; self.pending = pending
+        self.inviteLink = inviteLink
     }
 }
 

@@ -272,6 +272,23 @@ export const STATES = [
     steps: [{ click: '.chat-pinned-message', waitFor: ".chat-jump-latest" }],
     measure: [".chat-pinned-message", ".chat-jump-latest", ".messages"] },
   { id: "group-info", hash: "chats", click: ['.chat-item[aria-label*="Friday Makers"]', 'role=link[name="Group info for Friday Makers"]'], measure: ["dialog.group-info-dialog", ".gi-photo", ".gi-member", ".gi-option"] },
+  // Group invite links (docs/specs/group-invite-links.md; GroupInviteLinksUITests): "Invite via
+  // link" in group info (link, QR, choices) and turned off; the join sheet over the blurred chat
+  // for a guest (name and terms), signed in, waiting, and an expired link.
+  { id: "group-invite-link", hash: "chats", fresh: true,
+    click: ['.chat-item[aria-label*="Friday Makers"]', 'role=link[name="Group info for Friday Makers"]', 'role=button[name=/Invite via link/]'],
+    measure: [".gl", ".gl-qr", ".gl-url", ".gl-actions .button", ".gl-settings select", ".gl-privacy"] },
+  { id: "group-invite-link-off", path: "/dev/preview/GroupInfo", query: { chrome: "0", variant: "linkOff" }, measure: [".gl", ".gl .button"] },
+  { id: "group-join-guest", path: "/dev/preview/GroupJoinPanel", query: { chrome: "0" },
+    measure: [".gj-head", ".gj-photo", ".local-profile-field", ".local-profile-consent", ".local-profile-actions .button"] },
+  { id: "group-join-signed-in", path: "/dev/preview/GroupJoinPanel", query: { chrome: "0", variant: "signedIn" },
+    measure: [".gj-head", ".gj-photo", ".local-profile-actions .button"] },
+  { id: "group-join-waiting", path: "/dev/preview/GroupJoinPanel", query: { chrome: "0", variant: "waiting" },
+    measure: [".gj-head", ".gj-waiting", ".local-profile-actions .button"] },
+  { id: "group-join-expired", path: "/dev/preview/GroupJoinPanel", query: { chrome: "0", variant: "expired" },
+    measure: [".gj-problem", ".local-profile-actions .button"] },
+  { id: "group-join-sheet", path: "/g/Kq3v8TzR1nWm0YpXa5cHf7Ld2Sg9Bj4Ue6Ni1Oo3PrX", hash: "k=Zt5Gh8Jk2Lm4Nb6Vc1Xz3Qw7Er9Ty0Ui5Op8As2DfYZ", fresh: true,
+    measure: ["dialog.group-join-sheet", ".gj-backdrop", ".gj-photo", ".local-profile-actions .button"] },
   { id: "chat-open", hash: "chats", click: ".chat-item", measure: [".conversation header, .conversation .chat-header", ".conversation [class*=breadcrumb], .conversation .back-chat", ".message-bubble, [data-component=MessageBubble]", "[data-component=MessageComposer]"] },
   { id: "chat-message-actions", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Christopher"]',
