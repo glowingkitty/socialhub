@@ -831,12 +831,15 @@ fn hundred_readers_thousand_posts_constant_grants_and_batched_feed() {
         timings.push(start.elapsed().as_secs_f64() * 1000.0);
     }
     // One met and one (decoy or real) close-friends packet per reader, independent of posts.
+    // Plus 2: the first versions were all hybrid (one PQ reader), so adding the 99 fixture
+    // readers without a PQ identity rotated each kind once instead of adding X25519 grants to
+    // them (docs/reports/post-quantum.md §4.9); the first reader keeps those 2 old grants.
     assert_eq!(
         s.count(&format!(
             "SELECT count(*) FROM audience_grants WHERE recipient_id<>'{}'",
             id(&a.account)
         )),
-        200
+        202
     );
     assert_eq!(
         s.count("SELECT count(*) FROM audience_grants g JOIN posts p ON p.epoch_id=g.epoch_id"),
