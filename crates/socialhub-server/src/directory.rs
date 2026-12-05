@@ -352,6 +352,19 @@ async fn settings_set(
     Ok(Json(settings_view(&s, &a.id).await?))
 }
 
+/// A synthetic test or check address made by this project's own automation. Such accounts are
+/// flagged `synthetic` at signup (outside development) and never shown to real people in public
+/// discovery; migration 0039 backfills the same rule.
+pub fn synthetic_test_address(email: &str) -> bool {
+    let email = email.trim().to_ascii_lowercase();
+    let Some((local, domain)) = email.rsplit_once('@') else {
+        return false;
+    };
+    local.starts_with("socialhub-check-")
+        || local.contains("socialhub-smoke-")
+        || matches!(domain, "example.test" | "example.org" | "example.com")
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -369,17 +382,4 @@ mod tests {
         );
         assert_eq!(city_point(&json!({"city_point":"52,13"})), None);
     }
-}
-
-/// A synthetic test or check address made by this project's own automation. Such accounts are
-/// flagged `synthetic` at signup (outside development) and never shown to real people in public
-/// discovery; migration 0039 backfills the same rule.
-pub fn synthetic_test_address(email: &str) -> bool {
-    let email = email.trim().to_ascii_lowercase();
-    let Some((local, domain)) = email.rsplit_once('@') else {
-        return false;
-    };
-    local.starts_with("socialhub-check-")
-        || local.contains("socialhub-smoke-")
-        || matches!(domain, "example.test" | "example.org" | "example.com")
 }
