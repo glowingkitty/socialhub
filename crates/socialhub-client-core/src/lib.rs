@@ -7,6 +7,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
+pub mod about_story;
 pub mod anonymous;
 pub mod audience;
 pub mod avatar;

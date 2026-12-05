@@ -111,6 +111,7 @@ struct Row {
     signing_public_key: String,
     about: Option<String>,
     links: Option<Value>,
+    story: Option<Value>,
 }
 impl Row {
     fn view(self, keys: bool) -> Value {
@@ -129,6 +130,11 @@ impl Row {
             v["about"] = json!(self.about);
             v["links"] = self
                 .links
+                .filter(|l| l.is_array())
+                .unwrap_or_else(|| json!([]));
+            // The About me story's public items, in order (docs/specs/private-profile.md).
+            v["story"] = self
+                .story
                 .filter(|l| l.is_array())
                 .unwrap_or_else(|| json!([]));
         }
@@ -154,7 +160,8 @@ SELECT * FROM (
          background.crop::jsonb AS background_crop,
          a.message_requests_open, a.receiving_public_key, a.signing_public_key, a.created_at,
          nullif(left(a.public_profile::jsonb->>'about', 500), '') AS about,
-         a.public_profile::jsonb->'links' AS links
+         a.public_profile::jsonb->'links' AS links,
+         a.public_profile::jsonb->'story' AS story
   FROM accounts a
   LEFT JOIN profile_images image ON image.account_id = a.id AND image.kind = 'public'
   LEFT JOIN profile_images background ON background.account_id = a.id AND background.kind = 'background'
@@ -267,6 +274,7 @@ fn own_view(a: &Account) -> Value {
         "username": a.username,
         "about": p["about"].as_str().filter(|v| !v.is_empty()),
         "links": p["links"].as_array().cloned().unwrap_or_default(),
+        "story": p["story"].as_array().cloned().unwrap_or_default(),
     })
 }
 async fn own(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
@@ -294,6 +302,9 @@ struct PublicProfile {
     about: Option<Option<String>>,
     #[serde(default, deserialize_with = "sent")]
     links: Option<Option<Vec<PublicLink>>>,
+    /// The About me story's public items, in order (`crate::about_story`).
+    #[serde(default, deserialize_with = "sent")]
+    story: Option<Option<Vec<Value>>>,
 }
 
 /// A messenger link the owner marked public: the contact model's shape, reduced.
@@ -335,7 +346,8 @@ fn clean_link(l: PublicLink) -> Result<Value> {
     Ok(json!({"platform": l.platform, "raw": l.raw.trim(), "href": href, "label": label}))
 }
 
-/// Set the public display name, city, "about me" and public links. Every field is optional:
+/// Set the public display name, city, "about me", public links and the About me story's public
+/// items. Every field is optional:
 /// a field left out keeps its value, `null` or an empty value clears it. Only these keys of
 /// `accounts.public_profile` change; interests and anything else stay. A new "about me" text
 /// goes through the same text check as public posts and is only saved when it passes.
@@ -397,6 +409,13 @@ async fn set_own(
             )
         }
     };
+    let story = d
+        .story
+        .map(|list| crate::about_story::normalize(list.unwrap_or_default()))
+        .transpose()?;
+    if let Some(items) = &story {
+        crate::about_story::check(&s, &a.id, items, &a.public_profile["story"]).await?;
+    }
     // The public "about me" text: the same text check as public posts, only when it changed.
     if let Some(Some(text)) = &about {
         let current = a.public_profile["about"].as_str().unwrap_or("");
@@ -414,7 +433,7 @@ async fn set_own(
         profile = json!({});
     }
     let o = profile.as_object_mut().expect("object");
-    let changes: [(&str, Option<Option<Value>>); 5] = [
+    let changes: [(&str, Option<Option<Value>>); 6] = [
         ("name", name.map(|v| v.map(Value::from))),
         ("city", city.map(|v| v.map(Value::from))),
         (
@@ -425,6 +444,12 @@ async fn set_own(
         (
             "links",
             links.map(|v| {
+                Some(Value::from(v)).filter(|l| l.as_array().is_some_and(|l| !l.is_empty()))
+            }),
+        ),
+        (
+            "story",
+            story.map(|v| {
                 Some(Value::from(v)).filter(|l| l.as_array().is_some_and(|l| !l.is_empty()))
             }),
         ),
@@ -455,7 +480,7 @@ async fn set_own(
 
 /// The public "about me" must pass the community guidelines check (no strike for a refusal;
 /// nothing is saved). Without a configured checker nothing public is saved unchecked.
-async fn check_about(s: &AppState, text: &str) -> Result<()> {
+pub(crate) async fn check_about(s: &AppState, text: &str) -> Result<()> {
     use crate::moderation::Outcome;
     let unavailable = || ApiError::new(503, "about_check_unavailable");
     let verdict = crate::moderation_flow::check(s, "public_about", text, vec![])

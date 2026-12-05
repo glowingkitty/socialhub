@@ -27,7 +27,7 @@ pub const MAX_ACCOUNTS: usize = 50;
 /// How long the own row is trusted before `connection_code` checks for a newer key.
 pub const SYNC_INTERVAL_MS: u64 = 60_000;
 /// The fields a person may share.
-pub const SHARED_FIELDS: [&str; 10] = [
+pub const SHARED_FIELDS: [&str; 11] = [
     "name",
     "username",
     "photo",
@@ -38,6 +38,7 @@ pub const SHARED_FIELDS: [&str; 10] = [
     "home_address",
     "note",
     "interests",
+    "story",
 ];
 
 fn envelope_context(owner_id: &str, version: u64) -> Value {
@@ -163,6 +164,11 @@ pub fn normalize_shared(input: &Value) -> Result<Value> {
             // Private interests: `{"ids":[…],"custom":[…]}` (docs/specs/interests.md).
             "interests" => match crate::interests::normalize_set(v)? {
                 Some(set) => set,
+                None => continue,
+            },
+            // The About me story's private items (`crate::about_story`).
+            "story" => match crate::about_story::normalize(v)? {
+                Some(list) => list,
                 None => continue,
             },
             "home_address" => {
@@ -679,6 +685,7 @@ mod tests {
                 "unsafe_account_href",
             ),
             (json!({"home_city":"Berlin"}), "invalid_home_city"),
+            (json!({"story":{"id":"a1b2"}}), "invalid_story"),
             (json!([]), "invalid_shared"),
         ];
         for (input, error) in errors {
@@ -695,6 +702,14 @@ mod tests {
         big["photo"] = json!(encoded(jpeg));
         big["note"] = json!("n".repeat(2000));
         let key = random_key().unwrap();
+        seal(&key, "owner-a", u64::MAX, &big).unwrap();
+        // …and so does a full private story of answers at the longest length.
+        big["story"] = json!((0..crate::about_story::MAX_ITEMS)
+            .map(
+                |i| json!({"id":format!("item{i}"),"kind":"prompt","prompt":"ask_me_about",
+                "answer":"a".repeat(crate::about_story::ANSWER_CHARS),"after":"abcd1234"})
+            )
+            .collect::<Vec<_>>());
         seal(&key, "owner-a", u64::MAX, &big).unwrap();
     }
 }

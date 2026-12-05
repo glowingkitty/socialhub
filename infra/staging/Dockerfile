@@ -4,6 +4,8 @@ COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY crates/ crates/
 # The server embeds the shared interest catalog (crates/socialhub-server/src/interests.rs).
 COPY frontend/src/lib/interests/catalog.json frontend/src/lib/interests/catalog.json
+# The server and core embed the About me story prompts (crates/*/src/about_story.rs).
+COPY frontend/src/lib/story-prompts.json frontend/src/lib/story-prompts.json
 COPY scripts/cargo.sh scripts/build-web-core.sh scripts/build-signal-import.sh scripts/build-face.sh scripts/
 RUN cargo build --locked --release -p socialhub-server
 RUN version="$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/version = |"/, ""); print; exit }' Cargo.lock)" \
