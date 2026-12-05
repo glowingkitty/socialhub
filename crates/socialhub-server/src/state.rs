@@ -345,6 +345,8 @@ pub struct Account {
     /// Made by this project's own test/check automation (migration 0039): never shown to real
     /// people in public discovery.
     pub synthetic: bool,
+    /// Post-quantum identity (`bundle.pq`, migration 0040): set once, then immutable.
+    pub pq_identity: Option<Value>,
 }
 impl Account {
     pub fn anonymous(&self) -> bool {
@@ -353,6 +355,9 @@ impl Account {
 }
 pub fn public(a: &Account) -> Value {
     let mut identity = serde_json::json!({"id":a.id,"username":a.username.as_deref().unwrap_or(""),"auth_public_key":a.auth_public_key,"signing_public_key":a.signing_public_key,"receiving_public_key":a.receiving_public_key});
+    if let Some(pq) = &a.pq_identity {
+        identity["pq"] = pq.clone();
+    }
     if a.anonymous() {
         identity["anonymous"] = serde_json::json!(true);
     }

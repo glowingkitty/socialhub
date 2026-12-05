@@ -22,7 +22,9 @@ impl NativeTransport {
         // Redirects must not carry pairing credentials or bearer tokens to another host.
         Ok(Self {
             base: api_url.trim_end_matches('/').into(),
+            // Hybrid post-quantum TLS (X25519MLKEM768) first, classical groups as fallback.
             http: reqwest::blocking::Client::builder()
+                .use_preconfigured_tls(socialhub_crypto::tls::webpki_client_config(&[b"http/1.1"]))
                 .timeout(std::time::Duration::from_secs(30))
                 .redirect(reqwest::redirect::Policy::none())
                 .build()?,

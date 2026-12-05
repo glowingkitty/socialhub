@@ -13,6 +13,7 @@ pub mod csam;
 pub mod directory;
 pub mod error;
 pub mod gatherings;
+pub mod http;
 pub mod interests;
 pub mod invite_links;
 pub mod key_release;

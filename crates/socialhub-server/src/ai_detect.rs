@@ -117,7 +117,7 @@ pub async fn analyze(s: &AiDetectionSettings, image: &Image, models: &str) -> Op
                         .mime_str(image.mime)
                         .ok()?,
                 );
-            let response = reqwest::Client::builder()
+            let response = crate::http::builder()
                 .timeout(Duration::from_millis(s.timeout_ms))
                 .build()
                 .ok()?

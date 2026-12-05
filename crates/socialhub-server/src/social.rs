@@ -50,6 +50,10 @@ struct EpochCreate {
     /// readable for a newly promoted friend). Omitted when history is not shared.
     #[serde(default)]
     previous: Option<Value>,
+    /// Every grant of this version is hybrid post-quantum (grant v2). Signed in the manifest,
+    /// so the author's other devices skip the PQ catch-up rotation (docs/reports/post-quantum.md).
+    #[serde(default)]
+    pq: Option<bool>,
 }
 #[derive(Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -1117,6 +1121,12 @@ async fn epoch_create(
             return Err(ApiError::invalid("no_previous_version"));
         }
         manifest["previous"] = previous.clone();
+    }
+    if d.pq == Some(true) {
+        if d.grants.iter().any(|p| p.message["grant"]["v"] != 2) {
+            return Err(ApiError::invalid("pq_flag_mismatch"));
+        }
+        manifest["pq"] = json!(true);
     }
     verify(&a.signing_public_key, &manifest, &d.signature)?;
     let e = Epoch {

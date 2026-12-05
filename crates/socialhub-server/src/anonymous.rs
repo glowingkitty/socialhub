@@ -39,6 +39,9 @@ struct RegistrationKeys {
     signing_public_key: String,
     receiving_public_key: String,
     platform: String,
+    /// Post-quantum identity (docs/reports/post-quantum.md); absent for older guest devices.
+    #[serde(default)]
+    pq: Option<Value>,
 }
 
 async fn registration_limit(s: &AppState, ip: &ClientIp, scope: &str) -> Result<()> {
@@ -76,10 +79,15 @@ async fn registration_challenge(
     rate(&s, "device-registration-challenge", 600).await?;
     registration_limit(&s, &ip, "registration-challenge").await?;
     let expiry = chrono::Utc::now() + chrono::Duration::minutes(2);
-    let identity = json!({
+    let mut identity = json!({
         "id": keys.id, "auth_public_key": keys.auth_public_key,
         "signing_public_key": keys.signing_public_key, "receiving_public_key": keys.receiving_public_key
     });
+    if let Some(pq) = &keys.pq {
+        socialhub_crypto::pq::verify_identity(&identity["id"], &identity, pq)
+            .map_err(|_| ApiError::invalid("invalid_pq_identity"))?;
+        identity["pq"] = pq.clone();
+    }
     let payload = json!({
         "v":1, "purpose":"device-registration", "id":keys.id, "nonce":random_token(),
         "expires_at":expiry.timestamp(), "bits":s.settings.anonymous_pow_bits,
@@ -165,14 +173,15 @@ async fn register(
         &proof.signature,
     )?;
     let actor = sqlx::query_as::<_, Account>(
-        "INSERT INTO accounts(id,auth_public_key,signing_public_key,receiving_public_key,device_origin,share_met_history,synthetic)
-         VALUES($1,$2,$3,$4,true,false,$5) RETURNING *",
+        "INSERT INTO accounts(id,auth_public_key,signing_public_key,receiving_public_key,device_origin,share_met_history,synthetic,pq_identity)
+         VALUES($1,$2,$3,$4,true,false,$5,$6) RETURNING *",
     )
     .bind(&proof.id)
     .bind(string(keys, "auth_public_key")?)
     .bind(string(keys, "signing_public_key")?)
     .bind(string(keys, "receiving_public_key")?)
     .bind(crate::test_accounts::requested(&headers))
+    .bind(keys.get("pq").filter(|v| v.is_object()))
     .fetch_one(&mut *tx)
     .await?;
     sqlx::query("UPDATE challenges SET used=true WHERE id=$1")
@@ -236,6 +245,8 @@ async fn upgrade(
     if d_signup.bundle["auth_public_key"] != device.auth_public_key
         || d_signup.bundle["signing_public_key"] != device.signing_public_key
         || d_signup.bundle["receiving_public_key"] != device.receiving_public_key
+        || (device.pq_identity.is_some()
+            && d_signup.bundle.get("pq").filter(|v| v.is_object()) != device.pq_identity.as_ref())
     {
         return Err(ApiError::new(409, "identity_migration_required"));
     }
@@ -247,13 +258,15 @@ async fn upgrade(
     key_release::verify_code(&s, &d_signup.verification_id, &email, &d_signup.code).await?;
     let mut tx = s.pool.begin().await?;
     let actor = sqlx::query_as::<_, Account>(
-        "UPDATE accounts SET email=$2,username=$3,bundle=$4,revision=revision+1
+        "UPDATE accounts SET email=$2,username=$3,bundle=$4,revision=revision+1,
+                pq_identity=coalesce(pq_identity,$5)
          WHERE id=$1 AND email IS NULL RETURNING *",
     )
     .bind(&device.id)
     .bind(&email)
     .bind(&d_signup.username)
     .bind(&d_signup.bundle)
+    .bind(d_signup.bundle.get("pq").filter(|v| v.is_object()))
     .fetch_optional(&mut *tx)
     .await?
     .ok_or_else(|| ApiError::new(409, "already_has_account"))?;

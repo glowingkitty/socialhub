@@ -11,8 +11,16 @@ crate-type = ["rlib", "cdylib"]
 name = "socialhub-crypto"
 path = "src/main.rs"
 
+[features]
+# Hybrid post-quantum TLS (X25519MLKEM768) for native HTTPS clients; never in WASM, where the
+# browser owns TLS.
+tls = ["dep:rustls", "dep:libcrux-ml-kem", "dep:webpki-roots"]
+
 [dependencies]
 anyhow = "1"
+libcrux-ml-kem = { version = "=0.0.10", optional = true }
+rustls = { version = "0.23.46", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+webpki-roots = { version = "1", optional = true }
 argon2 = { version = "0.5", features = ["std"] }
 base64 = "0.22"
 chacha20poly1305 = "0.10"
@@ -53,3 +61,8 @@ hpke-rs-rust-crypto = { version = "=0.7.0", features = ["experimental"] }
 # Known-answer tests for X-Wing (draft-connolly-cfrg-xwing-kem test vectors).
 libcrux-kem = "=0.0.9"
 tempfile = "3"
+
+[[example]]
+name = "tls-probe"
+path = "examples/tls_probe.rs"
+required-features = ["tls"]

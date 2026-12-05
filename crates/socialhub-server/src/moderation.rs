@@ -615,7 +615,7 @@ async fn jev(s: &ModerationSettings, input: &Input, started: Instant) -> Result<
     } else {
         0
     };
-    let client = reqwest::Client::builder()
+    let client = crate::http::builder()
         .timeout(call_timeout(s, image_count))
         .build()
         .map_err(|_| ApiError::new(503, "moderation_unavailable"))?;

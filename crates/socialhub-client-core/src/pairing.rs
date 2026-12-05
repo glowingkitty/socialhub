@@ -3,9 +3,17 @@
 //!
 //! `start_pairing` → show `url` and `code` → `poll_pairing` until `Some(result)` →
 //! `finish_pairing` (local password) → the caller attaches its journal, then `complete_pairing`.
+//!
+//! The new device's pairing key is an X-Wing key (X25519 + ML-KEM-768), so the master key it
+//! receives is protected against "harvest now, decrypt later" (docs/reports/post-quantum.md).
+//! The 1,216-byte key is stored with the pairing request; the link carries only its SHA-256
+//! (`sha256:<base64url>`) to keep the QR code small. The approving device fetches the key, checks
+//! it against the link, and the match code covers the full key.
 use crate::{crypto, digest, text, Client, Request, Transport};
-use anyhow::{Context, Result};
+use anyhow::{ensure, Context, Result};
+use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
 /// Pending pairing. `keys` holds the new device's private receiving key: keep it in memory only.
@@ -31,7 +39,7 @@ impl<T: Transport> Client<T> {
     }
 
     pub fn start_pairing(&mut self) -> Result<Pairing> {
-        let keys = crypto(json!({}), "receiving_keypair")?;
+        let keys = crypto(json!({"kem":"x-wing"}), "receiving_keypair")?;
         let pairing = self.post_json(
             "/pairing",
             json!({"receiving_public_key":keys["public_key"]}),
@@ -43,7 +51,10 @@ impl<T: Transport> Client<T> {
             .extend_pairs([
                 ("purpose", "device-pair"),
                 ("pair_id", id.as_str()),
-                ("receiving_public_key", text(&keys["public_key"])?),
+                (
+                    "receiving_public_key",
+                    &pair_key_commitment(&keys["public_key"])?,
+                ),
             ])
             .finish();
         let web = self.web_url();
@@ -96,5 +107,38 @@ impl<T: Transport> Client<T> {
             &pairing.poll_token.clone(),
         )?;
         Ok(())
+    }
+}
+
+/// The link form of a pairing key: `sha256:` and the base64url SHA-256 of the key bytes.
+pub fn pair_key_commitment(key: &Value) -> Result<String> {
+    let raw = base64::engine::general_purpose::STANDARD
+        .decode(text(key)?)
+        .context("invalid_base64")?;
+    Ok(format!(
+        "sha256:{}",
+        URL_SAFE_NO_PAD.encode(Sha256::digest(raw))
+    ))
+}
+
+impl<T: Transport> Client<T> {
+    /// The full pairing key for a link value: a legacy key as is, a `sha256:` commitment by
+    /// fetching the key stored with the pairing request and checking it against the link.
+    pub fn resolve_pair_key(&mut self, pair_id: &str, value: &str) -> Result<String> {
+        if !value.starts_with("sha256:") {
+            return Ok(value.to_owned());
+        }
+        let found = self.post_json("/pairing/lookup", json!({"pair_id":pair_id}))?;
+        ensure!(found["pair_id"] == pair_id, "invalid_pairing");
+        let key = found["receiving_public_key"].clone();
+        ensure!(pair_key_commitment(&key)? == value, "invalid_pairing");
+        Ok(text(&key)?.to_owned())
+    }
+
+    /// The match code for a pairing link (`receiving_public_key` may be a commitment).
+    pub fn pairing_code(&mut self, pair_id: &str, value: &str) -> Result<String> {
+        let key = self.resolve_pair_key(pair_id, value)?;
+        let fields = json!({"purpose":"device-pair","pair_id":pair_id,"receiving_public_key":key});
+        Ok(digest(&fields)?[..12].to_owned())
     }
 }

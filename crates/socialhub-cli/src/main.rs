@@ -600,7 +600,8 @@ fn pair(api_url: &str) -> Result<()> {
     let journal = store().locked()?;
     ensure!(!journal.exists(), "Choose a new SOCIALHUB_SESSION path");
     let mut c = Client::native(api_url)?;
-    let keys = crypto(json!({}), "receiving_keypair")?;
+    // X-Wing pairing key (docs/reports/post-quantum.md): the link carries its commitment.
+    let keys = crypto(json!({"kem":"x-wing"}), "receiving_keypair")?;
     let pairing = c.post_json(
         "/pairing",
         json!({"receiving_public_key":keys["public_key"]}),
@@ -612,7 +613,10 @@ fn pair(api_url: &str) -> Result<()> {
         &[
             ("purpose", "device-pair".into()),
             ("pair_id", text(&pairing["id"])?.into()),
-            ("receiving_public_key", text(&keys["public_key"])?.into()),
+            (
+                "receiving_public_key",
+                socialhub_client_core::pairing::pair_key_commitment(&keys["public_key"])?,
+            ),
         ],
     );
     println!("{url}");

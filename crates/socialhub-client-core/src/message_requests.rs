@@ -6,7 +6,7 @@
 //! steps; the server stores the ciphertext only. Accepting opens an ordinary end-to-end
 //! encrypted 1:1 chat whose first message is the request text ([`Client::request_chat_message`]);
 //! it does not connect the two people.
-use crate::{crypto, decoded, encoded, purpose, text, uid, Client, Transport};
+use crate::{decoded, encoded, purpose, text, uid, Client, Transport};
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
@@ -95,18 +95,11 @@ impl<T: Transport> Client<T> {
         )
     }
 
-    fn seal_request(&self, public_key: &Value, plain: &[u8], ctx: &Value) -> Result<Value> {
-        crypto(
-            json!({"public_key":public_key,"key":encoded(plain),"context":ctx}),
-            "grant_wrap",
-        )
+    fn seal_request(&self, person: &Value, plain: &[u8], ctx: &Value) -> Result<Value> {
+        self.wrap_for(person, &json!(encoded(plain)), ctx)
     }
     fn open_request(&self, sealed: &Value, ctx: &Value) -> Result<String> {
-        let key = crypto(
-            json!({"private_key":self.vault["receiving"]["private_key"],"grant":sealed,"context":ctx}),
-            "grant_open",
-        )?;
-        parse(&decoded(&key["key"])?)
+        parse(&decoded(&self.open_grant(sealed, ctx)?)?)
     }
 
     /// Send a first message to someone from the directory. Returns `{"id","state"}`; sending
@@ -117,12 +110,11 @@ impl<T: Transport> Client<T> {
         let peer = self.get(&format!("/public/people/{recipient_id}"))?;
         ensure!(peer["id"] == recipient_id, "unavailable");
         ensure!(peer["message_requests"] != false, "message_requests_off");
-        let public_key = peer["receiving_public_key"].clone();
-        ensure!(public_key.is_string(), "unavailable");
+        ensure!(peer["receiving_public_key"].is_string(), "unavailable");
         let id = uid();
         let ctx = context(&id, &self.account["id"], &peer["id"]);
-        let sealed = self.seal_request(&public_key, &plain, &ctx)?;
-        let copy = self.seal_request(&self.bundle["receiving_public_key"], &plain, &ctx)?;
+        let sealed = self.seal_request(&peer, &plain, &ctx)?;
+        let copy = self.seal_request(&self.account.clone(), &plain, &ctx)?;
         self.post_json(
             "/message-requests",
             json!({"id":id,"recipient_id":recipient_id,"message":sealed,"sender_copy":copy}),
@@ -293,6 +285,7 @@ impl<T: Transport> Client<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::crypto;
 
     #[test]
     fn texts_are_checked_and_padded() {

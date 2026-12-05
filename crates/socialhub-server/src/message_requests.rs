@@ -214,12 +214,13 @@ type ListRow = (
     Option<i64>,
     String,
     String,
+    Option<Value>,
 );
 const PERSON: &str = "p.username,
     coalesce(nullif(left(p.public_profile::jsonb->>'name', 40), ''), p.username) AS name,
     nullif(left(p.public_profile::jsonb->>'city', 80), '') AS city,
     (SELECT version FROM profile_images i WHERE i.account_id=p.id AND i.kind='public') AS photo_version,
-    p.receiving_public_key, p.signing_public_key";
+    p.receiving_public_key, p.signing_public_key, p.pq_identity";
 fn row_view(r: ListRow, incoming: bool) -> Value {
     let (
         id,
@@ -234,14 +235,18 @@ fn row_view(r: ListRow, incoming: bool) -> Value {
         photo,
         recv,
         sign,
+        pq,
     ) = r;
     let state = if !incoming && state == "declined" {
         "pending".to_owned()
     } else {
         state
     };
-    let person = json!({"id": person_id, "username": username, "name": name, "city": city,
+    let mut person = json!({"id": person_id, "username": username, "name": name, "city": city,
         "photo_version": photo, "receiving_public_key": recv, "signing_public_key": sign});
+    if let Some(pq) = pq {
+        person["pq"] = pq;
+    }
     let mut v = json!({"id": id, "state": state, "chat_id": chat_id, "created_at": created_at});
     if incoming {
         v["sender"] = person;

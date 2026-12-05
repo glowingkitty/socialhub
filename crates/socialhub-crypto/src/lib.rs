@@ -2,6 +2,8 @@
 pub mod calls;
 mod mls;
 pub mod pq;
+#[cfg(feature = "tls")]
+pub mod tls;
 use anyhow::{bail, ensure, Context, Result};
 use argon2::{Algorithm, Argon2, Params, Version};
 use base64::{engine::general_purpose::STANDARD, Engine};

@@ -106,7 +106,7 @@ fn bot(s: &AppState) -> Result<Bot<'_>> {
     })
 }
 fn client() -> Result<reqwest::Client> {
-    reqwest::Client::builder()
+    crate::http::builder()
         .timeout(TIMEOUT)
         .redirect(reqwest::redirect::Policy::none())
         .build()

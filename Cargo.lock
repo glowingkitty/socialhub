@@ -4706,6 +4706,7 @@ dependencies = [
  "hpke-rs-libcrux",
  "hpke-rs-rust-crypto",
  "libcrux-kem",
+ "libcrux-ml-kem",
  "ml-dsa",
  "mls-rs",
  "mls-rs-core",
@@ -4716,12 +4717,14 @@ dependencies = [
  "openmls_traits",
  "rand 0.8.8",
  "rand 0.9.5",
+ "rustls",
  "serde",
  "serde_json",
  "sha2 0.10.9",
  "tempfile",
  "tls_codec",
  "wasm-bindgen",
+ "webpki-roots 1.0.10",
  "zeroize",
 ]
 

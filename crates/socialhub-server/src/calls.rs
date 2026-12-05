@@ -692,7 +692,7 @@ async fn web_pushes(
     let vapid = crate::reminders::vapid(s)
         .await
         .map_err(|e| anyhow::anyhow!("{e}"))?;
-    let client = reqwest::Client::builder()
+    let client = crate::http::builder()
         .timeout(std::time::Duration::from_secs(10))
         .build()?;
     let body = json!({"v": 1, "call": {"id": call, "chat": chat, "media": media, "state": state}});

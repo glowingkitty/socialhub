@@ -337,7 +337,7 @@ pub(crate) async fn deliver_email(
         let mut credential = reqwest::header::HeaderValue::from_str(key)
             .map_err(|_| ApiError::new(503, "email_delivery_unavailable"))?;
         credential.set_sensitive(true);
-        reqwest::Client::builder()
+        crate::http::builder()
             .timeout(std::time::Duration::from_secs(10))
             .redirect(reqwest::redirect::Policy::none())
             .build()
@@ -543,7 +543,7 @@ async fn signup(
     }
     crate::key_release::consume(&mut tx, &d.verification_id).await?;
     crate::key_release::succeed(&s, &crate::key_release::email_key(&email)).await?;
-    let a=sqlx::query_as::<_,Account>("INSERT INTO accounts(id,email,username,bundle,auth_public_key,signing_public_key,receiving_public_key,synthetic)VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *").bind(string(&d.bundle,"account_id")?).bind(&email).bind(d.username).bind(&d.bundle).bind(string(&d.bundle,"auth_public_key")?).bind(string(&d.bundle,"signing_public_key")?).bind(string(&d.bundle,"receiving_public_key")?).bind(crate::test_accounts::at_creation(&s, &headers, Some(&email))).fetch_one(&mut *tx).await?;
+    let a=sqlx::query_as::<_,Account>("INSERT INTO accounts(id,email,username,bundle,auth_public_key,signing_public_key,receiving_public_key,synthetic,pq_identity)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *").bind(string(&d.bundle,"account_id")?).bind(&email).bind(d.username).bind(&d.bundle).bind(string(&d.bundle,"auth_public_key")?).bind(string(&d.bundle,"signing_public_key")?).bind(string(&d.bundle,"receiving_public_key")?).bind(crate::test_accounts::at_creation(&s, &headers, Some(&email))).bind(d.bundle.get("pq").filter(|v| v.is_object())).fetch_one(&mut *tx).await?;
     // The email was just verified: the launch promo goes to the first signups.
     crate::quota::grant_launch_promo(&mut tx, &s, &a.id).await?;
     let token = token_for(&mut tx, &a.id).await?;
@@ -652,14 +652,21 @@ async fn bundle(
     {
         return Err(ApiError::new(409, "identity_migration_required"));
     }
+    // The PQ identity is added once (migration of an older account) and never changed or
+    // dropped afterwards, so peers that pinned it can't be downgraded through the server.
+    let pq = d.bundle.get("pq").filter(|v| v.is_object()).cloned();
+    if a.pq_identity.is_some() && a.pq_identity != pq {
+        return Err(ApiError::new(409, "identity_migration_required"));
+    }
     verify(
         &a.auth_public_key,
         &json!({"purpose":"bundle-update","account_id":a.id,"expected_revision":d.expected_revision,"bundle":d.bundle}),
         &d.signature,
     )?;
-    sqlx::query("UPDATE accounts SET bundle=$1,revision=revision+1 WHERE id=$2")
+    sqlx::query("UPDATE accounts SET bundle=$1,revision=revision+1,pq_identity=coalesce(pq_identity,$3) WHERE id=$2")
         .bind(d.bundle)
         .bind(a.id)
+        .bind(pq)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;

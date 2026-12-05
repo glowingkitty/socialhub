@@ -55,7 +55,7 @@ pub async fn voip_pushes(s: &AppState, account: &str, call: &str, chat: &str) ->
         return Ok(());
     }
     let jwt = provider_token(key, key_id, team, s.now().timestamp())?;
-    let client = reqwest::Client::builder()
+    let client = crate::http::builder()
         .http2_prior_knowledge()
         .timeout(std::time::Duration::from_secs(10))
         .build()?;
@@ -122,7 +122,7 @@ pub async fn alert_pushes_kind(s: &AppState, account: &str, body: &str, kind: &s
         return Ok(());
     }
     let jwt = provider_token(key, key_id, team, s.now().timestamp())?;
-    let client = reqwest::Client::builder()
+    let client = crate::http::builder()
         .http2_prior_knowledge()
         .timeout(std::time::Duration::from_secs(10))
         .build()?;

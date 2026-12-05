@@ -778,7 +778,7 @@ async fn deliver_notice(s: &AppState, notice: &str) -> anyhow::Result<()> {
     let vapid = crate::reminders::vapid(s)
         .await
         .map_err(|e| anyhow::anyhow!(e.detail))?;
-    let client = reqwest::Client::builder()
+    let client = crate::http::builder()
         .timeout(std::time::Duration::from_secs(10))
         .redirect(reqwest::redirect::Policy::none())
         .build()?;

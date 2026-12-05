@@ -131,7 +131,7 @@ pub struct Outcome {
 }
 
 async fn photodna(s: &CsamSettings, image: &Image) -> Option<Value> {
-    let response = reqwest::Client::builder()
+    let response = crate::http::builder()
         .timeout(Duration::from_millis(s.timeout_ms))
         .build()
         .ok()?
@@ -149,7 +149,7 @@ async fn photodna(s: &CsamSettings, image: &Image) -> Option<Value> {
 }
 
 async fn arachnid(s: &CsamSettings, image: &Image) -> Option<Value> {
-    let response = reqwest::Client::builder()
+    let response = crate::http::builder()
         .timeout(Duration::from_millis(s.timeout_ms))
         .build()
         .ok()?

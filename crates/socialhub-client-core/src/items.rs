@@ -325,17 +325,18 @@ impl<T: Transport> Client<T> {
                 // invited connection gets their own sealed copy.
                 for person in invitees {
                     let peer = self.person(person)?;
-                    let packet = crypto(
-                        json!({"public_key":peer["receiving_public_key"],"key":key,"context":purpose("item-invite",json!({"context":context,"recipient_id":person}))}),
-                        "grant_wrap",
+                    let packet = self.wrap_for(
+                        &peer,
+                        &key,
+                        &purpose(
+                            "item-invite",
+                            json!({"context":context,"recipient_id":person}),
+                        ),
                     )?;
                     let message = json!({"v":1,"purpose":"item-invite","post_id":id,"recipient_id":person,"packet_digest":digest(&packet)?});
                     invites.push(json!({"recipient_id":person,"packet":packet,"signature":self.sign(&message,false)?}));
                 }
-                crypto(
-                    json!({"public_key":self.bundle["receiving_public_key"],"key":key,"context":purpose("post-key",context.clone())}),
-                    "grant_wrap",
-                )?
+                self.wrap_for(&self.account, &key, &purpose("post-key", context.clone()))?
             };
             (body, wrapper)
         } else {
@@ -380,13 +381,8 @@ impl<T: Transport> Client<T> {
         let o = context.as_object_mut().context("invalid_record")?;
         o.remove("payload_digest");
         o.remove("key_digest");
-        let private_key = self.vault["receiving"]["private_key"].clone();
         if header["author_id"] == self.account["id"] {
-            return Ok(crypto(
-                json!({"private_key":private_key,"grant":record["wrapped_key"],"context":purpose("post-key",context)}),
-                "grant_open",
-            )?["key"]
-                .clone());
+            return self.open_grant(&record["wrapped_key"], &purpose("post-key", context));
         }
         let invite = &record["invite"];
         ensure!(invite.is_object(), "not_invited");
@@ -396,11 +392,10 @@ impl<T: Transport> Client<T> {
             json!({"public_key":record["author"]["signing_public_key"],"message":message,"signature":invite["signature"]}),
             "verify",
         )?;
-        Ok(crypto(
-            json!({"private_key":private_key,"grant":invite["packet"],"context":purpose("item-invite",json!({"context":context,"recipient_id":me}))}),
-            "grant_open",
-        )?["key"]
-            .clone())
+        self.open_grant(
+            &invite["packet"],
+            &purpose("item-invite", json!({"context":context,"recipient_id":me})),
+        )
     }
 
     fn item_views(&mut self, records: &Value) -> Result<Vec<Value>> {

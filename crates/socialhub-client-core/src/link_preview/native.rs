@@ -62,6 +62,7 @@ fn fetch(url: &Url, types: &[&str], max: usize, timeout: Duration) -> Result<Vec
         .collect();
     ensure!(!addresses.is_empty(), "preview_unavailable");
     let client = Client::builder()
+        .use_preconfigured_tls(socialhub_crypto::tls::webpki_client_config(&[b"http/1.1"]))
         .no_proxy()
         .https_only(true)
         .redirect(Policy::none())

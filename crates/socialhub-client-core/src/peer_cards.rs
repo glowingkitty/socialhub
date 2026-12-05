@@ -309,9 +309,10 @@ impl<T: Transport> Client<T> {
                 plain["background"] = background;
             }
         }
-        let grant = crypto(
-            json!({"public_key":peer["receiving_public_key"],"key":encoded(crate::canonical(&plain)?),"context":card_context(&me,&to)}),
-            "grant_wrap",
+        let grant = self.wrap_for(
+            &peer,
+            &json!(encoded(crate::canonical(&plain)?)),
+            &card_context(&me, &to),
         )?;
         let message =
             json!({"v":1,"purpose":"peer-card","from":me,"to":to,"version":version,"grant":grant});
@@ -492,11 +493,8 @@ impl<T: Transport> Client<T> {
         );
         let person = self.pinned_or_fetched(from)?;
         verify_packet(&person, packet)?;
-        let opened = crypto(
-            json!({"private_key":self.vault["receiving"]["private_key"],"grant":m["grant"],"context":card_context(&json!(from),me)}),
-            "grant_open",
-        )?;
-        let plain: Value = serde_json::from_slice(&decoded(&opened["key"])?)?;
+        let opened = self.open_grant(&m["grant"], &card_context(&json!(from), me))?;
+        let plain: Value = serde_json::from_slice(&decoded(&opened)?)?;
         ensure!(
             plain["v"] == 1 && plain["version"] == m["version"],
             "invalid_card"

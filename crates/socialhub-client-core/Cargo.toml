@@ -6,7 +6,7 @@ publish = false
 
 [features]
 default = []
-native = ["dep:reqwest", "dep:fs2", "dep:tempfile", "dep:scraper"]
+native = ["dep:reqwest", "dep:fs2", "dep:tempfile", "dep:scraper", "socialhub-crypto/tls"]
 
 [dependencies]
 anyhow = "1"

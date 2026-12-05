@@ -144,3 +144,56 @@ pub fn mldsa_verify(public_key: &[u8], message: &Value, signature: &[u8]) -> Res
     );
     Ok(())
 }
+
+/// The message both signatures of a PQ identity cover: the account id, all classical public
+/// keys and both PQ public keys, so the binding can't be moved to another account or paired
+/// with other classical keys.
+pub fn identity_message(account_id: &Value, classical: &Value, pq: &Value) -> Value {
+    json!({"purpose":"pq-identity","v":1,"account_id":account_id,
+        "auth_public_key":classical["auth_public_key"],
+        "signing_public_key":classical["signing_public_key"],
+        "receiving_public_key":classical["receiving_public_key"],
+        "pq_kem":pq["kem"],"pq_receiving_public_key":pq["receiving_public_key"],
+        "pq_sig":pq["sig"],"pq_signing_public_key":pq["signing_public_key"]})
+}
+
+/// Field names of a PQ identity object (`bundle.pq`, `person.pq`).
+pub const IDENTITY_FIELDS: [&str; 7] = [
+    "v",
+    "kem",
+    "receiving_public_key",
+    "sig",
+    "signing_public_key",
+    "signature",
+    "pq_signature",
+];
+
+/// Check a PQ identity: exact shape and sizes, the Ed25519 signature by the classical signing
+/// key and the ML-DSA-65 signature by the PQ signing key, both over [`identity_message`].
+/// `classical` carries `auth_public_key`, `signing_public_key`, `receiving_public_key`.
+pub fn verify_identity(account_id: &Value, classical: &Value, pq: &Value) -> Result<()> {
+    ensure!(
+        pq.as_object()
+            .is_some_and(|o| o.len() == IDENTITY_FIELDS.len()
+                && IDENTITY_FIELDS.iter().all(|k| o.contains_key(*k))),
+        "invalid_pq_identity"
+    );
+    ensure!(
+        pq["v"] == 1 && pq["kem"] == GRANT_KEM && pq["sig"] == "ml-dsa-65",
+        "invalid_pq_identity"
+    );
+    let receiving = bytes(pq, "receiving_public_key")?;
+    let signing = bytes(pq, "signing_public_key")?;
+    ensure!(
+        receiving.len() == XWING_PUBLIC && signing.len() == MLDSA65_PUBLIC,
+        "invalid_pq_identity"
+    );
+    let message = identity_message(account_id, classical, pq);
+    crate::request(
+        &json!({"op":"verify","public_key":classical["signing_public_key"],
+        "message":message,"signature":pq["signature"]}),
+    )
+    .map_err(|_| anyhow::anyhow!("invalid_pq_identity"))?;
+    mldsa_verify(&signing, &message, &bytes(pq, "pq_signature")?)
+        .map_err(|_| anyhow::anyhow!("invalid_pq_identity"))
+}

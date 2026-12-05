@@ -13,9 +13,7 @@
 //! Introduction: the requester's private name and photo, sealed (HPKE, `grant_wrap`) to the
 //! owner's receiving key with the request's ids as context, padded to 1 KiB steps. It travels
 //! with link requests and QR scans; the server stores the ciphertext only.
-use crate::{
-    crypto, decoded, digest, encoded, identity_fields, purpose, text, uid, Client, Transport,
-};
+use crate::{decoded, digest, encoded, identity_fields, purpose, text, uid, Client, Transport};
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
 use serde_json::{json, Value};
@@ -84,7 +82,11 @@ pub fn parse_intro(plain: &[u8]) -> Result<Value> {
 
 impl<T: Transport> Client<T> {
     fn own_identity(&self) -> Value {
-        json!({"id":self.account["id"],"auth_public_key":self.bundle["auth_public_key"],"signing_public_key":self.bundle["signing_public_key"],"receiving_public_key":self.bundle["receiving_public_key"]})
+        let mut identity = json!({"id":self.account["id"],"auth_public_key":self.bundle["auth_public_key"],"signing_public_key":self.bundle["signing_public_key"],"receiving_public_key":self.bundle["receiving_public_key"]});
+        if self.bundle["pq"].is_object() {
+            identity["pq"] = self.bundle["pq"].clone();
+        }
+        identity
     }
     /// This account's identity fingerprint (what the QR code and the link carry).
     pub fn own_fingerprint(&self) -> Result<String> {
@@ -142,7 +144,7 @@ impl<T: Transport> Client<T> {
     pub fn invite_link_inspect(&mut self, token: &str, fingerprint: &str) -> Result<Value> {
         let response = self.post_json("/invite-links/inspect", json!({"token":token}))?;
         ensure!(
-            digest(&identity_fields(&response["peer"]))? == fingerprint,
+            crate::pq::fingerprint_matches(&response["peer"], fingerprint)?,
             "verification_failed"
         );
         self.pin(&response["peer"])?;
@@ -189,7 +191,7 @@ impl<T: Transport> Client<T> {
     pub fn redeem_contact_invite(&mut self, token: &str, fingerprint: &str) -> Result<Value> {
         let found = self.post_json("/contact-invites/inspect", json!({"token":token}))?;
         ensure!(
-            digest(&identity_fields(&found["peer"]))? == fingerprint,
+            crate::pq::fingerprint_matches(&found["peer"], fingerprint)?,
             "verification_failed"
         );
         let peer = self.pin(&found["peer"])?;
@@ -254,10 +256,10 @@ impl<T: Transport> Client<T> {
     pub fn seal_intro(&self, peer: &Value, request_id: &str) -> Result<Value> {
         let shared = &self.private_profile_view()["shared"];
         let plain = intro_plaintext(shared["name"].as_str(), Some(&shared["photo"]))?;
-        crypto(
-            json!({"public_key":peer["receiving_public_key"],"key":encoded(plain),
-                "context":intro_context(request_id, &self.account["id"], &peer["id"])}),
-            "grant_wrap",
+        self.wrap_for(
+            peer,
+            &json!(encoded(plain)),
+            &intro_context(request_id, &self.account["id"], &peer["id"]),
         )
     }
 
@@ -268,12 +270,11 @@ impl<T: Transport> Client<T> {
             row["recipient_id"] == self.account["id"],
             "request_not_incoming"
         );
-        let key = crypto(
-            json!({"private_key":self.vault["receiving"]["private_key"],"grant":row["intro"],
-                "context":intro_context(text(&row["id"])?, &row["sender_id"], &row["recipient_id"])}),
-            "grant_open",
+        let key = self.open_grant(
+            &row["intro"],
+            &intro_context(text(&row["id"])?, &row["sender_id"], &row["recipient_id"]),
         )?;
-        parse_intro(&decoded(&key["key"])?)
+        parse_intro(&decoded(&key)?)
     }
 
     /// Silent reject (the requester keeps seeing "pending"), and its undo.
@@ -288,6 +289,7 @@ impl<T: Transport> Client<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::crypto;
 
     #[test]
     fn tokens_depend_on_the_master_key_and_version() {

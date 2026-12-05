@@ -187,7 +187,7 @@ impl<T: Transport> Client<T> {
         if let Some(c) = &chain {
             manifest["previous"] = c.clone();
         }
-        let mut packets = Vec::with_capacity(peers.len());
+        let mut packets: Vec<Value> = Vec::with_capacity(peers.len());
         for c in peers {
             let p = &c["peer"];
             let real = kind == "met" || p["id"].as_str().is_some_and(|i| members.contains(i));
@@ -205,11 +205,20 @@ impl<T: Transport> Client<T> {
                 ),
             )?);
         }
+        // Whether every grant of this version is hybrid (PQ catch-up rotation, `pq.rs`).
+        let all_pq = packets.iter().all(|p| p["message"]["grant"]["v"] == 2);
+        if all_pq {
+            manifest["pq"] = json!(true);
+        }
         let mut body = json!({"id":id,"kind":kind,"expected_version":old,"owner_envelope":owner,"signature":self.sign(&manifest,false)?,"grants":packets,"key_check":check});
+        if all_pq {
+            body["pq"] = json!(true);
+        }
         if let Some(c) = chain {
             body["previous"] = c;
         }
         self.post_json("/audiences", body)?;
+        self.state["audience_pq"][&id] = json!(all_pq);
         self.audience_cache.insert(id.clone(), key);
         Ok(
             json!({"id":id,"kind":kind,"version":old+1,"owner_envelope":owner,"manifest":self.packet(manifest,false)?}),

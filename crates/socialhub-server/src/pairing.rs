@@ -74,7 +74,11 @@ async fn create(
     let key = data["receiving_public_key"]
         .as_str()
         .ok_or_else(|| ApiError::invalid("invalid_encoded_value"))?;
-    security::binary(&data["receiving_public_key"], Some(32))?;
+    // An X-Wing key (1,216 bytes) from current clients, or a legacy X25519 key (32 bytes).
+    let size = security::binary(&data["receiving_public_key"], None)?.len();
+    if size != 32 && size != socialhub_crypto::pq::XWING_PUBLIC {
+        return Err(ApiError::invalid("invalid_encoded_value"));
+    }
     let token = security::random_token();
     let id = security::uid();
     let digest =
@@ -91,6 +95,23 @@ async fn lookup(
     ApiJson(data): ApiJson<Value>,
 ) -> Result<Json<Value>> {
     let _account = security::current(&state, &headers).await?;
+    // A link carries only a commitment to an X-Wing pairing key: the approving device fetches
+    // the key by pairing id and checks it against the link (client-core `resolve_pair_key`).
+    if let Some(id) = data.get("pair_id") {
+        if !security::exact(&data, &["pair_id"]) {
+            return Err(ApiError::invalid("invalid_request"));
+        }
+        let id = security::opaque_id(id.as_str().unwrap_or_default())?;
+        let key: Option<String> = sqlx::query_scalar(
+            "SELECT receiving_public_key FROM device_pairs
+             WHERE id=$1 AND NOT claimed AND approved_packet IS NULL AND expires_at > now()",
+        )
+        .bind(id)
+        .fetch_optional(&state.pool)
+        .await?;
+        let key = key.ok_or_else(ApiError::unavailable)?;
+        return Ok(Json(json!({"pair_id":id,"receiving_public_key":key})));
+    }
     let code = data["code"]
         .as_str()
         .filter(|value| value.len() <= 24)

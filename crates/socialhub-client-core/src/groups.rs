@@ -62,13 +62,19 @@ impl<T: Transport> Client<T> {
         Ok(text(&r["name"])?.to_owned())
     }
 
-    /// Devices of `account` with a free key package that are not in `present` (`account:device`).
-    fn devices_of(&mut self, account: &str, present: &BTreeSet<String>) -> Result<Vec<String>> {
+    /// Devices of `account` with a free key package for `adapter` (the conversation's MLS
+    /// adapter) that are not in `present` (`account:device`).
+    fn devices_of(
+        &mut self,
+        account: &str,
+        adapter: &str,
+        present: &BTreeSet<String>,
+    ) -> Result<Vec<String>> {
         let r = self.call(
             "GET",
             &format!("/people/{account}/key-packages"),
             None,
-            BTreeMap::from([("adapter".into(), self.adapter.clone())]),
+            BTreeMap::from([("adapter".into(), adapter.to_owned())]),
         )?;
         let mut out = BTreeSet::new();
         for p in array(&r["packages"])? {
@@ -110,7 +116,12 @@ impl<T: Transport> Client<T> {
         present: &BTreeSet<String>,
     ) -> Result<Vec<Add>> {
         let mut out = vec![];
-        for device in self.devices_of(account, present)? {
+        // An older chat may still use the classical suite: its packages come from that pool.
+        let adapter = self.get(&format!("/chats/{chat}"))?["adapter"]
+            .as_str()
+            .unwrap_or(&self.adapter)
+            .to_owned();
+        for device in self.devices_of(account, &adapter, present)? {
             if device == self.device_id && account == self.me()? {
                 continue;
             }
@@ -340,7 +351,9 @@ impl<T: Transport> Client<T> {
         // Every member needs a device to join with before anything is created.
         for id in &people {
             ensure!(
-                !self.devices_of(id, &BTreeSet::new())?.is_empty(),
+                !self
+                    .devices_of(id, &self.adapter.clone(), &BTreeSet::new())?
+                    .is_empty(),
                 "409: peer_key_package_pending"
             );
         }

@@ -560,9 +560,14 @@ impl<T: Transport + Clone> Session<T> {
                 status
             }
             // …and the signed-in device approves the link it scanned.
+            // The link may carry a `sha256:` commitment to an X-Wing pairing key: the core
+            // fetches and checks the key before computing the code over it.
             "pairing_code" => {
-                let fields = json!({"purpose":"device-pair","pair_id":arg(args,"pair_id")?,"receiving_public_key":arg(args,"receiving_public_key")?});
-                json!({"code":&socialhub_client_core::digest(&fields)?[..12]})
+                let (id, key) = (
+                    arg(args, "pair_id")?.to_owned(),
+                    arg(args, "receiving_public_key")?.to_owned(),
+                );
+                json!({"code":self.authed(|c| c.pairing_code(&id, &key))?})
             }
             "pairing_lookup" => {
                 let code = arg(args, "code")?.to_owned();

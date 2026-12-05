@@ -1,5 +1,5 @@
 //! Device-local identity, account upgrade and in-person exchange.
-use crate::{digest, identity_fields, recovery, text, uid, Client, Transport};
+use crate::{identity_fields, recovery, text, uid, Client, Transport};
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
 
@@ -22,7 +22,8 @@ impl<T: Transport> Client<T> {
             "id":device, "username":"", "anonymous":true,
             "auth_public_key":self.bundle["auth_public_key"],
             "signing_public_key":self.bundle["signing_public_key"],
-            "receiving_public_key":self.bundle["receiving_public_key"]
+            "receiving_public_key":self.bundle["receiving_public_key"],
+            "pq":self.bundle["pq"]
         });
         self.revision = json!(1);
         self.persist()
@@ -147,7 +148,7 @@ impl<T: Transport> Client<T> {
         let response = self.post_json("/connections/code/inspect", json!({"token":token}))?;
         let fingerprint = token.split('.').nth(3).context("invalid_connection_code")?;
         ensure!(
-            digest(&identity_fields(&response["peer"]))? == fingerprint,
+            crate::pq::fingerprint_matches(&response["peer"], fingerprint)?,
             "verification_failed"
         );
         let peer = self.pin(&response["peer"])?;
@@ -169,7 +170,7 @@ impl<T: Transport> Client<T> {
         let fingerprint = token.split('.').nth(3).context("invalid_connection_code")?;
         let peer = &response["peer"];
         ensure!(
-            digest(&identity_fields(peer))? == fingerprint,
+            crate::pq::fingerprint_matches(peer, fingerprint)?,
             "verification_failed"
         );
         let profile = &response["profile"];
@@ -192,7 +193,7 @@ impl<T: Transport> Client<T> {
     ) -> Result<Value> {
         let fingerprint = token.split('.').nth(3).context("invalid_connection_code")?;
         ensure!(
-            digest(&identity_fields(peer))? == fingerprint,
+            crate::pq::fingerprint_matches(peer, fingerprint)?,
             "verification_failed"
         );
         let peer = self.pin(peer)?;

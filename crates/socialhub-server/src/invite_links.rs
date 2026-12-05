@@ -645,7 +645,7 @@ async fn deliver(s: &AppState, recipient: &str, notice: Notice) -> anyhow::Resul
         let vapid = crate::reminders::vapid(s)
             .await
             .map_err(|e| anyhow::anyhow!("{e}"))?;
-        let client = reqwest::Client::builder()
+        let client = crate::http::builder()
             .timeout(std::time::Duration::from_secs(10))
             .build()?;
         for sub in subs {

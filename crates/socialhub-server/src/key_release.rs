@@ -37,7 +37,11 @@ pub fn router() -> Router<AppState> {
 /// The bundle without anything that unlocks the master: enough to check a known identity and
 /// sign a login challenge, nothing to guess a password against.
 pub fn public_bundle(bundle: &Value) -> Value {
-    json!({"v":bundle["v"],"account_id":bundle["account_id"],"auth_public_key":bundle["auth_public_key"],"signing_public_key":bundle["signing_public_key"],"receiving_public_key":bundle["receiving_public_key"]})
+    let mut public = json!({"v":bundle["v"],"account_id":bundle["account_id"],"auth_public_key":bundle["auth_public_key"],"signing_public_key":bundle["signing_public_key"],"receiving_public_key":bundle["receiving_public_key"]});
+    if bundle["pq"].is_object() {
+        public["pq"] = bundle["pq"].clone();
+    }
+    public
 }
 
 pub fn email_key(email: &str) -> String {

@@ -37,6 +37,7 @@ pub mod passkeys;
 pub mod peer_cards;
 pub mod places;
 pub mod posting;
+pub mod pq;
 pub mod preferences;
 pub mod privacy;
 pub mod private_profile;
@@ -73,8 +74,14 @@ pub fn crypto(mut request: Value, op: &str) -> Result<Value> {
 pub fn decode_json(value: &Value) -> Result<Value> {
     Ok(serde_json::from_slice(&decoded(value)?)?)
 }
+/// The identity a peer pins and a fingerprint covers: the classical public keys and, once the
+/// person has one, the signed PQ identity (`pq.rs`).
 pub fn identity_fields(person: &Value) -> Value {
-    json!({"id":person["id"], "auth_public_key":person["auth_public_key"], "signing_public_key":person["signing_public_key"], "receiving_public_key":person["receiving_public_key"]})
+    let mut fields = pq::classical_fields(person);
+    if person["pq"].is_object() {
+        fields["pq"] = person["pq"].clone();
+    }
+    fields
 }
 pub fn text(value: &Value) -> Result<&str> {
     value.as_str().context("invalid_record")
@@ -202,7 +209,8 @@ impl<T: Transport> Client<T> {
             vault: Value::Null,
             device_id: uid(),
             state: json!({"groups":{},"history":{},"packages":{},"package_state":null,"cursor":{},"outbox":null,"peers":{}}),
-            adapter: "openmls".into(),
+            // New chats use the hybrid post-quantum MLS suite (docs/reports/post-quantum.md).
+            adapter: "openmls-pq".into(),
             revision: Value::Null,
             email: Value::Null,
             journal: None,
@@ -262,7 +270,12 @@ impl<T: Transport> Client<T> {
         c.account = payload.account;
         c.revision = payload.revision;
         c.email = payload.email;
-        c.adapter = payload.adapter;
+        // Sessions saved before the hybrid MLS suite move to it; `mls-rs` stays a test choice.
+        c.adapter = if payload.adapter == "openmls" {
+            "openmls-pq".into()
+        } else {
+            payload.adapter
+        };
         c.state = payload.state;
         Ok(c)
     }
@@ -363,13 +376,31 @@ impl<T: Transport> Client<T> {
         let signature = self.sign(&message, auth)?;
         Ok(json!({"message":message,"signature":signature}))
     }
+    /// Pin `person`'s identity on first sight and refuse a changed one. A PQ identity is
+    /// accepted only with a valid binding to the pinned classical keys; once pinned it is never
+    /// dropped (a response without it gets the pinned one) or replaced (`identity_changed`).
     pub fn pin(&mut self, person: &Value) -> Result<Value> {
-        let fields = identity_fields(person);
-        let id = text(&person["id"])?;
-        let known = &self.state["peers"][id];
-        ensure!(known.is_null() || *known == fields, "identity_changed");
-        self.state["peers"][id] = fields;
-        Ok(person.clone())
+        let id = text(&person["id"])?.to_owned();
+        let known = self.state["peers"][&id].clone();
+        let classical = pq::classical_fields(person);
+        ensure!(
+            known.is_null() || pq::classical_fields(&known) == classical,
+            "identity_changed"
+        );
+        let mut person = person.clone();
+        if person["pq"].is_object() {
+            ensure!(
+                !known["pq"].is_object() || known["pq"] == person["pq"],
+                "identity_changed"
+            );
+            if !known["pq"].is_object() {
+                pq::verify_person(&person).map_err(|_| anyhow::anyhow!("identity_changed"))?;
+            }
+        } else if known["pq"].is_object() {
+            person["pq"] = known["pq"].clone();
+        }
+        self.state["peers"][&id] = identity_fields(&person);
+        Ok(person)
     }
     pub fn person(&mut self, id: &str) -> Result<Value> {
         let p = match self.get(&format!("/peers/{id}")) {
@@ -383,8 +414,18 @@ impl<T: Transport> Client<T> {
     pub fn create_bundle(&mut self, password: &str, account_id: Option<&str>) -> Result<Value> {
         let id = account_id.map(str::to_owned).unwrap_or_else(uid);
         let master = crypto(json!({}), "random_key")?["key"].clone();
-        let vault = json!({"v":1,"account_id":id,"auth":crypto(json!({}),"signing_keypair")?,"signing":crypto(json!({}),"signing_keypair")?,"receiving":crypto(json!({}),"receiving_keypair")?});
-        let bundle = json!({"v":1,"account_id":id,"auth_public_key":vault["auth"]["public_key"],"signing_public_key":vault["signing"]["public_key"],"receiving_public_key":vault["receiving"]["public_key"],"master_wrapper":crypto(json!({"key":master,"password":password,"context":purpose("master",json!({"account_id":id}))}),"password_wrap")?,"encrypted_vault":crypto(json!({"key":master,"plaintext":encoded(canonical(&vault)?),"context":purpose("account-vault",json!({"account_id":id}))}),"seal")?,"prf_wrappers":{}});
+        let mut vault = json!({"v":1,"account_id":id,"auth":crypto(json!({}),"signing_keypair")?,"signing":crypto(json!({}),"signing_keypair")?,"receiving":crypto(json!({}),"receiving_keypair")?});
+        let mut bundle = json!({"v":1,"account_id":id,"auth_public_key":vault["auth"]["public_key"],"signing_public_key":vault["signing"]["public_key"],"receiving_public_key":vault["receiving"]["public_key"],"prf_wrappers":{}});
+        // Post-quantum identity from the start (docs/reports/post-quantum.md).
+        bundle["pq"] = self.add_pq_keys(&bundle, &mut vault)?;
+        bundle["master_wrapper"] = crypto(
+            json!({"key":master,"password":password,"context":purpose("master",json!({"account_id":id}))}),
+            "password_wrap",
+        )?;
+        bundle["encrypted_vault"] = crypto(
+            json!({"key":master,"plaintext":encoded(canonical(&vault)?),"context":purpose("account-vault",json!({"account_id":id}))}),
+            "seal",
+        )?;
         self.master = master;
         self.vault = vault;
         self.bundle = bundle.clone();
@@ -407,7 +448,12 @@ impl<T: Transport> Client<T> {
             vault["account_id"] == bundle["account_id"]
                 && ["auth", "signing", "receiving"]
                     .iter()
-                    .all(|k| vault[k]["public_key"] == bundle[format!("{k}_public_key")]),
+                    .all(|k| vault[k]["public_key"] == bundle[format!("{k}_public_key")])
+                // The PQ keys in the vault and the published PQ identity belong together.
+                && vault["receiving_pq"].is_object() == bundle["pq"].is_object()
+                && (!bundle["pq"].is_object()
+                    || (vault["receiving_pq"]["public_key"] == bundle["pq"]["receiving_public_key"]
+                        && vault["signing_pq"]["public_key"] == bundle["pq"]["signing_public_key"])),
             "vault_identity_mismatch"
         );
         self.master = master;
@@ -421,6 +467,16 @@ impl<T: Transport> Client<T> {
         self.revision = result["revision"].clone();
         self.email = json!(email);
         self.sync_profile_with_account();
+        // Accounts from before PQ identities get theirs now. Never block a sign-in on it: a
+        // failure (offline, a race) is retried at the next sign-in.
+        match self.ensure_pq_identity() {
+            Ok(true) => {
+                if let Some(state) = self.state.as_object_mut() {
+                    state.remove("pq_migration_pending");
+                }
+            }
+            _ => self.state["pq_migration_pending"] = json!(true),
+        }
         Ok(self.account.clone())
     }
     pub fn signup(
@@ -589,7 +645,7 @@ impl<T: Transport> Client<T> {
         let person = self.person(recipient_id)?;
         if let Some(expected) = expected_fingerprint {
             ensure!(
-                digest(&identity_fields(&person))? == expected,
+                crate::pq::fingerprint_matches(&person, expected)?,
                 "verification_failed"
             );
         }
@@ -641,10 +697,7 @@ impl<T: Transport> Client<T> {
         Ok(result)
     }
     pub fn grant_packet(&self, key: &Value, recipient: &Value, context: Value) -> Result<Value> {
-        let grant = crypto(
-            json!({"public_key":recipient["receiving_public_key"],"key":key,"context":context}),
-            "grant_wrap",
-        )?;
+        let grant = self.wrap_for(recipient, key, &context)?;
         self.packet(json!({"context":context,"grant":grant}), false)
     }
     pub fn own_epoch_key(&mut self, epoch: &Value) -> Result<Value> {
@@ -768,10 +821,27 @@ impl<T: Transport> Client<T> {
                 needs_rotation.push((kind, current.unwrap_or(0)));
             }
         }
+        // Post-quantum catch-up (docs/reports/post-quantum.md §4.9): a current version whose
+        // keys went out in any X25519-only grant is rotated once, as soon as every connection
+        // has a PQ identity, so new posts no longer depend on a recordable classical grant.
+        let mut peers_cache = None;
+        if rotate {
+            let pending = self.pq_catch_up(&epochs, &needs_rotation);
+            if !pending.is_empty() {
+                let peers = self.connections_synced()?;
+                if peers.iter().all(|c| self.peer_has_pq(&c["peer"])) {
+                    needs_rotation.extend(pending);
+                }
+                peers_cache = Some(peers);
+            }
+        }
         if missing.is_empty() && (needs_rotation.is_empty() || !rotate) {
             return Ok(json!(epochs));
         }
-        let peers = self.connections_synced()?;
+        let peers = match peers_cache {
+            Some(p) => p,
+            None => self.connections_synced()?,
+        };
         let members = self.close_friends()?;
         if rotate {
             for (kind, old) in needs_rotation {
@@ -807,6 +877,9 @@ impl<T: Transport> Client<T> {
             ensure!(!peer.is_null(), "connection_unknown");
             let key = self.grant_key_for(epoch, latest_close.as_deref(), recipient, &members)?;
             let packet = self.grant_packet(&key,&peer,purpose("audience-grant",json!({"author_id":self.account["id"],"recipient_id":recipient,"epoch_id":epoch_id})))?;
+            if packet["message"]["grant"]["v"] != 2 {
+                self.state["audience_pq"][epoch_id] = json!(false);
+            }
             items.push(json!({"epoch_id":epoch_id,"packet":packet}));
         }
         for chunk in items.chunks(2000) {
@@ -824,7 +897,7 @@ impl<T: Transport> Client<T> {
         );
         ensure!(packet["message"]["context"] == expected, "wrong_grant");
         verify_packet(&author, packet)?;
-        let key=crypto(json!({"private_key":self.vault["receiving"]["private_key"],"grant":packet["message"]["grant"],"context":expected}),"grant_open")?["key"].clone();
+        let key = self.open_grant(&packet["message"]["grant"], &expected)?;
         // Close friends: a packet holds the real key or a decoy; the signed key check tells.
         let manifest = self.epoch_manifest(&author, entry)?;
         let epoch_id = text(&entry["epoch_id"])?.to_owned();
@@ -1142,17 +1215,38 @@ impl<T: Transport> Client<T> {
             json!({"id":record["id"],"author":author["username"],"body":body,"body_access":"available","created_at":record["created_at"]}),
         )
     }
-    pub fn mls(&self, action: &str, state: Option<&Value>, mut fields: Value) -> Result<Value> {
+    pub fn mls(&self, action: &str, state: Option<&Value>, fields: Value) -> Result<Value> {
+        self.mls_with(&self.adapter.clone(), action, state, fields)
+    }
+    pub fn mls_with(
+        &self,
+        adapter: &str,
+        action: &str,
+        state: Option<&Value>,
+        mut fields: Value,
+    ) -> Result<Value> {
         self.healthy()?;
-        fields["adapter"] = json!(self.adapter);
+        fields["adapter"] = json!(adapter);
         fields["action"] = json!(action);
         if let Some(state) = state {
             fields["state"] = state.clone();
         }
         crypto(fields, "mls")
     }
+    /// Publish a fresh key package for this device. With the hybrid adapter the device also
+    /// publishes a classical one, so chats created before the PQ suite can still add it; new
+    /// chats only ever claim hybrid packages (docs/reports/post-quantum.md §4.5).
     pub fn publish_device(&mut self) -> Result<Value> {
-        let result = self.mls(
+        let adapter = self.adapter.clone();
+        let result = self.publish_package(&adapter)?;
+        if adapter == "openmls-pq" {
+            self.publish_package("openmls")?;
+        }
+        Ok(result)
+    }
+    fn publish_package(&mut self, adapter: &str) -> Result<Value> {
+        let result = self.mls_with(
+            adapter,
             "new",
             None,
             json!({"identity":format!("{}:{}",text(&self.account["id"])?,self.device_id)}),
@@ -1162,12 +1256,12 @@ impl<T: Transport> Client<T> {
         self.persist()?;
         let message = purpose(
             "mls-key-package",
-            json!({"account_id":self.account["id"],"device_id":self.device_id,"package_id":id,"adapter":self.adapter,"key_package":result["key_package"]}),
+            json!({"account_id":self.account["id"],"device_id":self.device_id,"package_id":id,"adapter":adapter,"key_package":result["key_package"]}),
         );
         self.call(
             "PUT",
             &format!("/devices/{}/key-package", self.device_id),
-            Some(json!({"adapter":self.adapter,"packet":self.packet(message,false)?})),
+            Some(json!({"adapter":adapter,"packet":self.packet(message,false)?})),
             BTreeMap::new(),
         )?;
         Ok(result)
@@ -1551,12 +1645,20 @@ impl<T: Transport> Client<T> {
         );
         let info = self.get(&format!("/chats/{chat_id}"))?;
         ensure!(info["owner_id"] == self.account["id"], "owner_required");
-        let group = self.mls(
+        // Re-establishing a chat is when it moves to the hybrid post-quantum suite.
+        let adapter = self.recovery_adapter(chat_id, &info)?;
+        let group = self.mls_with(
+            &adapter,
             "new",
             None,
             json!({"identity":format!("{}:{}",text(&self.account["id"])?,self.device_id)}),
         )?;
-        let group = self.mls("create", Some(&group["state"]), json!({"group_id":chat_id}))?;
+        let group = self.mls_with(
+            &adapter,
+            "create",
+            Some(&group["state"]),
+            json!({"group_id":chat_id}),
+        )?;
         let (ep, grants) = self.archive_epoch(
             chat_id,
             &group["state"],
@@ -1579,7 +1681,9 @@ impl<T: Transport> Client<T> {
                 self.change_chat_members(chat_id, text(&member["id"])?, false, None)?;
             }
         }
-        Ok(json!({"id":chat_id,"live_state":"ready","previous_archives_preserved":true}))
+        Ok(
+            json!({"id":chat_id,"live_state":"ready","previous_archives_preserved":true,"adapter":adapter}),
+        )
     }
     pub fn remember_message(&mut self, chat_id: &str, message: Value) -> Result<()> {
         let messages = self.state["history"][chat_id]
@@ -1693,7 +1797,7 @@ impl<T: Transport> Client<T> {
         );
         ensure!(packet["message"]["context"] == expected, "wrong_grant");
         verify_packet(&author, packet)?;
-        Ok(crypto(json!({"private_key":self.vault["receiving"]["private_key"],"grant":packet["message"]["grant"],"context":expected}),"grant_open")?["key"].clone())
+        self.open_grant(&packet["message"]["grant"], &expected)
     }
     pub fn send_chat(&mut self, chat_id: &str, text_body: &str) -> Result<Value> {
         self.send_chat_body(chat_id, json!({"text":text_body}))
@@ -2075,14 +2179,20 @@ impl<T: Transport> Client<T> {
             )?["plaintext"],
         )
     }
+    /// Approve a new device: seal the master key to its pairing key. `receiving_public_key` is
+    /// the link value (a key, or a `sha256:` commitment that is resolved and checked first).
+    /// An X-Wing pairing key always gets a hybrid grant.
     pub fn approve_pairing(&mut self, pair_id: &str, receiving_public_key: &str) -> Result<Value> {
+        let resolved = self.resolve_pair_key(pair_id, receiving_public_key)?;
+        let receiving_public_key = resolved.as_str();
         let context = purpose(
             "device-pair-approval",
             json!({"pair_id":pair_id,"account_id":self.account["id"],"receiving_public_key":receiving_public_key}),
         );
         let payload = json!({"master":self.master,"bundle":self.bundle,"email":self.email,"account_id":self.account["id"]});
         let encrypted = crypto(
-            json!({"public_key":receiving_public_key,"key":encoded(canonical(&payload)?),"context":context}),
+            json!({"public_key":receiving_public_key,"key":encoded(canonical(&payload)?),"context":context,
+                "require_pq":receiving_public_key.len() > 44}),
             "grant_wrap",
         )?;
         self.post_json(
@@ -2110,7 +2220,9 @@ impl<T: Transport> Client<T> {
         verify_packet(account, packet)?;
         let payload = decode_json(
             &crypto(
-                json!({"private_key":keys["private_key"],"grant":packet["message"]["envelope"],"context":context}),
+                json!({"private_key":keys["private_key"],"pq_private_key":keys["private_key"],
+                    "grant":packet["message"]["envelope"],"context":context,
+                    "require_pq":keys["kem"] == "x-wing"}),
                 "grant_open",
             )?["key"],
         )?;
@@ -2120,9 +2232,12 @@ impl<T: Transport> Client<T> {
             "wrong_pair_context"
         );
         self.unlock(&payload["bundle"], None, Some(&payload["master"]))?;
+        let mut own = json!({"id":self.bundle["account_id"],"auth_public_key":self.bundle["auth_public_key"],"signing_public_key":self.bundle["signing_public_key"],"receiving_public_key":self.bundle["receiving_public_key"]});
+        if self.bundle["pq"].is_object() {
+            own["pq"] = self.bundle["pq"].clone();
+        }
         ensure!(
-            identity_fields(account)
-                == json!({"id":self.bundle["account_id"],"auth_public_key":self.bundle["auth_public_key"],"signing_public_key":self.bundle["signing_public_key"],"receiving_public_key":self.bundle["receiving_public_key"]}),
+            identity_fields(account) == identity_fields(&own),
             "identity_changed"
         );
         let email = text(&payload["email"])?;

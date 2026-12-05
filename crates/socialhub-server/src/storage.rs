@@ -17,7 +17,7 @@ pub struct ObjectStore {
 impl ObjectStore {
     pub fn new(s: &Settings) -> anyhow::Result<Self> {
         Ok(Self {
-            client: reqwest::Client::builder()
+            client: crate::http::builder()
                 .timeout(std::time::Duration::from_secs(30))
                 .build()?,
             endpoint: s.s3_endpoint.trim_end_matches('/').into(),

@@ -394,7 +394,7 @@ pub async fn deliver(s: &AppState, now: DateTime<Utc>) -> Result<Value> {
     let mut gone = 0;
     if !pushes.is_empty() {
         let vapid = vapid(s).await?;
-        let client = reqwest::Client::builder()
+        let client = crate::http::builder()
             .timeout(std::time::Duration::from_secs(10))
             .redirect(reqwest::redirect::Policy::none())
             .build()

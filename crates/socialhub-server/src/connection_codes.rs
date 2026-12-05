@@ -77,10 +77,15 @@ async fn issue(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     .bind(actor.anonymous())
     .fetch_one(&s.pool)
     .await?;
-    let fingerprint = digest(&json!({
+    // The same fingerprint the client computes (`identity_fields`): it covers the PQ identity.
+    let mut identity = json!({
         "id":actor.id, "auth_public_key":actor.auth_public_key,
         "signing_public_key":actor.signing_public_key, "receiving_public_key":actor.receiving_public_key
-    }));
+    });
+    if let Some(pq) = &actor.pq_identity {
+        identity["pq"] = pq.clone();
+    }
+    let fingerprint = digest(&identity);
     let tag = URL_SAFE_NO_PAD.encode(
         signer(&secret, &actor.id, expires_at, &fingerprint)
             .finalize()

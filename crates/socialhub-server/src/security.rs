@@ -115,6 +115,7 @@ pub fn validate_bundle(v: &Value, expected: Option<&str>) -> Result<()> {
         "encrypted_vault",
         "prf_wrappers",
         "recovery_wrapper",
+        "pq",
     ];
     if v["v"] != 1
         || !v
@@ -136,6 +137,12 @@ pub fn validate_bundle(v: &Value, expected: Option<&str>) -> Result<()> {
         "receiving_public_key",
     ] {
         binary(&v[key], Some(32))?;
+    }
+    // A PQ identity must be bound to this account and these classical keys by valid Ed25519
+    // and ML-DSA-65 signatures (docs/reports/post-quantum.md).
+    if !v["pq"].is_null() {
+        socialhub_crypto::pq::verify_identity(&v["account_id"], v, &v["pq"])
+            .map_err(|_| ApiError::invalid("invalid_pq_identity"))?;
     }
     envelope(&v["encrypted_vault"], false)?;
     let w = &v["master_wrapper"];

@@ -27,7 +27,7 @@ clap = { version = "4", features = ["derive"] }
 dotenvy = "0.15"
 anyhow = "1"
 subtle = "2"
-socialhub-crypto = { path = "../socialhub-crypto" }
+socialhub-crypto = { path = "../socialhub-crypto", features = ["tls"] }
 socialhub-media-meta = { path = "../socialhub-media-meta" }
 x509-parser = "0.16"
 serde_cbor_2 = "0.13"

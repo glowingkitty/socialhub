@@ -34,6 +34,10 @@ pub fn router() -> Router<AppState> {
         )
         .route("/chats", post(chat_create).get(chats))
         .route("/chats/{conversation_id}", get(chat_get))
+        .route(
+            "/chats/{conversation_id}/adapter",
+            put(chat_adapter_upgrade),
+        )
         // Group chats (docs/specs/group-chats.md).
         .route("/chats/group-name/check", post(group_name_check))
         .route("/chats/{conversation_id}/info", put(group_info_write))
@@ -81,11 +85,48 @@ struct DeviceWrite {
     packet: Packet,
 }
 fn adapter(v: &str) -> Result<()> {
-    if !matches!(v, "openmls" | "mls-rs") {
+    if !matches!(v, "openmls" | "openmls-pq" | "mls-rs") {
         return Err(ApiError::invalid("invalid_adapter"));
     }
     Ok(())
 }
+/// Move an existing chat to the hybrid post-quantum MLS suite (docs/reports/post-quantum.md
+/// §4.5). Only the owner may, only from `openmls` to `openmls-pq` (never back), and only right
+/// before the owner re-establishes the group (`recover_chat`), which then claims hybrid key
+/// packages. Idempotent.
+async fn chat_adapter_upgrade(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<Value>,
+) -> Result<Json<Value>> {
+    let a = security::current_device(&s, &h).await?;
+    opaque_id(&id)?;
+    if !exact(&d, &["adapter"]) || d["adapter"] != "openmls-pq" {
+        return Err(ApiError::invalid("invalid_adapter"));
+    }
+    let row: Option<(String, String)> =
+        sqlx::query_as("SELECT owner_id, adapter FROM conversations WHERE id=$1")
+            .bind(&id)
+            .fetch_optional(&s.pool)
+            .await?;
+    let (owner, current) = row.ok_or_else(ApiError::unavailable)?;
+    if owner != a.id {
+        return Err(ApiError::unavailable());
+    }
+    if current == "openmls" {
+        sqlx::query(
+            "UPDATE conversations SET adapter='openmls-pq' WHERE id=$1 AND adapter='openmls'",
+        )
+        .bind(&id)
+        .execute(&s.pool)
+        .await?;
+    } else if current != "openmls-pq" {
+        return Err(ApiError::new(409, "adapter_not_upgradable"));
+    }
+    Ok(Json(json!({"adapter":"openmls-pq"})))
+}
+
 #[derive(FromRow, Serialize)]
 pub(crate) struct Conversation {
     id: String,
