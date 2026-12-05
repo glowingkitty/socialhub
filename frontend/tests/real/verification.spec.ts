@@ -261,5 +261,5 @@ test('the real face match runs on this device: a drawn head does not match the p
     total += gz;
   }
   console.log(`face download total: ${(total / 1e6).toFixed(2)} MB gzip`);
-  expect(total).toBeLessThanOrEqual(10_500_000);
+  expect(total).toBeLessThanOrEqual(10_000_000);
 });

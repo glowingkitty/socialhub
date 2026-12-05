@@ -88,7 +88,7 @@ below 0.08 / 0.10. Unit tests project a synthetic 3D face at known angles.
   face WASM 3.4 MB + packed SFace 6.2 MB + YuNet 0.2 MB = **about 9.8 MB gzip** (was 47 MB:
   MediaPipe WASM 4.2 + landmark model 3.3 + our WASM 3.7 + SFace 35.9). Nothing of it loads unless
   someone starts a check or a verified person replaces their private picture. The size is checked by
-  the real-backend test (≤ 10.5 MB gzip including tolerance, logged per file).
+  the real-backend test (≤ 10 MB gzip, logged per file).
 
 | Part | Web | Apple | Licence (code / weights) | Size |
 | --- | --- | --- | --- | --- |
