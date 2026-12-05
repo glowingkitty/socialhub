@@ -63,7 +63,6 @@ import PrivateMessengers from "#lib/components/PrivateMessengers";
 import OwnAbout from "#lib/components/OwnAbout";
 import StoryView from "#lib/components/StoryView";
 import { mergeStory } from "#lib/about-story";
-import LegacyPicturePrompt from "#lib/components/LegacyPicturePrompt";
 import { useAvatarSrc } from "#lib/use-avatar-src";
 import PublicLinks from "#lib/components/PublicLinks";
 import { applyPublicProfile, loadPublicDetails, ownPublic } from "#lib/public-directory";
@@ -508,11 +507,6 @@ export default function ProfilePage({
         <p role="status" className="sc-profilepage sr-only">
           {state.closeFriendNote}
         </p>
-        {ownMediaEditable ? (
-          <div className="sc-profilepage page-content narrow">
-            <LegacyPicturePrompt onReplace={() => { pictureOrigin.current = null; state.mediaSheet = "picture"; }} />
-          </div>
-        ) : null}
         {own && !publicProfile && !contact && !guestSample && showVerifyCard() ? (
           <div className="sc-profilepage page-content narrow verify-card-wrap">
             <VerifyProfileCard

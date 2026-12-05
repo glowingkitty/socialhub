@@ -339,6 +339,16 @@ export const STATES = [
   { id: "person-about-messengers", hash: "people", fresh: true, click: [lena, profileTab("About me")],
     steps: [{ scroll: ".about-messengers" }],
     measure: [".about-messengers", ".messenger-circles li", ".messenger-circle", ".add-circle", ".lock-badge", ".about-rows", ".about-rows li", ".about-rows .row-label"] },
+  // Own About me with one audience switch (owner correction, 5 Dec 2026): the version for people
+  // you've met, the one for everyone, and the ways to reach you with none yet; native
+  // OwnAboutUITests: own-about-met, own-about-everyone, own-about-messengers-empty.
+  { id: "own-about-met", hash: "people", fresh: true, click: [openOwnProfile.click, profileTab("About me")],
+    steps: [{ scroll: ".own-about-audience" }], measure: [".audience-switch", ".audience-switch button", ".own-about-note", ".own-about-group"] },
+  { id: "own-about-everyone", hash: "people", fresh: true,
+    click: [openOwnProfile.click, profileTab("About me"), '[data-testid="about-audience-public"]'],
+    steps: [{ scroll: ".own-about-audience" }], measure: [".audience-switch", ".audience-switch button", ".own-about-note", ".own-about-group"] },
+  { id: "own-about-messengers-empty", hash: "people", fresh: true, click: [openOwnProfile.click, profileTab("About me")],
+    steps: [{ scroll: ".own-messengers" }], measure: [".own-messengers", ".add-circle", ".row-hint"] },
   // About me story (owner request, 5 Dec 2026): the editor in your own About me, the prompt
   // form; native AboutStoryUITests: own-story-empty, own-story-prompt-form.
   { id: "own-story-empty", hash: "people", fresh: true, click: [openOwnProfile.click, profileTab("About me")],

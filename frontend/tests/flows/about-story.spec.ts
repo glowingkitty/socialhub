@@ -22,14 +22,16 @@ async function photo(page: Page) {
 
 async function addPrompt(page: Page, prompt: string, answer: string, everyone = false) {
   const story = page.getByRole('region', { name: 'My story' });
+  // A new card gets the About me version that's selected (one switch at the top).
+  if (everyone) await page.getByTestId('about-audience-public').click();
   await story.getByRole('button', { name: '+ Prompt' }).click();
   const form = story.getByRole('group', { name: 'Add a prompt' });
   await form.getByRole('button', { name: prompt, exact: true }).click();
   await form.getByRole('textbox').fill(answer);
-  if (everyone) await form.getByRole('radio', { name: 'Everyone' }).click();
   await form.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(form).toHaveCount(0);
   await expect(story.getByRole('status')).toContainText('Saved');
+  if (everyone) await page.getByTestId('about-audience-met').click();
 }
 
 const order = (page: Page) => page.getByRole('region', { name: 'My story' }).locator('.story-row .story-prompt-text, .story-row .story-project strong, .story-row .story-photos')

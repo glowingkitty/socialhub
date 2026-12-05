@@ -2,9 +2,12 @@
  * Your own About me story, edited in place (owner request, 5 Dec 2026; lib/about-story.ts): add
  * prompt cards (a starting phrase from the curated list plus your answer), a linked project or a
  * few of your photo posts; edit, delete and reorder them by dragging the handle or with Move up /
- * Move down (also ↑/↓ on the handle). Each item is for "People you've met" (default; end-to-end
- * encrypted private profile) or "Everyone" (public profile; answers checked against the community
- * guidelines, only public projects and posts). Every change saves at once. Guests have only the
+ * Move down (also ↑/↓ on the handle). Each item is for "People you've met" (end-to-end encrypted
+ * private profile) or "Everyone" (public profile; answers checked against the community
+ * guidelines, only public projects and posts). The About me audience switch picks the version
+ * (owner correction, 5 Dec 2026): for people you've met the whole story (a globe marks public
+ * cards), for everyone only the public cards; a new card gets the selected audience and moving a
+ * public card keeps the private ones in place. Every change saves at once. Guests have only the
  * private variant. Native: StoryViews.swift (OwnStoryView).
  */
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from "react";
@@ -14,12 +17,11 @@ import {
   mergeStory, moveStoryItem, newStoryId, promptText, sameStory, splitStory, STORY_ANSWER_MAX, STORY_MAX_ITEMS,
   STORY_PHOTOS_MAX, STORY_PROMPTS, type StoryContent, type StoryItem, type StoryVisibility,
 } from "#lib/about-story";
-import { GlobeIcon, LockIcon } from "./AboutField";
+import { GlobeIcon } from "./AboutField";
 import { gridImageSrc } from "./PostGrid";
 import { isPublicProject, StoryItemView, useStorySources, type StorySources } from "./StoryView";
 import "./StoryView.css";
 
-const MET = "People you’ve met";
 const EVERYONE = "Everyone";
 type Kind = StoryContent["kind"];
 
@@ -42,8 +44,17 @@ function itemTitle(item: StoryItem, sources: StorySources): string {
   return `${item.posts.length} ${item.posts.length === 1 ? "photo" : "photos"}`;
 }
 
-export default function OwnStory({ api }: { api: OwnProfileApi }) {
+/** Moves one of the shown items; the items not shown keep their places in the full order. */
+export function moveShown(all: StoryItem[], shown: StoryItem[], from: number, to: number): StoryItem[] {
+  const moved = moveStoryItem(shown, from, to);
+  const ids = new Set(shown.map(({ id }) => id));
+  let next = 0;
+  return all.map((item) => (ids.has(item.id) ? moved[next++] : item));
+}
+
+export default function OwnStory({ api, everyone = false }: { api: OwnProfileApi; everyone?: boolean }) {
   const account = !!api.updatePublic;
+  const audience: StoryVisibility = account && everyone ? "public" : "met";
   const [items, setItems] = useState<StoryItem[] | null>(null);
   const [form, setForm] = useState<{ kind: Kind; item?: StoryItem } | null>(null);
   const [status, setStatus] = useState<"" | "saving" | "saved">("");
@@ -60,8 +71,10 @@ export default function OwnStory({ api }: { api: OwnProfileApi }) {
     }, () => live && setItems([]));
     return () => { live = false; };
   }, [api]);
+  useEffect(() => { setForm(null); }, [audience]);
   if (!items) return null;
   const current = items;
+  const shown = audience === "public" ? current.filter((item) => item.visibility === "public") : current;
 
   async function commit(next: StoryItem[]) {
     setItems(next);
@@ -80,8 +93,8 @@ export default function OwnStory({ api }: { api: OwnProfileApi }) {
     commit(next).catch((failure) => setError(friendlyError(failure, "Couldn’t save. Try again.")));
   }
   function move(from: number, to: number) {
-    if (to < 0 || to >= current.length) return;
-    commitQuietly(moveStoryItem(current, from, to));
+    if (to < 0 || to >= shown.length) return;
+    commitQuietly(moveShown(current, shown, from, to));
   }
   function remove(id: string) {
     if (form?.item?.id === id) setForm(null);
@@ -138,16 +151,16 @@ export default function OwnStory({ api }: { api: OwnProfileApi }) {
       <p className="story-hint" data-component="OwnStory">
         A few cards about you: answer a prompt, link a project or show some of your photos. Drag to put them in order.
       </p>
-      {current.length ? (
+      {shown.length ? (
         <ol className="story-list" ref={list} data-component="OwnStory">
-          {current.map((item, index) => {
+          {shown.map((item, index) => {
             const title = itemTitle(item, sources);
             const editing = form?.item?.id === item.id;
             return (
               <li key={item.id} className={`story-row${drag?.id === item.id ? " dragging" : ""}`} data-story-id={item.id} data-story-kind={item.kind}
                 style={drag ? { transform: `translateY(${shiftOf(index)}px)` } : undefined} data-component="OwnStory">
                 {editing ? (
-                  <StoryForm kind={item.kind} item={item} account={account} sources={sources} onCancel={() => setForm(null)} onSave={saveForm} />
+                  <StoryForm kind={item.kind} item={item} audience={item.visibility} sources={sources} onCancel={() => setForm(null)} onSave={saveForm} />
                 ) : (
                   <>
                     <StoryItemView item={item} sources={sources} />
@@ -157,9 +170,9 @@ export default function OwnStory({ api }: { api: OwnProfileApi }) {
                       </p>
                     ) : null}
                     <div className="story-row-bar" data-component="OwnStory">
-                      <span className="story-visibility" data-component="OwnStory">
-                        {item.visibility === "public" ? <GlobeIcon /> : <LockIcon />}{item.visibility === "public" ? EVERYONE : MET}
-                      </span>
+                      {audience === "met" && item.visibility === "public" ? (
+                        <span className="story-visibility" title="Everyone can see this card" data-component="OwnStory"><GlobeIcon />{EVERYONE}</span>
+                      ) : <span />}
                       <span className="story-tools" data-component="OwnStory">
                       <button type="button" className="story-tool handle" aria-label={`Drag to reorder ${title}`}
                         aria-keyshortcuts="ArrowUp ArrowDown" title="Drag to reorder (or use ↑ ↓)"
@@ -169,7 +182,7 @@ export default function OwnStory({ api }: { api: OwnProfileApi }) {
                         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M5 3h1v1H5zm5 0h1v1h-1zM5 7.5h1v1H5zm5 0h1v1h-1zM5 12h1v1H5zm5 0h1v1h-1z" stroke="currentColor" strokeWidth="1.4" /></svg>
                       </button>
                       <button type="button" className="story-tool" aria-label={`Move up ${title}`} disabled={index === 0} onClick={() => move(index, index - 1)} data-component="OwnStory">↑</button>
-                      <button type="button" className="story-tool" aria-label={`Move down ${title}`} disabled={index === current.length - 1} onClick={() => move(index, index + 1)} data-component="OwnStory">↓</button>
+                      <button type="button" className="story-tool" aria-label={`Move down ${title}`} disabled={index === shown.length - 1} onClick={() => move(index, index + 1)} data-component="OwnStory">↓</button>
                       <button type="button" className="story-tool" aria-label={`Edit ${title}`} title="Edit" onClick={() => setForm({ kind: item.kind, item })} data-component="OwnStory">
                         <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M10.5 2.5l3 3L6 13H3v-3z" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinejoin="round" /></svg>
                       </button>
@@ -186,7 +199,7 @@ export default function OwnStory({ api }: { api: OwnProfileApi }) {
         </ol>
       ) : null}
       {form && !form.item ? (
-        <StoryForm kind={form.kind} account={account} sources={sources} onCancel={() => setForm(null)} onSave={saveForm} />
+        <StoryForm kind={form.kind} audience={audience} sources={sources} onCancel={() => setForm(null)} onSave={saveForm} />
       ) : (
         <div className="story-add" role="group" aria-label="Add to your story" data-component="OwnStory">
           <button type="button" className="button" disabled={full} onClick={() => setForm({ kind: "prompt" })}>+ Prompt</button>
@@ -211,16 +224,17 @@ function hasContent(item: StoryItem, sources: StorySources): boolean {
 interface FormProps {
   kind: Kind;
   item?: StoryItem;
-  account: boolean;
+  /** Who sees it: the selected About me version for a new item, else the item's own. */
+  audience: StoryVisibility;
   sources: StorySources;
   onCancel: () => void;
   /** Throws (a server code or message) when it can't be saved. */
   onSave: (item: StoryItem) => Promise<void>;
 }
 
-/** Add or edit one item: the content, then who sees it. */
-function StoryForm({ kind, item, account, sources, onCancel, onSave }: FormProps) {
-  const [visibility, setVisibility] = useState<StoryVisibility>(item?.visibility ?? "met");
+/** Add or edit one item for the given audience. */
+function StoryForm({ kind, item, audience, sources, onCancel, onSave }: FormProps) {
+  const visibility = audience;
   const [prompt, setPrompt] = useState(item?.kind === "prompt" ? item.prompt : "");
   const [choosing, setChoosing] = useState(kind === "prompt" && !prompt);
   const [answer, setAnswer] = useState(item?.kind === "prompt" ? item.answer : "");
@@ -246,7 +260,7 @@ function StoryForm({ kind, item, account, sources, onCancel, onSave }: FormProps
     setSaving(true);
     setError("");
     try {
-      await onSave({ id: item?.id ?? newStoryId(), visibility: account ? visibility : "met", ...content });
+      await onSave({ id: item?.id ?? newStoryId(), visibility, ...content });
     } catch (failure) {
       setError(friendlyError(failure, "Couldn’t save. Try again."));
       setSaving(false);
@@ -309,24 +323,6 @@ function StoryForm({ kind, item, account, sources, onCancel, onSave }: FormProps
           </>
         ) : <p className="story-hint" data-component="OwnStory">{sources.loaded ? "Post a photo first, then pick it here." : "Loading your photos…"}</p>
       )}
-      {account ? (
-        <>
-          <span className="story-label" id="story-visibility-label" data-component="OwnStory">Who can see this</span>
-          <div className="story-segment" role="radiogroup" aria-labelledby="story-visibility-label" data-component="OwnStory">
-            {(["met", "public"] as const).map((value) => (
-              <button key={value} type="button" role="radio" aria-checked={visibility === value}
-                onClick={() => { setVisibility(value); setError(""); }} data-component="OwnStory">
-                {value === "public" ? <GlobeIcon /> : <LockIcon />}{value === "public" ? EVERYONE : MET}
-              </button>
-            ))}
-          </div>
-          <small className="story-hint" data-component="OwnStory">
-            {everyone
-              ? kind === "prompt" ? "On your public profile. Checked against the community guidelines before it’s saved." : "On your public profile. Only public projects and posts can be shown to everyone."
-              : "End-to-end encrypted. Only people you’ve met can see it."}
-          </small>
-        </>
-      ) : null}
       <div className="story-form-row" data-component="OwnStory">
         {kind === "prompt" && !choosing ? <span className="story-count" data-component="OwnStory">{answer.length}/{STORY_ANSWER_MAX}</span> : null}
         <button type="button" className="story-tool" onClick={onCancel} data-component="OwnStory">Cancel</button>

@@ -160,3 +160,26 @@ a.messenger-circle[data-component="PrivateMessengers"] { text-decoration: none; 
   font-size: 0.875rem;
 }
 .public-toggle[data-component="PrivateMessengers"] input { width: 18px; height: 18px; margin: 0; }
+
+/* Everyone version of your own ways to reach you: show one you already have (owner correction, 5 Dec 2026). */
+.show-existing[data-component="PrivateMessengers"] {
+  display: grid;
+  gap: 6px;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+.show-existing-list[data-component="PrivateMessengers"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.show-existing-list[data-component="PrivateMessengers"] .pill {
+  gap: 6px;
+  align-items: center;
+  color: var(--ink);
+  border: 1px solid var(--line);
+}
+.show-existing-list[data-component="PrivateMessengers"] .pill svg {
+  width: 14px;
+  height: 14px;
+}

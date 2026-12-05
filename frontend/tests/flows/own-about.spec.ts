@@ -2,7 +2,9 @@ import { test, expect } from '@playwright/test';
 
 // Your own profile in the browser-local demo (owner request, 5 Dec 2026): no Edit profile button;
 // About me is edited in place: ways to reach you (add, open), the text and home city with a
-// placeholder when empty, a checkmark when saved, kept across a reload, and the name. Real
+// placeholder when empty, a checkmark when saved, kept across a reload, and the name. One audience
+// switch at the top picks the version for people you've met or for everyone; the explanation
+// shows once and the fields have no repeated captions (owner correction, 5 Dec 2026). Real
 // accounts and encryption: tests/real/own-about.spec.ts. Native: OwnAboutUITests.
 
 test('own About me: no Edit profile button, fields edited in place and kept', async ({ page }) => {
@@ -13,6 +15,23 @@ test('own About me: no Edit profile button, fields edited in place and kept', as
   await page.getByRole('tab', { name: 'About me', exact: true }).click();
   // The odd "From · @handle" line is gone from your own About me.
   await expect(page.getByText(/· @/)).toHaveCount(0);
+
+  // One switch, the explanation once; only the selected version's fields, without captions.
+  const met = page.getByTestId('about-audience-met');
+  const everyone = page.getByTestId('about-audience-public');
+  const note = page.getByTestId('about-audience-note');
+  await expect(met).toHaveAttribute('aria-selected', 'true');
+  await expect(note).toHaveText('End-to-end encrypted. Only people you’ve met can read it.');
+  await expect(page.getByTestId('about-public')).toHaveCount(0);
+  await expect(page.getByTestId('city-public')).toHaveCount(0);
+  await expect(page.locator('.about-field-label')).toHaveCount(0);
+  await expect(page.locator('.about-field-hint')).toHaveCount(0);
+  await everyone.click();
+  await expect(note).toHaveText('Shown on your public profile. Checked against the community guidelines.');
+  await expect(page.getByTestId('about-private')).toHaveCount(0);
+  await expect(page.getByTestId('about-public').getByRole('button').first()).toBeVisible();
+  await expect(page.getByTestId('city-public')).toBeVisible();
+  await met.click();
 
   // Text: edit in place, Esc cancels, the ✓ button saves with "Saved".
   const about = page.getByTestId('about-private');
@@ -37,14 +56,31 @@ test('own About me: no Edit profile button, fields edited in place and kept', as
   await page.getByRole('heading', { name: 'Home city' }).click();
   await expect(city.getByRole('status')).toContainText('Saved');
 
-  // Ways to reach me: add Telegram; the circle opens its link.
+  // Ways to reach me: a private one (WhatsApp) for people you've met; on the Everyone version
+  // Telegram, added public, and the private one shown to everyone too, then hidden again.
   const ways = page.getByRole('region', { name: 'Shared with people who scan your QR' });
+  await ways.getByRole('button', { name: 'Add a way to reach you' }).click();
+  await ways.getByRole('combobox', { name: 'Type' }).selectOption('whatsapp');
+  await ways.getByRole('textbox', { name: 'WhatsApp' }).fill('+49 151 2345678');
+  await ways.getByRole('button', { name: 'Save' }).click();
+  await expect(ways.getByRole('link', { name: /^Open WhatsApp/ })).toBeVisible();
+  await everyone.click();
+  await expect(ways.getByRole('link', { name: /^Open WhatsApp/ })).toHaveCount(0);
   await ways.getByRole('button', { name: 'Add a way to reach you' }).click();
   await ways.getByRole('combobox', { name: 'Type' }).selectOption('telegram');
   await ways.getByRole('textbox', { name: 'Telegram' }).fill('demo_me');
-  await ways.getByRole('checkbox', { name: 'Show to everyone on my public profile' }).check();
   await ways.getByRole('button', { name: 'Save' }).click();
-  await expect(ways.getByRole('link', { name: /^Open Telegram .*public$/ })).toHaveAttribute('href', /t\.me\/demo_me/);
+  await expect(ways.getByRole('link', { name: /^Open Telegram/ })).toHaveAttribute('href', /t\.me\/demo_me/);
+  await ways.getByRole('button', { name: 'Add a way to reach you' }).click();
+  await ways.getByRole('button', { name: /^Show WhatsApp .* to everyone$/ }).click();
+  await expect(ways.getByRole('link', { name: /^Open WhatsApp/ })).toBeVisible();
+  await ways.getByRole('button', { name: 'Edit', exact: true }).click();
+  await ways.getByRole('button', { name: /^Hide WhatsApp .* from everyone$/ }).click();
+  await expect(ways.getByRole('button', { name: /WhatsApp/ })).toHaveCount(0);
+  await ways.getByRole('button', { name: 'Done', exact: true }).click();
+  await met.click();
+  await expect(ways.getByRole('link', { name: /^Open Telegram .*public$/ })).toBeVisible();
+  await expect(ways.getByRole('link', { name: /^Open WhatsApp .*\d$/ })).toBeVisible();
 
   // The header name opens the name field.
   await page.getByRole('tab', { name: 'Posts', exact: true }).click();

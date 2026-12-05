@@ -261,8 +261,8 @@ test('three sizes: each place loads the size it needs, also after a reload', asy
   await expect(viewer.getByRole('status')).toContainText('Saved.', { timeout: 30_000 });
   const full = viewer.getByRole('img', { name: 'Your private photo' });
   await expect.poll(() => naturalWidth(full)).toBe(1600);
-  // A picture in three sizes gets no "upload again" hint.
-  await expect(viewer.getByText('Upload your picture again for a sharper full-screen view.')).toHaveCount(0);
+  // There is never an "upload again" hint (older pictures get their sizes in the background).
+  await expect(viewer.getByText(/Upload your picture again/)).toHaveCount(0);
   await viewer.getByRole('button', { name: 'Close', exact: true }).click();
 
   for (const round of ['saved', 'reloaded']) {

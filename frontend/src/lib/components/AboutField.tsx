@@ -26,9 +26,11 @@ interface Props {
   testId?: string;
   editRef?: (start: () => void) => void;
   hint?: string;
+  /** Compact: the label is only for screen readers (the section heading says what it is). */
+  hideLabel?: boolean;
 }
 
-export default function AboutField({ label, icon, value, placeholder, maxLength, multiline, city, onSave, testId, editRef, hint }: Props) {
+export default function AboutField({ label, icon, value, placeholder, maxLength, multiline, city, onSave, testId, editRef, hint, hideLabel }: Props) {
   const id = useId();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value);
@@ -107,7 +109,7 @@ export default function AboutField({ label, icon, value, placeholder, maxLength,
   const Field = multiline ? "textarea" : "input";
   return (
     <div className={["about-field", editing ? "editing" : "", multiline ? "multiline" : ""].filter(Boolean).join(" ")} data-testid={testId} data-component="AboutField">
-      <span className="about-field-label" id={`${id}-label`} data-component="AboutField">{icon}{label}</span>
+      <span className={hideLabel ? "sr-only" : "about-field-label"} id={`${id}-label`} data-component="AboutField">{hideLabel ? null : icon}{label}</span>
       {editing ? (
         <>
           <Field ref={input} aria-labelledby={`${id}-label`} value={draft} maxLength={maxLength} placeholder={placeholder}

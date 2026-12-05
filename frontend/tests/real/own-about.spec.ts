@@ -1,6 +1,6 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { account, cliDevice, openAccount, signUp, type Account } from './backend';
-import { editAbout, openOwnAbout } from './own-about';
+import { editAbout, openOwnAbout, showAudience } from './own-about';
 
 // Your own profile, edited in place (owner request, 5 Dec 2026), against the real server and the
 // WASM core: no Edit profile button; camera badges on your own picture and background only;
@@ -75,16 +75,22 @@ test('own About me is edited in place; met people see the private text, stranger
   await expect(pub.getByRole('button').first()).toHaveText(PUBLIC_ABOUT);
 
   // Ways to reach me: one private (Signal), one public (Instagram); each circle opens its link.
+  await showAudience(page, 'met');
   const ways = page.getByRole('region', { name: 'Shared with people who scan your QR' });
   await ways.getByRole('button', { name: 'Add a way to reach you' }).click();
   await ways.getByRole('textbox', { name: 'Signal' }).fill('aboutbikes.42');
   await ways.getByRole('button', { name: 'Save' }).click();
   await expect(ways.getByRole('button', { name: 'Copy Signal username aboutbikes.42' })).toBeVisible({ timeout: 30_000 });
+  // Added on the Everyone version: public at once; the people-you've-met version marks it.
+  await showAudience(page, 'public');
+  await expect(page.getByTestId('about-audience-note')).toHaveText('Shown on your public profile. Checked against the community guidelines.');
+  await expect(ways.getByRole('button', { name: 'Copy Signal username aboutbikes.42' })).toHaveCount(0);
   await ways.getByRole('button', { name: 'Add a way to reach you' }).click();
   await ways.getByRole('combobox', { name: 'Type' }).selectOption('instagram');
   await ways.getByRole('textbox', { name: 'Instagram' }).fill('@about_a_bikes');
-  await ways.getByRole('checkbox', { name: 'Show to everyone on my public profile' }).check();
   await ways.getByRole('button', { name: 'Save' }).click();
+  await expect(ways.getByRole('link', { name: /^Open Instagram/ })).toBeVisible({ timeout: 30_000 });
+  await showAudience(page, 'met');
   const insta = ways.getByRole('link', { name: /^Open Instagram .*public$/ });
   await expect(insta).toHaveAttribute('href', /instagram\.com\/about_a_bikes/, { timeout: 30_000 });
   await expect(insta).toHaveAttribute('target', '_blank');
@@ -95,7 +101,9 @@ test('own About me is edited in place; met people see the private text, stranger
   await openOwnAbout(page);
   await expect(page.getByTestId('about-private').getByRole('button').first()).toHaveText(PRIVATE_ABOUT, { timeout: 30_000 });
   await expect(page.getByTestId('city-private').getByRole('button').first()).toHaveText(PRIVATE_CITY);
+  await showAudience(page, 'public');
   await expect(page.getByTestId('about-public').getByRole('button').first()).toHaveText(PUBLIC_ABOUT);
+  await showAudience(page, 'met');
   // The private text and city never reach the server in plaintext.
   for (const request of requests) expect(`${request.url()} ${request.postData() ?? ''}`).not.toContain('sourdough on Sundays');
 
@@ -115,6 +123,8 @@ test('own About me is edited in place; met people see the private text, stranger
   const bPane = bPage.getByRole('region', { name: 'Profile details' });
   await expect(bPane.getByText(`From ${PRIVATE_CITY}`)).toBeVisible();
   await expect(bPane.locator('[data-edit-badge]')).toHaveCount(0);
+  // Other people see only the version they may see: no audience switch.
+  await expect(bPane.getByTestId('about-audience')).toHaveCount(0);
   await expect(bPane.getByRole('button', { name: 'Edit profile' })).toHaveCount(0);
   await bPane.getByRole('tab', { name: 'Events', exact: true }).click();
   await expect(bPage.getByText('No events yet.')).toBeVisible();

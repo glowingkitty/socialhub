@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
 import { account, cliDevice, openAccount, signedIn, signUp, type Account } from './backend';
+import { showAudience } from './own-about';
 
 // The About me story against the real server and the WASM core (owner request, 5 Dec 2026;
 // docs/specs/private-profile.md "About me story"). A adds a public prompt (checked by the mock
@@ -93,12 +94,16 @@ async function openOwnAbout(page: Page, who: Account) {
  *  (the new item shows at once, while the form stays open until both saves are done). */
 async function add(page: Page, kind: 'Prompt' | 'Project' | 'Photos', fill: (form: Locator) => Promise<void>, everyone: boolean, refused = false) {
   const story = page.getByRole('region', { name: 'My story' });
+  // A new item gets the About me version that's selected (one switch at the top since 5 Dec 2026).
+  await showAudience(page, everyone ? 'public' : 'met');
   await story.getByRole('button', { name: `+ ${kind}` }).click();
   const form = story.locator('[data-story-form]');
   await fill(form);
-  if (everyone) await form.getByRole('radio', { name: 'Everyone' }).click();
   await form.getByRole('button', { name: 'Save', exact: true }).click();
-  if (!refused) await expect(form).toHaveCount(0, { timeout: 60_000 });
+  if (!refused) {
+    await expect(form).toHaveCount(0, { timeout: 60_000 });
+    await showAudience(page, 'met');
+  }
   return form;
 }
 
@@ -149,7 +154,6 @@ test('About me story: public and private items; a connection sees all, a strange
     await form.getByRole('button', { name: `Photo post: ${MET_PHOTO}` }).click({ timeout: 30_000 });
   }, false);
   await add(page, 'Photos', async (form) => {
-    await form.getByRole('radio', { name: 'Everyone' }).click();
     await expect(form.getByRole('button', { name: `Photo post: ${MET_PHOTO}` })).toBeDisabled();
     await form.getByRole('button', { name: `Photo post: ${PUBLIC_PHOTO}` }).click();
   }, true);
@@ -163,6 +167,7 @@ test('About me story: public and private items; a connection sees all, a strange
   }, true, true);
   await expect(refused.getByRole('alert')).toContainText('community guidelines', { timeout: 30_000 });
   await refused.getByRole('button', { name: 'Cancel' }).click();
+  await showAudience(page, 'met');
   const expected = [PUBLIC_ANSWER, PRIVATE_ANSWER, PROJECT, `Open photo post: ${MET_PHOTO}`, `Open photo post: ${PUBLIC_PHOTO}`];
   await expect.poll(() => order(story)).toEqual(expected);
 
