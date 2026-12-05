@@ -1,5 +1,6 @@
 // Proof: a voice recording keeps running while you move around the app (docs/specs/chat-files.md
 // "Recording while you move around"). Also the web reference for the Apple `voice-pill` screenshot.
+import { recordHandsFree } from "./voice-hold.mjs";
 const pause = (page, ms) => page.waitForTimeout(ms);
 
 export default async function steps(page, { caption, checkpoint }) {
@@ -21,7 +22,7 @@ export default async function steps(page, { caption, checkpoint }) {
   };
   await openChat(/^Open conversation with Christopher/);
   caption("Start a voice message in Christopher's chat");
-  await page.getByRole("button", { name: "Record a voice message" }).click();
+  await recordHandsFree(page); // press and slide up to lock (voice-hold.mjs)
   await pause(page, 1600);
   caption("Open another chat: the recording keeps running, the pill shows it");
   await openChat(/^Open conversation with Friday Makers, group/);

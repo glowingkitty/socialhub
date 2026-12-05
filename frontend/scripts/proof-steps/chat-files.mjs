@@ -1,4 +1,5 @@
 // Marco, 29 Nov 2026 (docs/specs/chat-files.md): voice messages and any file in chats.
+import { recordHandsFree } from "./voice-hold.mjs";
 const pause = (page, ms) => page.waitForTimeout(ms);
 
 export default async function steps(page, { caption, checkpoint }) {
@@ -18,7 +19,7 @@ export default async function steps(page, { caption, checkpoint }) {
   await log.waitFor();
   caption("The microphone sits right of the sticker button");
   await pause(page, 1200);
-  await page.getByRole("button", { name: "Record a voice message" }).click();
+  await recordHandsFree(page); // press and slide up to lock (voice-hold.mjs)
   caption("Recording: live level and time; Stop or the bin");
   await pause(page, 2600);
   await checkpoint?.("recording");
