@@ -48,6 +48,21 @@ messages". Phase 2 (on-device transcription with Voz) is queued in
   --only-testing …` for the voice, viewer and guest-mic tests on iPhone 17 and iPad. Requested by
   Marco (simulator check with a recording) and allowed by the 5 Dec simulator rule. `mac-check.sh`
   now records both simulators during filtered runs.
+  - **Not completed.** The first run (build 202612050112, commit `701be4f`) hung in the kit tests:
+    `CallEngine.startAdapting` spun on the main actor because the call tests' `noSleep` never
+    suspends. That is fixed in `74ca6a3` (`noSleep` yields). I stopped the stuck `xctest` process
+    and the run went on, but Claude Code then stopped the dev-server side for low memory, and the
+    Mac side ended without UI results.
+  - Not restarted: the memory notice says not to restart without being asked, and the Mac queue
+    is busy with other chats' runs.
+  - So the Apple voice and viewer UI tests (`VoiceHoldUITests`, `testPlayButtonsAnswerAtOnce` for
+    the hang, `PostMediaViewerUITests.testViewerAutoplaysOnOpenAndAfterSwipe`) are still unrun.
+  - Rerun when the Mac is free, with the same command plus `SocialHubUITests/VoiceHoldUITests`.
+- TestFlight: no separate release from this chat. Another chat's release, build `202612050227` at
+  `44ad740`, contains every Apple change here (`bdfa318`, `29ea20b`, `da53e82`, `701be4f`). The
+  What to Test lines for voice and video are in `apple/TESTFLIGHT_NOTES.md`.
+- Mac disk: 6 GiB free before the run; the pre-flight freed it to 16 GiB (the 40 GiB target was
+  not reached with safe items).
 
 ## Staging
 Web only, from `8a97ae2` (the deployed server) plus the voice web files: worktree
