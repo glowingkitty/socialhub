@@ -33,7 +33,7 @@ fn bundle_update(c: &mut Sdk, bundle: &Value) -> anyhow::Result<Value> {
 #[test]
 fn every_account_publishes_a_verified_immutable_pq_identity() {
     let s = System::new();
-    let mut a = s.user_adapter("pq_owner", false, "openmls-pq");
+    let mut a = s.user_adapter("pq_owner", true, "openmls-pq");
     let identity = a.bundle["pq"].clone();
     assert_eq!(identity["kem"], "x-wing");
     assert_eq!(identity["sig"], "ml-dsa-65");
@@ -50,10 +50,8 @@ fn every_account_publishes_a_verified_immutable_pq_identity() {
         )),
         identity
     );
-    // Everyone else sees it with the public identity (strangers' profiles need a validated
-    // paid profile to view).
+    // Others see it with the public identity: here a connection.
     let mut b = s.user_adapter("pq_viewer", true, "openmls-pq");
-    assert_eq!(b.person(&me).unwrap()["pq"], identity);
 
     // Once set it can't be dropped (a downgrade) or replaced, even by the account itself.
     let mut stripped = a.bundle.clone();
@@ -70,6 +68,9 @@ fn every_account_publishes_a_verified_immutable_pq_identity() {
     let mut moved = a.bundle.clone();
     moved["pq"]["receiving_public_key"] = b.bundle["pq"]["receiving_public_key"].clone();
     fail(bundle_update(&mut a, &moved), "invalid_pq_identity");
+    // Others see it with the public identity: here a connection.
+    connect(&mut b, &mut a);
+    assert_eq!(b.person(&me).unwrap()["pq"], identity);
 }
 
 #[test]
