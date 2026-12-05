@@ -55,6 +55,8 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/events", get(events))
         .route("/public/events", get(public_events))
+        .route("/events/similar", get(similar_events))
+        .route("/public/events/similar", get(public_similar_events))
         .route("/events/{id}", get(event_get))
         .route("/events/{id}/attendees", get(attendees))
         .route("/events/{id}/rsvp", put(rsvp_put).delete(rsvp_delete))
@@ -777,6 +779,215 @@ async fn public_events(
             "body_access":"available","visibility":"public"})
     }).collect::<Vec<_>>(), "community_events": listings}),
     ))
+}
+
+// ---- "Is it one of these?": upcoming public events like the one being created -------------------
+// Clients: web EventComposer (gatherings.ts `similarEvents` mirrors these rules for the demo),
+// Apple EventComposer (SocialHubKit `SimilarEvents`).
+
+/// At most this many suggestions.
+const SIMILAR_MAX: usize = 5;
+/// Candidates read before ranking.
+const SIMILAR_CANDIDATES: i64 = 50;
+/// A suggestion overlaps this window around the chosen start.
+const SIMILAR_DAYS: i64 = 1;
+/// A suggestion with a map point lies within this distance of the chosen one.
+pub const SIMILAR_RADIUS_M: f64 = 10_000.0;
+const SIMILAR_MAX_QUERY: usize = 200;
+const SIMILAR_MAX_WORDS: usize = 6;
+/// Words too common to mean "the same event".
+const STOPWORDS: [&str; 24] = [
+    "the", "and", "for", "with", "our", "your", "you", "from", "into", "der", "die", "das", "und",
+    "mit", "für", "von", "les", "des", "une", "con", "por", "del", "los", "las",
+];
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SimilarQuery {
+    /// The title as typed (at least 3 characters).
+    q: String,
+    /// The chosen start (RFC 3339), once the date was set.
+    starts_at: Option<String>,
+    /// The chosen map point, once the place was found on the map.
+    lat_e6: Option<i64>,
+    lon_e6: Option<i64>,
+}
+
+/// The title words a suggestion shares: lowercase, letters and digits, 3+ characters, no
+/// stopwords, at most six, each once.
+pub fn similar_words(q: &str) -> Vec<String> {
+    let mut out: Vec<String> = vec![];
+    for w in q
+        .split(|c: char| !c.is_alphanumeric())
+        .map(str::to_lowercase)
+    {
+        if w.chars().count() >= 3 && !STOPWORDS.contains(&w.as_str()) && !out.contains(&w) {
+            out.push(w);
+        }
+        if out.len() == SIMILAR_MAX_WORDS {
+            break;
+        }
+    }
+    out
+}
+
+/// Great-circle distance in metres between two `e6` points.
+fn metres(a: (i64, i64), b: (i64, i64)) -> f64 {
+    let rad = |x: i64| (x as f64 / 1e6).to_radians();
+    let (la, lb) = (rad(a.0), rad(b.0));
+    let (dlat, dlon) = (lb - la, rad(b.1) - rad(a.1));
+    let h = (dlat / 2.0).sin().powi(2) + la.cos() * lb.cos() * (dlon / 2.0).sin().powi(2);
+    2.0 * 6_371_000.0 * h.sqrt().min(1.0).asin()
+}
+
+/// Upcoming published public events whose title shares a word with `q`, around the chosen
+/// start and near the chosen point when those are given, best first (most shared words, then
+/// the closest start, then the nearest place). Never the reader's own, hidden or private
+/// events, and synthetic test accounts' events only for other synthetic accounts.
+async fn similar_ids(
+    c: &mut PgConnection,
+    reader: Option<&crate::state::Account>,
+    q: &SimilarQuery,
+) -> Result<Vec<String>> {
+    if q.q.chars().count() > SIMILAR_MAX_QUERY {
+        return Err(ApiError::invalid("invalid_query"));
+    }
+    let start = match q.starts_at.as_deref() {
+        None => None,
+        Some(t) => Some(
+            DateTime::parse_from_rfc3339(t)
+                .map_err(|_| ApiError::invalid("invalid_event_time"))?
+                .with_timezone(&Utc),
+        ),
+    };
+    let point = match (q.lat_e6, q.lon_e6) {
+        (None, None) => None,
+        (Some(lat), Some(lon))
+            if (-90_000_000..=90_000_000).contains(&lat)
+                && (-180_000_000..=180_000_000).contains(&lon) =>
+        {
+            Some((lat, lon))
+        }
+        _ => return Err(ApiError::invalid("invalid_event_place")),
+    };
+    let words = similar_words(&q.q);
+    if q.q.trim().chars().count() < 3 || words.is_empty() {
+        return Ok(vec![]);
+    }
+    let patterns: Vec<String> = words
+        .iter()
+        .map(|w| {
+            let escaped = w
+                .replace('\\', "\\\\")
+                .replace('%', "\\%")
+                .replace('_', "\\_");
+            format!("%{escaped}%")
+        })
+        .collect();
+    // A box around the point (the exact distance is checked below).
+    let (dlat, dlon) = point.map_or((0, 0), |(lat, _)| {
+        let d = SIMILAR_RADIUS_M / 111_320.0 * 1e6;
+        let cos = (lat as f64 / 1e6).to_radians().cos().max(0.05);
+        (d.ceil() as i64, (d / cos).ceil() as i64)
+    });
+    let rows: Vec<(String, String, DateTime<Utc>, bool, Option<i32>, Option<i32>)> = sqlx::query_as(
+        "SELECT p.id,p.payload->>'title',i.starts_at,i.online,i.lat_e6,i.lon_e6 FROM posts p
+         JOIN event_index i ON i.post_id=p.id JOIN accounts a ON a.id=p.author_id
+         WHERE p.kind='event' AND p.parent_id IS NULL AND p.visibility='public'
+           AND (p.status='published' OR ($1::text IS NOT NULL AND p.status='development_fixture'))
+           AND i.ends_at>now() AND a.username IS NOT NULL AND (NOT a.synthetic OR $2)
+           AND ($1::text IS NULL OR (p.author_id<>$1
+                AND NOT EXISTS(SELECT 1 FROM post_hides x WHERE x.account_id=$1 AND x.post_id=p.id)))
+           AND p.payload->>'title' ILIKE ANY($3)
+           AND ($4::timestamptz IS NULL OR (i.starts_at < $4 + make_interval(days=>$5) AND i.ends_at > $4 - make_interval(days=>$5)))
+           AND ($6::bigint IS NULL OR (NOT i.online AND (i.lat_e6 IS NULL
+                OR (i.lat_e6 BETWEEN $6-$8 AND $6+$8 AND i.lon_e6 BETWEEN $7-$9 AND $7+$9))))
+         ORDER BY i.starts_at LIMIT $10",
+    )
+    .bind(reader.map(|a| a.id.as_str()))
+    .bind(reader.is_some_and(|a| a.synthetic))
+    .bind(&patterns)
+    .bind(start)
+    .bind(SIMILAR_DAYS as i32)
+    .bind(point.map(|p| p.0))
+    .bind(point.map(|p| p.1))
+    .bind(dlat)
+    .bind(dlon)
+    .bind(SIMILAR_CANDIDATES)
+    .fetch_all(&mut *c)
+    .await?;
+    let mut ranked: Vec<(usize, i64, f64, String)> = rows
+        .into_iter()
+        .filter_map(|(id, title, starts, _online, lat, lon)| {
+            let title = title.to_lowercase();
+            let shared = words.iter().filter(|w| title.contains(w.as_str())).count();
+            let distance = match (point, lat, lon) {
+                (Some(p), Some(lat), Some(lon)) => metres(p, (lat as i64, lon as i64)),
+                _ => 0.0,
+            };
+            if shared == 0 || distance > SIMILAR_RADIUS_M {
+                return None;
+            }
+            let apart = start.map_or(0, |s| (starts - s).num_minutes().abs());
+            Some((shared, apart, distance, id))
+        })
+        .collect();
+    ranked.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.total_cmp(&b.2)));
+    Ok(ranked.into_iter().take(SIMILAR_MAX).map(|r| r.3).collect())
+}
+
+/// Accounts and guests with a session: the events as `/events` shows them (with the cover
+/// manifest and the reader's RSVP state), in suggestion order.
+async fn similar_events(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Query(q): Query<SimilarQuery>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    let mut c = s.pool.acquire().await?;
+    let ids = similar_ids(&mut c, Some(&a), &q).await?;
+    let mut rows = vec![];
+    for id in &ids {
+        if let Some(p) = social::fetch_post(&mut c, id).await? {
+            rows.push(p);
+        }
+    }
+    Ok(Json(json!({"events": views(&mut c, &a.id, rows).await?})))
+}
+
+/// Signed-out visitors: the same suggestions in the `/public/events` shape.
+async fn public_similar_events(
+    State(s): State<AppState>,
+    Query(q): Query<SimilarQuery>,
+) -> Result<Json<Value>> {
+    let mut c = s.pool.acquire().await?;
+    let ids = similar_ids(&mut c, None, &q).await?;
+    let rows: Vec<(String, String, String, Value)> = sqlx::query_as(
+        "SELECT p.id,p.author_id,a.username,p.payload FROM posts p JOIN accounts a ON a.id=p.author_id
+         WHERE p.id=ANY($1)",
+    )
+    .bind(&ids)
+    .fetch_all(&mut *c)
+    .await?;
+    let counts = rsvp_extras(&mut c, "", &ids).await?;
+    let mut by_id: HashMap<String, (String, String, Value)> = rows
+        .into_iter()
+        .map(|(id, author_id, author, item)| (id, (author_id, author, item)))
+        .collect();
+    let events: Vec<Value> = ids
+        .iter()
+        .filter_map(|id| {
+            let (author_id, author, mut item) = by_id.remove(id)?;
+            if let Some(fields) = item.as_object_mut() {
+                fields.remove("media");
+            }
+            Some(
+                json!({"id":id,"author_id":author_id,"author":author,"item":item,
+                "rsvp":counts.get(id),"body_access":"available","visibility":"public"}),
+            )
+        })
+        .collect();
+    Ok(Json(json!({ "events": events })))
 }
 
 /// A readable event or project with its RSVP state.

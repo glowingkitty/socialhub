@@ -1240,6 +1240,18 @@ impl<T: Transport + Clone> Session<T> {
                 let list = self.authed(|c| c.events_list(interests.as_deref()))?;
                 self.item_page(list)?
             }
+            // `{title, starts_at?, lat_e6?, lon_e6?}`: "Is it one of these?" suggestions while
+            // creating an event (at most five public events of other people).
+            "events_similar" => {
+                let title = arg(args, "title")?.to_owned();
+                let starts = opt(args, "starts_at").map(str::to_owned);
+                let point = match (args["lat_e6"].as_i64(), args["lon_e6"].as_i64()) {
+                    (Some(lat), Some(lon)) => Some((lat, lon)),
+                    _ => None,
+                };
+                let list = self.authed(|c| c.similar_events(&title, starts.as_deref(), point))?;
+                self.item_page(list)?
+            }
             "event_get" => {
                 let id = arg(args, "id")?.to_owned();
                 let view = self.authed(|c| c.event_get(&id))?;

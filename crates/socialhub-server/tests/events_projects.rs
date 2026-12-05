@@ -795,3 +795,118 @@ fn creating_events_and_projects_is_rate_limited_per_account() {
         "account_required",
     );
 }
+
+/// "Is it one of these?" while creating an event: public events of other people that share a
+/// title word, around the chosen start and near the chosen point; never private events, the
+/// reader's own, or synthetic test accounts' events for real people (also signed out).
+#[test]
+fn similar_events_suggest_public_events_by_title_date_and_place() {
+    let s = system();
+    let mut host = s.user("similar_host", true);
+    let mut reader = s.user("similar_reader", true);
+    let mut smoke = s.user("similar_smoke", true);
+    let mut checker = s.user("similar_checker", true);
+    let mut visitor = s.client();
+    let tok = format!("q{}", &uuid::Uuid::new_v4().simple().to_string()[..8]);
+    let at_place = |title: String, days: i64, lat: i64, lon: i64| {
+        json!({"title":title,"text":"","starts_at":at(days,14),"ends_at":at(days,17),"timezone":"Europe/Berlin",
+            "place":{"address":"Somewhere 1, Berlin","lat_e6":lat,"lon_e6":lon}})
+    };
+    let walk = create(
+        &mut host,
+        at_place(format!("Lantern {tok} walk"), 5, 52_473_000, 13_401_000),
+        "public",
+        &[],
+    );
+    let supper = create(
+        &mut host,
+        at_place(format!("Lantern {tok} supper"), 5, 52_473_000, 13_401_000),
+        "met",
+        &[],
+    );
+    let munich = create(
+        &mut host,
+        at_place(format!("Lantern {tok} Munich"), 5, 48_137_000, 11_575_000),
+        "public",
+        &[],
+    );
+    let later = create(
+        &mut host,
+        at_place(format!("Lantern {tok} later"), 20, 52_473_000, 13_401_000),
+        "public",
+        &[],
+    );
+    let fake = create(
+        &mut smoke,
+        at_place(format!("Lantern {tok} smoke"), 5, 52_473_000, 13_401_000),
+        "public",
+        &[],
+    );
+    s.sql(&format!(
+        "UPDATE accounts SET synthetic=true WHERE id IN ('{}','{}')",
+        field(&smoke.account, "id"),
+        field(&checker.account, "id")
+    ));
+    let ids = |list: Value| -> Vec<String> {
+        list.as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v["id"].as_str().unwrap().to_owned())
+            .collect()
+    };
+
+    // Title, date and place: only the public walk nearby (Munich is too far, "later" on another
+    // day, the supper private, the smoke test's event synthetic).
+    let start = at(5, 15);
+    let near = Some((52_475_000, 13_405_000));
+    let found = reader
+        .similar_events(&format!("lantern {tok}"), Some(&start), near)
+        .unwrap();
+    assert_eq!(ids(found.clone()), vec![walk.clone()]);
+    assert_eq!(found[0]["item"]["title"], format!("Lantern {tok} walk"));
+    assert_eq!(found[0]["body_access"], "available");
+    // Title only: every public one of other real people, the closest title first.
+    let all = ids(reader
+        .similar_events(&format!("{tok} later"), None, None)
+        .unwrap());
+    assert_eq!(all.first(), Some(&later));
+    assert!(all.contains(&walk) && all.contains(&munich), "{all:?}");
+    assert!(!all.contains(&supper) && !all.contains(&fake), "{all:?}");
+    // Date only keeps Munich (same day), drops "later".
+    let dated = ids(reader.similar_events(&tok, Some(&start), None).unwrap());
+    assert!(
+        dated.contains(&munich) && !dated.contains(&later),
+        "{dated:?}"
+    );
+    // Never one's own events (the one just created included).
+    assert_eq!(
+        ids(host.similar_events(&tok, None, None).unwrap()),
+        Vec::<String>::new()
+    );
+    // Synthetic test accounts still find each other's events.
+    assert!(ids(checker.similar_events(&tok, None, None).unwrap()).contains(&fake));
+    // Too short or only common words: nothing; a point needs both coordinates.
+    assert_eq!(
+        ids(reader.similar_events("la", None, None).unwrap()),
+        Vec::<String>::new()
+    );
+    assert_eq!(
+        ids(reader.similar_events("the and", None, None).unwrap()),
+        Vec::<String>::new()
+    );
+    fail(
+        reader.get(&format!("/events/similar?q={tok}&lat_e6=52000000")),
+        "400",
+    );
+
+    // Signed out: the same rules in the public catalog shape, without media manifests.
+    let public = visitor
+        .get(&format!(
+            "/public/events/similar?q=lantern%20{tok}&starts_at={}&lat_e6=52475000&lon_e6=13405000",
+            start.replace('+', "%2B")
+        ))
+        .unwrap();
+    assert_eq!(ids(public["events"].clone()), vec![walk.clone()]);
+    assert!(public["events"][0]["item"].get("media").is_none());
+    assert_eq!(public["events"][0]["rsvp"]["going"], 0);
+}

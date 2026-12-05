@@ -437,6 +437,27 @@ impl<T: Transport> Client<T> {
             .collect::<Vec<_>>()))
     }
 
+    /// "Is it one of these?" while creating an event: at most five upcoming public events of
+    /// other people whose title shares a word with `title` (3+ characters), around `starts_at`
+    /// and near the point when given, best first (docs/specs/events-projects.md).
+    pub fn similar_events(
+        &mut self,
+        title: &str,
+        starts_at: Option<&str>,
+        point: Option<(i64, i64)>,
+    ) -> Result<Value> {
+        let mut q = BTreeMap::from([("q".to_string(), title.to_string())]);
+        if let Some(t) = starts_at.filter(|t| !t.is_empty()) {
+            q.insert("starts_at".into(), t.to_string());
+        }
+        if let Some((lat, lon)) = point {
+            q.insert("lat_e6".into(), lat.to_string());
+            q.insert("lon_e6".into(), lon.to_string());
+        }
+        let mut response = self.call("GET", "/events/similar", None, q)?;
+        Ok(json!(self.item_views(&response["events"].take())?))
+    }
+
     pub fn event_get(&mut self, id: &str) -> Result<Value> {
         let record = self.get(&format!("/events/{id}"))?;
         if record["listing_source"].is_object() {
