@@ -55,6 +55,11 @@ try {
       reducedMotion: "no-preference",
       recordVideo: { dir: videoDir, size: { width: size.width, height: size.height } },
     });
+    // On a shared server every account the capture creates is a test account: hidden from real
+    // people and erased by the worker a day later (docs/specs/test-accounts.md).
+    if (!/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(base)) {
+      await context.addInitScript(() => localStorage.setItem("socialhub-test-account", "1"));
+    }
     const page = await context.newPage();
     const started = performance.now();
     const captions = [];

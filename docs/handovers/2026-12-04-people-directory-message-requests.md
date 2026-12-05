@@ -30,6 +30,22 @@ fail the same way on `e98b624`. Account contacts passed on Chromium, Firefox and
 Staging: web `index-DVxbt7DW.js`, API `4b48877`. TestFlight 0.2.0 build `202612041958`
 (`3bbab73`) is in beta testing on iOS/iPadOS and macOS.
 
+## Test accounts erased, 5 Dec 2026 (owner rule)
+
+- Staging held 180 accounts; 172 test accounts were erased with the full account erasure (98
+  flagged test/smoke/check email accounts, 74 automated guest identities: created in bursts with
+  other guests and connected only to guests or test accounts). Kept 8: `glowingkitty`, the
+  permanent `ipaddevicecheck` (hidden) and 6 guest identities that could be real people (3
+  connected to glowingkitty: created 26 Nov 22:01, 27 Nov 10:39, 27 Nov 16:28; 3 isolated without
+  data: 27 Nov 13:53, 3 Dec 00:01, 3 Dec 01:35, all UTC). No posts, media, chats, connections,
+  requests or records of erased accounts are left; the object deletion queue is empty.
+- From now on (docs/specs/test-accounts.md, `b2de009`): test clients mark the accounts they create,
+  runs erase them in their teardown, the worker erases any left after a day, permanent test
+  accounts are listed in `crates/socialhub-server/permanent-test-accounts.txt`. Proof captures
+  against a shared server mark their browser automatically.
+- Live: `/public/people` and `/public/preview` show only glowingkitty; events and spaces hold only
+  catalog listings. Web `index-BLM65saO.js`, API `5b6fb4c`. `E2B shell passed 5b6fb4cb93a0`.
+
 ## Earlier: live on staging (API `58e062771a93`, web `index-C70D5BVR.js`)
 
 - People lists every signed-up public profile for everyone, guests included. Order: your own
