@@ -75,20 +75,22 @@ the Rust core (`call_line`, the text saved with the record), web `callLabel` and
   as the People directory) and can send a message request if that person allows them; an
   unavailable profile says "This profile isn’t available."
 - Code: web `lib/profile-share.ts`, `lib/profile-share-route.ts`,
-  `components/ProfileShareSheet.tsx`; Apple `ProfileShare` (kit) and `ProfileShareSheet`.
+  `components/ProfileShareSheet.tsx`; Apple `PublicProfileShare` (kit, `ProfileShare.swift`) and `ProfileShareSheet`.
 
 ## Chat media viewer
 
 Swiping up and down moves through all photos and videos of the chat, yours and theirs, in chat
 order, starting from the tapped one. Past the first or the last item, or a swipe from left to
 right, pulls the viewer closed like the post viewer (`useViewerGestures` `swipeToClose`; Apple
-`ViewerDismiss`). Videos autoplay with sound (a browser that refuses sound without a tap starts
+`PostViewerFlow.shouldDismiss`, the post viewer's release rule). Videos autoplay with sound (a browser that refuses sound without a tap starts
 muted, with "Sound off" to turn it on).
 
 ## Tests
 
 - Web: `tests/flows/chat-info.spec.ts`, `tests/flows/calls.spec.ts` (header, hold for video, lines),
   `tests/real/chat-media.spec.ts` (Clear chat through chat info).
-- Server: block tests in `crates/socialhub-server/tests`.
-- Apple: kit tests for `ChatInfoLogic`, `ProfileShare`, `CallText`; XCUITests listed in
+- Server: `crates/socialhub-server/tests/blocks.rs` (connection ended with rotation, requests
+  declined, their 1:1 messages and calls silently dropped, your sends and calls refused with
+  `403 blocked`, unblock never reconnects, groups unaffected).
+- Apple: kit tests for `ChatInfoLogic`, `PublicProfileShare`, `CallText`; XCUITests listed in
   `apple/README.md` "Written but unrun".
