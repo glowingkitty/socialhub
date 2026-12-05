@@ -40,6 +40,7 @@ struct SocialHubApp: App {
     init() {
         // The first date formatter loads ICU data: do that off the main thread.
         Task.detached(priority: .userInitiated) { SharedFormatters.prewarm() }
+        HangMonitor.startIfRequested()
         let arguments = ProcessInfo.processInfo.arguments
         func value(_ name: String) -> String? {
             guard let index = arguments.firstIndex(of: name), arguments.indices.contains(index + 1) else { return nil }
