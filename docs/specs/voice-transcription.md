@@ -82,11 +82,13 @@ is implemented on web and Apple (status in D below). How Voz is wired and why:
   `Sources/Usage`). Model `desert-ant-labs/voz` at `v0.5.0`. Not in the Watch app (its target
   compiles no transcription source and links no Desert Ant product).
 - `DesertAnt.fasterNeuralEngineCompile = false` before the first load; `DesertAnt.configure(apiKey:)`
-  from Info.plist `DesertAntAPIKey` = build setting `DESERT_ANT_API_KEY` (empty by default). **No key is required**
+  from Info.plist `DesertAntAPIKey` = build setting `DESERT_ANT_API_KEY` (empty by default). **No key in the build**
   (Marco, 5 Dec 2026): in the SDK source (6.0.1, `Sources/Usage`) the key is optional
   (`hostProvidedApiKey()` returns nil without one, and models load and run), and its README says
   "You can build and test without a key". The same README says "An app in production needs an API
-  key. Keys are free" (platform.desertant.com); if Marco ever wants one it is this one build
+  key. Keys are free" (platform.desertant.com); the licence 1.2 and terms §3/§20 count testers
+  outside the company as production use, so a free key is needed before external TestFlight
+  testers or the App Store (docs/reports/speech-to-text-models.md); it is this one build
   setting, which the TestFlight script passes from the Mac's environment when set (redacted from
   logs). The model downloads straight from `huggingface.co/desert-ant-labs/voz` (Background Assets
   with that manifest, or the SDK's own `Voz.download`); nothing is self-hosted.
