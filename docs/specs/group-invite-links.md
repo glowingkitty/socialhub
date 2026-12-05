@@ -1,6 +1,9 @@
 # Group invite links
 
-Owner request: Marco, 5 Dec 2026. Web first, then Apple (iPhone, iPad, Mac); parity.
+Owner request: Marco, 5 Dec 2026. Web first, then Apple (iPhone, iPad, Mac); parity. Corrections
+the same day (combined here): the New group flow asks the name first, then "Invite people";
+"Invite people" sits at the top of a group's chat; **"Approve each person who joins" is the
+default**; and every group has at most **20 members**.
 
 People join a group chat through a link or its QR code, **without an account**, and the group
 stays end-to-end encrypted. Builds on [group chats](group-chats.md) (MLS, admins, limits), the
@@ -8,28 +11,40 @@ guest identity and its name sheet ([account-free](account-free.md)), and the key
 pattern of share links ([posting](posting.md)) and [invite links](invite-links.md).
 
 Code: server `crates/socialhub-server/src/group_links.rs` (+ `chat.rs` join checks), migration
-`0042_group_invite_links.sql`, limits in `limits.rs` (`group_links`); core
+`0042_group_invite_links.sql` and `0045_group_link_approval.sql`, limits in `limits.rs` (`group_links`); core
 `crates/socialhub-client-core/src/group_links.rs` (+ `groups.rs`: the sealed record carries the
 link, `maintain_group` handles join requests); ops in `crates/socialhub-web-core/src/lib.rs`
 (`group_link*`, also used by the Apple bridge). Web: `lib/group-invite.ts`,
-`GroupInviteLink.tsx` (inside `GroupInfo.tsx`), `GroupJoinSheet.tsx` + `GroupJoinPanel.tsx`.
+`GroupInviteLink.tsx` (inside `GroupInfo.tsx`, and as "Invite people" from `GroupChatTop.tsx` at
+the top of the chat), `GroupJoinSheet.tsx` + `GroupJoinPanel.tsx`, `NewGroupDialog.tsx`.
 Apple: `GroupInviteLinkView.swift`, `GroupJoinSheet.swift`. Tests:
 `crates/socialhub-server/tests/group_links.rs`, `frontend/tests/flows/group-invite-links.spec.ts`
 (demo), `frontend/tests/real/group-invite-links.spec.ts` (real server, four browsers).
 
 ## Flow
 
-- **Admins**: Group info → "Invite via link" shows the link and its QR code, Share link (share
-  sheet, else copy) and Copy link, "Expires in N days · M people joined (of max)", two choices
-  ("Link works for": 1 day, **7 days** (default), 30 days, Never; "People who can join": no
+- **New group**: the group's name first (required; "Give the group a name.") with an optional
+  photo, then **Invite people**: the 4 people you most recently chatted with (from the chats on
+  this device, newest first; filled up from your other people when there are fewer), without
+  relationship labels, and a search for everyone else. **Skip** creates a group with only you;
+  people join later by link.
+- **At the top of a group's chat** admins see **Invite people** ("Share a link or QR code ·
+  N/20 members") which opens the link view below, and the people asking to join: "Anna wants to
+  join via invite link" with **Accept** and **Decline**.
+- **Admins**: "Invite people" (top of the chat) or Group info → "Invite via link" shows the link and its QR code, Share link (share
+  sheet, else copy) and Copy link, "Expires in N days · M people joined (of max)", three choices
+  ("Who can join": **Approve each person who joins** (default) or Anyone with the link can join;
+  "Link works for": 1 day, **7 days** (default), 30 days, Never; "People who can join": no
   limit, 10, 25, 50, 100), **Reset link** (a new link; the old one stops at once) and **Turn off
   link** (stops at once; "Make invite link" starts again). Both ask for confirmation.
 - **Opening the link** (web or app, `/g/*` is a universal link): the group's chat, blurred, with
   a sheet that slides up: photo, name, member count, "end-to-end encrypted", "Join group".
   Without an identity on the device the same sheet asks for the private name and acceptance of
   the Terms of Use and Privacy Policy (as for scan-to-chat). Accounts and existing guests just tap
-  Join. While a member's device adds them: "Waiting for a member's device to add you…". Then the
-  sheet slides away and the chat opens. Someone already in the group goes straight to the chat.
+  Join. With approval on, the sheet says "An admin approves each person who joins." and, after
+  Join, "Waiting for an admin to accept you…"; a declined request says so. Otherwise, while a
+  member's device adds them: "Waiting for a member's device to add you…". Then the sheet slides
+  away and the chat opens. A full group shows "Group is full (20/20)" and Join is disabled. Someone already in the group goes straight to the chat.
 - Members see "Anna joined via invite link" (an end-to-end encrypted system line the joiner
   sends once; it also carries the private name so people who aren't connected see a name).
 - **Guests** are text-only as everywhere: text, stickers they own and calls; no photos, videos,
@@ -57,21 +72,29 @@ Apple: `GroupInviteLinkView.swift`, `GroupJoinSheet.swift`. Tests:
   link_version, account_id, proof}` with its identity key, where `proof` = AEAD(S, context
   `{conversation_id, link_version, account_id, signing_public_key}`). The proof shows knowledge of
   S, bound to this identity and group. The server can neither check nor forge it.
+- **Approval** (default): the request also carries `intro`, the joiner's private name sealed
+  with S, so admins see who asks without the server learning the name. An admin's device lists
+  the requests (each checked as below; bad ones are refused), and Accept marks the request
+  approved (`POST /chats/{id}/join-requests/{rid}/approve`, admins only) and adds the person at
+  once; Decline sets it `declined`. Members' devices add only approved requests; the server
+  refuses to lease an unapproved one (409 `join_request_not_approved`).
 - **Adding**: a member's device (any member, polled from the chat list) leases the request (45 s,
   so two devices don't both add), checks the signature and the proof with S, claims the joiner's
   key packages and makes the usual MLS commit (`add_member` with `join_request`) with a fresh
   epoch. A bad proof is refused (`invalid_proof`). The server only checks that an open request
   exists for that account; it can't add anyone by itself.
 
-**Why this design**: the alternatives were (a) the server adds the joiner (an "external commit"
-with group state the server holds: the server could add itself or anyone, breaking end-to-end
-encryption) or (b) admins approve each request by hand (safe, but not "tap a link and join").
-Asking a member's device to check a secret the server never sees keeps the server out of the
-group while still joining without anyone's manual approval.
+**Why this design**: the alternative was the server adding the joiner (an "external commit" with
+group state the server holds: the server could add itself or anyone, breaking end-to-end
+encryption). Asking a member's device to check a secret the server never sees keeps the server
+out of the group. On top of that, Marco chose admin approval as the default (5 Dec 2026): a
+leaked link then admits no one by itself; "Anyone with the link can join" turns it off for
+groups that want one-tap joining.
 
-**Trade-offs**: joining waits until some member's device is online (usually seconds in an active
-group; the sheet says so). Anyone holding the link can join, as with every invite link: admins
-limit that with expiry, a join limit, reset and turn-off, and can remove people. The server
+**Trade-offs**: joining waits for an admin (approval) or until some member's device is online
+(usually seconds in an active group; the sheet says which). With open joining, anyone holding the
+link can join, as with every invite link: admins limit that with approval, expiry, a join limit,
+reset and turn-off, and can remove people. The server
 learns that an account asked to join a group (like any membership) but not the group's name,
 photo or messages.
 
@@ -87,11 +110,16 @@ photo or messages.
 
 ## Group size (decision)
 
-The existing rule caps a group with a guest at 5 members, which would make links useless for
-guests. **A group that has ever had an invite link allows guests up to the normal group size
-(`group_members`, 100)**; hand-made groups keep the 5-member guest rule. Guests in such groups
-stay text-only, can't create groups and keep their message limits; admins can remove them, and a
-removed person can't rejoin by link.
+Marco, 5 Dec 2026: **every group has at most 20 members, you included, guests included**
+(`limits.group_members`, one config value; it replaces the earlier 100 and the separate 5-member
+rule for groups with a guest). Guests stay text-only, can't create groups and keep their message
+limits; admins can remove them, and a removed person can't rejoin by link.
+
+- At 20 the link admits no one: new joins get 409 `group_full`, the sheet, the chat's invite
+  entry, Group info and the link view say "Group is full (20/20)", and Add people is disabled.
+- Requests made before the group filled up wait (`waiting: "room"`): they are added when someone
+  leaves or is removed, or an admin declines them.
+- A group can start with only its creator (Skip in New group).
 
 ## Limits (`limits.rs` `group_links`, see [rate limits](rate-limits.md))
 
@@ -106,7 +134,7 @@ removed person can't rejoin by link.
 | Open requests per group | 25 | `group_link_busy` |
 | Expiry | at most 30 days, or never; default 7 | 410 `group_link_expired` |
 | Join limit | `max_joins` set by an admin | 409 `group_link_full` |
-| Group size | `group_members` (100) | 409 `group_full` |
+| Group size | `group_members` (20, you and guests included) | 409 `group_full` |
 | Removed by an admin | can't rejoin by link | 403 `removed_from_group` |
 
 Unanswered requests are deleted after 7 days (maintenance worker). A reset drops open requests.
@@ -116,12 +144,14 @@ Unanswered requests are deleted after 7 days (maintenance worker). A reset drops
 | Request | Who |
 | --- | --- |
 | `GET /chats/{id}/invite-link` → `{version, active, expires_at, max_joins, joins}` | members |
-| `PUT /chats/{id}/invite-link {version, token_hash, preview, expires_in_days?, max_joins?}` | admins (same version: settings; version + 1: reset) |
+| `PUT /chats/{id}/invite-link {version, token_hash, preview, expires_in_days?, max_joins?, approval?}` | admins (same version: settings; version + 1: reset; approval defaults to true) |
 | `DELETE /chats/{id}/invite-link` | admins |
-| `POST /group-links/inspect {token}` → `{chat_id, version, preview, members, full, member, pending, …}` | anyone (per-IP limit) |
-| `POST /group-links/join {token, request}` → `{id, chat_id, state}` | guests and accounts |
-| `GET /group-links/requests/{id}` → `pending \| member \| refused \| gone` | the requester |
-| `POST /chats/{id}/join-requests/{rid}/lease {device_id}` / `…/refuse {reason}` | members |
+| `POST /group-links/inspect {token}` → `{chat_id, version, preview, members, capacity, full, approval, member, pending, …}` | anyone (per-IP limit) |
+| `POST /group-links/join {token, request, intro?}` → `{id, chat_id, state}` | guests and accounts |
+| `GET /group-links/requests/{id}` → `pending \| member \| refused \| declined \| gone`, `waiting: approval \| room` | the requester |
+| `GET /chats/{id}/join-requests` → open requests with `approved` | members |
+| `POST /chats/{id}/join-requests/{rid}/approve` / `…/refuse {reason: "declined"}` | admins |
+| `POST /chats/{id}/join-requests/{rid}/lease {device_id}` / `…/refuse {reason}` | members (lease: approved requests only when approval is on) |
 
 ## Privacy
 

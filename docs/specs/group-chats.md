@@ -19,8 +19,11 @@ Code: `crates/socialhub-server/src/chat.rs` (routes, rules), migration
 ## What people can do
 
 - **Create** (accounts; the demo too): Chats → plus (or "Start a conversation") → **New group**.
-  Choose people you have met and close friends (search by name, private name or username; close
-  friends first), then a name (up to 60 characters) and an optional photo. No new top-level UI.
+  First the name (required, up to 60 characters) and an optional photo, then **Invite people**:
+  the 4 people you most recently chatted with and a search for others you have met and close
+  friends (name, private name or username), or **Skip** to start the group with only you
+  (Marco, 5 Dec 2026). No new top-level UI. Admins find **Invite people** (link, QR, join
+  requests) at the top of the group's chat ([group invite links](group-invite-links.md)).
 - **Group info** (tap the group's name in the chat): photo, name, members with "Admin" /
   "Creator · admin", **Mute** (the chat list's mute choices), **Leave group**. Admins also
   **Rename**, **Add/Change/Remove photo**, **Add people**, **Remove** someone, **Make admin** /
@@ -34,8 +37,8 @@ Code: `crates/socialhub-server/src/chat.rs` (routes, rules), migration
 - **Guests** (account-free devices) join groups they are added to and **send text only** (no
   attachments, as decided for guests). **Creating groups is for accounts** (choice: simpler and
   it keeps the anti-spam rule that guests talk only to people met in person; the admin who adds a
-  guest vouches for them). A group with a guest has at most 5 members (existing rule), except a group
-  that has had an invite link: up to 100, guests still text-only ([group invite links](group-invite-links.md)).
+  guest vouches for them). Every group has at most 20 members, guests included (Marco, 5 Dec 2026; guests
+  stay text-only; [group invite links](group-invite-links.md)).
 
 ## Encryption and membership (chosen behaviour)
 
@@ -105,8 +108,9 @@ becomes its creator. One-to-one chats close as before.
 
 ## Limits (`crates/socialhub-server/src/limits.rs`, see [rate limits](rate-limits.md))
 
-- `group_members`: 100 per chat, you included (v1). With a guest in it: 5, unless the group has had
-  an invite link ([group invite links](group-invite-links.md)).
+- `group_members`: 20 per chat, you and guests included (Marco, 5 Dec 2026; one config value).
+  At the cap: 409 `group_full`, shown as "Group is full (20/20)" ([group invite links](group-invite-links.md)).
+  A group can start with only its creator.
 - `groups` (accounts): 3 per minute, 10 per hour, 20 per day. Guests: 0.
 - `group_checks` (name checks): 10 per minute, 60 per hour, 200 per day.
 - Messages count like other chat messages (system lines too); MLS commits and welcomes don't.
