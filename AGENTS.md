@@ -72,7 +72,7 @@ Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
 - **Disk-space pre-flight**: the release agent owns disk recovery over Tailscale. Never ask Marco
   to free disk space. Under the Xcode lock, the queue runs `apple/scripts/mac-free-space.sh` below
   30 GiB free, aims for 40 GiB and requires at least 10 GiB to build. The cleanup can remove
-  DerivedData, tool caches, old archives (keep the newest per app and platform), stale device
+  DerivedData, Xcode's leftover export temp folders, tool caches, old archives (keep the newest per app and platform), stale device
   support, ignored build output, fully saved worktrees and unavailable simulator devices. It can
   remove idle runtime images if still below the minimum. Preserve the selected Xcode's iOS
   and watchOS platform runtimes, live workloads, personal files and unsaved work. Use

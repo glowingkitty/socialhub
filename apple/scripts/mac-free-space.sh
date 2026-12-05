@@ -7,7 +7,8 @@
 # Every item is measured with du first, then removed; each removal is logged with its size, and
 # the free space before and after is printed. Categories run in this order and stop as soon as
 # the target is reached (all run when it is not):
-#   1. Xcode DerivedData (includes the module cache), Xcode and SwiftPM caches
+#   1. Xcode DerivedData (includes the module cache), Xcode and SwiftPM caches, and the
+#      XcodeDistPipeline.* temp folders every archive export leaves behind (older than 1 hour)
 #   2. Xcode Archives except the newest one per app and platform
 #   3. device support folders for OS versions without an installed simulator runtime
 #   4. tool caches through their own commands: Homebrew, npm, pnpm, pip; Cargo registry/git caches
@@ -112,6 +113,13 @@ if [[ -d "$dev/DerivedData" ]]; then
 fi
 remove "$HOME/Library/Caches/com.apple.dt.Xcode" "Xcode cache"
 remove "$HOME/Library/Caches/org.swift.swiftpm" "SwiftPM cache"
+# Each -exportArchive leaves a ~660 MB XcodeDistPipeline.* folder in the user temp dir and macOS
+# does not clear it while the Mac stays up (153 of them filled the disk on 5 Dec 2026).
+tmp_dir="$(getconf DARWIN_USER_TEMP_DIR 2>/dev/null || true)"
+if [[ -n "$tmp_dir" && -d "$tmp_dir" ]]; then
+  while IFS= read -r export_tmp; do remove "$export_tmp" "Xcode export temp folder"; done \
+    < <(find "$tmp_dir" -maxdepth 1 -name 'XcodeDistPipeline.*' -mmin +60 2>/dev/null)
+fi
 done_early
 
 # --- 2. old archives (keep the newest per app and platform) --------------------------------------
