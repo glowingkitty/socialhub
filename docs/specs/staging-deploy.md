@@ -88,6 +88,10 @@ the app's HTML.
 It returns only the public display fields. Existing profiles are excluded
 by default. The preview does not opt anyone into public discovery.
 
+Test accounts: staging holds only real people's accounts and the permanent test accounts. Runs
+that create accounts there mark them, erase them in their teardown, and the worker sweeps any
+left after a day; see [test-accounts.md](test-accounts.md).
+
 ## Vault token
 
 Staging secrets live in Vault KV `kv/data/socialhub/staging`. The deploy token follows the

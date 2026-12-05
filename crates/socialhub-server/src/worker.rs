@@ -155,6 +155,14 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     tx.commit().await?;
     // Storage objects of deleted accounts (idempotent; rows go once the object is gone).
     let expired_guests = crate::privacy::expire_inactive_guests(state).await?;
+    // Test accounts left over by runs on a shared server (docs/specs/test-accounts.md).
+    let swept_test_accounts = if state.settings.development {
+        0
+    } else {
+        crate::test_accounts::sweep(state, crate::test_accounts::SWEEP_AFTER_HOURS, 20, false)
+            .await?
+            .len()
+    };
     let deleted_objects = crate::privacy::drain_objects(state, 200).await?;
     // Outside the transaction: a model call must not hold row locks.
     let moderated = crate::moderation_flow::retry_pending(state).await?;
@@ -163,6 +171,6 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     // Calls that rang out, old sealed signals and call records (docs/specs/calls.md).
     let calls = crate::calls::maintain(state).await?;
     Ok(
-        json!({"calls": calls, "reminders": reminders, "notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media, "erased_report_evidence": erased_evidence, "expired_rejected_posts": expired_rejected, "expired_interest_checks": expired_interest_checks, "moderated_posts": moderated, "retention": retention, "deleted_objects": deleted_objects, "expired_guests": expired_guests}),
+        json!({"calls": calls, "reminders": reminders, "notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media, "erased_report_evidence": erased_evidence, "expired_rejected_posts": expired_rejected, "expired_interest_checks": expired_interest_checks, "moderated_posts": moderated, "retention": retention, "deleted_objects": deleted_objects, "expired_guests": expired_guests, "swept_test_accounts": swept_test_accounts}),
     )
 }

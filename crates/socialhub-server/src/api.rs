@@ -524,7 +524,11 @@ pub(crate) async fn signup_fields(s: &AppState, d: &Signup) -> Result<String> {
     }
     Ok(email)
 }
-async fn signup(State(s): State<AppState>, ApiJson(d): ApiJson<Signup>) -> Result<Json<Value>> {
+async fn signup(
+    State(s): State<AppState>,
+    headers: axum::http::HeaderMap,
+    ApiJson(d): ApiJson<Signup>,
+) -> Result<Json<Value>> {
     let email = signup_fields(&s, &d).await?;
     username_free(&s, &d.username).await?;
     validate_bundle(&d.bundle, None)?;
@@ -539,7 +543,7 @@ async fn signup(State(s): State<AppState>, ApiJson(d): ApiJson<Signup>) -> Resul
     }
     crate::key_release::consume(&mut tx, &d.verification_id).await?;
     crate::key_release::succeed(&s, &crate::key_release::email_key(&email)).await?;
-    let a=sqlx::query_as::<_,Account>("INSERT INTO accounts(id,email,username,bundle,auth_public_key,signing_public_key,receiving_public_key,synthetic)VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *").bind(string(&d.bundle,"account_id")?).bind(&email).bind(d.username).bind(&d.bundle).bind(string(&d.bundle,"auth_public_key")?).bind(string(&d.bundle,"signing_public_key")?).bind(string(&d.bundle,"receiving_public_key")?).bind(!s.settings.development && crate::directory::synthetic_test_address(&email)).fetch_one(&mut *tx).await?;
+    let a=sqlx::query_as::<_,Account>("INSERT INTO accounts(id,email,username,bundle,auth_public_key,signing_public_key,receiving_public_key,synthetic)VALUES($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *").bind(string(&d.bundle,"account_id")?).bind(&email).bind(d.username).bind(&d.bundle).bind(string(&d.bundle,"auth_public_key")?).bind(string(&d.bundle,"signing_public_key")?).bind(string(&d.bundle,"receiving_public_key")?).bind(crate::test_accounts::at_creation(&s, &headers, Some(&email))).fetch_one(&mut *tx).await?;
     // The email was just verified: the launch promo goes to the first signups.
     crate::quota::grant_launch_promo(&mut tx, &s, &a.id).await?;
     let token = token_for(&mut tx, &a.id).await?;

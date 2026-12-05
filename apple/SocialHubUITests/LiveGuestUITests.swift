@@ -22,6 +22,8 @@ final class LiveGuestUITests: SocialHubUITestCase {
         app.launchArguments = ["-SHUITest", "-SHReduceMotion", "-SHSeed", Self.seed, "-SHAppearance", "light"]
         if let section { app.launchArguments += ["-SHSection", section] }
         app.launchEnvironment["SH_LIVE_UI_TESTS"] = "1"
+        // Accounts this run creates are test accounts: hidden, erased a day later (docs/specs/test-accounts.md).
+        app.launchEnvironment["SOCIALHUB_TEST_ACCOUNT"] = "1"
         app.launch()
         return app
     }

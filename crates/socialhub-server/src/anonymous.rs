@@ -125,6 +125,7 @@ fn verify_app_attest(_challenge: &Value, _attestation: &Value) -> Result<()> {
 async fn register(
     State(s): State<AppState>,
     ip: ClientIp,
+    headers: axum::http::HeaderMap,
     ApiJson(proof): ApiJson<Proof>,
 ) -> Result<Json<Value>> {
     opaque_id(&proof.id)?;
@@ -164,13 +165,14 @@ async fn register(
         &proof.signature,
     )?;
     let actor = sqlx::query_as::<_, Account>(
-        "INSERT INTO accounts(id,auth_public_key,signing_public_key,receiving_public_key,device_origin,share_met_history)
-         VALUES($1,$2,$3,$4,true,false) RETURNING *",
+        "INSERT INTO accounts(id,auth_public_key,signing_public_key,receiving_public_key,device_origin,share_met_history,synthetic)
+         VALUES($1,$2,$3,$4,true,false,$5) RETURNING *",
     )
     .bind(&proof.id)
     .bind(string(keys, "auth_public_key")?)
     .bind(string(keys, "signing_public_key")?)
     .bind(string(keys, "receiving_public_key")?)
+    .bind(crate::test_accounts::requested(&headers))
     .fetch_one(&mut *tx)
     .await?;
     sqlx::query("UPDATE challenges SET used=true WHERE id=$1")

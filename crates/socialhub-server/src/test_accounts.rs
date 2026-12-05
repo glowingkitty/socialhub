@@ -1,0 +1,87 @@
+//! Test accounts on shared servers (docs/specs/test-accounts.md, owner rule 5 Dec 2026).
+//!
+//! Accounts made by test runs and scripts are flagged `synthetic` when they are created: a
+//! test address (`socialhub-check-…`, `…socialhub-smoke-…`, example.test/.org/.com) or the
+//! `X-SocialHub-Test-Account: 1` header that test clients send. Real people never see them, the
+//! runs erase them when they finish, and the worker erases any left over after a day. The
+//! permanent test accounts in `permanent-test-accounts.txt` are always hidden and never erased.
+use crate::{error::Result, AppState};
+use axum::http::HeaderMap;
+use serde_json::{json, Value};
+
+pub const TEST_ACCOUNT_HEADER: &str = "x-socialhub-test-account";
+/// Test accounts older than this are erased by the worker.
+pub const SWEEP_AFTER_HOURS: i64 = 24;
+
+/// The permanent test accounts' addresses, lower-case.
+pub fn permanent_addresses() -> Vec<String> {
+    include_str!("../permanent-test-accounts.txt")
+        .lines()
+        .map(|line| line.split('#').next().unwrap_or("").trim().to_lowercase())
+        .filter(|line| !line.is_empty())
+        .collect()
+}
+
+pub fn is_permanent(email: &str) -> bool {
+    permanent_addresses().contains(&email.trim().to_lowercase())
+}
+
+/// Whether the request that creates an account says it is a test account.
+pub fn requested(headers: &HeaderMap) -> bool {
+    headers
+        .get(TEST_ACCOUNT_HEADER)
+        .and_then(|v| v.to_str().ok())
+        .is_some_and(|v| v.trim() == "1")
+}
+
+/// Whether a new account is a test account: the header, or a test address outside development
+/// (development and test servers create test addresses for everything).
+pub fn at_creation(s: &AppState, headers: &HeaderMap, email: Option<&str>) -> bool {
+    requested(headers)
+        || email.is_some_and(|e| {
+            is_permanent(e)
+                || (!s.settings.development && crate::directory::synthetic_test_address(e))
+        })
+}
+
+/// Keep the permanent test accounts flagged, so they stay hidden.
+pub async fn flag_permanent(s: &AppState) -> Result<u64> {
+    Ok(sqlx::query(
+        "UPDATE accounts SET synthetic=true WHERE NOT synthetic AND lower(email) = ANY($1)",
+    )
+    .bind(permanent_addresses())
+    .execute(&s.pool)
+    .await?
+    .rows_affected())
+}
+
+/// Test accounts older than `hours`, except the permanent ones (at most `limit`).
+pub async fn stale(s: &AppState, hours: i64, limit: i64) -> Result<Vec<(String, Option<String>)>> {
+    Ok(sqlx::query_as(
+        "SELECT id, email FROM accounts
+          WHERE synthetic AND created_at < now() - make_interval(hours => $1::int)
+            AND (email IS NULL OR NOT lower(email) = ANY($2))
+          ORDER BY created_at LIMIT $3",
+    )
+    .bind(hours)
+    .bind(permanent_addresses())
+    .bind(limit)
+    .fetch_all(&s.pool)
+    .await?)
+}
+
+/// Erase test accounts older than `hours` with the full account erasure ("Delete account":
+/// profile, pictures, posts, media, chats, connections, requests, keys).
+pub async fn sweep(s: &AppState, hours: i64, limit: i64, dry_run: bool) -> Result<Vec<Value>> {
+    flag_permanent(s).await?;
+    let mut out = Vec::new();
+    for (id, email) in stale(s, hours, limit).await? {
+        if dry_run {
+            out.push(json!({"id": id, "email": email, "would_erase": true}));
+        } else {
+            let report = crate::privacy::erase(s, &id).await?;
+            out.push(json!({"id": id, "email": email, "kind": report["kind"]}));
+        }
+    }
+    Ok(out)
+}

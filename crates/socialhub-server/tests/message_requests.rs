@@ -233,6 +233,70 @@ fn synthetic_test_addresses_are_recognised_and_development_signups_stay_unflagge
 }
 
 #[test]
+fn test_accounts_are_marked_swept_after_a_day_and_permanent_ones_stay() {
+    use axum::http::HeaderMap;
+    use socialhub_server::test_accounts as t;
+    let mut marked = HeaderMap::new();
+    assert!(!t::requested(&marked));
+    marked.insert(t::TEST_ACCOUNT_HEADER, "1".parse().unwrap());
+    assert!(t::requested(&marked));
+    assert!(t::is_permanent(" IPAD-device-check@example.org"));
+    let s = system();
+    // The header marks guests and signups; in development test addresses stay unflagged,
+    // permanent test accounts never do.
+    assert!(t::at_creation(&s.state, &marked, None));
+    assert!(!t::at_creation(
+        &s.state,
+        &HeaderMap::new(),
+        Some("x@example.test")
+    ));
+    assert!(t::at_creation(
+        &s.state,
+        &HeaderMap::new(),
+        Some("ipad-device-check@example.org")
+    ));
+    let old = field(&s.user("ta_old", false).account, "id");
+    let fresh = field(&s.user("ta_fresh", false).account, "id");
+    let real = field(&s.user("ta_real", false).account, "id");
+    let permanent = field(&s.user("ta_perm", false).account, "id");
+    s.sql(&format!(
+        "UPDATE accounts SET created_at=now()-interval '2 days' WHERE id IN ('{old}','{real}','{permanent}');
+         UPDATE accounts SET synthetic=true WHERE id IN ('{old}','{fresh}');
+         UPDATE accounts SET email='ipad-device-check@example.org' WHERE id='{permanent}'"
+    ));
+    // The worker leaves development servers alone.
+    assert_eq!(s.maintain()["swept_test_accounts"], 0);
+    let dry = s
+        .runtime
+        .block_on(t::sweep(&s.state, t::SWEEP_AFTER_HOURS, 100, true))
+        .unwrap();
+    assert_eq!(dry.len(), 1);
+    assert_eq!(dry[0]["id"], old.as_str());
+    let swept = s
+        .runtime
+        .block_on(t::sweep(&s.state, t::SWEEP_AFTER_HOURS, 100, false))
+        .unwrap();
+    assert_eq!(swept.len(), 1);
+    assert_eq!(
+        s.count(&format!("SELECT count(*) FROM accounts WHERE id='{old}'")),
+        0
+    );
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM accounts WHERE id IN ('{fresh}','{real}','{permanent}')"
+        )),
+        3
+    );
+    // The permanent account is flagged (hidden) and stays.
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM accounts WHERE id='{permanent}' AND synthetic"
+        )),
+        1
+    );
+}
+
+#[test]
 fn a_request_is_sealed_accepted_into_a_chat_and_does_not_connect() {
     let s = system();
     let mut sender = s.user("mr_sender", false);

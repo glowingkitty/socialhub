@@ -38,6 +38,7 @@ pub mod state;
 pub mod storage;
 pub mod strikes;
 pub mod telegram_stickers;
+pub mod test_accounts;
 pub mod verification;
 pub mod webpush;
 pub mod worker;
@@ -106,6 +107,8 @@ pub fn app(state: AppState) -> Router {
                     axum::http::header::CONTENT_TYPE,
                     // A browser that links itself polls its pairing with this token.
                     axum::http::HeaderName::from_static("x-pair-token"),
+                    // Test runs mark the accounts they create (docs/specs/test-accounts.md).
+                    axum::http::HeaderName::from_static(crate::test_accounts::TEST_ACCOUNT_HEADER),
                 ]),
         )
         .layer(middleware::from_fn(boundaries))

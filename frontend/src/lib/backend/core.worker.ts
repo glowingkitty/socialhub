@@ -26,7 +26,7 @@ import wasmUrl from "socialhub-web-core-wasm?url";
 
 declare const self: DedicatedWorkerGlobalScope;
 
-type Incoming = { id: number; op: string; args?: unknown; bytes?: ArrayBuffer; apiUrl?: string };
+type Incoming = { id: number; op: string; args?: unknown; bytes?: ArrayBuffer; apiUrl?: string; testAccount?: boolean };
 
 const DB = "socialhub-device-v1";
 let core: WebCore | null = null;
@@ -36,6 +36,8 @@ let epoch = 0;
 /** Ends the held Web Lock (resolves the lock callback's promise). */
 let releaseLock: (() => void) | null = null;
 let apiUrl = "";
+/** Accounts made by this browser are test accounts (docs/specs/test-accounts.md). */
+let testAccount = false;
 
 function db(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -166,6 +168,7 @@ function request(method: string, url: string, headers: string, body?: Uint8Array
   xhr.responseType = "arraybuffer";
   xhr.timeout = 30000;
   for (const [k, v] of Object.entries(JSON.parse(headers) as Record<string, string>)) xhr.setRequestHeader(k, v);
+  if (testAccount) xhr.setRequestHeader("X-SocialHub-Test-Account", "1");
   xhr.send(body ? (body as Uint8Array<ArrayBuffer>) : null);
   return { status: xhr.status, type: xhr.getResponseHeader("content-type") ?? "", body: xhr.response ? new Uint8Array(xhr.response as ArrayBuffer) : undefined };
 }
@@ -298,6 +301,7 @@ async function start(url: string, mode: "quiet" | "take") {
 }
 
 async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transferable[] }> {
+  if (m.testAccount) testAccount = true;
   if (m.op === "start") return { result: await start(m.apiUrl!, "quiet") };
   if (m.op === "take_over") return { result: await start(m.apiUrl!, "take") };
   if (!core) throw new Error(epoch || wasm ? "locked_elsewhere" : "core_not_started");

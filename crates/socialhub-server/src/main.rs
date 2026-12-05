@@ -16,12 +16,22 @@ enum Command {
         #[command(subcommand)]
         action: Access,
     },
-    /// Erase a dead synthetic test/check account (the same full erasure as "Delete account") to
-    /// free an open-beta slot. Refuses anything but synthetic test addresses (`socialhub-check-…`,
-    /// `…socialhub-smoke-…` or an example.test/.org/.com domain); never a real person's account.
+    /// Erase a test account (the same full erasure as "Delete account"; docs/specs/test-accounts.md).
+    /// Takes a test address (`socialhub-check-…`, `…socialhub-smoke-…` or an example.test/.org/.com
+    /// domain) or the id of an account flagged as a test account (guest test identities). Refuses
+    /// everything else and the permanent test accounts; never a real person's account.
     EraseTestAccount {
-        email: String,
+        /// Email address or account id.
+        account: String,
         /// Only print which account would be erased.
+        #[arg(long)]
+        dry_run: bool,
+    },
+    /// Erase every test account older than the given age, except the permanent ones.
+    SweepTestAccounts {
+        #[arg(long, default_value_t = socialhub_server::test_accounts::SWEEP_AFTER_HOURS)]
+        older_than_hours: i64,
+        /// Only print which accounts would be erased.
         #[arg(long)]
         dry_run: bool,
     },
@@ -104,30 +114,50 @@ enum Access {
     Check { email: String },
 }
 
-async fn erase_test_account(state: &AppState, email: &str, dry_run: bool) -> anyhow::Result<()> {
-    anyhow::ensure!(
-        socialhub_server::directory::synthetic_test_address(email),
-        "{email} is not a synthetic test address; refusing to erase it"
-    );
-    let id: Option<String> = sqlx::query_scalar("SELECT id FROM accounts WHERE email=$1")
-        .bind(email.trim())
-        .fetch_optional(&state.pool)
-        .await?;
-    let Some(id) = id else {
-        println!("{}", serde_json::json!({"email": email, "kind": "absent"}));
+async fn erase_test_account(state: &AppState, account: &str, dry_run: bool) -> anyhow::Result<()> {
+    use socialhub_server::test_accounts::is_permanent;
+    let account = account.trim();
+    let row: Option<(String, Option<String>, bool)> = if account.contains('@') {
+        anyhow::ensure!(
+            socialhub_server::directory::synthetic_test_address(account),
+            "{account} is not a synthetic test address; refusing to erase it"
+        );
+        sqlx::query_as("SELECT id, email, synthetic FROM accounts WHERE lower(email)=lower($1)")
+            .bind(account)
+            .fetch_optional(&state.pool)
+            .await?
+    } else {
+        sqlx::query_as("SELECT id, email, synthetic FROM accounts WHERE id=$1")
+            .bind(account)
+            .fetch_optional(&state.pool)
+            .await?
+    };
+    let Some((id, email, synthetic)) = row else {
+        println!(
+            "{}",
+            serde_json::json!({"account": account, "kind": "absent"})
+        );
         return Ok(());
     };
+    anyhow::ensure!(
+        synthetic || account.contains('@'),
+        "{account} is not flagged as a test account; refusing to erase it"
+    );
+    anyhow::ensure!(
+        !email.as_deref().is_some_and(is_permanent),
+        "{account} is a permanent test account (permanent-test-accounts.txt); refusing to erase it"
+    );
     if dry_run {
         println!(
             "{}",
-            serde_json::json!({"email": email, "id": id, "would_erase": true})
+            serde_json::json!({"account": account, "id": id, "would_erase": true})
         );
         return Ok(());
     }
     let report = socialhub_server::privacy::erase(state, &id).await?;
     println!(
         "{}",
-        serde_json::json!({"email": email, "id": id, "report": report})
+        serde_json::json!({"account": account, "id": id, "report": report})
     );
     Ok(())
 }
@@ -203,8 +233,24 @@ async fn main() -> anyhow::Result<()> {
             println!("Published {spaces} community spaces and {events} community events");
         }
         Command::SignupAccess { action } => signup_access(&state, action).await?,
-        Command::EraseTestAccount { email, dry_run } => {
-            erase_test_account(&state, &email, dry_run).await?
+        Command::EraseTestAccount { account, dry_run } => {
+            erase_test_account(&state, &account, dry_run).await?
+        }
+        Command::SweepTestAccounts {
+            older_than_hours,
+            dry_run,
+        } => {
+            let swept =
+                socialhub_server::test_accounts::sweep(&state, older_than_hours, 10_000, dry_run)
+                    .await
+                    .map_err(|e| anyhow::anyhow!(e.detail))?;
+            for row in &swept {
+                println!("{row}");
+            }
+            println!(
+                "{}",
+                serde_json::json!({"swept": swept.len(), "dry_run": dry_run})
+            );
         }
         Command::Moderation { action } => match action {
             Review::Queue => {

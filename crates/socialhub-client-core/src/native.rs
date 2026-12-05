@@ -79,6 +79,14 @@ where
         .map(|r| r.unwrap_or_else(|| Err(anyhow::anyhow!("transport_failed"))))
         .collect()
 }
+/// Marks accounts this process creates as test accounts (`SOCIALHUB_TEST_ACCOUNT=1`, set by test
+/// runs and scripts against a shared server): the server hides them from real people and erases
+/// them a day later (docs/specs/test-accounts.md).
+pub const TEST_ACCOUNT_HEADER: &str = "x-socialhub-test-account";
+fn test_account() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("SOCIALHUB_TEST_ACCOUNT").is_ok_and(|v| v == "1"))
+}
 fn send(http: &reqwest::blocking::Client, base: &str, request: Request) -> Result<Response> {
     ensure!(
         request.path.starts_with('/')
@@ -91,6 +99,9 @@ fn send(http: &reqwest::blocking::Client, base: &str, request: Request) -> Resul
         .query(&request.query);
     for (key, value) in request.headers {
         r = r.header(key, value);
+    }
+    if test_account() {
+        r = r.header(TEST_ACCOUNT_HEADER, "1");
     }
     if let Some(json) = request.json {
         r = r.json(&json);

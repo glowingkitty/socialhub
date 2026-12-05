@@ -60,6 +60,18 @@ export const session = observable({
 
 let worker: Worker | null = null;
 let nextId = 1;
+/**
+ * Test runs and scripts against a shared server set `localStorage["socialhub-test-account"] = "1"`
+ * before the app starts: accounts this browser creates are then test accounts, hidden from real
+ * people and erased a day later (docs/specs/test-accounts.md).
+ */
+const TEST_ACCOUNT = (() => {
+  try {
+    return localStorage.getItem("socialhub-test-account") === "1";
+  } catch {
+    return false;
+  }
+})();
 const waiting = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
 
 /** One core call in the worker. Errors carry the core's error code (`401: …`, `invalid_phone`). */
@@ -68,7 +80,7 @@ export function core<T = unknown>(op: string, args: object = {}, bytes?: ArrayBu
   const id = nextId++;
   return new Promise<T>((resolve, reject) => {
     waiting.set(id, { resolve: resolve as (v: unknown) => void, reject });
-    worker!.postMessage({ id, op, args, bytes, apiUrl: API_URL }, bytes ? [bytes] : []);
+    worker!.postMessage({ id, op, args, bytes, apiUrl: API_URL, testAccount: TEST_ACCOUNT }, bytes ? [bytes] : []);
   });
 }
 
