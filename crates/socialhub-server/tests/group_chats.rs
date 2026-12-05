@@ -387,12 +387,9 @@ fn group_limits_per_account() {
     let mut carol = member(&s, "carol", "openmls", &mut alice);
     let mut dave = member(&s, "david", "openmls", &mut alice);
     let three = [id(&bob.account), id(&carol.account), id(&dave.account)];
-    fail(
-        alice.create_group("Too many", &three, None),
-        "too_many_members",
-    );
+    fail(alice.create_group("Too many", &three, None), "group_full");
     let chat = alice.create_group("One", &three[..2], None).unwrap();
-    fail(alice.group_add(&chat, &three[2..]), "too_many_members");
+    fail(alice.group_add(&chat, &three[2..]), "group_full");
     // Joining used Bob's key package; his device publishes a fresh one when it syncs.
     bob.sync_chat(&chat).unwrap();
     let two = alice.create_group("Two", &three[..1], None).unwrap();

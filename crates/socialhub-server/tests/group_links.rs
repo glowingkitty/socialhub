@@ -66,7 +66,16 @@ fn join(s: &System, joiner: &mut Sdk, adder: &mut Sdk, chat: &str, token: &str, 
         joiner.group_link_request_state(&id).unwrap()["state"],
         "pending"
     );
-    adder.maintain_group(chat).unwrap();
+    // Approval on (the default): an admin accepts; otherwise any member device adds them.
+    if adder.group_link(chat).unwrap()["approval"] == true {
+        assert_eq!(
+            joiner.group_link_request_state(&id).unwrap()["waiting"],
+            "approval"
+        );
+        adder.group_link_approve(chat, &id).unwrap();
+    } else {
+        adder.maintain_group(chat).unwrap();
+    }
     assert_eq!(
         joiner.group_link_request_state(&id).unwrap()["state"],
         "member"
@@ -102,11 +111,18 @@ fn guests_and_accounts_join_through_the_link_end_to_end() {
 
     // Only admins make the link; members can't.
     fail(
-        bob.group_link_create(&chat, false, None, None, None),
+        bob.group_link_create(&chat, false, None, None, None, None),
         "admin_required",
     );
     let made = alice
-        .group_link_create(&chat, false, Some(b"tiny-jpeg".as_slice()), None, None)
+        .group_link_create(
+            &chat,
+            false,
+            Some(b"tiny-jpeg".as_slice()),
+            None,
+            None,
+            None,
+        )
         .unwrap();
     assert_eq!(made["version"], 1);
     assert_eq!(made["active"], true);
@@ -236,7 +252,7 @@ fn guests_and_accounts_join_through_the_link_end_to_end() {
 
     // Reset: the old link stops at once, the new one works.
     let reset = alice
-        .group_link_create(&chat, true, None, None, None)
+        .group_link_create(&chat, true, None, None, None, None)
         .unwrap();
     assert_eq!(reset["version"], 2);
     assert_ne!(field(&reset, "token"), token);
@@ -275,7 +291,7 @@ fn expiry_most_joins_and_forged_requests() {
         .unwrap();
     bob.sync_chat(&chat).unwrap();
     let made = alice
-        .group_link_create(&chat, false, None, Some(1), Some(1))
+        .group_link_create(&chat, false, None, Some(1), Some(1), None)
         .unwrap();
     assert_eq!(made["max_joins"], 1);
     let (token, key) = (field(&made, "token"), field(&made, "key"));
@@ -305,7 +321,8 @@ fn expiry_most_joins_and_forged_requests() {
             json!({"token":token,"request":request}),
         )
         .unwrap();
-    bob.maintain_group(&chat).unwrap();
+    // Approval on (default): the admin's device checks requests when it lists them.
+    assert_eq!(alice.group_link_requests(&chat).unwrap(), json!([]));
     assert_eq!(
         eve.group_link_request_state(&field(&forged, "id")).unwrap()["state"],
         "refused"
@@ -322,7 +339,9 @@ fn expiry_most_joins_and_forged_requests() {
     // Most joins: 1 (Eve's request counted), so the next person sees the link as full.
     let mut finn = guest(&s, "Finn");
     fail(finn.group_link_inspect(&token, &key), "group_link_full");
-    alice.group_link_settings(&chat, None, Some(0)).unwrap();
+    alice
+        .group_link_settings(&chat, None, Some(0), None)
+        .unwrap();
     join(&s, &mut finn, &mut alice, &chat, &token, &key);
     assert_eq!(finn.group_info(&chat).unwrap()["name"], "Book club");
 
@@ -332,7 +351,9 @@ fn expiry_most_joins_and_forged_requests() {
     fail(gina.group_link_inspect(&token, &key), "group_link_expired");
     fail(gina.group_link_join(&token, &key), "group_link_expired");
     // Never expires.
-    alice.group_link_settings(&chat, Some(0), None).unwrap();
+    alice
+        .group_link_settings(&chat, Some(0), None, None)
+        .unwrap();
     assert!(alice.group_link(&chat).unwrap()["expires_at"].is_null());
     assert_eq!(
         gina.group_link_inspect(&token, &key).unwrap()["name"],
@@ -341,15 +362,13 @@ fn expiry_most_joins_and_forged_requests() {
 }
 
 #[test]
-fn link_groups_take_more_guests_up_to_the_group_size() {
+fn one_size_for_every_group_and_requests_wait_for_room() {
     let s = System::configured(|s| {
         s.moderation.provider = "mock".into();
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
-        s.limits.group_members = 7;
+        s.limits.group_members = 6;
         s.limits.group_links.guest_joins_per_ip =
             socialhub_server::limits::Window::new(None, None, None);
-        s.limits.group_links.joins_per_link =
-            socialhub_server::limits::Window::new(None, None, Some(5));
     });
     let mut alice = s.user("alice", false);
     alice.publish_device().unwrap();
@@ -358,47 +377,57 @@ fn link_groups_take_more_guests_up_to_the_group_size() {
         .create_group("Big", &[id(&bob.account)], None)
         .unwrap();
     bob.sync_chat(&chat).unwrap();
-    let (token, key) = {
-        let l = alice
-            .group_link_create(&chat, false, None, None, None)
-            .unwrap();
-        (field(&l, "token"), field(&l, "key"))
-    };
-    // Guests beyond the 5-member guest rule (this is a link group), up to the group size.
+    // "Anyone with the link can join": any member's device adds people.
+    let l = alice
+        .group_link_create(&chat, false, None, None, None, Some(false))
+        .unwrap();
+    assert_eq!(l["approval"], false);
+    let (token, key) = (field(&l, "token"), field(&l, "key"));
     let mut guests = vec![];
-    for n in 0..5 {
+    for n in 0..3 {
         let mut g = guest(&s, &format!("Guest {n}"));
-        if n < 5 {
-            join(&s, &mut g, &mut alice, &chat, &token, &key);
-        }
+        join(&s, &mut g, &mut bob, &chat, &token, &key);
         guests.push(g);
     }
+    // Five members: two more ask while there's room for one.
+    let mut fifth = guest(&s, "Fifth");
+    let mut sixth = guest(&s, "Sixth");
+    let a = field(&fifth.group_link_join(&token, &key).unwrap(), "id");
+    let b = field(&sixth.group_link_join(&token, &key).unwrap(), "id");
+    alice.maintain_group(&chat).unwrap();
     assert_eq!(
-        alice.group_info(&chat).unwrap()["members"]
-            .as_array()
-            .unwrap()
-            .len(),
-        7
+        fifth.group_link_request_state(&a).unwrap()["state"],
+        "member"
     );
-    let mut late = guest(&s, "Late");
+    // Full (6/6): the link stops admitting; the open request waits for room.
+    let waiting = sixth.group_link_request_state(&b).unwrap();
+    assert_eq!(waiting["state"], "pending", "{waiting}");
+    assert_eq!(waiting["waiting"], "room");
+    let preview = guest(&s, "Late").group_link_inspect(&token, &key).unwrap();
+    assert_eq!(preview["full"], true);
+    assert_eq!(preview["capacity"], 6);
+    let mut late = guest(&s, "Late2");
     fail(late.group_link_join(&token, &key), "group_full");
-    // The per-link rate limit: 5 joins today used up.
+    let carol = member(&s, "carol", &mut alice);
+    fail(alice.group_add(&chat, &[id(&carol.account)]), "group_full");
+    // Room again: the waiting request is added by the next member device pass.
     alice.group_remove(&chat, &id(&guests[0].account)).unwrap();
-    fail(
-        late.group_link_join(&token, &key),
-        "group_link_rate_limited",
+    bob.sync_chat(&chat).unwrap();
+    bob.maintain_group(&chat).unwrap();
+    assert_eq!(
+        sixth.group_link_request_state(&b).unwrap()["state"],
+        "member"
     );
-    // Without a link, a hand-made group with a guest keeps the 5-member rule.
-    let mut carol = member(&s, "carol", &mut alice);
-    let mut dave = member(&s, "david", &mut alice);
+    // The same size for hand-made groups with a guest (no separate 5-member rule any more).
     let mut met = guest(&s, "Met");
     connect(&mut alice, &mut met);
     met.publish_device().unwrap();
+    let mut dave = member(&s, "david", &mut alice);
     let mut erin = member(&s, "erinn", &mut alice);
     let mut frank = member(&s, "frank", &mut alice);
-    fail(
-        alice.create_group(
-            "Small",
+    alice
+        .create_group(
+            "Five and a guest",
             &[
                 id(&carol.account),
                 id(&dave.account),
@@ -407,8 +436,87 @@ fn link_groups_take_more_guests_up_to_the_group_size() {
                 id(&frank.account),
             ],
             None,
-        ),
-        "anonymous_group_limit",
+        )
+        .unwrap();
+    let _ = (&mut dave, &mut erin, &mut frank);
+}
+
+#[test]
+fn approval_by_default_accept_and_decline_and_a_group_of_one() {
+    let s = system();
+    let mut alice = s.user("alice", false);
+    alice.publish_device().unwrap();
+    // A group with only its creator: people join later by link.
+    let chat = alice.create_group("Just me", &[], None).unwrap();
+    assert_eq!(
+        alice.group_info(&chat).unwrap()["members"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
     );
-    let _ = (&mut carol, &mut dave, &mut erin, &mut frank);
+    alice.send_chat(&chat, "notes to self").unwrap();
+    let l = alice
+        .group_link_create(&chat, false, None, None, None, None)
+        .unwrap();
+    assert_eq!(l["approval"], true, "approval is the default");
+    let (token, key) = (field(&l, "token"), field(&l, "key"));
+    let mut anna = guest(&s, "Anna Approved");
+    let mut ben = guest(&s, "Ben Declined");
+    let preview = anna.group_link_inspect(&token, &key).unwrap();
+    assert_eq!(preview["approval"], true);
+    let a = field(&anna.group_link_join(&token, &key).unwrap(), "id");
+    let b = field(&ben.group_link_join(&token, &key).unwrap(), "id");
+    // Member device passes don't add anyone before an admin accepts.
+    alice.maintain_group(&chat).unwrap();
+    assert_eq!(
+        anna.group_link_request_state(&a).unwrap()["waiting"],
+        "approval"
+    );
+    // The admin sees the names people gave (sealed with the link's secret).
+    let requests = alice.group_link_requests(&chat).unwrap();
+    let names: Vec<String> = requests
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| field(r, "name"))
+        .collect();
+    assert_eq!(names, ["Anna Approved", "Ben Declined"]);
+    assert_eq!(requests[0]["guest"], true);
+    assert!(
+        !stored(&s).contains("Anna Approved"),
+        "names never in plaintext"
+    );
+    alice.group_link_approve(&chat, &a).unwrap();
+    assert_eq!(
+        anna.group_link_request_state(&a).unwrap()["state"],
+        "member"
+    );
+    alice.group_link_decline(&chat, &b).unwrap();
+    assert_eq!(
+        ben.group_link_request_state(&b).unwrap()["state"],
+        "declined"
+    );
+    assert_eq!(anna.sync_chat(&chat).unwrap()["live_state"], "ready");
+    anna.group_link_announce(&chat).unwrap();
+    anna.send_chat(&chat, "thanks for letting me in").unwrap();
+    alice.sync_chat(&chat).unwrap();
+    assert!(texts(&mut alice, &chat).contains(&"thanks for letting me in".to_string()));
+    assert!(!texts(&mut anna, &chat).contains(&"notes to self".to_string()));
+    // Switch to "Anyone with the link can join".
+    let open = alice
+        .group_link_settings(&chat, None, None, Some(false))
+        .unwrap();
+    assert_eq!(open["approval"], false);
+    let mut cara = guest(&s, "Cara");
+    join(&s, &mut cara, &mut anna, &chat, &token, &key);
+    // Only admins accept or decline.
+    let mut dan = guest(&s, "Dan");
+    alice
+        .group_link_settings(&chat, None, None, Some(true))
+        .unwrap();
+    let d = field(&dan.group_link_join(&token, &key).unwrap(), "id");
+    anna.sync_chat(&chat).unwrap();
+    fail(anna.group_link_approve(&chat, &d), "admin_required");
+    fail(anna.group_link_decline(&chat, &d), "admin_required");
 }

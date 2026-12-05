@@ -405,10 +405,8 @@ fn account_free_limits_and_paid_discovery_apply_on_the_server() {
     }
     let request = |members| json!({"id":uid(),"adapter":"openmls","members":members});
     device.post_json("/chats", request(&members[..4])).unwrap();
-    fail(
-        device.post_json("/chats", request(&members[..])),
-        "anonymous_group_limit",
-    );
+    // One size for every group, guests included (20; no separate guest rule any more).
+    device.post_json("/chats", request(&members[..])).unwrap();
     let mut sixth = s.user("sixth", false);
     let last = scan(&mut device, &mut sixth);
     fail(sixth.accept_connection(&last), "daily_connection_limit");

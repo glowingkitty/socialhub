@@ -53,6 +53,10 @@ pub fn router() -> Router<AppState> {
             "/chats/{conversation_id}/join-requests/{request_id}/refuse",
             post(refuse),
         )
+        .route(
+            "/chats/{conversation_id}/join-requests/{request_id}/approve",
+            post(approve),
+        )
         .route("/group-links/inspect", post(inspect))
         .route("/group-links/join", post(join))
         .route("/group-links/requests/{request_id}", get(request_state))
@@ -75,7 +79,7 @@ pub(crate) async fn link_view(
     now: DateTime<Utc>,
 ) -> Result<Value> {
     let row = sqlx::query(
-        "SELECT version, expires_at, max_joins, joins, created_at FROM group_invite_links WHERE conversation_id=$1",
+        "SELECT version, expires_at, max_joins, joins, approval, created_at FROM group_invite_links WHERE conversation_id=$1",
     )
     .bind(chat)
     .fetch_optional(conn)
@@ -90,6 +94,7 @@ pub(crate) async fn link_view(
                 "expires_at": expires.map(|t| t.to_rfc3339()),
                 "max_joins": max,
                 "joins": joins,
+                "approval": r.get::<bool, _>("approval"),
                 "active": expires.is_none_or(|t| t > now) && max.is_none_or(|m| joins < m),
             })
         }
@@ -101,7 +106,7 @@ pub(crate) async fn link_view(
 /// members' devices. Only requests of the current link version count.
 pub(crate) async fn pending_requests(conn: &mut PgConnection, chat: &str) -> Result<Vec<Value>> {
     let rows = sqlx::query(
-        "SELECT r.id AS request_id, r.packet AS request_packet, r.created_at AS requested_at, a.* FROM group_join_requests r
+        "SELECT r.id AS request_id, r.packet AS request_packet, r.created_at AS requested_at, r.approved AS request_approved, a.* FROM group_join_requests r
            JOIN group_invite_links l ON l.conversation_id=r.conversation_id AND l.version=r.link_version
            JOIN accounts a ON a.id=r.account_id
           WHERE r.conversation_id=$1 AND r.state='pending' AND r.created_at > now() - make_interval(days => $2)
@@ -118,6 +123,7 @@ pub(crate) async fn pending_requests(conn: &mut PgConnection, chat: &str) -> Res
             "id": r.get::<String, _>("request_id"),
             "packet": r.get::<Value, _>("request_packet"),
             "created_at": r.get::<DateTime<Utc>, _>("requested_at").to_rfc3339(),
+            "approved": r.get::<bool, _>("request_approved"),
             "account": public(&account),
         }));
     }
@@ -210,17 +216,6 @@ pub(crate) async fn asked_to_join_with(
     .fetch_one(conn)
     .await?)
 }
-/// Whether `chat` has ever had an invite link (guests up to the normal size, text only).
-pub(crate) async fn link_group(conn: &mut PgConnection, chat: &str) -> Result<bool> {
-    Ok(
-        sqlx::query_scalar::<_, bool>("SELECT invite_links FROM conversations WHERE id=$1")
-            .bind(chat)
-            .fetch_optional(conn)
-            .await?
-            .unwrap_or(false),
-    )
-}
-
 async fn group_admin(conn: &mut PgConnection, chat: &str, a: &Account) -> Result<()> {
     let c = member(conn, chat, &a.id, true).await?;
     if c.kind != "group" {
@@ -269,6 +264,10 @@ struct LinkWrite {
     /// Most people who can join through it; 0 = no limit. Omitted: unchanged (new: no limit).
     #[serde(default)]
     max_joins: Option<i32>,
+    /// An admin approves each person who joins (default for a new link), or anyone with the link
+    /// can join. Omitted: unchanged.
+    #[serde(default)]
+    approval: Option<bool>,
 }
 /// Create, reset (next version) or change (same version and token) the group's link. Admins.
 async fn link_put(
@@ -317,7 +316,8 @@ async fn link_put(
             sqlx::query(
                 "UPDATE group_invite_links SET preview=$2,
                    expires_at=CASE WHEN $3 THEN $4 ELSE expires_at END,
-                   max_joins=CASE WHEN $5 THEN $6 ELSE max_joins END
+                   max_joins=CASE WHEN $5 THEN $6 ELSE max_joins END,
+                   approval=COALESCE($7, approval)
                  WHERE conversation_id=$1",
             )
             .bind(&chat)
@@ -326,6 +326,7 @@ async fn link_put(
             .bind(d.expires_in_days.and_then(expiry))
             .bind(d.max_joins.is_some())
             .bind(d.max_joins.and_then(max))
+            .bind(d.approval)
             .execute(&mut *tx)
             .await?;
         }
@@ -335,7 +336,7 @@ async fn link_put(
                 "UPDATE group_invite_links SET version=$2, token_hash=$3, preview=$4, joins=0,
                    expires_at=CASE WHEN $5 THEN $6 ELSE expires_at END,
                    max_joins=CASE WHEN $7 THEN $8 ELSE max_joins END,
-                   created_by=$9, created_at=now()
+                   created_by=$9, created_at=now(), approval=COALESCE($10, approval)
                  WHERE conversation_id=$1",
             )
             .bind(&chat)
@@ -347,6 +348,7 @@ async fn link_put(
             .bind(d.max_joins.is_some())
             .bind(d.max_joins.and_then(max))
             .bind(&a.id)
+            .bind(d.approval)
             .execute(&mut *tx)
             .await
             .map_err(|_| ApiError::new(409, "group_link_version"))?;
@@ -355,8 +357,8 @@ async fn link_put(
         Some(_) => return Err(ApiError::new(409, "group_link_version")),
         None => {
             sqlx::query(
-                "INSERT INTO group_invite_links(conversation_id,version,token_hash,preview,expires_at,max_joins,created_by)
-                 VALUES($1,$2,$3,$4,$5,$6,$7)",
+                "INSERT INTO group_invite_links(conversation_id,version,token_hash,preview,expires_at,max_joins,created_by,approval)
+                 VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
             )
             .bind(&chat)
             .bind(d.version)
@@ -365,6 +367,7 @@ async fn link_put(
             .bind(expiry(d.expires_in_days.unwrap_or(l.default_days)))
             .bind(d.max_joins.and_then(max))
             .bind(&a.id)
+            .bind(d.approval.unwrap_or(true))
             .execute(&mut *tx)
             .await
             .map_err(|_| ApiError::new(409, "group_link_version"))?;
@@ -418,6 +421,7 @@ struct Link {
     expires_at: Option<DateTime<Utc>>,
     max_joins: Option<i32>,
     joins: i32,
+    approval: bool,
 }
 /// The link behind `token`, or the reason it doesn't work (unknown or revoked, expired, used up).
 async fn find(
@@ -446,6 +450,7 @@ async fn find(
         expires_at: r.get("expires_at"),
         max_joins: r.get("max_joins"),
         joins: r.get("joins"),
+        approval: r.get("approval"),
     };
     if link.expires_at.is_some_and(|t| t <= now) {
         return Err(ApiError::new(410, "group_link_expired"));
@@ -508,6 +513,7 @@ async fn inspect(
         "expires_at": link.expires_at.map(|t| t.to_rfc3339()),
         "member": is_member, "pending": pending,
         "full": (members as usize) >= s.settings.limits.group_members,
+        "capacity": s.settings.limits.group_members, "approval": link.approval,
     })))
 }
 
@@ -528,18 +534,20 @@ async fn join(
 ) -> Result<Json<Value>> {
     let a = current_device(&s, &h).await?;
     let m = &d.request.message;
-    if !exact(
-        m,
-        &[
-            "v",
-            "purpose",
-            "request_id",
-            "conversation_id",
-            "link_version",
-            "account_id",
-            "proof",
-        ],
-    ) || m["v"] != 1
+    const FIELDS: [&str; 7] = [
+        "v",
+        "purpose",
+        "request_id",
+        "conversation_id",
+        "link_version",
+        "account_id",
+        "proof",
+    ];
+    // `intro`: the joiner's name sealed with the link's secret, for admins approving requests.
+    let intro = m.get("intro").is_some();
+    let with_intro: Vec<&str> = FIELDS.iter().copied().chain(["intro"]).collect();
+    if !exact(m, if intro { &with_intro[..] } else { &FIELDS[..] })
+        || m["v"] != 1
         || m["purpose"] != "group-link-join"
         || m["account_id"] != a.id.as_str()
         || !m["link_version"].is_i64()
@@ -551,6 +559,13 @@ async fn join(
         return Err(ApiError::invalid("invalid_join_request"));
     }
     envelope(&m["proof"], false)?;
+    if intro {
+        if !exact(&m["intro"], &["v", "nonce", "ciphertext"]) || canonical(&m["intro"]).len() > 1024
+        {
+            return Err(ApiError::invalid("invalid_join_request"));
+        }
+        envelope(&m["intro"], false)?;
+    }
     verify(&a.signing_public_key, m, &d.request.signature)?;
     let l = &s.settings.limits;
     let mut tx = s.pool.begin().await?;
@@ -594,7 +609,8 @@ async fn join(
     .bind(link.version)
     .fetch_one(&mut *tx)
     .await?;
-    if (members + pending) as usize >= l.group_members {
+    // The link stops admitting at the cap; requests made before wait until there's room.
+    if members as usize >= l.group_members {
         return Err(ApiError::new(409, "group_full"));
     }
     if pending >= l.group_links.pending_per_group {
@@ -637,7 +653,7 @@ async fn join(
         "INSERT INTO group_join_requests(id,conversation_id,account_id,link_version,packet,state)
          VALUES($1,$2,$3,$4,$5,'pending')
          ON CONFLICT (conversation_id,account_id) DO UPDATE SET id=excluded.id, link_version=excluded.link_version,
-           packet=excluded.packet, state='pending', lease_device=NULL, lease_until=NULL, created_at=now()",
+           packet=excluded.packet, state='pending', approved=false, lease_device=NULL, lease_until=NULL, created_at=now()",
     )
     .bind(&request_id)
     .bind(&link.chat)
@@ -687,7 +703,27 @@ async fn request_state(
     if state == "pending" && current != Some(version) {
         return Ok(Json(json!({"state":"gone"})));
     }
-    Ok(Json(json!({"state":state,"chat_id":chat})))
+    // What a pending request waits for: an admin's approval, or room in the group.
+    let waiting = if state == "pending" {
+        let (approval, approved): (bool, bool) = sqlx::query_as(
+            "SELECT l.approval, r.approved FROM group_join_requests r JOIN group_invite_links l ON l.conversation_id=r.conversation_id WHERE r.id=$1",
+        )
+        .bind(&id)
+        .fetch_one(&mut *conn)
+        .await?;
+        if member_count(&mut conn, &chat).await? as usize >= s.settings.limits.group_members {
+            Some("room")
+        } else if approval && !approved {
+            Some("approval")
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    Ok(Json(
+        json!({"state":state,"chat_id":chat,"waiting":waiting}),
+    ))
 }
 
 #[derive(Deserialize)]
@@ -708,6 +744,20 @@ async fn lease(
     opaque_id(&d.device_id)?;
     let mut tx = s.pool.begin().await?;
     member(&mut tx, &chat, &a.id, true).await?;
+    // Approval on: only requests an admin accepted are added. A full group adds no one.
+    let waiting: Option<(bool, bool)> = sqlx::query_as(
+        "SELECT l.approval, r.approved FROM group_join_requests r JOIN group_invite_links l ON l.conversation_id=r.conversation_id WHERE r.id=$1 AND r.conversation_id=$2",
+    )
+    .bind(&id)
+    .bind(&chat)
+    .fetch_optional(&mut *tx)
+    .await?;
+    if waiting.is_some_and(|(approval, approved)| approval && !approved) {
+        return Err(ApiError::new(409, "join_request_not_approved"));
+    }
+    if member_count(&mut tx, &chat).await? as usize >= s.settings.limits.group_members {
+        return Err(ApiError::new(409, "group_full"));
+    }
     let taken = sqlx::query(
         "UPDATE group_join_requests SET lease_device=$3, lease_until=now() + make_interval(secs => $4)
           WHERE id=$1 AND conversation_id=$2 AND state='pending'
@@ -742,16 +792,48 @@ async fn refuse(
 ) -> Result<Json<Value>> {
     let a = current_device(&s, &h).await?;
     opaque_id(&id)?;
-    if !matches!(d.reason.as_str(), "invalid_proof" | "removed") {
+    if !matches!(d.reason.as_str(), "invalid_proof" | "removed" | "declined") {
         return Err(ApiError::invalid("invalid_request"));
     }
     let mut tx = s.pool.begin().await?;
     member(&mut tx, &chat, &a.id, true).await?;
-    sqlx::query("UPDATE group_join_requests SET state='refused' WHERE id=$1 AND conversation_id=$2 AND state='pending'")
+    // Declining is an admin's decision; any member device refuses an invalid request.
+    let state = if d.reason == "declined" {
+        group_admin(&mut tx, &chat, &a).await?;
+        "declined"
+    } else {
+        "refused"
+    };
+    sqlx::query("UPDATE group_join_requests SET state=$3, packet='{}' WHERE id=$1 AND conversation_id=$2 AND state='pending'")
         .bind(&id)
         .bind(&chat)
+        .bind(state)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
-    Ok(Json(json!({"id":id,"state":"refused"})))
+    Ok(Json(json!({"id":id,"state":state})))
+}
+
+/// An admin accepts a join request (approval on): from then on a member device adds the person
+/// (the admin's own device right away). Waits while the group is full.
+async fn approve(
+    State(s): State<AppState>,
+    Path((chat, id)): Path<(String, String)>,
+    h: HeaderMap,
+) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    opaque_id(&id)?;
+    let mut tx = s.pool.begin().await?;
+    group_admin(&mut tx, &chat, &a).await?;
+    let done = sqlx::query("UPDATE group_join_requests SET approved=true WHERE id=$1 AND conversation_id=$2 AND state='pending'")
+        .bind(&id)
+        .bind(&chat)
+        .execute(&mut *tx)
+        .await?
+        .rows_affected();
+    tx.commit().await?;
+    if done == 0 {
+        return Err(ApiError::new(404, "join_request_gone"));
+    }
+    Ok(Json(json!({"id":id,"approved":true})))
 }

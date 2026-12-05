@@ -999,12 +999,23 @@ impl<T: Transport + Clone> Session<T> {
             "group_link" => self.authed(|c| c.group_link(arg(args, "id")?))?,
             "group_link_create" => {
                 let (days, max) = (args["expires_in_days"].as_i64(), args["max_joins"].as_i64());
-                let reset = args["reset"] == true;
-                self.authed(|c| c.group_link_create(arg(args, "id")?, reset, bytes, days, max))?
+                let (reset, approval) = (args["reset"] == true, args["approval"].as_bool());
+                self.authed(|c| {
+                    c.group_link_create(arg(args, "id")?, reset, bytes, days, max, approval)
+                })?
             }
             "group_link_settings" => {
                 let (days, max) = (args["expires_in_days"].as_i64(), args["max_joins"].as_i64());
-                self.authed(|c| c.group_link_settings(arg(args, "id")?, days, max))?
+                let approval = args["approval"].as_bool();
+                self.authed(|c| c.group_link_settings(arg(args, "id")?, days, max, approval))?
+            }
+            // Admins: the open requests with the names people gave; Accept and Decline.
+            "group_link_requests" => self.authed(|c| c.group_link_requests(arg(args, "id")?))?,
+            "group_link_approve" => {
+                self.authed(|c| c.group_link_approve(arg(args, "id")?, arg(args, "request")?))?
+            }
+            "group_link_decline" => {
+                self.authed(|c| c.group_link_decline(arg(args, "id")?, arg(args, "request")?))?
             }
             "group_link_preview" => {
                 let photo = if args["remove_photo"] == true { Some(None) } else { bytes.map(Some) };

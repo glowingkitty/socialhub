@@ -24,7 +24,7 @@ use std::collections::{BTreeMap, BTreeSet};
 /// Longest group name (the server checks the same).
 pub const GROUP_NAME_CHARS: usize = 60;
 /// Most members of one group, you included (server: `limits.group_members`).
-pub const GROUP_MEMBERS: usize = 100;
+pub const GROUP_MEMBERS: usize = 20;
 
 fn info_context(chat: &str, epoch: &str) -> Value {
     purpose(
@@ -353,10 +353,8 @@ impl<T: Transport> Client<T> {
         );
         let me = self.me()?;
         let people: BTreeSet<String> = members.iter().filter(|m| **m != me).cloned().collect();
-        ensure!(
-            !people.is_empty() && people.len() < GROUP_MEMBERS,
-            "invalid_group_members"
-        );
+        // Empty: a group with only you, people join later by link (owner, 5 Dec 2026).
+        ensure!(people.len() < GROUP_MEMBERS, "invalid_group_members");
         let name = self.check_group_name(name)?;
         // The photo is checked before anything exists, so a refused one creates no group.
         let photo_check = match photo {
@@ -398,7 +396,10 @@ impl<T: Transport> Client<T> {
         for id in people.iter().chain(std::iter::once(&me)) {
             adds.extend(self.claim_devices(&chat, id, &present)?);
         }
-        ensure!(!adds.is_empty(), "409: peer_key_package_pending");
+        ensure!(
+            !adds.is_empty() || people.is_empty(),
+            "409: peer_key_package_pending"
+        );
         let info = self.get(&format!("/chats/{chat}"))?;
         let record = self.group_record(&chat, &name, &Value::Null, 1, &Value::Null)?;
         self.group_commit(
