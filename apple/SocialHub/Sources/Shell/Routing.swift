@@ -32,7 +32,6 @@ struct RouteView: View {
         case .ownPost(let destination): ProfilePage(personId: "me", destination: destination)
         case .project(let id): ProjectDetailScreen(projectId: id)
         case .shareProfile: ShareProfileScreen()
-        case .editProfile: EditProfileScreen()
         case .contact(let id): ContactDetailScreen(contactId: id)
         }
     }

@@ -194,6 +194,17 @@ struct DemoMenu: View {
                     model.guest.require(.profile) { animate(reduced, Motion.page(reduced:)) { model.openOwnProfile() } }
                 }
                 .accessibilityIdentifier("menu-edit-profile")
+                // The username lives here; the profile is edited in place (owner request, 5 Dec 2026).
+                if signedIn, !model.guest.username.isEmpty {
+                    (Text("Username ").foregroundStyle(theme.muted)
+                        + Text(OwnAbout.settingsUsername(model.guest.username)).fontWeight(.semibold).foregroundStyle(theme.ink)
+                        + Text(OwnAbout.settingsUsernameNote).font(.lexend(12)).foregroundStyle(theme.muted))
+                        .font(.lexend(14))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 4).padding(.bottom, 8)
+                        .accessibilityIdentifier("settings-username")
+                }
                 if signedIn {
                     MenuRow(title: "Link a device", trailing: "") { close(); model.deviceApprovalCode = "" }
                         .accessibilityIdentifier("menu-link-device")

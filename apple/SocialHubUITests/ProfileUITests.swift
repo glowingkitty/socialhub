@@ -28,16 +28,13 @@ final class ProfileUITests: SocialHubUITestCase {
         let app = launch()
         waitFor(app.buttons["my-profile"])
         app.buttons["my-profile"].tap()
-        waitFor(app.buttons["edit-profile"])
-        waitFor(app.staticTexts["Alex"])
+        waitFor(app.buttons["profile-name"])
         XCTAssertTrue(app.staticTexts["Lives in Berlin, Germany"].exists)
         waitFor(app.buttons["profile-tab-Posts"])
-        // No top bar on your own profile; "‹ People" goes back.
+        // No top bar on your own profile; "‹ People" goes back. No Edit profile button: the
+        // profile is edited in place (OwnAboutUITests).
         XCTAssertFalse(app.buttons["open-menu"].exists)
-        app.buttons["edit-profile"].tap()
-        waitFor(element(app, "edit-name"))
-        app.buttons["edit-close"].tap()
-        waitFor(app.buttons["edit-profile"])
+        XCTAssertFalse(app.buttons["edit-profile"].exists)
         app.buttons["profile-back"].tap()
         waitFor(app.staticTexts["Close friends nearby"])
     }
@@ -48,7 +45,8 @@ final class ProfileUITests: SocialHubUITestCase {
         let app = launch()
         waitFor(app.buttons["my-profile"])
         app.buttons["my-profile"].tap()
-        let name = app.staticTexts["profile-name"]
+        // Your own name is a button that edits it in place (About me).
+        let name = app.buttons["profile-name"]
         waitFor(name)
         XCTAssertEqual(name.label, "Alex")
         let handle = app.staticTexts["profile-handle"]
@@ -230,7 +228,7 @@ final class ProfileUITests: SocialHubUITestCase {
             let app = launch(appearance: appearance)
             waitFor(app.buttons["my-profile"])
             app.buttons["my-profile"].tap()
-            waitFor(app.buttons["edit-profile"])
+            waitFor(app.buttons["profile-name"])
             Thread.sleep(forTimeInterval: 0.8)
             snapshot(app, "\(device)-\(appearance)-profile")
 

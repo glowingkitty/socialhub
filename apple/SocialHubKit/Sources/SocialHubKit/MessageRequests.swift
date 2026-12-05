@@ -109,15 +109,20 @@ public struct DiscoverySettings: Equatable, Sendable {
     public var hidden: Bool { !listed }
 }
 
-/// Your own public profile fields (`GET|PUT /me/public-profile`), set in Edit profile.
+/// Your own public profile fields (`GET|PUT /me/public-profile`), edited in place in About me.
 public struct OwnPublicProfile: Equatable, Sendable {
     public var name: String?
     public var city: String?
     /// The city's centre (the server keeps two decimals, about 1 km: the city, not an address).
     public var cityPoint: GeoPoint?
     public var username: String?
-    public init(name: String? = nil, city: String? = nil, cityPoint: GeoPoint? = nil, username: String? = nil) {
+    /// The public "about me" (moderated) and the messenger links marked public (OwnAbout.swift).
+    public var about: String?
+    public var links: [PublicLink]
+    public init(name: String? = nil, city: String? = nil, cityPoint: GeoPoint? = nil, username: String? = nil,
+                about: String? = nil, links: [PublicLink] = []) {
         self.name = name; self.city = city; self.cityPoint = cityPoint; self.username = username
+        self.about = about; self.links = links
     }
     public init(_ json: JSONValue) {
         name = json["name"].text
@@ -126,6 +131,8 @@ public struct OwnPublicProfile: Equatable, Sendable {
             cityPoint = GeoPoint(latitude: lat, longitude: lon)
         } else { cityPoint = nil }
         username = json["username"].text
+        about = json["about"].text
+        links = PublicLink.list(json["links"])
     }
 }
 

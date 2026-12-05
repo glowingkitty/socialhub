@@ -168,8 +168,13 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 return directoryEntry
             case "public_profile": return ownPublicProfile
             case "public_profile_set":
-                ownPublicProfile = ["name": args["name"], "city": args["city"],
-                                    "city_point": args["city"].isNull ? .null : args["city_point"], "username": ownPublicProfile["username"]]
+                // Only the keys sent change (the server keeps the others since 5 Dec 2026).
+                var next = ownPublicProfile.object ?? [:]
+                for key in ["name", "city", "city_point", "about", "links"] {
+                    if let value = args.object?[key] { next[key] = value }
+                }
+                if next["city"]?.isNull ?? true { next["city_point"] = .null }
+                ownPublicProfile = .object(next)
                 return ownPublicProfile
             case "discovery_settings": return discovery
             case "discovery_settings_set":

@@ -21,7 +21,6 @@ enum Route: Hashable {
     case ownPost(OwnPostDestination)
     case project(String)
     case shareProfile
-    case editProfile
     case contact(String)
 
     var isOwnProfile: Bool {
@@ -34,7 +33,7 @@ enum Route: Hashable {
     var keepsTopBarFromOwnProfile: Bool {
         switch self {
         case .person, .event, .space, .post, .ownPost, .project: true
-        case .chat, .shareProfile, .editProfile, .contact: false
+        case .chat, .shareProfile, .contact: false
         }
     }
 
@@ -42,7 +41,7 @@ enum Route: Hashable {
     /// and the tab bar stay); the other screens keep the scroll-hide.
     var allowsScrollChrome: Bool {
         if case .chat = self { return false }
-        return self != .shareProfile && self != .editProfile
+        return self != .shareProfile
     }
 
     var hasProfileControls: Bool {
@@ -195,6 +194,9 @@ final class AppModel: DemoStateHolder {
     var ownPublicProfile: OwnPublicProfile?
     /// Directory people opened from elsewhere (a request card, a link) that are not on the loaded pages.
     var directoryVisited: [String: DirectoryPerson] = [:]
+    /// Own profile: the header's name was tapped; About me starts editing the private name
+    /// (Features/Profile/OwnAboutView.swift).
+    var ownNameEditPending = false
     /// The fixture demo's message requests you sent and its settings
     /// (Features/People/AppModel+MessageRequests.swift).
     var demoMessageOutgoing: [MessageRequest] = []
@@ -489,7 +491,6 @@ final class AppModel: DemoStateHolder {
             case .chat: return "Chat"
             case .contact: return "Contact"
             case .shareProfile: return "Share"
-            case .editProfile: return "Edit profile"
             }
         }
         if section == .profile {
@@ -603,6 +604,11 @@ final class AppModel: DemoStateHolder {
         // An account's private name (shown large on the own profile, @username below; on own met
         // and close-friends posts; web real.ts `demo.me.privateName`).
         me.privateName = signedIn ? guest.live?.ownPrivateName : (guest.name.isEmpty ? nil : guest.name)
+        // About me for people you've met (your private profile) and for everyone (public profile).
+        me.privateAbout = guest.live?.ownPrivateAbout
+        me.privateHomeCity = guest.live?.ownPrivateHomeCity
+        me.publicAbout = signedIn ? ownPublicProfile?.about : nil
+        me.publicLinks = signedIn ? ownPublicProfile?.links : nil
         me.currentCity = nil
         me.homeCity = nil
         me.country = nil

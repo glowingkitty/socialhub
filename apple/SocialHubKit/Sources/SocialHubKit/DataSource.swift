@@ -34,6 +34,9 @@ public struct DemoState: Codable, Sendable, Equatable {
     public var profileTabs: [String: String] = [:]
     /// Sample posts deleted or reported on this device (they stay away after a relaunch).
     public var removedPostIds: [String]? = nil
+    /// Your own About me in the fixtures demo (OwnAbout.swift, web `socialhub.demoOwnProfile`);
+    /// nil until first saved. Optional so older saved states decode.
+    public var demoOwnProfile: DemoOwnProfile? = nil
 
     public init(fixtures: DemoFixtures) {
         people = fixtures.people

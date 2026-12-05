@@ -72,6 +72,9 @@ public struct LivePerson: Identifiable, Equatable, Sendable {
     /// A connection's private interests, from their end-to-end encrypted private profile
     /// (`private_profile_refresh`); nil until read.
     public var privateInterests: [String]? = nil
+    /// A connection's "about me" and home city from the same private profile (About me).
+    public var privateAbout: String? = nil
+    public var privateHomeCity: String? = nil
     /// Profile verification of the private photo shown (LiveVerification.swift).
     public var verified: VerifiedBadge? = nil
     /// The background this viewer sees: a connection's private one, else their public one; nil
@@ -237,6 +240,10 @@ public final class LiveSession {
     /// when you change it; nil when none (the own profile shows it large, @username below;
     /// web real.ts `demo.me.privateName`).
     public internal(set) var ownPrivateName: String?
+    /// Your "about me" and home city for people you've met (`shared.note` / `shared.home_city`;
+    /// web real.ts `demo.me.privateAbout` / `privateHomeCity`); nil when none.
+    public internal(set) var ownPrivateAbout: String?
+    public internal(set) var ownPrivateHomeCity: String?
     /// Check ids of custom tags that passed the public check in this session, by folded text.
     @ObservationIgnored var publicTagChecks: [String: String] = [:]
     /// When each connection's private interests were last read (core id → time).
@@ -886,7 +893,10 @@ public final class LiveSession {
     public func setSharedProfile(_ shared: JSONValue) async throws -> JSONValue {
         try await ensureGuestIdentity(.share)
         let stored = try await call("profile_shared_set", ["shared": shared])["shared"]
-        return stored.object == nil ? [:] : stored
+        let result: JSONValue = stored.object == nil ? [:] : stored
+        applyOwnAbout(result)
+        onChange?()
+        return result
     }
 
     /// Your private name (`shared.name`, how you introduce yourself), or "" when none.

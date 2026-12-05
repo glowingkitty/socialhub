@@ -1,11 +1,10 @@
 // The compact name and consent sheet (opened by `GuestSession.require`; guests enter only their
-// private name since 30 Nov 2026, no username), the guest's "Edit profile" sheet (the name), and
-// the small sheet container both use: bottom-anchored on
+// private name since 30 Nov 2026, no username) and the small sheet container it uses (the own
+// name is edited in place in About me since 5 Dec 2026): bottom-anchored on
 // phones, centred from 700pt, over a dimmed backdrop that closes it.
 //
 // Web counterparts: frontend/src/lib/components/LocalProfileForm.tsx, LocalProfileSheet.tsx,
-// LocalProfileSheet.css, frontend/src/lib/pages/ProfilePage.tsx (rename sheet)
-// A live guest's Edit profile adds private interests: frontend/src/lib/components/InterestsEditor.tsx.
+// LocalProfileSheet.css
 import SwiftUI
 import SocialHubKit
 
@@ -235,57 +234,3 @@ enum LegalLink {
     }
 }
 
-/// A guest's "Edit profile": the private name only (guests have no username, 30 Nov 2026).
-struct LocalRenameSheet: View {
-    @Environment(AppModel.self) private var model
-    @Environment(\.theme) private var theme
-    let close: () -> Void
-    @State private var name = ""
-    @State private var error = ""
-
-    var body: some View {
-        CompactSheet(label: "Edit profile", onClose: close) {
-            Text("Edit profile")
-                .font(.lexend(20, .bold))
-                .foregroundStyle(theme.ink)
-                .accessibilityAddTraits(.isHeader)
-            if let live = model.guest.live {
-                // Live: the private name, required (web ProfilePage `OwnNamesEditor`, guest).
-                LiveProfileNamesForm(live: live, guest: true, onDone: close)
-                // A live guest's interests are private only (no public profile without an account).
-                InterestsEditorView()
-                    .padding(.top, 8)
-            } else {
-                fixtureRename
-            }
-        }
-        .onAppear { name = model.guest.name }
-        .accessibilityIdentifier("rename-sheet")
-    }
-
-    /// The fixtures demo: the local name only (it has no encrypted private profile).
-    @ViewBuilder
-    private var fixtureRename: some View {
-            PrivateNameField(text: Binding(get: { name }, set: { name = $0; error = "" }),
-                             error: error, identifier: "rename-name", onSubmit: save)
-            Text(PrivateName.guestUsernameNote)
-                .font(.lexend(13.6))
-                .foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("rename-help")
-            HStack(spacing: 10) {
-                Spacer(minLength: 0)
-                ProfileButton(title: "Cancel", kind: .outline, identifier: "rename-cancel", action: close)
-                ProfileButton(title: "Save", kind: .primary, identifier: "rename-save", action: save)
-            }
-            .padding(.top, 4)
-    }
-
-    private func save() {
-        let problem = PrivateName.problem(name, required: true)
-        guard problem.isEmpty else { error = problem; return }
-        model.guest.rename(name.trimmingCharacters(in: .whitespacesAndNewlines))
-        close()
-        model.notify(PrivateName.savedNotice)
-    }
-}

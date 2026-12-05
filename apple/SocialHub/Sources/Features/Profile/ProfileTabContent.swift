@@ -1,7 +1,8 @@
 // What each profile tab shows: Posts (the shared media grid, list or map), About me
-// (bio, interests, where they're from; once you've met the messenger circles, with a lock on
-// what only you added, and simple rows for their home address and where you met; on your own
-// live profile the messengers people see after scanning your QR), We both have met
+// (their text, interests, the city they're from; once you've met the messenger circles, with a
+// lock on what only you added, and simple rows for their home address and where you met;
+// strangers see their public links; your own About me is edited in place, OwnAboutView.swift),
+// We both have met
 // ("Familiar faces": real mutual connections only), Events and Projects.
 //
 // A hidden-post notice's link pins that post (yours, hidden after a report) at the top of your own
@@ -10,7 +11,7 @@
 // Web counterparts: frontend/src/lib/pages/ProfilePage.tsx (tab panels), ProfilePosts.tsx (hiddenPost),
 // PostsOverview.css (.hidden-post-pin),
 // ProfilePage.css, frontend/src/lib/components/ProfileCards.tsx, ProfileCards.css,
-// frontend/src/lib/components/PrivateMessengers.tsx, OwnSharedProfile.tsx, frontend/src/lib/mutual.ts,
+// frontend/src/lib/components/PrivateMessengers.tsx, PublicLinks.tsx, frontend/src/lib/mutual.ts,
 // ProfileCard.tsx/.css (familiar faces), GatheringCard.tsx (events), ProjectCard.tsx/.css
 // About me interests: frontend/src/lib/components/InterestChips.tsx (Features/Interests).
 import SwiftUI
@@ -252,7 +253,10 @@ struct ProfileTabContent: View {
             ForEach(items) { project in
                 ProfileProjectCard(project: project) { openProject(project.id) }
             }
-            if items.isEmpty { emptyLine("No shared projects to show yet.") }
+            if items.isEmpty {
+                emptyLine(own ? "You haven’t added any projects yet. Tap + to create one." : "No projects yet.")
+                    .accessibilityIdentifier("profile-projects-empty")
+            }
         }
         .onAppear { model.loadProjects(of: personKey) }
     }
@@ -269,6 +273,11 @@ struct ProfileTabContent: View {
 
 // MARK: About me
 
+/// About me. Your own: edited in place (OwnAboutView.swift). Someone else's (web ProfilePage):
+/// people you've met see their messenger circles, their private text (else the public one) and
+/// "From <their private home city>"; everyone else their public links and public text. The
+/// "From" line shows only a city (no handle). A listed person's public text and links come with
+/// their single profile (`directory_person`), fetched when this opens.
 struct ProfileAboutMe: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
@@ -276,34 +285,58 @@ struct ProfileAboutMe: View {
     let own: Bool
 
     var body: some View {
+        if own {
+            OwnAboutView()
+        } else {
+            others
+                .task(id: person.id) { await model.loadPublicDetails(person.id) }
+        }
+    }
+
+    @ViewBuilder private var others: some View {
+        let met = CircleOrder.isMet(person)
+        let shown = model.withPublicDetails(person)
+        let first = ProfileInfo.firstName(person.name)
+        let text = OwnAbout.text(shown, connected: met)
         VStack(spacing: 18) {
-            if own, model.guest.isLive, let live = model.guest.live {
-                OwnSharedMessengersView(live: live)
-                    .frame(maxWidth: 400)
-                    .frame(maxWidth: .infinity)
-            }
-            if !own && CircleOrder.isMet(person) {
+            if met {
                 PrivateMessengersView(person: person, shared: model.guest.isLive ? [] : PrivateMessengers.fixtureSharedEntries(person))
+            } else if let links = shown.publicLinks, !links.isEmpty {
+                // What everyone sees: the links they marked public (web PublicLinks).
+                PublicLinksView(links: links)
             }
             ProfilePanel {
-                Text("A little about \(own ? "me" : ProfileInfo.firstName(person.name))")
+                Text("A little about \(first)")
                     .font(.lexend(20, .bold))
                     .accessibilityAddTraits(.isHeader)
-                Text(person.about).font(.lexend(16))
+                if text.isEmpty {
+                    Text(OwnAbout.empty(firstName: first, own: false))
+                        .font(.lexend(16)).foregroundStyle(theme.muted)
+                        .accessibilityIdentifier("profile-about-empty")
+                } else {
+                    Text(text).font(.lexend(16))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("profile-about-text")
+                }
+                // Story (StoryViews.swift): prompt cards, linked project, highlighted photos.
+                EmptyView()
                 // Public first, then private ones for people they've met; shared ones are
                 // highlighted (compared on this device; Features/Interests/InterestViews.swift).
-                InterestChipsView(items: Interests.visible(person, own: own, met: CircleOrder.isMet(person)),
-                                  mine: model.myInterestKeys, own: own)
-                Rectangle().fill(theme.line).frame(height: 1)
-                Text(ProfileInfo.fromLine(person))
-                    .font(.lexend(16)).foregroundStyle(theme.muted).lineSpacing(9)
-                if !own && !CircleOrder.isMet(person) {
+                InterestChipsView(items: Interests.visible(person, own: false, met: met),
+                                  mine: model.myInterestKeys, own: false)
+                if let from = OwnAbout.fromLine(city: OwnAbout.city(shown, connected: met), country: person.country) {
+                    Rectangle().fill(theme.line).frame(height: 1)
+                    Text(from)
+                        .font(.lexend(16)).foregroundStyle(theme.muted).lineSpacing(9)
+                        .accessibilityIdentifier("profile-about-city")
+                }
+                if !met {
                     Text("Personal contact details are shared after a meeting request is accepted.")
                         .font(.lexend(16)).foregroundStyle(theme.muted).lineSpacing(9)
                 }
             }
             .foregroundStyle(theme.ink)
-            if !own && CircleOrder.isMet(person) {
+            if met {
                 ProfileCardsView(person: person)
             }
         }
@@ -442,6 +475,7 @@ struct ProfileProjectCard: View {
                         // Real and composed projects keep their media in the post media store.
                         if (project.mediaCount ?? 0) > 0, let cover = model.itemAttachments(project.id).first {
                             LocalPostImage(attachment: cover, thumbnail: true)
+                                .overlay(alignment: .topTrailing) { if project.ai == true { AiLabel().padding(8) } }
                         } else if !project.image.isEmpty {
                             WebPhoto(path: project.image, placeholderKey: "project/\(project.id)")
                         } else {

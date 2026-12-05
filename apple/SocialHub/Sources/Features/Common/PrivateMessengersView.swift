@@ -7,13 +7,17 @@
 // `PrivateMessengersView`: a SocialHub person (your additions live in your contact record
 // linked to their profile, hidden from contact lists) or a saved contact (its own fields).
 // Saved through the app's contact save path (AppModel.saveContact → backend.contacts).
-// `OwnSharedMessengersView`: your own profile, "People who scan your QR see these", stored
-// end-to-end encrypted through the core (`profile_shared_set`, read via `profile`).
+// `OwnSharedMessengersView`: your own About me, "Ways to reach me": each circle opens its link,
+// "+" adds one, stored end-to-end encrypted for people you've met (`profile_shared_set`, read via
+// `profile`; the fixtures demo keeps a copy on the device). Accounts may mark one "Show to everyone
+// on my public profile": it is also written to the public profile's `links` and carries a small
+// globe (owner request, 5 Dec 2026).
 // Validation and order: SocialHubKit PrivateMessengers.swift / PrivateProfile.swift. The type
 // choice uses custom chips, not a stock Picker.
 //
 // Web counterparts: frontend/src/lib/components/PrivateMessengers.tsx, PrivateMessengers.css,
-// frontend/src/lib/components/OwnSharedProfile.tsx, frontend/src/lib/private-messengers.ts,
+// frontend/src/lib/components/OwnSharedProfile.tsx, AboutField.tsx (GlobeIcon, LockIcon),
+// frontend/src/lib/own-profile.ts (publicLinkOf, isPublic), frontend/src/lib/private-messengers.ts,
 // frontend/src/lib/components/PlatformIcon.tsx
 import SwiftUI
 import SocialHubKit
@@ -23,6 +27,8 @@ struct MessengerEditing: Equatable {
     var field: PrivateMessengers.Field
     var value: String
     var replacing: String?
+    /// Own About me (accounts): "Show to everyone on my public profile".
+    var isPublic = false
 }
 
 struct PrivateMessengersView: View {
@@ -97,62 +103,147 @@ struct PrivateMessengersView: View {
     }
 }
 
-/// Your own profile (live accounts and guests): the messengers people see after scanning
-/// your QR, end-to-end encrypted in your private profile.
+/// Your own About me (accounts, guests and the fixtures demo): "Ways to reach me", end-to-end
+/// encrypted in your private profile for people you've met; accounts can show one to everyone
+/// (web OwnSharedProfile.tsx).
 struct OwnSharedMessengersView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    let live: LiveSession
+    let store: OwnProfileStore
     @State private var shared: JSONValue?
+    @State private var status = ""
+
+    private var publicLinks: [PublicLink] { model.ownPublicProfile?.links ?? [] }
 
     var body: some View {
         Group {
             if let shared {
+                let entries = PrivateProfile.ownEntries(shared)
                 VStack(spacing: 10) {
-                    Text("Ways to reach me")
+                    Text(OwnAbout.messengersHeading)
                         .font(.lexend(18, .semibold)).foregroundStyle(theme.ink)
                         .accessibilityAddTraits(.isHeader)
-                    Text("People who scan your QR see these")
+                    MessengerCirclesView(entries: entries, locks: false,
+                                         addLabel: "Add a way to reach you",
+                                         onSave: { await save($0, base: shared) },
+                                         onRemove: { await remove($0, base: shared) },
+                                         opensLinks: true,
+                                         publicIds: store.account
+                                            ? Set(entries.filter { OwnAbout.isPublic($0, links: publicLinks) }.map(\.id)) : [],
+                                         allowsPublic: store.account)
+                    Text(OwnAbout.messengersHint(account: store.account))
                         .font(.lexend(13))
                         .foregroundStyle(theme.muted)
                         .multilineTextAlignment(.center)
                         .accessibilityIdentifier("own-shared-hint")
-                    MessengerCirclesView(entries: PrivateProfile.ownEntries(shared), locks: false,
-                                         addLabel: "Add a way to reach you",
-                                         onSave: { await save($0, base: shared) },
-                                         onRemove: { await remove($0, base: shared) })
+                    if !status.isEmpty {
+                        Text(status)
+                            .font(.lexend(13))
+                            .foregroundStyle(theme.muted)
+                            .multilineTextAlignment(.center)
+                            .accessibilityIdentifier("own-shared-status")
+                    }
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Shared with people who scan your QR")
                 .accessibilityIdentifier("own-shared-messengers")
             }
         }
-        .task { shared = (try? await live.sharedProfile()) ?? [:] }
+        .task {
+            shared = (try? await store.shared()) ?? [:]
+            if store.account, let fields = try? await store.publicFields?() { model.ownPublicProfile = fields }
+        }
     }
 
-    private func store(_ draft: ContactDraft, base: JSONValue) async -> Bool {
-        do {
-            shared = try await live.setSharedProfile(PrivateProfile.sharedObject(base, with: draft))
-            return true
-        } catch {
-            if CoreErrors.code(error) != CoreError.profileRequired.code { model.notify(CoreErrors.message(error)) }
-            return false
+    /// Saves the private list, then the public links that still exist (and the one added or
+    /// changed; web OwnSharedProfile `store`).
+    private func persist(_ change: @escaping @MainActor (ContactDraft) -> ContactDraft?, base: JSONValue,
+                       replacing: String? = nil, publish: Bool? = nil) async throws {
+        let before = PrivateProfile.ownEntries(base)
+        let saved = try await store.updateShared { current in
+            guard let next = change(PrivateProfile.ownDraft(current)) else { return current }
+            return PrivateProfile.sharedObject(current, with: next)
         }
+        shared = saved
+        guard store.account else { return }
+        let links = OwnAbout.publicLinks(before: before, after: PrivateProfile.ownEntries(saved), replacing: replacing,
+                                         publish: publish, current: publicLinks)
+        if links != publicLinks { model.ownPublicProfile = try await store.updatePublic(.links(links)) }
     }
 
     private func save(_ current: MessengerEditing, base: JSONValue) async -> String? {
-        switch PrivateMessengers.with(PrivateProfile.ownDraft(base), current.field, current.value, replacing: current.replacing) {
-        case .error(let message):
-            return message
-        case .draft(let next):
-            guard await store(next, base: base) else { return "" }
-            model.notify("Saved. People who scan your QR will see it.")
-            return nil
+        var problem: String?
+        status = ""
+        do {
+            try await persist({ draft in
+                switch PrivateMessengers.with(draft, current.field, current.value, replacing: current.replacing) {
+                case .error(let message): problem = message; return nil
+                case .draft(let next): return next
+                }
+            }, base: base, replacing: current.replacing, publish: current.isPublic)
+        } catch {
+            if CoreErrors.code(error) == CoreError.profileRequired.code { return "" }
+            return OwnAbout.errorText(error)
         }
+        if let problem { return problem }
+        status = OwnAbout.messengerSaved(public: store.account && current.isPublic)
+        AccessibilityNotification.Announcement(status).post()
+        return nil
     }
 
     private func remove(_ entry: PrivateMessengers.Entry, base: JSONValue) async {
-        _ = await store(PrivateMessengers.without(PrivateProfile.ownDraft(base), entry.id), base: base)
+        do {
+            try await persist({ PrivateMessengers.without($0, entry.id) }, base: base)
+            status = "\(entry.field.label) removed."
+        } catch {
+            status = OwnAbout.errorText(error)
+        }
+    }
+}
+
+/// The small outline globe (web AboutField `GlobeIcon`, 16pt viewBox).
+struct GlobeGlyph: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.addEllipse(in: CGRect(x: 1.8, y: 1.8, width: 12.4, height: 12.4))
+        p.move(to: CGPoint(x: 1.8, y: 8)); p.addLine(to: CGPoint(x: 14.2, y: 8))
+        p.move(to: CGPoint(x: 8, y: 1.8))
+        p.addCurve(to: CGPoint(x: 8, y: 14.2), control1: CGPoint(x: 10, y: 3.8), control2: CGPoint(x: 10, y: 12.2))
+        p.move(to: CGPoint(x: 8, y: 1.8))
+        p.addCurve(to: CGPoint(x: 8, y: 14.2), control1: CGPoint(x: 6, y: 3.8), control2: CGPoint(x: 6, y: 12.2))
+        let scale = min(rect.width, rect.height) / 16
+        return p.applying(CGAffineTransform(scaleX: scale, y: scale).translatedBy(x: rect.minX / scale, y: rect.minY / scale))
+    }
+}
+
+/// The small closed padlock (web AboutField `LockIcon`, 16pt viewBox): a filled body and an
+/// outlined shackle.
+struct LockGlyph: View {
+    var size: CGFloat = 12
+    var body: some View {
+        ZStack {
+            LockShape(body: true).fill()
+            LockShape(body: false).stroke(lineWidth: 1.6 * size / 16)
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
+    }
+
+    private struct LockShape: Shape {
+        let body: Bool
+        func path(in rect: CGRect) -> Path {
+            var p = Path()
+            if body {
+                p.addRoundedRect(in: CGRect(x: 3, y: 7, width: 10, height: 7), cornerSize: CGSize(width: 1.5, height: 1.5))
+            } else {
+                p.move(to: CGPoint(x: 5, y: 7))
+                p.addLine(to: CGPoint(x: 5, y: 5))
+                p.addArc(center: CGPoint(x: 8, y: 5), radius: 3, startAngle: .degrees(180), endAngle: .degrees(0), clockwise: false)
+                p.addLine(to: CGPoint(x: 11, y: 7))
+            }
+            let scale = min(rect.width, rect.height) / 16
+            return p.applying(CGAffineTransform(scaleX: scale, y: scale).translatedBy(x: rect.minX / scale, y: rect.minY / scale))
+        }
     }
 }
 
@@ -169,6 +260,12 @@ struct MessengerCirclesView: View {
     /// nil when saved; an error to show otherwise ("" keeps the form open without a message).
     let onSave: (MessengerEditing) async -> String?
     let onRemove: (PrivateMessengers.Entry) async -> Void
+    /// Circles open their links (a person's About; your own About me). Default: with locks.
+    var opensLinks: Bool? = nil
+    /// Your own About me: ids of the entries also on your public profile (a small globe).
+    var publicIds: Set<String> = []
+    /// Your own About me (accounts): the "Show to everyone" choice in the form.
+    var allowsPublic = false
 
     @State private var editing: MessengerEditing?
     @State private var editMode = false
@@ -245,20 +342,21 @@ struct MessengerCirclesView: View {
                     if editMode && mine(entry) {
                         Button {
                             let value = entry.profilePlatform != nil || entry.field == .signal ? entry.href ?? entry.value : entry.value
-                            start(MessengerEditing(field: entry.field, value: value, replacing: entry.id))
+                            start(MessengerEditing(field: entry.field, value: value, replacing: entry.id,
+                                                   isPublic: publicIds.contains(entry.id)))
                         } label: {
                             icon(entry)
                         }
                         .buttonStyle(.pressableFlat)
                         .accessibilityLabel("Edit \(entry.field.label) \(entry.value)")
                         .accessibilityIdentifier("private-edit-\(entry.field.rawValue)")
-                    } else if locks, let href = entry.href, let url = URL(string: href) {
+                    } else if opensLinks ?? locks, let href = entry.href, let url = URL(string: href) {
                         Button { openURL(url) } label: { icon(entry) }
                             .buttonStyle(.pressableFlat)
                             .accessibilityLabel(openLabel(entry) + privacy)
                             .accessibilityValue(locked ? "private" : "shared")
                             .accessibilityIdentifier("messenger-\(entry.field.rawValue)")
-                    } else if locks && entry.field == .signal {
+                    } else if (opensLinks ?? locks) && entry.field == .signal {
                         Button {
                             model.notify(Pasteboard.copy(entry.value) ? "Signal username copied." : "Couldn’t copy the Signal username.")
                         } label: { icon(entry) }
@@ -290,6 +388,19 @@ struct MessengerCirclesView: View {
                     .offset(x: 42, y: -4)
                     .accessibilityLabel("Remove \(entry.field.label) \(entry.value)")
                     .accessibilityIdentifier("private-remove-\(entry.field.rawValue)")
+                }
+                if !editMode && publicIds.contains(entry.id) {
+                    // Also on the public profile (web `.public-badge`).
+                    GlobeGlyph()
+                        .stroke(theme.accent, lineWidth: 1.1)
+                        .frame(width: 11, height: 11)
+                        .frame(width: 18, height: 18)
+                        .background(Circle().fill(theme.surface))
+                        .overlay(Circle().strokeBorder(theme.line, lineWidth: 1))
+                        .offset(x: 42, y: 32)
+                        .allowsHitTesting(false)
+                        .accessibilityHidden(true)
+                        .accessibilityIdentifier("messenger-public-\(entry.field.rawValue)")
                 }
             }
             .frame(width: 64, height: 48, alignment: .topLeading)
@@ -360,6 +471,33 @@ struct MessengerCirclesView: View {
                 .focused($focused)
                 .onSubmit(save)
                 .accessibilityIdentifier("private-input")
+            if allowsPublic {
+                // A custom check row, not a stock Toggle (web `.public-toggle` checkbox).
+                Button { editing?.isPublic.toggle() } label: {
+                    HStack(spacing: 8) {
+                        RoundedRectangle(cornerRadius: 4, style: .continuous)
+                            .fill(current.isPublic ? theme.accent : theme.surface)
+                            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .strokeBorder(current.isPublic ? theme.accent : theme.line, lineWidth: 1.5))
+                            .overlay {
+                                if current.isPublic {
+                                    ProfileGlyph(kind: .check, size: 14).foregroundStyle(theme.inverse)
+                                }
+                            }
+                            .frame(width: 18, height: 18)
+                        Text(OwnAbout.showToEveryone).font(.lexend(14)).foregroundStyle(theme.ink)
+                        Spacer(minLength: 0)
+                    }
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressableFlat)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(OwnAbout.showToEveryone)
+                .accessibilityAddTraits(current.isPublic ? [.isButton, .isSelected] : .isButton)
+                .accessibilityValue(current.isPublic ? "On" : "Off")
+                .accessibilityIdentifier("private-public-toggle")
+            }
             if !error.isEmpty {
                 Text(error)
                     .font(.lexend(13))

@@ -16,9 +16,12 @@ struct VisibleProfileMedia {
     let path: String
     let kind: ProfileMediaKind
     let origin: CGRect?
+    /// Whose picture (a real account's stored picture loads in its large size).
+    var personId: String? = nil
 }
 
 struct ReadOnlyProfileMediaViewer: View {
+    @Environment(AppModel.self) private var model
     let selection: VisibleProfileMedia
     let close: () -> Void
 
@@ -26,7 +29,11 @@ struct ReadOnlyProfileMediaViewer: View {
         FullProfileMediaViewer(title: selection.kind == .picture ? "Profile picture" : "Profile background",
                                picture: true, origin: selection.origin, close: close) {
             FullscreenProfilePicture { expanded in
-                if let url = URL(string: selection.path), url.scheme == "https" || url.scheme == "http" {
+                if selection.kind == .picture, ProfileImageStore.isPath(selection.path), let person = selection.personId {
+                    // A real account's picture in its large size (docs/specs/profile-images.md "Sizes").
+                    SizedProfileImageFill(live: model.guest.live, person: person, shown: selection.path, size: .large,
+                                          contentMode: expanded ? .fit : .fill)
+                } else if let url = URL(string: selection.path), url.scheme == "https" || url.scheme == "http" {
                     AsyncImage(url: url) { phase in
                         if let image = phase.image { image.resizable().aspectRatio(contentMode: expanded ? .fit : .fill) }
                         else { ProgressView() }

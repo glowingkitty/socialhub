@@ -16,8 +16,11 @@
 // Web counterparts: frontend/src/lib/pages/ProfilePage.tsx, ProfilePage.css,
 // frontend/src/lib/components/ProfileHeader.tsx, frontend/src/lib/circle-order.ts (relationOf),
 // frontend/src/lib/mutual.ts, frontend/src/lib/scroll-idle.ts (controls come back),
-// frontend/src/lib/request-chats.ts (requestChatFor). Guests use this same page for their own
-// profile (local username, person glyph, Edit profile renames, Posts with the composer).
+// frontend/src/lib/request-chats.ts (requestChatFor), frontend/src/lib/components/LegacyPicturePrompt.tsx.
+// Guests use this same page for their own profile (private name, person glyph, Posts with the
+// composer). Your own profile has no Edit profile button (owner request, 5 Dec 2026): About me
+// is edited in place (OwnAboutView.swift), the name in the header jumps there, and the picture
+// and background (accounts) open their sheets, each with a small camera badge.
 import SwiftUI
 import SocialHubKit
 
@@ -61,6 +64,8 @@ struct ProfilePage: View {
     @State private var pendingMet = false
     @State private var composeRequest = 0
     @State private var composeTap: PostComposerTap?
+    /// The header's name was tapped: About me scrolls to the name field.
+    @State private var nameScroll = 0
 
     private var own: Bool { personId == "me" }
     /// This profile's Posts tab as a list (post places open its own map; web ProfilePosts `scope`).
@@ -160,6 +165,13 @@ struct ProfilePage: View {
                         .overlay(alignment: .topLeading) {
                             if own && model.topRoute?.isOwnProfile != true { ownBack.padding(.leading, 20).padding(.top, 19) }
                         }
+                    // A picture saved before the three sizes: one gentle line with Replace (web
+                    // LegacyPicturePrompt, own profile only).
+                    if own {
+                        LegacyPicturePrompt(live: model.guest.live) { openMediaSheet(.picture) }
+                            .frame(width: contentWidth)
+                            .padding(.bottom, 12)
+                    }
                     // Profile verification: a gentle recommendation on the own profile (web ProfilePage).
                     if own && model.showsVerifyCard {
                         VerifyProfileCardView(expired: model.verificationStatus?.state == .expired,
@@ -239,6 +251,11 @@ struct ProfilePage: View {
                 reader.scrollTo(destination.id, anchor: UnitPoint(x: 0.5, y: wide ? 0.13 : 0.18))
             }
             .onChange(of: metRequest) { _, _ in revealMetHere(reader) }
+            .onChange(of: nameScroll) { _, _ in
+                DispatchQueue.main.async {
+                    animate(reduced, Motion.page(reduced:)) { reader.scrollTo(OwnAboutView.nameAnchor, anchor: .center) }
+                }
+            }
             .onChange(of: mapOpen) { _, expanded in
                 if expanded {
                     animate(reduced, Motion.page(reduced:)) { reader.scrollTo("profile-tabs", anchor: UnitPoint(x: 0.5, y: 0.18)) }
@@ -405,12 +422,15 @@ struct ProfilePage: View {
                           mediaEditable: ownMediaEditable,
                           onEditPicture: ownMediaEditable ? { openMediaSheet(.picture, origin: $0) }
                             : person.avatar.isEmpty ? nil : { origin in
-                                model.visibleProfileMedia = VisibleProfileMedia(path: person.avatar, kind: .picture, origin: origin)
+                                model.visibleProfileMedia = VisibleProfileMedia(path: person.avatar, kind: .picture, origin: origin,
+                                                                                personId: person.id)
                             },
                           onEditBackground: ownMediaEditable && model.guest.live?.profileBackgroundsAvailable == true
                             ? { openMediaSheet(.background) } : background.map { shown in
                                 { model.visibleProfileMedia = VisibleProfileMedia(path: shown.header, kind: .background, origin: nil) }
                             },
+                          badges: own && ownMediaEditable,
+                          onEditName: own ? { editName() } : nil,
                           cornerTop: own && model.topRoute?.isOwnProfile != true ? 72 : (topOffset > 0 ? 118 : 72)) {
             actions(person)
         }
@@ -438,20 +458,20 @@ struct ProfilePage: View {
         model.guest.profileMediaSheet = kind
     }
 
+    /// The header's name: About me opens and its private-name field starts editing (web
+    /// ProfilePage `onEditName`).
+    private func editName() {
+        Haptics.tap()
+        model.ownNameEditPending = true
+        if tab != .aboutMe { preferences.tab.wrappedValue = .aboutMe }
+        nameScroll += 1
+    }
+
     @ViewBuilder
     private func actions(_ person: Person) -> some View {
         if own {
-            ProfileEditButton {
-                if model.guest.active {
-                    // A guest's "Edit profile": the username sheet (a shell overlay) instead of the editor.
-                    withAnimation(Motion.fade) { model.guest.renameOpen = true }
-                } else if model.guest.live?.profileImagesAvailable == true {
-                    // An account's "Edit profile": the private and public photo (web ProfilePage sheet).
-                    withAnimation(Motion.fade) { model.guest.profileImagesOpen = true }
-                } else {
-                    animate(reduced, Motion.page(reduced:)) { model.push(.editProfile) }
-                }
-            }
+            // No Edit profile button: everything is edited in place (owner request, 5 Dec 2026).
+            EmptyView()
         } else if model.isFiller(person: person) {
             // Demo filler: no follow, connection or message (web ProfileHeader `readOnly` + DummyHint).
             DummyHint(DemoFiller.Hint.profile)

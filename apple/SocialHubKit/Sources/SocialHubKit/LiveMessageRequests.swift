@@ -7,7 +7,8 @@
 // Web counterparts: frontend/src/lib/public-directory.ts (directory, requests, settings calls),
 // frontend/src/lib/components/MessageRequestCards.tsx (accept/decline/block),
 // frontend/src/lib/request-chats.ts (send), MessageRequestSettings.tsx,
-// PublicProfileForm.tsx, frontend/src/lib/components/EmailSettings.tsx (New message requests)
+// PublicProfileForm.tsx, frontend/src/lib/components/EmailSettings.tsx (New message requests),
+// frontend/src/lib/own-profile.ts (updatePublic: only the keys passed)
 import Foundation
 
 extension LiveSession {
@@ -43,6 +44,13 @@ extension LiveSession {
         }
         let point: JSONValue = cityPoint.map { .array([.number($0.latitude), .number($0.longitude)]) } ?? .null
         return OwnPublicProfile(try await call("public_profile_set", ["name": value(name), "city": value(city), "city_point": point]))
+    }
+
+    /// Changes only the fields in `change` (name, city and its centre, "about me", public links);
+    /// the others keep their value. The public text is checked against the community guidelines
+    /// first (`about_guidelines`, `about_check_unavailable`).
+    public func setPublicProfile(_ change: PublicProfileChange) async throws -> OwnPublicProfile {
+        OwnPublicProfile(try await call("public_profile_set", .object(change.args)))
     }
 
     public func discoverySettings() async throws -> DiscoverySettings {

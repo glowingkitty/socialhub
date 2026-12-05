@@ -9,7 +9,9 @@
 // visible part of the big circle, cut by that circle (the accent colour shows until it is
 // decoded; no layout shift), with "AI generated" small in the left corner below the back button.
 // On your own profile (accounts) the picture and the background are tap targets for the
-// Profile pictures / Backgrounds sheets, hinted by a camera and a pencil badge.
+// Profile pictures / Backgrounds sheets, each hinted by a small camera badge (never on other
+// people's profiles); your name is a tap target that edits it in place in About me (owner
+// request, 5 Dec 2026). There is no Edit profile button any more.
 //
 // Web counterparts: frontend/src/lib/components/ProfileHeader.tsx, ProfileHeader.css,
 // BackgroundImage.tsx,
@@ -146,6 +148,7 @@ struct ProfileGlyph: View {
 
 struct ProfileHeaderView<Actions: View>: View {
     @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
     let name: String
     /// The own profile: "@username" small under the private name (web `data-profile-handle`).
     var handle: String? = nil
@@ -175,6 +178,10 @@ struct ProfileHeaderView<Actions: View>: View {
     var mediaEditable = true
     var onEditPicture: ((CGRect) -> Void)? = nil
     var onEditBackground: (() -> Void)? = nil
+    /// Own profile of an editable account: the camera badges on the picture and background.
+    var badges = false
+    /// Own profile: tapping the name edits it in place in About me.
+    var onEditName: (() -> Void)? = nil
     /// Top of the "AI generated" corner label (below the back button); the pencil badge sits 12 lower.
     var cornerTop: CGFloat = 72
     @ViewBuilder var actions: () -> Actions
@@ -183,13 +190,18 @@ struct ProfileHeaderView<Actions: View>: View {
         VStack(spacing: 0) {
             portrait
             HStack(alignment: .center, spacing: 6) {
-                Text(name)
-                    .font(.lexend(25, .bold, relativeTo: .title))
-                    .foregroundStyle(theme.ink)
-                    .multilineTextAlignment(.center)
-                    .lineSpacing(2)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("profile-name")
+                if let onEditName {
+                    Button(action: onEditName) { nameText.padding(.horizontal, 4) }
+                        .buttonStyle(.pressableFlat)
+                        .accessibilityLabel(name)
+                        .accessibilityHint("Edit your name")
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("profile-name")
+                } else {
+                    nameText
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("profile-name")
+                }
                 // Profile verification (web VerifiedBadge in ProfileHeader's h1).
                 if let badge { VerifiedBadgeView(at: badge.at, size: 21) }
             }
@@ -255,6 +267,14 @@ struct ProfileHeaderView<Actions: View>: View {
         }
     }
 
+    private var nameText: some View {
+        Text(name)
+            .font(.lexend(25, .bold, relativeTo: .title))
+            .foregroundStyle(theme.ink)
+            .multilineTextAlignment(.center)
+            .lineSpacing(2)
+    }
+
     /// The oversized circle crossing the top and both sides (Figma 144:1577), with the background
     /// in its visible part and, on your own profile, the background's tap target.
     private var curve: some View {
@@ -285,6 +305,16 @@ struct ProfileHeaderView<Actions: View>: View {
                     .accessibilityLabel(mediaEditable ? ProfileMediaKind.background.editLabel : "View profile background")
                     .accessibilityIdentifier("profile-change-background")
                 }
+                if onEditBackground != nil && badges {
+                    // Just inside the curved bottom edge, towards the right (web ProfileHeader
+                    // `--bg-badge-x/y`: dx = min(width/2 − 30, rx·0.72), 44 above the edge).
+                    let rx = rect.width / 2, ry = rect.height / 2
+                    let dx = min(proxy.size.width / 2 - 30, rx * 0.72)
+                    let edge = rect.midY + ry * sqrt(max(0, 1 - pow(dx / max(rx, 1), 2)))
+                    ProfileEditBadge()
+                        .offset(x: proxy.size.width / 2 + dx - 40, y: max(8, edge - 44))
+                        .accessibilityIdentifier("profile-background-badge")
+                }
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
         }
@@ -299,7 +329,7 @@ struct ProfileHeaderView<Actions: View>: View {
                     .clipShape(Circle())
             } else if let photo, ProfileImageStore.isPath(photo) {
                 // A real account's profile picture (theirs or your own).
-                ProfileImageFill(path: photo)
+                SizedProfileImageFill(live: model.guest.live, person: personId ?? "me", shown: photo, size: .medium)
                     .frame(width: 170, height: 170)
                     .clipShape(Circle())
             } else if let photo, !photo.isEmpty {
@@ -342,6 +372,15 @@ struct ProfileHeaderView<Actions: View>: View {
                     .accessibilityLabel(mediaEditable ? ProfileMediaKind.picture.editLabel : "View profile picture")
                     .accessibilityIdentifier("profile-change-pictures")
                 }
+            }
+        }
+        .overlay(alignment: .bottomTrailing) {
+            // At the circle's 45° point (web `.portrait-badge`: right/bottom 14.6% − 16px).
+            if onEditPicture != nil && badges {
+                ProfileEditBadge()
+                    .padding(.trailing, 170 * 0.146 - 16)
+                    .padding(.bottom, 170 * 0.146 - 16)
+                    .accessibilityIdentifier("profile-picture-badge")
             }
         }
     }
@@ -406,23 +445,40 @@ struct ProfilePrimaryAction: View {
     }
 }
 
-/// Own profile: "Edit profile".
-struct ProfileEditButton: View {
+/// Own profile: the small camera badge on the picture and the background (decorative; the
+/// picture and background buttons carry the labels). 32pt surface circle, 2pt page-coloured
+/// border, small shadow, an original outline camera (web ProfileHeader `CameraIcon`).
+struct ProfileEditBadge: View {
     @Environment(\.theme) private var theme
-    let action: () -> Void
     var body: some View {
-        Button(action: action) {
-            Text("Edit profile")
-                .font(.lexend(16, .bold))
-                .foregroundStyle(theme.ink)
-                .padding(.vertical, 8).padding(.horizontal, 7)
-                .frame(width: 168)
-                .frame(minHeight: 44)
-                .background(RoundedRectangle(cornerRadius: 13.6, style: .continuous).fill(theme.accentSoft))
-                .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-        }
-        .buttonStyle(.pressable)
-        .accessibilityIdentifier("edit-profile")
+        CameraGlyph()
+            .stroke(theme.ink, style: StrokeStyle(lineWidth: 2 * 16 / 24, lineCap: .round, lineJoin: .round))
+            .frame(width: 16, height: 16)
+            .frame(width: 32, height: 32)
+            .background(Circle().fill(theme.surface))
+            .overlay(Circle().strokeBorder(theme.page, lineWidth: 2))
+            .shadow(color: .black.opacity(0.2), radius: 2, x: 0, y: 1)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The outline camera in a 24pt viewBox: body `M4 8h3l1.6-2.2h6.8L17 8h3v11H4z`, lens r 3.4.
+struct CameraGlyph: Shape {
+    func path(in rect: CGRect) -> Path {
+        var p = Path()
+        p.move(to: CGPoint(x: 4, y: 8))
+        p.addLine(to: CGPoint(x: 7, y: 8))
+        p.addLine(to: CGPoint(x: 8.6, y: 5.8))
+        p.addLine(to: CGPoint(x: 15.4, y: 5.8))
+        p.addLine(to: CGPoint(x: 17, y: 8))
+        p.addLine(to: CGPoint(x: 20, y: 8))
+        p.addLine(to: CGPoint(x: 20, y: 19))
+        p.addLine(to: CGPoint(x: 4, y: 19))
+        p.closeSubpath()
+        p.addEllipse(in: CGRect(x: 12 - 3.4, y: 13.2 - 3.4, width: 6.8, height: 6.8))
+        let scale = min(rect.width, rect.height) / 24
+        return p.applying(CGAffineTransform(scaleX: scale, y: scale).translatedBy(x: rect.minX / scale, y: rect.minY / scale))
     }
 }
 

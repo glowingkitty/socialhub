@@ -166,29 +166,21 @@ final class GuestSocialUITests: SocialHubUITestCase {
             app.terminate()
         }
 
-        // Edit profile changes the private name (guests have no username).
+        // The name is edited in place in About me (guests have no username; no Edit profile
+        // button since 5 Dec 2026): tapping the header name starts editing it there.
         let app = guest("light", ["-SHLocalProfile", "Mika"])
         app.buttons["my-profile"].tap()
         waitFor(any(app, "own-profile"))
-        app.buttons["edit-profile"].tap()
-        waitFor(any(app, "rename-help"))
-        XCTAssertEqual(any(app, "rename-help").label, "You choose a public username when you create an account.")
-        let field = app.textFields["rename-name"]
-        // Focus the field (wait for the keyboard), clear "Mika" and type the new name.
+        XCTAssertFalse(app.buttons["edit-profile"].exists)
+        app.buttons["profile-name"].tap()
+        let field = app.textFields["name-private-input"]
         waitFor(field)
-        // Works with the software or a hardware keyboard: wait for the field's own focus.
-        var focused = false
-        for _ in 0..<5 where !focused {
-            field.tap()
-            Thread.sleep(forTimeInterval: 0.3)
-            focused = (field.value(forKey: "hasKeyboardFocus") as? Bool) ?? false
-        }
-        XCTAssertTrue(focused, "the rename field did not take keyboard focus")
+        XCTAssertFalse(any(app, "name-public").exists, "guests have only the private name")
         let current = (field.value as? String) ?? ""
         field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count + 2) + "Mika K.")
-        app.buttons["rename-save"].tap()
-        waitFor(any(app, "toast"))
-        XCTAssertEqual(any(app, "profile-name").label, "Mika K.")
+        app.buttons["name-private-save"].tap()
+        waitFor(any(app, "name-private-saved"))
+        XCTAssertEqual(app.buttons["profile-name"].label, "Mika K.")
     }
 
     /// The request cards replaced the slim row (docs/specs/invite-links.md): the fixture guest's

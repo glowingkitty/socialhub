@@ -18,7 +18,7 @@
 // Web counterparts: frontend/src/lib/components/AppShell.tsx, AppShell.css, frontend/src/lib/scroll-idle.ts,
 // LocalProfileSheet.tsx, NotificationBanner.tsx, InviteSheet.tsx, frontend/src/lib/legal/LegalDocument.tsx,
 // ActionsMenu.tsx, ReportDialog.tsx, frontend/src/lib/backend/AccountGate.tsx (SignupPhotos),
-// frontend/src/lib/pages/ProfilePage.tsx (Edit profile photos sheet),
+// frontend/src/lib/pages/ProfilePage.tsx (own profile edited in place, no Edit profile sheet),
 // frontend/src/App.tsx (AnimatedSections), frontend/src/lib/panels.ts
 import SwiftUI
 import SocialHubKit
@@ -111,7 +111,7 @@ struct AppShell: View {
             let backAtTop: Bool = {
                 guard !wide, let route = model.topRoute else { return false }
                 switch route {
-                case .chat, .shareProfile, .editProfile: return false
+                case .chat, .shareProfile: return false
                 default: return true
                 }
             }()
@@ -119,8 +119,8 @@ struct AppShell: View {
                 if !wide, case .chat = model.topRoute { return true }
                 return false
             }()
-            // The tab bar shows on phones everywhere but Share and Edit profile (and add contact).
-            let navShown = !wide && !fullScreen && !shareFull && model.topRoute != .editProfile
+            // The tab bar shows on phones everywhere but Share (and add contact).
+            let navShown = !wide && !fullScreen && !shareFull
             let chrome = ScrollChrome(hidden: hidden, locked: keepControlsVisible,
                                       collapse: !paneOpen && !hidden && !keepControlsVisible ? {
                                           if !desktopInteracting { chromeHidden = true }
@@ -208,9 +208,8 @@ struct AppShell: View {
                 // Phone-width detail pages cover the bottom bar like the web's context pane; a chat
                 // keeps it (web `.chat-pane-open .nav-position`).
                 // Every detail screen keeps the tab bar (owner request, 29 Nov 2026; web
-                // `.detail-pane-open .nav-position`); only Edit profile, a form, covers it.
-                let detailCoversNav = !wide && model.topRoute == .editProfile
-                if !fullScreen && !shareFull && !detailCoversNav {
+                // `.detail-pane-open .nav-position`).
+                if !fullScreen && !shareFull {
                     bottomChrome(paneOpen: paneOpen, wide: wide, navBottom: navBottom,
                                  safeBottom: proxy.safeAreaInsets.bottom, hidden: hidden || callScreenOpen)
                         .frame(width: paneOpen ? Self.listColumn : proxy.size.width)
@@ -268,14 +267,6 @@ struct AppShell: View {
                 if let link = model.inviteLink {
                     InviteSheet(link: link, close: { withAnimation(Motion.fade) { model.inviteLink = nil } })
                         .zIndex(28)
-                }
-                if model.guest.renameOpen {
-                    LocalRenameSheet(close: { withAnimation(Motion.fade) { model.guest.renameOpen = false } })
-                        .zIndex(29)
-                }
-                if model.guest.profileImagesOpen, let live = model.guest.live, live.isSignedIn {
-                    ProfileImagesSheet(live: live, close: { withAnimation(Motion.fade) { model.guest.profileImagesOpen = false } })
-                        .zIndex(29)
                 }
                 if let media = model.contactMedia {
                     ContactMediaViewer(selection: media, close: { model.contactMedia = nil })
@@ -448,8 +439,8 @@ struct AppShell: View {
             .animation(Motion.fade, value: model.inviteLink)
             .animation(Motion.fade, value: model.postDialog)
             .animation(Motion.fade, value: model.itemSheet)
-            .holdsShellControls(when: model.guest.prompt != nil || model.inviteLink != nil || model.guest.renameOpen
-                                || model.guest.profileImagesOpen || model.guest.live?.signupPhotoStep != nil
+            .holdsShellControls(when: model.guest.prompt != nil || model.inviteLink != nil
+                                || model.guest.live?.signupPhotoStep != nil
                                 || model.contactMedia != nil || model.visibleProfileMedia != nil || model.connectionScan != nil || model.guest.profileMediaSheet != nil || model.guest.live?.signupBackgroundStep == true
                                 || model.guest.live?.signupInterestsStep == true || model.signupInterestsOpen
                                 || model.guest.legalDoc != nil || model.postDialog != nil || model.postMenu != nil

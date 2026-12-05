@@ -27,6 +27,8 @@ extension LivePerson {
         person.avatarAi = picture != nil && pictureAi ? true : nil
         person.interests = interests
         person.privateInterests = privateInterests
+        person.privateAbout = privateAbout
+        person.privateHomeCity = privateHomeCity
         person.verified = picture != nil ? verified : nil
         person.background = background
         person.meetingPlace = meetingPlace

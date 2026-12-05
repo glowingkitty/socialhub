@@ -119,6 +119,14 @@ public struct Person: Codable, Hashable, Identifiable, Sendable {
     public var publicDirectory: Bool? = nil
     public var messageRequests: Bool? = nil
     public var distanceKm: Int? = nil
+    /// Public "about me" (everyone; checked against the community guidelines) and the messenger
+    /// links marked public (web `Person.publicAbout` / `publicLinks`; OwnAbout.swift).
+    public var publicAbout: String? = nil
+    public var publicLinks: [PublicLink]? = nil
+    /// A connection's "about me" and home city from their end-to-end encrypted private profile
+    /// (yours: your own; web `Person.privateAbout` / `privateHomeCity`).
+    public var privateAbout: String? = nil
+    public var privateHomeCity: String? = nil
 
     public var isCloseFriend: Bool { connected && closeFriend == true }
 }

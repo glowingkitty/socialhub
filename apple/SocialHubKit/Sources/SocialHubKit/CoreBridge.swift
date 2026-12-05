@@ -58,6 +58,13 @@ public enum CoreErrors {
         ("invalid_interest", "One of these interests isn’t available any more. Remove it and try again."),
         ("interest_check_required", "One of your public tags needs to be checked again: make it private, then public."),
         ("public_posting_paused", "You can’t add public tags while public posting is paused. Keep them private for now."),
+        // About me on the own profile: the public text and links (docs/specs/private-profile.md).
+        ("about_guidelines", "This text can’t be public: it breaks the community guidelines. Change it or keep it for people you’ve met."),
+        ("about_check_unavailable", "Public text can’t be checked right now, so it wasn’t saved. Try again later."),
+        ("invalid_public_about", "Keep the public text to 500 characters."),
+        ("invalid_public_link", "That link can’t be shown publicly. Use an https:// link."),
+        ("too_many_public_links", "You can show up to 8 ways to reach you publicly."),
+        ("private_profile_too_large", "That’s too much text for your profile. Shorten it a little."),
         ("message_rate_limited", "You’re sending messages very fast. Try again in a moment."),
         ("connection_rate_limited", "You’ve sent a lot of connection requests today. Try again tomorrow."),
         ("daily_connection_limit", "You’ve made a lot of new connections today. Try again tomorrow."),

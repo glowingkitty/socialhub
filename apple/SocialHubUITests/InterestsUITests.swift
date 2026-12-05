@@ -70,9 +70,13 @@ final class InterestsUITests: SocialHubUITestCase {
         XCTAssertEqual(any(app, "interest-chip-custom:Sourdough baking").value as? String, "private")
         XCTAssertFalse(any(app, "interests-in-common").exists, "nothing is “shared” on your own profile")
 
-        app.buttons["edit-profile"].tap()
-        waitFor(any(app, "edit-profile-page"))
-        let page = app.scrollViews.firstMatch
+        // Interests are edited right in About me (no Edit profile page since 5 Dec 2026).
+        let edit = app.buttons["own-about-edit-interests"]
+        reveal(edit, in: app.scrollViews["own-profile"])
+        XCTAssertEqual(edit.label, "Edit interests")
+        edit.tap()
+        waitFor(any(app, "interests-editor"))
+        let page = app.scrollViews["own-profile"]
         reveal(app.textFields["interest-search"], in: page)
 
         // Synonyms: "trekking" finds Hiking.
@@ -122,12 +126,13 @@ final class InterestsUITests: SocialHubUITestCase {
         XCTAssertEqual(tram.value as? String, "public")
         app.buttons["Remove Design"].tap()
         XCTAssertFalse(any(app, "interest-selected-design").exists)
-        let save = app.buttons["edit-save"]
+        let save = app.buttons["interests-save"]
         reveal(save, in: page)
         save.tap()
+        waitFor(any(app, "interests-save-note"))
+        app.buttons["interests-done"].tap()
 
         // Saved: public ones first (Tram spotting is now public), then the private ones.
-        openAboutMe(app)
         waitFor(any(app, "interest-chip-hiking"))
         XCTAssertFalse(any(app, "interest-chip-design").exists)
         XCTAssertEqual(any(app, "interest-chip-custom:Tram spotting").value as? String, "")
@@ -290,9 +295,11 @@ final class InterestsUITests: SocialHubUITestCase {
             let chips = any(app, "interest-chips")
             reveal(chips, in: app.scrollViews["own-profile"])
             snapshot(app, "\(device)-\(appearance)-interests-own-profile")
-            app.buttons["edit-profile"].tap()
-            waitFor(any(app, "edit-profile-page"))
-            reveal(app.textFields["interest-search"], in: app.scrollViews.firstMatch)
+            let edit = app.buttons["own-about-edit-interests"]
+            reveal(edit, in: app.scrollViews["own-profile"])
+            edit.tap()
+            waitFor(any(app, "interests-editor"))
+            reveal(app.textFields["interest-search"], in: app.scrollViews["own-profile"])
             search(app, "bouldering")
             waitFor(app.buttons["interest-option-climbing"])
             snapshot(app, "\(device)-\(appearance)-interests-picker-synonym")

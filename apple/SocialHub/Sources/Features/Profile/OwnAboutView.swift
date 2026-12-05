@@ -1,0 +1,223 @@
+// Your own About me, edited in place (owner request, 5 Dec 2026; replaces the Edit profile
+// sheets): ways to reach you, a little about you, your home city, your names and your interests.
+// Each field has a "People you've met" variant (the end-to-end encrypted private profile) and,
+// for accounts (and the fixtures demo profile), an "Everyone" one (the public profile; the public
+// text is checked against the community guidelines). Guests have only the private variants.
+// Saves go through one queue (`OwnProfileStore`, SocialHubKit OwnAbout.swift), so two fields
+// saved at once never overwrite each other. The fixtures demo also keeps its optional home
+// address for close friends here.
+//
+// Web counterparts: frontend/src/lib/components/OwnAbout.tsx, AboutField.tsx, AboutField.css,
+// OwnSharedProfile.tsx, InterestsEditor.tsx, InterestChips.tsx, frontend/src/lib/own-profile.ts,
+// frontend/src/lib/pages/ProfilePage.css (.own-about-group)
+import SwiftUI
+import SocialHubKit
+
+struct OwnAboutView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    /// Scroll target of "Your name" (the header's name tap).
+    static let nameAnchor = "own-about-name"
+
+    @State private var shared: JSONValue?
+    @State private var publicFields: OwnPublicProfile?
+    @State private var editingInterests = false
+    @State private var nameRequest = 0
+
+    private var store: OwnProfileStore { model.ownProfileStore }
+    private var account: Bool { store.account }
+
+    var body: some View {
+        let me = model.ownPerson
+        VStack(spacing: 18) {
+            OwnSharedMessengersView(store: store)
+                .frame(maxWidth: 400)
+                .frame(maxWidth: .infinity)
+            aboutGroup(me)
+            cityGroup(me)
+            // Story (StoryViews.swift): prompt cards, linked project, highlighted photos.
+            EmptyView()
+            nameGroup(me)
+            if !model.guest.isLive { DemoHomeAddressView() }
+            interestsGroup(me)
+        }
+        .foregroundStyle(theme.ink)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("own-about")
+        .task { await load() }
+        .onAppear(perform: takeNameRequest)
+        .onChange(of: model.ownNameEditPending) { _, _ in takeNameRequest() }
+    }
+
+    // MARK: Groups
+
+    private func group<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+        ProfilePanel(spacing: 14) {
+            Text(title).font(.lexend(20, .bold)).accessibilityAddTraits(.isHeader)
+            content()
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(title)
+    }
+
+    private func aboutGroup(_ me: Person) -> some View {
+        group(OwnAbout.aboutHeading) {
+            AboutFieldView(label: OwnAbout.met, marker: .lock,
+                           value: shared.map(OwnAbout.note) ?? me.privateAbout ?? "",
+                           placeholder: OwnAbout.aboutPrivatePlaceholder, maxLength: OwnAbout.privateAboutMax,
+                           multiline: true, hint: OwnAbout.aboutPrivateHint(account: account), identifier: "about-private") { text, _ in
+                shared = try await store.updateShared { OwnAbout.withNote($0, text) }
+            }
+            if account {
+                AboutFieldView(label: OwnAbout.everyone, marker: .globe, value: publicValue(\.about),
+                               placeholder: OwnAbout.aboutPublicPlaceholder, maxLength: OwnAbout.publicAboutMax,
+                               multiline: true, hint: OwnAbout.aboutPublicHint, identifier: "about-public") { text, _ in
+                    try await savePublic(.about(text))
+                }
+            }
+        }
+    }
+
+    private func cityGroup(_ me: Person) -> some View {
+        group(OwnAbout.cityHeading) {
+            AboutFieldView(label: OwnAbout.met, marker: .lock,
+                           value: shared.map(OwnAbout.homeCity) ?? me.privateHomeCity ?? "",
+                           placeholder: OwnAbout.cityPrivatePlaceholder, maxLength: OwnAbout.cityMax,
+                           city: true, identifier: "city-private") { label, picked in
+                let point = await pointOf(label, picked: picked)
+                shared = try await store.updateShared { OwnAbout.withHomeCity($0, label, point: point) }
+            }
+            if account {
+                AboutFieldView(label: OwnAbout.everyone, marker: .globe, value: publicValue(\.city),
+                               placeholder: OwnAbout.cityPublicPlaceholder, maxLength: OwnAbout.cityMax,
+                               city: true, hint: OwnAbout.cityPublicHint, identifier: "city-public") { label, picked in
+                    let point = await pointOf(label, picked: picked)
+                    try await savePublic(.city(label, point: point))
+                    // People re-sorts around the new city.
+                    model.directoryKey = ""
+                }
+            }
+        }
+    }
+
+    private func nameGroup(_ me: Person) -> some View {
+        group(OwnAbout.nameHeading) {
+            AboutFieldView(label: OwnAbout.met, marker: .lock,
+                           value: shared?["name"].text ?? me.privateName ?? (model.guest.isLive ? "" : me.name),
+                           placeholder: OwnAbout.namePrivatePlaceholder, maxLength: OwnAbout.privateNameMax,
+                           identifier: "name-private", startRequest: nameRequest) { name, _ in
+                let problem = PrivateName.problem(name, required: !account)
+                if !problem.isEmpty { throw OwnAbout.Problem(problem) }
+                try await store.savePrivateName(name)
+                shared = try? await store.shared()
+            }
+            if account {
+                AboutFieldView(label: OwnAbout.everyone, marker: .globe, value: publicValue(\.name),
+                               placeholder: OwnAbout.namePublicPlaceholder, maxLength: OwnAbout.publicNameMax,
+                               identifier: "name-public") { name, _ in
+                    try await savePublic(.name(name))
+                }
+            }
+            if model.guest.live?.isSignedIn == true, !model.guest.username.isEmpty {
+                Text(OwnAbout.usernameLine(model.guest.username))
+                    .font(.lexend(13))
+                    .foregroundStyle(theme.muted)
+                    .accessibilityIdentifier("own-about-username")
+            }
+        }
+        .id(Self.nameAnchor)
+    }
+
+    @ViewBuilder private func interestsGroup(_ me: Person) -> some View {
+        ProfilePanel(spacing: 14) {
+            if editingInterests {
+                // The same editor as signup: curated list, custom tags, public or private each,
+                // the guidelines check for public tags (web InterestsEditor with Done).
+                InterestsEditorView {
+                    ProfileButton(title: "Done", kind: .outline, identifier: "interests-done") { editingInterests = false }
+                }
+            } else {
+                Text("Interests").font(.lexend(20, .bold)).accessibilityAddTraits(.isHeader)
+                // Public first, then private ones with a lock.
+                InterestChipsView(items: Interests.visible(me, own: true, met: true), mine: model.myInterestKeys, own: true)
+                let any = !me.interests.isEmpty || !(me.privateInterests ?? []).isEmpty
+                ProfileButton(title: any ? "Edit interests" : "Add interests", kind: .outline,
+                              identifier: "own-about-edit-interests") { editingInterests = true }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("own-about-interests")
+    }
+
+    // MARK: Data
+
+    private func publicValue(_ key: KeyPath<OwnPublicProfile, String?>) -> String {
+        (publicFields ?? model.ownPublicProfile)?[keyPath: key] ?? ""
+    }
+
+    private func load() async {
+        if let value = try? await store.shared() { shared = value }
+        if account, let fields = try? await store.publicFields?() {
+            publicFields = fields
+            model.ownPublicProfile = fields
+        }
+    }
+
+    private func savePublic(_ change: PublicProfileChange) async throws {
+        let saved = try await store.updatePublic(change)
+        publicFields = saved
+        model.ownPublicProfile = saved
+    }
+
+    /// A picked suggestion's centre, else the typed city looked up once (nil: none found).
+    private func pointOf(_ label: String, picked: CityOption?) async -> GeoPoint? {
+        guard !label.isEmpty else { return nil }
+        if let picked, picked.label == label { return picked.point }
+        return (try? await PlaceLookup.cities(label))?.first?.point
+    }
+
+    private func takeNameRequest() {
+        guard model.ownNameEditPending else { return }
+        model.ownNameEditPending = false
+        nameRequest += 1
+    }
+}
+
+/// The fixtures demo's optional home address, for close friends only (the fixtures People map).
+/// Accounts don't have it on the profile yet (web OwnAbout `DemoHomeAddress`).
+struct DemoHomeAddressView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @State private var draft: HomeAddress?
+    @State private var loaded = false
+    @State private var saved = false
+
+    var body: some View {
+        ProfilePanel(spacing: 14) {
+            Text("Home address").font(.lexend(20, .bold)).accessibilityAddTraits(.isHeader)
+            ProfileHomeAddressField(value: Binding(get: { draft }, set: { draft = $0; saved = false }),
+                                    hint: "Visible to close friends only")
+            HStack(spacing: 10) {
+                ProfileButton(title: "Save address", kind: .outline, identifier: "own-address-save") {
+                    model.updatePerson("me") { $0.homeAddress = draft }
+                    saved = true
+                }
+                if saved {
+                    HStack(spacing: 4) {
+                        ProfileGlyph(kind: .check, size: 12)
+                        Text(OwnAbout.saved)
+                    }
+                    .font(.lexend(12)).foregroundStyle(theme.muted)
+                    .accessibilityIdentifier("own-address-saved")
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("own-about-address")
+        .onAppear {
+            guard !loaded else { return }
+            loaded = true
+            draft = model.state.me.homeAddress
+        }
+    }
+}

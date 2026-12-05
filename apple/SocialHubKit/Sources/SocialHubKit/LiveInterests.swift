@@ -67,6 +67,8 @@ extension LiveSession {
             // The own private name comes with the same private profile (web real.ts signedIn).
             let name = shared["name"].text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             ownPrivateName = name.isEmpty ? nil : name
+            // About me: the text and home city for people you've met (end-to-end encrypted).
+            applyOwnAbout(shared)
         } else {
             ownPrivateInterests = []
         }
@@ -89,8 +91,23 @@ extension LiveSession {
                 people[index].privateInterests = keys
                 changed = true
             }
+            // Their "about me" and home city for people they've met (About me).
+            let about = OwnAbout.note(result["shared"]).nilIfEmpty
+            let city = OwnAbout.homeCity(result["shared"]).nilIfEmpty
+            if let index = people.firstIndex(where: { $0.coreId == person.coreId }),
+               people[index].privateAbout != about || people[index].privateHomeCity != city {
+                people[index].privateAbout = about
+                people[index].privateHomeCity = city
+                changed = true
+            }
         }
         if changed { onChange?() }
+    }
+
+    /// Your own about-me text and home city from your private profile.
+    func applyOwnAbout(_ shared: JSONValue) {
+        ownPrivateAbout = OwnAbout.note(shared).nilIfEmpty
+        ownPrivateHomeCity = OwnAbout.homeCity(shared).nilIfEmpty
     }
 
     /// Sign out: none of your or anyone's interests stay in memory.
@@ -98,6 +115,8 @@ extension LiveSession {
         ownInterests = []
         ownPrivateInterests = []
         ownPrivateName = nil
+        ownPrivateAbout = nil
+        ownPrivateHomeCity = nil
         publicTagChecks = [:]
         peerInterestsAt = [:]
         signupInterestsStep = false

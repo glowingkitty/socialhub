@@ -1,9 +1,10 @@
 // Profile actions: follow, Met ↔ Close friend, remove connection, "We've met" requests,
-// starting a chat from a profile and saving your own profile (requests: People/AppModel+Requests.swift).
+// starting a chat from a profile (your own About me is saved in place: OwnAboutView.swift;
+// requests: People/AppModel+Requests.swift).
 // State changes go through `state`, which the app model persists.
 //
 // Web counterparts: frontend/src/lib/pages/ProfilePage.tsx (follow, setRelation,
-// removeConnection, sendMeetingRequest, withdrawMeetingRequest, saveProfile, message),
+// removeConnection, sendMeetingRequest, withdrawMeetingRequest, message),
 // frontend/src/lib/demo.ts (startChat)
 import SwiftUI
 import SocialHubKit
@@ -51,22 +52,6 @@ extension AppModel {
         guard let person = person(id) else { return }
         let chatId = ProfileChat.start(with: person, in: &state.conversations)
         push(.chat(chatId))
-    }
-
-    func profileSaveOwn(name: String, about: String, address: HomeAddress?, interests: [OwnInterest]? = nil) {
-        let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
-        updatePerson("me") { me in
-            me.name = String(trimmed.prefix(80))
-            me.about = about.trimmingCharacters(in: .whitespacesAndNewlines)
-            me.homeAddress = address
-            if let interests {
-                let split = Interests.split(interests)
-                me.interests = split.interests
-                me.privateInterests = split.privateInterests
-            }
-        }
-        notify("Your demo profile has been updated.")
     }
 
     /// Edit the shared display name or channels of a share preset (own profile).

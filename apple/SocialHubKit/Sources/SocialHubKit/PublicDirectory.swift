@@ -31,9 +31,13 @@ public struct DirectoryPerson: Codable, Equatable, Sendable, Identifiable {
     public var messageRequests: Bool
     /// Their public signing key: the generated avatar (docs/specs/generated-avatars.md).
     public var signingPublicKey: String?
+    /// Only when one person is fetched (`directory_person`, `/public/people/{id}`): their public
+    /// "about me" and public links (nil: not sent).
+    public var about: String? = nil
+    public var links: [PublicLink]? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, username, name, city
+        case id, username, name, city, about, links
         case distanceKm = "distance_km", photoVersion = "photo_version", backgroundVersion = "background_version"
         case backgroundCrop = "background_crop", messageRequests = "message_requests"
         case signingPublicKey = "signing_public_key"
@@ -63,6 +67,8 @@ public struct DirectoryPerson: Codable, Equatable, Sendable, Identifiable {
         backgroundCrop = crop?.isNull == true ? nil : crop
         messageRequests = try c.decodeIfPresent(Bool.self, forKey: .messageRequests) ?? true
         signingPublicKey = try c.decodeIfPresent(String.self, forKey: .signingPublicKey)
+        about = try c.decodeIfPresent(String.self, forKey: .about)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        links = try c.decodeIfPresent(JSONValue.self, forKey: .links).map(PublicLink.list)
     }
 
     /// The public background's crop (default when the entry has none).
@@ -244,6 +250,10 @@ public enum PublicDirectory {
         person.messageRequests = entry.messageRequests
         person.distanceKm = entry.distanceKm
         person.homeCity = entry.city
+        if entry.about != nil || entry.links != nil {
+            person.publicAbout = entry.about.flatMap { $0.isEmpty ? nil : $0 }
+            person.publicLinks = entry.links ?? []
+        }
         if let card = backgroundURL(api: api, person: entry, size: "card"),
            let header = backgroundURL(api: api, person: entry, size: "header") {
             person.background = ProfileBackground(card: card, header: header, crop: entry.crop)

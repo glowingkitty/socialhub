@@ -64,10 +64,6 @@ final class GuestSession {
     var signupOpen = false
     /// The tab the account sheet opens on (Settings → Account and profile → Log in opens "Log in").
     var signupTab = "Sign up"
-    /// The guest's "Edit profile" sheet (the private name; guests have no username).
-    var renameOpen = false
-    /// An account's "Edit profile" sheet with the private and public photo.
-    var profileImagesOpen = false
     /// Own profile: the Profile pictures or Backgrounds sheet opened by tapping them.
     var profileMediaSheet: ProfileMediaKind?
     @ObservationIgnored var pendingBannerSeed: String?

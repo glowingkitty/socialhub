@@ -178,6 +178,28 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- About me edited in place (5 Dec 2026, owner request; web `91ea5fe`, server `6d1d91a`): new
+  `OwnAboutUITests` (`testNoEditProfileButtonAndTheNameEditsInPlace`: no Edit profile button,
+  no camera badges in the fixtures demo, the header name opens About me editing the private name;
+  `testAboutCityAndPublicNameAreSavedInPlaceAndKept`: the private text with its counter and ✓
+  Save, Cancel restores, the home city from a suggestion, the public name saved on leaving the
+  field, all kept after switching tabs, screenshot `own-about-edit`;
+  `testAWayToReachYouOpensItsLinkAndCanBePublic`: "+" adds Telegram with "Show to everyone",
+  the status line, the circle opens its link and carries the globe;
+  `testEventsAndProjectsTabsSayWhatIsEmptyAndUseTheSharedPlus`: own Events "+" opens the event
+  composer, someone else's Projects has no "+" and says "No projects yet.";
+  `testOtherPeoplesAboutShowsOnlyACityAndNoBadges`). Kit tests `OwnAboutTests` and
+  `OwnProfileStoreTests` (public link mapping and safe links, only the sent keys in
+  `public_profile_set`, serialized merged private-profile saves, friendly errors, the public-link
+  list after a messenger save, other people's text and From line, the demo copy). Updated for
+  the change: `ProfileUITests`, `InterestsUITests` (interests edited in About me),
+  `GuestSocialUITests` (the guest's name edited in place). Parity differences (allowed): the
+  text field keeps native keyboard behaviour (on iPhone a tap outside a field doesn't end editing
+  until the keyboard is dismissed or another field is tapped; Return saves single-line fields,
+  Esc cancels with a hardware keyboard); "Show to everyone" is a custom check row instead of a
+  browser checkbox. Not covered by a native test: the camera badges on an editable account
+  (needs a signed-in live account; web `tests/real/own-about.spec.ts`).
+
 - "Your latest post" as a compact row (5 Dec 2026, owner decision; web `LatestOwnPost.tsx`):
   new `LatestOwnPostUITests` on iPhone and iPad in light and dark
   (`testTextRowHeadingAndOpenInPlace`: heading in the city heading style, row at most avatar
