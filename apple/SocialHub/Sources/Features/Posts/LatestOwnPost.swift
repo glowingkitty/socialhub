@@ -102,10 +102,11 @@ struct LatestOwnRow: View {
         .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         .overlay {
             if video {
-                Image(systemName: "play.fill")
-                    .font(.system(size: 9))
-                    .foregroundStyle(.white)
-                    .frame(width: 20, height: 20)
+                // The web's triangle (M5 2.5v11l8-5.5z in a 16 box), not an SF Symbol.
+                LatestOwnPlayShape()
+                    .fill(Color.white)
+                    .frame(width: 14, height: 14)
+                    .padding(3)
                     .background(Circle().fill(Color.black.opacity(0.62)))
                     .accessibilityHidden(true)
             }
@@ -135,5 +136,18 @@ struct LatestOwnGrid: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("latest-own-grid")
         }
+    }
+}
+
+/// The play triangle of the web's `.latest-own-play` (16-unit viewBox).
+struct LatestOwnPlayShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let x = rect.width / 16, y = rect.height / 16
+        var path = Path()
+        path.move(to: CGPoint(x: 5 * x, y: 2.5 * y))
+        path.addLine(to: CGPoint(x: 5 * x, y: 13.5 * y))
+        path.addLine(to: CGPoint(x: 13 * x, y: 8 * y))
+        path.closeSubpath()
+        return path
     }
 }
