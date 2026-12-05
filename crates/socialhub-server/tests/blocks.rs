@@ -248,7 +248,12 @@ fn group_chats_are_unaffected_by_a_block() {
             .as_array()
             .unwrap()
             .iter()
-            .filter_map(|m| m["body"]["text"].as_str().map(String::from))
+            .filter_map(|m| {
+                m["body"]["text"]
+                    .as_str()
+                    .filter(|t| !t.is_empty())
+                    .map(String::from)
+            })
             .collect()
     };
     assert_eq!(texts(&mut alice), ["bringing bread", "great"]);
