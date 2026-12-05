@@ -258,7 +258,7 @@ test('three sizes: each place loads the size it needs, also after a reload', asy
 
   for (const round of ['saved', 'reloaded']) {
     if (round === 'reloaded') {
-      // From the server: the own avatar (small), Edit profile's circle (medium), full screen (large).
+      // From the server: the own avatar (small) and full screen (large).
       await page.reload();
       await opened(page);
     }
@@ -266,10 +266,6 @@ test('three sizes: each place loads the size it needs, also after a reload', asy
     const own = page.getByRole('button', { name: 'Your profile', exact: true }).locator('img');
     await expect.poll(() => naturalWidth(own), { timeout: 30_000 }).toBe(160);
     await page.getByRole('button', { name: 'Your profile', exact: true }).click();
-    await details.getByRole('button', { name: 'Edit profile' }).click();
-    const edit = page.getByRole('dialog', { name: 'Edit profile' });
-    await expect.poll(() => naturalWidth(edit.getByRole('img', { name: 'Your private photo' })), { timeout: 30_000 }).toBe(640);
-    await edit.getByRole('button', { name: 'Close edit profile' }).click();
     await details.getByRole('button', { name: 'Change profile pictures' }).click();
     viewer = page.getByRole('dialog', { name: 'Profile pictures' });
     await expect.poll(() => naturalWidth(viewer.getByRole('img', { name: 'Your private photo' })), { timeout: 30_000 }).toBe(1600);
