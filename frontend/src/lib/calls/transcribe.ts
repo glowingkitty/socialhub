@@ -143,7 +143,7 @@ export const TRANSCRIBE_TEXT = {
  * App Store page); until then it opens Apple's TestFlight app, which beta testers install first.
  */
 export const APP_URL: string =
-  (import.meta.env.VITE_SOCIALHUB_APP_URL as string | undefined) || "https://apps.apple.com/app/testflight/id899247664";
+  (import.meta.env?.VITE_SOCIALHUB_APP_URL as string | undefined) || "https://apps.apple.com/app/testflight/id899247664";
 
 /** The line under the controls. `name(p)` gives "You" or the person's name. */
 export function transcribeStatusText(t: Transcribe | undefined, me: string, name: (participant: string) => string): string | null {
