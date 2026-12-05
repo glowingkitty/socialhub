@@ -171,6 +171,9 @@ test('About me story: public and private items; a connection sees all, a strange
   const bPage = await second.newPage();
   await signUp(bPage, b);
   await entitle(b);
+  // Back to the shell (the profile route's page covers the header buttons).
+  await page.goto('/#people');
+  await signedIn(page, a);
   await connect(page, bPage, a, b);
   await expect.poll(async () => {
     await bPage.goto('/#people');
