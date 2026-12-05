@@ -2,35 +2,32 @@ import { expect } from "@playwright/test";
 
 export default async function postsActions(page, { caption, checkpoint }) {
   const main = page.locator("#main-content");
-  const pin = main.locator("[data-pinned-post]");
+  const row = main.locator(".latest-own-row");
+  await expect(row).toBeVisible();
+  caption("Your latest post is a compact row above the feed.");
+  await page.waitForTimeout(600);
+  await row.click();
+  const sheet = page.getByRole("dialog", { name: "Your latest post" });
+  const pin = sheet.locator("[data-own-post-open] article.post-card");
   const actions = pin.locator("footer button");
   await expect(actions).toHaveCount(3);
   await expect(actions.nth(1)).toHaveText("1 · Lena");
   await expect(actions.nth(2)).toHaveText(/Share/);
-  await actions.last().scrollIntoViewIfNeeded();
-  caption("The latest post has Like, Comments and Share in one row.");
+  await expect(pin.getByRole("region", { name: "Comments" })).toBeVisible();
+  caption("It opens right here with Like, Comments and Share, comments open.");
   await checkpoint("actions");
-  await page.waitForTimeout(600);
-  await actions.nth(1).click();
-  await expect(pin.getByRole("region", { name: "Comments" })).toBeInViewport();
-  caption("Comments expand and scroll into view.");
   await page.waitForTimeout(850);
   await actions.last().click();
   const share = pin.getByRole("region", { name: "Share post" });
   const qr = share.getByRole("img", { name: "QR code for this post" });
+  await qr.scrollIntoViewIfNeeded();
   await expect(qr).toBeInViewport({ ratio: 1 });
   await expect(pin.getByRole("region", { name: "Comments" })).toHaveCount(0);
-  await expect.poll(() => share.evaluate((element) => {
-    const panel = element.getBoundingClientRect();
-    const top = document.querySelector(".app-header").getBoundingClientRect().bottom;
-    const bottom = document.querySelector(".bottom-nav").getBoundingClientRect().top;
-    return Math.abs((panel.top + panel.bottom - top - bottom) / 2);
-  })).toBeLessThan(5);
   await share.getByRole("button", { name: "Christopher", exact: true }).click();
   await share.getByRole("button", { name: "Friday Makers, group" }).click();
   const send = share.getByRole("button", { name: "Send", exact: true });
   await expect(send).toBeEnabled();
-  caption("Share centers the QR and lets you choose a contact and a group.");
+  caption("Share shows the QR and lets you choose a contact and a group.");
   await checkpoint("share");
   await page.waitForTimeout(800);
   await send.click();
@@ -39,14 +36,16 @@ export default async function postsActions(page, { caption, checkpoint }) {
   await page.waitForTimeout(850);
   await actions.last().click();
   await expect(share).toHaveCount(0);
+  await sheet.getByRole("button", { name: "Close post" }).click();
+  await expect(sheet).toHaveCount(0);
 
   const shell = page.locator(".app-shell");
   await shell.locator("> .grid-fab").click();
-  const tile = main.locator(".post-grid-tile").first();
-  await expect(tile).toHaveAttribute("data-pinned-post", "true");
+  const tile = main.locator('[data-latest-own="grid"] .post-grid-tile').first();
   await tile.scrollIntoViewIfNeeded();
   await expect(tile).toBeInViewport({ ratio: 0.8 });
-  caption("In grid view the latest post is the first square tile.");
+  await expect(main.locator('.section-list [data-author-id="me"]')).toHaveCount(0);
+  caption("In grid view your photo and video posts get one row of their own above.");
   await checkpoint("grid");
   await page.waitForTimeout(800);
 

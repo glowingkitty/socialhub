@@ -4,8 +4,9 @@ import { expect } from "@playwright/test";
 // with its statement of reasons), comments with a plain link, and the paid partnership label
 // (fixture demo; lib/demo-moderation.ts stands in for the server's check).
 export default async function moderation(page, { caption, checkpoint }) {
-  // Make the sample public post with comments the newest own post (it is then pinned on top).
-  const like = page.locator('#main-content [data-pinned-post] [data-post-action="like"]');
+  // Make the sample public post with comments the newest own post ("Your latest post").
+  // Liking a post twice saves the demo state first.
+  const like = page.locator('#main-content [data-post-id="craft-night"] [data-post-action="like"]');
   await like.click();
   await like.click();
   await page.evaluate(() => {
@@ -37,7 +38,14 @@ export default async function moderation(page, { caption, checkpoint }) {
   await page.waitForTimeout(900);
   await sheet.getByRole("button", { name: "Done" }).click();
 
-  const pin = page.locator("#main-content [data-pinned-post]");
+  // A photo post opens in the viewer from its row: its full card with Post options is on the own
+  // profile's Posts tab.
+  const own = new URL(page.url());
+  own.pathname = "/profile/own/posts/demo-post-school-of-sardines";
+  own.searchParams.set("comments", "0");
+  own.hash = "posts";
+  await page.goto(own.href);
+  const pin = page.getByRole("region", { name: "Profile details" }).locator('[data-own-post-target][data-post-id="demo-post-school-of-sardines"]');
   await pin.scrollIntoViewIfNeeded();
   await pin.getByRole("button", { name: "Post options" }).click();
   await page.getByRole("menuitem", { name: "Mark as paid partnership" }).click();

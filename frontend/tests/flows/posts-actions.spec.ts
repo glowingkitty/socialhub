@@ -1,5 +1,6 @@
 import { expect, test, type Locator } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
+import { closeLatestOwnPost, openLatestOwnPost } from '../latest-own-post';
 
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
 
@@ -35,7 +36,11 @@ test('feed and profile have three actions, with mutually exclusive centered pane
     expect(kinds).toEqual(Array(kinds.length).fill('like,comments,share'));
   };
   await actions(feed);
-  await expect(pin.getByRole('button', { name: '1 · Lena', exact: true })).toBeVisible();
+  await expect(pin).toBeVisible();
+  const own = await openLatestOwnPost(page);
+  await actions(own.locator('..'));
+  await expect(own.getByRole('button', { name: '1 · Lena', exact: true })).toBeVisible();
+  await closeLatestOwnPost(page);
   await expect(empty.getByRole('button', { name: 'Comment', exact: true })).toBeVisible();
   const comments = card.getByRole('button', { name: '1 · Lena', exact: true });
   const share = card.getByRole('button', { name: 'Share', exact: true });
@@ -80,7 +85,8 @@ test('feed and profile have three actions, with mutually exclusive centered pane
   for (const [id, title] of [['christopher', 'Christopher'], ['makers', 'Friday Makers']]) {
     await page.goto(`/?panel=chat:${id}#chats`);
     const chat = page.getByRole('region', { name: `Conversation with ${title}`, exact: true });
-    await expect(chat.getByRole('log', { name: 'Messages' }).getByRole('link', { name: link })).toBeVisible();
+    // The link shows as a preview named by its host; find it by its address.
+    await expect(chat.getByRole('log', { name: 'Messages' }).locator(`a[href="${link}"]`).first()).toBeVisible();
   }
   await page.goto(link);
   await expect(page.getByRole('region', { name: 'Post details' }).locator('.post-text')).toContainText('A table full');
@@ -117,13 +123,17 @@ test('a local post keeps its creation time through live updates, backgrounding a
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
   const pin = page.locator('#main-content [data-pinned-post]');
   await expect(pin).toContainText('An elapsed time test post');
-  const label = pin.locator('time');
+  // The compact row shows the time as text; the opened post carries it as <time datetime>.
+  const meta = pin.locator('.latest-own-meta');
+  const label = (await openLatestOwnPost(page)).locator('time');
   const creation = await label.getAttribute('datetime');
   const elapsed = (ms: number) => new Date(Date.parse(creation!) + ms);
   await page.clock.setSystemTime(elapsed(30_000));
   await expect(label).toHaveText('just now');
+  await expect(meta).toHaveText('just now');
   await page.clock.fastForward(90_000);
   await expect(label).toHaveText('2 min ago');
+  await expect(meta).toHaveText('2 min ago');
   for (const [ms, expected] of [
     [59 * 60_000, '59 min ago'], [3_600_000, '1 hour ago'], [5 * 3_600_000, 'today, 8:00 AM'],
     [24 * 3_600_000, 'yesterday, 8:00 AM'],
@@ -131,26 +141,31 @@ test('a local post keeps its creation time through live updates, backgrounding a
     await page.clock.setSystemTime(elapsed(ms));
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(label).toHaveText(expected);
+    await expect(meta).toHaveText(expected);
   }
   await page.reload();
+  await expect(meta).toHaveText('yesterday, 8:00 AM');
+  await openLatestOwnPost(page);
   await expect(label).toHaveText('yesterday, 8:00 AM');
   await expect(label).toHaveAttribute('datetime', creation!);
 });
 
-test('the latest post is the first same-size grid tile and its map time follows zoom and filters', async ({ page }) => {
+test('the own media row has grid-size tiles and the latest post\'s map time follows zoom and filters', async ({ page }) => {
   await mockPlaces(page);
   await page.clock.setFixedTime(new Date('2026-10-22T17:32:00Z'));
   await page.goto('/#posts');
   const main = page.locator('#main-content');
   const shell = page.locator('.app-shell');
   const pin = main.locator('[data-pinned-post]');
-  await expect(pin.locator('article.post-card')).toBeVisible();
+  await expect(pin).toHaveAttribute('data-post-id', 'my-workbench-update');
   await shell.locator('> .grid-fab').click();
-  const tiles = main.locator('.post-grid-tile');
-  await expect(tiles.first()).toHaveAttribute('data-post-id', 'my-workbench-update');
-  await expect(tiles.first()).toContainText('Your latest post');
-  const first = (await tiles.first().boundingBox())!;
-  const second = (await tiles.nth(1).boundingBox())!;
+  // The text-only latest post is not in the grid; the own media row's tiles match the others'.
+  const ownTile = main.locator('[data-latest-own="grid"] .post-grid-tile').first();
+  const otherTile = main.locator('.section-list .post-grid-tile').first();
+  await expect(ownTile).toBeVisible();
+  await expect(main.locator('.post-grid-tile[data-post-id="my-workbench-update"]')).toHaveCount(0);
+  const first = (await ownTile.boundingBox())!;
+  const second = (await otherTile.boundingBox())!;
   expect(first.width).toBeCloseTo(second.width, 1);
   expect(first.height).toBeCloseTo(second.height, 1);
   await shell.locator('> .map-fab').click();
@@ -184,10 +199,9 @@ test('a press below the open composer lands on what was pressed (no layout shift
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('textbox', { name: 'Your post' }).click();
   await expect(composer).toHaveAttribute('data-expanded', 'true');
-  const like = page.locator('#main-content [data-pinned-post] [data-post-action="like"]');
-  const liked = await like.getAttribute('aria-pressed');
-  await like.click();
-  await expect(like).not.toHaveAttribute('aria-pressed', liked!);
+  // Right below the composer: the latest own post's row; the press opens that post.
+  await page.locator('#main-content .latest-own-row').click();
+  await expect(page.getByRole('dialog', { name: 'Your latest post' })).toBeVisible();
   // The composer collapses only after the press is over.
   await expect(composer).not.toHaveAttribute('data-expanded', 'true');
 });

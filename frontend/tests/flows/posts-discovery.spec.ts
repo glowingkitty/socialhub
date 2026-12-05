@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { mockPlaces } from '../contact-helpers';
 import { me, posts } from '../../src/lib/fixtures';
+import { closeLatestOwnPost, openLatestOwnPost } from '../latest-own-post';
 
 const own = '[data-author-id="me"]';
 const pinned = '[data-pinned-post]';
@@ -16,15 +17,19 @@ test('the latest own post precedes both discovery layouts and follows search and
   await expect(main.getByText('Your posts', { exact: true })).toHaveCount(0);
   await expect(main.locator(own)).toHaveCount(1);
   await expect(main.locator('[data-post-id]').first()).toHaveAttribute('data-pinned-post', 'true');
-  await expect(pin).toContainText('Your latest post');
+  await expect(main.locator('[data-latest-own="list"] .group-title')).toHaveText('Your latest post');
   expect((await pin.boundingBox())!.width).toBeLessThanOrEqual(720);
   const shell = page.locator('.app-shell');
   const grid = shell.locator('> .grid-fab');
   await grid.click();
-  await expect(main.locator('.post-grid-tile').first()).toBeVisible();
-  await expect(main.locator(own)).toHaveCount(1);
-  await expect(main.locator('.post-grid-tile').first()).toHaveAttribute('data-pinned-post', 'true');
-  await expect(main.locator('[data-post-id]').first()).toHaveAttribute('data-pinned-post', 'true');
+  // The grid: the own media posts in one row above, never mixed into the others' grid.
+  const ownGrid = main.locator('[data-latest-own="grid"]');
+  await expect(ownGrid.locator('.post-grid-tile').first()).toBeVisible();
+  await expect(ownGrid.locator('.group-title')).toHaveText('Your latest post');
+  await expect(main.locator('[data-post-id]').first()).toHaveAttribute('data-author-id', me.id);
+  await expect(main.locator('.section-list .post-grid-tile').first()).toBeVisible();
+  await expect(main.locator(`.section-list ${own}`)).toHaveCount(0);
+  await expect(main.locator(pinned)).toHaveCount(0);
 
   await shell.locator('> .map-fab').click();
   await expect(page.getByRole('region', { name: 'Map of posts' })).toBeVisible();
@@ -34,8 +39,13 @@ test('the latest own post precedes both discovery layouts and follows search and
   const field = page.getByRole('textbox', { name: 'Search posts' });
   await expect(field).toBeFocused();
   await field.fill('shared workbench');
-  await expect(pin.locator('mark')).toHaveText('shared workbench');
-  await expect(page.locator('.global-search-status')).toContainText('1 result');
+  await expect(pin).toContainText('shared workbench');
+  // The latest own post and Ellie's "open workbench" post.
+  await expect(page.locator('.global-search-status')).toContainText('2 results');
+  await expect(main.locator('.post-entry[data-post-id="open-workbench"] .post-text mark')).toHaveText('shared workbench');
+  // The compact row is plain text; the opened post highlights the match.
+  await expect((await openLatestOwnPost(page)).locator('.post-text mark')).toHaveText('shared workbench');
+  await closeLatestOwnPost(page);
   await field.fill('LÁMP PROTOTYPE');
   await expect(pin).toHaveCount(0);
   await expect(main.locator('.post-text mark')).toHaveText('lamp prototype');
@@ -101,10 +111,8 @@ test('the own-profile composer keeps its tab and is absent on other profiles and
   await expect(plus).toHaveCount(0);
 });
 
-test('the fixture comment notification and a fresh link open comments on the same own post', async ({ page }) => {
-  await page.goto('/#posts');
-  await page.getByRole('link', { name: 'Lena commented on your post' }).click();
-  await expect(page).toHaveURL(/\/profile\/own\/posts\/my-workbench-update\?comments=1#posts/);
+test('a comments link to an own post opens its comments on the own profile, also after a reload', async ({ page }) => {
+  await page.goto('/profile/own/posts/my-workbench-update?comments=1#posts');
   const target = page.getByRole('region', { name: 'Profile details' }).locator('[data-own-post-target]');
   for (const reload of [false, true]) {
     if (reload) await page.reload();
@@ -114,7 +122,7 @@ test('the fixture comment notification and a fresh link open comments on the sam
   }
 });
 
-test('a feed with no own posts has no pinned card', async ({ page, baseURL }) => {
+test('a feed with no own posts has no latest own post', async ({ page, baseURL }) => {
   test.skip(!baseURL?.startsWith('http://127.0.0.1:'), 'The production fixture includes one own post.');
   await page.goto('/#posts');
   await expect(page.locator(pinned)).toBeVisible();
@@ -123,5 +131,6 @@ test('a feed with no own posts has no pinned card', async ({ page, baseURL }) =>
     demo.posts = demo.posts.filter((post: { authorId: string }) => post.authorId !== demo.me.id);
   }, '/src/lib/demo.ts');
   await expect(page.locator(pinned)).toHaveCount(0);
+  await expect(page.locator('[data-latest-own]')).toHaveCount(0);
   await expect(page.locator('#main-content .post-entry').first()).toBeVisible();
 });

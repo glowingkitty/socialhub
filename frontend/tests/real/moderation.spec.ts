@@ -3,6 +3,7 @@ import { settled } from '../settle';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
 import { account, cliDevice, signUp, openAccount, type Account } from './backend';
+import { closeLatestOwnPost, openLatestOwnPost } from '../latest-own-post';
 
 // Reports with an immediate answer, human review, a statement of reasons with an appeal, and the
 // paid partnership question, against the real server (mock moderation provider: "buy now" is ad
@@ -103,7 +104,8 @@ test('reports answer at once both ways, human review, the statement of reasons w
 
     // Alice sees why her post was removed, and appeals.
     await page.reload();
-    const pinned = page.locator('[data-pinned-post]');
+    await expect(page.locator('#main-content [data-pinned-post]')).toContainText(spam);
+    const pinned = await openLatestOwnPost(page);
     await expect(pinned).toContainText(spam);
     const reasons = pinned.getByRole('region', { name: 'Why this happened' });
     await expect(reasons).toContainText('Your post was removed. Only you can see it.');
@@ -146,7 +148,8 @@ test('reports answer at once both ways, human review, the statement of reasons w
     await page.screenshot({ path: info.outputPath('paid-question.png'), scale: 'css' });
     await question.getByRole('button', { name: 'Yes, add the label' }).click();
     await expect(page.locator('[data-pinned-post]')).toContainText('Sponsored by Lakeside Coffee');
-    await expect(page.locator('[data-pinned-post] [data-paid-partnership]')).toHaveText('Paid partnership');
+    await expect((await openLatestOwnPost(page)).locator('[data-paid-partnership]')).toHaveText('Paid partnership');
+    await closeLatestOwnPost(page);
     await write(page, 'Coffee by the canal this morning.', 'public');
     await expect(page.locator('[data-pinned-post]')).toContainText('Coffee by the canal this morning.');
     await expect(composer.getByRole('region', { name: 'Is this a paid partnership or ad?' })).toHaveCount(0);

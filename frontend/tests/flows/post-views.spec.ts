@@ -26,11 +26,17 @@ test('Posts switches between grouped list, grid and map and opens the selected p
 
   await gridControl.click();
   await expect(main.locator('[data-post-view="grid"]')).toBeVisible();
-  await expect(main.locator('.group-heading').first()).toContainText('Posts from close friends nearby');
+  // Own media posts in one row above ("Your latest post"); the others' grid follows.
+  await expect(main.locator('.group-heading').first()).toContainText('Your latest post');
+  await expect(main.locator('.section-list .group-heading').first()).toContainText('Posts from close friends nearby');
   await expect(main.locator('.post-entry')).toHaveCount(0);
-  await expect(main.locator('.post-grid-tile').first()).toHaveAttribute('data-pinned-post', 'true');
-  await expect(main.locator('.post-grid-tile').first()).toBeVisible();
-  expect((await main.locator('.post-grid-tile').first().boundingBox())!.x).toBeCloseTo((await main.locator('.posts-view-content').boundingBox())!.x, 0);
+  await expect(main.locator('[data-pinned-post]')).toHaveCount(0);
+  const ownTile = main.locator('[data-latest-own="grid"] .post-grid-tile').first();
+  await expect(ownTile).toBeVisible();
+  await expect(main.locator('.section-list .post-grid-tile').first()).toBeVisible();
+  const left = (await main.locator('.posts-view-content').boundingBox())!.x;
+  expect((await ownTile.boundingBox())!.x).toBeCloseTo(left, 0);
+  expect((await main.locator('.section-list .post-grid-tile').first().boundingBox())!.x).toBeCloseTo(left, 0);
   const tile = main.locator('[data-post-id="demo-post-ink-in-motion"]');
   await expect(tile.locator('.post-grid-play')).toBeVisible();
   await tile.click();

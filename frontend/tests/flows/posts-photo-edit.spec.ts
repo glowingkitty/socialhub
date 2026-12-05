@@ -1,3 +1,4 @@
+import { openLatestOwnPost } from '../latest-own-post';
 import { expect, test, type Page } from '@playwright/test';
 
 /** A synthetic 900×600 JPEG: warm red left half, light blue right half. */
@@ -42,7 +43,9 @@ test('a photo previewed, cropped square and made black and white in the composer
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
   const pin = page.locator('#main-content [data-pinned-post]');
   await expect(pin).toContainText('Edited on this device');
-  const posted = await pin.locator('.post-media').evaluate(async (image: HTMLImageElement) => {
+  // The posted photo, opened from the row in the full-screen viewer.
+  const opened = await openLatestOwnPost(page);
+  const posted = await opened.locator('.stage img').evaluate(async (image: HTMLImageElement) => {
     await image.decode();
     const canvas = Object.assign(document.createElement('canvas'), { width: image.naturalWidth, height: image.naturalHeight });
     const context = canvas.getContext('2d')!;

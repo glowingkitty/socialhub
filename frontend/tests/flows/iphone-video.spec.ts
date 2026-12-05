@@ -3,6 +3,7 @@
  * rotation, and H.264 in MP4. Runs in every project; the `iphone-webkit` project (WebKit with
  * iPhone 15 emulation) is the iOS Safari target. Fixtures: scripts/make-video-fixtures.sh.
  */
+import { ownPostOnProfile } from '../latest-own-post';
 import { expect, test, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -51,7 +52,11 @@ async function attachAndPost(page: Page, name: string, caption: string) {
   await composer.getByRole('textbox').fill(caption);
   await postButton(page).click();
   await expect(pinOn(page)).toContainText(caption);
-  await expect(pinOn(page).getByText(/^0:0\d$/)).toBeVisible();
+  await expect(pinOn(page).locator('[data-latest-thumb] .latest-own-play')).toBeVisible();
+  // The row has no duration; the post's full card (own profile) shows it.
+  const card = await ownPostOnProfile(page, (await pinOn(page).getAttribute('data-post-id'))!);
+  await expect(card).toContainText(caption);
+  await expect(card.getByText(/^0:0\d$/)).toBeVisible();
 }
 
 test.describe('iPhone videos', () => {

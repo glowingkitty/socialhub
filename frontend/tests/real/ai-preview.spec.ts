@@ -62,9 +62,12 @@ test('a public draft’s photo is checked for AI right after upload and posting 
   const result = await (await posted).json();
   expect(result.moderation.ai_detection_calls).toBe(0);
   expect(checks.length).toBe(before);
-  const pin = page.locator('[data-pinned-post]');
+  const pin = page.locator('#main-content [data-pinned-post]');
   await expect(pin).toContainText('Neon sky over the market.');
-  await expect(pin.locator('[data-media-badge="ai"]').first()).toBeVisible({ timeout: 30_000 });
+  // The row opens the photo in the viewer, which carries the AI label.
+  await pin.click();
+  const viewer = page.getByRole('dialog', { name: 'Fullscreen post media' });
+  await expect(viewer.locator('.viewer-ai')).toBeVisible({ timeout: 30_000 });
 });
 
 test('a real photo gets no label, and a removed one is not checked', async ({ page }) => {

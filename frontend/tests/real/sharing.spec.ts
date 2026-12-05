@@ -1,7 +1,8 @@
-import { expect, test, type Page, type Request } from '@playwright/test';
+import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
 import { account, cliDevice, openAccount, signUp, type Account } from './backend';
+import { ownPostOnProfile } from '../latest-own-post';
 
 // Changing who can see a post and share links against the real server (WASM core): Alice
 // moves an encrypted photo post between audiences, shares it by link, a browser without an
@@ -59,8 +60,8 @@ async function publishMet(page: Page, text: string, photo: Buffer) {
   await expect(page.locator('[data-pinned-post]')).toContainText(text);
 }
 
-async function changeAudience(page: Page, choice: RegExp, done: string) {
-  await page.locator('[data-pinned-post]').getByRole('button', { name: 'Post options' }).click();
+async function changeAudience(page: Page, pin: Locator, choice: RegExp, done: string) {
+  await pin.getByRole('button', { name: 'Post options' }).click();
   await page.getByRole('menuitem', { name: 'Change who can see this' }).click();
   const dialog = page.getByRole('dialog', { name: 'Who can see this post' });
   await dialog.getByRole('radio', { name: choice }).check();
@@ -99,21 +100,23 @@ test('the author changes a post’s audience and shares it by link; stopping end
     await expect(article(b, text)).toBeVisible();
     captions.endStep('Alice posts an encrypted photo for the people she has met; Bob sees it.');
 
-    await changeAudience(page, /Close friends/, 'Only your close friends can see your post now.');
-    await expect(page.locator('[data-pinned-post] [data-post-action="audience"]')).toHaveAttribute('data-audience', 'close');
+    // A photo post opens in the viewer from the "Your latest post" row; its full card (Post
+    // options, Share) is on Alice's own profile, Posts tab.
+    const pin = await ownPostOnProfile(page, (await page.locator('#main-content [data-pinned-post]').getAttribute('data-post-id'))!);
+    await changeAudience(page, pin, /Close friends/, 'Only your close friends can see your post now.');
+    await expect(pin.locator('[data-post-action="audience"]')).toHaveAttribute('data-audience', 'close');
     await b.reload();
     await expect(article(b, text)).toHaveCount(0);
-    await changeAudience(page, /Public/, 'Your post is public now.');
+    await changeAudience(page, pin, /Public/, 'Your post is public now.');
     await b.reload();
     await expect(article(b, text)).toBeVisible();
-    await changeAudience(page, /People you’ve met/, 'Only people you’ve met can see your post now.');
+    await changeAudience(page, pin, /People you’ve met/, 'Only people you’ve met can see your post now.');
     await b.reload();
     await expect(article(b, text)).toBeVisible();
     await expect(article(b, text).locator('img.post-media')).toHaveAttribute('src', /^blob:/);
     captions.endStep('Alice moves the post to close friends (Bob loses it), to public (checked first) and back to met.');
 
     const sent = record(page);
-    const pin = page.locator('[data-pinned-post]');
     await pin.locator('[data-post-action="share"]').click();
     const panel = pin.getByRole('region', { name: 'Share post' });
     // One tap: the link is there at once; the one-time warning shows beside it.

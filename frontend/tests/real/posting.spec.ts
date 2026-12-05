@@ -4,6 +4,7 @@ import { openSettings } from '../settings';
 import { proofCaptions } from './proof';
 import { API_URL } from '../../playwright.real.config';
 import { account, cliDevice, signUp, type Account, openAccount } from './backend';
+import { openLatestOwnPost } from '../latest-own-post';
 
 // Real posting against the real server (WASM core): met, close-friends and public posts,
 // a photo, moderation of a public post, a report and a deletion, with three accounts.
@@ -122,7 +123,8 @@ test('three people: met, close-friends and public posts, a photo, moderation, a 
     await c.screenshot({ path: info.outputPath('close-friend-feed.png'), scale: 'css' });
     captions.endStep('Bob sees the decrypted photo post but not the close-friends post; Carol sees both.');
 
-    await page.locator('[data-pinned-post]').getByRole('button', { name: 'Post options' }).click();
+    await expect(page.locator('#main-content [data-pinned-post]')).toContainText(closeText);
+    await (await openLatestOwnPost(page)).getByRole('button', { name: 'Post options' }).click();
     await page.getByRole('menuitem', { name: 'Delete post' }).click();
     await page.getByRole('dialog', { name: 'Delete post' }).getByRole('button', { name: 'Delete post' }).click();
     await expect(page.getByText('Post deleted.')).toBeVisible();

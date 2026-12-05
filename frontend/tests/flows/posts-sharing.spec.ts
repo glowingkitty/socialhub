@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { readBarcodes } from 'zxing-wasm/reader';
+import { openLatestOwnPost } from '../latest-own-post';
 
 // Changing who can see a post afterwards and share links for single posts (fixture demo; the
 // live path with the core and server is covered by crates/socialhub-server/tests/post_sharing.rs).
@@ -7,7 +8,7 @@ test.use({ locale: 'en-US', timezoneId: 'UTC' });
 
 test('the author changes who can see a post in both directions and is told people may have seen it', async ({ page }) => {
   await page.goto('/#posts');
-  const pin = page.locator('#main-content [data-pinned-post]');
+  const pin = await openLatestOwnPost(page);
   // The author sees the audience as an icon of its own (not part of the name), which opens the picker.
   const audience = pin.locator('[data-post-action="audience"]');
   await expect(audience).toHaveAttribute('data-audience', 'met');
@@ -57,9 +58,10 @@ test('other people never see a post’s audience; the author’s icons match the
     await expect(picker.getByRole('button', { name: label, exact: true }).locator(`[data-audience-icon="${icon}"]`)).toHaveCount(1);
   }
   await expect(picker.locator('.heart, [data-icon="heart"]')).toHaveCount(0);
-  const pinIcon = page.locator('#main-content [data-pinned-post] [data-post-action="audience"] [data-audience-icon]');
   const svg = async (loc: import('@playwright/test').Locator) => (await loc.innerHTML()).replace(/\s+/g, ' ');
-  expect(await svg(pinIcon)).toBe(await svg(picker.getByRole('button', { name: 'Met', exact: true }).locator('[data-audience-icon]')));
+  const metIcon = await svg(picker.getByRole('button', { name: 'Met', exact: true }).locator('[data-audience-icon]'));
+  const pinIcon = (await openLatestOwnPost(page)).locator('[data-post-action="audience"] [data-audience-icon]');
+  expect(await svg(pinIcon)).toBe(metIcon);
   // Everyone (offered where public posting exists): the globe.
   await page.goto('/dev/preview/PostComposer?chrome=0&variant=publicPaused');
   await expect(page.getByRole('group', { name: 'Choose audience' }).getByRole('button', { name: 'Everyone', exact: true }).locator('[data-audience-icon="globe"]')).toHaveCount(1);
@@ -67,7 +69,7 @@ test('other people never see a post’s audience; the author’s icons match the
 
 test('only the author shares an encrypted post by link; the viewer sees it plainly and stopping ends the link', async ({ page, context, baseURL }) => {
   await page.goto('/#posts');
-  const pin = page.locator('#main-content [data-pinned-post]');
+  const pin = await openLatestOwnPost(page);
   await pin.locator('[data-post-action="share"]').click();
   const panel = pin.getByRole('region', { name: 'Share post' });
   // One tap: the link and QR code are there at once, with the one-time warning beside them.

@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { openLatestOwnPost } from '../latest-own-post';
 
 // Which name shows (owner request, 29 Nov 2026): the own profile shows the private name large
 // with @username small below; posts show the name their audience sees: met and close-friends
@@ -21,8 +22,8 @@ test('posts show the private name to people met and the username on public posts
   const drawing = main.locator('[data-post-id="drawing"] .author strong');
   await drawing.scrollIntoViewIfNeeded();
   await expect(drawing).toHaveText('lena');
-  // The pinned latest own post (met): the own private name.
-  await expect(main.locator('[data-pinned-post] .author strong')).toHaveText('Alex');
+  // The latest own post (met), opened from its row: the own private name.
+  await expect((await openLatestOwnPost(page)).locator('.author strong')).toHaveText('Alex');
 });
 
 test('the profile Posts tab follows the same rule', async ({ page }) => {

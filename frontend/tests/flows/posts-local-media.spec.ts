@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { openSettings } from '../settings';
+import { openLatestOwnPost, ownPostOnProfile } from '../latest-own-post';
 
 async function picture(page: Page, name: string, width: number, height: number, orientation?: number) {
   const mimeType = name.endsWith('.jpg') ? 'image/jpeg' : 'image/png';
@@ -88,9 +89,13 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   await postButton(page).click();
   const pin = pinOn(page);
   await expect(pin).toContainText(caption);
-  await expect(pin.getByText('2 photos')).toBeVisible();
+  await expect(pin.locator('[data-latest-thumb] img')).toHaveAttribute('src', /^blob:/);
   const id = (await pin.getAttribute('data-post-id'))!;
-  const asset = await pin.locator('.post-media').evaluate(async (img: HTMLImageElement) => {
+  // The row opens media in the viewer; the full card (media count, full-size picture) is on the
+  // own profile's Posts tab.
+  const card = await ownPostOnProfile(page, id);
+  await expect(card.getByText('2 photos')).toBeVisible();
+  const asset = await card.locator('.post-media').first().evaluate(async (img: HTMLImageElement) => {
     await img.decode();
     const bytes = new Uint8Array(await (await fetch(img.src)).arrayBuffer());
     const exif = bytes.some((byte, index) => byte === 0xff && bytes[index + 1] === 0xe1);
@@ -99,7 +104,7 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   expect(asset).toEqual({ width: 819, height: 2048, exif: false });
 
   await page.reload();
-  await expect(pin.locator('.post-media')).toHaveAttribute('src', /^blob:/);
+  await expect(card.locator('.post-media').first()).toHaveAttribute('src', /^blob:/);
   await page.goto('/?panel=profile:me#people');
   const profile = page.getByRole('region', { name: 'Profile details' });
   await profile.getByRole('group', { name: 'Profile post views' }).getByRole('button', { name: /grid/i }).click();
@@ -117,10 +122,15 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
 
   await page.goto('/#posts');
   await expect(pin).toHaveAttribute('data-post-id', id);
-  await expect(pin.locator('.post-media')).toHaveAttribute('src', /^blob:/);
+  await expect(pin.locator('[data-latest-thumb] img')).toHaveAttribute('src', /^blob:/);
   await page.keyboard.press('Control+f');
   await page.getByRole('textbox', { name: 'Search posts' }).fill('two images');
-  await expect(pin.locator('mark')).toHaveText('two images');
+  await expect(pin).toContainText('two images');
+  // The opened post (the viewer) highlights the match in its caption.
+  const opened = await openLatestOwnPost(page);
+  await expect(opened.locator('.viewer-caption-preview mark')).toHaveText('two images');
+  await opened.getByRole('button', { name: 'Close fullscreen media' }).click();
+  await expect(opened).toHaveCount(0);
   await page.getByRole('textbox', { name: 'Search posts' }).press('Escape');
   await openSettings(page, 'About');
   await expect(page.getByText('Demo posts and media stay on this device.')).toBeVisible();
@@ -138,7 +148,8 @@ test('generated video has a duration and poster and plays from the profile grid'
   await expect(composerOn(page).getByAltText('Video preview')).toBeVisible();
   await composerOn(page).getByRole('textbox').fill('Local video caption');
   await postButton(page).click();
-  await expect(pinOn(page).getByText(/^0:\d\d$/)).toBeVisible();
+  await expect(pinOn(page)).toContainText('Local video caption');
+  await expect(pinOn(page).locator('[data-latest-thumb] .latest-own-play')).toBeVisible();
   const id = await pinOn(page).getAttribute('data-post-id');
   await page.goto('/?panel=profile:me#people');
   const profile = page.getByRole('region', { name: 'Profile details' });
@@ -188,5 +199,8 @@ test('unsupported and oversized files, drag and drop, paste, removal and quota r
   await expect(pinOn(page)).toHaveAttribute('data-post-id', 'my-workbench-update');
   await page.evaluate(() => sessionStorage.removeItem('simulatePostQuota'));
   await postButton(page).click();
-  await expect(pinOn(page).getByRole('button', { name: 'Open photo fullscreen' })).toBeVisible();
+  await expect(pinOn(page)).not.toHaveAttribute('data-post-id', 'my-workbench-update');
+  await expect(pinOn(page).locator('[data-latest-thumb] img')).toBeVisible();
+  await pinOn(page).click();
+  await expect(page.getByRole('dialog', { name: 'Fullscreen post media' })).toBeVisible();
 });

@@ -26,7 +26,7 @@ export default async function discovery(page, { caption, checkpoint }) {
   const pinned = main.locator("[data-pinned-post]");
   const plus = page.locator(".app-shell > .add-fab");
   await expect(composer).toBeVisible();
-  await expect(pinned).toContainText("Your latest post");
+  await expect(main.locator("[data-latest-own] .group-title")).toHaveText("Your latest post");
   await expect(main.locator("[data-author-id=me]")).toHaveCount(1);
   caption("Posts starts with a compact composer and your latest post.");
   await page.waitForTimeout(950);
@@ -45,10 +45,10 @@ export default async function discovery(page, { caption, checkpoint }) {
   await expect(pinned).toContainText("A colour study from my sketchbook.");
   await expect(pinned).toHaveAttribute("data-post-highlight", "true");
   await expect(page).toHaveURL(/\/#posts$|\/\?theme=light#posts$/);
-  await expect(pinned.locator(".post-media")).toHaveAttribute("src", /^blob:/);
+  await expect(pinned.locator("[data-latest-thumb] img")).toHaveAttribute("src", /^blob:/);
   const id = await pinned.getAttribute("data-post-id");
   await pinned.scrollIntoViewIfNeeded();
-  caption("The new post replaces the previous pin while you stay on Posts.");
+  caption("The new post becomes your latest post, with its photo, while you stay on Posts.");
   await checkpoint?.("pinned");
   await page.waitForTimeout(1200);
 

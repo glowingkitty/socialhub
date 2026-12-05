@@ -11,6 +11,7 @@ import { readZip } from '../../src/lib/privacy/zip';
 import { API_URL } from '../../playwright.real.config';
 import { openSettings } from '../settings';
 import { account, cliDevice, signUp } from './backend';
+import { ownPostOnProfile } from '../latest-own-post';
 
 const AI = 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia';
 const has = (bytes: Buffer, text: string | number[]) => bytes.includes(typeof text === 'string' ? Buffer.from(text, 'latin1') : Buffer.from(text));
@@ -103,8 +104,11 @@ async function post(page: Page, composer: Locator, text: string) {
   const posted = page.waitForResponse((r) => r.url() === API_URL + '/posts' && r.request().method() === 'POST');
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
   const result = await (await posted).json();
-  const pin = page.locator('[data-pinned-post]');
-  await expect(pin).toContainText(text);
+  const row = page.locator('#main-content [data-pinned-post]');
+  await expect(row).toContainText(text);
+  // The row opens a media post in the viewer; its full card (Post options, the feed-size picture)
+  // is on the own profile's Posts tab.
+  const pin = await ownPostOnProfile(page, (await row.getAttribute('data-post-id'))!);
   return { pin, result };
 }
 

@@ -66,6 +66,11 @@ const composerFocusDraft = { fill: '#main-content .post-composer textarea', valu
 const caption = "A colour study from my sketchbook.";
 const postMediaUpload = { upload: '#main-content .post-composer input[type="file"][multiple]', generatedPost: true, waitFor: ".composer-media-preview" };
 const publishPost = { click: '#main-content .post-composer button[type="submit"]', waitFor: '[data-pinned-post][data-post-highlight]' };
+// "Your latest post" (5 Dec 2026; tests/flows/latest-own-post.spec.ts): a compact row above the
+// feed that opens the post in place (text-only: a sheet with the full card and its comments).
+const latestOwnHeading = "[data-latest-own] .group-title";
+const latestOwnRowMeasure = [latestOwnHeading, ".latest-own-row", ".latest-own-avatar", ".latest-own-text", ".latest-own-meta"];
+const openLatestOwn = { click: "#main-content .latest-own-row", waitFor: "[data-own-post-open] article.post-card" };
 const openOwnProfile = { click: ".app-shell .my-profile", waitFor: ".profile-view-controls .grid-fab" };
 const showOwnGrid = { click: ".profile-view-controls .grid-fab", waitFor: ".profile-posts-content .post-grid-tile" };
 export const STATES = [
@@ -96,14 +101,17 @@ export const STATES = [
   { id: "posts-composer-attachment", hash: "posts", devices: composerDevices, fresh: true,
     steps: [postMediaUpload], measure: [...composerMeasure, ".composer-media-preview"] },
   { id: "posts-pinned-grid", hash: "posts", devices: composerDevices, fresh: true, click: ".app-shell > .grid-fab",
-    measure: [".post-grid-tile[data-pinned-post]", ".post-grid-latest", ...gridMeasure] },
+    measure: [latestOwnHeading, '[data-latest-own="grid"] .post-grid-tile', ...gridMeasure] },
+  { id: "posts-latest-own-row", hash: "posts", devices: composerDevices, fresh: true, measure: latestOwnRowMeasure },
+  { id: "posts-latest-own-open", hash: "posts", devices: composerDevices, fresh: true, steps: [openLatestOwn],
+    measure: [".post-sheet", "[data-own-post-open] article.post-card", "[data-own-post-open] .comments-reveal"] },
   { id: "own-posts-composer", hash: "posts", devices: composerDevices, fresh: true,
     click: ".app-shell .my-profile", steps: [{ scroll: "#context-pane .post-composer" }],
     measure: [".context-pane", ...composerMeasure, ".profile-posts-content"] },
   { id: "own-post-published", hash: "posts", devices: composerDevices, fresh: true,
     steps: [{ fill: '#main-content textarea', value: "I’ll bring a spare lamp to the repair meetup." },
       publishPost],
-    measure: [...composerMeasure, ".latest-own-post", ".latest-own-label"] },
+    measure: [...composerMeasure, ".latest-own-post", ...latestOwnRowMeasure] },
   { id: "own-profile-post-published", hash: "posts", devices: composerDevices, fresh: true,
     steps: [openOwnProfile, { fill: '#context-pane textarea', value: "Posted from my profile." },
       { click: '#context-pane .post-composer button[type="submit"]', waitFor: '[data-post-highlight]' }],
@@ -114,8 +122,9 @@ export const STATES = [
   { id: "own-post-media-viewer", hash: "posts", devices: composerDevices, fresh: true,
     steps: [{ fill: '#main-content textarea', value: caption }, postMediaUpload, publishPost, openOwnProfile, showOwnGrid,
       { click: ".profile-posts-content .post-grid-tile", waitFor: viewerStage }], measure: viewerMeasure },
-  { id: "own-post-comments", hash: "posts", devices: composerDevices, fresh: true,
-    click: ".post-comment-notice",
+  // A link to an own post with its comments (the "Lena commented" demo link is gone, 5 Dec 2026).
+  { id: "own-post-comments", path: "/profile/own/posts/my-workbench-update", query: { comments: "1" }, hash: "posts",
+    devices: composerDevices, fresh: true,
     measure: [".context-pane", "[data-own-post-target]", ".comments-reveal"] },
   { id: "wide-people-collection", hash: "people", fresh: true, devices: wideCollectionDevices,
     measure: [".section-card-width", ".people-grid", ".people-grid .profile-card"] },
@@ -143,11 +152,11 @@ export const STATES = [
       { click: balconyMedia },
     ], measure: [...viewerMeasure, ".viewer-caption-preview mark"] },
   { id: "posts-comments", hash: "posts", fresh: true, click: '#main-content [data-post-id="craft-night"] [data-post-action="comments"]', measure: [".post-card", ".comments-reveal", ".comments h3", ".comments p", ".comments input", ".comments .button"] },
-  { id: "posts-actions", hash: "posts", devices: composerDevices, fresh: true,
-    measure: ["[data-pinned-post] time", "[data-pinned-post] footer", "[data-pinned-post] footer button"] },
+  { id: "posts-actions", hash: "posts", devices: composerDevices, fresh: true, steps: [openLatestOwn],
+    measure: ["[data-own-post-open] time", "[data-own-post-open] footer", "[data-own-post-open] footer button"] },
   { id: "posts-share", hash: "posts", devices: composerDevices, fresh: true,
-    click: '#main-content [data-pinned-post] [data-post-action="share"]',
-    steps: [{ click: '.post-share [data-chat-id="christopher"]' }, { click: '.post-share [data-chat-id="makers"]' }],
+    steps: [openLatestOwn, { click: '[data-own-post-open] [data-post-action="share"]' },
+      { click: '.post-share [data-chat-id="christopher"]' }, { click: '.post-share [data-chat-id="makers"]' }],
     measure: [".post-share", ".post-share-link", ".post-share-qr", ".post-share-recipients", ".post-share-send"] },
   { id: "posts-map-times", hash: "posts", devices: composerDevices, fresh: true,
     click: ".app-shell > .filter-fab", steps: [
@@ -686,21 +695,22 @@ STATES.push(
 
 // Who can see a post and share links (28 Nov 2026; one tap since 29 Nov 2026;
 // tests/flows/posts-sharing.spec.ts). The
-// native PostSharingUITests take the same names in the app: the pinned own post (met) for the
+// native PostSharingUITests take the same names in the app: the latest own post (met, opened
+// from its row) for the
 // options menu, the audience dialog and the share link, craft-night (Marco's met post) for
 // "only the author", the link opened (the author's profile with the post pinned) and an unknown
 // link (the note in the Posts feed). `forget` clears the
 // one-time warning first; Share makes the link at once with the warning beside it, "Got it"
 // closes the warning; `followLink` opens the link shown in a field (the key stays in its
 // fragment, like a person opening it).
-const pinnedPost = "#main-content [data-pinned-post]";
-const createShareLink = [{ click: `${pinnedPost} [data-post-action="share"]`, waitFor: "[data-share-warning]" }];
+const pinnedPost = "[data-own-post-open]";
+const createShareLink = [openLatestOwn, { click: `${pinnedPost} [data-post-action="share"]`, waitFor: "[data-share-warning]" }];
 const confirmShareLink = { click: '[data-share-warning] >> role=button[name="Got it"]', waitFor: ".post-share-link input" };
 STATES.push(
   { id: "post-options-own-menu", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
-    click: `${pinnedPost} .post-options`, measure: [".chat-actions-menu", ".chat-menu-item"] },
+    steps: [openLatestOwn, { click: `${pinnedPost} .post-options` }], measure: [".chat-actions-menu", ".chat-menu-item"] },
   { id: "post-audience-dialog", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
-    click: `${pinnedPost} .post-options`, steps: [
+    steps: [openLatestOwn, { click: `${pinnedPost} .post-options` },
       { click: 'role=menuitem[name="Change who can see this"]', waitFor: ".report-dialog h2" },
       { click: '.audience-choice input[value="close"]' },
     ], measure: [".report-dialog", ".report-dialog h2", ".audience-choice", ".audience-choice small", ".report-disclosure", ".report-actions .button"] },
@@ -731,7 +741,9 @@ STATES.push(
   { id: "own-profile-name-handle", hash: "profile", fresh: true, explicit: true,
     measure: [".profile-header h1", "[data-profile-handle]", ".lives-in"] },
   { id: "post-own-icons", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
-    click: ".composer-audience", measure: [".composer-audience", ".composer-picker button", ".post-own-icons", ".post-audience-icon", ".post-head-row"] },
+    steps: [openLatestOwn], measure: [".post-own-icons", ".post-audience-icon", ".post-head-row"] },
+  { id: "post-own-icons-picker", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
+    click: ".composer-audience", measure: [".composer-audience", ".composer-picker button"] },
   { id: "post-own-icons-link", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
     forget: ["socialhub-share-link-warned"], steps: [...createShareLink, confirmShareLink,
       { click: `${pinnedPost} [data-post-action="share"]` }, { click: `${pinnedPost} [data-post-action="link"]`, waitFor: ".post-share-active" }],
@@ -740,19 +752,16 @@ STATES.push(
     steps: [{ click: ".relation-trigger", waitFor: ".relation-menu" }], measure: [".relation-trigger", ".relation-menu", ".relation-item", ".relation-item .audience-icon"] },
 );
 
-// Post places and older own posts (29 Nov 2026; tests/flows/posts-place.spec.ts). The native
-// PostPlaceUITests (and the Mac PostsDiscoveryUITests) take the same names in the app: tapping
-// craft-night's place opens the Posts map close up with its pin highlighted, the quiet
-// "Show my older posts" link under the pinned latest own post, and that older post's place
-// opening the own profile's map.
+// Post places (29 Nov 2026; tests/flows/posts-place.spec.ts). The native PostPlaceUITests (and
+// the Mac PostsDiscoveryUITests) take the same names in the app: tapping craft-night's place
+// opens the Posts map close up with its pin highlighted, and an older own post's place opening
+// the own profile's map. ("Show my older posts" is gone since 5 Dec 2026.)
 STATES.push(
   { id: "post-place-map-focus", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
     steps: [{ click: '#main-content [data-post-id="craft-night"] [data-post-action="location"]', waitFor: ".focused-post-marker" }],
     measure: [".people-map", ".focused-post-marker", ".focused-post-marker .people-map-pin", ".people-map-marker"] },
-  { id: "posts-older-own-link", hash: "posts", devices: composerDevices, fresh: true, explicit: true,
-    measure: ["#main-content [data-pinned-post]", ".older-own-posts"] },
   // A place tapped in a profile's Posts tab opens that tab's own map (owner report, 29 Nov 2026):
-  // the own older post from "Show my older posts", its pin highlighted with the excerpt open.
+  // an own older post opened by link, its pin highlighted with the excerpt open.
   { id: "post-place-profile-map", path: "/profile/own/posts/demo-post-balcony-morning", query: { comments: "0" }, hash: "posts",
     devices: composerDevices, fresh: true, explicit: true,
     steps: [{ click: '[data-post-id="demo-post-balcony-morning"] [data-post-action="location"]', waitFor: ".focused-post-tip" }],
@@ -765,7 +774,7 @@ STATES.push(
 STATES.push(
   { id: "posts-ai-filter-pinned", path: "/dev/preview/PostsOverview", query: { chrome: "0", variant: "aiFilterPinned" },
     devices: guestSocialDevices, explicit: true,
-    measure: [".ai-hidden-note", ".ai-hidden-note .text-button", ".latest-own-collapsed", ".latest-own-collapsed .media-ai", ".latest-own-label"] },
+    measure: [".ai-hidden-note", ".ai-hidden-note .text-button", ".latest-own-collapsed", ".latest-own-collapsed .media-ai", latestOwnHeading] },
 );
 
 // Paging, "Around you" and AI labels (28 Nov 2026). Bare component previews (local dev server);
@@ -773,7 +782,7 @@ STATES.push(
 // to the first break, and the AI preview posts (`-SHPostsPreview ai`, post-preview-media.ts).
 const pagingMeasure = [".around-you", ".around-title", ".around-row-heading h3", ".around-link", ".around-cards", ".around-card",
   ".posts-more-button", ".group-title"];
-const aiMeasure = [".media-badges", ".media-ai", ".post-attachment-badge", ".post-grid-play", "p.ai", ".viewer-ai", ".post-grid-latest"];
+const aiMeasure = [".media-badges", ".media-ai", ".post-attachment-badge", ".post-grid-play", "p.ai", ".viewer-ai"];
 STATES.push(
   { id: "posts-paged", path: "/dev/preview/PostsOverview", query: { chrome: "0", variant: "paged" }, devices: guestSocialDevices,
     explicit: true, steps: [{ scroll: "[data-around-you]" }], measure: pagingMeasure },

@@ -45,7 +45,7 @@ for (const [width, columns] of [[390, 2], [768, 2], [1200, 3], [1512, 3]]) {
     expect(eventBounds.width).toBe(Math.min(width - 28, 1280));
     await page.getByRole('link', { name: 'Posts', exact: true }).click();
     await page.locator('.app-shell > .grid-fab').click();
-    const grid = page.locator('#main-content .post-grid').first();
+    const grid = page.locator('#main-content .section-list .post-grid').first();
     await checkGrid(grid, columns, eventBounds.width);
     expect((await grid.boundingBox())!.x).toBeCloseTo(eventBounds.x, 0);
   });
@@ -64,8 +64,8 @@ test('profile Posts fills its pane, while the left split list keeps two columns'
   await page.goto('/#posts');
   const main = page.locator('#main-content');
   await page.locator('.app-shell > .grid-fab').click();
-  await main.locator('.post-grid-tile').first().click();
+  await main.locator('.section-list .post-grid-tile').first().click();
   await page.getByRole('button', { name: 'View post' }).click();
   await expect(page.getByRole('region', { name: 'Post details' })).toBeVisible();
-  if (wide) await checkGrid(main.locator('.post-grid').first(), 2, 430 - 48);
+  if (wide) await checkGrid(main.locator('.section-list .post-grid').first(), 2, 430 - 48);
 });

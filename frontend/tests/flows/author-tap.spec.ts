@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { openLatestOwnPost } from '../latest-own-post';
 
 // Regression (owner, 30 Nov 2026): the author's name and avatar always open the author's profile
 // (feed, open post, full-screen viewer, profile Posts tab, shared-link posts); only the audience
@@ -19,11 +20,15 @@ test('in the feed the name and the avatar open the author’s profile', async ({
 
 test('the audience and share-link icons open their own panels, never the profile', async ({ page }) => {
   await page.goto('/#posts');
-  const pin = page.locator('#main-content [data-pinned-post]');
+  let pin = await openLatestOwnPost(page);
   await pin.locator('[data-post-action="audience"]').click();
-  await expect(page.getByRole('dialog', { name: 'Who can see this post' })).toBeVisible();
+  const audience = page.getByRole('dialog', { name: 'Who can see this post' });
+  await expect(audience).toBeVisible();
   await expect(page).not.toHaveURL(/panel=profile/);
   await page.keyboard.press('Escape');
+  await expect(audience).toHaveCount(0);
+  // Esc also closes the "Your latest post" sheet under the dialog: open the post again.
+  if (!(await pin.isVisible())) pin = await openLatestOwnPost(page);
   // A share link makes the link icon appear; it opens the share panel with Stop sharing.
   await pin.locator('[data-post-action="share"]').click();
   const panel = pin.getByRole('region', { name: 'Share post' });
@@ -64,7 +69,7 @@ test('in a profile’s Posts tab and its full-screen viewer the name opens that 
 
 test('a shared-link post’s author opens the author’s profile', async ({ page, context }) => {
   await page.goto('/#posts');
-  const pin = page.locator('#main-content [data-pinned-post]');
+  const pin = await openLatestOwnPost(page);
   await pin.locator('[data-post-action="share"]').click();
   const field = pin.getByRole('region', { name: 'Share post' }).getByRole('textbox', { name: 'Post link' });
   await expect(field).toHaveValue(/#k=/);

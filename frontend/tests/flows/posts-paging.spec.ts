@@ -6,7 +6,8 @@ test('the Posts feed pages 10 at a time and the break links into People', async 
   const main = page.locator('#main-content');
   const entries = main.locator('.post-entry:not([data-pinned-post])');
   await expect(entries).toHaveCount(10);
-  await expect(main.locator('[data-pinned-post]')).toContainText('Your latest post');
+  await expect(main.locator('[data-latest-own="list"] .group-title')).toHaveText('Your latest post');
+  await expect(main.locator('[data-latest-own="list"] [data-pinned-post]')).toHaveCount(1);
   const more = main.getByRole('button', { name: 'Show more posts' });
   await more.click();
   await expect(entries).toHaveCount(20);
@@ -21,7 +22,8 @@ test('the Posts feed pages 10 at a time and the break links into People', async 
 test('the Posts grid pages 10 tiles at a time', async ({ page }) => {
   await page.goto('/#posts');
   await page.getByRole('button', { name: 'Show grid' }).click();
-  const tiles = page.locator('#main-content .post-grid-tile');
+  // The others' posts (the own media row above is not paged).
+  const tiles = page.locator('#main-content .section-list .post-grid-tile');
   await expect(tiles).toHaveCount(10);
   await expect(page.locator('#main-content [data-around-you]')).toHaveCount(1);
   await page.locator('#main-content').getByRole('button', { name: 'Show more posts' }).click();

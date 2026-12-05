@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 
-// The composer's plan quota line, and a press below the open composer landing on what was pressed.
+// The composer's plan quota line, and a press below the open composer landing on what was pressed
+// (the latest own post's row).
 export default async function composerQuotaPress(page, { caption, checkpoint }) {
   const composer = page.getByRole("form", { name: "Create a post" });
   const field = composer.getByRole("textbox", { name: "Your post" });
@@ -17,13 +18,13 @@ export default async function composerQuotaPress(page, { caption, checkpoint }) 
   await checkpoint("quota");
   await page.waitForTimeout(900);
   await field.fill("");
-  const like = page.locator("#main-content [data-pinned-post] [data-post-action=\"like\"]");
-  await like.scrollIntoViewIfNeeded();
-  const liked = await like.getAttribute("aria-pressed");
-  await like.click();
-  await expect(like).not.toHaveAttribute("aria-pressed", liked);
+  // Right below the composer: the latest own post's row; the press opens that post.
+  const row = page.locator("#main-content .latest-own-row");
+  await row.scrollIntoViewIfNeeded();
+  await row.click();
+  await expect(page.getByRole("dialog", { name: "Your latest post" })).toBeVisible();
   await expect(composer).not.toHaveAttribute("data-expanded", "true");
-  caption("Pressing Like below the open composer likes the post; the composer closes after the press.");
+  caption("Pressing your latest post below the open composer opens it; the composer closes after the press.");
   await checkpoint("press");
   await page.waitForTimeout(1200);
 }

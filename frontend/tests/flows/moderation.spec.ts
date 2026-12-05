@@ -2,6 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import * as fixtures from '../../src/lib/fixtures';
 import { revealPost } from '../helpers';
 import { openSettings } from '../settings';
+import { closeLatestOwnPost, openLatestOwnPost } from '../latest-own-post';
 
 // Reports with an immediate answer, editing, comments, statements of reasons and paid
 // partnership in the fixture demo (lib/demo-moderation.ts stands in for the server's check; the
@@ -94,8 +95,9 @@ test('blocking the author from the report sheet hides their posts', async ({ pag
 test('editing: an edited mark, and a blocked public edit keeps the old text with the statement of reasons', async ({ page }) => {
   await seed(page, [own]);
   await page.goto('/#posts');
-  const pin = page.locator('#main-content [data-pinned-post]');
-  await expect(pin).toContainText('Sardines with lemon tonight.');
+  const row = page.locator('#main-content [data-pinned-post]');
+  await expect(row).toContainText('Sardines with lemon tonight.');
+  let pin = await openLatestOwnPost(page);
   await pin.getByRole('button', { name: 'Post options' }).click();
   await page.getByRole('menuitem', { name: 'Edit post' }).click();
   const dialog = page.getByRole('dialog', { name: 'Edit post' });
@@ -122,11 +124,16 @@ test('editing: an edited mark, and a blocked public edit keeps the old text with
   await expect(pin).toContainText('Sardines with lemon and parsley tonight.');
   await expect(pin.locator('[data-edited]')).toHaveText('· edited');
   await expect(pin.locator('[data-edited]')).toHaveAttribute('title', /^Edited \d+ \w+ 20\d\d/);
+  await expect(row).toContainText('Sardines with lemon and parsley tonight.');
   // One rejected attempt gives no strike, and strikes are never shown in the composer or on posts.
   await page.reload();
   await expect(page.locator('[data-standing]')).toHaveCount(0);
   await expect(page.getByRole('form', { name: 'Create a post' })).not.toContainText(/strike/i);
+  await expect(row).not.toContainText(/strike/i);
+  pin = await openLatestOwnPost(page);
+  await expect(pin.locator('[data-edited]')).toHaveText('· edited');
   await expect(pin).not.toContainText(/strike/i);
+  await closeLatestOwnPost(page);
   const menu = await openSettings(page, 'Account and profile');
   await menu.getByRole('button', { name: 'Moderation status' }).click();
   await expect(menu.locator('[data-no-strikes]')).toHaveText('No active strikes.');
@@ -135,9 +142,9 @@ test('editing: an edited mark, and a blocked public edit keeps the old text with
 test('stopped attempts: one gives no strike, three within 7 days give one, a threat counts at once (Settings only)', async ({ page }) => {
   await seed(page, [own]);
   await page.goto('/#posts');
-  const pin = page.locator('#main-content [data-pinned-post]');
   const dialog = page.getByRole('dialog', { name: 'Edit post' });
   async function blockedEdit(text: string) {
+    const pin = await openLatestOwnPost(page);
     await pin.getByRole('button', { name: 'Post options' }).click();
     await page.getByRole('menuitem', { name: 'Edit post' }).click();
     await dialog.getByRole('textbox', { name: 'Post text' }).fill(text);
@@ -145,6 +152,7 @@ test('stopped attempts: one gives no strike, three within 7 days give one, a thr
     await expect(dialog.getByRole('region', { name: 'Why this happened' })).toContainText('Your edit wasn’t published.');
     await expect(dialog).not.toContainText(/strike/i);
     await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await closeLatestOwnPost(page);
   }
   const strikes = async () => {
     const menu = await openSettings(page, 'Account and profile');
@@ -172,8 +180,9 @@ test('stopped attempts: one gives no strike, three within 7 days give one, a thr
 test('comments: the post author deletes any comment, links from people who have not met them stay plain, public comments are checked first', async ({ page }) => {
   await seed(page, [own]);
   await page.goto('/#posts');
-  const pin = page.locator('#main-content [data-pinned-post]');
-  await pin.locator('[data-post-action="comments"]').click();
+  // The opened latest post starts with its comments open.
+  const pin = await openLatestOwnPost(page);
+  await expect(pin.locator('[data-post-action="comments"]')).toHaveAttribute('aria-expanded', 'true');
   const comments = pin.getByRole('region', { name: 'Comments' });
   await expect(comments.getByRole('link', { name: 'https://example.org/zest' })).toHaveAttribute('href', 'https://example.org/zest');
   await expect(comments.getByText('example.org/toast')).toBeVisible();
@@ -227,7 +236,8 @@ test('statement of reasons on a removed post, with an appeal; suspended account 
   const strike = (i: number) => ({ id: `s${i}`, post_id: `p${i}`, category: 'spam', reason: 'It looks like ad spam.', created_at: new Date(Date.now() - i * day).toISOString(), expires_at: new Date(Date.now() + (30 - i) * day).toISOString(), appeal: null });
   await seed(page, [removed], { answers: {}, reviews: [], attempts: [], notices: [], strikes: [strike(0), strike(1), strike(2)] });
   await page.goto('/#posts');
-  const pin = page.locator('#main-content [data-pinned-post]');
+  await expect(page.locator('#main-content [data-pinned-post]')).toContainText('A post someone reported.');
+  const pin = await openLatestOwnPost(page);
   const reasons = pin.getByRole('region', { name: 'Why this happened' });
   await expect(pin.locator('[data-hidden-notice]')).toHaveText('Hidden: this post was reported and breaks the community guidelines: Harassment or bullying');
   await expect(reasons).toContainText('Your post was removed. Only you can see it.');
@@ -240,6 +250,7 @@ test('statement of reasons on a removed post, with an appeal; suspended account 
   await reasons.getByRole('button', { name: 'Appeal' }).click();
   await expect(reasons.getByRole('status')).toHaveText('Appeal sent. A person will review it.');
   await expect(reasons).toContainText('You appealed. A person is reviewing it.');
+  await closeLatestOwnPost(page);
 
   const notice = page.locator('[data-suspended-notice]');
   await expect(notice).toContainText('You can post again once a person has reviewed it');
@@ -293,7 +304,7 @@ test('a hidden-post notice opens the own profile with the post pinned on top, ma
 test('paid partnership: the author marks and unmarks a post; the label shows under the author', async ({ page }) => {
   await seed(page, [own]);
   await page.goto('/#posts');
-  const pin = page.locator('#main-content [data-pinned-post]');
+  const pin = await openLatestOwnPost(page);
   await expect(pin.locator('[data-paid-partnership]')).toHaveCount(0);
   await pin.getByRole('button', { name: 'Post options' }).click();
   await page.getByRole('menuitem', { name: 'Mark as paid partnership' }).click();

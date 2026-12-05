@@ -3,7 +3,7 @@ import { HERE, mockPlaces, stored } from '../contact-helpers';
 
 // Post places (owner request, 29 Nov 2026): an exact spot is named on the device (venue and
 // city), tapping a post's place opens the Posts map there with that post's pin highlighted, and
-// the pinned latest own post links to the older ones on the own profile.
+// a link to an own post opens it on the own profile.
 test.use({ locale: 'en-US', timezoneId: 'UTC' });
 
 test('the composer uses the shared place picker: a nearby venue is posted with its name and city', async ({ page, context }) => {
@@ -114,14 +114,12 @@ test('the place is also a keyboard button with the same action', async ({ page }
   await expect(page.getByRole('region', { name: 'Map of posts' }).locator('.focused-post-marker')).toHaveCount(1);
 });
 
-test('“Show my older posts” opens the own profile at the post after the latest one', async ({ page }) => {
+test('a link to an older own post (comments=0) opens the own profile at that post, comments closed', async ({ page }) => {
+  // "Show my older posts" is gone (owner, 5 Dec 2026); the route stays for links to own posts.
   await page.goto('/#posts');
-  const pin = page.locator('#main-content [data-pinned-post]');
-  const link = pin.getByRole('link', { name: 'Show my older posts' });
-  await expect(link).toBeVisible();
-  await link.click();
+  await expect(page.locator('#main-content').getByRole('link', { name: 'Show my older posts' })).toHaveCount(0);
   // The own post right after the latest one by date (fixtures: the balcony morning photo).
-  await expect(page).toHaveURL(/\/profile\/own\/posts\/demo-post-balcony-morning\?comments=0#posts$/);
+  await page.goto('/profile/own/posts/demo-post-balcony-morning?comments=0#posts');
   const profile = page.getByRole('region', { name: 'Profile details' });
   const target = profile.locator('[data-post-id="demo-post-balcony-morning"]');
   await expect(target).toBeInViewport();
@@ -130,7 +128,7 @@ test('“Show my older posts” opens the own profile at the post after the late
 
 test('from a profile’s Posts tab the place opens that tab’s map with the highlighted pin, and the list comes back', async ({ page }) => {
   // Marco's case: an own older post (a coarse place: Berlin) in the own profile, opened from
-  // "Show my older posts"; it must not jump to the Posts feed map.
+  // a link to it; it must not jump to the Posts feed map.
   await page.goto('/profile/own/posts/demo-post-balcony-morning?comments=0#posts');
   const profile = page.getByRole('region', { name: 'Profile details' });
   const card = profile.locator('[data-post-id="demo-post-balcony-morning"]');
