@@ -42,7 +42,7 @@ pub fn router() -> Router<AppState> {
         .route("/chats/group-name/check", post(group_name_check))
         .route("/chats/{conversation_id}/info", put(group_info_write))
         .route("/chats/{conversation_id}/leave", post(group_leave))
-        // Deleting a chat for all the account's devices (migration 0046).
+        // Deleting a chat for all the account's devices (migration 0047).
         .route("/chats/{conversation_id}/deletion", put(chat_delete))
         .route(
             "/chats/{conversation_id}/members/{account_id}/role",
@@ -561,7 +561,7 @@ async fn chat_create(
 async fn chats(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let a = security::current_device(&s, &h).await?;
     let mut conn = s.pool.acquire().await?;
-    // Deleted chats stay out until another member writes (migration 0046).
+    // Deleted chats stay out until another member writes (migration 0047).
     // A 1:1 chat that someone the viewer blocked opened after the block stays out of the list
     // (docs/specs/message-requests.md "Block"); its messages are hidden anyway.
     let rows:Vec<Conversation>=sqlx::query_as("SELECT c.* FROM conversations c JOIN conversation_members m ON m.conversation_id=c.id WHERE m.account_id=$1 AND m.active
