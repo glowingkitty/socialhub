@@ -357,6 +357,17 @@ envelope checks accepted only v1 grants. They now accept exactly the v2 shape (`
 `x-wing`, 1,120-byte `enc`), and audience creation allows 40 MiB (10,000 hybrid grants are
 about 24 MB).
 
+### Test results (E2B, 5 Dec 2026)
+
+- `E2B rust-test passed 4fcbb5de51fc 26m31s` (all workspace tests, including
+  `post_quantum.rs`, the CLI and the browser parity harness).
+- `E2B rust-lint passed 33bd569dc768 1m49s`.
+- `E2B web-core failed(1) 33bd569dc768 35m37s`: 64 passed, 19 failed. The same suite on the
+  commit before this work (49986f5e) had 60 passed and 23 failed; none of the 19 is new, and four
+  of those older failures now pass. They are guest, demo-sample, tab and feed-seeding specs
+  unrelated to encryption, left to their owners.
+- `E2B bench passed 5d566f379fd7 14m11s` (below).
+
 ### Measurements
 
 `scripts/e2b.sh bench` on 5d566f37 (E2B, 8 vCPU, release build; `E2B bench passed 5d566f379fd7
