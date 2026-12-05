@@ -1,6 +1,6 @@
 // Profile backgrounds (docs/specs/profile-images.md "Backgrounds"): a private and a public
 // picture behind the profile header and the People card. The picture is prepared on this device
-// (orientation applied, metadata dropped, ≈640 px card and ≈1600 px header, the WHOLE picture);
+// (orientation applied, metadata dropped, ≈640 px card and ≈2048 px header, the WHOLE picture);
 // the visible area of each shape is a crop (focus point and zoom over "cover"), stored apart from
 // the picture, so repositioning never uploads it again. The check, the encryption of the private
 // one and the upload are done by the shared core.
@@ -181,7 +181,7 @@ public enum ProfileBackgrounds {
 
     /// Long edges of the two prepared sizes (web `BACKGROUND_CARD_EDGE`/`BACKGROUND_HEADER_EDGE`).
     public static let cardEdge = 640
-    public static let headerEdge = 1600
+    public static let headerEdge = 2048  // 1600 before 5 Dec 2026 (soft full screen on 2× iPad and Mac)
     /// Byte budgets (web `THUMB_MAX_BYTES` for the card, `BACKGROUND_MAX_BYTES` for the header).
     public static let cardMaxBytes = PostMediaLimits.thumbMaxBytes
     public static let headerMaxBytes = 3_500_000

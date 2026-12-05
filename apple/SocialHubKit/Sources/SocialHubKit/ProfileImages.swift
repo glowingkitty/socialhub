@@ -87,6 +87,11 @@ public enum ProfileImageCopy {
         kind == .public ? "Continue" : PrivateName.stepContinue
     }
 
+    /// Own profile, a picture saved before the three sizes (docs/specs/profile-images.md "Sizes";
+    /// web LEGACY_PICTURE_TEXT): one gentle line with Replace opening the picture sheet.
+    public static let legacyPrompt = "Upload your picture again for a sharper full-screen view."
+    public static let legacyReplace = "Replace"
+
     // Edit profile sheet (accounts).
     public static let editTitle = "Edit profile"
     public static let editLead = "Your private name and photo are for people you meet; your username and public photo are what everyone sees."
@@ -231,8 +236,54 @@ public enum ProfileImagePickerState: Equatable, Sendable {
 
 // MARK: Processing sizes
 
-/// A photo prepared on this device: the ≈480 px thumb (avatars) and the ≈1280 px large JPEG
-/// (the check and big views), aspect ratio kept.
+/// The three sizes of a profile picture (docs/specs/profile-images.md "Sizes"; web
+/// lib/profile-picture-sizes.ts): small ≈160 px (post authors, People and chat list rows, chat
+/// headers), medium ≈640 px (the profile circle, People cards, picker circles), large ≈2048 px
+/// (full screen). Small and medium by the short edge, large by the long edge; never upscaled.
+/// Pictures saved before 5 Dec 2026 have two sizes; the core maps small → their ≈480 px thumb
+/// and medium/large → their ≈1280 px large one.
+public enum ProfileImageSize: String, CaseIterable, Sendable {
+    case small, medium, large
+
+    public var edge: Int {
+        switch self {
+        case .small: 160
+        case .medium: 640
+        case .large: 2048
+        }
+    }
+
+    public var maxBytes: Int {
+        switch self {
+        case .small: 256 * 1024
+        case .medium: 1024 * 1024
+        case .large: 3_500_000
+        }
+    }
+
+    /// The size an avatar drawn `points` wide needs on a screen of `scale` (retina aware):
+    /// up to 160 device pixels small, up to 640 medium, else large (web `avatarSizeFor`).
+    public static func forAvatar(points: Double, scale: Double) -> ProfileImageSize {
+        let pixels = points * scale
+        return pixels <= Double(ProfileImageSize.small.edge) ? .small
+            : pixels <= Double(ProfileImageSize.medium.edge) ? .medium : .large
+    }
+}
+
+/// A profile picture prepared on this device in its three sizes (web `prepareProfilePicture`).
+public struct PreparedProfilePicture: Equatable, Sendable {
+    public var small: Data
+    public var medium: Data
+    public var large: Data
+    public var width: Int
+    public var height: Int
+    public init(small: Data, medium: Data, large: Data, width: Int, height: Int) {
+        self.small = small; self.medium = medium; self.large = large; self.width = width; self.height = height
+    }
+}
+
+/// A group photo prepared on this device: the ≈480 px thumb and the ≈1280 px large JPEG
+/// (profile pictures use `PreparedProfilePicture`), aspect ratio kept.
 public struct PreparedProfilePhoto: Equatable, Sendable {
     public var thumb: Data
     public var large: Data
@@ -267,6 +318,17 @@ public enum ProfileImageLimits {
     public static func sizes(width: Int, height: Int) -> (thumb: PixelSize, large: PixelSize) {
         (PostImageVariant.size(width: width, height: height, maxEdge: thumbEdge),
          PostImageVariant.size(width: width, height: height, maxEdge: largeEdge))
+    }
+
+    /// Pixel size of a profile picture `size` for an oriented `width`×`height` picture (web
+    /// `profilePictureSize`): small and medium by the short edge (within 4× the edge for a
+    /// panorama), large by the long edge; never upscaled.
+    public static func pictureSize(width: Int, height: Int, size: ProfileImageSize) -> PixelSize {
+        let w = Double(max(1, width)), h = Double(max(1, height))
+        let edge = Double(size.edge)
+        let scale = size == .large ? min(1, edge / max(w, h))
+            : min(1, edge / min(w, h), edge * 4 / max(w, h))
+        return PixelSize(width: max(1, Int((w * scale).rounded())), height: max(1, Int((h * scale).rounded())))
     }
 
     /// The centred square an avatar shows of a `width`×`height` picture (aspect fill in a circle).
@@ -306,9 +368,16 @@ public struct ProfileImageStatus: Equatable, Sendable {
     public var hasPrivate: Bool
     /// Profile verification of the private image this device shows (the core compares hashes).
     public var verified: VerifiedBadge?
+    /// Sizes of each picture (`sizes`): 3, or 2 for one saved before the three sizes; nil: none.
+    public var publicSizes: Int?
+    public var privateSizes: Int?
+    /// Any of the pictures has only two sizes (the own profile shows the upload-again line).
+    public var legacy: Bool
 
-    public init(publicImage: Public? = nil, hasPrivate: Bool = false, verified: VerifiedBadge? = nil) {
+    public init(publicImage: Public? = nil, hasPrivate: Bool = false, verified: VerifiedBadge? = nil,
+                publicSizes: Int? = nil, privateSizes: Int? = nil, legacy: Bool = false) {
         self.publicImage = publicImage; self.hasPrivate = hasPrivate; self.verified = verified
+        self.publicSizes = publicSizes; self.privateSizes = privateSizes; self.legacy = legacy
     }
 
     public init(_ json: JSONValue) {
@@ -317,6 +386,10 @@ public struct ProfileImageStatus: Equatable, Sendable {
             : Public(version: item["version"].int ?? 0, ai: item["ai"].bool ?? false, aiGenerated: item["ai_generated"].double)
         hasPrivate = json["private"].bool ?? false
         verified = VerifiedBadge(json: json["verified"])
+        // An older core reports no sizes: its pictures have two.
+        publicSizes = publicImage == nil ? nil : json["sizes"]["public"].int ?? 2
+        privateSizes = hasPrivate ? json["sizes"]["private"].int ?? 2 : nil
+        legacy = json["legacy"].bool ?? [publicSizes, privateSizes].contains { ($0 ?? 3) < 3 }
     }
 
     /// The picture a person shows (web refreshPeerImages): the private one (they are a
@@ -404,17 +477,22 @@ public final class ProfileImageStore: @unchecked Sendable {
 public protocol ProfileImageBackend: AnyObject {
     /// The saved image of that kind on this device, if any.
     func currentProfileImage(_ kind: ProfileImageKind) -> OwnProfileImage?
-    /// Checks (once, on the server) and saves a prepared photo; returns its AI label.
-    func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePhoto) async throws -> Bool
+    /// Checks (once, on the server) and saves a prepared picture (three sizes); returns its AI label.
+    func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePicture) async throws -> Bool
     func removeProfileImage(_ kind: ProfileImageKind) async throws
     var profileImageStore: ProfileImageStore { get }
 }
 
-/// An own saved image: its thumb's path and (public) AI label.
+/// An own saved image: its small size's path, (public) AI label and how many sizes it has
+/// (3, or 2 for a picture saved before the three sizes).
 public struct OwnProfileImage: Equatable, Sendable {
     public var path: String
     public var ai: Bool
-    public init(path: String, ai: Bool) { self.path = path; self.ai = ai }
+    public var sizes: Int
+    public init(path: String, ai: Bool, sizes: Int = 3) { self.path = path; self.ai = ai; self.sizes = sizes }
+
+    /// Saved before the three sizes: full screen is soft until it is uploaded again.
+    public var legacy: Bool { sizes < 3 }
 }
 
 /// One picker's states (web `useProfileImagePicker`): choose (prepared on this device, then
@@ -423,13 +501,13 @@ public struct OwnProfileImage: Equatable, Sendable {
 @MainActor
 @Observable
 public final class ProfileImagePickerModel {
-    public typealias Prepare = @Sendable (Data) async throws -> PreparedProfilePhoto
+    public typealias Prepare = @Sendable (Data) async throws -> PreparedProfilePicture
 
     public let kind: ProfileImageKind
     public private(set) var state: ProfileImagePickerState
     @ObservationIgnored private weak var backend: ProfileImageBackend?
     @ObservationIgnored private let prepare: Prepare
-    @ObservationIgnored private var prepared: PreparedProfilePhoto?
+    @ObservationIgnored private var prepared: PreparedProfilePicture?
     /// Previews this picker added to the store (removed on reset and when it goes away).
     @ObservationIgnored private var previews: [String] = []
     @ObservationIgnored private let store: ProfileImageStore
@@ -457,7 +535,8 @@ public final class ProfileImagePickerModel {
             let data = try await load()
             let photo = try await prepare(data)
             prepared = photo
-            let preview = store.add(photo.thumb, name: "chosen-\(kind.rawValue)")
+            // The large size: the own-profile sheet shows the chosen picture full screen.
+            let preview = store.add(photo.large, name: "chosen-\(kind.rawValue)")
             previews.append(preview)
             state = .chosen(preview: preview)
         } catch {

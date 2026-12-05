@@ -33,7 +33,8 @@ final class ProfileImagesTests: XCTestCase {
         }
     }
 
-    nonisolated static let photo = PreparedProfilePhoto(thumb: Data("thumb".utf8), large: Data("large".utf8), width: 1280, height: 960)
+    nonisolated static let photo = PreparedProfilePicture(small: Data("small".utf8), medium: Data("medium".utf8),
+                                                          large: Data("large".utf8), width: 2048, height: 1536)
 
     // MARK: Processing math
 
@@ -198,7 +199,7 @@ final class ProfileImagesTests: XCTestCase {
         let live = session()
         try await live.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
         await waitUntil { live.ownProfileImages.count == 2 }
-        XCTAssertEqual(store.data(live.ownProfileImages[.private]?.path), Data("me-private-thumb".utf8))
+        XCTAssertEqual(store.data(live.ownProfileImages[.private]?.path), Data("me-private-small".utf8))
         XCTAssertEqual(live.ownProfileImages[.public]?.ai, true)
         XCTAssertEqual(live.ownAvatar, .picture(path: live.ownProfileImages[.private]!.path, ai: false))
         try await live.removeProfileImage(.private)
@@ -209,7 +210,7 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertEqual(store.count, 0, "no picture stays after sign out")
     }
 
-    func testSetSendsTheThumbAsBase64AndTheLargeAsBytes() async throws {
+    func testSetSendsSmallAndMediumAsBase64AndTheLargeAsBytes() async throws {
         let live = session()
         try await live.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
         await waitUntil { live.posts != nil }
@@ -218,9 +219,20 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertTrue(ai)
         let call = try XCTUnwrap(bridge.calls.last { $0.op == "profile_image_set" })
         XCTAssertEqual(call.args["kind"], "public")
-        XCTAssertEqual(call.args["thumb"].string, Self.photo.thumb.base64EncodedString())
+        XCTAssertEqual(call.args["small"].string, Self.photo.small.base64EncodedString())
+        XCTAssertEqual(call.args["medium"].string, Self.photo.medium.base64EncodedString())
+        XCTAssertEqual(call.args["thumb"], .null, "no legacy thumb")
         XCTAssertEqual(call.bytes, Self.photo.large)
-        XCTAssertEqual(store.data(live.ownProfileImages[.public]?.path), Self.photo.thumb)
+        let shown = try XCTUnwrap(live.ownProfileImages[.public]?.path)
+        XCTAssertEqual(store.data(shown), Self.photo.small, "the avatar keeps the small size")
+        XCTAssertFalse(live.ownPictureLegacy)
+        // The bigger sizes are on this device already: no download.
+        let fetches = bridge.ops().filter { $0 == "profile_image" }.count
+        let medium = await live.profileImagePath(person: "me", shown: shown, size: .medium)
+        let large = await live.profileImagePath(person: "me", shown: shown, size: .large)
+        XCTAssertEqual(store.data(medium), Self.photo.medium)
+        XCTAssertEqual(store.data(large), Self.photo.large)
+        XCTAssertEqual(bridge.ops().filter { $0 == "profile_image" }.count, fetches)
         bridge.imageSetResult = ["kind": "private", "ai": true]
         let privateAi = try await live.setProfileImage(.private, Self.photo)
         XCTAssertFalse(privateAi, "only a public picture carries the AI label")
@@ -255,10 +267,13 @@ final class ProfileImagesTests: XCTestCase {
         await waitUntil { live.peerImageRefresh == nil }
         await live.refreshPeerImages()
         let mika = try XCTUnwrap(live.person("acct:p2"))
-        XCTAssertEqual(store.data(mika.picture), Data("p2-private-thumb".utf8))
+        XCTAssertEqual(store.data(mika.picture), Data("p2-private-small".utf8))
         XCTAssertFalse(mika.pictureAi)
+        // The profile circle of a connection: their private picture's medium size.
+        let mikaMedium = await live.profileImagePath(person: "acct:p2", shown: try XCTUnwrap(mika.picture), size: .medium)
+        XCTAssertEqual(store.data(mikaMedium), Data("p2-private-medium".utf8))
         let noa = try XCTUnwrap(live.person("acct:p3"))
-        XCTAssertEqual(store.data(noa.picture), Data("p3-public-thumb".utf8))
+        XCTAssertEqual(store.data(noa.picture), Data("p3-public-small".utf8))
         XCTAssertTrue(noa.pictureAi)
         XCTAssertEqual(noa.asPerson.avatarAi, true)
         XCTAssertNil(live.person("acct:p4")?.picture, "no picture: initials")
@@ -294,6 +309,66 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertNil(live.signupPhotoStep)
     }
 
+    // MARK: Sizes (docs/specs/profile-images.md "Sizes"; web tests/unit/profile-picture-sizes.spec.ts)
+
+    func testThreeSizesByShortEdgeAndLargeByLongEdgeNeverUpscaled() {
+        XCTAssertEqual(ProfileImageSize.allCases.map(\.edge), [160, 640, 2048])
+        XCTAssertEqual(ProfileImageLimits.pictureSize(width: 3024, height: 4032, size: .small), PixelSize(width: 160, height: 213))
+        XCTAssertEqual(ProfileImageLimits.pictureSize(width: 3024, height: 4032, size: .medium), PixelSize(width: 640, height: 853))
+        XCTAssertEqual(ProfileImageLimits.pictureSize(width: 3024, height: 4032, size: .large), PixelSize(width: 1536, height: 2048))
+        XCTAssertEqual(ProfileImageLimits.pictureSize(width: 4000, height: 2250, size: .small), PixelSize(width: 284, height: 160))
+        XCTAssertEqual(ProfileImageLimits.pictureSize(width: 4000, height: 2250, size: .large), PixelSize(width: 2048, height: 1152))
+        XCTAssertEqual(ProfileImageLimits.pictureSize(width: 500, height: 400, size: .medium), PixelSize(width: 500, height: 400))
+        XCTAssertEqual(ProfileImageLimits.pictureSize(width: 500, height: 400, size: .large), PixelSize(width: 500, height: 400))
+        XCTAssertEqual(ProfileImageLimits.pictureSize(width: 10_000, height: 1000, size: .small), PixelSize(width: 640, height: 64))
+        XCTAssertLessThanOrEqual(ProfileImageSize.large.maxBytes, 4 * 1024 * 1024, "the server takes at most 4 MiB")
+    }
+
+    func testRetinaAwareSizeSelection() {
+        for scale in [1.0, 2.0, 3.0] { XCTAssertEqual(ProfileImageSize.forAvatar(points: 40, scale: scale), .small) }
+        XCTAssertEqual(ProfileImageSize.forAvatar(points: 53, scale: 3), .small)
+        XCTAssertEqual(ProfileImageSize.forAvatar(points: 96, scale: 2), .medium)
+        XCTAssertEqual(ProfileImageSize.forAvatar(points: 170, scale: 3), .medium, "the profile circle")
+        XCTAssertEqual(ProfileImageSize.forAvatar(points: 390, scale: 3), .large, "full screen")
+    }
+
+    func testStatusReportsSizesAndLegacy() {
+        let current = ProfileImageStatus(["public": ["version": 1, "ai": false, "sizes": 3], "private": true,
+                                          "sizes": ["public": 3, "private": 3], "legacy": false])
+        XCTAssertEqual(current.publicSizes, 3)
+        XCTAssertEqual(current.privateSizes, 3)
+        XCTAssertFalse(current.legacy)
+        let old = ProfileImageStatus(["public": .null, "private": true, "sizes": ["public": .null, "private": 2], "legacy": true])
+        XCTAssertNil(old.publicSizes)
+        XCTAssertEqual(old.privateSizes, 2)
+        XCTAssertTrue(old.legacy)
+        // An older core without sizes: its pictures have two.
+        let older = ProfileImageStatus(["public": ["version": 1, "ai": false], "private": false])
+        XCTAssertEqual(older.publicSizes, 2)
+        XCTAssertTrue(older.legacy)
+        XCTAssertEqual(ProfileImageCopy.legacyPrompt, "Upload your picture again for a sharper full-screen view.")
+    }
+
+    func testLegacyOwnPictureAndSizesLoadedOnceFromTheCore() async throws {
+        bridge.imageStatus["me"] = ["public": .null, "private": true, "sizes": ["public": .null, "private": 2], "legacy": true]
+        let live = session()
+        try await live.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        await waitUntil { live.ownProfileImages[.private] != nil }
+        XCTAssertTrue(live.ownPictureLegacy, "a two-size picture asks for a new upload")
+        let shown = try XCTUnwrap(live.ownProfileImages[.private]?.path)
+        let large = await live.profileImagePath(person: "me", shown: shown, size: .large)
+        XCTAssertEqual(store.data(large), Data("me-private-large".utf8))
+        let again = await live.profileImagePath(person: "me", shown: shown, size: .large)
+        XCTAssertEqual(again, large)
+        XCTAssertEqual(bridge.calls.filter { $0.op == "profile_image" && $0.args["size"] == "large" }.count, 1, "cached")
+        let medium = await live.profileImagePath(person: "me", shown: shown, size: .medium)
+        XCTAssertEqual(store.data(medium), Data("me-private-medium".utf8))
+        let small = await live.profileImagePath(person: "me", shown: shown, size: .small)
+        XCTAssertEqual(small, shown)
+        let stale = await live.profileImagePath(person: "me", shown: "profile-image:old", size: .large)
+        XCTAssertNil(stale, "a replaced picture loads nothing")
+    }
+
     // MARK: Picker model
 
     final class FakeImages: ProfileImageBackend {
@@ -303,9 +378,9 @@ final class ProfileImagesTests: XCTestCase {
         let profileImageStore: ProfileImageStore
         init(store: ProfileImageStore) { profileImageStore = store }
         func currentProfileImage(_ kind: ProfileImageKind) -> OwnProfileImage? { saved[kind] }
-        func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePhoto) async throws -> Bool {
+        func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePicture) async throws -> Bool {
             if let error { throw error }
-            saved[kind] = OwnProfileImage(path: profileImageStore.add(photo.thumb, name: "saved"), ai: ai)
+            saved[kind] = OwnProfileImage(path: profileImageStore.add(photo.small, name: "saved"), ai: ai)
             return ai
         }
         func removeProfileImage(_ kind: ProfileImageKind) async throws {
@@ -320,7 +395,7 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertEqual(picker.state, .empty)
         await picker.choose { Data("source".utf8) }
         guard case .chosen(let preview) = picker.state else { return XCTFail("chosen") }
-        XCTAssertEqual(store.data(preview), Self.photo.thumb)
+        XCTAssertEqual(store.data(preview), Self.photo.large, "the chosen picture is previewed at its large size")
         images.error = CoreError("422: image_no_face")
         await picker.save()
         XCTAssertEqual(picker.state, .rejected(preview: preview, reason: .noFace))

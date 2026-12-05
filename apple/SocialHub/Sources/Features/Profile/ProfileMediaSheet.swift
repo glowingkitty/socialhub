@@ -130,7 +130,7 @@ private struct ProfilePictureSlot: View {
 
     init(kind: ProfileImageKind, live: LiveSession, previewSize: CGFloat = 120) {
         _picker = State(initialValue: ProfileImagePickerModel(kind: kind, backend: live,
-                                                              prepare: { try await ProfileImageProcessing.prepare($0) }))
+                                                              prepare: { try await ProfileImageProcessing.preparePicture($0) }))
         self.live = live
         self.previewSize = previewSize
     }
@@ -140,7 +140,8 @@ private struct ProfilePictureSlot: View {
                                onChoose: { load in Task { await picker.choose(load) } },
                                onSave: { Task { await picker.save() } },
                                onRemove: { Task { await picker.remove() } },
-                               onCancel: { picker.reset() }, previewSize: previewSize)
+                               onCancel: { picker.reset() }, previewSize: previewSize, live: live,
+                               legacy: picker.state.isDone && live.ownProfileImages[picker.kind]?.legacy == true)
             .onChange(of: live.ownProfileImages[picker.kind]) { _, _ in
                 if picker.state == .empty || picker.state.isDone { picker.reset() }
             }
@@ -160,6 +161,10 @@ struct ProfilePictureSlotView: View {
     let onRemove: () -> Void
     let onCancel: () -> Void
     var previewSize: CGFloat = 120
+    /// Loads the saved picture's large size for full screen (docs/specs/profile-images.md "Sizes").
+    var live: LiveSession?
+    /// Saved before the three sizes: one line asks for a new upload (Replace is right below).
+    var legacy = false
     @State private var item: PhotosPickerItem?
 
     private var errorColor: Color { theme.isDark ? .hex(0xff9d8f) : .hex(0xa52a2a) }
@@ -169,7 +174,8 @@ struct ProfilePictureSlotView: View {
             if flight != nil {
                 FullscreenProfilePicture(hasPicture: state.preview != nil) { expanded in
                     if let preview = state.preview {
-                        ProfileImageFill(path: preview, contentMode: expanded ? .fit : .fill)
+                        SizedProfileImageFill(live: live, person: "me", shown: preview, size: .large,
+                                              contentMode: expanded ? .fit : .fill)
                             .opacity(state.step == "checking" ? 0.55 : 1)
                             .accessibilityLabel(ProfileImageCopy.alt(kind))
                             .accessibilityAddTraits(.isImage)
@@ -185,6 +191,13 @@ struct ProfilePictureSlotView: View {
                         if state.showsAiLabel { AiLabel(compact: true) }
                         Text(ProfileBackgroundCopy.audience(kind)).font(.lexend(14, .semibold))
                         status
+                        if legacy {
+                            Text(ProfileImageCopy.legacyPrompt)
+                                .font(.lexend(12.8))
+                                .multilineTextAlignment(.center)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .accessibilityIdentifier("profile-media-legacy-\(kind.rawValue)")
+                        }
                         actions
                     }
                 }

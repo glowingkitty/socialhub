@@ -1,14 +1,15 @@
 // Profile photos are prepared on this device like post photos before anything is sent: the
 // orientation is applied and the picture is drawn into opaque 8-bit sRGB, then encoded as JPEG
 // without metadata (no EXIF, GPS or maker notes are carried over: a CGImage is encoded, not the
-// source) in two sizes, a ≈480 px thumb (avatars) and a ≈1280 px large (the check and big
-// views), never upscaled. The aspect ratio is kept: avatars crop the thumb to a centred square
+// source), never upscaled: profile pictures in three sizes (`preparePicture`: small ≈160,
+// medium ≈640, large ≈2048 px; docs/specs/profile-images.md "Sizes"), group photos in two
+// (`prepare`: a ≈480 px thumb and a ≈1280 px large). The aspect ratio is kept: avatars crop the thumb to a centred square
 // (`ProfileImageLimits.avatarCrop`), and the check sees the whole picture, so an off-centre face
 // is never cut away here. Sizes and limits come from the kit (ProfileImages.swift).
-// Profile backgrounds are prepared the same way in a ≈640 px card and a ≈1600 px header size,
+// Profile backgrounds are prepared the same way in a ≈640 px card and a ≈2048 px header size,
 // the WHOLE picture each time; their crops are stored separately (ProfileBackgrounds.swift).
 //
-// Web counterparts: frontend/src/lib/demo-post-media.ts (prepareProfilePhoto,
+// Web counterparts: frontend/src/lib/demo-post-media.ts (prepareProfilePicture, prepareProfilePhoto,
 // prepareProfileBackground, PROFILE_PHOTO_ACCEPT, openImage, renderFrame)
 import CoreGraphics
 import Foundation
@@ -41,6 +42,33 @@ enum ProfileImageProcessing {
     }
 
     /// Card and header JPEG of a chosen background (runs off the main thread).
+    /// A profile picture in its three sizes (docs/specs/profile-images.md "Sizes"; web
+    /// `prepareProfilePicture`): small ≈160 and medium ≈640 px by the short edge, large ≈2048 px
+    /// by the long edge, oriented and re-encoded (metadata dropped). Group photos use `prepare`.
+    static func preparePicture(_ data: Data) async throws -> PreparedProfilePicture {
+        try await Task.detached(priority: .userInitiated) { try preparePictureNow(data) }.value
+    }
+
+    static func preparePictureNow(_ data: Data) throws -> PreparedProfilePicture {
+        guard data.count <= ProfileImageLimits.maxFileBytes else { throw ProfilePhotoError.tooLarge }
+        guard let source = CGImageSourceCreateWithData(data as CFData, [kCGImageSourceShouldCache: false] as CFDictionary),
+              let type = CGImageSourceGetType(source) as String? else { throw ProfilePhotoError.unreadable }
+        guard ProfileImageLimits.accepts(type: type) else { throw ProfilePhotoError.unsupported }
+        guard let oriented = PostMediaProcessing.orientedSize(source) else { throw ProfilePhotoError.unreadable }
+        do {
+            func encoded(_ size: ProfileImageSize) throws -> (data: Data, width: Int, height: Int) {
+                let pixels = ProfileImageLimits.pictureSize(width: oriented.width, height: oriented.height, size: size)
+                let image = try PostMediaProcessing.render(source, maxEdge: max(pixels.width, pixels.height))
+                return (try PostMediaProcessing.encodeJPEG(image, maxBytes: size.maxBytes), image.width, image.height)
+            }
+            let large = try encoded(.large)
+            return PreparedProfilePicture(small: try encoded(.small).data, medium: try encoded(.medium).data,
+                                          large: large.data, width: large.width, height: large.height)
+        } catch {
+            throw ProfilePhotoError.unreadable
+        }
+    }
+
     static func prepareBackground(_ data: Data) async throws -> PreparedBackground {
         try await Task.detached(priority: .userInitiated) { try prepareBackgroundNow(data) }.value
     }

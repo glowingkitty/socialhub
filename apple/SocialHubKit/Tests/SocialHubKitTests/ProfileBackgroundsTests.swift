@@ -140,7 +140,7 @@ final class ProfileBackgroundsTests: XCTestCase {
     func testProcessingSizesKeepTheWholePicture() {
         let sizes = ProfileBackgrounds.sizes(width: 4032, height: 3024)
         XCTAssertEqual(sizes.card, PixelSize(width: 640, height: 480))
-        XCTAssertEqual(sizes.header, PixelSize(width: 1600, height: 1200))
+        XCTAssertEqual(sizes.header, PixelSize(width: 2048, height: 1536))
         XCTAssertEqual(ProfileBackgrounds.sizes(width: 500, height: 300).header, PixelSize(width: 500, height: 300), "never upscaled")
         XCTAssertEqual(ProfileBackgrounds.headerMaxBytes, 3_500_000)
     }

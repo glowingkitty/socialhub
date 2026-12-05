@@ -25,7 +25,7 @@ import SocialHubKit
 
 // MARK: Drawing
 
-/// Decoded backgrounds by path (whole pictures; the header size is ≈1600 px).
+/// Decoded backgrounds by path (whole pictures; the header size is ≈2048 px; older ones ≈1600).
 @MainActor
 enum BackgroundImageCache {
     private static let cache: NSCache<NSString, CGImage> = {

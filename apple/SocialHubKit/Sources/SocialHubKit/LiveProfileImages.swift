@@ -16,6 +16,7 @@ struct PeerProfileImage: Equatable, Sendable {
     var path: String?
     var ai: Bool
     var at: Date
+    var kind: ProfileImageKind?
 }
 
 extension LiveSession: ProfileImageBackend {
@@ -35,13 +36,19 @@ extension LiveSession: ProfileImageBackend {
                           publicPath: ownProfileImages[.public]?.path, publicAi: ownProfileImages[.public]?.ai ?? false)
     }
 
-    public func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePhoto) async throws -> Bool {
+    /// The own top-bar avatar keeps the small size; the profile circle (medium) and full screen
+    /// (large) come from `profileImagePath`, seeded here with the sizes this device just made.
+    public func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePicture) async throws -> Bool {
         guard phase == .signedIn else { throw CoreError("403: account_required") }
         let result = try await call("profile_image_set", ["kind": .string(kind.rawValue),
-                                                          "thumb": .string(photo.thumb.base64EncodedString())],
+                                                          "small": .string(photo.small.base64EncodedString()),
+                                                          "medium": .string(photo.medium.base64EncodedString())],
                                     bytes: photo.large)
         let ai = kind == .public && result["ai"].bool == true
-        setOwnImage(kind, OwnProfileImage(path: profileImageStore.add(photo.thumb, name: "me-\(kind.rawValue)"), ai: ai))
+        let path = profileImageStore.add(photo.small, name: "me-\(kind.rawValue)")
+        setOwnImage(kind, OwnProfileImage(path: path, ai: ai, sizes: 3))
+        sizedProfileImages[Self.sizedKey("me", path, .medium)] = profileImageStore.add(photo.medium, name: "me-\(kind.rawValue)-medium")
+        sizedProfileImages[Self.sizedKey("me", path, .large)] = profileImageStore.add(photo.large, name: "me-\(kind.rawValue)-large")
         // A new private photo ends the profile verification (the server deletes it too).
         if kind == .private { await refreshVerification() }
         return ai
@@ -55,7 +62,10 @@ extension LiveSession: ProfileImageBackend {
 
     func setOwnImage(_ kind: ProfileImageKind, _ image: OwnProfileImage?) {
         let old = ownProfileImages[kind]
-        if let old, old.path != image?.path { profileImageStore.remove(old.path) }
+        if let old, old.path != image?.path {
+            profileImageStore.remove(old.path)
+            dropSizedProfileImages(shown: old.path)
+        }
         ownProfileImages[kind] = image
         onChange?()
     }
@@ -69,13 +79,16 @@ extension LiveSession: ProfileImageBackend {
         let status = ProfileImageStatus(json)
         var privateThumb: Data?
         var publicThumb: Data?
-        if status.hasPrivate { privateThumb = try? await client.profileImage(person: "me", kind: "private", size: "thumb") }
-        if status.publicImage != nil { publicThumb = try? await client.profileImage(person: "me", kind: "public", size: "thumb") }
+        if status.hasPrivate { privateThumb = try? await client.profileImage(person: "me", kind: "private", size: "small") }
+        if status.publicImage != nil { publicThumb = try? await client.profileImage(person: "me", kind: "public", size: "small") }
         // Signed out (or another account) meanwhile: drop what arrived.
         guard generation == imageGeneration, phase == .signedIn, self.status?.accountId == account else { return }
-        setOwnImage(.private, privateThumb.map { OwnProfileImage(path: profileImageStore.add($0, name: "me-private"), ai: false) })
+        setOwnImage(.private, privateThumb.map {
+            OwnProfileImage(path: profileImageStore.add($0, name: "me-private"), ai: false, sizes: status.privateSizes ?? 2)
+        })
         setOwnImage(.public, publicThumb.map {
-            OwnProfileImage(path: profileImageStore.add($0, name: "me-public"), ai: status.publicImage?.ai == true)
+            OwnProfileImage(path: profileImageStore.add($0, name: "me-public"), ai: status.publicImage?.ai == true,
+                            sizes: status.publicSizes ?? 2)
         })
         await refreshVerification()
     }
@@ -116,15 +129,18 @@ extension LiveSession: ProfileImageBackend {
             if known == nil || known?.key != key || stale {
                 var path: String?
                 if let kind = status.shownKind,
-                   let thumb = try? await client.profileImage(person: person.coreId, kind: kind.rawValue, size: "thumb") {
+                   let thumb = try? await client.profileImage(person: person.coreId, kind: kind.rawValue, size: "small") {
                     path = profileImageStore.add(thumb, name: "peer-\(person.coreId)-\(kind.rawValue)")
                 }
                 guard generation == imageGeneration else {
                     profileImageStore.remove(path)
                     return
                 }
-                if let old = known?.path, old != path { profileImageStore.remove(old) }
-                entry = PeerProfileImage(key: key, path: path, ai: status.shownAi, at: clock())
+                if let old = known?.path, old != path {
+                    profileImageStore.remove(old)
+                    dropSizedProfileImages(shown: old)
+                }
+                entry = PeerProfileImage(key: key, path: path, ai: status.shownAi, at: clock(), kind: status.shownKind)
                 peerImages[person.coreId] = entry
             }
             guard let entry, let index = people.firstIndex(where: { $0.coreId == person.coreId }) else { continue }
@@ -151,6 +167,8 @@ extension LiveSession: ProfileImageBackend {
         ownProfileImages = [:]
         for image in peerImages.values { profileImageStore.remove(image.path) }
         peerImages = [:]
+        for path in sizedProfileImages.values { profileImageStore.remove(path) }
+        sizedProfileImages = [:]
         peerPrivateImageVersions = [:]
         signupPhotoStep = nil
         signupBackgroundStep = false
@@ -161,6 +179,45 @@ extension LiveSession: ProfileImageBackend {
 
     /// The next signup step in `SignupSteps.order`: private photo → public photo → backgrounds
     /// (LiveProfileBackgrounds.swift) → interests (LiveInterests.swift).
+    // MARK: Sizes (docs/specs/profile-images.md "Sizes"; web profileImages.sized)
+
+    static func sizedKey(_ person: String, _ shown: String, _ size: ProfileImageSize) -> String {
+        "\(person)|\(shown)|\(size.rawValue)"
+    }
+
+    /// An own picture saved before the three sizes: the own profile shows the upload-again line.
+    public var ownPictureLegacy: Bool { ownProfileImages.values.contains { $0.legacy } }
+
+    /// The store path of a bigger size of a shown picture, loaded once and cached: `person` is
+    /// "me" or a person id ("acct:<id>" or the core id), `shown` the small path the avatar shows
+    /// now (it picks the own picture's kind; a replaced picture gives nil). Small returns `shown`.
+    public func profileImagePath(person: String, shown: String, size: ProfileImageSize) async -> String? {
+        if size == .small { return shown }
+        let key = Self.sizedKey(person, shown, size)
+        if let cached = sizedProfileImages[key] { return cached }
+        let target: (person: String, kind: ProfileImageKind)?
+        if person == "me" {
+            target = ProfileImageKind.allCases.first { ownProfileImages[$0]?.path == shown }.map { ("me", $0) }
+        } else {
+            let coreId = person.hasPrefix("acct:") ? String(person.dropFirst(5)) : person
+            let entry = peerImages[coreId]
+            target = entry?.path == shown ? entry?.kind.map { (coreId, $0) } : nil
+        }
+        guard let target, let data = try? await client.profileImage(person: target.person, kind: target.kind.rawValue,
+                                                                    size: size.rawValue) else { return nil }
+        if let cached = sizedProfileImages[key] { return cached }
+        let path = profileImageStore.add(data, name: "\(target.person)-\(target.kind.rawValue)-\(size.rawValue)")
+        sizedProfileImages[key] = path
+        return path
+    }
+
+    func dropSizedProfileImages(shown: String) {
+        for (key, path) in sizedProfileImages where key.split(separator: "|").dropFirst().first.map(String.init) == shown {
+            sizedProfileImages[key] = nil
+            profileImageStore.remove(path)
+        }
+    }
+
     public func nextSignupPhotoStep() {
         let current: SignupStep = signupBackgroundStep ? .background
             : signupPhotoStep == .public ? .publicPhoto : .privateProfile

@@ -163,8 +163,15 @@ struct CardCover: View {
 /// Profile photo: the contact's stored photo, the contact's initials, or the fixture photo.
 /// Decoded at the full card size because the portrait style draws it scaled up ×2.04.
 struct CardAvatar: View {
+    @Environment(AppModel.self) private var model: AppModel?
     let person: Person
     var body: some View {
-        PersonPhotoFill(person: person, sharpness: 1 / 0.49)
+        if ProfileImageStore.isPath(person.avatar) {
+            // A real account's picture fills most of the card: its medium size
+            // (docs/specs/profile-images.md "Sizes"; web ProfileCard useAvatarSrc).
+            SizedProfileImageFill(live: model?.guest.live, person: person.id, shown: person.avatar, size: .medium)
+        } else {
+            PersonPhotoFill(person: person, sharpness: 1 / 0.49)
+        }
     }
 }

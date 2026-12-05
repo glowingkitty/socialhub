@@ -68,6 +68,62 @@ struct ProfileImageFill: View {
     }
 }
 
+/// A stored picture at the size its place needs (docs/specs/profile-images.md "Sizes"; web
+/// `useAvatarSrc`): `shown` is the small size every person carries and stays until the bigger
+/// one is loaded once (cached by the session). Demo and drawn pictures keep `shown`.
+struct SizedProfileImageFill: View {
+    let live: LiveSession?
+    /// "me" or the person's id ("acct:<id>").
+    let person: String
+    let shown: String
+    let size: ProfileImageSize
+    var contentMode: ContentMode = .fill
+    @State private var loaded: [String: String] = [:]
+
+    private var key: String { "\(person)|\(shown)|\(size.rawValue)" }
+
+    var body: some View {
+        ProfileImageFill(path: loaded[key] ?? shown, contentMode: contentMode)
+            .task(id: key) {
+                guard let live, size != .small, ProfileImageStore.isPath(shown),
+                      let path = await live.profileImagePath(person: person, shown: shown, size: size) else { return }
+                loaded = [key: path]
+            }
+    }
+}
+
+/// Own profile only (web LegacyPicturePrompt.tsx): one gentle line when an own picture was saved
+/// before the three sizes, with Replace opening the picture sheet. Nothing otherwise.
+struct LegacyPicturePrompt: View {
+    @Environment(\.theme) private var theme
+    let live: LiveSession?
+    let onReplace: () -> Void
+
+    var body: some View {
+        if live?.ownPictureLegacy == true {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { line; replace }
+                VStack(spacing: 6) { line; replace }
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("legacy-picture-prompt")
+        }
+    }
+
+    private var line: some View {
+        Text(ProfileImageCopy.legacyPrompt)
+            .font(.lexend(13.1))
+            .foregroundStyle(theme.ink)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var replace: some View {
+        ProfileButton(title: ProfileImageCopy.legacyReplace, kind: .outline, identifier: "legacy-picture-replace", action: onReplace)
+    }
+}
+
 // MARK: Picker
 
 /// `.pip-actions .button`: 40pt tall, 9/16 padding; primary (accent) or outline.
@@ -180,7 +236,8 @@ struct ProfileImagePickerView: View {
         ZStack(alignment: .bottomTrailing) {
             Group {
                 if let preview = state.preview {
-                    ProfileImageFill(path: preview)
+                    // A 96 pt circle: the saved picture's medium size.
+                    SizedProfileImageFill(live: model.guest.live, person: "me", shown: preview, size: .medium)
                         .opacity(state.step == "checking" ? 0.55 : 1)
                         .accessibilityHidden(false)
                         .accessibilityLabel(ProfileImageCopy.alt(kind))
@@ -309,7 +366,7 @@ struct LiveProfileImagePicker: View {
 
     init(kind: ProfileImageKind, backend: ProfileImageBackend?, intro: Bool = false) {
         _picker = State(initialValue: ProfileImagePickerModel(kind: kind, backend: backend,
-                                                              prepare: { try await ProfileImageProcessing.prepare($0) }))
+                                                              prepare: { try await ProfileImageProcessing.preparePicture($0) }))
         self.intro = intro
     }
 
@@ -403,7 +460,7 @@ private struct LiveSignupPhotoStep: View {
 
     init(kind: ProfileImageKind, live: LiveSession, onNext: @escaping () -> Void) {
         _picker = State(initialValue: ProfileImagePickerModel(kind: kind, backend: live,
-                                                              prepare: { try await ProfileImageProcessing.prepare($0) }))
+                                                              prepare: { try await ProfileImageProcessing.preparePicture($0) }))
         self.live = live
         self.onNext = onNext
         // The private name entered as a guest is kept (already in the private profile), editable.

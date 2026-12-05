@@ -245,6 +245,8 @@ public final class LiveSession {
     @ObservationIgnored public let profileImageStore: ProfileImageStore
     /// People's shown pictures by core id.
     @ObservationIgnored var peerImages: [String: PeerProfileImage] = [:]
+    /// Medium and large profile picture sizes by "<person>|<small path>|<size>" (`profileImagePath`).
+    @ObservationIgnored var sizedProfileImages: [String: String] = [:]
     /// Public names from message requests by core account id: a stranger's chat keeps it.
     @ObservationIgnored var requestNames: [String: String] = [:]
     @ObservationIgnored var peerImageRefresh: Task<Void, Never>?

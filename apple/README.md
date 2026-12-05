@@ -178,6 +178,21 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Profile picture sizes (5 Dec 2026; web 1b3eff7, server/core 635f655): pictures are prepared in
+  three sizes (`ProfileImageProcessing.preparePicture`; kit `ProfileImageSize`,
+  `ProfileImageLimits.pictureSize`, `PreparedProfilePicture`) and sent as `profile_image_set
+  {kind, small, medium}` + large bytes. Avatars keep the small size; People cards (`CardAvatar`)
+  and the picker circles load medium, the own picture sheet's full screen loads large
+  (`SizedProfileImageFill` → `LiveSession.profileImagePath`, cached; seeded after an upload). A
+  picture saved before the three sizes (`ProfileImageStatus.legacy`, `OwnProfileImage.sizes`)
+  shows the line "Upload your picture again for a sharper full-screen view." in the sheet;
+  `LegacyPicturePrompt` is ready for the profile page. Background header size 1600 → 2048 px.
+  Kit tests: `ProfileImagesTests` (sizes math, retina selection, status sizes/legacy, the set
+  call, own and peer sizes loaded once, legacy own picture), `ProfileBackgroundsTests` (2048).
+  Kit compiled on Linux (`swift build --build-tests`); app files not compiled here. Parity:
+  same sizes, places and copy; pending wiring in ProfileHeaderView (circle: medium) and the
+  read-only full-screen picture in ProfilePage (large), owned by the profile chat.
+
 - Event duplicate check, "Is it one of these?" (5 Dec 2026; web `EventComposer.tsx`,
   `lib/similar-events.ts`, 8ff04a9; server `GET /events/similar`, e20e3a7): creating an event
   waits 300 ms after a title of 3+ characters (with the start once it changed and the map point
