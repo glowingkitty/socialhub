@@ -1,4 +1,4 @@
-import AvatarViewer from "#lib/components/AvatarViewer";
+import AvatarViewer, { ViewerAiLabel } from "#lib/components/AvatarViewer";
 import ProfileZoomImage from "#lib/components/ProfileZoomImage";
 import { backgroundOf } from "#lib/profile-backgrounds";
 import { CENTER, HEADER_ASPECT, PICTURE_ASPECT } from "#lib/profile-crop";
@@ -500,6 +500,7 @@ export default function ProfilePage({
               : readOnlyMedia ? <AvatarViewer aria-label={state.mediaSheet === "picture" ? "Profile picture" : "Profile background"}
                   origin={pictureOrigin.current} onClose={() => (state.mediaSheet = null)}
                   header={(close) => <div className="av-heading"><h2>{state.mediaSheet === "picture" ? "Profile picture" : "Profile background"}</h2>
+                    {(state.mediaSheet === "picture" ? displayPerson.avatarAi : shownBackground?.ai) ? <ViewerAiLabel /> : null}
                     <button className="button outline" type="button" onClick={close}>Close</button></div>}>
                   <ProfileZoomImage key={readOnlyMedia} src={readOnlyMedia} alt={displayPerson.name} />
                 </AvatarViewer> : null

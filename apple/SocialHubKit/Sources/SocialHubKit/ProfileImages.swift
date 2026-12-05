@@ -95,6 +95,8 @@ public enum ProfileImageCopy {
     /// AppShell / ProfileCard accessibility suffixes for a public picture labelled AI generated.
     public static let ownAvatarAi = "Your profile, picture AI generated"
     public static let cardAiSuffix = ", profile picture AI generated"
+    /// People cards: the background is labelled AI generated (web ProfileCard aria-label).
+    public static let cardBackgroundAiSuffix = ", background AI generated"
 }
 
 // MARK: Rejections
@@ -117,7 +119,7 @@ public enum ProfileImageRejection: String, CaseIterable, Sendable {
     public var text: String {
         switch self {
         case .noFace: "We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you."
-        case .aiGenerated: "AI-generated pictures can’t be your private photo. Please use a real photo of yourself."
+        case .aiGenerated: "AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you."
         case .explicit: "This picture can’t be used: nudity and sexual content aren’t allowed. Swimwear is fine."
         case .guidelines: "This picture breaks the community guidelines."
         case .invalid: "This picture couldn’t be prepared. Try another one."
@@ -200,6 +202,9 @@ public enum ProfileImagePickerState: Equatable, Sendable {
     public var busy: Bool { self == .preparing || step == "checking" }
     public var isDone: Bool { step == "done" }
     public var showsAiLabel: Bool { if case .done(_, true) = self { true } else { false } }
+    /// The private picture is never AI generated (the server refuses it, `image_ai_generated`),
+    /// so it never carries the label; only the public picture can.
+    public func showsAiLabel(for kind: ProfileImageKind) -> Bool { kind == .public && showsAiLabel }
 
     public var rejection: ProfileImageRejection? {
         if case .rejected(_, let reason) = self { reason } else { nil }

@@ -204,6 +204,14 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- AI labels on profile media and the AI-generated private picture (5 Dec 2026, owner rule): kit
+  `ProfileImagesTests.testAnAiGeneratedPrivatePictureIsRefusedWithoutTryAgain` (the
+  `image_ai_generated` mapping, the new sentence, no Try again, `showsAiLabel(for:)` never for the
+  private picture; compiled on Linux with `swift build --build-tests`, not run) and UI test
+  `ProfileImagesUITests.testAiGeneratedPrivatePictureOffersOnlyChooseAnotherAndCancel` (new
+  preview variant `privateDoneAi`, screenshot `profile-image-picker-privateDoneAi`). The new web
+  reference states `profile-header-ai-*`, `profile-card-ai-*` and `fullscreen-profile-picture-ai`
+  in `frontend/scripts/apple-reference.mjs` have no native screenshot yet (no Mac test runs).
 - Cross-posting through Buffer (5 Dec 2026, owner request; web/server/core `8e6b1ee8`): kit
   `CrosspostTests` (5) and the updated `SettingsGroupsTests` (compiled on Linux with
   `swift build --build-tests`; the Linux test runner crashes in test discovery at the existing
@@ -2317,6 +2325,34 @@ where the web uses `visibilitychange` (platform convention); the disabled button
 VoiceOver hint and the line under the tools (web: `title` tooltip and the same line); the key
 link opens in the system browser. Defects: none known; the native screenshots are compared when
 `CrosspostUITests` first runs on the Mac.
+
+## AI labels on profile media (5 Dec 2026)
+
+Owner rule: the private profile picture is always a real photo (the server refuses an AI-generated
+one, `422: image_ai_generated`); the public picture and both backgrounds may be AI generated and
+are always labelled.
+
+- Rejection: "AI-generated images aren’t allowed as your private profile picture, because people
+  you’ve met need to recognise you." with only "Choose another" and "Cancel" (kit
+  `ProfileImageRejection.aiGenerated` = web `REJECTION_TEXT.ai_generated`; the picker, the signup
+  photo step and the Profile pictures viewer). Web's picker gained the Cancel the Apple picker
+  already had.
+- Small views: an AI public picture's icon (`AiLabel(compact: true)`) is centred on the circle's
+  bottom edge (`ProfileHeaderView`, `profile-portrait-ai`); an AI background's is centred at the
+  top of the header, level with the back button (`profile-header-ai`). People cards
+  (`ProfileCardFace`): the picture's icon centred under the picture just above the name (it
+  follows the picture when it shrinks on hover), the background's at the card's top centre, shown
+  with the background (hidden while the large picture covers it); VoiceOver adds
+  ", background AI generated".
+- Full screen (`FullProfileMediaViewer`, own sheet and other people's): the post viewer's
+  `AiLabel()` top right, next to Close and level with it; never for the private picture. The
+  old compact label above the picture controls is gone.
+
+Parity pass (web `ProfileHeader.css`, `ProfileCard.tsx/.css`, `AvatarViewer.tsx` `ViewerAiLabel`,
+`ProfileMediaSheet.tsx`, `ProfilePage.tsx` vs this port): same placements and copy. Allowed
+differences: none needed. Note for both: the post viewer's AI label has no tap explanation on web
+or Apple (it is a plain label), so neither viewer shows one; adding one is a follow-up for both
+viewers together.
 
 ## Pending web changes
 

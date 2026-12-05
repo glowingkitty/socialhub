@@ -417,11 +417,12 @@ struct ProfilePage: View {
                           onEditPicture: ownMediaEditable ? { openMediaSheet(.picture, origin: $0) }
                             : person.avatar.isEmpty ? nil : { origin in
                                 model.visibleProfileMedia = VisibleProfileMedia(path: person.avatar, kind: .picture, origin: origin,
-                                                                                personId: person.id)
+                                                                                personId: person.id, ai: person.avatarAi == true)
                             },
                           onEditBackground: ownMediaEditable && model.guest.live?.profileBackgroundsAvailable == true
                             ? { openMediaSheet(.background) } : background.map { shown in
-                                { model.visibleProfileMedia = VisibleProfileMedia(path: shown.header, kind: .background, origin: nil, crop: shown.crop.header) }
+                                { model.visibleProfileMedia = VisibleProfileMedia(path: shown.header, kind: .background, origin: nil, crop: shown.crop.header,
+                                                                            ai: shown.ai == true) }
                             },
                           badges: own && ownMediaEditable,
                           onEditName: own ? { editName() } : nil,

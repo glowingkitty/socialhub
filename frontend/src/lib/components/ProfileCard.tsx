@@ -38,12 +38,15 @@ export default function ProfileCard(props: Props) {
   const background = displayProfileBackground(person);
   // The picture fills most of the card: the medium size (docs/specs/profile-images.md "Sizes").
   const portrait = useAvatarSrc(person, "medium");
+  // AI labels (owner, 5 Dec 2026): a background at the card's top centre, the (public) picture
+  // centred at its bottom, just above the name.
+  const backgroundAi = !!background?.ai && !background.generated;
   return (
     <>
       <button
         data-pinch-open
         onClick={onOpen}
-        aria-label={`View ${displayName}'s profile${person.avatarAi ? ", profile picture AI generated" : ""}${props.dummy ? ", dummy profile" : ""}`}
+        aria-label={`View ${displayName}'s profile${person.avatarAi ? ", profile picture AI generated" : ""}${backgroundAi ? ", background AI generated" : ""}${props.dummy ? ", dummy profile" : ""}`}
         data-node-id={"3:334"}
         className={[
           "profile-card card",
@@ -101,12 +104,13 @@ export default function ProfileCard(props: Props) {
             ></div>
           </>
         ) : null}
-        {person.avatarAi ? <AiLabel compact className="portrait-ai" /> : null}
+        {backgroundAi ? <AiLabel compact className="background-ai" /> : null}
         {props.dummy ? <DummyLabel overlay /> : null}
         <div
           className={["identity"].filter(Boolean).join(" ")}
           data-component="ProfileCard"
         >
+          {person.avatarAi ? <AiLabel compact className="portrait-ai" /> : null}
           <strong data-component="ProfileCard"><Highlight text={displayName} query={query} /></strong>
         </div>
       </button>

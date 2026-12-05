@@ -5,11 +5,10 @@ import { useEffect, useId, useRef, useState, type ChangeEvent, type TouchEvent }
 import { PROFILE_PHOTO_ACCEPT } from "#lib/demo-post-media";
 import { REJECTION_TEXT, useProfileImagePicker, type ProfileImageKind } from "#lib/profile-images";
 import { useBackgroundPicker, type BackgroundKind } from "#lib/profile-backgrounds";
-import { AiLabel } from "./MediaBadges";
 import PersonIcon from "./PersonIcon";
 import Modal from "#lib/Modal";
 import ProfileBackgroundPicker from "./ProfileBackgroundPicker";
-import AvatarViewer from "./AvatarViewer";
+import AvatarViewer, { ViewerAiLabel } from "./AvatarViewer";
 import { useAvatarSrc } from "#lib/use-avatar-src";
 import { CENTER, HEADER_ASPECT, PICTURE_ASPECT, type CropPoint } from "#lib/profile-crop";
 import { useCroppedImage } from "#lib/use-cropped-image";
@@ -49,9 +48,15 @@ export default function ProfileMediaSheet({ kind, origin, onClose }: {
     const distance = clientX - start.x;
     if (Math.abs(distance) > 60 && Math.abs(clientY - start.y) < 40) setAudience(distance < 0 ? "public" : "private");
   };
+  // "AI generated" top right (the post viewer's label): the public picture or either background.
+  // The private picture is never AI generated (the server refuses it).
+  const ai = kind === "picture"
+    ? audience === "public" && !!backend().profileImages?.current("public")?.ai
+    : !!ownBackground?.ai;
   const heading = (close: () => void) => (
     <>
         <h2 id={titleId}>{title}</h2>
+        {ai ? <ViewerAiLabel /> : null}
         <button type="button" className="button outline" onClick={close}>Close</button>
     </>
   );
@@ -133,7 +138,6 @@ function PictureSlot({ kind }: { kind: ProfileImageKind }) {
         ) : chosen ? <span data-avatar-pending hidden /> : (
           <span className="av-empty" aria-hidden="true" data-component="ProfileMediaSheet"><PersonIcon /></span>
         )}
-      {state.step === "done" && state.ai ? <AiLabel compact className="av-label av-chrome" /> : null}
       <div className="av-bottom av-chrome">
       <p id={`${id}-title`} data-component="ProfileMediaSheet">{AUDIENCE[kind]}</p>
       <p className="pms-status" role="status" data-component="ProfileMediaSheet">

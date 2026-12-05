@@ -7,7 +7,7 @@ import { API_URL } from '../../playwright.real.config';
 // a block of rgb(224,172,105) covering ≥ 10 % of the picture is a "face", a mostly cyan picture
 // is "AI generated". Every picture here is drawn on a canvas in the page (nothing sexual).
 
-const AI_TEXT = 'AI-generated pictures can’t be your private photo. Please use a real photo of yourself.';
+const AI_TEXT = 'AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you.';
 const NO_FACE_TEXT = 'We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you.';
 
 type Kind = 'face' | 'face2' | 'plain' | 'cyan' | 'landscape';

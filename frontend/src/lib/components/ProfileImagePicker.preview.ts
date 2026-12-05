@@ -27,5 +27,7 @@ export const variants = {
   suspended: rejected("suspended"),
   done: { state: { step: "done", preview: portraitPicture } },
   publicDone: { kind: "public", state: { step: "done", preview: landscapePicture }, ...callbacks },
+  /** Never shown with the AI label: the private picture can't be AI generated. */
+  privateDoneAi: { state: { step: "done", preview: portraitPicture, ai: true } },
   publicDoneAi: { kind: "public", state: { step: "done", preview: landscapePicture, ai: true }, ...callbacks },
 };

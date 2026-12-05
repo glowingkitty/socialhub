@@ -75,7 +75,7 @@ export default function ProfileImagePicker({ kind, state, onChoose, onSave, onRe
         ) : (
           <span className="pip-empty" aria-hidden="true" data-component="ProfileImagePicker"><PersonIcon /></span>
         )}
-        {state.step === "done" && state.ai ? <AiLabel compact className="pip-ai" /> : null}
+        {kind === "public" && state.step === "done" && state.ai ? <AiLabel compact className="pip-ai" /> : null}
         {state.step === "checking" ? <span className="pip-spinner" aria-hidden="true" data-component="ProfileImagePicker" /> : null}
       </div>
       <div className="pip-body" data-component="ProfileImagePicker">
@@ -114,6 +114,9 @@ export default function ProfileImagePicker({ kind, state, onChoose, onSave, onRe
             <input type="file" accept={PROFILE_PHOTO_ACCEPT} className="sr-only" disabled={busy}
               aria-label={kind === "private" ? "Choose a private photo" : "Choose a public photo"} onChange={picked} />
           </label> : null}
+          {state.step === "rejected" && onCancel ? (
+            <button type="button" className="button outline" onClick={onCancel} data-component="ProfileImagePicker">Cancel</button>
+          ) : null}
           {state.step === "done" ? (
             <button type="button" className="button outline" onClick={onRemove} aria-label={`Remove ${copy.title.toLowerCase()}`} data-component="ProfileImagePicker">Remove</button>
           ) : null}

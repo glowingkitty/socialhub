@@ -1,4 +1,5 @@
 import { createElement, type ComponentProps } from "react";
+import { ViewerAiLabel } from "./AvatarViewer";
 import type AvatarViewer from "./AvatarViewer";
 
 const picture = `data:image/svg+xml,${encodeURIComponent(
@@ -11,3 +12,12 @@ export default {
     createElement("h2", null, "Profile picture"), createElement("button", { className: "button outline", onClick: close }, "Close")),
   children: createElement("img", { src: picture, alt: "Contact picture", "data-avatar-image": true }),
 } satisfies ComponentProps<typeof AvatarViewer>;
+
+/** An AI-generated public picture: the post viewer's "AI generated" label, top right next to Close. */
+export const variants = {
+  ai: {
+    header: (close: () => void) => createElement("div", { className: "av-heading" },
+      createElement("h2", null, "Profile picture"), createElement(ViewerAiLabel),
+      createElement("button", { className: "button outline", onClick: close }, "Close")),
+  },
+};
