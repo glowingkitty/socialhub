@@ -656,18 +656,42 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ### Apple Watch
 
-The watchOS 26 app uses the Rust core and a device-only Keychain. It installs independently
-and talks to the same API over URLSession. The release includes the two Watch device architectures.
-Link through a signed-in iPhone, iPad, Mac, or browser.
-The short pairing page and the native Account settings both require explicit code confirmation.
-The iPhone connection also offers a voice call handoff. The current LiveKit XCFramework has
-no watchOS slice for wrist audio. Chat and catalog operations use the watch's own connection.
+Rebuilt on 5 Dec 2026 after Marco's Figma WATCH frames (`docs/design/watch-wireframes/01–12.png`,
+`docs/handovers/apple-watch-wireframes.md`). The watchOS 26 app installs on its own, uses the Rust
+core and a device-only Keychain, and mirrors the iOS data path through SocialHubKit (fixtures or
+`LiveSession`, `PeopleDirectory`, `PostCircles`, `Gatherings`, `ChatList`, `VoiceHold`).
 
-The watch caches its chat list and recent messages from opened conversations, excluding
-disappearing messages. Its Apple Watch-only simulator tests cover the five sections, cached chat
-navigation and the initial pairing state. Both tests passed on an Apple Watch Series 11 simulator
-at `768be0cd63ea`. Phone-off message delivery over Wi-Fi and cellular still needs a physical Watch.
-The named UI captures are `watch-link-device` and `watch-offline-chat`.
+- Navigation: every main screen has the section pill (icon ▾) at the top left. The pill opens the
+  switcher: ••• menu, Login or share plus your picture, filter / requests / +, and the carousel
+  People, Posts, Events, Spaces, Chats, Search. Crown or swipe moves it; tap opens; the
+  highlighted section opens by itself after 1.4 s (`WatchNavigation.autoOpenDelay`).
+- People (01–05): square cards where the picture fills the card, add contact with the "Swipe up"
+  panel, the contact form (name, home cities, where met with map and place chip, Signal,
+  WhatsApp), the contact profile (messenger buttons, Lives in and Where you met maps), and the
+  public profile (Verified, We have met, Follow, Message, Posts / About me).
+- Share (06): the iOS share link (the rotating signed connection link when live), drawn by
+  `QRCodeMatrix` as wide as the screen; a tap shows it edge to edge.
+- Posts (07–08): place line, 4-line text, AI badge and line, like, commenters and comments
+  (dictation, Scribble or keyboard). Full-screen media: tap for the text, press and hold for
+  like/comment, swipe or Crown for the next post; feed videos are muted, viewer videos play sound.
+- Events, Spaces (09–10): map header, cards, detail with Join event / Save space.
+- Chats (11–12): list with 3-line previews; chat with keyboard, stickers and hold-to-record mic
+  (release sends, slide left cancels, up locks; a short tap shows "Hold to record").
+- Guests browse and chat without login (name and terms first, as on iOS); data stays on the watch
+  (AES-GCM sealed cache) unless signed in. Login pairs with a signed-in device.
+
+Simulator check: `scripts/apple-watch-check.sh` (build Mac, Xcode lock, 41 mm and 49 mm
+simulators, named screenshots copied to `.local/apple-watch-check/<time>/`).
+
+Differences to iOS (allowed: native platform limits; defects have follow-ups):
+- No camera QR scanning on the watch (no camera; allowed 1). No screen-brightness API on watchOS:
+  the QR can't raise brightness (allowed 6).
+- The watch QR uses error correction L (iOS M) for bigger modules on the small screen; same link.
+- No files or photos in chats from the watch (no picker); text, stickers and voice only.
+- Live guests can't send voice (accountRequired, as on iOS).
+- Defect: events and spaces created on the watch stay on the watch (follow-up in "Pending web
+  changes").
+- The voice-call handoff opens on the iPhone: the LiveKit XCFramework has no watchOS slice.
 
 - Public video and profile fixes (4 Dec 2026). `PublicPreviewTests.testPublicMediaAndClearProfilePhotoDecode`
   covers the full public preview response. `VoiceBackgroundUITests.testRecorderAndPreviewKeepControlsInsideTheScreen`
@@ -2531,6 +2555,9 @@ or Apple (it is a plain label), so neither viewer shows one; adding one is a fol
 viewers together.
 
 ## Pending web changes
+
+- Apple Watch (5 Dec 2026): events and spaces created on the watch are local only; send them
+  through the core like iOS `publishEvent`/`saveSpace` once the watch has an account flow for them.
 
 - **About me audience switch, 5 Dec 2026 (owner correction).** Web `OwnAbout.tsx`,
   `OwnSharedProfile.tsx`, `AboutField.tsx`, `OwnStory.tsx` and the Apple port (`OwnAboutView`,
