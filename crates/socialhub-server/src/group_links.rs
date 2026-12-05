@@ -101,7 +101,7 @@ pub(crate) async fn link_view(
 /// members' devices. Only requests of the current link version count.
 pub(crate) async fn pending_requests(conn: &mut PgConnection, chat: &str) -> Result<Vec<Value>> {
     let rows = sqlx::query(
-        "SELECT r.id, r.packet, r.created_at, a.* FROM group_join_requests r
+        "SELECT r.id AS request_id, r.packet AS request_packet, r.created_at AS requested_at, a.* FROM group_join_requests r
            JOIN group_invite_links l ON l.conversation_id=r.conversation_id AND l.version=r.link_version
            JOIN accounts a ON a.id=r.account_id
           WHERE r.conversation_id=$1 AND r.state='pending' AND r.created_at > now() - make_interval(days => $2)
@@ -115,9 +115,9 @@ pub(crate) async fn pending_requests(conn: &mut PgConnection, chat: &str) -> Res
     for r in rows {
         let account: Account = sqlx::FromRow::from_row(&r)?;
         out.push(json!({
-            "id": r.get::<String, _>("id"),
-            "packet": r.get::<Value, _>("packet"),
-            "created_at": r.get::<DateTime<Utc>, _>("created_at").to_rfc3339(),
+            "id": r.get::<String, _>("request_id"),
+            "packet": r.get::<Value, _>("request_packet"),
+            "created_at": r.get::<DateTime<Utc>, _>("requested_at").to_rfc3339(),
             "account": public(&account),
         }));
     }
