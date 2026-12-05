@@ -828,6 +828,15 @@ impl<T: Transport + Clone> Session<T> {
                 let peer = arg(args, "peer_id")?.to_owned();
                 json!({"id":self.authed(|c| c.create_chat(std::slice::from_ref(&peer)))?})
             }
+            // Whether this device can send in a chat yet: a newly signed-in device reads the
+            // chat from the archive but is only in its MLS group once an enrolled device (the
+            // partner's or one of the account's own) has added it ("device_enrollment_pending").
+            // Syncs first, so a welcome waiting for this device is taken.
+            "chat_live_state" => {
+                let id = arg(args, "id")?;
+                let synced = self.authed(|c| c.sync_chat(id))?;
+                json!({"id":id,"live_state":synced["live_state"]})
+            }
             "chat_messages" => {
                 let id = arg(args, "id")?;
                 let synced = self.authed(|c| c.sync_chat(id))?;
