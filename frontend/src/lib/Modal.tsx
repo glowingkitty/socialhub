@@ -36,8 +36,13 @@ export default function Modal({
     <dialog
       {...props}
       ref={ref}
-      onClose={onClose}
+      // A nested dialog's close/cancel reaches this one through the React tree: only its own
+      // events close it (Escape in "Who can see this post" keeps the post sheet open).
+      onClose={(event) => {
+        if (event.target === event.currentTarget) onClose?.(event);
+      }}
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         onClose?.(event);
       }}

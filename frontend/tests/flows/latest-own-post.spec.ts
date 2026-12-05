@@ -49,6 +49,13 @@ test('list: no stray comment link, a compact row that opens the post and returns
   const sheet = page.getByRole('dialog', { name: 'Your latest post' });
   await expect(sheet.locator('article.post-card')).toBeVisible();
   await expect(sheet.locator('[data-post-action="comments"]')).toHaveAttribute('aria-expanded', 'true');
+  // Escape in a dialog opened from the sheet closes only that dialog.
+  await sheet.locator('[data-post-action="audience"]').click();
+  const audience = page.getByRole('dialog', { name: 'Who can see this post' });
+  await expect(audience).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(audience).toHaveCount(0);
+  await expect(sheet).toBeVisible();
   await sheet.getByRole('button', { name: 'Close post' }).click();
   await expect(sheet).toHaveCount(0);
   await expect.poll(() => page.evaluate(() => Math.round(scrollY))).toBe(before);
