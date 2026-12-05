@@ -349,7 +349,6 @@ final class ProfileImagesTests: XCTestCase {
         let older = ProfileImageStatus(["public": ["version": 1, "ai": false], "private": false])
         XCTAssertEqual(older.publicSizes, 2)
         XCTAssertTrue(older.legacy)
-        XCTAssertEqual(ProfileImageCopy.legacyPrompt, "Upload your picture again for a sharper full-screen view.")
     }
 
     func testLegacyOwnPictureAndSizesLoadedOnceFromTheCore() async throws {

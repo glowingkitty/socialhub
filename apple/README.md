@@ -337,7 +337,8 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   never ran and the circles never appeared); the + is disabled until the private profile has
   loaded. The legacy "Upload your picture again for a sharper full-screen view" line and its
   Replace are removed from the own profile and the picture sheet (`LegacyPicturePrompt` deleted;
-  the kit's `ProfileImageCopy.legacyPrompt` constant stays for now, unused by the app). New/updated
+  the kit's `ProfileImageCopy.legacyPrompt`/`legacyReplace` too: legacy pictures are backfilled
+  silently by the server and the shared core, docs/specs/profile-images.md "Sizes"). New/updated
   `OwnAboutUITests`: `testOneAudienceSwitchShowsOneVersionOfEachField` (screenshots
   `own-about-met`, `own-about-everyone`), `testWaysToReachYouShowTheHeadingAndPlusWithNoEntries`
   (screenshot `own-about-messengers-empty`),

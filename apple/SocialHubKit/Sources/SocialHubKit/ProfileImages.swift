@@ -87,11 +87,6 @@ public enum ProfileImageCopy {
         kind == .public ? "Continue" : PrivateName.stepContinue
     }
 
-    /// Own profile, a picture saved before the three sizes (docs/specs/profile-images.md "Sizes";
-    /// web LEGACY_PICTURE_TEXT): one gentle line with Replace opening the picture sheet.
-    public static let legacyPrompt = "Upload your picture again for a sharper full-screen view."
-    public static let legacyReplace = "Replace"
-
     // Edit profile sheet (accounts).
     public static let editTitle = "Edit profile"
     public static let editLead = "Your private name and photo are for people you meet; your username and public photo are what everyone sees."

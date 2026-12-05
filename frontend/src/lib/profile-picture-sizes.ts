@@ -9,8 +9,10 @@
  * the long edge (full screen shows the whole picture). Never upscaled.
  *
  * Pictures saved before 5 Dec 2026 have two sizes (≈480 and ≈1280 px): small is their thumb,
- * medium and large their large one (no server-side regeneration); the owner is asked to upload
- * them again for a sharper full-screen view.
+ * medium and large their large one, until they are backfilled silently (no prompt): public ones
+ * by the server's worker, the private one by the owner's device in the shared core when it
+ * refreshes the own status. Small and medium are derived from the ≈1280 px picture, which stays
+ * the large one (never upscaled).
  *
  * Apple counterpart: apple/SocialHubKit/Sources/SocialHubKit/ProfileImages.swift
  * (ProfileImageSize, ProfileImageLimits.pictureSize).
@@ -48,13 +50,6 @@ export function avatarSizeFor(cssPixels: number, pixelRatio = typeof window === 
 
 /**
  * How many sizes the own pictures on this device have (0: none, 2: saved before the three
- * sizes, 3), kept by the real backend from `profile_image_status`; a 2 shows the gentle
- * "upload again" hint (`LegacyPicturePrompt`). Observable, so views follow it.
+ * sizes and not yet backfilled, 3), kept by the real backend from `profile_image_status`.
  */
 export const ownPictureSizes = observable<Record<"private" | "public", number>>({ private: 0, public: 0 });
-
-/** True when an own picture was saved before the three sizes (`kind` unset: either one). */
-export function ownPictureLegacy(kind?: "private" | "public") {
-  const kinds = kind ? [kind] : (["private", "public"] as const);
-  return kinds.some((k) => ownPictureSizes[k] > 0 && ownPictureSizes[k] < 3);
-}

@@ -43,12 +43,6 @@ export const REJECTION_TEXT: Record<ProfileImageRejection, string> = {
   failed: "This picture couldn’t be saved. Try again.",
 };
 
-/**
- * The hint on the own profile for a picture saved before the three sizes (≈480/≈1280 px):
- * nothing is regenerated on the server, so only a new upload makes full screen sharp.
- */
-export const LEGACY_PICTURE_TEXT = "Upload your picture again for a sharper full-screen view.";
-
 /** Core error ("422: image_no_face", …) → the reason shown under the picker. */
 export function profileImageRejection(error: unknown): ProfileImageRejection {
   const raw = error instanceof Error ? error.message : String(error);
