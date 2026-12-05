@@ -369,6 +369,7 @@ test('crop before upload: only the square crop is checked and stored, without EX
     if (round === 'reloaded') {
       await page.reload();
       await opened(page);
+      await page.goto('/#people');
       await page.getByRole('button', { name: 'Your profile', exact: true }).click();
     }
     const portrait = details.locator('img.portrait');

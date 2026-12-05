@@ -229,6 +229,9 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
     await page.getByRole('button', { name: 'Public', exact: true }).click();
     await page.getByRole('dialog', { name: 'Backgrounds' }).getByRole('button', { name: 'Remove public background' }).click();
     await expect(page.getByRole('dialog', { name: 'Backgrounds' }).getByLabel('Choose a public background')).toBeAttached();
+    // The removal has finished (the slot is empty) before the stranger looks again.
+    await expect(page.getByRole('dialog', { name: 'Backgrounds' }).locator('.profile-background-picker.public'))
+      .toHaveAttribute('data-step', 'empty', { timeout: 30_000 });
     await page.getByRole('dialog', { name: 'Backgrounds' }).getByRole('button', { name: 'Close', exact: true }).click();
     await cp.reload();
     await cp.locator('article').filter({ hasText: publicPost }).locator('button.author').click();
