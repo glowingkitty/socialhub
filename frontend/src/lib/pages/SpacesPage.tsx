@@ -44,6 +44,7 @@ import { gatheringPoint } from "#lib/gathering-geo";
 import { circleContext } from "#lib/circles";
 import type { SpaceItem } from "#lib/types";
 import { avatarSrc, pictureSrc } from "#lib/media";
+import { gatheringEmptyText } from "#lib/empty-states";
 interface Props {
   initialSelectedId?: string;
   inShell?: boolean;
@@ -332,7 +333,7 @@ export default function SpacesPage({
                     <Highlight text={selected.description} query={query} />
                   </p>
                   <InterestChips items={(selected.interests ?? []).map((key) => ({ key, private: false }))} mine={mine} />
-                  {selected.listingSource ? <CommunityListingSource source={selected.listingSource} /> : null}
+                  {selected.listingSource ? <CommunityListingSource source={selected.listingSource} website={selected.website} /> : null}
                   {matchingHosts.map((host) => <p key={host}><Highlight text={host} query={query} /></p>)}
                   <div
                     className={["sc-spacespage", "location"]
@@ -501,7 +502,7 @@ export default function SpacesPage({
                 groups={groups}
                 empty={
                   <p className={["sc-spacespage", "empty"].filter(Boolean).join(" ")}>
-                    {state.filter === "saved" ? "You haven’t saved any matching spaces yet." : "No spaces match your search."}
+                    {gatheringEmptyText("space", { search: query, filter: state.filter, interests: state.interests })}
                   </p>
                 }
               >

@@ -74,11 +74,6 @@ export default function CommunityMap({ kind, items, selectedId = "", onSelect, o
           data-component="CommunityMap"
         />
       ) : null}
-      {items.length === 0 ? (
-        <p className="no-results" data-component="CommunityMap">
-          No matching places
-        </p>
-      ) : null}
     </div>
   );
 }

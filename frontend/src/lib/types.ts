@@ -50,7 +50,9 @@ export type RsvpStatus = 'going' | 'interested' | 'not_going';
 export interface EventRsvp { going: number; interested: number; mine: RsvpStatus | null; connectionsGoing: { id: string; name: string }[]; }
 /** The body of an event as the core stores it (encrypted for private audiences). */
 export interface EventBody { title: string; text: string; starts_at: string; ends_at: string; timezone: string; place?: { address: string; label?: string; lat_e6?: number; lon_e6?: number }; online?: { url: string }; external?: { url: string }; interests?: string[]; }
-export interface ListingSource { name: string; url: string; }
+/** A community listing's source; open-directory listings also name the licence and every
+ * contributing source (docs/reports/community-spaces-europe.md). */
+export interface ListingSource { name: string; url: string; licence?: string; sources?: { name: string; url: string; licence: string }[]; }
 export interface EventItem { /** Demo filler (demo-filler.ts). */ dummy?: boolean; host?: string; hostId?: string; startsAt?: string; externalUrl?: string; listingSource?: ListingSource; id: string; title: string; venue: string; spaceId: string; date: string; time: string; image: string; description: string; category: string; attendees: string[]; going: boolean; address: string; x: number; y: number; latitude?: number; longitude?: number;
   /** Real or composed events (not the sample fixtures): the stored body, for detail and editing. */
   body?: EventBody; endsAt?: string; audience?: ItemAudience; invitees?: string[]; rsvp?: EventRsvp; own?: boolean; revision?: number;
@@ -58,6 +60,7 @@ export interface EventItem { /** Demo filler (demo-filler.ts). */ dummy?: boolea
   cover?: 'image' | 'video'; ai?: boolean; status?: PostStatus; moderationReason?: string; interests?: string[]; }
 export interface SpaceItem {
   listingSource?: ListingSource;
+  /** The official website of a community listing. */ website?: string;
   live?: boolean; /** Demo filler (demo-filler.ts). */ dummy?: boolean; host?: string; hostId?: string; city?: string; id: string; title: string; distance: string; rating: string; image: string; description: string; category: string; visitors: string[]; saved: boolean; address: string; /** Curated interest ids (lib/interests.ts). */ interests?: string[]; hours: string; x: number; y: number; latitude?: number; longitude?: number; }
 /** A sticker, sent as its own message (no bubble): built-in (drawn from the app's packs by id)
  * or from the sender's own packs (`own`, its artwork travels with the message). */

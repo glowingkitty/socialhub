@@ -29,6 +29,15 @@ impl Source {
     }
 }
 
+/// A source that contributed facts to a listing, shown as attribution with its licence.
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct Contribution {
+    name: String,
+    url: String,
+    licence: String,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Event {
@@ -49,6 +58,17 @@ struct Space {
     city: String,
     lat_e6: i64,
     lon_e6: i64,
+    /// The primary source's licence ("ODbL-1.0", "CC0-1.0", "operator-published facts").
+    #[serde(default)]
+    licence: Option<String>,
+    /// Every contributing source, the primary one included.
+    #[serde(default)]
+    sources: Vec<Contribution>,
+    #[serde(default)]
+    website: Option<String>,
+    /// ISO 3166-1 alpha-2.
+    #[serde(default)]
+    country: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -56,6 +76,20 @@ struct Space {
 struct Catalog {
     spaces: Vec<Space>,
     events: Vec<Event>,
+    /// The manifest holds every community space: listings missing from it (closed places) are
+    /// removed, with their saves.
+    #[serde(default)]
+    complete_spaces: bool,
+}
+
+fn https_url(url: &str) -> bool {
+    url.len() <= 2000
+        && url::Url::parse(url).is_ok_and(|u| {
+            u.scheme() == "https"
+                && u.host_str().is_some()
+                && u.username().is_empty()
+                && u.password().is_none()
+        })
 }
 
 fn bounded(text: &str, max: usize) -> bool {
@@ -95,14 +129,33 @@ pub async fn import(pool: &PgPool, input: &[u8]) -> anyhow::Result<(usize, usize
             "invalid space {}",
             space.title
         );
-        let saved = sqlx::query("INSERT INTO spaces (id,title,category,description,address,city,lat_e6,lon_e6,source_name,source_url)
-            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT (id) DO UPDATE SET
+        ensure!(
+            space.licence.as_deref().is_none_or(|l| bounded(l, 80))
+                && space.website.as_deref().is_none_or(https_url)
+                && space
+                    .country
+                    .as_deref()
+                    .is_none_or(|c| c.len() == 2 && c.chars().all(|x| x.is_ascii_uppercase()))
+                && space.sources.len() <= 8
+                && space
+                    .sources
+                    .iter()
+                    .all(|c| bounded(&c.name, 120) && bounded(&c.licence, 80) && https_url(&c.url)),
+            "invalid space sources {}",
+            space.title
+        );
+        let saved = sqlx::query("INSERT INTO spaces (id,title,category,description,address,city,lat_e6,lon_e6,source_name,source_url,
+                source_licence,sources,website,country)
+            VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (id) DO UPDATE SET
             title=excluded.title,category=excluded.category,description=excluded.description,address=excluded.address,
-            city=excluded.city,lat_e6=excluded.lat_e6,lon_e6=excluded.lon_e6,source_name=excluded.source_name,source_url=excluded.source_url
+            city=excluded.city,lat_e6=excluded.lat_e6,lon_e6=excluded.lon_e6,source_name=excluded.source_name,source_url=excluded.source_url,
+            source_licence=excluded.source_licence,sources=excluded.sources,website=excluded.website,country=excluded.country
             WHERE spaces.owner_id IS NULL")
             .bind(&space.id).bind(&space.title).bind(&space.category).bind(&space.description)
             .bind(&space.address).bind(&space.city).bind(space.lat_e6).bind(space.lon_e6)
-            .bind(&space.source.name).bind(&space.source.url).execute(&mut *tx).await?;
+            .bind(&space.source.name).bind(&space.source.url).bind(&space.licence)
+            .bind(serde_json::to_value(&space.sources)?).bind(&space.website).bind(&space.country)
+            .execute(&mut *tx).await?;
         ensure!(
             saved.rows_affected() == 1,
             "space ID belongs to an account: {}",
@@ -133,6 +186,17 @@ pub async fn import(pool: &PgPool, input: &[u8]) -> anyhow::Result<(usize, usize
             ends_at=excluded.ends_at,interests=excluded.interests,payload=excluded.payload")
             .bind(&event.id).bind(&event.source.name).bind(&event.source.url)
             .bind(when.starts_at).bind(when.ends_at).bind(interests).bind(&event.item).execute(&mut *tx).await?;
+    }
+    if catalog.complete_spaces {
+        let keep = catalog
+            .spaces
+            .iter()
+            .map(|s| s.id.clone())
+            .collect::<Vec<_>>();
+        sqlx::query("DELETE FROM spaces WHERE owner_id IS NULL AND NOT (id = ANY($1))")
+            .bind(&keep)
+            .execute(&mut *tx)
+            .await?;
     }
     tx.commit().await?;
     Ok((catalog.spaces.len(), catalog.events.len()))

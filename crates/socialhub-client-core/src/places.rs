@@ -16,6 +16,17 @@ impl<T: Transport> Client<T> {
         }
         Ok(self.call("GET", "/spaces", None, q)?["spaces"].take())
     }
+    /// The spaces listing (`{"spaces": [...]}`), nearest first around `near` (lat, lon) when
+    /// given: open directories list thousands of places, so readers get the closest ones.
+    pub fn spaces_near(&mut self, near: Option<(f64, f64)>, limit: u32) -> Result<Value> {
+        let mut q = BTreeMap::new();
+        q.insert("limit".to_string(), limit.clamp(1, 500).to_string());
+        if let Some((lat, lon)) = near {
+            q.insert("lat".to_string(), format!("{lat:.5}"));
+            q.insert("lon".to_string(), format!("{lon:.5}"));
+        }
+        self.call("GET", "/spaces", None, q)
+    }
     pub fn save_space(&mut self, space_id: &str, save: bool) -> Result<Value> {
         let path = format!("/spaces/{space_id}/save");
         if save {

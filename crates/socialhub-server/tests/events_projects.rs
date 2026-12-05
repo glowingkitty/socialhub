@@ -193,6 +193,64 @@ fn community_catalog_has_sources_without_owners_and_reimports_safely() {
     );
 }
 
+/// Open-directory spaces (docs/reports/community-spaces-europe.md): attribution with licences,
+/// nearest first around a point, and a complete manifest removes closed places.
+#[test]
+fn community_spaces_carry_attribution_sort_by_distance_and_prune() {
+    let s = system();
+    let mut guest = s.client();
+    let space = |id: &str, title: &str, lat: i64, lon: i64, osm: &str| {
+        json!({"id":id,"source":{"name":"OpenStreetMap","url":format!("https://www.openstreetmap.org/node/{osm}")},
+            "licence":"ODbL-1.0",
+            "sources":[{"name":"OpenStreetMap","url":format!("https://www.openstreetmap.org/node/{osm}"),"licence":"ODbL-1.0"},
+                {"name":"Wikidata","url":"https://www.wikidata.org/wiki/Q1","licence":"CC0-1.0"}],
+            "website":"https://example.org/","title":title,"category":"Hackerspace",
+            "description":"Hackerspace in a test city.","address":"Test Street 1","city":"Testcity","country":"DE",
+            "lat_e6":lat,"lon_e6":lon})
+    };
+    let berlin = "0b6a2b1e-8f2c-4d6a-9b1e-2f3c4d5e6f70";
+    let munich = "1c7b3c2f-9a3d-4e7b-8c2f-3a4d5e6f7a81";
+    let hamburg = "2d8c4d3a-ab4e-4f8c-9d3a-4b5e6f7a8b92";
+    let mut data = json!({"events": [], "complete_spaces": true, "spaces": [
+        space(berlin, "Berlin Space", 52_520_000, 13_405_000, "1"),
+        space(munich, "Munich Space", 48_137_000, 11_575_000, "2"),
+        space(hamburg, "Hamburg Space", 53_551_000, 9_993_000, "3"),
+    ]});
+    let import = |data: &Value| {
+        s.runtime
+            .block_on(socialhub_server::community_catalog::import(
+                &s.state.pool,
+                &serde_json::to_vec(data).unwrap(),
+            ))
+    };
+    assert_eq!(import(&data).unwrap(), (3, 0));
+    let near_munich = guest
+        .get("/public/spaces?lat=48.1&lon=11.5&limit=500")
+        .unwrap();
+    let titles = near_munich["spaces"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["title"].as_str().unwrap().to_owned())
+        .collect::<Vec<_>>();
+    assert_eq!(titles, ["Munich Space", "Berlin Space", "Hamburg Space"]);
+    let first = &near_munich["spaces"][0];
+    assert_eq!(first["listing_source"]["licence"], "ODbL-1.0");
+    assert_eq!(first["listing_source"]["sources"][1]["licence"], "CC0-1.0");
+    assert_eq!(first["country"], "DE");
+    assert_eq!(first["website"], "https://example.org/");
+    assert!(guest.get("/public/spaces?lat=48.1").is_err());
+
+    // Closed: Hamburg leaves the complete manifest and disappears; Berlin keeps its id.
+    data["spaces"].as_array_mut().unwrap().pop();
+    assert_eq!(import(&data).unwrap(), (2, 0));
+    let all = guest.get("/public/spaces?limit=500").unwrap();
+    assert_eq!(all["spaces"].as_array().unwrap().len(), 2);
+    // A source URL that is not https is refused for the whole batch.
+    data["spaces"][0]["sources"][0]["url"] = json!("http://example.org/");
+    assert!(import(&data).is_err());
+}
+
 #[test]
 fn create_edit_rsvp_leave_and_delete_a_public_event() {
     let s = system();

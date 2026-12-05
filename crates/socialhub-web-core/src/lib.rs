@@ -1380,7 +1380,12 @@ impl<T: Transport + Clone> Session<T> {
             "link_host" => {
                 json!({"host":socialhub_client_core::items::link_host(arg(args, "url")?)})
             }
-            "spaces" => self.authed(|c| c.get("/spaces"))?,
+            // `{lat?, lon?, limit?}`: nearest first around the reader's city (docs/reports/community-spaces-europe.md).
+            "spaces" => {
+                let near = args["lat"].as_f64().zip(args["lon"].as_f64());
+                let limit = args["limit"].as_u64().unwrap_or(500) as u32;
+                self.authed(|c| c.spaces_near(near, limit))?
+            }
             "space_create" => {
                 let mut space = args.clone();
                 space["id"] = json!(socialhub_client_core::uid());

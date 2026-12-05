@@ -126,14 +126,6 @@
   border-radius: 0.2rem;
   font-size: 0.55rem;
 }
-.no-results[data-component="CommunityMap"] {
-  position: absolute;
-  inset: 40% 0 auto;
-  text-align: center;
-  background: #fffd;
-  padding: 0.5rem;
-  font-size: 0.8rem;
-}
 @media (min-width: 900px) {
   .map[data-component="CommunityMap"] {
     height: 20.625rem;
@@ -184,9 +176,6 @@
   background-image: none;
   /* The OSM land colour (dark map style: themes.css), never a dark gap while tiles load. */
   background-color: var(--map-background);
-}
-.map.osm[data-component="CommunityMap"] .no-results {
-  z-index: 3;
 }
 /* One place: the map opens it in the maps app (the attribution strip stays clickable). */
 .map-open[data-component="CommunityMap"] {

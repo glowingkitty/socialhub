@@ -36,6 +36,7 @@ import { gatheringPoint } from "#lib/gathering-geo";
 import { circleContext } from "#lib/circles";
 import type { EventItem } from "#lib/types";
 import { avatarSrc, pictureSrc } from "#lib/media";
+import { gatheringEmptyText } from "#lib/empty-states";
 interface Props {
   initialSelectedId?: string;
   inShell?: boolean;
@@ -540,9 +541,7 @@ export default function EventsPage({
                 groups={groups}
                 empty={
                   <p className={["sc-eventspage", "empty"].filter(Boolean).join(" ")}>
-                    {filters.filter === "going" ? "You haven’t joined any matching events yet."
-                      : profile?.empty && !query.trim() && filters.filter !== "interested" && !state.interests.length ? profile.empty
-                        : "No events match your search."}
+                    {gatheringEmptyText("event", { search: query, filter: filters.filter, interests: state.interests, nothingText: profile?.empty })}
                   </p>
                 }
               >

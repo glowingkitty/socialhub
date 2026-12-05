@@ -8,6 +8,8 @@ import { privateRecordFor, profileLinkAccount, PROFILE_LINK } from "../private-m
  */
 import { fold, fromWire, normalizeTag, splitInterests, toWire } from "../interests";
 import { demo, emptyDraft, notify, type ContactDraft } from "../demo";
+import { circleContext } from "../circles";
+import { cityPoint } from "../places";
 import { setPhotoLoader } from "../photo-store";
 import { forgetIdentityKey, rememberIdentityKey } from "../generated-avatar";
 import { avatarSrc } from "../media";
@@ -1550,9 +1552,14 @@ const realBackend: Backend = {
       type Spaces = { spaces: {
         id: string; title: string; category: string; description: string; address: string | null;
         hours: string | null; city: string | null; latitude: number | null; longitude: number | null; saved: boolean; saves: number; interests?: string[];
-        listing_source?: ListingSource | null;
+        listing_source?: ListingSource | null; website?: string | null;
       }[] };
-      const { spaces } = session.phase === "signed_in" ? await core<Spaces>("spaces") : await publicCatalog<Spaces>("spaces");
+      // Open directories list thousands of places: the 500 nearest to the reader's city.
+      const point = await cityPoint(circleContext(demo.me).city).catch(() => undefined);
+      const near = point ? { lat: point.latitude, lon: point.longitude } : undefined;
+      const { spaces } = session.phase === "signed_in"
+        ? await core<Spaces>("spaces", { ...near, limit: 500 })
+        : await publicCatalog<Spaces>(`spaces?limit=500${near ? `&lat=${near.lat.toFixed(5)}&lon=${near.lon.toFixed(5)}` : ""}`);
       demo.spaces = spaces.map((space) => ({
         id: space.id, title: space.title, category: space.category, description: space.description, saved: space.saved, live: true,
         address: space.address ?? "", hours: space.hours ?? "", city: space.city ?? undefined,
@@ -1560,6 +1567,7 @@ const realBackend: Backend = {
         distance: space.city ?? "", rating: `${space.saves} saved`, image: "", visitors: [], x: 0, y: 0,
         interests: fromWire({ ids: space.interests }),
         listingSource: space.listing_source ?? undefined,
+        website: space.website ?? undefined,
       }));
     },
     async create(space) {

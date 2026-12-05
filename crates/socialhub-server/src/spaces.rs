@@ -183,6 +183,11 @@ struct SpaceQuery {
     city: Option<String>,
     #[serde(default = "hundred")]
     limit: i64,
+    /// Nearest first from this point (decimal degrees), e.g. the reader's city.
+    #[serde(default)]
+    lat: Option<f64>,
+    #[serde(default)]
+    lon: Option<f64>,
 }
 fn hundred() -> i64 {
     100
@@ -208,10 +213,25 @@ async fn list_spaces(s: AppState, account_id: Option<&str>, q: SpaceQuery) -> Re
     if !(1..=500).contains(&q.limit) {
         return Err(ApiError::invalid("invalid_page"));
     }
-    let rows = sqlx::query("SELECT s.*, (SELECT count(*) FROM space_saves v WHERE v.space_id=s.id) AS saves, EXISTS(SELECT 1 FROM space_saves v WHERE v.space_id=s.id AND v.account_id=$1) AS saved FROM spaces s WHERE ($2::text IS NULL OR lower(s.city)=lower($2)) ORDER BY s.created_at DESC LIMIT $3")
+    let near = match (q.lat, q.lon) {
+        (Some(lat), Some(lon))
+            if (-90.0..=90.0).contains(&lat) && (-180.0..=180.0).contains(&lon) =>
+        {
+            Some((lat, lon))
+        }
+        (None, None) => None,
+        _ => return Err(ApiError::invalid("invalid_point")),
+    };
+    // Equirectangular distance is enough to order places around a city; without a point the
+    // newest first, as before.
+    let rows = sqlx::query("SELECT s.*, (SELECT count(*) FROM space_saves v WHERE v.space_id=s.id) AS saves, EXISTS(SELECT 1 FROM space_saves v WHERE v.space_id=s.id AND v.account_id=$1) AS saved FROM spaces s WHERE ($2::text IS NULL OR lower(s.city)=lower($2))
+        ORDER BY CASE WHEN $4::float8 IS NULL OR s.lat_e6 IS NULL THEN NULL ELSE
+            power(s.lat_e6/1e6-$4, 2) + power((s.lon_e6/1e6-$5)*cos(radians($4)), 2) END NULLS LAST, s.created_at DESC, s.id LIMIT $3")
         .bind(account_id)
         .bind(&q.city)
         .bind(q.limit)
+        .bind(near.map(|p| p.0))
+        .bind(near.map(|p| p.1))
         .fetch_all(&s.pool)
         .await?;
     let e6 = |v: Option<i64>| v.map(|x| x as f64 / 1e6);
@@ -228,9 +248,19 @@ async fn list_spaces(s: AppState, account_id: Option<&str>, q: SpaceQuery) -> Re
         "saves": r.get::<i64,_>("saves"),
         "saved": r.get::<bool,_>("saved"),
         "interests": r.get::<Vec<String>,_>("interests"),
-        "listing_source": r.get::<Option<String>,_>("source_name").map(|name| json!({
-            "name": name, "url": r.get::<String,_>("source_url")
-        })),
+        "listing_source": r.get::<Option<String>,_>("source_name").map(|name| {
+            let mut source = json!({"name": name, "url": r.get::<String,_>("source_url")});
+            if let Some(licence) = r.get::<Option<String>,_>("source_licence") {
+                source["licence"] = json!(licence);
+            }
+            let sources = r.get::<Value,_>("sources");
+            if sources.as_array().is_some_and(|a| !a.is_empty()) {
+                source["sources"] = sources;
+            }
+            source
+        }),
+        "website": r.get::<Option<String>,_>("website"),
+        "country": r.get::<Option<String>,_>("country"),
     })).collect::<Vec<_>>()})))
 }
 
