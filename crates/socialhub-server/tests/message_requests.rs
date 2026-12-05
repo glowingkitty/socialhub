@@ -313,7 +313,9 @@ fn a_request_is_sealed_accepted_into_a_chat_and_does_not_connect() {
         "SELECT row_to_json(r)::jsonb FROM message_requests r WHERE id='{request}'"
     ));
     assert!(!row.to_string().contains("pottery"), "{row}");
-    assert_eq!(row["message"]["v"], 1);
+    // Sealed with the hybrid post-quantum grant (X-Wing) to the recipient's PQ identity.
+    assert_eq!(row["message"]["v"], 2);
+    assert_eq!(row["message"]["kem"], "x-wing");
 
     let list = recipient.message_requests(false).unwrap();
     let card = &list["incoming"][0];
