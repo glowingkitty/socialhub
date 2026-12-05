@@ -491,7 +491,8 @@ fn a_used_up_sightengine_plan_falls_back_to_jev_and_alerts_the_owner() {
         health["providers"]["sightengine"]["detail"].is_null(),
         "no provider message in public"
     );
-    assert_eq!(health["providers"]["jev"]["ok"], true);
+    // The mock moderation is not Jev: only the configured real providers get a row.
+    assert!(health["providers"]["jev"].is_null());
 }
 
 /// With neither Sightengine nor a photo reading, a private picture is not saved, and the
