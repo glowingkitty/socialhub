@@ -1005,6 +1005,10 @@ export default function ChatsPage({
                   <p role="status" className="sc-chatspage device-note group-pending">
                     This device is being added to the group. Open SocialHub on one of your other devices, or wait for an admin.
                   </p>
+                ) : selected.enrolling ? (
+                  <p role="status" className="sc-chatspage device-note group-pending">
+                    This device is being added to this chat. It happens by itself when {selected.title} or another of your devices opens SocialHub. Until then you can read but not send.
+                  </p>
                 ) : null}
                 {selected.messages.length ? (
                   selected.messages.map((message) => {

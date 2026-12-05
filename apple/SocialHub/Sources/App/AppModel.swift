@@ -349,7 +349,11 @@ final class AppModel: DemoStateHolder {
                          media: liveMedia, to: &next)
         LiveMirror.apply(events: live.isSignedIn ? (live.events ?? []) : nil,
                          fixtures: repository.loadState().events, to: &next)
+        let added = state.conversations.filter { $0.enrolling == true }.map(\.id)
+            .filter { id in next.conversations.first(where: { $0.id == id })?.enrolling != true }
         if next != state { state = next }
+        // This device was just added to a chat: what failed while it waited is sent now.
+        for id in added { retryAfterEnrollment(in: id) }
         syncRequestChats()
         loadLiveMedia()
     }

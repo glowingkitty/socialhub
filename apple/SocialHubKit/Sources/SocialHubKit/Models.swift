@@ -458,6 +458,10 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var replyRemindedFor: String?
     /// Group chats only (GroupChats.swift).
     public var group: GroupMeta? = nil
+    /// Accounts, direct chats: this newly signed-in device isn't in the chat's encrypted group
+    /// yet; it can read but not send until the other person or another of the account's devices
+    /// opens SocialHub (groups: `group.pending`; web `Conversation.enrolling`).
+    public var enrolling: Bool? = nil
     /// A message request in the regular chat UI (RequestChats.swift): built on this device, never
     /// a server chat.
     public var request: ChatRequest? = nil

@@ -567,6 +567,12 @@ struct ChatMessageLog: View {
                             .font(.lexend(11.2, .medium)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
                             .padding(.bottom, 16)
                             .accessibilityIdentifier("group-pending")
+                    } else if conversation.enrolling == true {
+                        // Web ChatsPage `.group-pending` (direct chats).
+                        Text("This device is being added to this chat. It happens by itself when \(conversation.title) or another of your devices opens SocialHub. Until then you can read but not send.")
+                            .font(.lexend(11.2, .medium)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
+                            .padding(.bottom, 16)
+                            .accessibilityIdentifier("chat-enrolling")
                     }
                     if conversation.messages.isEmpty {
                         welcome

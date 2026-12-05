@@ -51,6 +51,7 @@ public enum CoreErrors {
         ("peer_key_package_pending", "Someone you chose hasn’t opened SocialHub on any device yet. Try again later."),
         ("in_person_connection_required", "You can only add people you’ve met in person."),
         ("pending_outbox_requires_retry", "A previous change is still being sent. Try again in a moment."),
+        ("device_enrollment_pending", "This device is still being added to this chat. It happens by itself when the other person or another of your devices opens SocialHub; then send again."),
         // Interests (docs/specs/interests.md); before the generic codes they contain.
         ("interest_check_unavailable", "Tags can’t be checked right now, so they can’t be added. Try again later."),
         ("interest_check_rate_limited", "You’ve tried a lot of tags in a short time. Try again in a while."),

@@ -134,6 +134,12 @@ export interface Conversation {
   id: string; personIds: string[]; title: string; unread: number; messages: Message[];
   /** Group chats only. */
   group?: GroupMeta;
+  /**
+   * Accounts, direct chats: this device (newly signed in) isn't in the chat's encrypted group
+   * yet, so it can read but not send until the other person or another of your devices opens
+   * SocialHub (groups: `group.pending`).
+   */
+  enrolling?: boolean;
   /** Chat list swipe actions (browser-local): pinned first, archived out of the list, muted until an ISO time or "always", a reminder at an ISO time. */
   pinned?: boolean; archived?: boolean; mutedUntil?: string | null; reminder?: string | null;
   /**

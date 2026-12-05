@@ -713,8 +713,31 @@ function refreshChats() {
     // Request chats (lib/request-chats.ts) live on this device until the request is accepted.
     demo.conversations = demo.conversations.filter((chat) => active.has(chat.id) || chat.request);
     applyWaiting(chats);
+    void maintainAll(chats.map(({ id }) => id));
   })().finally(() => { chatRefresh = undefined; });
   return chatRefresh;
+}
+
+/**
+ * Adds this account's and the other person's newly signed-in devices to every chat, not only the
+ * open one, at most every 10 minutes per chat. A new device can't add itself: until a device
+ * already in the chat does this, it can read but not send (Marco's "Not sent · Retry", 5 Dec
+ * 2026; crates/socialhub-server/tests/apple_core.rs `a_newly_signed_in_device_…`).
+ */
+let maintaining = false;
+async function maintainAll(ids: string[]) {
+  if (maintaining) return;
+  maintaining = true;
+  try {
+    for (const id of ids) {
+      const now = Date.now();
+      if (now - (lastChatMaintenance.get(id) ?? 0) < 600_000) continue;
+      lastChatMaintenance.set(id, now);
+      await core("group_maintain", { id }).catch(() => {});
+    }
+  } finally {
+    maintaining = false;
+  }
 }
 
 async function readChat(id: string) {
@@ -725,6 +748,13 @@ async function readChat(id: string) {
   if (now - (lastChatMaintenance.get(id) ?? 0) >= 30_000) {
     lastChatMaintenance.set(id, now);
     await core("group_maintain", { id }).catch(() => {});
+    // A newly signed-in device can read a direct chat but only send once it has been added
+    // (Marco's "Not sent · Retry", 5 Dec 2026): the chat says so.
+    if (!chat.group) {
+      const state = await core<{ live_state?: string }>("chat_live_state", { id }).catch(() => null);
+      const enrolling = state?.live_state === "device_enrollment_pending";
+      if (state && !!chat.enrolling !== enrolling) chat.enrolling = enrolling || undefined;
+    }
   }
   let list: ChatMessage[];
   try {
