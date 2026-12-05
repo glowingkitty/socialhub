@@ -15,31 +15,35 @@ final class PerfHangUITests: SocialHubUITestCase {
 
     private func pause(_ seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
 
-    /// The tab bar hides while a list is scrolled down; scroll back until the tab can be tapped.
-    private func tapTab(_ id: String, in app: XCUIApplication) {
-        let tab = app.buttons["tab-\(id)"]
-        for _ in 0..<12 where !(tab.isEnabled && tab.isHittable) { app.swipeDown(velocity: .fast); pause(1) }
-        tab.tap()
+    /// Starts (or restarts) on Posts. The tab bar stays hidden after the scroll step, so the run
+    /// restarts the app instead of scrolling back to it.
+    private func launch(_ app: XCUIApplication, log: String) {
+        app.terminate()
+        app.launchEnvironment["SH_HANG_LOG"] = log
+        app.launch()
+        pause(10)
     }
 
     func testEventsAndSpacesHangs() {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHAppearance", "light", "-SHSection", "posts"]
         app.launchEnvironment = ["SH_HANG_LOG": "1", "SH_LIVE_UI_TESTS": "1", "SOCIALHUB_TEST_ACCOUNT": "1"]
-        app.launch()
-        pause(10)
+        var log = "1"
         for section in ["events", "spaces"] {
+            mark("\(section)-launch")
+            launch(app, log: log)
+            log = "append"
             mark("\(section)-open")
-            tapTab(section, in: app)
+            app.buttons["tab-\(section)"].tap()
             pause(10)
             mark("\(section)-scroll")
             for _ in 0..<6 { app.swipeUp(velocity: .fast) }
             for _ in 0..<6 { app.swipeDown(velocity: .fast) }
             pause(2)
+            mark("\(section)-relaunch")
+            launch(app, log: log)
             mark("\(section)-reopen")
-            tapTab("posts", in: app)
-            pause(2)
-            tapTab(section, in: app)
+            app.buttons["tab-\(section)"].tap()
             pause(5)
             mark("\(section)-filter")
             let filter = app.buttons["open-filter"].firstMatch

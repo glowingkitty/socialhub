@@ -37,8 +37,9 @@ build=(xcodebuild -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS -conf
   -destination "$destination" -derivedDataPath "$out/dd" "${signing[@]}")
 "${build[@]}" build-for-testing >"$out/build.log" 2>&1 || { grep -m10 'error:' "$out/build.log"; exit 1; }
 if (( trace )); then
+  rm -rf "$out/run.trace" # xctrace refuses to overwrite a trace
   xcrun xctrace record --template 'Time Profiler' --device "${device:-$udid}" --all-processes \
-    --time-limit 130s --output "$out/run.trace" >"$out/xctrace.log" 2>&1 &
+    --time-limit 240s --output "$out/run.trace" >"$out/xctrace.log" 2>&1 &
   tracer=$!
 fi
 TEST_RUNNER_SH_PERF_UI_TESTS=1 "${build[@]}" test-without-building -only-testing:SocialHubUITests/PerfHangUITests \
