@@ -112,7 +112,12 @@ an AI-generated public image is allowed and labelled; explicit images are refuse
 is allowed; known CSAM (generated test pattern) is blocked, nothing of it is stored (uploaded
 media are deleted at once), the report keeps only hashes, the account is suspended and the admin
 emailed. All images are generated markers; nothing explicit or
-abusive is ever created.
+abusive is ever created. Sizes: `pictures_are_stored_in_three_sizes_and_legacy_pictures_keep_working` (each size
+returns its bytes, `thumb` = small, legacy two-size public and private pictures map medium/large
+to their large variant, three private sizes are ciphertext with their own keys, four variants
+are refused), core unit tests in `profile_image.rs`, `frontend/tests/unit/profile-picture-sizes.spec.ts`,
+`frontend/tests/real/profile-images.spec.ts` ("three sizes": decoded widths of the own avatar,
+People card and full screen) and the Apple kit's `ProfileImagesTests`.
 
 ## Backgrounds
 
