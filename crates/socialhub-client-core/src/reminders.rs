@@ -169,3 +169,61 @@ impl<T: Transport> Client<T> {
         Ok(())
     }
 }
+
+/// Deleting a chat (docs/specs/chat-reminders.md "Deleting a chat"): gone from every device of
+/// the account until someone else writes again, then back with only the new messages.
+impl<T: Transport> Client<T> {
+    /// Messages up to this sequence were deleted on one of this account's devices (0: none).
+    pub fn deleted_through(&self, chat_id: &str) -> u64 {
+        self.state["deleted_chats"][chat_id].as_u64().unwrap_or(0)
+    }
+
+    /// Drops this device's copies of a chat's messages up to `through`, for good.
+    pub fn forget_chat_through(&mut self, chat_id: &str, through: u64) -> Result<()> {
+        if through <= self.deleted_through(chat_id) {
+            return Ok(());
+        }
+        self.state["deleted_chats"][chat_id] = json!(through);
+        if let Some(messages) = self.state["history"][chat_id].as_array_mut() {
+            messages.retain(|m| m["sequence"].as_u64().is_some_and(|seq| seq > through));
+        }
+        self.persist()
+    }
+
+    /// Deletes a chat for this account on all its devices: the server leaves it out of the chat
+    /// list and stops reply reminders for it; its manual reminder and this device's copies of
+    /// its messages go too. Someone else's next message brings it back as a fresh chat.
+    pub fn delete_chat(&mut self, chat_id: &str) -> Result<Value> {
+        if uuid::Uuid::parse_str(chat_id).is_err() {
+            bail!("invalid_chat_id");
+        }
+        let response = self.call(
+            "PUT",
+            &format!("/chats/{chat_id}/deletion"),
+            Some(json!({})),
+            BTreeMap::new(),
+        )?;
+        let through = response["through"].as_u64().unwrap_or(0);
+        self.forget_chat_through(chat_id, through)?;
+        if !self.is_anonymous() {
+            let reminders = self.cached_chat_reminders();
+            if reminders.contains_key(chat_id) || self.state["chat_reminders"].is_null() {
+                self.set_chat_reminder(chat_id, None, Removal::Done)?;
+            }
+        }
+        Ok(json!({"deleted": true, "through": through}))
+    }
+
+    /// The chat list; chats that were deleted and came back drop the old messages here too.
+    pub fn chat_list(&mut self) -> Result<Value> {
+        let list = self.get("/chats")?;
+        for chat in list["chats"].as_array().into_iter().flatten() {
+            if let (Some(id), Some(through)) =
+                (chat["id"].as_str(), chat["deleted_through"].as_u64())
+            {
+                self.forget_chat_through(id, through)?;
+            }
+        }
+        Ok(list)
+    }
+}

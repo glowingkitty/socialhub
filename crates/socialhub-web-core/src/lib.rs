@@ -822,7 +822,11 @@ impl<T: Transport + Clone> Session<T> {
                     BTreeMap::new(),
                 )
             })?,
-            "chats" => self.authed(|c| c.get("/chats"))?,
+            "chats" => self.authed(|c| c.chat_list())?,
+            "chat_delete" => {
+                let id = arg(args, "id")?.to_owned();
+                self.authed(|c| c.delete_chat(&id))?
+            }
             "chat_info" => self.authed(|c| c.get(&format!("/chats/{}", arg(args, "id")?)))?,
             "chat_create" => {
                 let peer = arg(args, "peer_id")?.to_owned();
@@ -854,7 +858,12 @@ impl<T: Transport + Clone> Session<T> {
                         let _ = self.client.persist();
                     }
                 }
-                if let Some(first) = self.client.request_chat_message(id) {
+                // A deleted chat that came back starts fresh, without the request text.
+                if let Some(first) = self
+                    .client
+                    .request_chat_message(id)
+                    .filter(|_| self.client.deleted_through(id) == 0)
+                {
                     let list = messages.as_array_mut().context("invalid_history")?;
                     if !list.iter().any(|m| m["id"] == first["id"]) {
                         list.insert(0, first);

@@ -324,10 +324,20 @@ fn valid_reaction(emoji: &str) -> bool {
 
 impl<T: Transport> Client<T> {
     pub(crate) fn projected_chat_history(&self, chat: &str) -> Value {
-        let history = self.state["history"][chat]
-            .as_array()
-            .map(Vec::as_slice)
-            .unwrap_or(&[]);
+        let floor = self.deleted_through(chat);
+        let kept: Vec<Value>;
+        let history = match self.state["history"][chat].as_array() {
+            Some(all) if floor > 0 => {
+                kept = all
+                    .iter()
+                    .filter(|m| m["sequence"].as_u64().is_some_and(|seq| seq > floor))
+                    .cloned()
+                    .collect();
+                kept.as_slice()
+            }
+            Some(all) => all.as_slice(),
+            None => &[],
+        };
         let open_message = self
             .view_once_open
             .as_ref()

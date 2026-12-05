@@ -22,7 +22,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use sqlx::{FromRow, PgConnection, Row};
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -42,6 +42,8 @@ pub fn router() -> Router<AppState> {
         .route("/chats/group-name/check", post(group_name_check))
         .route("/chats/{conversation_id}/info", put(group_info_write))
         .route("/chats/{conversation_id}/leave", post(group_leave))
+        // Deleting a chat for all the account's devices (migration 0046).
+        .route("/chats/{conversation_id}/deletion", put(chat_delete))
         .route(
             "/chats/{conversation_id}/members/{account_id}/role",
             put(group_role),
@@ -559,10 +561,22 @@ async fn chat_create(
 async fn chats(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let a = security::current_device(&s, &h).await?;
     let mut conn = s.pool.acquire().await?;
+    // Deleted chats stay out until another member writes (migration 0046).
     // A 1:1 chat that someone the viewer blocked opened after the block stays out of the list
     // (docs/specs/message-requests.md "Block"); its messages are hidden anyway.
     let rows:Vec<Conversation>=sqlx::query_as("SELECT c.* FROM conversations c JOIN conversation_members m ON m.conversation_id=c.id WHERE m.account_id=$1 AND m.active
-      AND NOT (c.kind='direct' AND c.owner_id<>$1 AND EXISTS (SELECT 1 FROM account_blocks b WHERE b.blocker_id=$1 AND b.blocked_id=c.owner_id AND b.created_at<=m.joined_at))").bind(&a.id).fetch_all(&mut *conn).await?;
+      AND NOT (c.kind='direct' AND c.owner_id<>$1 AND EXISTS (SELECT 1 FROM account_blocks b WHERE b.blocker_id=$1 AND b.blocked_id=c.owner_id AND b.created_at<=m.joined_at))
+      AND NOT EXISTS (SELECT 1 FROM chat_deletions d WHERE d.account_id=m.account_id AND d.conversation_id=c.id AND NOT EXISTS (SELECT 1 FROM chat_messages x WHERE x.conversation_id=c.id AND x.kind='application' AND x.sender_id<>m.account_id AND x.sequence>d.through_sequence))").bind(&a.id).fetch_all(&mut *conn).await?;
+    // Chats deleted earlier and back because someone wrote since: devices show only the
+    // messages after this sequence.
+    let deleted: BTreeMap<String, i32> = sqlx::query_as::<_, (String, i32)>(
+        "SELECT conversation_id, through_sequence FROM chat_deletions WHERE account_id=$1",
+    )
+    .bind(&a.id)
+    .fetch_all(&mut *conn)
+    .await?
+    .into_iter()
+    .collect();
     // Since when others' messages wait for this account's reply (reply reminders, unanswered
     // highlight); null when the account wrote last. Metadata the server already has.
     let waiting = crate::reminders::waiting(&mut conn, &a.id).await?;
@@ -573,6 +587,9 @@ async fn chats(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
         .map(|c| {
             let mut v = serde_json::to_value(c).expect("conversation JSON");
             v["waiting_since"] = json!(waiting.get(&c.id).map(|t| t.to_rfc3339()));
+            if let Some(through) = deleted.get(&c.id) {
+                v["deleted_through"] = json!(through);
+            }
             if let Some(n) = joins.get(&c.id) {
                 v["join_requests"] = json!(n);
             }
@@ -580,6 +597,26 @@ async fn chats(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
         })
         .collect();
     Ok(Json(json!({"chats":chats})))
+}
+/// Deletes a chat for all of this account's devices: it leaves `/chats` until another member
+/// writes again, and reply reminders ignore everything up to now. The other members keep it.
+async fn chat_delete(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    h: HeaderMap,
+) -> Result<Json<Value>> {
+    let a = security::current_device(&s, &h).await?;
+    let mut conn = s.pool.acquire().await?;
+    let c = member(&mut conn, &id, &a.id, false).await?;
+    let through: i32 = sqlx::query_scalar(
+        "INSERT INTO chat_deletions(account_id,conversation_id,through_sequence) VALUES($1,$2,$3) ON CONFLICT (account_id,conversation_id) DO UPDATE SET through_sequence=greatest(chat_deletions.through_sequence,excluded.through_sequence), deleted_at=now() RETURNING through_sequence",
+    )
+    .bind(&a.id)
+    .bind(&id)
+    .bind(c.sequence)
+    .fetch_one(&mut *conn)
+    .await?;
+    Ok(Json(json!({"deleted": true, "through": through})))
 }
 async fn chat_get(
     State(s): State<AppState>,

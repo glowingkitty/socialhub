@@ -459,3 +459,95 @@ fn subscriptions_are_checked_and_dropped_when_the_push_service_says_gone() {
         "id_taken",
     );
 }
+
+/// Listed chat ids of one device.
+fn listed(client: &mut Sdk) -> Vec<String> {
+    client.chat_list().unwrap()["chats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+fn texts(client: &mut Sdk, chat: &str) -> Vec<String> {
+    client
+        .history(chat)
+        .unwrap()
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(|m| m["body"]["text"].as_str().map(str::to_owned))
+        .collect()
+}
+
+#[test]
+fn a_deleted_chat_stays_gone_on_every_device_without_reminders_until_someone_writes_again() {
+    let s = System::new();
+    let push = PushService::start();
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    let (chat, mut alice_phone) = chat(&s, &mut alice, &mut bob);
+    let laptop = subscribe(&mut alice, &push, "alice-laptop");
+
+    bob.send_chat(&chat, "Are you free on Friday?").unwrap();
+    let sent = Utc::now();
+    assert_eq!(texts(&mut alice, &chat), ["Are you free on Friday?"]);
+    assert!(waiting(&mut alice_phone, &chat).is_some());
+    // A manual reminder too: deleting the chat removes it on every device.
+    let due = (Utc::now() + Duration::hours(1)).to_rfc3339();
+    alice
+        .set_chat_reminder(&chat, Some(&due), Removal::Cancel)
+        .unwrap();
+
+    alice_phone.delete_chat(&chat).unwrap();
+    for device in [&mut alice, &mut alice_phone] {
+        assert!(!listed(device).contains(&chat), "deleted on every device");
+        assert!(device.chat_reminders().unwrap().get(&chat).is_none());
+    }
+    // The other person keeps the chat.
+    assert!(listed(&mut bob).contains(&chat));
+    // Reply reminder and manual reminder time pass: no push, still gone.
+    deliver(&s, sent + Duration::days(10));
+    assert!(opened(&push.take(), &laptop).is_empty());
+    assert!(!listed(&mut alice).contains(&chat));
+    // Deleting again is harmless.
+    alice.delete_chat(&chat).unwrap();
+    assert!(!listed(&mut alice_phone).contains(&chat));
+
+    // Bob writes again: the chat is back on both devices, fresh, waiting since the new message.
+    bob.send_chat(&chat, "Lunch next week?").unwrap();
+    let again = Utc::now();
+    for device in [&mut alice, &mut alice_phone] {
+        assert!(listed(device).contains(&chat));
+        assert_eq!(texts(device, &chat), ["Lunch next week?"]);
+        let since = DateTime::parse_from_rfc3339(&waiting(device, &chat).unwrap())
+            .unwrap()
+            .with_timezone(&Utc);
+        assert!(since > sent, "the old message doesn't count");
+        assert!(since <= again + Duration::seconds(5));
+    }
+    // Its reply reminder follows the new message only.
+    deliver(&s, again + Duration::days(1));
+    assert!(opened(&push.take(), &laptop).is_empty());
+    deliver(&s, again + Duration::days(2) + Duration::minutes(1));
+    assert_eq!(
+        opened(&push.take(), &laptop),
+        [json!({"v": 1, "reply": [chat], "remind": []})]
+    );
+    // Only ids and a sequence number are stored for the deletion.
+    let row = s.json(&format!(
+        "SELECT to_json(d) FROM chat_deletions d WHERE account_id='{}'",
+        id(&alice.account)
+    ));
+    let mut keys: Vec<_> = row.as_object().unwrap().keys().cloned().collect();
+    keys.sort();
+    assert_eq!(
+        keys,
+        [
+            "account_id",
+            "conversation_id",
+            "deleted_at",
+            "through_sequence"
+        ]
+    );
+}

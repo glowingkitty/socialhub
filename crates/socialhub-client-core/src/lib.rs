@@ -1768,6 +1768,13 @@ impl<T: Transport> Client<T> {
         )
     }
     pub fn remember_message(&mut self, chat_id: &str, message: Value) -> Result<()> {
+        // Deleted on one of this account's devices: never kept again.
+        if message["sequence"]
+            .as_u64()
+            .is_some_and(|seq| seq <= self.deleted_through(chat_id))
+        {
+            return Ok(());
+        }
         let messages = self.state["history"][chat_id]
             .as_array()
             .cloned()

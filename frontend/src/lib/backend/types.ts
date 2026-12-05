@@ -215,6 +215,11 @@ export interface GroupBackend {
 export interface ChatBackend {
   refresh(): Promise<void>;
   create(personId: string): Promise<string>;
+  /**
+   * Deletes the chat on all of this account's devices (docs/specs/chat-reminders.md "Deleting a
+   * chat"): gone from the list, no reply or manual reminder, until someone writes again.
+   */
+  remove?(id: string): Promise<void>;
   groups?: GroupBackend;
   read(id: string): Promise<void>;
   send(id: string, text: string, file?: File, replyTo?: string, preview?: import("../types").LinkPreview): Promise<void>;

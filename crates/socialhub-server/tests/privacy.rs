@@ -87,6 +87,7 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("reply_reminder_settings", "account_id"),
     ("reply_reminder_state", "account_id"),
     ("reminder_wakes", "account_id"),
+    ("chat_deletions", "account_id"),
     // Plan quotas and the launch promo.
     ("quota_usage", "account_id"),
     ("promo_grants", "account_id"),

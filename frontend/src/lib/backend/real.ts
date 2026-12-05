@@ -672,6 +672,10 @@ const lastJoinPass = new Map<string, number>();
 const groupPhotos = new Map<string, { version: number; url: string }>();
 /** Groups this browser just left: no "you're no longer in" notice for them. */
 const leaving = new Set<string>();
+/** Chats deleted here a moment ago (id → when): a chat list fetched before the server took the
+ * deletion must not bring them back. */
+const deleting = new Map<string, number>();
+const recentlyDeleted = (id: string) => Date.now() - (deleting.get(id) ?? 0) < 15_000;
 
 async function groupPhoto(chat: ChatRecord): Promise<string | undefined> {
   const known = groupPhotos.get(chat.id);
@@ -731,7 +735,8 @@ function applyWaiting(chats: { id: string; waiting_since?: string | null }[]) {
 function refreshChats() {
   if (session.phase !== "signed_in" && !session.status?.guest_online) return Promise.resolve();
   chatRefresh ??= (async () => {
-    const { chats } = await core<{ chats: { id: string; waiting_since?: string | null }[] }>("chats");
+    const { chats } = await core<{ chats: { id: string; waiting_since?: string | null }[] }>("chats")
+      .then((list) => ({ chats: list.chats.filter(({ id }) => !recentlyDeleted(id)) }));
     const existing = new Set(demo.conversations.map((chat) => chat.id));
     const active = new Set(chats.map(({ id }) => id));
     for (const { id } of chats) {
@@ -1236,7 +1241,8 @@ const socialSource = {
   },
   async chats() {
     if (!demo.conversations.length) await refreshChats();
-    const { chats } = await core<{ chats: { id: string; sequence?: number; waiting_since?: string | null; join_requests?: number }[] }>("chats");
+    const chats = (await core<{ chats: { id: string; sequence?: number; waiting_since?: string | null; join_requests?: number }[] }>("chats"))
+      .chats.filter(({ id }) => !recentlyDeleted(id));
     // People asking to join through a group's invite link: this device checks and adds them.
     for (const { id, join_requests } of chats) {
       const chat = demo.conversations.find((entry) => entry.id === id);
@@ -2005,6 +2011,20 @@ const realBackend: Backend = {
       return chatId;
     },
     groups: realGroups,
+    async remove(id) {
+      deleting.set(id, Date.now());
+      leaving.add(id);
+      try {
+        await core("chat_delete", { id });
+      } catch (error) {
+        deleting.delete(id);
+        leaving.delete(id);
+        throw error;
+      }
+      demo.conversations = demo.conversations.filter((chat) => chat.id !== id);
+      // The core removed the chat's manual reminder from the synced record.
+      await refreshReminders().catch(() => {});
+    },
     read: readChat,
     async send(id, text, file, replyTo, preview) {
       // Files are for accounts only (the server refuses guest uploads as well).

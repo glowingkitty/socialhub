@@ -149,3 +149,69 @@ test('reply reminder delay is an account setting: changed on one device, shown o
     await phoneContext.close();
   }
 });
+
+// Marco, 5 Dec: a deleted chat came back with "Chat with … is waiting for your reply". Deleting
+// now removes it on every device of the account, with its reminders, until the other person
+// writes again; then it comes back fresh, with only the new message.
+test('a deleted chat stays gone on both devices, without reminders, until the friend writes again', async ({ page: laptop, browser }) => {
+  test.setTimeout(240_000);
+  const a = account('deletes');
+  const friendName = guestName('gone');
+  const phoneContext = await browser.newContext();
+  const friend = await browser.newPage();
+  try {
+    const phone = await phoneContext.newPage();
+    await signUp(laptop, a);
+    const secret = await enrollAuthenticator(laptop);
+    await connectByQr(laptop, friend, friendName);
+    await logIn(phone, a, secret);
+
+    await friend.goto('/#chats');
+    await friend.getByRole('button', { name: 'Start a new chat' }).click();
+    await friend.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(a.username) }).click({ timeout: 30_000 });
+    await messages(friend).waitFor();
+    const send = async (text: string) => {
+      await friend.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
+      await friend.getByRole('button', { name: 'Send', exact: true }).click();
+      await expect(messages(friend).getByText(text)).toBeVisible();
+    };
+    await send('Lunch on Friday?');
+    await fresh(phone, a);
+    await expect(row(phone, friendName)).toHaveAccessibleName(/waiting for your reply/, SYNC);
+    await remind(phone, friendName, 'In 1 hour');
+    await expect(chip(phone, friendName)).toBeVisible();
+
+    // Deleted on the phone: one request naming only the chat's random id.
+    const deletion = phone.waitForRequest((req) => req.url().endsWith('/deletion') && req.method() === 'PUT');
+    await row(phone, friendName).hover();
+    await phone.getByRole('button', { name: `More actions for ${friendName}` }).click();
+    await phone.getByRole('menuitem', { name: 'Delete' }).click();
+    const dialog = phone.getByRole('dialog', { name: `Delete chat with ${friendName}?` });
+    await expect(dialog).toContainText('removed from all your devices');
+    await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
+    expect((await deletion).url()).not.toContain(friendName);
+    await expect(row(phone, friendName)).toHaveCount(0);
+
+    // Gone after a reload on both devices, with no reminder left in the synced record.
+    for (const device of [phone, laptop]) {
+      await fresh(device, a);
+      await device.waitForTimeout(3000);
+      await expect(row(device, friendName)).toHaveCount(0);
+      await expect(device.locator('.row-reminder')).toHaveCount(0);
+    }
+
+    // The friend writes again: back on both devices, fresh, waiting for the new message only.
+    await send('Still up for lunch?');
+    for (const device of [laptop, phone]) {
+      await fresh(device, a);
+      await expect(row(device, friendName)).toHaveAccessibleName(/waiting for your reply/, SYNC);
+      await expect(chip(device, friendName)).toHaveCount(0);
+      await row(device, friendName).click();
+      await expect(messages(device).getByText('Still up for lunch?')).toBeVisible(SYNC);
+      await expect(messages(device).getByText('Lunch on Friday?')).toHaveCount(0);
+    }
+  } finally {
+    await friend.close();
+    await phoneContext.close();
+  }
+});

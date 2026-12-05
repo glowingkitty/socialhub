@@ -82,16 +82,39 @@ their next sync withdraw the local notification. An Apple device that stays clos
 notification time can still show a reminder that was cancelled elsewhere (no silent push channel
 to Apple devices yet).
 
+## Deleting a chat
+
+Deleting a chat (swipe or ••• → Delete, then confirm) removes it on every device of the account,
+not just this one (Marco, 5 Dec 2026: deleted chats came back with "Chat with … is waiting for your
+reply", because the list on each sync came from the server, which knew nothing of the deletion).
+
+- The core calls `PUT /chats/{id}/deletion`; the server keeps `chat_deletions` (account,
+  conversation, `through_sequence` = the chat's sequence at that moment, time). No content.
+- `GET /chats` leaves the chat out until another member's message comes after `through_sequence`;
+  then it lists it again with `deleted_through`.
+- Reply reminders count only messages after `through_sequence` (`WAITING_SQL`), so no Web Push
+  goes out and no device schedules a local notification for the deleted messages; a new message
+  starts a new wait.
+- The core removes the chat's manual reminder from the encrypted record (its wake-up id goes too)
+  and drops its copies of the messages up to `through_sequence`; other devices do the same when the
+  chat list shows `deleted_through`, and never store those messages again.
+- Web: the chat leaves the list at once; a chat list fetched just before the deletion is ignored
+  for that chat for 15 s. Apple: the same, and `ChatReminders.withdraw` removes pending and
+  delivered notifications at once; other Apple devices withdraw theirs on their next sync.
+- The other members keep the chat. Demo (fixture) chats are deleted on this device only.
+
 ## Tests
 
 - Server: `crates/socialhub-server/tests/reminders.rs` (only waiting chats, delay, once per wait,
   off, pause by a manual reminder, reply from another device, encrypted sync between two devices,
   set/edit/delete, content-free payload decrypted with the browser key, endpoint checks, gone
-  subscriptions); `webpush.rs` unit tests (RFC 8291 example, VAPID signature, push hosts).
+  subscriptions, a deleted chat gone on both devices with no push until someone writes again);
+  `webpush.rs` unit tests (RFC 8291 example, VAPID signature, push hosts).
 - Web: `tests/unit/reply-reminders.spec.ts`, `tests/flows/reply-reminders.spec.ts` (highlight and
   filter, permission only in context, delay and off with a mocked clock, manual reminder wins,
   iPhone Safari fallback), `tests/flows/reminder-worker.spec.ts` (the service worker words a push
   from local data or generically; no double reminder while open), `tests/flows/chat-swipe.spec.ts`
   (manual reminders), `tests/real/reminders.spec.ts` (two devices of one account and a friend:
-  set, edit, delete, reply cancels everywhere, delay setting).
+  set, edit, delete, reply cancels everywhere, delay setting, a deleted chat stays gone on both
+  devices until the friend writes again).
 - Apple: kit tests (`ReplyRemindersTests`), XCUITests (`ChatSwipeUITests`, `ChatRemindersUITests`).

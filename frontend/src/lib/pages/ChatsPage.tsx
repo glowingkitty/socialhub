@@ -193,7 +193,7 @@ export default function ChatsPage({
 
   /** One chat action, from a swipe, a revealed button or the menu. */
   function act(chat: Conversation, action: ChatAction) {
-    if (remoteChats && action === "delete") {
+    if (remoteChats && !remoteChats.remove && action === "delete") {
       notify("Chat deletion isn’t available for this conversation.");
       return;
     }
@@ -772,7 +772,9 @@ export default function ChatsPage({
           {dialogChat && state.dialog?.kind === "delete" ? (
             <Modal aria-label={`Delete chat with ${dialogChat.title}?`} onClose={() => (state.dialog = null)} className="sc-chatspage modal chat-action-dialog">
               <h2 className="sc-chatspage">Delete chat with {dialogChat.title}?</h2>
-              <p className="sc-chatspage">The conversation is removed from this device. This can’t be undone.</p>
+              <p className="sc-chatspage">{remoteChats
+                ? "The conversation is removed from all your devices. It comes back only if someone writes to you again."
+                : "The conversation is removed from this device. This can’t be undone."}</p>
               <div className="sc-chatspage dialog-actions">
                 <button type="button" className="sc-chatspage button outline" onClick={() => (state.dialog = null)}>
                   Cancel
@@ -781,8 +783,13 @@ export default function ChatsPage({
                   type="button"
                   className="sc-chatspage button danger"
                   onClick={() => {
-                    demo.conversations = demo.conversations.filter((chat) => chat.id !== dialogChat.id);
+                    const id = dialogChat.id;
                     state.dialog = null;
+                    if (remoteChats?.remove) {
+                      void remoteChats.remove(id).then(() => notify("Chat deleted"), () => notify("The chat couldn’t be deleted. Try again."));
+                      return;
+                    }
+                    demo.conversations = demo.conversations.filter((chat) => chat.id !== id);
                     saveDemo();
                     notify("Chat deleted");
                   }}

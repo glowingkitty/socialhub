@@ -146,6 +146,7 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("reply_reminders", "SELECT delay_minutes, updated_at FROM reply_reminder_settings WHERE account_id=$1"),
         ("reply_reminder_state", "SELECT conversation_id, notified_sequence, held_sequence FROM reply_reminder_state WHERE account_id=$1"),
         ("reminder_wakes", "SELECT id, due_at, sent_at FROM reminder_wakes WHERE account_id=$1 ORDER BY due_at"),
+        ("chat_deletions", "SELECT conversation_id, through_sequence, deleted_at FROM chat_deletions WHERE account_id=$1"),
         ("push_subscriptions", "SELECT id, endpoint, created_at, last_sent_at FROM push_subscriptions WHERE account_id=$1"),
         ("calls", "SELECT k.id, k.conversation_id, (k.caller_id=$1) AS you_called, k.media, k.created_at, k.answered_at, k.ended_at, k.end_reason FROM calls k JOIN conversation_members m ON m.conversation_id=k.conversation_id AND m.account_id=$1 ORDER BY k.created_at"),
         ("voip_tokens", "SELECT platform, environment, created_at FROM voip_tokens WHERE account_id=$1"),
@@ -457,6 +458,14 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         &format!(
             "DELETE FROM reply_reminder_state WHERE conversation_id IN ({own}) OR account_id=$1"
         ),
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "chat_deletions",
+        &format!("DELETE FROM chat_deletions WHERE conversation_id IN ({own}) OR account_id=$1"),
         id,
     )
     .await?;
@@ -1086,6 +1095,8 @@ pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
             "DELETE FROM attachments WHERE conversation_id=ANY($1)",
             "DELETE FROM conversation_members WHERE conversation_id=ANY($1)",
             "DELETE FROM chat_epochs WHERE conversation_id=ANY($1)",
+            "DELETE FROM reply_reminder_state WHERE conversation_id=ANY($1)",
+            "DELETE FROM chat_deletions WHERE conversation_id=ANY($1)",
             "DELETE FROM conversations WHERE id=ANY($1)",
         ] {
             sqlx::query(sql).bind(&empty).execute(&mut *conn).await?;
