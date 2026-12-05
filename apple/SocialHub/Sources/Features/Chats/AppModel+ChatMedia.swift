@@ -10,6 +10,10 @@ import ImageIO
 import Observation
 import SocialHubKit
 import UniformTypeIdentifiers
+import os
+
+/// Send failures (error codes only, never content) for Console and sysdiagnose.
+private let chatSendLog = Logger(subsystem: "dev.socialhub.app", category: "chat-send")
 
 /// The sizes decrypted so far (memory only) and media that expired on the server.
 @MainActor
@@ -194,7 +198,10 @@ extension AppModel {
             removeMessage(job.chatId, pendingId)
             mirrorLive()
         } catch {
-            patchMessage(job.chatId, pendingId) { $0.upload = MessageUpload(phase: .failed, error: (error as? CoreError)?.raw) }
+            // Keep the reason (shown under "Not sent · Retry") and log it for device diagnostics.
+            let raw = (error as? CoreError)?.raw ?? String(describing: error)
+            chatSendLog.error("chat media send failed: \(raw, privacy: .public)")
+            patchMessage(job.chatId, pendingId) { $0.upload = MessageUpload(phase: .failed, error: raw) }
             notify(CoreErrors.message(error, fallback: "The message couldn’t be sent. Try again."))
         }
     }

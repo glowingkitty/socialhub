@@ -3,9 +3,28 @@
 Owner request: Marco, 29 Nov 2026. Web first, then Apple; parity.
 
 ## Voice messages
-- A microphone button right of the sticker button. Tap: recording starts (live level, timer);
-  Stop ends it and shows a preview to play; the bin discards it; Send sends it. At most
-  15 minutes per recording (the core accepts up to four hours).
+- A microphone button right of the sticker button. **Hold to record** (Marco, 5 Dec 2026; the
+  model people know from WhatsApp, Telegram and Signal; web `voice-hold.ts`, Apple
+  `VoiceHold`, same thresholds):
+  - Press and hold: recording starts (red dot, timer, "‹ Slide to cancel"); the microphone grows
+    under the finger and a lock shows above it. Releasing sends at once.
+  - Slide left 110 pt/px: cancelled, nothing kept.
+  - Slide up 80 pt/px: locked. Hands-free with the bin (cancel), pause, stop (preview to play,
+    delete or send) and Send (stops and sends in one step). The recording pill keeps it on other
+    tabs as before.
+  - A press shorter than 0.4 s is a tap: nothing records, "Hold to record" shows for 2.5 s.
+  - The mouse works like a finger (desktop web). Keyboards, screen readers and VoiceOver activate
+    the button: a locked, hands-free recording.
+  - If the system takes the touch mid-hold (a call, an alert), a running recording stays locked
+    instead of being lost.
+- **Soft limit: 5 minutes.** The timer counts down for the last 30 s ("0:25 left", red); at 5:00
+  the recording stops by itself and stays as the preview, with "Voice messages can be up to
+  5 minutes. Yours is ready to send." (The core accepts up to four hours.)
+- The waveform is resampled to fit its space (the loudest of each slice, 3 px/pt bars with 2 gaps),
+  so it is never squeezed to nothing or cut off (Marco, 5 Dec 2026: invisible in the Apple bubble).
+- A failed send shows "Not sent · Retry" with the reason and its code below.
+- Audio playback and recording never activate the audio session on the main thread (Apple
+  `AudioSessionGate`; Marco's 971 ms hang report, 5 Dec 2026); play buttons update at once.
 - Encoding on the device: AAC in MP4 (`.m4a`) where available (Safari, the Apple apps), else Opus
   in WebM. The sender's device computes a 64-bar waveform (0…255 peaks) and the duration; both
   travel **inside the MLS-encrypted message** (`{kind:"audio", duration_ms, waveform, mime, file}`).

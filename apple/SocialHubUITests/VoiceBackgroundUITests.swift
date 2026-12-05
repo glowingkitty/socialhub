@@ -22,7 +22,7 @@ final class VoiceBackgroundUITests: SocialHubUITestCase {
     func testRecordingRunsAcrossTabsAndThePillReturnsToTheChat() {
         let app = launch(section: "chats", extra: ["-SHTestVoice"])
         app.buttons["chat-christopher"].tap()
-        app.buttons["voice-record"].tap()
+        recordHandsFree(app)
         waitFor(app.descendants(matching: .any)["voice-timer"])
         // In its own chat there is no pill.
         XCTAssertFalse(app.descendants(matching: .any)["voice-pill"].exists)
@@ -42,7 +42,7 @@ final class VoiceBackgroundUITests: SocialHubUITestCase {
         // One recording at a time.
         app.buttons["tab-chats"].tap()
         app.buttons["chat-makers"].tap()
-        app.buttons["voice-record"].tap()
+        recordHandsFree(app)
         waitFor(app.alerts["Finish your voice message first"])
         app.alerts["Finish your voice message first"].buttons["Go to recording"].tap()
 
@@ -63,7 +63,7 @@ final class VoiceBackgroundUITests: SocialHubUITestCase {
     func testRecorderAndPreviewKeepControlsInsideTheScreen() {
         let app = launch(section: "chats", extra: ["-SHTestVoice"])
         app.buttons["chat-christopher"].tap()
-        app.buttons["voice-record"].tap()
+        recordHandsFree(app)
         let stop = app.buttons["voice-stop"]
         let timer = app.descendants(matching: .any)["voice-timer"]
         waitFor(stop)
@@ -81,7 +81,7 @@ final class VoiceBackgroundUITests: SocialHubUITestCase {
     func testCancelAndStopFromThePillAndACallWaits() {
         let app = launch(section: "chats", extra: ["-SHTestVoice"])
         app.buttons["chat-christopher"].tap()
-        app.buttons["voice-record"].tap()
+        recordHandsFree(app)
         waitFor(app.descendants(matching: .any)["voice-timer"])
         app.buttons["tab-posts"].tap()
         waitFor(app.buttons["voice-pill-cancel"])
@@ -91,7 +91,7 @@ final class VoiceBackgroundUITests: SocialHubUITestCase {
         app.buttons["tab-chats"].tap()
         app.buttons["chat-christopher"].tap()
         XCTAssertFalse(app.buttons["voice-preview-play"].exists)
-        app.buttons["voice-record"].tap()
+        recordHandsFree(app)
         waitFor(app.descendants(matching: .any)["voice-timer"])
         // A call waits for the recording.
         app.buttons["chat-call"].tap()

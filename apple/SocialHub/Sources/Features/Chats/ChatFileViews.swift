@@ -51,11 +51,19 @@ private struct ChatFilesUploadRow: View {
     var body: some View {
         HStack(spacing: 8) {
             if upload.phase == .failed {
-                Button { Task { await model.uploadChatMedia(message.id) } } label: {
-                    Text("Not sent · Retry").font(.lexend(12, .bold)).foregroundStyle(theme.accent)
+                VStack(alignment: .leading, spacing: 2) {
+                    Button { Task { await model.uploadChatMedia(message.id) } } label: {
+                        Text("Not sent · Retry").font(.lexend(12, .bold)).foregroundStyle(theme.accent)
+                    }
+                    .buttonStyle(.pressableFlat)
+                    .accessibilityIdentifier("chat-files-retry")
+                    // Why it failed, so a failure on a device can be told apart (Marco, 5 Dec 2026).
+                    if let raw = upload.error {
+                        Text("\(CoreErrors.message(CoreError(raw), fallback: "The message couldn’t be sent.")) (\(CoreError(raw).code))")
+                            .font(.lexend(11)).foregroundStyle(theme.muted).lineLimit(2)
+                            .accessibilityIdentifier("chat-files-error")
+                    }
                 }
-                .buttonStyle(.pressableFlat)
-                .accessibilityIdentifier("chat-files-retry")
             } else {
                 Text(upload.phase == .preparing ? "Preparing…" : upload.phase == .sending ? "Sending…"
                      : "Uploading \(upload.total > 0 ? 100 * upload.done / upload.total : 0)%")
@@ -152,14 +160,22 @@ struct VoiceMessageView: View {
         }
     }
 
+    /// The sender's 64 bars resampled to what fits (3 pt bars, 2 pt gaps), like the web. Drawing
+    /// all 64 in an HStack squeezed them to ~0.3 pt each in the bubble: the waveform was invisible
+    /// (Marco, 5 Dec 2026).
     private var waveform: some View {
         GeometryReader { proxy in
             let share = min(1, time / duration)
-            HStack(alignment: .center, spacing: 2) {
-                ForEach(Array(bars.enumerated()), id: \.offset) { i, bar in
-                    Capsule()
-                        .fill(Double(i) / Double(bars.count) < share ? theme.accent : theme.ink.opacity(0.28))
-                        .frame(height: max(3, proxy.size.height * (0.12 + 0.88 * Double(bar) / 255)))
+            let shown = ChatFilesLogic.fit(bars, count: max(8, Int((proxy.size.width + 2) / 5)))
+            Canvas { context, size in
+                guard !shown.isEmpty else { return }
+                let step = size.width / CGFloat(shown.count)
+                let width = min(3, max(2, step - 2))
+                for (i, bar) in shown.enumerated() {
+                    let height = max(3, size.height * (0.12 + 0.88 * Double(bar) / 255))
+                    let rect = CGRect(x: CGFloat(i) * step + (step - width) / 2, y: (size.height - height) / 2, width: width, height: height)
+                    let played = Double(i) / Double(shown.count) < share
+                    context.fill(Path(roundedRect: rect, cornerRadius: width / 2), with: .color(played ? theme.accent : theme.ink.opacity(0.28)))
                 }
             }
             .frame(maxHeight: .infinity)
@@ -209,25 +225,36 @@ struct VoiceMessageView: View {
 
     private func toggle() {
         if let player {
-            if player.isPlaying { player.pause(); playing = false } else { player.play(); playing = true }
+            if player.isPlaying { player.pause(); playing = false; return }
+            playing = true
+            Task { @MainActor in
+                // The recorder or a video may have released the session meanwhile.
+                await AudioSessionGate.prepare(.voice)
+                if playing { player.play() }
+            }
             return
         }
+        // Optimistic: the button shows playing at once. The session is activated off the main
+        // thread before play(); doing it implicitly inside play() blocked the UI for ~1 s
+        // (Marco's hang report, 5 Dec 2026).
         loading = true
+        playing = true
         Task { @MainActor in
             defer { loading = false }
             do {
-                #if os(iOS)
-                try? AVAudioSession.sharedInstance().setCategory(.playback, mode: .spokenAudio)
-                try? AVAudioSession.sharedInstance().setActive(true)
-                #endif
-                let player = try AVAudioPlayer(contentsOf: try await audio())
+                async let session: Void = AudioSessionGate.prepare(.voice)
+                let url = try await audio()
+                await session
+                let player = try AVAudioPlayer(contentsOf: url)
                 player.enableRate = true
                 player.rate = speed
                 player.currentTime = time
-                player.play()
+                player.prepareToPlay()
                 self.player = player
-                playing = true
+                guard playing else { return }
+                player.play()
             } catch {
+                playing = false
                 if ChatMediaLogic.isExpired(error) { expired = true } else { model.notify("The voice message couldn’t be played. Try again.") }
             }
         }

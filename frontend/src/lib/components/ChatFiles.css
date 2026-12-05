@@ -190,3 +190,12 @@ dialog.cf-risky[data-component="ChatFiles"] p {
   background: #a52a2a;
   color: #fff;
 }
+
+/* "Not sent · Retry" and, below it, why. */
+.cf-upload-error {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.6875rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}

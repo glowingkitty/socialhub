@@ -125,7 +125,11 @@ final class VoiceSession {
     private func tick() {
         guard var current = live, let source, current.phase == .recording || current.phase == .paused else { return }
         current.elapsed = source.elapsed
-        if current.elapsed >= ChatFilesLogic.maxVoiceSeconds { Task { await stop() }; return }
+        // The soft limit: what was recorded stays as the preview, ready to send.
+        if current.elapsed >= ChatFilesLogic.maxVoiceSeconds {
+            Task { if await stop() != nil { notify(VoiceSessionLogic.limitNote) } }
+            return
+        }
         if !source.isPaused { current.levels = Array((current.levels + [source.level()]).suffix(40)) }
         current.phase = source.isPaused ? .paused : .recording
         live = current
@@ -139,13 +143,17 @@ final class VoiceSession {
     }
     func resume() {
         guard let source, var current = live, current.phase == .paused else { return }
-        do {
-            try source.resume()
-            current.phase = .recording
-            current.interrupted = false
-            live = current
-        } catch {
-            notify((error as? LocalizedError)?.errorDescription ?? "Recording didn’t continue.")
+        // Optimistic: the strip shows recording at once; the session wakes off the main thread.
+        current.phase = .recording
+        current.interrupted = false
+        live = current
+        Task { @MainActor in
+            do {
+                try await source.resume()
+            } catch {
+                if var again = live, self.source === source { again.phase = .paused; live = again }
+                notify((error as? LocalizedError)?.errorDescription ?? "Recording didn’t continue.")
+            }
         }
     }
     private func interrupted() {
@@ -164,19 +172,24 @@ final class VoiceSession {
     }
 
     /// Stop: the recording becomes that chat's preview (play, delete or send).
-    func stop() async {
-        guard var current = live, let source, current.phase == .recording || current.phase == .paused else { return }
+    /// Stop: the recording becomes the chat's preview (play, delete or send); nil if it failed.
+    @discardableResult
+    func stop() async -> Preview? {
+        guard var current = live, let source, current.phase == .recording || current.phase == .paused else { return nil }
         current.phase = .finishing
         live = current
         do {
             let upload = try await source.stop()
             endLive()
-            previews[current.chatId] = Preview(upload: upload, recovered: false)
+            let preview = Preview(upload: upload, recovered: false)
+            previews[current.chatId] = preview
             writeMeta(.init(chatId: current.chatId, title: current.title, complete: true, elapsed: upload.duration ?? current.elapsed))
+            return preview
         } catch {
             // The CAF file stays as the draft.
             endLive()
             notify("The recording couldn’t be prepared.")
+            return nil
         }
     }
 

@@ -71,12 +71,24 @@ struct MessageComposer: View {
     private var voice: ChatFileUpload? { preview?.upload }
     @State private var previewPlayer: AVAudioPlayer?
     @State private var previewPlaying = false
+    // Press and hold the microphone (SocialHubKit VoiceHold; web voice-hold.ts): the finger's
+    // slide while held, when it started, and whether this press already locked or cancelled.
+    @State private var hold: CGSize?
+    @State private var holdStarted: Date?
+    @State private var holdDone = false
+    @GestureState private var pressing = false
+    @State private var micHint = false
+    @State private var micHintTask: Task<Void, Never>?
+    /// This chat's recording while the finger is still on the microphone.
+    private var holding: Bool { hold != nil && live != nil }
     private let meter = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
     @FocusState private var focused: Bool
 
     private var hasContent: Bool {
         !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || attachment != nil || !mediaSources.isEmpty
             || !fileItems.isEmpty || voice != nil
+            // Locked (hands-free): Send stops and sends in one step.
+            || (!holding && (live?.phase == .recording || live?.phase == .paused))
     }
 
     private var draftLink: URL? {
@@ -140,7 +152,9 @@ struct MessageComposer: View {
             }
             HStack(alignment: .bottom, spacing: 7.2) {
                 attachButton
-                if live != nil || voice != nil { voiceStrip } else { inputWrap }
+                // While held, the field row stays (the microphone keeps its gesture) and shows
+                // the hold strip; once locked or stopped, the recording strip takes its place.
+                if (live != nil && !holding) || voice != nil { voiceStrip } else { inputWrap }
                 sendSlot
             }
             .onReceive(meter) { _ in
@@ -156,7 +170,14 @@ struct MessageComposer: View {
         .padding(.top, 11.2)
         .padding(.horizontal, 4)
         .padding(.bottom, panelOpen ? 0 : 4.8)
-        .clipped()
+        // Clipped like before, except above and to the left while held, where the lock and the
+        // enlarged microphone float (the shape stays, so the gesture survives).
+        .mask(Rectangle().padding(.top, holding ? -200 : 0).padding(.leading, holding ? -300 : 0))
+        .onChange(of: pressing) { _, now in
+            // The system took the touch (an alert, a call): never lose the recording.
+            // One run loop later, so a normal release (onEnded) is handled first.
+            if !now { DispatchQueue.main.async { if holdStarted != nil { holdCancelledBySystem() } } }
+        }
         .onChange(of: draftLink) { _, _ in clearLinkPreview() }
         .onDisappear { clearLinkPreview() }
         .holdsShellControls(when: focused || panelOpen || pickingFile || live != nil)
@@ -299,6 +320,7 @@ struct MessageComposer: View {
 
     private var inputWrap: some View {
         HStack(alignment: .bottom, spacing: 0) {
+            if holding, let live, let hold { holdStrip(live, hold) } else {
             TextField("", text: $draft, prompt: Text("Write a message…").foregroundStyle(theme.muted), axis: .vertical)
                 .font(.lexend(16))
                 .foregroundStyle(theme.ink)
@@ -316,6 +338,7 @@ struct MessageComposer: View {
                 .accessibilityLabel("Message")
                 .accessibilityIdentifier("message-field")
             emojiToggle
+            }
             if onSendVoice != nil { micButton }
         }
         .padding(3.2)
@@ -325,19 +348,163 @@ struct MessageComposer: View {
 
     // MARK: Voice messages
 
+    /// Press and hold to record, release to send; slide left to cancel, up to lock; a quick tap
+    /// shows "Hold to record". VoiceOver and keyboards activate it: a hands-free recording.
     private var micButton: some View {
-        Button(action: record) {
-            Image(systemName: "mic")
-                .font(.system(size: 18, weight: .regular))
-                .foregroundStyle(theme.accent)
-                .frame(width: 34, height: 37.6)
-                .contentShape(Rectangle())
+        Image(systemName: "mic")
+            .font(.system(size: 18, weight: .regular))
+            .foregroundStyle(theme.accent)
+            .frame(width: 34, height: 37.6)
+            .contentShape(Rectangle())
+            .opacity(attachLockedReason == nil ? (holding ? 0 : 1) : 0.45)
+            .overlay { if holding, let hold { holdFloat(hold).allowsHitTesting(false) } }
+            .overlay(alignment: .bottomTrailing) {
+                if micHint {
+                    Text(VoiceHold.hint).font(.lexend(12.5, .semibold)).foregroundStyle(theme.inverse)
+                        .padding(.horizontal, 11).padding(.vertical, 7)
+                        .background(Capsule().fill(theme.ink))
+                        .fixedSize()
+                        .offset(y: -46)
+                        .transition(.opacity)
+                        .allowsHitTesting(false)
+                        .accessibilityIdentifier("voice-hold-hint")
+                }
+            }
+            .gesture(
+                DragGesture(minimumDistance: 0, coordinateSpace: .global)
+                    .updating($pressing) { _, state, _ in state = true }
+                    .onChanged(holdChanged)
+                    .onEnded { _ in holdEnded() }
+            )
+            .onAppear { holdStarted = nil; hold = nil; holdDone = false }
+            .accessibilityElement()
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel("Record a voice message")
+            .accessibilityHint(attachLockedReason ?? "Hold to record, release to send. Double-tap to record hands-free.")
+            .accessibilityAction { record() }
+            .accessibilityIdentifier("voice-record")
+    }
+
+    /// While held: the red dot, the time and "‹ Slide to cancel" following the finger.
+    private func holdStrip(_ live: VoiceSession.Live, _ hold: CGSize) -> some View {
+        let timer = VoiceSessionLogic.timerText(elapsed: live.elapsed)
+        let dx = min(0, hold.width)
+        return HStack(spacing: 8) {
+            Circle().fill(Color.hex(0xc0392b)).frame(width: 9, height: 9).accessibilityHidden(true)
+            Text(timer.text).font(.lexend(12, timer.warn ? .semibold : .regular)).monospacedDigit()
+                .foregroundStyle(timer.warn ? Color.hex(0xc0392b) : theme.muted)
+                .accessibilityLabel("Recording time").accessibilityValue(timer.text)
+                .accessibilityIdentifier("voice-timer")
+            Text("‹ Slide to cancel").font(.lexend(13)).foregroundStyle(theme.muted).lineLimit(1)
+                .frame(maxWidth: .infinity)
+                .offset(x: max(dx, -VoiceHold.cancelDistance) * 0.6)
+                .opacity(1 - min(1, -dx / VoiceHold.cancelDistance) * 0.8)
+                .accessibilityIdentifier("voice-slide-cancel")
         }
-        .buttonStyle(.pressableFlat)
-        .opacity(attachLockedReason == nil ? 1 : 0.45)
-        .accessibilityLabel("Record a voice message")
-        .accessibilityHint(attachLockedReason ?? "")
-        .accessibilityIdentifier("voice-record")
+        .padding(.horizontal, 9.6)
+        .frame(minHeight: 37.6)
+        .clipped()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("voice-hold-strip")
+    }
+
+    /// Under the finger: the lock above (slide up to lock) and the enlarged microphone.
+    private func holdFloat(_ hold: CGSize) -> some View {
+        let dx = min(0, hold.width), dy = min(0, hold.height)
+        let near = -dy > VoiceHold.lockDistance * 0.6
+        return ZStack {
+            VStack(spacing: 4) {
+                Image(systemName: near ? "lock.fill" : "lock.open").font(.system(size: 16))
+                Image(systemName: "chevron.up").font(.system(size: 12, weight: .semibold))
+            }
+            .foregroundStyle(near ? theme.accent : theme.muted)
+            .padding(.vertical, 10).padding(.horizontal, 9)
+            .background(Capsule().fill(theme.surface).shadow(color: .black.opacity(0.16), radius: 6, y: 3))
+            .offset(y: -96 + max(dy, -VoiceHold.lockDistance) * 0.5)
+            .accessibilityIdentifier("voice-lock")
+            Image(systemName: "mic.fill").font(.system(size: 24)).foregroundStyle(theme.inverse)
+                .frame(width: 70, height: 70)
+                .background(Circle().fill(theme.accent).shadow(color: .black.opacity(0.22), radius: 9, y: 6))
+                .offset(x: dx, y: dy)
+        }
+        .frame(width: 34, height: 37.6)
+    }
+
+    private func holdChanged(_ value: DragGesture.Value) {
+        guard !holdDone else { return }
+        guard holdStarted != nil else {
+            if attachLockedReason != nil {
+                holdDone = true
+                animate(reduced, Motion.small(reduced:)) { attachHint = true }
+                return
+            }
+            guard let voiceChat, let voiceSession, live == nil, voice == nil else { holdDone = true; return }
+            holdStarted = Date()
+            hold = .zero
+            if panelOpen { panelOpen = false }
+            micHint = false
+            Haptics.tap()
+            voiceSession.start(chatId: voiceChat.id, title: voiceChat.title)
+            return
+        }
+        hold = value.translation
+        switch VoiceHold.outcome(dx: value.translation.width, dy: value.translation.height) {
+        case .lock:
+            holdDone = true
+            hold = nil
+            Haptics.tap()
+        case .cancel:
+            holdDone = true
+            hold = nil
+            if live != nil { voiceSession?.cancel() }
+            Haptics.tap()
+        case nil:
+            break
+        }
+    }
+
+    private func holdEnded() {
+        let started = holdStarted
+        let done = holdDone
+        holdStarted = nil
+        hold = nil
+        holdDone = false
+        guard !done, let started, let current = live else { return }
+        if VoiceHold.isTap(held: Date().timeIntervalSince(started)) || current.phase == .starting {
+            voiceSession?.cancel()
+            showMicHint()
+            return
+        }
+        Task { await stopAndSend() }
+    }
+
+    /// The system took the touch mid-hold: keep a running recording hands-free (locked).
+    private func holdCancelledBySystem() {
+        let starting = live?.phase == .starting
+        holdStarted = nil
+        hold = nil
+        holdDone = false
+        if starting { voiceSession?.cancel() }
+    }
+
+    private func showMicHint() {
+        micHintTask?.cancel()
+        withAnimation(Motion.fade) { micHint = true }
+        micHintTask = Task { @MainActor in
+            try? await Task.sleep(for: .seconds(2.5))
+            guard !Task.isCancelled else { return }
+            withAnimation(Motion.fade) { micHint = false }
+        }
+    }
+
+    /// Release (or Send while locked): stop, then send the recording at once.
+    private func stopAndSend() async {
+        guard let voiceSession, let id = voiceChat?.id, let preview = await voiceSession.stop(), let onSendVoice else { return }
+        onSendVoice(preview.upload)
+        previewPlayer?.stop()
+        previewPlayer = nil
+        previewPlaying = false
+        voiceSession.clearPreview(id)
     }
 
     private var voiceStrip: some View {
@@ -373,8 +540,10 @@ struct MessageComposer: View {
                 } else {
                     bars(live.levels).accessibilityLabel("Recording level")
                 }
-                Text(ChatMediaLogic.clock(live.elapsed)).font(.lexend(12)).monospacedDigit().foregroundStyle(theme.muted)
-                    .accessibilityLabel("Recording time").accessibilityValue(ChatMediaLogic.clock(live.elapsed))
+                let timer = VoiceSessionLogic.timerText(elapsed: live.elapsed)
+                Text(timer.text).font(.lexend(12, timer.warn ? .semibold : .regular)).monospacedDigit()
+                    .foregroundStyle(timer.warn ? Color.hex(0xc0392b) : theme.muted)
+                    .accessibilityLabel("Recording time").accessibilityValue(timer.text)
                     .accessibilityIdentifier("voice-timer")
                 if live.phase == .recording || paused {
                     Button { paused ? voiceSession?.resume() : voiceSession?.pause() } label: {
@@ -439,7 +608,15 @@ struct MessageComposer: View {
     }
     private func togglePreview() {
         guard let previewPlayer else { return }
-        if previewPlayer.isPlaying { previewPlayer.pause(); previewPlaying = false } else { previewPlayer.play(); previewPlaying = true }
+        if previewPlayer.isPlaying { previewPlayer.pause(); previewPlaying = false; return }
+        // Optimistic, and the session is activated off the main thread first: calling play()
+        // straight away activated it synchronously and hung the UI for ~1 s (Marco, 5 Dec 2026,
+        // TestFlight 202612041029, this button right after recording).
+        previewPlaying = true
+        Task { @MainActor in
+            await AudioSessionGate.prepare(.voice)
+            if previewPlaying, self.previewPlayer === previewPlayer { previewPlayer.play() }
+        }
     }
 
     private var emojiToggle: some View {
@@ -585,6 +762,10 @@ struct MessageComposer: View {
         if let voice, let onSendVoice {
             onSendVoice(voice)
             discardVoice()
+            return
+        }
+        if !holding, live?.phase == .recording || live?.phase == .paused {
+            Task { await stopAndSend() }
             return
         }
         if let onSendMedia, mediaItems.isEmpty, !fileItems.isEmpty {

@@ -21,7 +21,7 @@ protocol VoiceSource: AnyObject {
     var elapsed: TimeInterval { get }
     var isPaused: Bool { get }
     func pause()
-    func resume() throws
+    func resume() async throws
     /// Ends the recording; the file stays as the chat's draft until it is sent or deleted.
     func stop() async throws -> ChatFileUpload
     func cancel()
@@ -49,9 +49,9 @@ final class VoiceRecorder: VoiceSource {
         #if os(iOS)
         let granted = await AVAudioApplication.requestRecordPermission()
         guard granted else { throw RecorderError.denied }
-        let session = AVAudioSession.sharedInstance()
-        try session.setCategory(.playAndRecord, mode: .spokenAudio, options: [.defaultToSpeaker, .allowBluetooth])
-        try session.setActive(true)
+        // Off the main thread: activating the session is a synchronous call to the audio server
+        // (Marco, 5 Dec 2026: a 971 ms hang when that happened on the main thread).
+        try await AudioSessionGate.activate(.recording)
         #else
         let granted = await AVCaptureDevice.requestAccess(for: .audio)
         guard granted else { throw RecorderError.denied }
@@ -61,6 +61,7 @@ final class VoiceRecorder: VoiceSource {
                                        AVNumberOfChannelsKey: 1, AVEncoderBitRateKey: 48_000]
         let recorder = try AVAudioRecorder(url: url, settings: settings)
         recorder.isMeteringEnabled = true
+        recorder.prepareToRecord()
         guard recorder.record() else { throw RecorderError.failed }
         self.recorder = recorder
     }
@@ -74,11 +75,10 @@ final class VoiceRecorder: VoiceSource {
     var elapsed: TimeInterval { recorder?.currentTime ?? 0 }
     var isPaused: Bool { recorder.map { !$0.isRecording } ?? false }
     func pause() { recorder?.pause() }
-    func resume() throws {
+    func resume() async throws {
         guard let recorder else { throw RecorderError.microphoneGone }
-        #if os(iOS)
-        try? AVAudioSession.sharedInstance().setActive(true)
-        #endif
+        // After an interruption the session may be inactive: reactivate it off the main thread.
+        await AudioSessionGate.prepare(.recording)
         guard recorder.record() else { throw RecorderError.microphoneGone }
     }
 
@@ -99,11 +99,7 @@ final class VoiceRecorder: VoiceSource {
         deactivate()
     }
 
-    private func deactivate() {
-        #if os(iOS)
-        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
-        #endif
-    }
+    private func deactivate() { AudioSessionGate.release() }
 
     /// A recording (finished, or cut off when the app closed) as a message: AAC in `.m4a`, the
     /// length and the waveform decoded on this device.
@@ -142,7 +138,7 @@ final class SyntheticVoiceSource: VoiceSource {
     func level() -> Double { isPaused ? 0 : 0.3 + 0.4 * abs(sin(Date().timeIntervalSince1970 * 3)) }
     var elapsed: TimeInterval { clock.elapsed(at: Date()) }
     func pause() { isPaused = true; clock.pause(at: Date()) }
-    func resume() throws { isPaused = false; clock.resume(at: Date()) }
+    func resume() async throws { isPaused = false; clock.resume(at: Date()) }
     func stop() async throws -> ChatFileUpload {
         ChatFileUpload(kind: .audio, data: Data(repeating: 1, count: 4000), filename: "Voice message.m4a", mime: "audio/mp4",
                        duration: max(0.5, elapsed), waveform: (0..<64).map { ($0 * 37) % 256 })

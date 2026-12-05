@@ -178,6 +178,28 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Voice messages, hold to record (5 Dec 2026; web `frontend/src/lib/voice-hold.ts`, 9fc7175):
+  the microphone is a press-and-hold gesture (`MessageComposer.micButton`, `DragGesture` with
+  `minimumDistance: 0`, kit `VoiceHold`: cancel 110 pt left, lock 80 pt up, tap < 0.4 s shows
+  "Hold to record"); the hold strip with the timer and "‹ Slide to cancel" replaces the field
+  while held (the microphone stays in the hierarchy so the gesture survives), the lock and an
+  enlarged microphone float above; locked shows the existing strip and Send stops and sends.
+  VoiceOver activation records hands-free. 5-minute soft limit with a countdown for the last 30 s
+  and `VoiceSessionLogic.limitNote`. Waveform in the bubble resampled to fit
+  (`ChatFilesLogic.fit`, Canvas; it was 64 capsules squeezed to ~0.3 pt, invisible). Audio session
+  activation off the main thread (`AudioSessionGate`) for voice playback, the preview, recording
+  start and resume (Marco's 971 ms hang, TestFlight 202612041029). "Not sent · Retry" shows the
+  reason and code (also logged under `dev.socialhub.app`/`chat-send`). Kit: `VoiceHoldTests`
+  (thresholds, timer text, limit note, `fit`). UI: `VoiceHoldUITests` (hold and release sends,
+  slide left cancels, slide up locks then Send, a tap shows the hint; screenshot
+  `<device>-light-voice-locked`); `VoiceBackgroundUITests` and `ChatFilesUITests` start
+  recordings with `recordHandsFree` (press, slide up) instead of a tap. Bridge: the exact Apple
+  op sequence for a 7 s voice message is tested end to end in
+  `crates/socialhub-server/tests/apple_core.rs` (E2B). Kit compiled on Linux
+  (`swift build --build-tests`; the Linux XCTest runner crashes in discovery, so unrun); app and
+  UI test files `swiftc -parse` only. Allowed differences: haptics on start, lock and cancel
+  (native-only 2); keyboard Enter on the web vs VoiceOver activation for hands-free.
+
 - Viewer video autoplay with sound (Apple-only fix, 5 Dec 2026; the web already did this): opening
   a video post plays it at once with sound, moving to another video plays that one, closing hands
   the feed back its ambient, muted autoplay. `PostVideoPlayback` shows "playing" at once

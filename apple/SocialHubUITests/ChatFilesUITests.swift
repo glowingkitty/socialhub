@@ -19,11 +19,11 @@ final class ChatFilesUITests: SocialHubUITestCase {
         app.buttons["chat-christopher"].tap()
         // The microphone sits right of the sticker button.
         XCTAssertGreaterThan(app.buttons["voice-record"].frame.minX, app.buttons["emoji-toggle"].frame.minX)
-        app.buttons["voice-record"].tap()
+        recordHandsFree(app)
         waitFor(app.descendants(matching: .any)["voice-timer"])
         app.buttons["voice-cancel"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["voice-timer"].waitForNonExistence(timeout: 2))
-        app.buttons["voice-record"].tap()
+        recordHandsFree(app)
         waitFor(app.descendants(matching: .any)["voice-timer"])
         app.buttons["voice-stop"].tap()
         waitFor(app.buttons["voice-preview-play"])

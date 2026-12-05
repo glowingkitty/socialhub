@@ -15,6 +15,7 @@ import { useStore } from "#lib/store";
 import { CHAT_MEDIA_DAYS, chatMediaBlob, chatMediaFilename, chatMediaUrl, mediaClock } from "#lib/chat-media";
 import { fileKind, fitBars, formatBytes, isPdf, riskyFile, riskyWarning } from "#lib/chat-files";
 import { notify } from "#lib/demo";
+import { errorCode, friendlyError } from "#lib/backend/errors";
 import type { ChatMedia, Conversation, Message } from "#lib/types";
 import "./ChatFiles.css";
 
@@ -204,7 +205,15 @@ export default function ChatFiles({ chat, message, onOpen, onRetry }: Props) {
       {upload && onlyFiles ? (
         <div className="cf-upload" role="status" data-phase={upload.phase} data-component="ChatFiles">
           {upload.phase === "failed" ? (
-            <button type="button" onClick={onRetry} data-component="ChatFiles">Not sent · Retry</button>
+            <>
+              <button type="button" onClick={onRetry} data-component="ChatFiles">Not sent · Retry</button>
+              {/* Why it failed, so a failure can be told apart (Apple: ChatFilesUploadRow). */}
+              {upload.error ? (
+                <small className="cf-upload-error" data-component="ChatFiles">
+                  {friendlyError(upload.error, "The message couldn’t be sent.")} ({errorCode(upload.error)})
+                </small>
+              ) : null}
+            </>
           ) : (
             <span data-component="ChatFiles">
               {upload.phase === "preparing" ? "Preparing…" : upload.phase === "sending" ? "Sending…"

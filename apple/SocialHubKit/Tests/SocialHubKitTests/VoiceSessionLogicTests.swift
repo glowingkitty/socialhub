@@ -39,3 +39,35 @@ final class VoiceSessionLogicTests: XCTestCase {
         XCTAssertEqual(decoded, meta)
     }
 }
+
+final class VoiceHoldTests: XCTestCase {
+    func testThresholdsMatchTheWeb() {
+        XCTAssertNil(VoiceHold.outcome(dx: -60, dy: -40))
+        XCTAssertEqual(VoiceHold.outcome(dx: -110, dy: 0), .cancel)
+        XCTAssertEqual(VoiceHold.outcome(dx: 0, dy: -80), .lock)
+        // Right and down never count; up wins over left.
+        XCTAssertNil(VoiceHold.outcome(dx: 300, dy: 300))
+        XCTAssertEqual(VoiceHold.outcome(dx: -200, dy: -100), .lock)
+        XCTAssertTrue(VoiceHold.isTap(held: 0.2))
+        XCTAssertFalse(VoiceHold.isTap(held: 0.6))
+    }
+
+    func testSoftLimitTimer() {
+        XCTAssertEqual(ChatFilesLogic.maxVoiceSeconds, 300)
+        XCTAssertEqual(VoiceSessionLogic.timerText(elapsed: 42).text, "0:42")
+        XCTAssertFalse(VoiceSessionLogic.timerText(elapsed: 42).warn)
+        let near = VoiceSessionLogic.timerText(elapsed: 275)
+        XCTAssertEqual(near.text, "0:25 left")
+        XCTAssertTrue(near.warn)
+        XCTAssertEqual(VoiceSessionLogic.limitNote, "Voice messages can be up to 5 minutes. Yours is ready to send.")
+    }
+
+    func testWaveformFitsTheSpace() {
+        let bars = (0..<64).map { $0 * 4 }
+        let fitted = ChatFilesLogic.fit(bars, count: 30)
+        XCTAssertEqual(fitted.count, 30)
+        XCTAssertEqual(fitted.last, 252, "the loudest of the last slice: the end is never cut off")
+        XCTAssertEqual(ChatFilesLogic.fit(bars, count: 100), bars)
+        XCTAssertEqual(ChatFilesLogic.fit([], count: 10), [])
+    }
+}

@@ -23,6 +23,16 @@ public enum VoiceSessionLogic {
         "Your voice message for \(title) is ready to send in the chat."
     }
     public static let unrecoverable = "A voice message that was being recorded here couldn’t be recovered."
+    /// The soft limit was reached: the recording stopped by itself and waits as the preview.
+    public static var limitNote: String {
+        "Voice messages can be up to \(Int(ChatFilesLogic.maxVoiceSeconds / 60)) minutes. Yours is ready to send."
+    }
+    /// The recording timer: the time, or the time left near the soft limit ("0:30 left").
+    public static func timerText(elapsed: Double) -> (text: String, warn: Bool) {
+        let left = ChatFilesLogic.maxVoiceSeconds - elapsed
+        if left <= ChatFilesLogic.voiceWarnSeconds { return ("\(ChatMediaLogic.clock(max(0, left))) left", true) }
+        return (ChatMediaLogic.clock(elapsed), false)
+    }
 
     /// A file name for a chat's draft (chat ids may hold characters a file name can't).
     public static func draftName(chatId: String) -> String {
@@ -59,4 +69,32 @@ public enum VoiceSessionLogic {
             max(0, now.timeIntervalSince(started) - pausedTotal - (pausedAt.map { now.timeIntervalSince($0) } ?? 0))
         }
     }
+}
+
+/// Press and hold the microphone (docs/specs/chat-files.md "Recording"; web
+/// `frontend/src/lib/voice-hold.ts`, same thresholds): release sends, slide left cancels, slide up
+/// locks (hands-free), a quick tap only shows "Hold to record".
+public enum VoiceHold {
+    /// Slide this far left (points) to cancel.
+    public static let cancelDistance = 110.0
+    /// Slide this far up (points) to lock.
+    public static let lockDistance = 80.0
+    /// Shorter presses are a tap.
+    public static let minimumHold = 0.4
+    public static let hint = "Hold to record"
+
+    public enum Outcome: Sendable, Equatable { case cancel, lock }
+
+    /// Only left and up count (never positive).
+    public static func offset(dx: Double, dy: Double) -> (dx: Double, dy: Double) { (min(0, dx), min(0, dy)) }
+
+    /// What the slide does once it passes a threshold; up wins over left (lock is the safer one).
+    public static func outcome(dx: Double, dy: Double) -> Outcome? {
+        let (x, y) = offset(dx: dx, dy: dy)
+        if -y >= lockDistance { return .lock }
+        if -x >= cancelDistance { return .cancel }
+        return nil
+    }
+
+    public static func isTap(held seconds: Double) -> Bool { seconds < minimumHold }
 }

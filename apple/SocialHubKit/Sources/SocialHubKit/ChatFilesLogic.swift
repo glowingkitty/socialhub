@@ -38,7 +38,10 @@ public enum ChatFilesLogic {
     /// Largest file or voice message (server `limits.chat_file_bytes`, core `MAX_CHAT_FILE`).
     public static let maxBytes = 100 * 1024 * 1024
     public static let waveformBars = 64
-    public static let maxVoiceSeconds = 15.0 * 60
+    /// Soft limit: at 5:00 the recording stops by itself and stays ready to send (web MAX_VOICE_SECONDS).
+    public static let maxVoiceSeconds = 5.0 * 60
+    /// The timer counts down for the last seconds before the soft limit.
+    public static let voiceWarnSeconds = 30.0
     static let chunk = 1024 * 1024
 
     static func chunks(_ bytes: Int) -> Int { max(1, (bytes + chunk - 1) / chunk) }
@@ -132,6 +135,18 @@ public enum ChatFilesLogic {
     }
 
     /// The voice messages and files of a message, with their index in the message.
+    /// The waveform resampled to `count` bars (the loudest of each slice), so it fits the space it
+    /// has instead of being squeezed to nothing (web `fitBars`).
+    public static func fit(_ bars: [Int], count: Int) -> [Int] {
+        guard !bars.isEmpty, count > 0 else { return [] }
+        guard count < bars.count else { return bars }
+        return (0..<count).map { i in
+            let start = i * bars.count / count
+            let end = max(start + 1, (i + 1) * bars.count / count)
+            return bars[start..<end].max() ?? 0
+        }
+    }
+
     public static func entries(_ message: Message) -> [(item: ChatMedia, index: Int)] {
         (message.media ?? []).enumerated().filter { $0.element.kind == .audio || $0.element.kind == .file }.map { ($0.element, $0.offset) }
     }
