@@ -896,6 +896,14 @@ impl<T: Transport + Clone> Session<T> {
                     }
                     // A call's history line (docs/specs/calls.md): media, outcome, seconds, caller.
                     message["call"] = message["body"]["call"].clone();
+                    // A call's transcript sections, only when they fit the limits (anything else
+                    // shows as its plain line).
+                    let transcript = &message["body"]["call_transcript"];
+                    message["call_transcript"] = if socialhub_client_core::calls::call_transcript_ok(transcript) {
+                        transcript.clone()
+                    } else {
+                        Value::Null
+                    };
                     // A sticker: its id and description; the app draws a built-in one from its own
                     // packs. An own-pack sticker carries its artwork as chat attachments: the app
                     // gets which parts exist (bytes via `chatSticker`), never the keys.
@@ -970,6 +978,16 @@ impl<T: Transport + Clone> Session<T> {
                     arg(args, "media")?,
                     arg(args, "outcome")?,
                     args["seconds"].as_u64().unwrap_or(0),
+                )
+            })?,
+            // A call's transcript sections (docs/specs/voice-transcription.md "D. Calls"), sent
+            // by the device that transcribed them once the call ends.
+            "call_transcript_record" => self.authed(|c| {
+                c.call_transcript_record(
+                    arg(args, "chat_id")?,
+                    arg(args, "call_id")?,
+                    arg(args, "media")?,
+                    &args["sections"],
                 )
             })?,
             "voip_token" => self.authed(|c| {

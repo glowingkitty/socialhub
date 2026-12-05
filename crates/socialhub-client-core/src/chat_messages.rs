@@ -81,6 +81,7 @@ fn editable(message: &Value) -> bool {
             "sticker",
             "system",
             "call",
+            "call_transcript",
             "media",
             "attachment",
             "media_expiry",
@@ -471,7 +472,8 @@ impl<T: Transport> Client<T> {
             original["deleted"] != true
                 && original["media_expiry"].is_null()
                 && body["system"].is_null()
-                && body["call"].is_null(),
+                && body["call"].is_null()
+                && body["call_transcript"].is_null(),
             "forward_unavailable"
         );
         if body["attachment"].is_object() {

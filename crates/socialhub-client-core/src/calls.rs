@@ -33,7 +33,137 @@ pub const SIGNAL_KINDS: &[&str] = &[
     "hangup",
     "media",
     "restart",
+    "transcribe",
 ];
+/// The states a `transcribe` signal carries (docs/specs/voice-transcription.md "D. Calls"):
+/// someone asks (`request`), the others `allow` or `decline`, the transcribing device says it
+/// runs (`active`) or waits for someone who joined (`paused`), and anyone can `stop` it.
+pub const TRANSCRIBE_STATES: &[&str] = &["request", "allow", "decline", "active", "paused", "stop"];
+/// Most sections in one call transcript, lines per section and characters per line.
+pub const MAX_TRANSCRIPT_SECTIONS: usize = 20;
+pub const MAX_TRANSCRIPT_LINES: usize = 2000;
+pub const MAX_TRANSCRIPT_LINE_CHARS: usize = 2000;
+/// Most transcript text (UTF-8 bytes) in one message: accounts may send 256 kB, guests 16 kB.
+pub const MAX_TRANSCRIPT_BYTES: usize = 120_000;
+pub const GUEST_TRANSCRIPT_BYTES: usize = 10_000;
+
+fn short_id(v: &Value, max: usize) -> bool {
+    v.as_str().is_some_and(|s| {
+        !s.is_empty()
+            && s.len() <= max
+            && s.chars()
+                .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | ':'))
+    })
+}
+
+/// A signal's fields fit its kind. `transcribe` carries only `{kind, from, to?, state, section,
+/// requester?}`: a state from `TRANSCRIBE_STATES` and short ids, nothing else (no audio, no text).
+pub fn signal_ok(signal: &Value) -> bool {
+    let Some(kind) = signal["kind"].as_str() else {
+        return false;
+    };
+    if !SIGNAL_KINDS.contains(&kind) {
+        return false;
+    }
+    if kind != "transcribe" {
+        return true;
+    }
+    let optional = |key: &str| signal[key].is_null() || short_id(&signal[key], 128);
+    signal.as_object().is_some_and(|o| {
+        o.keys().all(|k| {
+            matches!(
+                k.as_str(),
+                "kind" | "from" | "to" | "state" | "section" | "requester"
+            )
+        })
+    }) && signal["state"]
+        .as_str()
+        .is_some_and(|s| TRANSCRIBE_STATES.contains(&s))
+        && short_id(&signal["section"], 64)
+        && short_id(&signal["from"], 128)
+        && optional("to")
+        && optional("requester")
+}
+
+/// A call transcript message's `call_transcript` body: `{call, media, sections: [{started_at,
+/// seconds, lines: [{speaker, at, text}]}], truncated?}`, within the limits above. Made on the
+/// transcribing device and sent only inside the end-to-end encrypted chat message.
+pub fn call_transcript_ok(v: &Value) -> bool {
+    let Some(sections) = v["sections"].as_array() else {
+        return false;
+    };
+    let mut bytes = 0usize;
+    let mut line_ok = |line: &Value| {
+        let text = line["text"].as_str().unwrap_or_default();
+        bytes += text.len();
+        line.as_object().is_some_and(|o| {
+            o.keys()
+                .all(|k| matches!(k.as_str(), "speaker" | "at" | "text"))
+        }) && short_id(&line["speaker"], 128)
+            && line["at"].as_u64().is_some_and(|a| a <= 24 * 3600)
+            && line["text"].is_string()
+            && text.chars().count() <= MAX_TRANSCRIPT_LINE_CHARS
+    };
+    let shape = v.as_object().is_some_and(|o| {
+        o.keys()
+            .all(|k| matches!(k.as_str(), "call" | "media" | "sections" | "truncated"))
+    }) && short_id(&v["call"], 64)
+        && matches!(v["media"].as_str(), Some("audio" | "video"))
+        && (v["truncated"].is_null() || v["truncated"].is_boolean())
+        && !sections.is_empty()
+        && sections.len() <= MAX_TRANSCRIPT_SECTIONS;
+    shape
+        && sections.iter().all(|section| {
+            section.as_object().is_some_and(|o| {
+                o.keys()
+                    .all(|k| matches!(k.as_str(), "started_at" | "seconds" | "lines"))
+            }) && section["started_at"].as_u64().is_some()
+                && section["seconds"].as_u64().is_some_and(|s| s <= 24 * 3600)
+                && section["lines"].as_array().is_some_and(|lines| {
+                    lines.len() <= MAX_TRANSCRIPT_LINES && lines.iter().all(&mut line_ok)
+                })
+        })
+        && bytes <= MAX_TRANSCRIPT_BYTES
+}
+
+/// The transcript message's line ("Call transcript · 2 sections"), also what older apps show.
+pub fn call_transcript_line(sections: usize) -> String {
+    if sections == 1 {
+        "Call transcript · 1 section".to_owned()
+    } else {
+        format!("Call transcript · {sections} sections")
+    }
+}
+
+/// Keeps a transcript within `budget` bytes of text: the newest lines that don't fit are dropped
+/// (and `truncated` set), so a long call still syncs what fits instead of failing.
+pub fn fit_call_transcript(mut transcript: Value, budget: usize) -> Value {
+    let mut used = 0usize;
+    let mut cut = false;
+    if let Some(sections) = transcript["sections"].as_array_mut() {
+        for section in sections.iter_mut() {
+            if let Some(lines) = section["lines"].as_array_mut() {
+                let mut keep = 0;
+                for line in lines.iter() {
+                    let size = line["text"].as_str().map_or(0, str::len);
+                    if used + size > budget {
+                        break;
+                    }
+                    used += size;
+                    keep += 1;
+                }
+                if keep < lines.len() {
+                    cut = true;
+                    lines.truncate(keep);
+                }
+            }
+        }
+    }
+    if cut {
+        transcript["truncated"] = json!(true);
+    }
+    transcript
+}
 /// Ways a call ends (the server's `end_reason` and the history line).
 pub const END_REASONS: &[&str] = &[
     "completed",
@@ -187,8 +317,7 @@ impl<T: Transport> Client<T> {
         epoch_id: &str,
         signal: &Value,
     ) -> Result<Value> {
-        let kind = text(&signal["kind"])?;
-        ensure!(SIGNAL_KINDS.contains(&kind), "invalid_signal");
+        ensure!(signal_ok(signal), "invalid_signal");
         let message = purpose(
             "call-signal",
             json!({"v":1,"conversation_id":chat_id,"call_id":call_id,"epoch_id":epoch_id,"sender_id":self.account["id"],"sent_at":(self.wall_clock)(),"signal":signal}),
@@ -238,8 +367,7 @@ impl<T: Transport> Client<T> {
             self.person(&sender_id)?
         };
         verify_packet(&sender, &packet)?;
-        let kind = text(&m["signal"]["kind"])?;
-        ensure!(SIGNAL_KINDS.contains(&kind), "invalid_signal");
+        ensure!(signal_ok(&m["signal"]), "invalid_signal");
         Ok(json!({
             "seq": item["seq"],
             "call_id": call,
@@ -321,6 +449,32 @@ impl<T: Transport> Client<T> {
         self.send_chat_body(chat_id, body)
     }
 
+    /// A call's transcript (docs/specs/voice-transcription.md "D. Calls"), sent by the device that
+    /// transcribed it as an ordinary end-to-end encrypted chat message once the call ends:
+    /// `{"text": "Call transcript · 2 sections", "call_transcript": {call, media, sections}}`.
+    /// Lines that don't fit the message are dropped from the end (`truncated`).
+    pub fn call_transcript_record(
+        &mut self,
+        chat_id: &str,
+        call_id: &str,
+        media: &str,
+        sections: &Value,
+    ) -> Result<Value> {
+        let budget = if self.is_anonymous() {
+            GUEST_TRANSCRIPT_BYTES
+        } else {
+            MAX_TRANSCRIPT_BYTES
+        };
+        let transcript = fit_call_transcript(
+            json!({"call": call_id, "media": media, "sections": sections}),
+            budget,
+        );
+        ensure!(call_transcript_ok(&transcript), "invalid_call_transcript");
+        let count = transcript["sections"].as_array().map_or(0, Vec::len);
+        let body = json!({"text": call_transcript_line(count), "call_transcript": transcript});
+        self.send_chat_body(chat_id, body)
+    }
+
     /// Register this Apple device's PushKit VoIP token for incoming calls.
     pub fn voip_token(&mut self, token: &str, platform: &str, environment: &str) -> Result<Value> {
         self.call(
@@ -357,5 +511,78 @@ mod tests {
         assert_eq!(call_line("audio", "missed", 0), "Missed voice call");
         assert_eq!(call_line("video", "declined", 0), "Declined video call");
         assert_eq!(call_line("audio", "cancelled", 0), "Voice call cancelled");
+    }
+
+    #[test]
+    fn transcribe_signals() {
+        let ok = json!({"kind":"transcribe","from":"acct1:ab12cd34","state":"request","section":"s-1","requester":"acct1:ab12cd34"});
+        assert!(signal_ok(&ok));
+        for state in TRANSCRIBE_STATES {
+            assert!(signal_ok(
+                &json!({"kind":"transcribe","from":"a:1","to":"b:2","state":state,"section":"x"})
+            ));
+        }
+        // Unknown state, missing section, text riding along, odd ids: dropped.
+        let bad = [
+            json!({"kind":"transcribe","from":"a:1","state":"start","section":"x"}),
+            json!({"kind":"transcribe","from":"a:1","state":"allow"}),
+            json!({"kind":"transcribe","from":"a:1","state":"allow","section":"x","text":"hello"}),
+            json!({"kind":"transcribe","from":"a:1","state":"allow","section":"x y"}),
+            json!({"kind":"transcribe","from":"a:1","state":"allow","section":"x".repeat(65)}),
+            json!({"kind":"transcribe","state":"allow","section":"x"}),
+            json!({"kind":"transcript","from":"a:1"}),
+        ];
+        for b in &bad {
+            assert!(!signal_ok(b), "{b}");
+        }
+        // Other kinds keep their fields as before.
+        assert!(signal_ok(
+            &json!({"kind":"media","from":"a:1","muted":true,"camera":false})
+        ));
+    }
+
+    #[test]
+    fn transcripts() {
+        let line =
+            |speaker: &str, at: u64, text: &str| json!({"speaker":speaker,"at":at,"text":text});
+        let t = json!({"call":"c1","media":"audio","sections":[
+            {"started_at":1764400000000u64,"seconds":42,"lines":[line("acct1",0,"Hallo Lena"),line("acct2",3,"Hi!")]},
+            {"started_at":1764400100000u64,"seconds":5,"lines":[]},
+        ]});
+        assert!(call_transcript_ok(&t));
+        assert_eq!(call_transcript_line(1), "Call transcript · 1 section");
+        assert_eq!(call_transcript_line(2), "Call transcript · 2 sections");
+        type Change = Box<dyn Fn(&mut Value)>;
+        let broken: Vec<Change> = vec![
+            Box::new(|v| v["sections"] = json!([])),
+            Box::new(|v| v["summary"] = json!("AI summary")),
+            Box::new(|v| v["sections"][0]["lines"][0]["audio"] = json!("…")),
+            Box::new(|v| v["media"] = json!("screen")),
+            Box::new(|v| {
+                v["sections"][0]["lines"][0]["text"] =
+                    json!("x".repeat(MAX_TRANSCRIPT_LINE_CHARS + 1))
+            }),
+            Box::new(|v| {
+                v["sections"] = json!((0..=MAX_TRANSCRIPT_SECTIONS)
+                    .map(|_| json!({"started_at":1,"seconds":1,"lines":[]}))
+                    .collect::<Vec<_>>())
+            }),
+        ];
+        for change in broken {
+            let mut bad = t.clone();
+            change(&mut bad);
+            assert!(!call_transcript_ok(&bad), "{bad}");
+        }
+        // Too much text: the newest lines go and the transcript says so.
+        let long: Vec<Value> = (0..100)
+            .map(|i| line("acct1", i, &"y".repeat(1500)))
+            .collect();
+        let big = json!({"call":"c1","media":"video","sections":[{"started_at":1,"seconds":100,"lines":long}]});
+        assert!(!call_transcript_ok(&big));
+        let fitted = fit_call_transcript(big, GUEST_TRANSCRIPT_BYTES);
+        assert!(call_transcript_ok(&fitted));
+        assert_eq!(fitted["truncated"], true);
+        assert_eq!(fitted["sections"][0]["lines"].as_array().unwrap().len(), 6);
+        assert_eq!(fit_call_transcript(t.clone(), MAX_TRANSCRIPT_BYTES), t);
     }
 }
