@@ -1,4 +1,5 @@
-// Posts puts the latest own post above discovery, in the widening circles by author (one
+// Posts puts the latest own post above discovery (a compact row in the list, one row of own
+// media in the grid; LatestOwnPost.swift), in the widening circles by author (one
 // section per city, filler last) or by day. The
 // shell's filter button opens the Posts filter panel (search, sort, circles, visibility,
 // "+ Write a post"); the shell's add button opens the composer. Posts opened from the map
@@ -9,7 +10,7 @@
 // frontend/src/lib/components/FilterPanel.tsx, FilterPanel.css, frontend/src/lib/circles.ts,
 // frontend/src/lib/circle-order.ts, frontend/src/lib/demo-filler.ts,
 // frontend/src/lib/list-groups.ts, frontend/src/lib/windowing.ts (lazy stacks here), AroundYou.tsx,
-// frontend/src/lib/post-place.ts (map focus of the feed scope), frontend/src/lib/own-post-route.ts (olderOwnPostsHref),
+// frontend/src/lib/post-place.ts (map focus of the feed scope), LatestOwnPost.tsx (the latest own post),
 // frontend/src/lib/ai-filter.ts and AiMediaToggle.tsx (the "Hide AI-generated media" filter)
 import SwiftUI
 import SocialHubKit
@@ -17,9 +18,12 @@ import SocialHubKit
 /// What the Posts section shows over everything (composer, or posts opened on the map).
 enum PostsModal: Identifiable, Equatable {
     case posts([String])
+    /// The latest own text-only post, opened from its compact row: on its own with comments.
+    case ownPost(String)
     var id: String {
         switch self {
         case .posts(let ids): "posts:" + ids.joined(separator: ",")
+        case .ownPost(let id): "own:" + id
         }
     }
 }
@@ -131,42 +135,36 @@ struct PostsScreen: View {
 
     // MARK: List
 
-    /// The feed's groups: in the grid only media posts, with the latest own post first (web
-    /// PostsOverview `visibleGroups`); it counts towards the first page.
-    private func feedGroups(_ posts: [Post], pinned: Post?, grid: Bool) -> [ListGroup<Post>] {
+    /// The feed's groups: in the grid only media posts (web PostsOverview `visibleGroups`). Own
+    /// posts are never among them: the latest is above (LatestOwnPost.swift).
+    private func feedGroups(_ posts: [Post], grid: Bool) -> [ListGroup<Post>] {
         // Demo filler after every real group (web PostsPage `fillerGroups`).
         let groups = DemoFiller.trailing(posts, isFiller: { model.isFiller(post: $0) }) { list, _ in
             PostCircles.listGroups(list, sort: sort, me: model.state.me, authorOf: { model.person($0) },
                                    grouper: model.grouper)
         }
         guard grid else { return groups }
-        var media = groups.compactMap { group -> ListGroup<Post>? in
+        return groups.compactMap { group -> ListGroup<Post>? in
             var copy = group
             copy.items = group.items.filter(PostsMediaGrid.hasMedia)
             return copy.items.isEmpty ? nil : copy
         }
-        if let pinned {
-            if media.isEmpty {
-                media = [ListGroup(key: "latest", heading: nil, city: nil, distanceKm: nil, items: [pinned])]
-            } else {
-                media[0].items.insert(pinned, at: 0)
-            }
-        }
-        return media
     }
 
     private func list(_ posts: [Post], pinned: Post?, aiHidden: Int, reader: ScrollViewProxy) -> some View {
         let grid = model.postsGrid
-        let groups = feedGroups(posts, pinned: pinned, grid: grid)
+        let groups = feedGroups(posts, grid: grid)
         let ordered = groups.flatMap(\.items)
         // No infinite scroll: the first `pageLimit` posts, a break after every 10 (web PostsOverview paging).
         let page = PostPaging.page(groups, limit: pageLimit)
         let shownPosts = Array(ordered.prefix(page.shown))
         let hasMore = PostPaging.hasMore(total: ordered.count, shown: page.shown, hasOlder: model.liveHasOlderPosts)
-        let gallery = ((grid ? [Post]() : [pinned].compactMap { $0 }) + shownPosts).filter(PostsMediaGrid.hasMedia)
+        // Own posts swipe among themselves in the viewer (LatestOwnPost.swift), the others' among theirs.
+        let gallery = shownPosts.filter(PostsMediaGrid.hasMedia)
         let inset = metrics.split ? CollectionLayout.splitGutter : CollectionLayout.gutter
         let available = CollectionLayout.width(in: metrics.contentWidth, inset: inset)
         let columns = CollectionLayout.columns(for: available)
+        let ownRow = grid ? model.latestOwnMediaRow(filter: filter, audience: visibility, columns: columns) : []
         let columnWidth = min(available, grid ? CollectionLayout.maxWidth : CollectionLayout.postsListMaxWidth)
         let more = ShowMorePostsButton(loading: loadingMore) { showMore(grid: grid, shown: page.shown) }
         return SectionScroll(identifier: grid ? "posts-grid" : "posts-list", topGap: 0,
@@ -184,18 +182,13 @@ struct PostsScreen: View {
                         .frame(maxWidth: .infinity)
                 }
                 if !grid, let pinned {
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("Your latest post").font(.lexend(13)).foregroundStyle(theme.muted).padding(.horizontal, 3)
+                    VStack(alignment: .leading, spacing: 0) {
+                        LatestOwnHeading()
                         // The AI filter collapses (never hides) it, with "Show post" (web `pinnedCollapsed`).
                         if AiMediaFilter.collapsesPinned(pinned, hide: model.hideAiMedia) && showPinned != pinned.id {
                             LatestOwnCollapsed { showPinned = pinned.id }
                         } else {
-                            PostCard(post: pinned, gallery: gallery)
-                                .modifier(OwnPostHighlight(active: model.publishedPostID == pinned.id))
-                        }
-                        if let older = PostCircles.olderOwnPost(in: model.state.posts.filter { !model.isFiller(post: $0) },
-                                                                userID: model.state.me.id) {
-                            olderOwnLink(older)
+                            LatestOwnRow(post: pinned) { present(.ownPost(pinned.id)) }
                         }
                     }
                     .id(pinned.id)
@@ -204,7 +197,9 @@ struct PostsScreen: View {
                     .accessibilityElement(children: .contain)
                     .accessibilityIdentifier("latest-own-post")
                 }
-                commentNotice
+                if grid && !ownRow.isEmpty {
+                    LatestOwnGrid(posts: ownRow, columns: columns)
+                }
                 if model.showsPublicPreview && !grid { publicPosts }
                 if aiHidden > 0 {
                     AiHiddenNote(count: aiHidden)
@@ -229,7 +224,7 @@ struct PostsScreen: View {
                                     PostsGroupContent(heading: range.lowerBound == 0 ? paged.group.heading : nil,
                                                       posts: Array(paged.group.items[range]),
                                                       first: entry.offset == 0, gridColumns: grid ? columns : nil, gallery: gallery,
-                                                      latestID: grid ? pinned?.id : nil, revealFocus: $revealFocus)
+                                                      revealFocus: $revealFocus)
                                     if PostPaging.breakAfter(end: end, shown: page.shown, hasMore: hasMore) {
                                         AroundYouSection(picks: nearbyPicks(block: PostPaging.block(end: end)), width: columnWidth)
                                             .id(Self.breakID(end))
@@ -251,7 +246,7 @@ struct PostsScreen: View {
         // "Show more posts") after that batch; closing lands on the post last viewed (web
         // PostsOverview `closeMedia`).
         .environment(\.postViewerLanding, { exit in
-            let target = PostViewerFlow.landing(exit, shownIDs: shownPosts.map(\.id), pinnedID: grid ? nil : pinned?.id,
+            let target = PostViewerFlow.landing(exit, shownIDs: shownPosts.map(\.id), pinnedID: nil,
                                                 hasMore: hasMore, paged: true)
             land(target, near: exit.last, reader: reader)
         })
@@ -346,46 +341,8 @@ struct PostsScreen: View {
 
     private func orderedFeed(grid: Bool) -> [Post] {
         let visible = model.visiblePosts(filter: filter, audience: visibility)
-        let pinned = visible.first { $0.authorId == model.state.me.id }
         let discovery = AiMediaFilter.split(visible.filter { $0.authorId != model.state.me.id }, hide: model.hideAiMedia).kept
-        return feedGroups(discovery, pinned: pinned, grid: grid).flatMap(\.items)
-    }
-
-    /// Under the pinned latest own post: a quiet way to the rest, the own profile's Posts tab at
-    /// the post right after the latest one, its comments closed (web PostsOverview `.older-own-posts`).
-    private func olderOwnLink(_ older: Post) -> some View {
-        Button {
-            model.openOwnPost(OwnPostDestination(id: older.id, comments: false))
-        } label: {
-            Text("Show my older posts")
-                .font(.lexend(12.8))
-                .foregroundStyle(theme.muted)
-                .underline(color: theme.muted.opacity(0.35))
-                .padding(.horizontal, 6)
-                .padding(.vertical, 4)
-        }
-        .buttonStyle(.pressableFlat)
-        .padding(.top, 3)
-        .frame(maxWidth: .infinity, alignment: .trailing)
-        .accessibilityAddTraits(.isLink)
-        .accessibilityIdentifier("older-own-posts")
-    }
-
-    private var commentNotice: some View {
-        Button {
-            model.openOwnPost(.fixtureComment)
-        } label: {
-            Text("Lena commented on your post")
-                .font(.lexend(14))
-                .foregroundStyle(theme.accent)
-                .underline()
-        }
-        .buttonStyle(.pressableFlat)
-        .accessibilityAddTraits(.isLink)
-        .accessibilityIdentifier("post-comment-notice")
-        .padding(.horizontal, 12)
-        .frame(maxWidth: CollectionLayout.postsListMaxWidth, alignment: .leading)
-        .frame(maxWidth: .infinity)
+        return feedGroups(discovery, grid: grid).flatMap(\.items)
     }
 
     // MARK: Modals
@@ -395,6 +352,8 @@ struct PostsScreen: View {
         switch item {
         case .posts(let ids):
             PostsMapDialog(ids: ids, close: { present(nil) })
+        case .ownPost(let id):
+            PostsMapDialog(ids: [id], label: "Your latest post", comments: true, close: { present(nil) })
         }
     }
 
@@ -426,6 +385,10 @@ struct PostsMapDialog: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     #endif
     let ids: [String]
+    /// Overrides "Post" / "N posts from …" (the latest own post opened from its row).
+    var label: String? = nil
+    /// Open with the comments showing (web PostsOverview `ownOpen`: `startsWithComments`).
+    var comments = false
     let close: () -> Void
 
     private var compact: Bool {
@@ -438,11 +401,11 @@ struct PostsMapDialog: View {
 
     var body: some View {
         let posts = ids.compactMap { model.postById($0) }
-        let label = posts.count == 1 ? "Post" : "\(posts.count) posts from \(posts.first?.location?.label ?? "here")"
+        let label = self.label ?? (posts.count == 1 ? "Post" : "\(posts.count) posts from \(posts.first?.location?.label ?? "here")")
         if compact {
             PostSheet(label: label, closeLabel: "Close post", identifier: "post-dialog", close: close) {
                 VStack(spacing: 21) {
-                    ForEach(posts) { post in PostCard(post: post) }
+                    ForEach(posts) { post in PostCard(post: post, startsWithComments: comments) }
                 }
                 // The name and avatar close the dialog, then open the author's profile (web pin sheet).
                 .environment(\.closePostContainer, close)
@@ -450,7 +413,7 @@ struct PostsMapDialog: View {
         } else {
             PostsDialog(label: label, closeLabel: "Close post", identifier: "post-dialog", padding: 18, close: close) {
                 VStack(spacing: 21) {
-                    ForEach(posts) { post in PostCard(post: post) }
+                    ForEach(posts) { post in PostCard(post: post, startsWithComments: comments) }
                 }
                 .environment(\.closePostContainer, close)
                 .padding(.top, 36)

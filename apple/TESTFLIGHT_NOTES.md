@@ -6,6 +6,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Posts, "Your latest post": the old "Lena commented on your post" link is gone. In the list your latest post is one small row (picture, two lines of text, time and place, a thumbnail if it has media); tap it to open the post (media full screen, text with comments) and close to return to the same spot. In the grid it is one row of your latest photos and videos (2 on iPhone, 3 on iPad and Mac); your posts never appear among other people's.
 - Posting no longer crashes: on iPhone and iPad, post a photo (and a video) to Met, then to Everyone. Leave the app while it posts: the system progress shows and the post finishes. Delete it again.
 - Chat attachments: pick several large photos (panoramas, 48 MP) and a video in a chat, cancel a "Preparing video" tile, and attach a photo from Files. Nothing should freeze or crash. Save a received photo with the share sheet ("Save Image" asks for Photos access once).
 - On the Mac, take a post photo with the built-in camera, then unplug or close an external camera and try again: an error shows instead of a crash.

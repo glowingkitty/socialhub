@@ -1,0 +1,139 @@
+// "Your latest post" above the Posts feed (owner decision, 5 Dec 2026). The heading has the same
+// large style as the city heading below it (GroupHeadingView).
+// - List: one compact row, only slightly taller than a post's profile circle: the avatar (47 pt,
+//   as on post cards), the text cut to two lines with "time · place" in small text, and a square
+//   thumbnail when the post has media. Tapping it opens the post right here: media in the
+//   full-screen viewer (likes and comments), text-only posts on their own with comments open
+//   (PostsScreen `.ownPost`). The feed keeps its scroll position.
+// - Grid: one row of the latest own photo and video posts, one per column (SocialHubKit
+//   LatestOwnPosts.gridRow), text-only posts skipped. Own posts never appear in the others' grid.
+// Web counterparts: frontend/src/lib/components/LatestOwnPost.tsx, LatestOwnPost.css,
+// frontend/src/lib/components/PostsOverview.tsx (`ownOpen`, `ownViewed`), SectionList.css (.group-title).
+import SwiftUI
+import SocialHubKit
+
+/// The heading of both views, styled like the city heading (web `.group-title`).
+struct LatestOwnHeading: View {
+    @Environment(\.shellMetrics) private var metrics
+    var body: some View {
+        GroupHeadingView(heading: ListHeading(title: "Your latest post"))
+            .padding(.top, 6)
+            .padding(.bottom, metrics.wide ? 24 : 18)
+            .accessibilityIdentifier("latest-own-heading")
+    }
+}
+
+struct LatestOwnRow: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @Environment(\.searchHighlight) private var query
+    @Environment(\.reducedMotion) private var reduced
+    let post: Post
+    /// A text-only post: open it on its own with comments (PostsScreen presents it).
+    let openText: () -> Void
+    @State private var viewing: Post?
+
+    /// The avatar on post cards (web `.author .avatar`, 47 px).
+    static let avatar: CGFloat = 47
+
+    var body: some View {
+        let media = LatestOwnPosts.hasMedia(post)
+        let author = model.person(post.authorId)
+        Button {
+            if media { present(post) } else { openText() }
+        } label: {
+            HStack(spacing: 10) {
+                Avatar(path: author?.avatar, size: Self.avatar, id: author?.id, name: author?.name)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(LatestOwnPosts.rowText(post))
+                        .font(.lexend(14, .medium))
+                        .lineSpacing(0)
+                        .foregroundStyle(theme.ink)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.leading)
+                        .accessibilityIdentifier("latest-own-text")
+                    // Small enough that two lines of text and this one fit the avatar's height.
+                    Text(LatestOwnPosts.meta(post, now: Date()))
+                        .font(.lexend(11))
+                        .foregroundStyle(theme.muted)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                        .accessibilityIdentifier("latest-own-meta")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                if media { thumbnail }
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 6)
+            .frame(minHeight: Self.avatar + 14)
+            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(theme.surface))
+            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+        }
+        .buttonStyle(.pressable)
+        .modifier(OwnPostHighlight(active: model.publishedPostID == post.id, radius: 18))
+        .accessibilityLabel("Open your latest post" + (post.text.isEmpty ? "" : ": " + post.text))
+        .accessibilityValue(LatestOwnPosts.meta(post, now: Date()))
+        .accessibilityIdentifier("latest-own-row")
+        .postViewerPresentation(item: $viewing) { item in
+            PostMediaViewer(posts: [item], initialIndex: 0, close: { present(nil) })
+                .environment(model)
+                .environment(\.theme, theme)
+                .environment(\.searchHighlight, query)
+                .environment(\.reducedMotion, reduced)
+        }
+    }
+
+    private var thumbnail: some View {
+        let first = post.attachments?.first
+        let video = first?.isVideo == true || post.video != nil
+        return Group {
+            if post.pendingMediaCount > 0 {
+                Rectangle().fill(theme.surfaceStrong)
+            } else if let first {
+                LocalPostImage(attachment: first, part: .thumb)
+            } else {
+                WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square)
+            }
+        }
+        .frame(width: Self.avatar, height: Self.avatar)
+        .background(theme.surfaceSoft)
+        .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .overlay {
+            if video {
+                Image(systemName: "play.fill")
+                    .font(.system(size: 9))
+                    .foregroundStyle(.white)
+                    .frame(width: 20, height: 20)
+                    .background(Circle().fill(Color.black.opacity(0.62)))
+                    .accessibilityHidden(true)
+            }
+        }
+        .accessibilityHidden(true)
+        .accessibilityIdentifier("latest-own-thumb")
+    }
+
+    private func present(_ next: Post?) {
+        var transaction = Transaction()
+        transaction.disablesAnimations = true
+        withTransaction(transaction) { viewing = next }
+    }
+}
+
+/// The grid view's row: the latest own media posts, one per column; the viewer swipes among them only.
+struct LatestOwnGrid: View {
+    let posts: [Post]
+    let columns: Int
+
+    var body: some View {
+        if !posts.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                LatestOwnHeading()
+                PostsMediaGrid(posts: posts, columns: columns, gallery: posts)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("latest-own-grid")
+        }
+    }
+}

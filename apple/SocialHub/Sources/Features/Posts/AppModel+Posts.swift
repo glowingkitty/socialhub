@@ -80,6 +80,15 @@ extension AppModel {
                                         audience: audience, search: searchOverride ?? searches[.posts] ?? "")
     }
 
+    /// The grid's "Your latest post" row: own photo and video posts under the same search, circle,
+    /// visibility and AI filters, newest first, one per column (web PostsPage `ownMedia`).
+    func latestOwnMediaRow(filter: PostFilter, audience: PostAudienceFilter, columns: Int) -> [Post] {
+        let own = state.posts.filter { $0.authorId == state.me.id && !isFiller(post: $0) }
+        let visible = PostCircles.visiblePosts(own, people: shownPeople, me: state.me, filter: filter,
+                                               audience: audience, search: searches[.posts] ?? "")
+        return LatestOwnPosts.gridRow(AiMediaFilter.split(visible, hide: hideAiMedia).kept, userID: state.me.id, columns: columns)
+    }
+
     /// Open an author: your own posts go to your profile, everyone else's profile slides in.
     func openPostAuthor(_ id: String) {
         if id == state.me.id || id == "me" {

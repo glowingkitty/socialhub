@@ -21,8 +21,13 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
             let field = element(app, "post-text-input")
             waitFor(pin)
             waitFor(field)
-            XCTAssertEqual(app.staticTexts.matching(identifier: "Your latest post").count, 1)
-            XCTAssertTrue(element(pin, "post-my-workbench-update").exists)
+            // "Your latest post" (owner, 5 Dec 2026): the heading, then a compact row, no card and
+            // no stray comment link (LatestOwnPostUITests covers the row in detail).
+            XCTAssertTrue(element(app, "latest-own-heading").exists)
+            XCTAssertTrue(latestRow(app, containing: "labelled the spare tools").exists)
+            XCTAssertFalse(element(app, "post-my-workbench-update").exists)
+            XCTAssertFalse(element(app, "post-comment-notice").exists)
+            XCTAssertFalse(app.buttons["older-own-posts"].exists)
             XCTAssertFalse(app.staticTexts["Your posts"].exists)
             XCTAssertFalse(element(app, "post-my-community-note").exists)
             XCTAssertFalse(element(app, "post-demo-post-balcony-morning").exists)
@@ -36,12 +41,10 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
             app.buttons["toggle-grid"].tap()
             waitFor(element(app, "posts-grid"))
             XCTAssertFalse(pin.exists)
-            let ownTile = app.buttons["post-tile-my-workbench-update"]
-            let next = app.buttons["post-tile-craft-night"]
-            waitFor(ownTile)
-            waitFor(next)
-            XCTAssertEqual(ownTile.frame.size.width, next.frame.size.width, accuracy: 1)
-            XCTAssertLessThan(ownTile.frame.minX, next.frame.minX)
+            // One row of own media posts; the text-only latest post is not a tile.
+            waitFor(element(app, "latest-own-grid"))
+            XCTAssertFalse(app.buttons["post-tile-my-workbench-update"].exists)
+            assertOwnGridRow(app)
             snapshot(app, "\(device)-\(appearance)-posts-pinned-grid")
             app.buttons["toggle-grid"].tap()
 
@@ -50,9 +53,9 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
             waitForExpectations(timeout: 5)
             let fromPosts = "I’ll bring a spare lamp to the repair meetup."
             submit(app, fromPosts)
-            waitFor(pin.staticTexts[fromPosts])
+            waitFor(latestRow(app, containing: fromPosts))
             XCTAssertFalse(element(app, "own-profile").exists)
-            XCTAssertFalse(element(pin, "post-my-workbench-update").exists)
+            XCTAssertFalse(latestRow(app, containing: "labelled the spare tools").exists)
             snapshot(app, "\(device)-\(appearance)-own-post-published")
 
             app.buttons["my-profile"].tap()
@@ -72,15 +75,19 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
             XCTAssertTrue(element(profile, "profile-posts-list").exists)
             snapshot(app, "\(device)-\(appearance)-own-profile-post-published")
             app.buttons["profile-back"].tap()
-            waitFor(pin.staticTexts[fromProfile])
-            XCTAssertFalse(pin.staticTexts[fromPosts].exists)
+            let row = latestRow(app, containing: fromProfile)
+            waitFor(row)
+            XCTAssertFalse(latestRow(app, containing: fromPosts).exists)
 
-            element(app, "post-comment-notice").tap()
-            waitFor(element(app, "post-my-workbench-update"))
-            let comment = app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'bring my lamp'")).firstMatch
-            waitFor(comment)
-            XCTAssertTrue(comment.isHittable)
+            // A text-only latest post opens on its own with its comments, over the feed.
+            row.tap()
+            let dialog = element(app, "post-dialog")
+            waitFor(dialog)
+            waitFor(dialog.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'comment-input-'")).firstMatch)
             snapshot(app, "\(device)-\(appearance)-own-post-comments")
+            dialog.buttons["Close post"].firstMatch.tap()
+            XCTAssertFalse(dialog.waitForExistence(timeout: 1))
+            XCTAssertTrue(row.isHittable)
             app.terminate()
         }
     }
@@ -125,12 +132,11 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
             waitFor(element(app, "post-media-preview"))
             snapshot(app, "\(device)-\(appearance)-posts-composer-attachment")
             submit(app, caption)
-            waitFor(element(app, "latest-own-post").staticTexts[caption])
+            waitFor(latestRow(app, containing: caption))
             app.terminate()
 
             let reopened = launch(appearance: appearance, section: "posts", extra: storage)
-            let pin = element(reopened, "latest-own-post")
-            waitFor(pin.staticTexts[caption])
+            waitFor(latestRow(reopened, containing: caption))
             reopened.buttons["my-profile"].tap()
             let profile = element(reopened, "own-profile")
             waitFor(profile)
@@ -149,8 +155,8 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
             reopened.buttons["profile-back"].tap()
             reopened.buttons["open-menu"].tap()
             tapMenuItem(reopened, "Reset demo data")
-            waitFor(element(pin, "post-my-workbench-update"))
-            XCTAssertFalse(pin.staticTexts[caption].exists)
+            waitFor(latestRow(reopened, containing: "labelled the spare tools"))
+            XCTAssertFalse(latestRow(reopened, containing: caption).exists)
             reopened.terminate()
         }
     }
@@ -161,7 +167,7 @@ final class PostsDiscoveryUITests: SocialHubUITestCase {
         app.buttons["post-add-media"].tap()
         waitFor(element(app, "post-media-preview"))
         submit(app, caption)
-        waitFor(element(app, "latest-own-post").staticTexts[caption])
+        waitFor(latestRow(app, containing: caption))
         app.buttons["my-profile"].tap()
         let profile = element(app, "own-profile")
         waitFor(profile)

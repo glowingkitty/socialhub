@@ -2,7 +2,6 @@
 import Foundation
 
 struct OwnPostDestination: Hashable {
-    static let fixtureComment = Self(id: "my-workbench-update", comments: true)
     let id: String
     var comments = true
     /// Opened from a hidden-post notice (`?notice=<id>`): the post is pinned on top with the next

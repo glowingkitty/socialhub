@@ -99,10 +99,10 @@ final class AiMediaFilterUITests: SocialHubUITestCase {
             XCTAssertTrue(collapsed.staticTexts["Hidden by your filter: this post has AI media."].exists)
             XCTAssertTrue(collapsed.descendants(matching: .any).matching(identifier: "media-ai-label").firstMatch.exists)
             XCTAssertEqual(element(app, "ai-hidden-note").label, "3 posts with AI media hidden")
-            XCTAssertTrue(app.buttons["older-own-posts"].exists)
             snapshot(app, "\(device)-\(appearance)-posts-ai-filter-pinned")
             element(app, "pinned-show-post").tap()
-            waitFor(element(app, "post-my-workbench-update"))
+            // "Show post" brings back the compact row (LatestOwnPost.swift).
+            waitFor(app.buttons["latest-own-row"])
             XCTAssertFalse(collapsed.exists)
             app.terminate()
         }

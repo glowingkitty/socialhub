@@ -1,8 +1,7 @@
 // Post places (owner request, 29 Nov 2026): the composer uses the shared place picker (a nearby
-// venue, a spot named on the device, just the city or the country; change or remove it), tapping a post's place opens the Posts map there with that post's pin highlighted, and
-// the pinned latest own post links to the older ones on the own profile. Named screenshots match
+// venue, a spot named on the device, just the city or the country; change or remove it), tapping a post's place opens the Posts map there with that post's pin highlighted. Named screenshots match
 // the web reference states in frontend/scripts/apple-reference.mjs (post-place-map-focus,
-// posts-older-own-link, post-composer-located, post-composer-cityOnly, place-picker-post,
+// post-composer-located, post-composer-cityOnly, place-picker-post,
 // place-picker-postEmpty).
 //
 // Web counterparts: frontend/tests/flows/posts-place.spec.ts, apple-reference.mjs.
@@ -242,42 +241,5 @@ final class PostPlaceUITests: SocialHubUITestCase {
         XCTAssertTrue(pin.waitForExistence(timeout: 5))
         XCTAssertTrue(pin.isSelected)
         waitFor(element(app, "focused-post-tip"))
-    }
-
-    func testShowMyOlderPostsOpensTheOwnProfileAtThePostAfterTheLatestOne() {
-        continueAfterFailure = false
-        for appearance in ["light", "dark"] {
-            let app = launch(appearance: appearance, section: "posts")
-            let pinned = element(app, "latest-own-post")
-            waitFor(pinned)
-            let link = app.buttons["older-own-posts"]
-            waitFor(link)
-            XCTAssertEqual(link.label, "Show my older posts")
-            // Right-aligned under the pinned post.
-            XCTAssertGreaterThan(link.frame.midX, pinned.frame.midX)
-            XCTAssertGreaterThanOrEqual(link.frame.minY, element(app, "post-my-workbench-update").frame.maxY)
-            snapshot(app, "\(device)-\(appearance)-posts-older-own-link")
-            link.tap()
-            // The own profile's Posts tab at the next older own post (fixtures' createdAt order,
-            // PostPlacesTests), its comments closed.
-            let target = element(app, "post-demo-post-balcony-morning")
-            waitFor(target)
-            XCTAssertTrue(target.isHittable)
-            XCTAssertFalse(element(app, "comment-input-demo-post-balcony-morning").exists)
-            app.terminate()
-        }
-    }
-
-    func testTheOlderLinkFollowsTheOwnPostsNotTheSearch() {
-        let app = launch(section: "posts")
-        waitFor(app.buttons["older-own-posts"])
-        // Searching narrows the feed; the link follows the own posts (web PostsPage `ownPosts`).
-        app.buttons["open-filter"].tap()
-        let search = app.textFields["search-posts"]
-        waitFor(search)
-        typeText(into: search, "labelled the spare tools")
-        app.buttons["show-results"].tap()
-        waitFor(element(app, "latest-own-post"))
-        XCTAssertTrue(app.buttons["older-own-posts"].exists)
     }
 }
