@@ -33,7 +33,9 @@ export type ProfileImageRejection =
 
 export const REJECTION_TEXT: Record<ProfileImageRejection, string> = {
   no_face: "We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you.",
-  ai_generated: "AI-generated pictures can’t be your private photo. Please use a real photo of yourself.",
+  // The private picture must be a real photo (the server refuses AI-generated ones): no "Try again",
+  // the same picture would fail again; only "Choose another" and "Cancel".
+  ai_generated: "AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you.",
   explicit: "This picture can’t be used: nudity and sexual content aren’t allowed. Swimwear is fine.",
   guidelines: "This picture breaks the community guidelines.",
   invalid: "This picture couldn’t be prepared. Try another one.",

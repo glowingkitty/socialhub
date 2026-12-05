@@ -184,7 +184,8 @@ struct ProfileHeaderView<Actions: View>: View {
     var badges = false
     /// Own profile: tapping the name edits it in place in About me.
     var onEditName: (() -> Void)? = nil
-    /// Top of the "AI generated" corner label (below the back button); the pencil badge sits 12 lower.
+    /// Below the top bar's back button (72, or 118 under a top offset); the background's "AI generated"
+    /// icon sits 46 higher, level with the back button (web `.header-ai` top 26 px).
     var cornerTop: CGFloat = 72
     @ViewBuilder var actions: () -> Actions
 
@@ -264,11 +265,12 @@ struct ProfileHeaderView<Actions: View>: View {
         .padding(.top, compact ? CGFloat(LandscapeLayout.compactProfileHeader(width: 0).topPadding) : topOffset + (wide ? 269 : 82))
         .padding(.bottom, wide ? 28 : 25)
         .background(alignment: .top) { curve }
-        .overlay(alignment: .topLeading) {
+        .overlay(alignment: .top) {
+            // A background labelled AI generated (public or private): centred at the top of the
+            // header, level with the back button (web `.header-ai`: top 26 px, centred).
             if background?.ai == true {
                 AiLabel(compact: true)
-                    .padding(.leading, 16)
-                    .padding(.top, cornerTop)
+                    .padding(.top, max(4, cornerTop - 46))
                     .accessibilityIdentifier("profile-header-ai")
             }
         }
@@ -364,10 +366,10 @@ struct ProfileHeaderView<Actions: View>: View {
             }
         }
         .frame(width: 170, height: 170)
-        .overlay(alignment: .topTrailing) {
-            // On the circle's top-right edge (web `.portrait-ai`: 14.6% − 14px).
+        .overlay(alignment: .bottom) {
+            // Centred on the circle's bottom edge (web `.portrait-ai`: left 50% − 14px, bottom −14px).
             if photoAi, ProfileImageStore.isPath(photo) {
-                AiLabel(compact: true).padding(.top, 170 * 0.146 - 14).padding(.trailing, 170 * 0.146 - 14)
+                AiLabel(compact: true).offset(y: 14).accessibilityIdentifier("profile-portrait-ai")
             }
         }
         .overlay(alignment: .topLeading) {

@@ -865,6 +865,20 @@ dialog.sc-chatspage::backdrop {
 .chat-call.sc-chatspage:active { transform: scale(0.94); box-shadow: var(--button-shadow-pressed, var(--shadow)); }
 .chat-call.sc-chatspage:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .chat-call.sc-chatspage:disabled { opacity: 0.45; cursor: default; }
+/* "…" (chat info) then the call button, pushed to the end of the header (owner, 5 Dec 2026). */
+.chat-header.sc-chatspage .chat-more.sc-chatspage { margin-left: auto; color: var(--ink); }
+.chat-header.sc-chatspage .chat-more.sc-chatspage + * { margin-left: 0; }
+/* The call button while held: it fills and shows the camera (a video call on release… or at once). */
+.chat-call.sc-chatspage {
+  -webkit-touch-callout: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+.chat-call.sc-chatspage.held {
+  background: var(--accent);
+  color: var(--inverse);
+  transform: scale(1.08);
+}
 
 /* Chat header (Marco, 30 Nov 2026): "‹ Chats", the avatar and name right next to it (left-aligned,
    not floating towards the middle), and the call button on one line, all vertically centred. The

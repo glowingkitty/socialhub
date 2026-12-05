@@ -10,7 +10,7 @@ import { avatarSrc } from "#lib/media";
 import { prepareProfilePhoto, PROFILE_PHOTO_ACCEPT } from "#lib/demo-post-media";
 import { friendlyError } from "#lib/backend/errors";
 import { REJECTION_TEXT, profileImageRejection } from "#lib/profile-images";
-import { GROUP_MEMBER_MAX, GROUP_NAME_MAX, groupAvatar } from "#lib/group-chats";
+import { GROUP_MEMBER_MAX, GROUP_NAME_MAX, groupAvatar, groupFullText } from "#lib/group-chats";
 import { GroupMemberPicker } from "./NewGroupDialog";
 import GroupInviteLink, { type InviteLinkActions } from "./GroupInviteLink";
 import type { GroupInviteLink as InviteLinkValue } from "#lib/group-invite";
@@ -146,7 +146,7 @@ export default function GroupInfo(props: Props) {
             </button>
           ) : null}
           <div className="gi-members-head" data-component="GroupInfo">
-            <h3 data-component="GroupInfo">{members.length} members</h3>
+            <h3 data-component="GroupInfo">{members.length >= GROUP_MEMBER_MAX ? groupFullText(members.length) : `${members.length} of ${GROUP_MEMBER_MAX} members`}</h3>
             {admin ? (
               <button type="button" className="button outline" disabled={!!busy || members.length >= GROUP_MEMBER_MAX} onClick={() => { setPicked([]); setView("add"); }} data-component="GroupInfo">Add people</button>
             ) : null}
@@ -214,7 +214,7 @@ export default function GroupInfo(props: Props) {
       ) : null}
 
       {view === "link" ? (
-        <GroupInviteLink groupName={chat.title} actions={props.inviteLink} onNotice={props.onNotice}
+        <GroupInviteLink members={members.length} groupName={chat.title} actions={props.inviteLink} onNotice={props.onNotice}
           {...(props.initial?.view === "link" && props.initial.link !== undefined ? { initial: props.initial.link } : {})} />
       ) : null}
 

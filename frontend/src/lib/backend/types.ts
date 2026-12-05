@@ -195,9 +195,9 @@ export interface GroupBackend {
   /** The group's invite link for its admins (docs/specs/group-invite-links.md), or null. */
   inviteLink(chatId: string): Promise<import("../group-invite").GroupInviteLink | null>;
   /** Create the link or, with `reset`, replace it (the old one stops working at once). Admins. */
-  createInviteLink(chatId: string, options?: { reset?: boolean; expiresInDays?: number; maxJoins?: number }): Promise<import("../group-invite").GroupInviteLink>;
+  createInviteLink(chatId: string, options?: { reset?: boolean; expiresInDays?: number; maxJoins?: number; approval?: boolean }): Promise<import("../group-invite").GroupInviteLink>;
   /** Change the expiry (days, 0 = never) or the most joins (0 = no limit). Admins. */
-  updateInviteLink(chatId: string, options: { expiresInDays?: number; maxJoins?: number }): Promise<import("../group-invite").GroupInviteLink>;
+  updateInviteLink(chatId: string, options: { expiresInDays?: number; maxJoins?: number; approval?: boolean }): Promise<import("../group-invite").GroupInviteLink>;
   /** Turn the link off at once. Admins. */
   revokeInviteLink(chatId: string): Promise<void>;
   /** What an invite link shows before joining (no identity needed). */
@@ -206,7 +206,11 @@ export interface GroupBackend {
    * Join through a link: asks, waits until a member's device adds this device to the encrypted
    * group, announces the join, and resolves to the chat id. `onWaiting` fires while it waits.
    */
-  joinInvite(link: import("../group-invite").GroupInvite, onWaiting?: () => void): Promise<string>;
+  joinInvite(link: import("../group-invite").GroupInvite, onWaiting?: (reason: import("../group-invite").JoinWaiting) => void): Promise<string>;
+  /** Admins: accept a join request (approval on); this device adds the person when there's room. */
+  approveJoin(chatId: string, requestId: string): Promise<void>;
+  /** Admins: decline a join request. */
+  declineJoin(chatId: string, requestId: string): Promise<void>;
 }
 export interface ChatBackend {
   refresh(): Promise<void>;
@@ -226,6 +230,11 @@ export interface ChatBackend {
   sendSticker?(chatId: string, sticker: import("../types").MessageSticker): Promise<void>;
   /** One size of a received photo or video, decrypted (`410` once expired). */
   media?(chatId: string, messageId: string, index: number, part: import("../chat-media").ChatMediaPart): Promise<Blob>;
+  /**
+   * Transcripts this account's app made on a device for received voice messages that came
+   * without one (end-to-end encrypted owner records), keyed `messageId/index`. Accounts only.
+   */
+  voiceTranscripts?(chatId: string): Promise<Record<string, import("../types").VoiceTranscript>>;
 }
 /** What a person can report and why (matches the server's reasons). */
 export type ReportReason = "harassment" | "hate" | "threat" | "violence" | "sexual" | "child_safety" | "self_harm" | "disinformation" | "toxic" | "spam" | "other";

@@ -13,13 +13,16 @@ export default function CallLine({ message }: { message: Message }) {
       data-system="call"
       data-outcome={call.outcome}
       data-direction={call.outgoing ? "outgoing" : "incoming"}
+      data-media={call.media}
       data-component="CallLine"
     >
       <CallIcon name={call.media === "video" ? "video" : "phone"} size={19} />
       <span className="call-line-content">
+        {/* "Voice call · Outgoing · 3 min" (the direction is in the line) or "Video call
+            cancelled" with "Outgoing · 14:05" below (owner, 5 Dec 2026). */}
         <strong>{callLabel(call)}</strong>
         <span className="call-line-detail">
-          {call.outgoing ? "Outgoing" : "Incoming"} · <time>{message.time}</time>
+          {call.outcome === "completed" ? null : <>{call.outgoing ? "Outgoing" : "Incoming"} · </>}<time>{message.time}</time>
         </span>
       </span>
     </p>

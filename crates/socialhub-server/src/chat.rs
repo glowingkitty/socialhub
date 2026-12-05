@@ -426,14 +426,8 @@ async fn check_new_members(
     if actors.len() != members.len() {
         return Err(ApiError::unavailable());
     }
-    // A group with an invite link allows guests up to the normal size (checked by the caller);
-    // any other chat with a guest stays at the guest rule's 5 members.
-    if !via_link
-        && actors.iter().any(Account::anonymous)
-        && members.len() > crate::anonymous::GROUP_LIMIT
-    {
-        return Err(ApiError::invalid("anonymous_group_limit"));
-    }
+    // One size for every group, guests included (`limits.group_members`, 20; owner, 5 Dec 2026),
+    // checked by the callers.
     let edges: HashSet<(String, String)> = sqlx::query_as(
         "SELECT owner_id,peer_id FROM connections WHERE owner_id=ANY($1) AND peer_id=ANY($1) AND active",
     )
@@ -506,13 +500,14 @@ async fn chat_create(
     }
     let group = kind == "group";
     let cap = s.settings.limits.group_members;
-    if d.members.is_empty() || d.members.len() > cap {
+    // A group can start with only its creator (people join later by link; owner, 5 Dec 2026).
+    if (d.members.is_empty() && !group) || d.members.len() > cap {
         return Err(ApiError::invalid("invalid_request"));
     }
     let mut ids: HashSet<String> = d.members.into_iter().collect();
     ids.insert(a.id.clone());
     if ids.len() > cap {
-        return Err(ApiError::invalid("too_many_members"));
+        return Err(ApiError::new(409, "group_full"));
     }
     // Creating groups is for signed-up accounts; guests join the ones they are added to.
     if group && a.anonymous() {
@@ -764,9 +759,8 @@ async fn chat_send(
             }
             members.insert(id.into());
             if members.len() > s.settings.limits.group_members {
-                return Err(ApiError::invalid("too_many_members"));
+                return Err(ApiError::new(409, "group_full"));
             }
-            let link_group = c.group() && crate::group_links::link_group(&mut tx, &c.id).await?;
             check_new_members(
                 &mut tx,
                 &s.settings,
@@ -776,16 +770,7 @@ async fn chat_send(
                 c.group(),
                 via_link,
             )
-            .await
-            .or_else(|e| {
-                // An admin adding a guest by hand to a group that has an invite link: the 5-member
-                // guest rule gives way to the link group's size (guests stay text-only).
-                if link_group && e.detail == "anonymous_group_limit" {
-                    Ok(())
-                } else {
-                    Err(e)
-                }
-            })?;
+            .await?;
             sqlx::query("INSERT INTO conversation_members (conversation_id,account_id,active,role,joined_at,pending_removal,removed_by_admin) VALUES($1,$2,true,'member',now(),false,false) ON CONFLICT(conversation_id,account_id) DO UPDATE SET active=true,role='member',joined_at=now(),pending_removal=false,removed_by_admin=false").bind(&c.id).bind(id).execute(&mut *tx).await?;
             if let Some(request) = join_request {
                 crate::group_links::complete(&mut tx, request).await?;

@@ -105,7 +105,7 @@ test('recording keeps running across tabs and chats; the pill returns to it; sto
   await ask.getByRole('button', { name: 'Go to recording' }).click();
 
   // Back in Christopher's chat, still recording.
-  await expect(page.getByRole('button', { name: 'Voice call with Christopher' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Call Christopher' })).toBeVisible();
   const timer = page.getByRole('timer', { name: 'Recording time' });
   await expect(timer).toBeVisible();
   await expect(pill(page)).toHaveCount(0);
@@ -161,7 +161,7 @@ test('tapping the pill returns to the right chat; a call asks to finish the reco
   await expect(page.getByRole('button', { name: 'Stop recording' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Cancel recording' })).toBeVisible();
 
-  await page.getByRole('button', { name: /^Voice call with Christopher/ }).click();
+  await page.getByRole('button', { name: /^Call Christopher/ }).click();
   const ask = page.getByRole('alertdialog', { name: 'Finish your voice message first' });
   await expect(ask).toContainText('starting a call');
   // Already in that chat: just OK (its controls are right there).

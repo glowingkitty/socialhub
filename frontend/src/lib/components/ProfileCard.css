@@ -153,18 +153,48 @@
     right: 6px;
   }
   }
-/* A public profile picture labelled AI generated: icon-only, at the portrait's top right. */
-.profile-card[data-component="ProfileCard"] .portrait-ai[data-component="MediaBadges"] {
+/* AI labels (owner, 5 Dec 2026), icon-only. A public profile picture labelled AI generated: centred
+   under the picture, on the name's row above the name (it sits in .identity, so a wrapped name
+   pushes it up). `--pic-centre` is the picture's centre as a share of the card's width; the
+   margin turns it into the identity box's coordinates (inset --id-inset on each side). */
+.profile-card[data-component="ProfileCard"] {
+  --pic-centre: 0.245;
+  --id-inset: 10px;
+}
+.profile-card.portrait-profile[data-component="ProfileCard"] { --pic-centre: 0.385; }
+/* The picture fills the card at rest; hover/press shrinks it back into the corner. */
+.profile-card.portrait-reveal[data-component="ProfileCard"] { --pic-centre: 0.5; }
+@media (hover: hover) and (pointer: fine) {
+  .profile-card.portrait-reveal[data-component="ProfileCard"]:hover { --pic-centre: 0.245; }
+  .profile-card.portrait-reveal.portrait-profile[data-component="ProfileCard"]:hover { --pic-centre: 0.385; }
+}
+.profile-card.portrait-reveal[data-component="ProfileCard"]:is(:focus-visible, :active) { --pic-centre: 0.245; }
+.profile-card.portrait-reveal.portrait-profile[data-component="ProfileCard"]:is(:focus-visible, :active) { --pic-centre: 0.385; }
+@container (min-width:240px) {
+  .identity[data-component="ProfileCard"] { --id-inset: 14px; }
+}
+.profile-card[data-component="ProfileCard"] .identity .portrait-ai[data-component="MediaBadges"] {
+  justify-self: start;
+  margin-bottom: 3px;
+  /* identity width w = card - 2 inset: card centre - inset - 14 = w centre + (2 centre - 1) inset - 14. */
+  margin-inline-start: calc(var(--pic-centre) * 100% + (2 * var(--pic-centre) - 1) * var(--id-inset) - 14px);
+  text-shadow: none;
+  transition: margin-inline-start var(--collection-hover-duration) ease-out;
+}
+/* A background labelled AI generated: centred at the card's top. Where the picture covers the
+   background at rest, it shows with the background (hover, focus, press). */
+.profile-card[data-component="ProfileCard"] > .background-ai[data-component="MediaBadges"] {
   position: absolute;
   z-index: 1;
-  /* The circle's top-right edge (the portrait is 49% of the card, bottom left). */
-  left: calc(49% * 0.854 - 14px);
-  bottom: calc(49% * 0.854 - 14px);
-}
-/* Portrait styles where the picture fills (most of) the card: the label sits top right. */
-.profile-card:is(.portrait-reveal, .portrait-profile)[data-component="ProfileCard"] .portrait-ai[data-component="MediaBadges"] {
-  left: auto;
-  bottom: auto;
   top: 8px;
-  right: 8px;
+  left: calc(50% - 14px);
+  transition: opacity var(--collection-hover-duration) ease-out;
+}
+.profile-card.portrait-reveal[data-component="ProfileCard"] > .background-ai[data-component="MediaBadges"] { opacity: 0; }
+.profile-card.portrait-reveal[data-component="ProfileCard"]:is(:focus-visible, :active) > .background-ai[data-component="MediaBadges"] { opacity: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .profile-card.portrait-reveal[data-component="ProfileCard"]:hover > .background-ai[data-component="MediaBadges"] { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .profile-card[data-component="ProfileCard"] :is(.portrait-ai, .background-ai)[data-component="MediaBadges"] { transition: none; }
 }

@@ -274,7 +274,7 @@ struct ProfileImagePickerView: View {
             if state.step == "checking" {
                 PickerSpinner().frame(width: 96, height: 96)
             }
-            if state.showsAiLabel {
+            if state.showsAiLabel(for: kind) {
                 AiLabel(compact: true).offset(x: 2, y: 2)
             }
         }
@@ -694,6 +694,7 @@ enum ProfileImagePreviews {
         case "suspended": return rejected(.suspended)
         case "done": return (.private, .done(preview: portrait, ai: false), false)
         case "publicDone": return (.public, .done(preview: landscape, ai: false), false)
+        case "privateDoneAi": return (.private, .done(preview: portrait, ai: true), false)
         case "publicDoneAi": return (.public, .done(preview: landscape, ai: true), false)
         default: return nil
         }

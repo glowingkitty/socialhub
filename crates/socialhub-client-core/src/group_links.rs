@@ -27,6 +27,9 @@ pub const PREVIEW_PHOTO_BYTES: usize = 48 * 1024;
 fn preview_context(version: u64) -> Value {
     json!({"purpose":"group-link-preview","version":version})
 }
+fn intro_context(chat: &str, version: u64, account: &str) -> Value {
+    json!({"purpose":"group-link-join-intro","conversation_id":chat,"link_version":version,"account_id":account})
+}
 fn proof_context(chat: &str, version: u64, account: &str, signing_key: &Value) -> Value {
     json!({"purpose":"group-link-join-proof","conversation_id":chat,"link_version":version,"account_id":account,"signing_public_key":signing_key})
 }
@@ -90,6 +93,7 @@ impl<T: Transport> Client<T> {
         photo: Option<&[u8]>,
         expires_in_days: Option<i64>,
         max_joins: Option<i64>,
+        approval: Option<bool>,
     ) -> Result<Value> {
         let info = self.admin_info(chat)?;
         let existing = self.record_invite(chat, &info);
@@ -97,7 +101,7 @@ impl<T: Transport> Client<T> {
         if !reset {
             if let Some(invite) = &existing {
                 if !meta.is_null() && meta["version"] == invite["version"] {
-                    return self.group_link_settings(chat, expires_in_days, max_joins);
+                    return self.group_link_settings(chat, expires_in_days, max_joins, approval);
                 }
             }
         }
@@ -129,6 +133,9 @@ impl<T: Transport> Client<T> {
         }
         if let Some(max) = max_joins {
             body["max_joins"] = json!(max);
+        }
+        if let Some(approval) = approval {
+            body["approval"] = json!(approval);
         }
         let stored = self.call(
             "PUT",
@@ -169,14 +176,15 @@ impl<T: Transport> Client<T> {
         decode_json(&opened["plaintext"])
     }
 
-    /// Change the expiry or the most joins of the current link (same link). Admins.
+    /// Change the expiry, the most joins or approval of the current link (same link). Admins.
     pub fn group_link_settings(
         &mut self,
         chat: &str,
         expires_in_days: Option<i64>,
         max_joins: Option<i64>,
+        approval: Option<bool>,
     ) -> Result<Value> {
-        self.write_preview(chat, None, expires_in_days, max_joins)
+        self.write_preview(chat, None, expires_in_days, max_joins, approval)
     }
 
     /// After a rename or a new photo: the preview follows (`photo`: `Some(None)` removes it).
@@ -185,7 +193,7 @@ impl<T: Transport> Client<T> {
         chat: &str,
         photo: Option<Option<&[u8]>>,
     ) -> Result<Value> {
-        self.write_preview(chat, photo, None, None)
+        self.write_preview(chat, photo, None, None, None)
     }
 
     fn write_preview(
@@ -194,6 +202,7 @@ impl<T: Transport> Client<T> {
         photo: Option<Option<&[u8]>>,
         expires_in_days: Option<i64>,
         max_joins: Option<i64>,
+        approval: Option<bool>,
     ) -> Result<Value> {
         let info = self.admin_info(chat)?;
         let invite = self
@@ -223,6 +232,9 @@ impl<T: Transport> Client<T> {
         }
         if let Some(max) = max_joins {
             body["max_joins"] = json!(max);
+        }
+        if let Some(approval) = approval {
+            body["approval"] = json!(approval);
         }
         let stored = self.call(
             "PUT",
@@ -275,6 +287,7 @@ impl<T: Transport> Client<T> {
             "members": r["members"], "expires_at": r["expires_at"],
             "max_joins": r["max_joins"], "joins": r["joins"],
             "member": r["member"], "pending": r["pending"], "full": r["full"],
+            "approval": r["approval"], "capacity": r["capacity"],
         }))
     }
 
@@ -293,10 +306,22 @@ impl<T: Transport> Client<T> {
             json!({"key":link_key(key)?,"plaintext":encoded(b"join"),"context":proof_context(&chat,version,&me,&signing)}),
             "seal",
         )?;
-        let request = self.packet(
-            json!({"v":1,"purpose":"group-link-join","request_id":uid(),"conversation_id":chat,"link_version":version,"account_id":me,"proof":proof}),
-            false,
-        )?;
+        // The name admins see when they approve, readable only with the link's secret.
+        let name: String = self
+            .own_private_name()
+            .unwrap_or_default()
+            .trim()
+            .chars()
+            .take(60)
+            .collect();
+        let mut message = json!({"v":1,"purpose":"group-link-join","request_id":uid(),"conversation_id":chat,"link_version":version,"account_id":me,"proof":proof});
+        if !name.is_empty() {
+            message["intro"] = crypto(
+                json!({"key":link_key(key)?,"plaintext":encoded(name.as_bytes()),"context":intro_context(&chat,version,&me)}),
+                "seal",
+            )?;
+        }
+        let request = self.packet(message, false)?;
         // A device needs a key package before anyone can add it to the encrypted group.
         let _ = self.publish_device();
         let r = self.post_json(
@@ -311,7 +336,78 @@ impl<T: Transport> Client<T> {
         Ok(r)
     }
 
-    /// The state of this device's join request: `pending`, `member`, `refused` or `gone`.
+    /// The open join requests of a group for its admins, checked (signature and proof) and with
+    /// the names people gave (`[{id, account_id, name, guest, approved, created_at}]`). Requests
+    /// made without this link's secret are refused on the way.
+    pub fn group_link_requests(&mut self, chat: &str) -> Result<Value> {
+        let info = self.get(&format!("/chats/{chat}"))?;
+        let requests = info["join_requests"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        let Some(invite) = self.record_invite(chat, &info) else {
+            return Ok(json!([]));
+        };
+        let key = text(&invite["key"])?.to_owned();
+        let version = invite["version"].as_u64().context("invalid_record")?;
+        let mut out = vec![];
+        for request in requests {
+            let id = text(&request["id"])?.to_owned();
+            if self
+                .check_join_request(chat, &request, &invite, &key)
+                .is_err()
+            {
+                let _ = self.post_json(
+                    &format!("/chats/{chat}/join-requests/{id}/refuse"),
+                    json!({"reason":"invalid_proof"}),
+                );
+                continue;
+            }
+            let account = &request["account"];
+            let joiner = text(&account["id"])?;
+            let intro = &request["packet"]["message"]["intro"];
+            let name = if intro.is_object() {
+                crypto(
+                    json!({"key":link_key(&key)?,"envelope":intro,"context":intro_context(chat,version,joiner)}),
+                    "open",
+                )
+                .ok()
+                .and_then(|o| crate::decoded(&o["plaintext"]).ok())
+                .and_then(|b| String::from_utf8(b).ok())
+                .unwrap_or_default()
+            } else {
+                String::new()
+            };
+            out.push(json!({
+                "id": id, "account_id": joiner, "name": name,
+                "username": account["username"], "guest": account["anonymous"] == true,
+                "approved": request["approved"], "created_at": request["created_at"],
+            }));
+        }
+        Ok(Value::Array(out))
+    }
+
+    /// Accept a join request (admins; approval on): this device adds the person right away
+    /// unless the group is full (then a member device adds them once there's room).
+    pub fn group_link_approve(&mut self, chat: &str, request: &str) -> Result<Value> {
+        self.post_json(
+            &format!("/chats/{chat}/join-requests/{request}/approve"),
+            json!({}),
+        )?;
+        let added = self.process_join_requests(chat).unwrap_or(0);
+        Ok(json!({"id":request,"approved":true,"added":added}))
+    }
+
+    /// Decline a join request (admins): the person sees that their request wasn't accepted.
+    pub fn group_link_decline(&mut self, chat: &str, request: &str) -> Result<Value> {
+        self.post_json(
+            &format!("/chats/{chat}/join-requests/{request}/refuse"),
+            json!({"reason":"declined"}),
+        )
+    }
+
+    /// The state of this device's join request: `pending` (with `waiting`: `approval` or
+    /// `room`), `member`, `refused`, `declined` or `gone`.
     pub fn group_link_request_state(&mut self, request: &str) -> Result<Value> {
         self.get(&format!("/group-links/requests/{request}"))
     }
@@ -352,8 +448,13 @@ impl<T: Transport> Client<T> {
             return Ok(0);
         };
         let key = text(&invite["key"])?.to_owned();
+        // Approval on: only requests an admin accepted (the server refuses the rest anyway).
+        let approval = info["invite_link"]["approval"] == true;
         let mut added = 0;
         for request in requests {
+            if approval && request["approved"] != true {
+                continue;
+            }
             let id = text(&request["id"])?.to_owned();
             let account = request["account"].clone();
             let joiner = text(&account["id"])?.to_owned();

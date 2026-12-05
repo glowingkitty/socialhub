@@ -469,11 +469,23 @@ struct ChatHeader: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel(GroupChats.isGroup(conversation) ? "Group info for \(conversation.title)" : "\(conversation.title), \(headerLine)")
             .accessibilityIdentifier(GroupChats.isGroup(conversation) ? "group-info-open" : "view-profile")
+            // Top right (owner, 5 Dec 2026, like Telegram; web ChatsPage): "…" opens the chat
+            // info page, then the one call button, rightmost (tap: voice, hold: video).
+            if let showOptions, conversation.request == nil {
+                Button(action: showOptions) {
+                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(theme.ink)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(theme.surface))
+                        .overlay(Circle().strokeBorder(theme.line))
+                        .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Chat info")
+                .accessibilityIdentifier("chat-info-open")
+            }
             if !GroupChats.isGroup(conversation) && conversation.request == nil {
                 ChatCallButton(conversation: conversation)
-            }
-            if let showOptions {
-                ChatControlButton(title: "•••", action: showOptions).accessibilityLabel("Chat options")
             }
         }
         .padding(20)
@@ -606,6 +618,12 @@ struct ChatMessageLog: View {
                     try? await Task.sleep(for: .seconds(1))
                     if highlighted == jumpId { withAnimation { highlighted = nil } }
                 }
+            }
+            // The next voice message from the same sender started by itself: bring it into view
+            // (web ChatFiles `scrollIntoView`).
+            .onChange(of: VoicePlaybackModel.shared.current) { _, slot in
+                guard let slot, VoicePlaybackModel.shared.auto, slot.chatId == conversation.id else { return }
+                withAnimation(reduced ? nil : .easeInOut(duration: 0.25)) { reader.scrollTo(slot.messageId, anchor: .center) }
             }
             .scrollDisabled(focusedMessage != nil)
             .scrollDismissesKeyboard(.interactively)

@@ -4,7 +4,10 @@
  * app loads (tests/flows/profile-crop.spec.ts). The own profile then opens the same picture and
  * background sheets as a signed-up account, and every "upload" is kept in
  * `window.__socialhubProfileUploads` (the exact blobs the device would send), so a spec can check
- * that only the cropped sizes leave the device. Never set in a normal build.
+ * that only the cropped sizes leave the device. With `window.__socialhubProfileMediaAi = true` every
+ * upload "looks AI generated", as the server's check would say: the private picture is refused
+ * (`422: image_ai_generated`), the public picture and both backgrounds are saved labelled AI
+ * generated (tests/flows/profile-ai-labels.spec.ts). Never set in a normal build.
  */
 import { demo } from "../demo";
 import type { BackgroundKind, ProfileBackground } from "../profile-backgrounds";
@@ -13,11 +16,15 @@ import type { ProfileBackgroundsBackend, ProfileImageKind, ProfileImagesBackend 
 type Upload =
   | { what: "picture"; kind: ProfileImageKind; small: Blob; medium: Blob; large: Blob }
   | { what: "background"; kind: BackgroundKind; card: Blob; header: Blob };
-type TestWindow = { __socialhubProfileMedia?: boolean; __socialhubProfileUploads?: Upload[] };
+type TestWindow = { __socialhubProfileMedia?: boolean; __socialhubProfileMediaAi?: boolean; __socialhubProfileUploads?: Upload[] };
 
 export function testProfileMediaEnabled(): boolean {
   if (!import.meta.env?.VITE_SOCIALHUB_TEST) return false;
   return !!(globalThis as TestWindow).__socialhubProfileMedia;
+}
+
+function looksAi(): boolean {
+  return !!(globalThis as TestWindow).__socialhubProfileMediaAi;
 }
 
 function record(upload: Upload) {
@@ -31,7 +38,9 @@ const backgrounds: Record<BackgroundKind, ProfileBackground | null> = { private:
 function applyPictures() {
   const shown = pictures.private ?? pictures.public;
   demo.me.avatar = shown?.url ?? "";
+  demo.me.avatarAi = !pictures.private && !!pictures.public?.ai;
   demo.me.publicAvatar = pictures.public?.url ?? "";
+  demo.me.publicAvatarAi = !!pictures.public?.ai;
 }
 function applyBackgrounds() {
   demo.me.background = backgrounds.private ?? backgrounds.public ?? null;
@@ -42,10 +51,12 @@ export const testProfileImages: ProfileImagesBackend = {
   available: () => testProfileMediaEnabled(),
   current: (kind) => pictures[kind],
   async set(kind, { small, medium, large }) {
+    const ai = looksAi();
+    if (ai && kind === "private") throw new Error("422: image_ai_generated");
     record({ what: "picture", kind, small, medium, large });
-    pictures[kind] = { url: URL.createObjectURL(small), medium: URL.createObjectURL(medium), large: URL.createObjectURL(large), ai: false, sizes: 3 };
+    pictures[kind] = { url: URL.createObjectURL(small), medium: URL.createObjectURL(medium), large: URL.createObjectURL(large), ai, sizes: 3 };
     applyPictures();
-    return { ai: false };
+    return { ai };
   },
   async remove(kind) {
     pictures[kind] = null;
@@ -63,9 +74,10 @@ export const testProfileBackgrounds: ProfileBackgroundsBackend = {
   current: (kind) => backgrounds[kind],
   async set(kind, { card, header }, crop) {
     record({ what: "background", kind, card, header });
-    backgrounds[kind] = { card: URL.createObjectURL(card), header: URL.createObjectURL(header), crop };
+    const ai = looksAi();
+    backgrounds[kind] = { card: URL.createObjectURL(card), header: URL.createObjectURL(header), crop, ai };
     applyBackgrounds();
-    return { ai: false };
+    return { ai };
   },
   async remove(kind) {
     backgrounds[kind] = null;

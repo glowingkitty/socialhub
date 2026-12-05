@@ -17,8 +17,6 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::PgConnection;
 
-pub const GROUP_LIMIT: usize = 5;
-
 pub fn router() -> Router<AppState> {
     Router::new()
         .route(

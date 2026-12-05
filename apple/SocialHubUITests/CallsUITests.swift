@@ -69,7 +69,7 @@ final class CallsUITests: SocialHubUITestCase {
             let lines = app.descendants(matching: .any).matching(identifier: "call-line")
             waitFor(lines.element(boundBy: 1), timeout: 6)
             XCTAssertTrue(lines.element(boundBy: 0).label.hasPrefix("Voice call started"))
-            XCTAssertTrue(lines.element(boundBy: 1).label.hasPrefix("Call ended · "))
+            XCTAssertTrue(lines.element(boundBy: 1).label.hasPrefix("Voice call · Outgoing · "))
             XCTAssertFalse(app.buttons["call-line"].exists)
             app.terminate()
         }
@@ -94,8 +94,10 @@ final class CallsUITests: SocialHubUITestCase {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "chats")
             app.buttons["chat-christopher"].tap()
-            waitFor(app.buttons["chat-video-call"])
-            app.buttons["chat-video-call"].tap()
+            // One call button (owner, 5 Dec 2026): press and hold is the video call.
+            waitFor(app.buttons["chat-call"])
+            XCTAssertFalse(app.buttons["chat-video-call"].exists, "no separate video button")
+            app.buttons["chat-call"].press(forDuration: 0.8)
             waitFor(app.descendants(matching: .any)["call-preview"])
             waitFor(app.buttons["call-options"], timeout: 10)
             XCTAssertEqual(app.buttons["call-camera"].label, "Turn camera off")
@@ -156,7 +158,7 @@ final class CallsUITests: SocialHubUITestCase {
         let first = lines.element(boundBy: 0).frame, second = lines.element(boundBy: 1).frame
         XCTAssertGreaterThanOrEqual(second.minY, first.maxY - 1, "one below the other")
         XCTAssertEqual(first.midX, second.midX, accuracy: 2, "both centred")
-        XCTAssertTrue(lines.element(boundBy: 0).label.hasPrefix("Call cancelled"))
+        XCTAssertTrue(lines.element(boundBy: 0).label.hasPrefix("Voice call cancelled") || lines.element(boundBy: 0).label.hasPrefix("Video call cancelled"))
         XCTAssertFalse(app.buttons["call-line"].exists, "call lines are not buttons")
         snapshot(app, "chat-call-lines-light")
     }

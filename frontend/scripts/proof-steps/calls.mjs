@@ -8,7 +8,7 @@ export default async function steps(page, { caption, checkpoint }) {
   await page.getByRole("log", { name: "Messages" }).waitFor();
   caption("A one-to-one chat has a call button in its header");
   await pause(page, 1200);
-  await page.getByRole("button", { name: "Voice call with Lena" }).click();
+  await page.getByRole("button", { name: "Call Lena" }).click();
   caption("Calling… then Ringing…; the tab bar hides");
   await pause(page, 2200);
   await checkpoint?.("ringing");

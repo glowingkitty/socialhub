@@ -45,6 +45,8 @@ dialog.avatar-viewer[data-component="AvatarViewer"] {
 }
 .avatar-viewer .av-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .avatar-viewer .av-heading h2 { margin: 0; font-size: 1.15rem; }
+/* The post viewer's "AI generated" label, top right next to Close (ViewerAiLabel). */
+.avatar-viewer .av-heading .viewer-ai { margin-inline-start: auto; margin-inline-end: -4px; pointer-events: none; }
 .avatar-viewer .profile-media-tabs { margin: 0 auto; }
 .avatar-viewer .av-chrome .button {
   background: var(--page);
@@ -57,7 +59,6 @@ dialog.avatar-viewer[data-component="AvatarViewer"] {
 .avatar-viewer .av-empty { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .avatar-viewer .av-empty .person-icon { width: min(35vw, 170px); height: min(35vw, 170px); }
 .avatar-viewer .av-bottom > p { margin: 0; }
-.avatar-viewer .av-label { position: absolute; z-index: 1; bottom: max(94px, env(safe-area-inset-bottom)); inset-inline-end: 20px; }
 
 .profile-zoom-stage { position: absolute; inset: 0; overflow: hidden; touch-action: none; }
 .avatar-viewer .profile-zoom-stage img[data-avatar-image] {

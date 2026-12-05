@@ -101,7 +101,7 @@ final class ProfileImagesTests: XCTestCase {
 
     func testRejectionTextsAreTheWebSentences() {
         XCTAssertEqual(ProfileImageRejection.noFace.text, "We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you.")
-        XCTAssertEqual(ProfileImageRejection.aiGenerated.text, "AI-generated pictures can’t be your private photo. Please use a real photo of yourself.")
+        XCTAssertEqual(ProfileImageRejection.aiGenerated.text, "AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you.")
         XCTAssertEqual(ProfileImageRejection.explicit.text, "This picture can’t be used: nudity and sexual content aren’t allowed. Swimwear is fine.")
         XCTAssertEqual(ProfileImageRejection.guidelines.text, "This picture breaks the community guidelines.")
         XCTAssertEqual(ProfileImageRejection.invalid.text, "This picture couldn’t be prepared. Try another one.")
@@ -148,6 +148,29 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertEqual(ai.statusText, "Saved. It’s labelled “AI generated” for everyone.")
         XCTAssertTrue(ai.showsAiLabel)
         XCTAssertEqual(ai.step, "done")
+    }
+
+    /// Owner rule (5 Dec 2026): the private picture is never AI generated. The server refuses it
+    /// (`422: image_ai_generated`); the picker says why and offers only "Choose another" and
+    /// "Cancel" (no "Try again": the same picture would fail again); it never carries the AI label.
+    func testAnAiGeneratedPrivatePictureIsRefusedWithoutTryAgain() {
+        XCTAssertEqual(ProfileImageRejection.from(raw: "422: image_ai_generated"), .aiGenerated)
+        XCTAssertEqual(ProfileImageRejection.aiGenerated.text,
+                       "AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you.")
+        XCTAssertFalse(ProfileImageRejection.aiGenerated.retryable)
+        XCTAssertFalse(ProfileImageRejection.aiGenerated.linksGuidelines)
+        let rejected = ProfileImagePickerState.rejected(preview: "p", reason: .aiGenerated)
+        XCTAssertFalse(rejected.showsRetry)
+        XCTAssertEqual(rejected.chooseLabel, "Choose another")
+        XCTAssertTrue(rejected.showsChoose)
+        XCTAssertEqual(rejected.rejection, .aiGenerated, "the views offer Cancel for every rejection")
+        XCTAssertFalse(rejected.showsRemove)
+        XCTAssertFalse(rejected.showsReposition)
+        let ai = ProfileImagePickerState.done(preview: "p", ai: true)
+        XCTAssertFalse(ai.showsAiLabel(for: .private), "never on the private picture")
+        XCTAssertTrue(ai.showsAiLabel(for: .public))
+        XCTAssertFalse(ProfileImagePickerState.done(preview: "p", ai: false).showsAiLabel(for: .public))
+        XCTAssertEqual(ProfileImageCopy.cardBackgroundAiSuffix, ", background AI generated")
     }
 
     func testCopyIsTheWebWording() {

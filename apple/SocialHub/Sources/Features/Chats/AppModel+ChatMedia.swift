@@ -135,6 +135,25 @@ extension AppModel {
         pending.details = details
         state.conversations[c].messages.append(pending)
         Task { @MainActor in
+            // Voice messages: the transcript made on this device since Stop goes inside the same
+            // message. Waits at most until 10 s after Stop, never for a model that isn't ready
+            // (SenderTranscriptRule; docs/specs/voice-transcription.md "C").
+            let outgoing = await TranscriptStore.shared.withSenderTranscripts(attachments)
+            var shownItems = attached
+            for (offset, item) in outgoing.enumerated() where shownItems.indices.contains(offset) {
+                shownItems[offset].transcript = item.transcript
+            }
+            if outgoing.contains(where: { $0.transcript != nil }) {
+                let shown = shownItems
+                patchMessage(chatId, pendingId) { message in
+                    guard var media = message.media else { return }
+                    let start = media.count - shown.count
+                    for (offset, item) in shown.enumerated() where media.indices.contains(start + offset) {
+                        media[start + offset].transcript = item.transcript
+                    }
+                    message.media = media
+                }
+            }
             var items: [(PreparedPostMedia, blur: String?, filename: String?)] = []
             do {
                 if let early { items = early.map { ($0.prepared, $0.blur, $0.filename) } }
@@ -153,7 +172,7 @@ extension AppModel {
             guard let live = guest.live else {
                 // The demo: kept on this device.
                 removeMessage(chatId, pendingId)
-                _ = try? state.sendDemoMedia(items, attachments: attachments, files: files, caption: text, to: chatId, folder: chatMediaFolder)
+                _ = try? state.sendDemoMedia(items, attachments: outgoing, files: files, caption: text, to: chatId, folder: chatMediaFolder)
                 if let chat = state.conversations.firstIndex(where: { $0.id == chatId }),
                    let index = state.conversations[chat].messages.indices.last {
                     state.conversations[chat].messages[index].details = details
@@ -161,9 +180,9 @@ extension AppModel {
                 for item in items { files.remove(item.0.id) }
                 return
             }
-            let local = items.map { ChatMediaLogic.item($0.0, files: files, blur: $0.blur, filename: $0.filename) } + attached
+            let local = items.map { ChatMediaLogic.item($0.0, files: files, blur: $0.blur, filename: $0.filename) } + shownItems
             patchMessage(chatId, pendingId) { $0.media = local; $0.upload = MessageUpload(phase: .uploading) }
-            ChatMediaCache.shared.sending[pendingId] = (chatId, text, items, attachments, expiry, replyTo)
+            ChatMediaCache.shared.sending[pendingId] = (chatId, text, items, outgoing, expiry, replyTo)
             await uploadChatMedia(pendingId, live: live)
         }
     }

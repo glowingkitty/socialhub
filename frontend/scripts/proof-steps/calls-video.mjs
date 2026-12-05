@@ -8,7 +8,7 @@ export default async function steps(page, { caption, checkpoint }) {
   await page.getByRole("log", { name: "Messages" }).waitFor();
   caption("The chat header has a voice and a video call button");
   await pause(page, 1400);
-  await page.getByRole("button", { name: "Video call with Lena" }).click();
+  await page.getByRole("button", { name: "Call Lena" }).click({ button: "right" });
   caption("A video call: your camera in the corner, Lena's full screen");
   await screen(page).getByRole("status").filter({ hasText: /^0:0\d$/ }).waitFor({ timeout: 10_000 });
   await pause(page, 2200);

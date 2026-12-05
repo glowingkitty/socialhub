@@ -99,7 +99,7 @@ fn default_group_checks() -> Window {
     Window::new(Some(10), Some(60), Some(200))
 }
 fn default_group_members() -> usize {
-    100
+    20
 }
 fn default_interest_checks() -> Window {
     Window::new(Some(20), Some(60), Some(200))
@@ -178,8 +178,8 @@ pub struct Limits {
     pub guest_daily_connections: i64,
     /// Total answered voice/video time per guest per UTC day.
     pub guest_daily_call_minutes: u32,
-    /// Most members of one chat, the creator included (v1: 100). A chat with a guest in it
-    /// stays at `anonymous::GROUP_LIMIT` (5).
+    /// Most members of one group, the creator and guests included: 20 (owner, 5 Dec 2026). One
+    /// value for every group; links stop admitting at it and pending requests wait for room.
     #[serde(default = "default_group_members")]
     pub group_members: usize,
     /// Monthly and daily posting quotas per plan (docs/specs/subscriptions.md). They apply on
@@ -221,9 +221,7 @@ pub struct Limits {
 
 /// Group invite links: who may join how fast, and how large such a group may get.
 ///
-/// Decision (5 Dec 2026): a group that has (or had) an invite link allows guests up to the
-/// normal group size ([`Limits::group_members`], 100) instead of the 5-member rule for groups
-/// with a guest added by hand. Guests stay text-only (no photos, videos or files), joining is
+/// Every group, guests included, holds at most [`Limits::group_members`] (20). Guests stay text-only (no photos, videos or files), joining is
 /// rate limited per link, per joiner and per address, a group holds at most
 /// `pending_per_group` open join requests, and someone an admin removed cannot come back
 /// through the link.

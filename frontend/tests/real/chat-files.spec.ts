@@ -81,9 +81,9 @@ test('voice messages and 50 / 100 MB files between two accounts, one-to-one and 
     await expect(voice).toBeVisible({ timeout: 60_000 });
     // The sender's waveform came inside the encrypted message.
     // The sender's waveform, resampled to the bubble's width (every bar visible, none cut off).
-    await expect.poll(() => voice.locator('.cf-wave > span').count()).toBeGreaterThanOrEqual(16);
-    // Received on the web: transcripts are made on the device in the native app.
-    await expect(voice.getByText(/Transcripts are made on your device in the SocialHub app/)).toBeVisible();
+    await expect.poll(() => voice.locator('.cf-bars[data-layer="base"] > span').count()).toBeGreaterThanOrEqual(16);
+    // Received on the web without a transcript: the native app makes them (the web never transcribes).
+    await expect(voice.getByText('Open the app to transcribe')).toBeVisible();
     await expect(bobPage.getByRole('button', { name: /Transcribe/ })).toHaveCount(0);
     await voice.getByRole('button', { name: 'Play voice message' }).click();
     await expect.poll(() => voice.getByRole('slider').getAttribute('aria-valuenow').then(Number), { timeout: 30_000 }).toBeGreaterThan(0);
@@ -126,10 +126,12 @@ test('voice messages and 50 / 100 MB files between two accounts, one-to-one and 
     await page.getByRole('button', { name: 'Start a new chat' }).click();
     await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: /New group/ }).click({ timeout: 30_000 });
     const dialog = page.getByRole('dialog', { name: 'New group' });
-    await dialog.getByRole('checkbox', { name: new RegExp(bob.username) }).click();
+    await dialog.getByLabel('Group name').fill('Voice notes');
     await dialog.getByRole('button', { name: 'Next' }).click();
-    await page.getByRole('dialog', { name: 'Name your group' }).getByLabel('Group name').fill('Voice notes');
-    await page.getByRole('dialog', { name: 'Name your group' }).getByRole('button', { name: 'Create group' }).click();
+    const invite = page.getByRole('dialog', { name: 'Invite people' });
+    await invite.getByRole('searchbox').fill(bob.username);
+    await invite.getByRole('checkbox', { name: new RegExp(bob.username) }).click();
+    await invite.getByRole('button', { name: 'Create group' }).click();
     await expect(page.getByRole('link', { name: 'Group info for Voice notes' })).toBeVisible({ timeout: 60_000 });
     await bobPage.goto('/#chats');
     await opened(bobPage);

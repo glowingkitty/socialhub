@@ -2399,6 +2399,22 @@ pub const MAX_CHAT_MEDIA: usize = 10;
 pub const MAX_CHAT_FILE: u64 = 100 * 1024 * 1024;
 /// Most waveform bars in a voice message (each 0…255, computed on the sender's device).
 pub const MAX_WAVEFORM: usize = 128;
+/// Longest transcript sent with a voice message (made on the sender's device, encrypted with it).
+pub const MAX_TRANSCRIPT_CHARS: usize = 20_000;
+/// A voice message's optional transcript: `{text, lang?}`, made on the sender's device
+/// (docs/specs/voice-transcription.md "Voice messages"); it travels only inside the encrypted
+/// message, like the waveform.
+fn transcript_ok(v: &Value) -> bool {
+    v.is_null()
+        || (v["text"]
+            .as_str()
+            .is_some_and(|t| t.chars().count() <= MAX_TRANSCRIPT_CHARS)
+            && v["lang"].as_str().map_or(v["lang"].is_null(), |l| {
+                l.len() <= 16 && l.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+            })
+            && v.as_object()
+                .is_some_and(|o| o.keys().all(|k| k == "text" || k == "lang")))
+}
 /// A chat media item names this conversation's media and gives a plausible size. Photos and
 /// videos (`chat` objects with sizes) or a voice message / any file (`chat_file`, one object).
 fn check_chat_media(chat_id: &str, item: &Value) -> Result<()> {
@@ -2422,7 +2438,8 @@ fn check_chat_media(chat_id: &str, item: &Value) -> Result<()> {
                     && waveform.is_some_and(|w| w.len() <= MAX_WAVEFORM
                         && w.iter().all(|v| v.as_u64().is_some_and(|n| n <= 255)))
                     && mime_ok(&item["mime"])
-                    && name_ok(&item["filename"]),
+                    && name_ok(&item["filename"])
+                    && transcript_ok(&item["transcript"]),
                 "invalid_chat_media"
             );
             return Ok(());
@@ -2482,6 +2499,19 @@ pub fn verify_packet(person: &Value, packet: &Value) -> Result<()> {
 mod tests {
     use super::*;
     use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn voice_transcripts_are_bounded_and_optional() {
+        assert!(transcript_ok(&Value::Null));
+        assert!(transcript_ok(&json!({"text": "Bis gleich!", "lang": "de"})));
+        assert!(transcript_ok(&json!({"text": "Hi"})));
+        assert!(!transcript_ok(
+            &json!({"text": "x".repeat(MAX_TRANSCRIPT_CHARS + 1)})
+        ));
+        assert!(!transcript_ok(&json!({"text": "Hi", "lang": "de; drop"})));
+        assert!(!transcript_ok(&json!({"text": "Hi", "audio": "…"})));
+        assert!(!transcript_ok(&json!({"lang": "de"})));
+    }
     #[derive(Default)]
     struct Mock {
         requests: Arc<Mutex<Vec<Request>>>,

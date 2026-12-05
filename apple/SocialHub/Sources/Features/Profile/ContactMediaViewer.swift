@@ -21,6 +21,8 @@ struct VisibleProfileMedia {
     /// A background's header crop: full screen shows what the header shows (older backgrounds
     /// stored whole are cut to it; docs/specs/profile-images.md "Crop before upload").
     var crop: CropPoint? = nil
+    /// Labelled AI generated (a public picture or a background; never a private picture).
+    var ai = false
 }
 
 struct ReadOnlyProfileMediaViewer: View {
@@ -30,7 +32,7 @@ struct ReadOnlyProfileMediaViewer: View {
 
     var body: some View {
         FullProfileMediaViewer(title: selection.kind == .picture ? "Profile picture" : "Profile background",
-                               picture: true, origin: selection.origin, close: close) {
+                               picture: true, ai: selection.ai, origin: selection.origin, close: close) {
             FullscreenProfilePicture { expanded in
                 if selection.kind == .background {
                     CroppedProfileMedia(path: selection.path, shape: .header, point: selection.crop ?? .center)
@@ -72,6 +74,9 @@ struct FullProfileMediaViewer<Content: View>: View {
     @Environment(\.reducedMotion) private var reduced
     let title: String
     var picture = false
+    /// "AI generated" (owner, 5 Dec 2026): the post viewer's label (`AiLabel`, PostMediaViewer),
+    /// top right, level with Close (web `ViewerAiLabel` in the `.av-heading` row).
+    var ai = false
     var origin: CGRect?
     let close: () -> Void
     @ViewBuilder var content: () -> Content
@@ -125,6 +130,9 @@ struct FullProfileMediaViewer<Content: View>: View {
         HStack {
             Text(title).font(.lexend(19, .semibold)).accessibilityAddTraits(.isHeader)
             Spacer()
+            if picture, ai {
+                AiLabel().allowsHitTesting(false).padding(.trailing, 4)
+            }
             if picture {
                 ProfileButton(title: "Close", kind: .outline, action: dismiss)
             } else {

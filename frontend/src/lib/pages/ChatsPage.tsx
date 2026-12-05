@@ -61,12 +61,15 @@ import { isRequestChat, REQUEST_CHAT_PREFIX, syncRequestChats } from "#lib/reque
 import { avatarSrc } from "#lib/media";
 import NewGroupDialog from "#lib/components/NewGroupDialog";
 import GroupInfo from "#lib/components/GroupInfo";
-import { canCreateGroups, chatAvatar, groupCandidates, groups, isGroup, systemText } from "#lib/group-chats";
+import GroupChatTop from "#lib/components/GroupChatTop";
+import { GroupInviteDialog } from "#lib/components/GroupInviteLink";
+import { canCreateGroups, chatAvatar, groupCandidates, groups, isGroup, isGroupAdmin, recentGroupCandidates, systemText } from "#lib/group-chats";
 import ChatMediaGrid from "#lib/components/ChatMediaGrid";
 import ChatMediaViewer from "#lib/components/ChatMediaViewer";
 import { adoptLocalChatMedia, isChatMediaFile, localChatMedia, prepareChatMedia, storeDemoChatMedia, type ChatItem, type PreparedChatMedia } from "#lib/chat-media";
 import { prepareChatFile, type PreparedChatFile } from "#lib/chat-files";
 import ChatFiles from "#lib/components/ChatFiles";
+import ChatCallButton from "#lib/components/ChatCallButton";
 import type { ChatMediaPolicy, LinkPreview, Message, MessageAction } from "#lib/types";
 import { applyFixtureMessageAction } from "#lib/fixture-messages";
 import { ChatMessageActions, ChatMessageDialog, MediaExpiryTile, Quote } from "#lib/components/ChatMessageActions";
@@ -96,7 +99,6 @@ export default function ChatsPage({
   onClose,
 }: Props) {
   useStore();
-  const chatOptionsId = useId();
   const pinDescriptionId = useId();
   const [showLatest, setShowLatest] = useState(false);
 
@@ -106,6 +108,9 @@ export default function ChatsPage({
     // Group chats: the "New group" dialog (from the chooser) and the open chat's group info.
     newGroup: false,
     groupInfo: false,
+    /** The full-screen chat info page ("…" in the header). */
+    chatInfo: false,
+    groupInvite: false,
     // The full-screen viewer of a chat photo or video.
     viewer: null as null | { messageId: string; index: number; once?: boolean },
     reply: null as Message | null,
@@ -931,41 +936,23 @@ export default function ChatsPage({
                     </small>
                   </span>
                 </a>
+                {/* Top right (owner, 5 Dec 2026, like Telegram): "…" opens the chat info page,
+                    then the one call button, rightmost (tap: voice, hold: video). */}
+                {isRequestChat(selected) ? null : (
+                  <button type="button" className="sc-chatspage chat-call chat-more" aria-label="Chat info" title="Chat info"
+                    data-testid="chat-info-open" onClick={() => (state.chatInfo = true)}>
+                    <CallIcon name="more" size={22} />
+                  </button>
+                )}
                 {!isGroup(selected) && !isRequestChat(selected) ? (
                   calls.minimized && callInChat(selected.id) ? (
                     <CallHeaderControl call={calls.current!} />
                   ) : (
-                    <span className="sc-chatspage chat-calls">
-                      <button
-                        type="button"
-                        className="sc-chatspage chat-call"
-                        aria-label={`Voice call with ${selected.title}`}
-                        title="Voice call"
-                        disabled={!!calls.current && calls.current.phase !== "ended"}
-                        onClick={() => void startCall(selected!.id, "audio")}
-                      >
-                        <CallIcon name="phone" size={22} />
-                      </button>
-                      <button
-                        type="button"
-                        className="sc-chatspage chat-call"
-                        aria-label={`Video call with ${selected.title}`}
-                        title="Video call"
-                        disabled={!!calls.current && calls.current.phase !== "ended"}
-                        onClick={() => void startCall(selected!.id, "video")}
-                      >
-                        <CallIcon name="video" size={22} />
-                      </button>
-                    </span>
+                    <ChatCallButton name={selected.title}
+                      disabled={!!calls.current && calls.current.phase !== "ended"}
+                      onCall={(media) => void startCall(selected!.id, media)} />
                   )
                 ) : null}
-                {isRequestChat(selected) ? null : <button type="button" className="chat-call" aria-label="Chat options" popoverTarget={chatOptionsId}>•••</button>}
-                <div id={chatOptionsId} popover="auto" className="chat-message-options">
-                  <button type="button" className="button outline" disabled={!selected.messages.length} onClick={(event) => {
-                    event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
-                    state.messageDialog = { kind: "clear", messages: [] };
-                  }}>Clear chat</button>
-                </div>
               </header>
               {state.checked && <div className="chat-message-toolbar" aria-label="Message selection">
                 <button type="button" className="button outline" onClick={() => (state.checked = null)}>Cancel</button>
@@ -1008,6 +995,12 @@ export default function ChatsPage({
                   {remoteChats ? "End-to-end encrypted conversation" : "Demo conversation · saved on this device"}
                 </p>
                 {meetingLine && <p className="sc-chatspage system-line" data-system="meeting">{meetingLine}</p>}
+                {isGroup(selected) && isGroupAdmin(selected) ? (
+                  <GroupChatTop members={selected.personIds.length + 1} requests={selected.group?.joinRequests ?? []}
+                    onInvite={() => { state.groupInvite = true; }}
+                    onAccept={async (request) => { await groups().approveJoin(selected!.id, request); notify("Added to the group"); }}
+                    onDecline={async (request) => { await groups().declineJoin(selected!.id, request); notify("Request declined"); }} />
+                ) : null}
                 {selected.group?.pending ? (
                   <p role="status" className="sc-chatspage device-note group-pending">
                     This device is being added to the group. Open SocialHub on one of your other devices, or wait for an admin.
@@ -1259,6 +1252,7 @@ export default function ChatsPage({
       {state.newGroup ? (
         <NewGroupDialog
           people={groupCandidates("")}
+          recent={recentGroupCandidates()}
           onCreate={(name, ids, photo) => groups().create(name, ids, photo)}
           onCreated={(id) => {
             state.newGroup = false;
@@ -1317,6 +1311,16 @@ export default function ChatsPage({
           state.messageDialog = null;
         }}
       />}
+      {selected && state.groupInvite && isGroup(selected) ? (
+        <GroupInviteDialog groupName={selected.title} members={selected.personIds.length + 1} onNotice={notify}
+          onClose={() => { state.groupInvite = false; }}
+          actions={{
+            load: () => groups().inviteLink(selected!.id),
+            create: (options) => groups().createInviteLink(selected!.id, options),
+            update: (options) => groups().updateInviteLink(selected!.id, options),
+            revoke: () => groups().revokeInviteLink(selected!.id),
+          }} />
+      ) : null}
       {selected && state.groupInfo && isGroup(selected) ? (
         <GroupInfo
           chat={selected}

@@ -144,3 +144,6 @@ dialog.group-info-dialog::backdrop {
   font-size: 0.75rem;
   color: var(--muted);
 }
+.ng-invite[data-component] > .ng-note {
+  margin: 0 0 1rem;
+}

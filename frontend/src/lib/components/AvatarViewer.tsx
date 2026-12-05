@@ -13,6 +13,7 @@
  */
 import { useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import Modal from "#lib/Modal";
+import { AiLabel } from "./MediaBadges";
 import { easeInOut, fadeDuration, pageDuration, reducedMotion } from "#lib/motion";
 import "./AvatarViewer.css";
 
@@ -71,6 +72,16 @@ type Props = Omit<ComponentProps<"dialog">, "onClose" | "children"> & {
   header: (close: () => void) => ReactNode;
   children: ReactNode;
 };
+
+/**
+ * "AI generated" on a full-screen profile picture or background (owner, 5 Dec 2026): the post
+ * viewer's label (PostMediaViewer `.viewer-ai`, the same `AiLabel`), top right, level with Close.
+ * Callers put it in their heading row just before Close. Never for a private picture (it can't be
+ * AI generated); a private background can carry it.
+ */
+export function ViewerAiLabel() {
+  return <AiLabel className="viewer-ai ai-badge" />;
+}
 
 export default function AvatarViewer({ onClose, origin, header, children, className, ...props }: Props) {
   const backdropRef = useRef<HTMLDivElement>(null);

@@ -207,10 +207,10 @@ fn a_voice_call_rings_connects_with_sealed_signals_and_leaves_a_history_line() {
         alice.call_record(&chat, &call_id, "audio", "ringing", 0),
         "invalid_reason",
     );
-    assert_eq!(line["body"]["text"], "Call ended · 4 min 12 s");
+    assert_eq!(line["body"]["text"], "Voice call · 4 min 12 s");
     assert_eq!(line["body"]["call"]["outcome"], "completed");
     assert_eq!(line["body"]["call"]["seconds"], 252);
-    assert!(!stored(&s).contains("Call ended"));
+    assert!(!stored(&s).contains("Voice call ·"));
 }
 
 #[test]

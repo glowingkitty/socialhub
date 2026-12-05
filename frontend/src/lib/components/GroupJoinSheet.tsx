@@ -18,6 +18,7 @@ import { goto } from "#lib/router";
 import { useStore } from "#lib/store";
 import { avatarPlaceholder } from "#lib/media";
 import GroupJoinPanel, { type JoinStage } from "./GroupJoinPanel";
+import type { JoinWaiting } from "#lib/group-invite";
 import "./GroupJoinSheet.css";
 
 /** The blurred chat behind the sheet: the group's header and a few message shapes. */
@@ -42,6 +43,7 @@ export default function GroupJoinSheet() {
   const link = groupInvite.link;
   const [preview, setPreview] = useState<GroupInvitePreview | null>(null);
   const [stage, setStage] = useState<JoinStage>("loading");
+  const [waiting, setWaiting] = useState<JoinWaiting>("device");
   const [error, setError] = useState("");
   const [closing, setClosing] = useState(false);
   const opened = useRef<string | null>(null);
@@ -97,7 +99,11 @@ export default function GroupJoinSheet() {
     setStage("joining");
     try {
       if (!hasLocalProfile()) acceptLocalProfile(name);
-      const chatId = await groups().joinInvite(link, () => active.current === operation && setStage("waiting"));
+      const chatId = await groups().joinInvite(link, (reason) => {
+        if (active.current !== operation) return;
+        setWaiting(reason);
+        setStage("waiting");
+      });
       if (active.current !== operation) return;
       opened.current = chatId;
       await goto(sectionHref("chats", { preservePanel: false, query: { panel: `chat:${chatId}` } }));
@@ -117,7 +123,7 @@ export default function GroupJoinSheet() {
       <Modal className="local-profile-sheet group-join-sheet" aria-labelledby="group-join-title" animateOpening={false}
         onClose={close} data-closing={closing || undefined}
         onAnimationEnd={(event) => { if (closing && event.currentTarget === event.target) close(); }}>
-        <GroupJoinPanel preview={preview} stage={stage} error={error} needsProfile={!hasLocalProfile() && !localProfile.username}
+        <GroupJoinPanel preview={preview} stage={stage} waiting={waiting} error={error} needsProfile={!hasLocalProfile() && !localProfile.username}
           initialName={localProfile.name} onJoin={(name) => void join(name)} onClose={close} />
       </Modal>
     </>

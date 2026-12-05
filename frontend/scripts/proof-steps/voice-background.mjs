@@ -42,7 +42,7 @@ export default async function steps(page, { caption, checkpoint }) {
   await pause(page, 1500);
   await checkpoint?.("back");
   caption("A call waits until the voice message is finished");
-  await page.getByRole("button", { name: "Voice call with Christopher" }).click();
+  await page.getByRole("button", { name: "Call Christopher" }).click();
   await pause(page, 1500);
   await checkpoint?.("finish-first");
   await page.getByRole("alertdialog").getByRole("button", { name: "OK" }).click();

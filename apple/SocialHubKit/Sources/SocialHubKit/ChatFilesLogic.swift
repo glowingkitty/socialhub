@@ -18,8 +18,12 @@ public struct ChatFileUpload: Sendable, Equatable {
     public var mime: String
     public var duration: Double?
     public var waveform: [Int]?
-    public init(kind: Kind, data: Data, filename: String, mime: String, duration: Double? = nil, waveform: [Int]? = nil) {
+    /// Voice messages: made on this device right after recording (Voz), sent encrypted with the audio.
+    public var transcript: VoiceTranscript?
+    public init(kind: Kind, data: Data, filename: String, mime: String, duration: Double? = nil, waveform: [Int]? = nil,
+                transcript: VoiceTranscript? = nil) {
         self.kind = kind; self.data = data; self.filename = filename; self.mime = mime; self.duration = duration; self.waveform = waveform
+        self.transcript = transcript
     }
 
     /// The item inside `chat_send_media` (web-core turns `duration` into milliseconds).
@@ -27,7 +31,8 @@ public struct ChatFileUpload: Sendable, Equatable {
         switch kind {
         case .audio:
             return ["handle": .string(handle), "kind": .string("audio"), "duration": duration.map(JSONValue.number) ?? .null,
-                    "waveform": .array((waveform ?? []).map { .number(Double($0)) }), "mime": .string(mime), "filename": .string(filename)]
+                    "waveform": .array((waveform ?? []).map { .number(Double($0)) }), "mime": .string(mime), "filename": .string(filename),
+                    "transcript": transcript.map { ["text": .string($0.text), "lang": $0.lang.map(JSONValue.string) ?? .null] } ?? .null]
         case .file:
             return ["handle": .string(handle), "kind": .string("file"), "mime": .string(mime), "filename": .string(filename)]
         }
@@ -190,4 +195,18 @@ public enum TranscriptionLogic {
         return text
     }
     public static func key(message: String, index: Int) -> String { "\(message)/\(index)" }
+}
+
+/// A voice message's transcript (docs/specs/voice-transcription.md; web `VoiceTranscript`).
+public struct VoiceTranscript: Codable, Hashable, Sendable {
+    public var text: String
+    /// BCP 47 language tag when known.
+    public var lang: String?
+    public init(text: String, lang: String? = nil) { self.text = text; self.lang = lang }
+
+    /// The bubble shows the first line; "Show more" expands the rest.
+    public var firstLine: String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.split(whereSeparator: \.isNewline).first.map(String.init) ?? trimmed
+    }
 }

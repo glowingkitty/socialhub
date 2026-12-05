@@ -52,7 +52,7 @@ fn signal_context(chat: &str, call: &str, epoch: &str) -> Value {
 }
 
 /// A call's line in the history (the encrypted message's `text`, also what older apps show):
-/// "Voice call started", "Call ended · 4 min 12 s", "Missed video call", "Declined voice call", …
+/// "Voice call started", "Voice call · 4 min 12 s", "Missed video call", "Declined voice call", …
 pub fn call_line(media: &str, outcome: &str, seconds: u64) -> String {
     let kind = if media == "video" {
         "video call"
@@ -66,11 +66,11 @@ pub fn call_line(media: &str, outcome: &str, seconds: u64) -> String {
     };
     match outcome {
         "started" => format!("{title} started"),
-        "completed" => format!("Call ended · {}", call_duration(seconds)),
+        "completed" => format!("{title} · {}", call_duration(seconds)),
         "declined" => format!("Declined {kind}"),
-        "cancelled" => "Call cancelled".into(),
+        "cancelled" => format!("{title} cancelled"),
         "busy" => format!("{title} · busy"),
-        "failed" => "Call failed".into(),
+        "failed" => format!("{title} failed"),
         _ => format!("Missed {kind}"),
     }
 }
@@ -342,19 +342,20 @@ mod tests {
         assert_eq!(call_line("video", "started", 0), "Video call started");
         assert_eq!(
             call_line("audio", "completed", 252),
-            "Call ended · 4 min 12 s"
+            "Voice call · 4 min 12 s"
         );
-        assert_eq!(call_line("audio", "completed", 240), "Call ended · 4 min");
-        assert_eq!(call_line("video", "completed", 48), "Call ended · 48 s");
+        assert_eq!(call_line("audio", "completed", 240), "Voice call · 4 min");
+        assert_eq!(call_line("video", "completed", 48), "Video call · 48 s");
         assert_eq!(
             call_line("audio", "completed", 3725),
-            "Call ended · 1 h 2 min"
+            "Voice call · 1 h 2 min"
         );
-        assert_eq!(call_line("audio", "completed", 3600), "Call ended · 1 h");
+        assert_eq!(call_line("audio", "completed", 3600), "Voice call · 1 h");
         assert_eq!(call_line("audio", "busy", 0), "Voice call · busy");
-        assert_eq!(call_line("audio", "failed", 0), "Call failed");
+        assert_eq!(call_line("audio", "failed", 0), "Voice call failed");
+        assert_eq!(call_line("video", "cancelled", 0), "Video call cancelled");
         assert_eq!(call_line("audio", "missed", 0), "Missed voice call");
         assert_eq!(call_line("video", "declined", 0), "Declined video call");
-        assert_eq!(call_line("audio", "cancelled", 0), "Call cancelled");
+        assert_eq!(call_line("audio", "cancelled", 0), "Voice call cancelled");
     }
 }

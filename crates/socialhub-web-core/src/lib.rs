@@ -860,7 +860,7 @@ impl<T: Transport + Clone> Session<T> {
                         .into_iter()
                         .flatten()
                         // Voice messages add their waveform; files their name, type and size.
-                        .map(|m| json!({"kind":m["kind"],"width":m["width"],"height":m["height"],"duration":m["duration_ms"].as_u64().map(|ms| ms as f64 / 1000.0),"blur":m["blur"],"filename":m["filename"],"mime":m["mime"].as_str().map(|_| m["mime"].clone()).unwrap_or_else(|| m["file"]["mime"].clone()),"size":m["file"]["size"],"waveform":m["waveform"]}))
+                        .map(|m| json!({"kind":m["kind"],"width":m["width"],"height":m["height"],"duration":m["duration_ms"].as_u64().map(|ms| ms as f64 / 1000.0),"blur":m["blur"],"filename":m["filename"],"mime":m["mime"].as_str().map(|_| m["mime"].clone()).unwrap_or_else(|| m["file"]["mime"].clone()),"size":m["file"]["size"],"waveform":m["waveform"],"transcript":m["transcript"]}))
                         .collect();
                     message["media"] = json!(media);
                     message["attachment"] = message["body"]["attachment"]["filename"].clone();
@@ -999,12 +999,23 @@ impl<T: Transport + Clone> Session<T> {
             "group_link" => self.authed(|c| c.group_link(arg(args, "id")?))?,
             "group_link_create" => {
                 let (days, max) = (args["expires_in_days"].as_i64(), args["max_joins"].as_i64());
-                let reset = args["reset"] == true;
-                self.authed(|c| c.group_link_create(arg(args, "id")?, reset, bytes, days, max))?
+                let (reset, approval) = (args["reset"] == true, args["approval"].as_bool());
+                self.authed(|c| {
+                    c.group_link_create(arg(args, "id")?, reset, bytes, days, max, approval)
+                })?
             }
             "group_link_settings" => {
                 let (days, max) = (args["expires_in_days"].as_i64(), args["max_joins"].as_i64());
-                self.authed(|c| c.group_link_settings(arg(args, "id")?, days, max))?
+                let approval = args["approval"].as_bool();
+                self.authed(|c| c.group_link_settings(arg(args, "id")?, days, max, approval))?
+            }
+            // Admins: the open requests with the names people gave; Accept and Decline.
+            "group_link_requests" => self.authed(|c| c.group_link_requests(arg(args, "id")?))?,
+            "group_link_approve" => {
+                self.authed(|c| c.group_link_approve(arg(args, "id")?, arg(args, "request")?))?
+            }
+            "group_link_decline" => {
+                self.authed(|c| c.group_link_decline(arg(args, "id")?, arg(args, "request")?))?
             }
             "group_link_preview" => {
                 let photo = if args["remove_photo"] == true { Some(None) } else { bytes.map(Some) };
@@ -1106,7 +1117,12 @@ impl<T: Transport + Clone> Session<T> {
                                 .filter_map(|v| v.as_f64())
                                 .map(|v| v.round().clamp(0.0, 255.0) as u64)
                                 .collect();
-                            json!({"kind":"audio","duration_ms":duration_ms,"waveform":bars,"mime":m["mime"],"filename":m["filename"],"file":file})
+                            let mut item = json!({"kind":"audio","duration_ms":duration_ms,"waveform":bars,"mime":m["mime"],"filename":m["filename"],"file":file});
+                            // The sender's on-device transcript, sent encrypted with the audio.
+                            if let Some(text) = m["transcript"]["text"].as_str().filter(|t| !t.trim().is_empty()) {
+                                item["transcript"] = json!({"text": text, "lang": m["transcript"]["lang"]});
+                            }
+                            item
                         }
                         Some("file") => {
                             json!({"kind":"file","filename":m["filename"],"mime":m["mime"],"size":file["size"],"file":file})

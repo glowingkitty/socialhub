@@ -109,7 +109,8 @@ never printed; `--config FILE` or `SOCIALHUB_APPLE_REMOTE_ENV` for another file)
 `SSH_TARGET`, `MAC_REPO` (checkout on the Mac), `DEVELOPMENT_TEAM`, `ASC_KEY_ID`, `ASC_ISSUER_ID`,
 `ASC_KEY_PATH` (the `.p8` on the Mac), `SOCIALHUB_BUILD_KEYCHAIN`, `SOCIALHUB_BUILD_KEYCHAIN_PASSWORD_FILE`
 (a file on the Mac), `SOCIALHUB_MAC_XCODE_LOCK` (the Mac's shared Xcode lock); optional
-`DEVELOPER_DIR`, `SOCIALHUB_API_URL`. Then it:
+`DEVELOPER_DIR`, `SOCIALHUB_API_URL`, `DESERT_ANT_API_KEY` (the Voz production key, baked into
+Info.plist and redacted from the logs; unset: Voz runs in development mode). Then it:
 1. refuses unless local `HEAD` is on `origin/main` (push first), and checks the Mac answers over
    SSH ("offline or asleep": wake the Mac, check Tailscale);
 2. moves the Mac checkout to exactly that commit (`git checkout --detach`); local Mac commits or
@@ -211,6 +212,14 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `-SHVerifyCardReplaced`). The picture comparison itself (`FaceMatch.comparePhotos` →
   `sh_face_compare_photos`) is the shared Rust code tested on Linux and through the web; the
   `-SHFakePhotoMatch same|different|unsure` flag stands in for it in UI tests.
+- AI labels on profile media and the AI-generated private picture (5 Dec 2026, owner rule): kit
+  `ProfileImagesTests.testAnAiGeneratedPrivatePictureIsRefusedWithoutTryAgain` (the
+  `image_ai_generated` mapping, the new sentence, no Try again, `showsAiLabel(for:)` never for the
+  private picture; compiled on Linux with `swift build --build-tests`, not run) and UI test
+  `ProfileImagesUITests.testAiGeneratedPrivatePictureOffersOnlyChooseAnotherAndCancel` (new
+  preview variant `privateDoneAi`, screenshot `profile-image-picker-privateDoneAi`). The new web
+  reference states `profile-header-ai-*`, `profile-card-ai-*` and `fullscreen-profile-picture-ai`
+  in `frontend/scripts/apple-reference.mjs` have no native screenshot yet (no Mac test runs).
 - Cross-posting through Buffer (5 Dec 2026, owner request; web/server/core `8e6b1ee8`): kit
   `CrosspostTests` (5) and the updated `SettingsGroupsTests` (compiled on Linux with
   `swift build --build-tests`; the Linux test runner crashes in test discovery at the existing
@@ -296,6 +305,29 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   web's `tests/real/profile-images.spec.ts` / `profile-backgrounds.spec.ts` against the same core
   ops, and by the kit's prepare-call tests).
 
+- On-device transcription with Voz (5 Dec 2026, docs/specs/voice-transcription.md Phase 2): the
+  sender's device transcribes right after Stop and sends the transcript inside the message (waits
+  at most 10 s after Stop, never for a model that isn't ready); received voice messages without one
+  are transcribed automatically and saved encrypted; the model arrives by Background Assets
+  (`SocialHubAssets` extension) or the app's own download, no prompt. Kit:
+  `OnDeviceTranscriptionTests` (`VozAssetsTests`, `TranscriptionLanguageTests`,
+  `SenderTranscriptRuleTests`, `TranscriptLookupTests`, `RoutedSpeechTests`); the kit compiled on
+  Linux with `swift build --build-tests`, tests not run. UI: `TranscriptionUITests` (fake engine
+  `-SHTestTranscriber`: hold-and-release sends with the transcript under the sent voice message;
+  a seeded received voice message gets its transcript without a tap; `-SHTestTranscriberDownloading`
+  shows `speech-model-progress`). On a device: the Background Assets download after a TestFlight
+  install (Settings → the note shows the percentage), the first transcription after install
+  (Neural Engine specialisation 10–30 s), German and English quality, a Mac build without the app
+  group capability (falls back to the SDK download).
+- Voice message playback (5 Dec 2026, Marco, like Telegram; web `351dc0c`): the bright played part
+  of the waveform moves every frame (TimelineView reading the player), tap or drag seeks; one voice
+  message plays at a time and the next voice message from the same sender starts by itself and
+  scrolls into view (kit `VoicePlayback`, same rule as web `voice-playback.ts`); the transcript's
+  first line with Show more (`voice-transcript-more`). Kit: `VoicePlaybackTests`. UI:
+  `VoicePlaybackUITests` (autoplay of two consecutive own voice messages; starting one pauses the
+  other; a text in between stops the chain). Parity: the web shows "Open the app to transcribe"
+  under received messages without a transcript; Apple transcribes them instead (allowed: the web
+  never transcribes).
 - About me story (5 Dec 2026, owner request; web `1945ae5`, server/core `d3599ad`): new
   `AboutStoryUITests` (`testPromptCardsAreAddedReorderedEditedAndDeleted`: add three prompt cards,
   Move up / Move down, drag the handle above the first card, edit with the n/250 count, delete,
@@ -2348,6 +2380,33 @@ code; Vision is the OS's own face framework, list item "System frameworks" is no
 list, so this is recorded here as an existing, accepted platform difference from 28 Nov 2026);
 toast vs native notice wording "this device" (platform convention). Defects: none known; the
 native screenshot `verify-card-replaced` is compared when the UI test first runs on the Mac.
+## AI labels on profile media (5 Dec 2026)
+
+Owner rule: the private profile picture is always a real photo (the server refuses an AI-generated
+one, `422: image_ai_generated`); the public picture and both backgrounds may be AI generated and
+are always labelled.
+
+- Rejection: "AI-generated images aren’t allowed as your private profile picture, because people
+  you’ve met need to recognise you." with only "Choose another" and "Cancel" (kit
+  `ProfileImageRejection.aiGenerated` = web `REJECTION_TEXT.ai_generated`; the picker, the signup
+  photo step and the Profile pictures viewer). Web's picker gained the Cancel the Apple picker
+  already had.
+- Small views: an AI public picture's icon (`AiLabel(compact: true)`) is centred on the circle's
+  bottom edge (`ProfileHeaderView`, `profile-portrait-ai`); an AI background's is centred at the
+  top of the header, level with the back button (`profile-header-ai`). People cards
+  (`ProfileCardFace`): the picture's icon centred under the picture just above the name (it
+  follows the picture when it shrinks on hover), the background's at the card's top centre, shown
+  with the background (hidden while the large picture covers it); VoiceOver adds
+  ", background AI generated".
+- Full screen (`FullProfileMediaViewer`, own sheet and other people's): the post viewer's
+  `AiLabel()` top right, next to Close and level with it; never for the private picture. The
+  old compact label above the picture controls is gone.
+
+Parity pass (web `ProfileHeader.css`, `ProfileCard.tsx/.css`, `AvatarViewer.tsx` `ViewerAiLabel`,
+`ProfileMediaSheet.tsx`, `ProfilePage.tsx` vs this port): same placements and copy. Allowed
+differences: none needed. Note for both: the post viewer's AI label has no tap explanation on web
+or Apple (it is a plain label), so neither viewer shows one; adding one is a follow-up for both
+viewers together.
 
 ## Pending web changes
 

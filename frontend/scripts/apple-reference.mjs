@@ -96,6 +96,20 @@ export const STATES = [
     measure: [".met-at", ".met-here", ".met-here time", ".met-here .map-preview"] },
   { id: "fullscreen-profile-picture", path: "/dev/preview/AvatarViewer", query: { chrome: "0" },
     devices: composerDevices, measure: ["dialog.avatar-viewer", "img[data-avatar-image]", ".av-top"] },
+  // AI labels on profile media (owner, 5 Dec 2026): an AI public picture's icon centred on the
+  // circle's bottom edge, an AI background's at the header's top centre; People cards: the picture's
+  // icon centred under the picture above the name, the background's at the card's top centre; full
+  // screen: the post viewer's "AI generated" label top right next to Close. Apple: ProfileHeaderView
+  // (`profile-portrait-ai`, `profile-header-ai`), ProfileCard (`profile-card-portrait-ai`,
+  // `profile-card-background-ai`), FullProfileMediaViewer (`media-ai-label`), same names.
+  ...["connectedAi", "backgroundAi", "bothAi"].map((variant) => ({
+    id: `profile-header-ai-${variant}`, path: "/dev/preview/ProfileHeader", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".portrait-wrap", ".portrait-wrap .portrait-ai", ".profile-header > .header-ai", ".profile-header h1"] })),
+  ...["aiPicture", "aiBoth", "aiBothReveal"].map((variant) => ({
+    id: `profile-card-ai-${variant}`, path: "/dev/preview/ProfileCard", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".profile-card", ".profile-card .portrait", ".profile-card .portrait-ai", ".profile-card > .background-ai", ".profile-card .identity strong"] })),
+  { id: "fullscreen-profile-picture-ai", path: "/dev/preview/AvatarViewer", query: { chrome: "0", variant: "ai" }, explicit: true,
+    devices: composerDevices, measure: ["dialog.avatar-viewer", ".av-heading", ".av-heading .viewer-ai", ".av-heading .button"] },
   { id: "viewer-liked", hash: "posts", fresh: true, devices: composerDevices,
     steps: [{ click: 'role=button[name="Open photo fullscreen"]', waitFor: viewerStage }, { click: 'button.viewer-like[aria-pressed="false"]' }],
     measure: [...viewerMeasure, ".viewer-like"] },
@@ -862,7 +876,7 @@ const profileImageMeasure = [".profile-image-picker", ".pip-avatar", ".pip-avata
   ...cropEditorMeasure];
 const variantQuery = (variant) => (variant === "default" ? { chrome: "0" } : { chrome: "0", variant });
 STATES.push(...["default", "publicEmpty", "signup", "preparing", "cropping", "repositioning", "checking", "noFace", "aiGenerated", "explicit",
-  "guidelines", "invalid", "notAllowed", "unavailable", "suspended", "done", "publicDone", "publicDoneAi"].map((variant) => ({
+  "guidelines", "invalid", "notAllowed", "unavailable", "suspended", "done", "privateDoneAi", "publicDone", "publicDoneAi"].map((variant) => ({
   id: `profile-image-picker-${variant}`, path: "/dev/preview/ProfileImagePicker", query: variantQuery(variant),
   devices: guestSocialDevices, explicit: true, measure: profileImageMeasure,
 })));

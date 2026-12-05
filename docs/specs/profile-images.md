@@ -10,7 +10,14 @@ decisions of 28 Nov 2026.
   - **Public image**: shown to everyone. Anything the [Community Guidelines](../legal/community-guidelines.md)
     allow (people, objects, architecture). Likely AI-generated images get the "AI generated" label.
   - **Private image**: shown only to people the account has met. It must be a clear photo of the
-    person's face, so people they met can recognise them later. AI-generated pictures are refused.
+    person's face, so people they met can recognise them later. AI-generated pictures are refused
+    ("AI-generated images aren’t allowed as your private profile picture, because people you’ve
+    met need to recognise you.", with only "Choose another" and "Cancel"); it never carries the
+    AI label.
+- AI labels (owner, 5 Dec 2026): an AI public picture's small icon sits centred on the circle's
+  bottom edge (People cards: centred under the picture, above the name); an AI background's sits
+  centred at the top of the profile header (People cards: the card's top centre). Full screen
+  shows the post viewer's "AI generated" label top right, next to Close.
 - Both are cropped to a square on the device and only the crop is processed like post photos:
   orientation fixed, metadata (EXIF, GPS) stripped by re-encoding, in three JPEG sizes (see
   "Crop before upload" and "Sizes" below).
@@ -232,8 +239,8 @@ of 30 Nov 2026.
   back to the public one; everyone else sees the public one; none: the default style (the
   accent circle, the card's surface). Demo people show their fixture cover the same way.
 - Rendering: the header background fills the visible part of the big circle (measured from the
-  circle as laid out, so every breakpoint and page layout matches) with the AI label small in
-  the header's left corner; People cards show it behind the card with the existing shade. The
+  circle as laid out, so every breakpoint and page layout matches) with the AI label small at
+  the header's top centre; People cards show it behind the card with the existing shade. The
   accent colour (header) or surface (card) shows while it loads; nothing shifts.
 
 Tests: `crates/socialhub-server/tests/profile_backgrounds.rs` (guests refused; public checked,

@@ -13,13 +13,16 @@ async function createGroup(page: Page, name: string, people: string[]) {
   await page.getByRole('button', { name: 'Start a new chat' }).click();
   await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: /New group/ }).click();
   const dialog = page.getByRole('dialog', { name: 'New group' });
-  await expect(dialog.getByRole('button', { name: 'Next' })).toBeDisabled();
-  for (const person of people) await dialog.getByRole('checkbox', { name: new RegExp(`^${person}`) }).click();
-  await expect(dialog.getByText(`${people.length} selected`)).toBeVisible();
+  await dialog.getByLabel('Group name').fill(name);
   await dialog.getByRole('button', { name: 'Next' }).click();
-  const details = page.getByRole('dialog', { name: 'Name your group' });
-  await details.getByLabel('Group name').fill(name);
-  await details.getByRole('button', { name: 'Create group' }).click();
+  const invite = page.getByRole('dialog', { name: 'Invite people' });
+  for (const person of people) {
+    await invite.getByRole('searchbox').fill(person);
+    await invite.getByRole('checkbox', { name: new RegExp(`^${person}`) }).first().click();
+  }
+  await invite.getByRole('searchbox').fill('');
+  await expect(invite.getByText(`${people.length} selected`)).toBeVisible();
+  await invite.getByRole('button', { name: 'Create group' }).click();
   await expect(page.getByRole('link', { name: `Group info for ${name}` })).toBeVisible();
 }
 
@@ -43,19 +46,76 @@ test('create a group from the chooser, chat, and find it with the Groups filter'
   await expect(row).toContainText('Bouldering on Thursday?');
 });
 
-test('names are checked; an empty selection cannot continue', async ({ page }) => {
+async function openNewGroup(page: Page) {
   await page.goto('/#chats');
   await page.getByRole('button', { name: 'Start a new chat' }).click();
   await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: /New group/ }).click();
-  const dialog = page.getByRole('dialog', { name: 'New group' });
-  await dialog.getByRole('searchbox', { name: 'Search your people' }).fill('noah');
-  await expect(dialog.getByRole('checkbox')).toHaveCount(1);
-  await dialog.getByRole('checkbox', { name: /^Noah/ }).click();
+  return page.getByRole('dialog', { name: 'New group' });
+}
+
+test('the name comes first and is required; names are checked against the guidelines', async ({ page }) => {
+  const dialog = await openNewGroup(page);
+  // Marco, 5 Dec 2026: a GROUP NAME field first (required).
+  await expect(dialog.getByRole('textbox').first()).toHaveAccessibleName('Group name');
   await dialog.getByRole('button', { name: 'Next' }).click();
-  const details = page.getByRole('dialog', { name: 'Name your group' });
-  await details.getByLabel('Group name').fill('Selling drugs club');
-  await details.getByRole('button', { name: 'Create group' }).click();
-  await expect(details.getByRole('alert')).toContainText('community guidelines');
+  await expect(dialog.getByRole('alert')).toHaveText('Give the group a name.');
+  await expect(dialog.getByLabel('Group name')).toHaveAttribute('aria-invalid', 'true');
+  await dialog.getByLabel('Group name').fill('Selling drugs club');
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  const invite = page.getByRole('dialog', { name: 'Invite people' });
+  await invite.getByRole('button', { name: 'Skip' }).click();
+  // The refused name sends you back to the name step with the reason.
+  await expect(page.getByRole('dialog', { name: 'New group' }).getByRole('alert')).toContainText('community guidelines');
+});
+
+test('invite people: the 4 most recent chats, a search for more, no relationship labels', async ({ page }) => {
+  const dialog = await openNewGroup(page);
+  await dialog.getByLabel('Group name').fill('Picnic');
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  const invite = page.getByRole('dialog', { name: 'Invite people' });
+  await expect(invite.getByText('Recent chats')).toBeVisible();
+  const people = invite.getByRole('group', { name: 'People' });
+  await expect(people.getByRole('checkbox')).toHaveCount(4);
+  // The newest chat comes first: write to someone further down, and they move to the top.
+  const names = await people.getByRole('checkbox').locator('strong').allTextContents();
+  await page.getByRole('button', { name: 'Close new group' }).click();
+  const rows = (who: string) => page.getByRole('button', { name: new RegExp(`^Open conversation with ${who}(,|$)`) });
+  let fourth = '';
+  for (const who of names.slice(1).reverse()) if (!fourth && await rows(who).count()) fourth = who;
+  expect(fourth).not.toBe('');
+  await page.getByRole('button', { name: new RegExp(`^Open conversation with ${fourth}(,|$)`) }).first().click();
+  await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Picnic on Sunday?');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const again = await openNewGroup(page);
+  await again.getByLabel('Group name').fill('Picnic');
+  await again.getByRole('button', { name: 'Next' }).click();
+  await expect(people.getByRole('checkbox').first()).toContainText(fourth);
+  await expect(people.getByRole('checkbox')).toHaveCount(4);
+  await expect(people).not.toContainText('Close friend');
+  await expect(people).not.toContainText('Met');
+  await invite.getByRole('searchbox', { name: 'Search for more people' }).fill('noah');
+  await expect(people.getByRole('checkbox')).toHaveCount(1);
+  await people.getByRole('checkbox', { name: /^Noah/ }).click();
+  await invite.getByRole('searchbox', { name: 'Search for more people' }).fill('');
+  // Someone chosen through the search stays listed with the recent people.
+  await expect(people.getByRole('checkbox', { name: /^Noah/ })).toHaveAttribute('aria-checked', 'true');
+  await expect(invite.getByText('1 selected')).toBeVisible();
+});
+
+test('skipping invite people makes a group with only you, ready to share by link', async ({ page }) => {
+  const dialog = await openNewGroup(page);
+  await dialog.getByLabel('Group name').fill('Just me');
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  await page.getByRole('dialog', { name: 'Invite people' }).getByRole('button', { name: 'Skip' }).click();
+  await expect(page.getByRole('link', { name: 'Group info for Just me' })).toBeVisible();
+  await expect(log(page).getByText('You created the group “Just me”')).toBeVisible();
+  // Marco, 5 Dec 2026: "Invite people" sits at the top of the chat history.
+  const entry = log(page).getByRole('button', { name: /Invite people/ });
+  await expect(entry).toContainText('1/20 members');
+  const top = await log(page).evaluate((el) => el.scrollHeight);
+  expect(top).toBeGreaterThan(0);
+  await page.getByRole('link', { name: 'Group info for Just me' }).click();
+  await expect(info(page).getByText('1 member · end-to-end encrypted').or(info(page).getByText('1 members · end-to-end encrypted'))).toBeVisible();
 });
 
 test('group info: rename, add, make admin, remove and leave, each with a line in the chat', async ({ page }) => {

@@ -4,7 +4,7 @@ import { events, healthy, listen, preview } from '../helpers';
 const PRIVATE_NOTE = 'Checked once when you upload it, then end-to-end encrypted. Only people you’ve met can see it.';
 const REJECTIONS: [string, string][] = [
   ['noFace', 'We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you.'],
-  ['aiGenerated', 'AI-generated pictures can’t be your private photo. Please use a real photo of yourself.'],
+  ['aiGenerated', 'AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you.'],
   ['explicit', 'This picture can’t be used: nudity and sexual content aren’t allowed. Swimwear is fine.'],
   ['invalid', 'This picture couldn’t be prepared. Try another one.'],
   ['notAllowed', 'This picture can’t be used.'],
@@ -126,14 +126,100 @@ test('signup photo steps: continue with the private name, skip the public photo 
   await expect.poll(() => events(page)).toEqual(['continue']);
 });
 
-test('AI generated public pictures are labelled on profile cards and the header', async ({ page }) => {
+test('an AI-generated private picture: the "recognise you" sentence, only "Choose another" and "Cancel"', async ({ page }) => {
+  for (const variant of ['aiGenerated', 'noFace']) {
+    await preview(page, 'ProfileImagePicker', variant);
+    await listen(page);
+    if (variant === 'aiGenerated') await expect(page.getByRole('alert')).toHaveText('AI-generated images aren’t allowed as your private profile picture, because people you’ve met need to recognise you.');
+    await expect(page.locator('.pip-actions > *')).toHaveText(['Choose another', 'Cancel']);
+    await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+    await expect(page.locator('[data-media-badge="ai"]')).toHaveCount(0);
+    await page.getByRole('button', { name: 'Cancel' }).click();
+    await expect.poll(() => events(page)).toEqual(['cancel']);
+  }
+  await preview(page, 'ProfilePhotosStep', 'privateAi');
+  await expect(page.getByRole('alert')).toContainText('people you’ve met need to recognise you');
+  await expect(page.locator('.pip-actions > *')).toHaveText(['Choose another', 'Cancel']);
+});
+
+test('a private picture never carries the AI label, even if its state says so', async ({ page }) => {
+  await preview(page, 'ProfileImagePicker', 'privateDoneAi');
+  await expect(page.getByRole('img', { name: 'Your private photo' })).toBeVisible();
+  await expect(page.locator('[data-media-badge="ai"]')).toHaveCount(0);
+});
+
+/** Centre of a locator's box. */
+async function centre(locator: import('@playwright/test').Locator) {
+  const box = (await locator.boundingBox())!;
+  return { x: box.x + box.width / 2, y: box.y + box.height / 2, box };
+}
+
+test('header: an AI public picture’s icon sits centred on the circle’s bottom edge, an AI background’s at the top centre', async ({ page }) => {
+  for (const variant of ['connectedAi', 'bothAi']) {
+    await preview(page, 'ProfileHeader', variant);
+    const label = page.locator('.portrait-wrap .portrait-ai');
+    await expect(label).toContainText('AI generated');
+    await expect(label).toHaveClass(/icon-only/);
+    const icon = await centre(label);
+    const circle = await centre(page.locator('img.portrait'));
+    expect(Math.abs(icon.x - circle.x)).toBeLessThanOrEqual(2);
+    expect(Math.abs(icon.y - (circle.box.y + circle.box.height))).toBeLessThanOrEqual(2);
+  }
+  await expect(page.locator('.header-ai')).toHaveCount(1);
+  await preview(page, 'ProfileHeader', 'backgroundAi');
+  await expect(page.locator('.portrait-ai')).toHaveCount(0);
+  const header = await centre(page.locator('.profile-header'));
+  const label = await centre(page.locator('.profile-header > .header-ai'));
+  expect(Math.abs(label.x - header.x)).toBeLessThanOrEqual(2);
+  expect(label.box.y - header.box.y).toBeLessThanOrEqual(30);
+  expect(label.box.y + label.box.height).toBeLessThan((await page.locator('.portrait-wrap').boundingBox())!.y);
+  await healthy(page);
+});
+
+test('People cards: an AI picture’s icon centred under the picture above the name, an AI background’s at the top centre', async ({ page }) => {
   await preview(page, 'ProfileCard', 'aiPicture');
   await expect(page.getByRole('button', { name: /profile picture AI generated/ })).toBeVisible();
-  await expect(page.locator('.portrait-ai')).toBeVisible();
-  await preview(page, 'ProfileHeader', 'connectedAi');
-  await expect(page.locator('.portrait-ai')).toContainText('AI generated');
-  await expect(page.locator('.portrait-ai')).toBeVisible();
+  await expect(page.locator('.background-ai')).toHaveCount(0);
+
+  await preview(page, 'ProfileCard', 'aiBoth');
+  const card = page.getByRole('button', { name: /profile picture AI generated, background AI generated/ });
+  await expect(card).toBeVisible();
+  const picture = await centre(page.locator('.profile-card .portrait'));
+  const pictureLabel = await centre(page.locator('.profile-card .portrait-ai'));
+  const name = (await page.locator('.profile-card .identity strong').boundingBox())!;
+  expect(Math.abs(pictureLabel.x - picture.x)).toBeLessThanOrEqual(2);
+  expect(pictureLabel.box.y + pictureLabel.box.height).toBeLessThanOrEqual(name.y);
+  expect(picture.box.y + picture.box.height - (pictureLabel.box.y + pictureLabel.box.height)).toBeLessThanOrEqual(name.height + 20);
+  const cardBox = await centre(card);
+  const backgroundLabel = await centre(page.locator('.profile-card > .background-ai'));
+  expect(Math.abs(backgroundLabel.x - cardBox.x)).toBeLessThanOrEqual(2);
+  expect(backgroundLabel.box.y - cardBox.box.y).toBeLessThanOrEqual(10);
+  await expect(page.locator('.profile-card > .background-ai')).toHaveCSS('opacity', '1');
+
+  // Picture over the whole card at rest: its icon is centred on the card; the background (and its
+  // label) shows on hover, when the picture shrinks into the corner.
+  await preview(page, 'ProfileCard', 'aiBothReveal');
+  const reveal = await centre(page.locator('.profile-card'));
+  expect(Math.abs((await centre(page.locator('.profile-card .portrait-ai'))).x - reveal.x)).toBeLessThanOrEqual(2);
+  await expect(page.locator('.profile-card > .background-ai')).toHaveCSS('opacity', '0');
   await healthy(page);
+});
+
+test('full screen: an AI picture shows the post viewer’s “AI generated” label top right, next to Close', async ({ page }) => {
+  await preview(page, 'AvatarViewer', 'ai');
+  const viewer = page.getByRole('dialog', { name: 'Profile picture' });
+  const label = viewer.locator('[data-media-badge="ai"]');
+  await expect(label).toHaveText('AI generated');
+  await expect(label).toHaveClass(/viewer-ai/);
+  await expect(label).toHaveClass(/ai-badge/);
+  await expect(label).not.toHaveClass(/icon-only/);
+  const close = await centre(viewer.getByRole('button', { name: 'Close', exact: true }));
+  const pill = await centre(label);
+  expect(Math.abs(pill.y - close.y)).toBeLessThanOrEqual(2);
+  expect(close.box.x - (pill.box.x + pill.box.width)).toBeGreaterThanOrEqual(0);
+  expect(close.box.x - (pill.box.x + pill.box.width)).toBeLessThanOrEqual(16);
+  await preview(page, 'AvatarViewer');
+  await expect(page.locator('[data-media-badge="ai"]')).toHaveCount(0);
 });
 
 for (const [width, height] of [[390, 844], [1440, 900]]) {

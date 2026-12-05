@@ -1,0 +1,55 @@
+// On-device transcription of voice messages (docs/specs/voice-transcription.md "C"): the sender's
+// device transcribes right after recording and the transcript travels in the same message; a
+// received voice message without one is transcribed automatically on this device (no tap). A fake
+// engine (`-SHTestTranscriber`: a fixed transcript, no model, no download) and a synthetic recording
+// (`-SHTestVoice`; the simulator's microphone can't be driven). `-SHTestTranscriber` also seeds a
+// received voice message without a transcript in Christopher's chat.
+//
+// Web counterpart: none (the web doesn't transcribe; it shows "Open the app to transcribe").
+// Written but unrun: Apple tests are not run on the Mac (owner rule, 28 Nov 2026); listed in
+// apple/README.md "Written but unrun".
+import XCTest
+
+final class TranscriptionUITests: SocialHubUITestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    private let sentText = "Bring the drill to the workshop on Saturday."
+    private let receivedText = "See you at the workshop at ten."
+
+    private func transcripts(_ app: XCUIApplication) -> XCUIElementQuery {
+        app.descendants(matching: .any).matching(identifier: "voice-transcript")
+    }
+
+    func testSentVoiceMessageCarriesTheSendersTranscript() {
+        let app = launch(section: "chats", extra: ["-SHTestVoice", "-SHTestTranscriber"])
+        app.buttons["chat-christopher"].tap()
+        let mic = app.buttons["voice-record"]
+        waitFor(mic)
+        // Hold to record and release: sent at once, with the transcript made on this device.
+        let point = mic.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        point.press(forDuration: 1.6, thenDragTo: point)
+        let sent = transcripts(app).matching(NSPredicate(format: "label == %@", sentText)).firstMatch
+        waitFor(sent, timeout: 30)
+        // No editing step and nothing to tap.
+        XCTAssertFalse(app.buttons["voice-transcribe"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["speech-model-progress"].exists)
+    }
+
+    func testReceivedVoiceMessageWithoutTranscriptIsTranscribedAutomatically() {
+        let app = launch(section: "chats", extra: ["-SHTestTranscriber"])
+        app.buttons["chat-christopher"].tap()
+        // The seeded received voice message has no transcript; it appears without any tap.
+        let received = transcripts(app).matching(NSPredicate(format: "label == %@", receivedText)).firstMatch
+        waitFor(received, timeout: 30)
+        XCTAssertFalse(app.buttons["voice-transcribe"].exists)
+    }
+
+    func testWhileTheModelDownloadsTheBubbleShowsProgress() {
+        let app = launch(section: "chats", extra: ["-SHTestTranscriber", "-SHTestTranscriberDownloading"])
+        app.buttons["chat-christopher"].tap()
+        waitFor(app.descendants(matching: .any)["speech-model-progress"], timeout: 30)
+        XCTAssertEqual(transcripts(app).count, 0)
+    }
+}

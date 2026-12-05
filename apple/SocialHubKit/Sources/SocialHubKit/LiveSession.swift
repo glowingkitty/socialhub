@@ -1040,6 +1040,7 @@ public final class LiveSession {
                 var item = ChatMedia(kind: kind, width: width, height: height, duration: m["duration"].double, blur: m["blur"].text,
                                      filename: m["filename"].text, mime: m["mime"].text)
                 item.waveform = m["waveform"].array?.compactMap(\.int)
+                item.transcript = m["transcript"]["text"].string.map { VoiceTranscript(text: $0, lang: m["transcript"]["lang"].string) }
                 item.size = m["size"].int
                 return item
             }

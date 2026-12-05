@@ -34,6 +34,8 @@ public struct CallRecord: Codable, Hashable, Sendable {
 }
 
 public enum CallMediaKind: String, Sendable { case audio, video }
+/// The header's one call button (web `ChatCallButton` `HOLD_MS`): a press this long is a video call.
+public enum ChatCallHold { public static let seconds: Double = 0.45 }
 public enum CameraFacing: String, Sendable { case front, back }
 public enum CallPhase: String, Sendable { case calling, ringing, incoming, connecting, active, ended }
 public enum CallEnd: String, Sendable {
@@ -129,23 +131,32 @@ public enum CallText {
         let m = s % 3600 / 60
         return m == 0 ? "\(s / 3600) h" : "\(s / 3600) h \(m) min"
     }
-    /// The history line (core `call_line`, web `callLabel`): "Voice call started", "Call ended ·
-    /// 4 min 12 s", "Missed voice call", "Declined voice call", "Call cancelled".
-    public static func line(_ outcome: CallRecord.Outcome, seconds: Int, media: String = "audio") -> String {
+    /// The history line (core `call_line`, web `callLabel`). Every line names the media (owner,
+    /// 5 Dec 2026): "Voice call started", "Voice call · Outgoing · 4 min 12 s" (with `outgoing`),
+    /// "Missed voice call", "Declined video call", "Video call cancelled".
+    public static func line(_ outcome: CallRecord.Outcome, seconds: Int, media: String = "audio", outgoing: Bool? = nil) -> String {
         let kind = media == "video" ? "video call" : "voice call"
         let title = media == "video" ? "Video call" : "Voice call"
         switch outcome {
         case .started: return "\(title) started"
-        case .completed: return "Call ended · \(historyDuration(seconds))"
+        case .completed:
+            guard let outgoing else { return "\(title) · \(historyDuration(seconds))" }
+            return "\(title) · \(outgoing ? "Outgoing" : "Incoming") · \(historyDuration(seconds))"
         case .declined: return "Declined \(kind)"
-        case .cancelled: return "Call cancelled"
+        case .cancelled: return "\(title) cancelled"
         case .busy: return "\(title) · busy"
-        case .failed: return "Call failed"
+        case .failed: return "\(title) failed"
         case .missed: return "Missed \(kind)"
         }
     }
     /// A history line's text from its record (also for lines saved with older wording).
-    public static func line(_ record: CallRecord) -> String { line(record.outcome, seconds: record.seconds, media: record.media) }
+    public static func line(_ record: CallRecord) -> String {
+        line(record.outcome, seconds: record.seconds, media: record.media, outgoing: record.outgoing)
+    }
+    /// Under the line: the direction (unless the line already says it) and the time.
+    public static func detail(_ record: CallRecord, time: String) -> String {
+        record.outcome == .completed ? time : "\(record.outgoing ? "Outgoing" : "Incoming") · \(time)"
+    }
     public static let relayed = "Relayed · your IP address is hidden"
     public static let encrypted = "End-to-end encrypted"
     public static let sharing = "You are sharing your screen"

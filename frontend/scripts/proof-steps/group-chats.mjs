@@ -10,19 +10,26 @@ export default async function steps(page, { caption, checkpoint }) {
   await pause(page, 1300);
   await page.getByRole("dialog", { name: "Say hello to someone" }).getByRole("button", { name: /New group/ }).click();
   const dialog = page.getByRole("dialog", { name: "New group" });
-  caption("Choose people you've met and close friends");
-  for (const name of ["Lena", "Noah", "Ben"]) {
-    await dialog.getByRole("checkbox", { name: new RegExp(`^${name}`) }).click();
-    await pause(page, 450);
-  }
-  await checkpoint?.("choose-people");
+  caption("First the group's name (required; checked against the guidelines), photo optional");
   await dialog.getByRole("button", { name: "Next" }).click();
-  const details = page.getByRole("dialog", { name: "Name your group" });
-  caption("Name it (checked against the guidelines), photo optional");
-  await details.getByLabel("Group name").pressSequentially("Supper club", { delay: 60 });
+  await pause(page, 900);
+  await dialog.getByLabel("Group name").pressSequentially("Supper club", { delay: 60 });
   await pause(page, 700);
   await checkpoint?.("name");
-  await details.getByRole("button", { name: "Create group" }).click();
+  await dialog.getByRole("button", { name: "Next" }).click();
+  const invite = page.getByRole("dialog", { name: "Invite people" });
+  caption("Invite people: the 4 you chatted with most recently, or search for more");
+  await pause(page, 1200);
+  const recent = invite.getByRole("group", { name: "People" }).getByRole("checkbox");
+  for (let i = 0; i < 2; i++) {
+    await recent.nth(i).click();
+    await pause(page, 450);
+  }
+  await invite.getByRole("searchbox").pressSequentially("Ben", { delay: 60 });
+  await invite.getByRole("checkbox", { name: /^Ben/ }).first().click();
+  await pause(page, 600);
+  await checkpoint?.("choose-people");
+  await invite.getByRole("button", { name: "Create group" }).click();
   await page.getByRole("link", { name: "Group info for Supper club" }).waitFor();
   caption("The group opens with a line for each change");
   await page.getByRole("textbox", { name: "Message", exact: true }).pressSequentially("Dinner on Friday?", { delay: 40 });

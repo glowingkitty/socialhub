@@ -22,10 +22,16 @@ struct ProfileMediaSheet: View {
     @State private var editingBackground = false
     @State private var showBackgroundControls = false
     private var background: ProfileBackground? { live.currentBackground(audience == .private ? .private : .public) }
+    /// "AI generated" top right (the post viewer's label): the public picture or either
+    /// background; the private picture is never AI generated (web ProfileMediaSheet `ai`).
+    private var ai: Bool {
+        kind == .picture ? audience == .public && live.currentProfileImage(.public)?.ai == true
+            : !showBackgroundControls && background?.ai == true
+    }
 
     var body: some View {
         FullProfileMediaViewer(title: kind.title, picture: kind == .picture || (background != nil && !showBackgroundControls),
-                               origin: origin, close: close) {
+                               ai: ai, origin: origin, close: close) {
             if kind == .picture {
                 ProfilePictureSlot(kind: audience, live: live, previewSize: 280)
                     .id(audience)
@@ -206,7 +212,6 @@ struct ProfilePictureSlotView: View {
                 }
                 .overlay(alignment: .bottom) {
                     ProfilePictureControls {
-                        if state.showsAiLabel { AiLabel(compact: true) }
                         Text(ProfileBackgroundCopy.audience(kind)).font(.lexend(14, .semibold))
                         status
                         actions
@@ -297,7 +302,7 @@ struct ProfilePictureSlotView: View {
             if state.step == "checking" {
                 PickerSpinner().frame(width: previewSize, height: previewSize)
             }
-            if state.showsAiLabel { AiLabel(compact: true) }
+            if state.showsAiLabel(for: kind) { AiLabel(compact: true) }
         }
         .frame(width: previewSize, height: previewSize)
     }

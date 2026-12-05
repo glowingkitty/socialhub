@@ -22,6 +22,8 @@
 #                                    where the login keychain stays locked)
 #   SOCIALHUB_MAC_XCODE_LOCK         machine-wide Xcode lock (default /tmp/apple-xcode.lock)
 #   SOCIALHUB_API_URL                API host baked into Info.plist (default: the live API)
+#   DESERT_ANT_API_KEY               optional Desert Ant Labs key for Voz (on-device transcription),
+#                                    baked into Info.plist; unset: development mode. Never printed.
 #   DEVELOPER_DIR                    Xcode (default /Applications/Xcode.app/Contents/Developer)
 # Steps: prerequisites → git pull → Rust XCFrameworks → xcodegen → mac-check (tests) → keychain →
 # archive → verify signed apps → export + upload. Logs: apple/build/testflight-<build>/.
@@ -111,7 +113,7 @@ trap on_exit EXIT
 
 # Redact credentials from command output (xcodebuild echoes its command line).
 redact() {
-  awk 'BEGIN { n = split("ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH", k, " ") }
+  awk 'BEGIN { n = split("ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH DESERT_ANT_API_KEY", k, " ") }
     { for (i = 1; i <= n; i++) { v = ENVIRON[k[i]]; if (v == "") continue
         while ((p = index($0, v)) > 0) $0 = substr($0, 1, p - 1) "***" substr($0, p + length(v)) }
       print; fflush() }'
@@ -313,6 +315,8 @@ fi
 # --- 6. archive -----------------------------------------------------------------------------------
 settings=(DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" CODE_SIGN_STYLE=Automatic CURRENT_PROJECT_VERSION="$build"
   SOCIALHUB_API_URL="$api_url")
+# Voz production key (docs/specs/voice-transcription.md): only when set; redacted from the logs.
+[[ -z "${DESERT_ANT_API_KEY:-}" ]] || settings+=(DESERT_ANT_API_KEY="$DESERT_ANT_API_KEY")
 archive() { # $1 scheme, $2 destination, $3 archive name
   step="6. archive $1"
   run_logged "archive-$3" 'error:|\*\* ARCHIVE (SUCCEEDED|FAILED)' \

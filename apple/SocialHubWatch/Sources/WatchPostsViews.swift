@@ -1,5 +1,6 @@
 // Posts on the watch: frame 07 (feed) and frame 08 (full-screen media). The feed order, circles,
 // dummy posts and AI filter are iOS `visiblePosts` (`PostCircles`, `DemoFiller`, `AiMediaFilter`).
+import AVFoundation
 import AVKit
 import SocialHubKit
 import SwiftUI

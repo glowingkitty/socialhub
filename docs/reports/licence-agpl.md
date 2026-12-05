@@ -153,3 +153,32 @@ None is incompatible with AGPL-3.0. These need attention:
   `Lottie.xcframework` from the lottie-ios release with a checksum in its `Package.swift`):
   **Apache-2.0** (LICENSE checked at the 4.5.2 tag). Keep its notice in the third-party notices.
 - `lottie-web` 5.13.0 (frontend, animated TGS stickers, loaded on demand): **MIT**.
+
+## Added 5 Dec 2026 (on-device transcription)
+
+- **Voz by Desert Ant Labs** through the Swift package `desert-ant-core` 6.0.1 (products `Voz` and
+  `DesertAnt`; Apple app, iOS and macOS, not the Watch): **proprietary, source-available**
+  (Desert Ant Labs Source-Available License 1.2, `LicenseRef-DAL-Source-Available-1.2`, with its
+  Terms of Service). **Not AGPL-compatible**, so it is an explicit exception to the rule above,
+  decided by Marco (5 Dec 2026). Details: [voz-evaluation-2026-12.md](voz-evaluation-2026-12.md).
+  - How it is linked: a SwiftPM dependency declared in `apple/project.yml` (pinned exactly),
+    compiled from the vendor's source into the app at build time. The repo contains no Desert Ant
+    code and no model weights; the model (Hugging Face `desert-ant-labs/voz` `v0.5.0`, 337 MB)
+    is downloaded onto the device after install (Background Assets extension, or the SDK).
+  - The licence allows publishing our source without an API key (its §3); the production key is
+    a build setting (`DESERT_ANT_API_KEY`), never committed.
+  - **Open point for going public:** a combined AGPL-3.0 app that links a proprietary library is
+    not covered by plain AGPL-3.0. Add an **AGPL §7 additional permission** for linking the Desert
+    Ant SDK (needs the same contribution rights as the App Store exception above), or ship public
+    builds without it: the engine sits behind the kit's `SpeechModel` protocol, and WhisperKit
+    (MIT) stays compiled as the fallback, so a fork can drop the `DesertAntCore` package and the
+    two Voz files (`SpeechEngines.swift` `VozSpeech`/`VozEngine`, `VozLiveTranscriber.swift`).
+  - Obligations: attribution "Voz by Desert Ant Labs" linking desertant.com (licence §10; shown in
+    the Apple app's menu → About → Acknowledgements), keep the SDK's licence check and usage
+    reporting unaltered, no redistribution of the weights on their own.
+- **NVIDIA Parakeet TDT 0.6B v3** (the network inside Voz's weights): **CC BY 4.0**; credited in the
+  same Acknowledgements (Voz's `THIRD_PARTY_NOTICES.md` must be kept with the notices).
+- `WhisperKit` 0.9.4 (Argmax; fallback engine, already in `apple/project.yml` since 30 Nov 2026):
+  **MIT**; its `swift-transformers` dependency is Apache-2.0. The Whisper model
+  (`argmaxinc/whisperkit-coreml`, `openai_whisper-small_216MB`) is MIT.
+- `LiveKitWebRTC` 150.7871.06 (calls, already in `apple/project.yml`): **BSD-3-Clause**.

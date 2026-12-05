@@ -1,10 +1,13 @@
 /**
  * Voice messages and files in a chat bubble (docs/specs/chat-files.md).
  *
- * Voice: play/pause, the waveform from the message (computed on the sender's device) that fills
- * as it plays and can be dragged or tapped to scrub (also arrow keys), the time, and the playback
- * speed (1×, 1.5×, 2×). Received voice messages say that transcripts are made in the native app:
- * the browser's own speech recognition would send the audio away, so the web never transcribes.
+ * Voice: play/pause, the waveform from the message (computed on the sender's device) whose played
+ * part grows smoothly and which can be dragged or tapped to seek (also arrow keys), the time, and
+ * the playback speed (1×, 1.5×, 2×). One plays at a time; when one ends, the next voice message
+ * from the same sender plays by itself (`voice-playback.ts`, like Telegram). Under it, the first
+ * line of the transcript made on a device with the app, with "Show more"; without one, "Open the
+ * app to transcribe": the browser's speech recognition would send the audio away, so the web
+ * never transcribes (docs/specs/voice-transcription.md).
  * Files: an icon for the type, the name, the size and Download; a PDF opens in the full-screen
  * viewer. Apps, scripts and archives warn before they are saved (nothing encrypted can be checked).
  * Apple: `ChatFileViews.swift`.
@@ -15,6 +18,8 @@ import { useStore } from "#lib/store";
 import { CHAT_MEDIA_DAYS, chatMediaBlob, chatMediaFilename, chatMediaUrl, mediaClock } from "#lib/chat-media";
 import { fileKind, fitBars, formatBytes, isPdf, riskyFile, riskyWarning } from "#lib/chat-files";
 import { notify } from "#lib/demo";
+import { ended, paused as pausedNow, playing as playingNow, sameSlot, useVoicePlayback, type VoiceSlot } from "#lib/voice-playback";
+import { useVoiceTranscript } from "#lib/voice-transcripts";
 import { errorCode, friendlyError } from "#lib/backend/errors";
 import type { ChatMedia, Conversation, Message } from "#lib/types";
 import "./ChatFiles.css";
@@ -32,11 +37,16 @@ const SPEEDS = [1, 1.5, 2];
 
 export function Voice({ chat, message, index, item }: { chat: Conversation; message: Message; index: number; item: ChatMedia }) {
   const audio = useRef<HTMLAudioElement>(null);
+  const root = useRef<HTMLDivElement>(null);
   const [playing, setPlaying] = useState(false);
   const [time, setTime] = useState(0);
   const [speed, setSpeed] = useState(1);
   const [wanted, setWanted] = useState(false);
   const duration = item.duration ?? 0;
+  const slot: VoiceSlot = { chatId: chat.id, messageId: message.id, index };
+  const playback = useVoicePlayback();
+  const mine = message.authorId === "me";
+  const transcript = useVoiceTranscript(chat, message, index, item);
   // The audio is decrypted when you first press play (the waveform is already in the message).
   const source = wanted ? chatMediaUrl(chat, message, index, "full") : null;
   // The sender's 64 bars, resampled to what fits (3 px bars, 2 px gaps), so the whole message
@@ -55,7 +65,6 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
   const raw = item.waveform?.length ? item.waveform : Array.from({ length: 48 }, () => 40);
   const bars = fit ? fitBars(raw, fit) : raw;
   const share = duration ? Math.min(1, time / duration) : 0;
-  const mine = message.authorId === "me";
 
   useEffect(() => {
     const element = audio.current;
@@ -64,10 +73,36 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
     if (playing) void element.play().catch(() => setPlaying(false));
   }, [source?.url]);
   useEffect(() => { if (audio.current) audio.current.playbackRate = speed; }, [speed]);
+  // Smooth progress: the played part follows the audio every frame, not every timeupdate (~4/s).
+  useEffect(() => {
+    if (!playing) return;
+    let frame = 0;
+    const tick = () => {
+      const element = audio.current;
+      if (element && !element.paused) setTime(element.currentTime);
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing]);
+  // One voice message at a time; the next one from the same sender starts by itself (Telegram).
+  const current = sameSlot(playback.current, slot);
+  useEffect(() => {
+    if (!current && playing) audio.current?.pause();
+    if (current && playback.auto && !playing) {
+      root.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+      start();
+    }
+  }, [current, playback.auto]);
 
+  function start() {
+    const element = audio.current;
+    if (!wanted || !element?.src) { setWanted(true); setPlaying(true); return; }
+    void element.play().catch(() => setPlaying(false));
+  }
   function toggle() {
     const element = audio.current;
-    if (!wanted) { setWanted(true); setPlaying(true); return; }
+    if (!wanted) { setWanted(true); setPlaying(true); playingNow(slot); return; }
     if (!element?.src) return;
     if (element.paused) void element.play(); else element.pause();
   }
@@ -89,30 +124,65 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
   }
   if (source?.state === "expired")
     return <p className="cf-expired" data-component="ChatFiles">This voice message has expired. Voice messages and files in chats are kept for {CHAT_MEDIA_DAYS} days.</p>;
+  const row = (layer: "base" | "played") => (
+    <div className="cf-bars" data-layer={layer} aria-hidden={layer === "played" || undefined} data-component="ChatFiles">
+      {bars.map((bar, i) => <span key={i} style={{ height: `${12 + (bar / 255) * 88}%` }} data-component="ChatFiles" />)}
+    </div>
+  );
   return (
-    <div className="cf-voice" data-playing={playing || undefined} data-component="ChatFiles">
+    <div ref={root} className="cf-voice" data-playing={playing || undefined} data-component="ChatFiles">
       <button type="button" className="cf-play" aria-label={playing ? "Pause voice message" : "Play voice message"} onClick={toggle} data-component="ChatFiles">
         {wanted && source?.state === "loading" ? <span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" />
           : playing ? <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 5h4v14H7zm6 0h4v14h-4z" /></svg>
           : <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z" /></svg>}
       </button>
+      {/* Tap or drag to seek. The bright copy of the bars is clipped at the position, so the
+          played part grows smoothly, also within a bar. */}
       <div ref={wave} className="cf-wave" role="slider" tabIndex={0} aria-label="Voice message position" aria-valuemin={0} aria-valuemax={Math.round(duration)}
         aria-valuenow={Math.round(time)} aria-valuetext={`${mediaClock(time)} of ${mediaClock(duration)}`}
         onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); scrub(event); }} onPointerMove={scrub} onKeyDown={keys}
         style={{ ["--played" as string]: `${share * 100}%` }} data-component="ChatFiles">
-        {bars.map((bar, i) => (
-          <span key={i} style={{ height: `${12 + (bar / 255) * 88}%` }} data-played={i / bars.length < share || undefined} data-component="ChatFiles" />
-        ))}
+        {row("base")}
+        {row("played")}
       </div>
       <span className="cf-time" data-component="ChatFiles">{mediaClock(playing || time ? time : duration)}</span>
       <button type="button" className="cf-speed" aria-label={`Playback speed ${speed}×`} onClick={() => setSpeed(SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length])} data-component="ChatFiles">
         {speed}×
       </button>
       {source?.url ? (
-        <audio ref={audio} src={source.url} preload="auto" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)}
-          onEnded={() => { setPlaying(false); setTime(0); }} onTimeUpdate={({ currentTarget }) => setTime(currentTarget.currentTime)} data-component="ChatFiles" />
+        <audio ref={audio} src={source.url} preload="auto"
+          onPlay={() => { setPlaying(true); playingNow(slot); }}
+          onPause={({ currentTarget }) => { setPlaying(false); if (!currentTarget.ended) pausedNow(slot); }}
+          onEnded={() => { setPlaying(false); setTime(0); ended(chat, slot); }}
+          onTimeUpdate={({ currentTarget }) => setTime(currentTarget.currentTime)} data-component="ChatFiles" />
       ) : null}
-      {!mine ? <small className="cf-transcribe-note" data-component="ChatFiles">Transcripts are made on your device in the SocialHub app for iPhone, iPad and Mac.</small> : null}
+      {transcript ? <Transcript text={transcript.text} lang={transcript.lang} />
+        : !mine ? <small className="cf-transcribe-note" data-component="ChatFiles">Open the app to transcribe</small> : null}
+    </div>
+  );
+}
+
+/** The first line of the transcript; "Show more" opens all of it (docs/specs/voice-transcription.md). */
+function Transcript({ text, lang }: { text: string; lang?: string }) {
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  const body = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    const element = body.current;
+    if (!element || open) return;
+    const measure = () => setLong(element.scrollWidth > element.clientWidth + 1 || /\n/.test(text.trim()));
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [text, open]);
+  return (
+    <div className="cf-transcript" data-open={open || undefined} data-component="ChatFiles">
+      <p ref={body} lang={lang} aria-label="Transcript" data-component="ChatFiles">{text.trim()}</p>
+      {long || open ? (
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} data-component="ChatFiles">{open ? "Show less" : "Show more"}</button>
+      ) : null}
     </div>
   );
 }
