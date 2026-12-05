@@ -129,11 +129,21 @@ final class GroupInviteLinksUITests: SocialHubUITestCase {
     func testWaitingAndExpiredStates() {
         for appearance in ["light", "dark"] {
             for (variant, state) in [("guest", "group-join-guest"), ("signedIn", "group-join-signed-in"),
-                                     ("waiting", "group-join-waiting"), ("expired", "group-join-expired")] {
+                                     ("waiting", "group-join-waiting"), ("waitingRoom", "group-join-waiting-room"),
+                                     ("full", "group-join-full"), ("expired", "group-join-expired")] {
                 let app = launch(appearance: appearance, section: "chats", extra: ["-SHGroupJoinPreview", variant])
                 waitFor(any(app, "group-join-panel"))
                 switch variant {
-                case "waiting": waitFor(any(app, "group-join-waiting"))
+                case "waiting":
+                    waitFor(any(app, "group-join-waiting"))
+                    XCTAssertTrue(any(app, "group-join-waiting").label.hasPrefix("Asked to join. Waiting for an admin"))
+                case "waitingRoom":
+                    waitFor(any(app, "group-join-waiting"))
+                    XCTAssertTrue(any(app, "group-join-waiting").label.hasPrefix("Accepted. Group is full (20/20)"))
+                case "full":
+                    waitFor(any(app, "group-join-full"))
+                    XCTAssertEqual(any(app, "group-join-full").label, "Group is full (20/20). Ask an admin to make room.")
+                    XCTAssertFalse(app.buttons["group-join-join"].isEnabled)
                 case "expired":
                     waitFor(any(app, "group-join-problem"))
                     XCTAssertEqual(any(app, "group-join-problem").label, "This invite link has expired. Ask an admin of the group for a new one.")
@@ -143,5 +153,57 @@ final class GroupInviteLinksUITests: SocialHubUITestCase {
                 app.terminate()
             }
         }
+    }
+
+    // Marco's corrections, 5 Dec 2026: approval by default with Accept / Decline at the top of the
+    // chat, or "Anyone with the link can join"; the 20-member cap (web group-invite-links.spec.ts).
+
+    func testApprovalByDefaultThenOpenJoining() {
+        let app = launch(section: "chats")
+        openLinkView(app)
+        XCTAssertTrue(app.buttons["group-link-approval-1"].isSelected, "Approve each person who joins is the default")
+        app.buttons["group-info-close"].tap()
+        // The demo sends one request a moment after the link is made.
+        let accept = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "group-join-accept-")).firstMatch
+        waitFor(accept, timeout: 10)
+        waitFor(app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "wants to join via invite link")).firstMatch)
+        snapshot(app, "\(device)-light-group-join-request")
+        accept.tap()
+        waitFor(app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH %@", "joined via invite link")).firstMatch)
+        XCTAssertFalse(accept.exists)
+
+        // "Anyone with the link can join": the next person is added without a request.
+        app.buttons["group-chat-invite"].tap()
+        waitFor(app.buttons["group-link-approval-0"])
+        app.buttons["group-link-approval-0"].tap()
+        waitFor(app.buttons["group-link-reset"])
+        XCTAssertTrue(app.buttons["group-link-approval-0"].isSelected)
+        app.buttons["group-link-reset"].tap()
+        app.buttons["group-link-reset-confirm"].tap()
+        app.buttons["group-invite-close"].tap()
+        let joined = app.descendants(matching: .any).matching(NSPredicate(format: "label ENDSWITH %@", "joined via invite link"))
+        let deadline = Date().addingTimeInterval(10)
+        while joined.count < 2 && Date() < deadline { Thread.sleep(forTimeInterval: 0.3) }
+        XCTAssertEqual(joined.count, 2)
+        XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "group-join-accept-")).firstMatch.exists)
+    }
+
+    func testDeclineAddsNobody() {
+        let app = launch(section: "chats")
+        openLinkView(app)
+        app.buttons["group-info-close"].tap()
+        let decline = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "group-join-decline-")).firstMatch
+        waitFor(decline, timeout: 10)
+        decline.tap()
+        waitFor(app.staticTexts["Request declined"])
+        XCTAssertFalse(decline.exists)
+    }
+
+    func testAFullGroupLinkSaysSo() {
+        let full = "https://socialhub-ui-demo.vercel.app/g/Kq3v8TzR1nWm0YpXa5cHf7Ld2Sg9Bj4Ue6Ni1OoFULL#k=Zt5Gh8Jk2Lm4Nb6Vc1Xz3Qw7Er9Ty0Ui5Op8As2DfYZ"
+        let app = launch(section: "chats", extra: ["-SHOpenURL", full])
+        waitFor(any(app, "group-join-full"))
+        XCTAssertEqual(any(app, "group-join-full").label, "Group is full (20/20). Ask an admin to make room.")
+        XCTAssertFalse(app.buttons["group-join-join"].isEnabled)
     }
 }

@@ -1,5 +1,6 @@
 import type { CallView } from "#lib/calls/state";
 import { demoCamera, demoScreen } from "#lib/calls/demo-media";
+import { transcribeIdle, transcribeStep, type Transcribe, type TranscribeEvent } from "#lib/calls/transcribe";
 
 /** An initials avatar on a gradient (original, media-off safe). */
 const avatar = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ae5136"/><stop offset="1" stop-color="#e6a57e"/></linearGradient></defs><rect width="256" height="256" fill="url(#g)"/><text x="128" y="150" font-family="sans-serif" font-size="96" fill="#fff" text-anchor="middle">L</text></svg>')}`;
@@ -10,13 +11,19 @@ const base: CallView = {
   code: { emoji: ["🐼", "🚲", "🌙", "🔑"], names: ["panda", "bicycle", "moon", "key"] }, ended: null,
   camera: false, facing: "user", canSwitch: true, screen: false, remoteCamera: false, remoteScreen: false, remoteMuted: false,
   videoAllowed: true, streams: { local: null, camera: null, screen: null },
+  me: "me", canTranscribe: false, transcribe: transcribeIdle(["me", "lena"]),
 };
+/** Call transcription (transcribe.ts) after these events, as this browser ("me") sees them. */
+const after = (...events: TranscribeEvent[]): Transcribe =>
+  events.reduce((t, e) => transcribeStep(t, e, "me").state, transcribeIdle(["me", "lena"]));
+const asked = after({ type: "request", by: "lena", section: "s1" });
+const live = after({ type: "request", by: "lena", section: "s1" }, { type: "allow", by: "me", section: "s1" });
 const action = (name: string) => () => document.dispatchEvent(new CustomEvent("preview-action", { detail: name }));
 const props = (call: Partial<CallView>, screenShare: "yes" | "mobile" | "no" = "yes") => ({
   call: { ...base, ...call }, avatar, now: NOW, screenShare,
   onAccept: action("accept"), onDecline: action("decline"), onHangUp: action("hangup"), onToggleMute: action("mute"),
   onToggleCamera: action("camera"), onSwitchCamera: action("flip"), onToggleScreen: action("screen"),
-  onMinimize: action("minimize"), onDismiss: action("dismiss"),
+  onMinimize: action("minimize"), onDismiss: action("dismiss"), onTranscribe: (a: string) => action(`transcribe-${a}`)(),
 });
 /** Generated video only when a variant needs it (the canvases animate). */
 const video = () => ({ local: demoCamera("You", 2), camera: demoCamera("Lena", 1), screen: null });
@@ -42,4 +49,14 @@ export const variants = {
   declined: props({ phase: "ended", ended: "declined", code: null, startedAt: null }),
   unsupported: props({ phase: "ended", ended: "unsupported", code: null, startedAt: null }),
   longName: props({ title: "Maximiliane Alexandra von Hohenberg-Schwarzenfeld" }),
+  /** Call transcription: Lena's app asks; it runs (the glow for everyone); stopped; declined. */
+  transcribeAsked: props({ transcribe: asked }),
+  transcribeActive: props({ transcribe: live }),
+  transcribeStopped: props({ transcribe: transcribeStep(live, { type: "stop", by: "me", section: "s1" }, "me").state }),
+  transcribeDeclined: props({ transcribe: transcribeStep(asked, { type: "decline", by: "me", section: "s1" }, "me").state }),
+  /** The app (it can transcribe): waiting for Lena to allow, then transcribing on this device. */
+  transcribeAsking: props({ canTranscribe: true, transcribe: after({ type: "request", by: "me", section: "s1" }) }),
+  transcribeOwn: props({ canTranscribe: true, transcribe: after({ type: "request", by: "me", section: "s1" }, { type: "allow", by: "lena", section: "s1" }) }),
+  get transcribeVideo() { return props({ media: "video", camera: true, remoteCamera: true, streams: video(), transcribe: live }); },
+
 };

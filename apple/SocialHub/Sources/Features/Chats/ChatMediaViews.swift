@@ -1,8 +1,9 @@
 // Photos and videos in chats (docs/specs/chat-media.md): the bubble grid (final shape at once,
 // the blurred preview until the decrypted thumb arrives, play icon and duration on videos, "+N",
 // upload progress and "Not sent · Retry", "Expired" with the 7-day note) and the full-screen
-// viewer (pinch and double-tap zoom, swipe between every photo and video of the chat, swipe down
-// to close, video playback, and the share sheet with Save Image/Video to Photos and Save to Files).
+// viewer (pinch and double-tap zoom, swipe up and down through every photo and video of the chat;
+// past either end or a swipe to the right closes it, like the post viewer; videos play with sound,
+// and the share sheet with Save Image/Video to Photos and Save to Files).
 //
 // Web counterparts: frontend/src/lib/components/ChatMediaGrid.tsx (+ .css),
 // frontend/src/lib/components/ChatMediaViewer.tsx (+ .css, PostMediaViewer.css)
@@ -95,6 +96,10 @@ struct ChatMediaTile: View {
     let message: Message
     let index: Int
     let more: Int
+    /// Chat info's grid (ChatInfoView.swift): its own label and id, and "▶ 0:14" on videos.
+    var accessibility: String? = nil
+    var identifier: String? = nil
+    var compactVideo = false
     let open: () -> Void
     @Environment(\.displayScale) private var displayScale
     @State private var tileSize: CGSize = .zero
@@ -115,8 +120,8 @@ struct ChatMediaTile: View {
                     .buttonStyle(.pressableFlat)
                     // Like post media: a pinch opens the viewer with the zoom carrying on.
                     .onPinchOpen(open)
-                    .accessibilityLabel(label)
-                    .accessibilityIdentifier("chat-media-tile-\(index)")
+                    .accessibilityLabel(accessibility ?? label)
+                    .accessibilityIdentifier(identifier ?? "chat-media-tile-\(index)")
             }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { tileSize = $0 }
@@ -144,7 +149,15 @@ struct ChatMediaTile: View {
                 Text("Couldn’t load · Tap to retry").font(.lexend(11)).foregroundStyle(.white)
                     .padding(6).background(Capsule().fill(.black.opacity(0.5)))
             }
-            if item?.kind == .video {
+            if item?.kind == .video, compactVideo {
+                // Chat info (web `.ci-duration`): "▶ 0:14" bottom right.
+                Text("▶ \(ChatMediaLogic.clock(item?.duration))").font(.lexend(11.2).monospacedDigit()).foregroundStyle(.white)
+                    .padding(.horizontal, 6.4).padding(.vertical, 1.6)
+                    .background(Capsule().fill(.black.opacity(0.6)))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .padding(5.6)
+                    .accessibilityIdentifier("chat-info-duration")
+            } else if item?.kind == .video {
                 Image(systemName: "play.fill").font(.system(size: 18)).foregroundStyle(.white)
                     .frame(width: 44, height: 44).background(Circle().fill(.black.opacity(0.45)))
                 if let duration = item?.duration {
@@ -217,21 +230,32 @@ struct ChatMediaViewerTarget: Identifiable, Hashable {
     var id: String { "\(messageId)/\(index)" }
 }
 
-/// Full-screen photos and videos of a chat (web `ChatMediaViewer`).
+/// Full-screen photos and videos of a chat (web `ChatMediaViewer`). Like the post viewer
+/// (owner, 5 Dec 2026): swipe up and down through every photo and video of this chat, yours and
+/// theirs, in chat order from the tapped one; past the first or the last item, or a swipe from
+/// left to right, pulls the viewer closed (SocialHubKit `PostViewerFlow.shouldDismiss`, the same
+/// release rule as PostMediaViewer.swift). Videos play with sound.
 struct ChatMediaViewer: View {
     @Environment(AppModel.self) private var model
     @Environment(\.reducedMotion) private var reduced
     let chatId: String
     let start: ChatMediaViewerTarget
     let close: () -> Void
-    @State private var position = 0
+    /// The item in view (nil: the one it was opened on).
+    @State private var chosen: Int?
     @State private var chromeHidden = false
     @State private var exportURL: URL?
     @State private var busy = false
-    @State private var dragDown: CGFloat = 0
+    /// The live swipe: the strip follows the finger vertically; past the ends (or to the right)
+    /// it is the closing pull.
+    @State private var swipe: CGSize = .zero
+    @State private var closingPull: CGSize?
+    /// The page in view is zoomed in: drags pan the photo instead of moving or closing.
+    @State private var zoomed = false
     /// Opened by a pinch: its zoom carries on in the first page (ViewerZoom, like posts).
     @State private var openingScale: CGFloat = CGFloat(ViewerZoom.takeOpening() ?? 1)
     private var startPosition: Int { all.firstIndex { $0.message.id == start.messageId && $0.index == start.index } ?? 0 }
+    private var position: Int { min(chosen ?? startPosition, max(0, all.count - 1)) }
 
     private var chat: Conversation? { model.conversation(chatId) }
     private var privateMessage: Message? {
@@ -246,31 +270,22 @@ struct ChatMediaViewer: View {
     }
 
     var body: some View {
-        ZStack {
-            Color.black.ignoresSafeArea()
-            if let chat, !all.isEmpty {
-                mediaPages(chat)
-                .offset(y: dragDown)
-                .opacity(1 - Double(min(dragDown, 300) / 600))
-                .simultaneousGesture(
-                    DragGesture(minimumDistance: 24).onChanged { value in
-                        if value.translation.height > abs(value.translation.width) { dragDown = max(0, value.translation.height) }
-                    }.onEnded { value in
-                        if value.translation.height > 140 { close() } else { withAnimation(.easeOut(duration: 0.2)) { dragDown = 0 } }
+        GeometryReader { proxy in
+            let pull = pullProgress(in: proxy.size)
+            ZStack {
+                Color.black.opacity(1 - pull * 0.85).ignoresSafeArea()
+                if let chat, !all.isEmpty {
+                    mediaPages(chat, size: proxy.size)
+                    if !chromeHidden { chrome(chat).opacity(1 - pull) }
+                    if let message = privateMessage, message.details?.expiry?.policy.kind == .timed {
+                        VStack {
+                            ChatExpiryIndicator(message: message, expire: close)
+                                .foregroundStyle(.white).padding(10).background(Capsule().fill(.black.opacity(0.65)))
+                            Spacer()
+                        }.padding(.top, 14)
                     }
-                )
-                if !chromeHidden { chrome(chat) }
-                if let message = privateMessage, message.details?.expiry?.policy.kind == .timed {
-                    VStack {
-                        ChatExpiryIndicator(message: message, expire: close)
-                            .foregroundStyle(.white).padding(10).background(Capsule().fill(.black.opacity(0.65)))
-                        Spacer()
-                    }.padding(.top, 14)
                 }
             }
-        }
-        .onAppear {
-            position = all.firstIndex { $0.message.id == start.messageId && $0.index == start.index } ?? 0
         }
         // Closed after a video: give the audio back to other apps (off the main thread).
         .onDisappear {
@@ -280,41 +295,117 @@ struct ChatMediaViewer: View {
             if value == .expired { close() }
         }
         .onKeyPress(.escape) { close(); return .handled }
-        .onKeyPress(.leftArrow) { if position > 0 { position -= 1 }; return .handled }
-        .onKeyPress(.rightArrow) { if position < all.count - 1 { position += 1 }; return .handled }
+        .onKeyPress(.upArrow) { move(-1); return .handled }
+        .onKeyPress(.downArrow) { move(1); return .handled }
+        .onKeyPress(.leftArrow) { move(-1); return .handled }
+        .onKeyPress(.rightArrow) { move(1); return .handled }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-media-viewer")
+        .accessibilityAction(named: Text("Close fullscreen media")) { close() }
     }
 
-    @ViewBuilder private func mediaPages(_ chat: Conversation) -> some View {
-        #if os(iOS)
-        TabView(selection: $position) {
-            ForEach(Array(all.enumerated()), id: \.offset) { offset, entry in
-                mediaPage(chat, entry: entry, position: offset).tag(offset)
+    /// The item in view and its neighbours above and below, so the next one is loaded before it
+    /// slides in (keyed by their place in the list, so a move keeps their views).
+    private func mediaPages(_ chat: Conversation, size: CGSize) -> some View {
+        let window = Array(max(0, position - 1)...min(all.count - 1, position + 1))
+        let pulling = closingPull ?? dismissal(swipe)
+        let movement = pulling ?? browse(swipe)
+        let pull = pullProgress(in: size)
+        return ZStack {
+            ForEach(window, id: \.self) { offset in
+                mediaPage(chat, entry: all[offset], position: offset)
+                    .frame(width: size.width, height: size.height)
+                    .offset(y: CGFloat(offset - position) * size.height)
+                    .opacity(pulling == nil || offset == position ? 1 : 0)
+                    .allowsHitTesting(offset == position)
+                    .accessibilityHidden(offset != position)
             }
         }
-        .tabViewStyle(.page(indexDisplayMode: .never))
-        #else
-        let index = min(position, all.count - 1)
-        mediaPage(chat, entry: all[index], position: index)
-            .id(index)
-            .simultaneousGesture(DragGesture(minimumDistance: 28).onEnded { value in
-                guard abs(value.translation.width) > abs(value.translation.height) else { return }
-                move(value.translation.width < 0 ? 1 : -1)
-            })
-        #endif
+        .frame(width: size.width, height: size.height)
+        .scaleEffect(1 - pull * 0.2)
+        .offset(movement)
+        .clipped()
+        .contentShape(Rectangle())
+        .simultaneousGesture(swipeGesture(size), including: zoomed ? .subviews : .all)
+    }
+
+    private func swipeGesture(_ size: CGSize) -> some Gesture {
+        DragGesture(minimumDistance: 14)
+            .onChanged { value in
+                guard !zoomed, closingPull == nil else { return }
+                swipe = value.translation
+            }
+            .onEnded { value in
+                guard !zoomed, closingPull == nil else { return }
+                let translation = value.translation
+                if let pull = dismissal(translation) {
+                    let sideways = abs(translation.width) > abs(translation.height)
+                    let direction: CGFloat = pull.height < 0 ? -1 : 1
+                    let distance = sideways ? pull.width : abs(pull.height)
+                    let extent = sideways ? size.width : size.height
+                    let velocity = (sideways ? value.velocity.width : direction * value.velocity.height) / 1000
+                    if PostViewerFlow.shouldDismiss(distance: distance, extent: extent, velocity: velocity) {
+                        if reduced {
+                            close()
+                        } else {
+                            closingPull = pull
+                            withAnimation(Motion.small(reduced: false)) {
+                                closingPull = CGSize(width: sideways ? pull.width + extent * 0.35 : pull.width,
+                                                     height: sideways ? pull.height : pull.height + direction * extent * 0.35)
+                            } completion: { close() }
+                        }
+                        return
+                    }
+                    animate(reduced, Motion.small(reduced:)) { swipe = .zero }
+                    return
+                }
+                let y = translation.height
+                if abs(y) >= abs(translation.width), abs(y) > 65 || abs(value.velocity.height) > 600 {
+                    move(y < 0 ? 1 : -1)
+                } else {
+                    animate(reduced, Motion.small(reduced:)) { swipe = .zero }
+                }
+            }
+    }
+
+    /// The closing pull (post viewer `dismissalOffset`): to the right, or up/down past the ends.
+    private func dismissal(_ translation: CGSize) -> CGSize? {
+        guard !zoomed else { return nil }
+        let (x, y) = (translation.width, translation.height)
+        if x == 0 && y == 0 { return nil }
+        if abs(x) > abs(y) { return x > 0 ? CGSize(width: x, height: y * 0.5) : nil }
+        if (y > 0 && position == 0) || (y < 0 && position == all.count - 1) { return CGSize(width: x * 0.5, height: y) }
+        return nil
+    }
+
+    /// A vertical drag moves the strip with the finger (sideways drags leave it in place).
+    private func browse(_ translation: CGSize) -> CGSize {
+        guard !zoomed, abs(translation.height) >= abs(translation.width) else { return .zero }
+        return CGSize(width: 0, height: translation.height)
+    }
+
+    private func pullProgress(in size: CGSize) -> CGFloat {
+        guard let pull = closingPull ?? dismissal(swipe) else { return 0 }
+        return min(1, max(abs(pull.width) / max(1, size.width), abs(pull.height) / max(1, size.height)))
     }
 
     private func mediaPage(_ chat: Conversation, entry: (message: Message, index: Int), position: Int) -> some View {
         ChatMediaPage(chat: chat, message: entry.message, index: entry.index,
                       toggleChrome: { withAnimation(.easeInOut(duration: 0.2)) { chromeHidden.toggle() } },
                       close: close, startScale: position == startPosition ? openingScale : 1,
-                      current: position == self.position)
+                      current: position == self.position,
+                      zoomChanged: { if position == self.position { zoomed = $0 } })
     }
 
+    /// One step up (-1) or down (+1); nothing past the ends (there the swipe is the closing pull).
     private func move(_ step: Int) {
         let next = position + step
-        if all.indices.contains(next) { position = next }
+        guard all.indices.contains(next) else { return }
+        zoomed = false
+        animate(reduced, Motion.small(reduced:)) {
+            chosen = next
+            swipe = .zero
+        }
     }
 
     @ViewBuilder private func chrome(_ chat: Conversation) -> some View {
@@ -367,13 +458,13 @@ struct ChatMediaViewer: View {
             .background(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
         }
         #if os(macOS)
-        .overlay {
-            HStack {
-                if position > 0 { mediaArrow(-1) }
-                Spacer().allowsHitTesting(false)
-                if position + 1 < all.count { mediaArrow(1) }
+        .overlay(alignment: .trailing) {
+            // Up and down on the right, like the post viewer's arrows.
+            VStack(spacing: 72) {
+                if position > 0 { mediaArrow(-1) } else { Color.clear.frame(width: 44, height: 44) }
+                if position + 1 < all.count { mediaArrow(1) } else { Color.clear.frame(width: 44, height: 44) }
             }
-            .padding(.horizontal, 12)
+            .padding(.trailing, 16)
         }
         #endif
         .onChange(of: position) { _, _ in exportURL = nil }
@@ -381,7 +472,7 @@ struct ChatMediaViewer: View {
 
     private func mediaArrow(_ step: Int) -> some View {
         Button { move(step) } label: {
-            Image(systemName: step < 0 ? "chevron.left" : "chevron.right")
+            Image(systemName: step < 0 ? "chevron.up" : "chevron.down")
                 .foregroundStyle(.white).frame(width: 44, height: 44)
                 .background(.black.opacity(0.55), in: Circle())
         }
@@ -417,6 +508,8 @@ private struct ChatMediaPage: View {
     var startScale: CGFloat = 1
     /// The page in view (the pager keeps its neighbours alive): only it plays its video.
     var current = true
+    /// Zoomed in or back at fit: the viewer's swipes pause while zoomed.
+    var zoomChanged: (Bool) -> Void = { _ in }
     @State private var preview: Data?
     @State private var full: Data?
     @State private var player: AVPlayer?
@@ -463,7 +556,7 @@ private struct ChatMediaPage: View {
                                     offset = bounded(offset, proxy.size, fitted)
                                 }
                             })
-                        // Pan only while zoomed (at fit the pages swipe sideways).
+                        // Pan only while zoomed (at fit the viewer swipes up and down, or closes).
                         .simultaneousGesture(DragGesture(minimumDistance: 14).updating($drag) { value, state, _ in
                             if scale > 1 { state = value.translation }
                         }.onEnded { value in
@@ -485,6 +578,12 @@ private struct ChatMediaPage: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .task(id: "\(message.id)/\(index)") { await load() }
         .onAppear { if startScale > 1 { scale = startScale } }
+        .onChange(of: scale > 1) { _, value in zoomChanged(value) }
+        .onChange(of: current) { _, now in
+            // Moved away: back at fit for the next time it comes into view.
+            if !now, scale != 1 { scale = 1; offset = .zero }
+            if now { zoomChanged(scale > 1) }
+        }
         .onDisappear {
             player?.pause()
             player = nil

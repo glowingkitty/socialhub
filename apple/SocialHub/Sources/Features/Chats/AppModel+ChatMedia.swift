@@ -187,6 +187,16 @@ extension AppModel {
         }
     }
 
+    /// Voice messages, photos and files that failed because this device wasn't in the chat yet
+    /// (`device_enrollment_pending`) go out by themselves once it has been added.
+    func retryAfterEnrollment(in chatId: String) {
+        guard let chat = state.conversations.first(where: { $0.id == chatId }) else { return }
+        for message in chat.messages where message.upload?.phase == .failed
+            && CoreError(message.upload?.error ?? "").code == "device_enrollment_pending" {
+            Task { await uploadChatMedia(message.id) }
+        }
+    }
+
     /// Upload (or resume) a pending media message and send it; Retry calls this again.
     func uploadChatMedia(_ pendingId: String, live: LiveSession? = nil) async {
         guard let live = live ?? guest.live, let job = ChatMediaCache.shared.sending[pendingId] else { return }

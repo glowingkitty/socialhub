@@ -254,6 +254,8 @@ struct DemoMenu: View {
                 CallRelaySettingView()
                 // Silent rejects can be undone here (docs/specs/invite-links.md).
                 RejectedRequestsView()
+                // Blocked people (chat info → Block, requests, reports): Unblock never reconnects.
+                BlockedPeopleView()
                 // Message requests and People discovery (docs/specs/message-requests.md).
                 MessageRequestSettingsView()
             }

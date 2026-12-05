@@ -20,10 +20,16 @@ import ScreenCaptureKit
 
 @MainActor
 final class WebRTCCallMedia: NSObject, CallMedia {
+    /// The audio processing module, so call transcription can read the microphone after echo
+    /// cancellation (`capturePostProcessingDelegate`, CallTranscription.swift).
+    static let audioProcessing = LKRTCDefaultAudioProcessingModule(config: nil, capturePostProcessingDelegate: nil,
+                                                                   renderPreProcessingDelegate: nil)
     private static let factory: LKRTCPeerConnectionFactory = {
         _ = LKRTCInitializeSSL()
-        return LKRTCPeerConnectionFactory(encoderFactory: LKRTCDefaultVideoEncoderFactory(),
-                                          decoderFactory: LKRTCDefaultVideoDecoderFactory())
+        return LKRTCPeerConnectionFactory(audioDeviceModuleType: .platformDefault, bypassVoiceProcessing: false,
+                                          encoderFactory: LKRTCDefaultVideoEncoderFactory(),
+                                          decoderFactory: LKRTCDefaultVideoDecoderFactory(),
+                                          audioProcessingModule: audioProcessing)
     }()
     private static let noConstraints = LKRTCMediaConstraints(mandatoryConstraints: nil, optionalConstraints: nil)
 
@@ -115,7 +121,11 @@ final class WebRTCCallMedia: NSObject, CallMedia {
         if participant != me { keys.setKey(material, with: Int32(index), forParticipant: Self.remote) }
     }
 
+    /// The other side's audio (the first transceiver), for call transcription.
+    var remoteAudioTrack: LKRTCAudioTrack? { pc?.transceivers.first?.receiver.track as? LKRTCAudioTrack }
+
     func setPeer(_ participant: String) {
+
         peer = participant
         // Receivers that already exist decrypt with the peer's key from now on.
         for transceiver in pc?.transceivers ?? [] { attachReceiver(transceiver.receiver) }

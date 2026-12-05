@@ -33,9 +33,22 @@ public struct GroupInviteLink: Codable, Equatable, Hashable, Sendable {
     /// People who asked to join through this link so far.
     public var joins: Int
     public var active: Bool
-    public init(token: String, key: String, version: Int, expiresAt: String?, maxJoins: Int?, joins: Int, active: Bool) {
+    /// "Approve each person who joins" (the default) instead of "Anyone with the link can join".
+    public var approval: Bool
+    public init(token: String, key: String, version: Int, expiresAt: String?, maxJoins: Int?, joins: Int, active: Bool,
+                approval: Bool = true) {
         self.token = token; self.key = key; self.version = version; self.expiresAt = expiresAt
-        self.maxJoins = maxJoins; self.joins = joins; self.active = active
+        self.maxJoins = maxJoins; self.joins = joins; self.active = active; self.approval = approval
+    }
+
+    private enum CodingKeys: String, CodingKey { case token, key, version, expiresAt, maxJoins, joins, active, approval }
+    /// Links saved before approval existed decode with approval on (the default).
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.init(token: try c.decode(String.self, forKey: .token), key: try c.decode(String.self, forKey: .key),
+                  version: try c.decode(Int.self, forKey: .version), expiresAt: try c.decodeIfPresent(String.self, forKey: .expiresAt),
+                  maxJoins: try c.decodeIfPresent(Int.self, forKey: .maxJoins), joins: try c.decode(Int.self, forKey: .joins),
+                  active: try c.decode(Bool.self, forKey: .active), approval: try c.decodeIfPresent(Bool.self, forKey: .approval) ?? true)
     }
     public var invite: GroupInvite { GroupInvite(token: token, key: key) }
 
@@ -44,8 +57,32 @@ public struct GroupInviteLink: Codable, Equatable, Hashable, Sendable {
         guard let token = json["token"].text, let key = json["key"].text else { return nil }
         self.init(token: token, key: key, version: json["version"].int ?? 1,
                   expiresAt: json["expires_at"].text, maxJoins: json["max_joins"].int,
-                  joins: json["joins"].int ?? 0, active: json["active"].bool ?? false)
+                  joins: json["joins"].int ?? 0, active: json["active"].bool ?? false,
+                  approval: json["approval"].bool ?? true)
     }
+}
+
+/// Someone asking to join through the link, as admins see it (web `GroupJoinRequest`). The name
+/// arrives end-to-end encrypted with the request and is opened on the admin's device.
+public struct GroupJoinRequest: Codable, Equatable, Hashable, Sendable, Identifiable {
+    public var id: String
+    public var personId: String
+    public var name: String
+    public var guest: Bool
+    public var approved: Bool
+    public init(id: String, personId: String, name: String, guest: Bool = false, approved: Bool = false) {
+        self.id = id; self.personId = personId; self.name = name; self.guest = guest; self.approved = approved
+    }
+}
+
+/// What a join waits for (web `JoinWaiting`).
+public enum JoinWaiting: String, Equatable, Sendable {
+    /// An admin approves each person who joins.
+    case approval
+    /// Accepted, but the group is full.
+    case room
+    /// A member's device adds this one.
+    case device
 }
 
 /// What a link shows before joining (web `GroupInvitePreview`).
@@ -57,7 +94,13 @@ public struct GroupInvitePreview: Equatable, Hashable, Sendable {
     public var members: Int
     public var member: Bool
     public var full: Bool
-    public init(chatId: String, name: String, photo: Data? = nil, members: Int, member: Bool = false, full: Bool = false) {
+    /// An admin approves each person who joins.
+    public var approval: Bool
+    /// Most members (20).
+    public var capacity: Int
+    public init(chatId: String, name: String, photo: Data? = nil, members: Int, member: Bool = false, full: Bool = false,
+                approval: Bool = true, capacity: Int = GroupChats.memberMax) {
+        self.approval = approval; self.capacity = capacity
         self.chatId = chatId; self.name = name; self.photo = photo; self.members = members; self.member = member; self.full = full
     }
 }
@@ -159,8 +202,9 @@ public enum GroupInvites {
             return "This invite link doesn\u{2019}t work anymore. It was reset or turned off by an admin. Ask them for a new one."
         }
         if has("group_link_full") { return "This invite link has reached its limit of people who can join. Ask an admin for a new one." }
-        if has("group_full") { return "This group is full." }
+        if has("group_full") { return "\(GroupChats.fullText()). Ask an admin to make room." }
         if has("removed_from_group") { return "An admin removed you from this group, so the link can\u{2019}t add you again." }
+        if has("declined") { return declined }
         if has("refused") { return "This invite link couldn\u{2019}t be checked. Ask an admin of the group for a new one." }
         if has("group_join_rate_limited", "group_link_rate_limited", "group_link_busy") {
             return "Too many people are joining right now. Try again in a few minutes."
@@ -184,8 +228,32 @@ public enum GroupInvites {
     // MARK: Copy (web GroupInviteLink.tsx, GroupJoinPanel.tsx)
 
     public static func lead(_ groupName: String) -> String {
-        "Anyone with this link can join \u{201C}\(groupName)\u{201D}, also without an account. They see messages from when they join."
+        "Anyone with this link can ask to join \u{201C}\(groupName)\u{201D}, also without an account. They see messages from when they join."
     }
+    /// "Who can join" (web GroupInviteLink): 1 = approve each person (default), 0 = anyone.
+    public static let approvalChoices: [(Int, String)] = [(1, "Approve each person who joins"), (0, "Anyone with the link can join")]
+    public static let approvalNote = "An admin approves each person who joins."
+    public static let declined = "An admin of the group declined your request to join."
+    /// The link view of a full group (web `.gl-full`).
+    public static func linkFull(_ members: Int) -> String {
+        "\(GroupChats.fullText(members)). The link admits no one until there\u{2019}s room; requests wait."
+    }
+    /// The join sheet of a full group (web GroupJoinPanel).
+    public static func joinFull(_ preview: GroupInvitePreview) -> String {
+        "Group is full (\(preview.members)/\(preview.capacity)). Ask an admin to make room."
+    }
+    /// While a join waits (web GroupJoinPanel `waiting`).
+    public static func waitingText(_ reason: JoinWaiting, capacity: Int = GroupChats.memberMax) -> String {
+        switch reason {
+        case .approval: "Asked to join. Waiting for an admin to accept you\u{2026} You can leave this open."
+        case .room: "Accepted. Group is full (\(capacity)/\(capacity)), so you\u{2019}re added as soon as there\u{2019}s room."
+        case .device: waiting
+        }
+    }
+    /// A join request card at the top of a group chat (web `GroupChatTop`).
+    public static let requestLine = "wants to join via invite link"
+    public static let requestGuest = " \u{00B7} no account yet"
+    public static func requestFull(_ members: Int) -> String { "\(GroupChats.fullText(members)). They\u{2019}re added when there\u{2019}s room." }
     public static let off = "The invite link is off. Anyone with a new link can join without an account."
     public static let resetConfirm = "The current link stops working at once. People who haven\u{2019}t joined yet need the new one."
     public static let revokeConfirm = "The link stops working at once. You can make a new one later."
@@ -205,6 +273,8 @@ public enum GroupInvites {
 
     /// How often the joiner asks whether a member's device added it (web `JOIN_POLL_MS`).
     public static let pollInterval: Duration = .milliseconds(1500)
+    /// Demo: how long until the sample group's admin accepts, or someone asks to join a new link.
+    public static let demoApproval: Duration = .milliseconds(1800)
     /// How often one chat's join requests are handled at most (web `lastJoinPass`, 4 s).
     public static let maintainInterval: TimeInterval = 4
 }
@@ -248,10 +318,12 @@ public extension DemoState {
     }
 
     mutating func createGroupLink(_ id: String, reset: Bool = false, expiresInDays: Int? = nil, maxJoins: Int? = nil,
-                                  now: Date = Date()) throws -> GroupInviteLink {
+                                  approval: Bool? = nil, now: Date = Date()) throws -> GroupInviteLink {
         let index = try linkGroupIndex(id, admin: true)
         let old = conversations[index].group?.inviteLink
-        if old != nil, !reset { return try updateGroupLink(id, expiresInDays: expiresInDays, maxJoins: maxJoins, now: now) }
+        if old != nil, !reset {
+            return try updateGroupLink(id, expiresInDays: expiresInDays, maxJoins: maxJoins, approval: approval, now: now)
+        }
         let daysLeft = old.map { link -> Int in
             guard let date = link.expiresAt.flatMap(SharedFormatters.parseISO) else { return 0 }
             return max(1, Int((date.timeIntervalSince(now) / 86_400).rounded()))
@@ -260,16 +332,19 @@ public extension DemoState {
         let most = maxJoins ?? old?.maxJoins
         let link = GroupInviteLink(token: Self.randomToken(), key: Self.randomToken(), version: (old?.version ?? 0) + 1,
                                    expiresAt: Self.expiry(days: days, now: now), maxJoins: most == 0 ? nil : most,
-                                   joins: 0, active: true)
+                                   joins: 0, active: true, approval: approval ?? old?.approval ?? true)
         conversations[index].group?.inviteLink = link
+        conversations[index].group?.joinRequests = nil
         return link
     }
 
-    mutating func updateGroupLink(_ id: String, expiresInDays: Int? = nil, maxJoins: Int? = nil, now: Date = Date()) throws -> GroupInviteLink {
+    mutating func updateGroupLink(_ id: String, expiresInDays: Int? = nil, maxJoins: Int? = nil, approval: Bool? = nil,
+                                  now: Date = Date()) throws -> GroupInviteLink {
         let index = try linkGroupIndex(id, admin: true)
         guard var link = conversations[index].group?.inviteLink else { throw CoreError("404: group_link_unavailable") }
         if let expiresInDays { link.expiresAt = Self.expiry(days: expiresInDays, now: now) }
         if let maxJoins { link.maxJoins = maxJoins == 0 ? nil : maxJoins }
+        if let approval { link.approval = approval }
         link.active = Self.demoLinkActive(link, now: now)
         conversations[index].group?.inviteLink = link
         return link
@@ -278,6 +353,52 @@ public extension DemoState {
     mutating func revokeGroupLink(_ id: String) throws {
         let index = try linkGroupIndex(id, admin: true)
         conversations[index].group?.inviteLink = nil
+        conversations[index].group?.joinRequests = nil
+    }
+
+    /// Demo: someone asks to join a group whose link you just made (the demo has no other people
+    /// with links; web `demoAskToJoin`). With approval on, admins see the request with Accept and
+    /// Decline; with "Anyone with the link can join" they're added at once. Returns whether
+    /// anything changed.
+    @discardableResult
+    mutating func demoAskToJoin(_ id: String, now: Date = Date()) -> Bool {
+        guard let index = conversations.firstIndex(where: { $0.id == id }), var link = conversations[index].group?.inviteLink,
+              Self.demoLinkActive(link, now: now), conversations[index].personIds.count + 1 < GroupChats.memberMax,
+              let person = people.first(where: { !DemoFiller.isDemoFiller($0) && !conversations[index].personIds.contains($0.id) })
+        else { return false }
+        link.joins += 1
+        conversations[index].group?.inviteLink = link
+        if link.approval {
+            let request = GroupJoinRequest(id: "request-\(UUID().uuidString)", personId: person.id, name: person.name)
+            let open = conversations[index].group?.joinRequests ?? []
+            conversations[index].group?.joinRequests = open + [request]
+        } else {
+            addJoiner(index, personId: person.id, name: person.name, at: now)
+        }
+        return true
+    }
+
+    private mutating func addJoiner(_ index: Int, personId: String, name: String, at date: Date) {
+        conversations[index].personIds.append(personId)
+        conversations[index].messages.append(Message(id: UUID().uuidString, authorId: personId, text: "", time: ChatMessages.clock(date),
+                                                     sentAt: date, system: GroupEvent(type: .joined, name: name, via: "link")))
+    }
+
+    /// Admins accept a join request (web `approveJoin`): the person is added with the joined line.
+    mutating func approveJoin(_ id: String, request: String, now: Date = Date()) throws {
+        let index = try linkGroupIndex(id, admin: true)
+        guard let found = conversations[index].group?.joinRequests?.first(where: { $0.id == request }) else {
+            throw CoreError("404: join_request_gone")
+        }
+        guard conversations[index].personIds.count + 1 < GroupChats.memberMax else { throw CoreError("409: group_full") }
+        addJoiner(index, personId: found.personId, name: found.name, at: now)
+        conversations[index].group?.joinRequests?.removeAll { $0.id == request }
+    }
+
+    /// Admins decline a join request (web `declineJoin`).
+    mutating func declineJoin(_ id: String, request: String) throws {
+        let index = try linkGroupIndex(id, admin: true)
+        conversations[index].group?.joinRequests?.removeAll { $0.id == request }
     }
 
     private static func sampleId(_ invite: GroupInvite) -> String { "group-link-\(invite.token.prefix(12))" }
@@ -289,19 +410,24 @@ public extension DemoState {
                 let expired = link.expiresAt.flatMap(SharedFormatters.parseISO).map { $0 <= now } ?? false
                 throw CoreError(expired ? "410: group_link_expired" : "409: group_link_full")
             }
-            return GroupInvitePreview(chatId: own.id, name: own.title, photo: own.group?.photo, members: own.personIds.count + 1, member: true)
+            let members = own.personIds.count + 1
+            return GroupInvitePreview(chatId: own.id, name: own.title, photo: own.group?.photo, members: members, member: true,
+                                      full: members >= GroupChats.memberMax, approval: link.approval)
         }
         let id = Self.sampleId(invite)
         let joined = conversations.first { $0.id == id }
+        // "FULL" at the token's end lets a demo link show a full group (web demo, 20/20).
+        let full = joined == nil && invite.token.hasSuffix("FULL")
         return GroupInvitePreview(chatId: id, name: Self.sampleInviteGroup,
-                                  members: (joined?.personIds.count ?? sampleMembers.count) + (joined == nil ? 0 : 1),
-                                  member: joined != nil)
+                                  members: full ? GroupChats.memberMax : (joined?.personIds.count ?? sampleMembers.count) + (joined == nil ? 0 : 1),
+                                  member: joined != nil, full: full)
     }
 
     /// Joins the sample group (or returns the group you're already in) and returns its id.
     mutating func joinGroupLink(_ invite: GroupInvite, now: Date = Date()) throws -> String {
         let preview = try inspectGroupLink(invite, now: now)
         if preview.member { return preview.chatId }
+        if preview.full { throw CoreError("409: group_full") }
         let members = sampleMembers
         var chat = Conversation(id: preview.chatId, personIds: members, title: Self.sampleInviteGroup, unread: 0, messages: [])
         chat.group = GroupMeta(name: Self.sampleInviteGroup, admins: Array(members.prefix(1)), creatorId: members.first ?? "")

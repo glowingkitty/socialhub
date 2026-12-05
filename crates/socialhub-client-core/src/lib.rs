@@ -1447,8 +1447,12 @@ impl<T: Transport> Client<T> {
             ) {
                 Ok(r) => r,
                 Err(e) => {
-                    let refused = ["429: message_rate_limited", "413: message_too_large"]
-                        .contains(&e.to_string().as_str());
+                    let refused = [
+                        "429: message_rate_limited",
+                        "413: message_too_large",
+                        "403: blocked",
+                    ]
+                    .contains(&e.to_string().as_str());
                     if refused && pending["request"]["packet"]["message"]["kind"] == "application" {
                         // Not sent: drop it, but keep the ratchet moving so the refused
                         // ciphertext's key is never used again.

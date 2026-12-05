@@ -17,6 +17,7 @@
  */
 import { calls, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
 import { endTone, startTone, stopTone } from "./ringtone";
+import { toggleAction, transcribeIdle, transcribeStep, type TranscribeEvent } from "./transcribe";
 
 type Core = <T = unknown>(op: string, args?: object) => Promise<T>;
 export interface EngineDeps {
@@ -40,6 +41,8 @@ interface Opened { seq: number; call_id: string; conversation_id: string; epoch_
 interface Signal {
   kind: string; from: string; to?: string; sdp?: string; candidate?: RTCIceCandidateInit;
   muted?: boolean; camera?: boolean; screen?: boolean; media?: string;
+  /** `transcribe` (transcribe.ts): request, allow, decline, active, paused or stop, for a section. */
+  state?: "request" | "allow" | "decline" | "active" | "paused" | "stop"; section?: string; requester?: string;
 }
 interface Poll { cursor: number; signals: Opened[]; calls: LiveCall[]; dropped: number }
 
@@ -408,7 +411,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
         if (s.disconnectTimer) clearTimeout(s.disconnectTimer);
         if (s.view.phase !== "active") {
           stopTone();
-          update({ phase: "active", startedAt: Date.now() });
+          update({ phase: "active", startedAt: Date.now(), me: s.me, canTranscribe: false, transcribe: transcribeIdle([s.me, ...(s.peer ? [s.peer] : [])]) });
           void securityCode(s).catch(() => {});
           sendMedia(s);
           startAdapting(s);
@@ -561,6 +564,13 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     if (sig.from === s.me || s.view.phase === "ended") return;
     if (!s.epoch) s.epoch = o.epoch_id;
     const fromOwnAccount = o.sender_id === self;
+    // Call transcription: the other side asks, answers, pauses or stops (transcribe.ts).
+    if (sig.kind === "transcribe") {
+      if (!fromOwnAccount && s.peer && sig.from === s.peer && sig.state && sig.section) {
+        applyTranscribe(s, { type: sig.state, by: sig.from, section: sig.section });
+      }
+      return;
+    }
     // The other side's microphone, camera and screen.
     if (sig.kind === "media" && !fromOwnAccount && (!s.peer || sig.from === s.peer)) {
       update({ remoteMuted: !!sig.muted, remoteCamera: !!sig.camera, remoteScreen: !!sig.screen });
@@ -630,6 +640,26 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
         await finish(s, s.view.phase === "active" ? "completed" : "cancelled", false);
         break;
     }
+  }
+
+  // ---- call transcription (docs/specs/voice-transcription.md "D. Calls") ------------------------
+  function applyTranscribe(s: Session, event: TranscribeEvent) {
+    const before = s.view.transcribe ?? transcribeIdle([s.me, ...(s.peer ? [s.peer] : [])]);
+    const next = transcribeStep(before, event, s.me).state;
+    update({ transcribe: next });
+    // Asked while minimised: the call screen comes back so the prompt can be answered.
+    if (next.status === "asked" && before.status !== "asked") calls.minimized = false;
+  }
+  /** The web answers and stops; it never starts (it can't transcribe on this device). */
+  function transcribe(action: "toggle" | "allow" | "decline") {
+    const s = session;
+    const t = s?.view.transcribe;
+    if (!s || !t || s.view.phase !== "active" || !t.section) return;
+    const state = action === "toggle" ? toggleAction(t, false)
+      : t.status === "asked" ? action : null;
+    if (!state || state === "request") return;
+    void send(s, { kind: "transcribe", state, section: t.section, ...(t.requester ? { requester: t.requester } : {}) }).catch(() => {});
+    applyTranscribe(s, { type: state, by: s.me, section: t.section });
   }
 
   // ---- actions -------------------------------------------------------------------------------
@@ -807,8 +837,9 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     sendMedia(s);
   }
   return {
-    start, accept, decline, hangUp, setMuted, setCamera, switchCamera, setScreen,
-    wake: () => schedule(0),
+    start, accept, decline, hangUp, setMuted, setCamera, switchCamera, setScreen, transcribe,
+    wake
+: () => schedule(0),
     stop() {
       stopped = true;
       if (pollTimer) clearTimeout(pollTimer);

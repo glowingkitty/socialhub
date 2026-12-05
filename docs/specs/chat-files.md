@@ -23,14 +23,37 @@ Owner request: Marco, 29 Nov 2026. Web first, then Apple; parity.
 - The waveform is resampled to fit its space (the loudest of each slice, 3 px/pt bars with 2 gaps),
   so it is never squeezed to nothing or cut off (Marco, 5 Dec 2026: invisible in the Apple bubble).
 - A failed send shows "Not sent · Retry" with the reason and its code below.
+- **A newly signed-in device** (Marco's "Not sent · Retry", 5 Dec 2026; proven by
+  `crates/socialhub-server/tests/apple_core.rs` `a_newly_signed_in_device_sends_once_an_enrolled_device_adds_it`):
+  it reads its chats from the archive at once but is only in a chat's encrypted (MLS) group once a
+  device already in it adds it, so until then its uploads complete and the send fails with
+  `device_enrollment_pending`. Both apps now maintain every chat in the background (at most every
+  10 min per chat, not only the open one), so the other person's or the account's other devices
+  add it soon after they open SocialHub. Meanwhile a direct chat says "This device is being added
+  to this chat… Until then you can read but not send." (`chat_live_state`), the error says the
+  same, and the Apple app resends what failed for that reason by itself once it was added.
 - Audio playback and recording never activate the audio session on the main thread (Apple
   `AudioSessionGate`; Marco's 971 ms hang report, 5 Dec 2026); play buttons update at once.
 - Encoding on the device: AAC in MP4 (`.m4a`) where available (Safari, the Apple apps), else Opus
   in WebM. The sender's device computes a 64-bar waveform (0…255 peaks) and the duration; both
   travel **inside the MLS-encrypted message** (`{kind:"audio", duration_ms, waveform, mime, file}`).
 - The audio is a `chat_file` media object (below), encrypted in chunks like every chat media.
-- The bubble: play/pause, the waveform that fills as it plays (tap or drag to scrub; arrow keys,
-  Home, End), the time and the speed (1×, 1.5×, 2×). The chat list says "Voice message (0:12)".
+- The bubble: play/pause, the waveform, the time and the speed (1×, 1.5×, 2×). The chat list says
+  "Voice message (0:12)".
+- **Playback** (Marco, 5 Dec 2026, like Telegram; web `voice-playback.ts` + `ChatFiles.tsx`, Apple
+  kit `VoicePlayback` + `ChatFileViews.swift`):
+  - The played part of the waveform is bright (accent), the rest darker, and the boundary moves
+    every frame (a bright copy of the bars clipped at the position; web `requestAnimationFrame`,
+    Apple `TimelineView`). Tap or drag on the waveform seeks (arrow keys, Home, End; VoiceOver
+    adjustable).
+  - One voice message plays at a time: starting one pauses the other.
+  - When one ends, the next message plays by itself if it is a voice message from the same sender
+    (a second voice message in the same message first), and the chat scrolls to it. A message from
+    someone else, any other message (text, photo, file) or the end of the chat stops it; system
+    lines (joins, renames) and call history lines don't. Pausing by hand stops the chain.
+  - Under each voice message the first line of its transcript, cut with "…", and "Show more"
+    (expands the whole transcript; "Show less") when there is more than one line. Without a
+    transcript the web says "Open the app to transcribe" under received voice messages.
 - **Guests**: voice messages count as files; guests receive and play them but can't send any
   (the microphone shows "Create an account to send files", like the attach button; the core and
   the server refuse a guest's upload).

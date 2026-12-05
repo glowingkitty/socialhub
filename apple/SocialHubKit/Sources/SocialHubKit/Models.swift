@@ -361,10 +361,12 @@ public struct GroupMeta: Codable, Hashable, Sendable {
     public var pending: Bool?
     /// The demo's invite link, kept with the group on this device (live: the core's sealed record).
     public var inviteLink: GroupInviteLink?
+    /// The demo's open join requests (live: `LiveSession.joinRequests`).
+    public var joinRequests: [GroupJoinRequest]?
     public init(name: String, photo: Data? = nil, photoAi: Bool? = nil, admins: [String], creatorId: String, pending: Bool? = nil,
-                inviteLink: GroupInviteLink? = nil) {
+                inviteLink: GroupInviteLink? = nil, joinRequests: [GroupJoinRequest]? = nil) {
         self.name = name; self.photo = photo; self.photoAi = photoAi; self.admins = admins; self.creatorId = creatorId; self.pending = pending
-        self.inviteLink = inviteLink
+        self.inviteLink = inviteLink; self.joinRequests = joinRequests
     }
 }
 
@@ -427,6 +429,8 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var upload: MessageUpload?
     /// A call's history line ("Voice call · 4:12"; Calls.swift).
     public var call: CallRecord?
+    /// A call's transcript sections (CallTranscribe.swift), shown instead of the text.
+    public var callTranscript: CallTranscriptRecord?
     public var details: ChatMessageDetails?
     public init(id: String, authorId: String, text: String, time: String, sticker: MessageSticker? = nil, sentAt: Date? = nil,
                 system: GroupEvent? = nil, media: [ChatMedia]? = nil, upload: MessageUpload? = nil) {
@@ -458,6 +462,10 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var replyRemindedFor: String?
     /// Group chats only (GroupChats.swift).
     public var group: GroupMeta? = nil
+    /// Accounts, direct chats: this newly signed-in device isn't in the chat's encrypted group
+    /// yet; it can read but not send until the other person or another of the account's devices
+    /// opens SocialHub (groups: `group.pending`; web `Conversation.enrolling`).
+    public var enrolling: Bool? = nil
     /// A message request in the regular chat UI (RequestChats.swift): built on this device, never
     /// a server chat.
     public var request: ChatRequest? = nil

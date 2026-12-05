@@ -116,7 +116,9 @@ for (const size of SIZES) {
       await expect(pane.getByRole('textbox').first()).toBeVisible();
       await noOverflow(page);
       await inSafeArea(pane.getByRole('textbox').first(), size);
-      await inSafeArea(pane.getByRole('button', { name: /voice call/i }).first(), size);
+      // Top right (5 Dec 2026): "…" (chat info) and the one call button.
+      await inSafeArea(pane.getByRole('button', { name: 'Chat info' }).first(), size);
+      await inSafeArea(pane.getByRole('button', { name: /^Call / }).first(), size);
     });
 
     test('profile picture and post media viewers fit the whole image', async ({ page }) => {

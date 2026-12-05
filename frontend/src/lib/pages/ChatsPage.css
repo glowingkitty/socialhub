@@ -960,3 +960,18 @@ dialog.sc-chatspage::backdrop {
   text-overflow: ellipsis;
   white-space: pre;
 }
+
+/* A chat with someone you blocked (ChatInfo → Block): a note and Unblock instead of the composer. */
+.chat-blocked.sc-chatspage {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin: 0.5rem 1rem 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 1rem;
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.chat-blocked.sc-chatspage .button { flex: none; min-height: 36px; padding: 6px 14px; font-size: 0.8rem; }

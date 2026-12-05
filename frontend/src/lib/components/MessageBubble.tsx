@@ -44,7 +44,8 @@ export default function MessageBubble(props: Props) {
           {message.messageRequest && <small data-testid="message-request-label">Message request</small>}
           {quote}
           {media}
-          {media && !message.text ? null : message.sticker ? (
+          {/* A call transcript's text is its title, which the transcript item already shows. */}
+          {media && (!message.text || message.callTranscript) ? null : message.sticker ? (
             <StickerMessage sticker={message.sticker} messageId={message.id} chatId={chatId} own={own} />
           ) : !media && !message.attachment && standaloneChatLink(message.text) ? (
             <ChatLinkCard text={message.text} preview={message.linkPreview} />

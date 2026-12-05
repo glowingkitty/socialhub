@@ -536,8 +536,16 @@ fn blocking_hides_pending_requests_and_reports_name_the_sender() {
     recipient
         .unblock_account(&field(&sender.account, "id"))
         .unwrap();
+    // The block declined the pending request: unblocking shows it among the declined ones.
     assert_eq!(
         recipient.message_requests(false).unwrap()["incoming"]
+            .as_array()
+            .unwrap()
+            .len(),
+        0
+    );
+    assert_eq!(
+        recipient.message_requests(true).unwrap()["incoming"]
             .as_array()
             .unwrap()
             .len(),

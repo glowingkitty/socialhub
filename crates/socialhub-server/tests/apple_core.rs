@@ -659,3 +659,142 @@ fn apple_projects_reach_the_own_tab_connections_and_not_strangers() {
     let public = ok(&mut cem, "item_get", json!({"id":saved["id"]}));
     assert_eq!(public["item"]["title"], "Mural idea");
 }
+
+/// The same account signed in on another device (Marco, 5 Dec 2026: "Not sent · Retry" on a
+/// voice message whose upload had completed). A newly signed-in device is not in the chat's MLS
+/// group until an enrolled device (the partner's, or one of the account's own) runs maintenance:
+/// it reads the chat from the archive, uploads fine, but cannot encrypt, so `chat_send_media`
+/// fails with `device_enrollment_pending`. `chat_live_state` tells the app (it shows the notice
+/// and sends again once ready); the partner's maintenance enrolls it and the send goes through.
+#[test]
+fn a_newly_signed_in_device_sends_once_an_enrolled_device_adds_it() {
+    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    let mut ari = account(&s, "ari_second");
+    let mut bo = account(&s, "bo_second");
+    let code = ok(&mut ari, "connection_code", json!({}));
+    ok(&mut bo, "connection_scan", json!({"token":code["token"]}));
+    let requests = ok(&mut ari, "connection_requests", json!({}));
+    let request = requests
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["direction"] == "incoming")
+        .unwrap()
+        .clone();
+    ok(&mut ari, "connection_accept", json!({"id":request["id"]}));
+    ok(&mut bo, "peer_cards_sync", json!({}));
+    let rows = ok(&mut ari, "connections", json!({}));
+    let bo_id = rows[0]["peer"]["id"].as_str().unwrap().to_owned();
+    let chat = ok(&mut ari, "chat_create", json!({"peer_id":bo_id}))["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    ok(
+        &mut ari,
+        "chat_send",
+        json!({"id":chat,"text":"from the first device"}),
+    );
+
+    // The same account on a second device (email code + password, as the app's sign-in).
+    let mut phone = AppleCore::new(&s.base).unwrap();
+    let address = email(&s, "ari_second");
+    let sent = ok(&mut phone, "email_code", json!({"email":address}));
+    let vid = sent["verification_id"].as_str().unwrap().to_owned();
+    ok(
+        &mut phone,
+        "login",
+        json!({"email":address,"verification_id":vid,"code":mailbox_code(&vid),"password":PASSWORD}),
+    );
+    // It reads the chat (from the archive) like any other device.
+    let history = ok(&mut phone, "chat_messages", json!({"id":chat}));
+    assert!(
+        history.to_string().contains("from the first device"),
+        "{history}"
+    );
+    assert_eq!(
+        ok(&mut phone, "chat_live_state", json!({"id":chat}))["live_state"],
+        "device_enrollment_pending"
+    );
+
+    let voice = |core: &mut AppleCore| -> Result<Value, String> {
+        let mut audio = b"\x00\x00\x00\x1cftypM4A \x00\x00\x00\x00M4A mp42isom".to_vec();
+        audio.extend((0..60_000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 11) as u8));
+        let begun = core
+            .call(
+                "media_begin",
+                &json!({"chat":chat,"file":true}),
+                Some(&audio),
+            )
+            .map_err(|e| e.to_string())?;
+        let handle = begun["handle"].as_str().unwrap().to_owned();
+        let mut done = 0;
+        loop {
+            let part = core
+                .call(
+                    "media_upload_part",
+                    &json!({"handle":handle,"first":done,"count":2}),
+                    None,
+                )
+                .map_err(|e| e.to_string())?;
+            done = part["done"].as_u64().unwrap();
+            if part["complete"] == true {
+                break;
+            }
+        }
+        let waveform: Vec<Value> = (0..64).map(|i| json!(i * 3)).collect();
+        core.call(
+            "chat_send_media",
+            &json!({"id":chat,"text":"","reply_to":null,"media":[{
+                "handle":handle,"kind":"audio","duration":4.2,
+                "waveform":waveform,"mime":"audio/mp4","filename":"Voice message.m4a"}]}),
+            None,
+        )
+        .map_err(|e| e.to_string())
+    };
+    let before =
+        s.count("SELECT count(*) FROM media_objects WHERE purpose='chat_file' AND status='ready'");
+    let refused = voice(&mut phone).unwrap_err();
+    assert!(refused.contains("device_enrollment_pending"), "{refused}");
+    // Exactly what staging showed: the upload completed, the message was never sent.
+    assert_eq!(
+        s.count("SELECT count(*) FROM media_objects WHERE purpose='chat_file' AND status='ready'"),
+        before + 1
+    );
+
+    // The partner's app maintains the chat (what both apps now do for every chat, not only the
+    // open one): the new device is added and its voice message goes through.
+    ok(&mut bo, "group_maintain", json!({"id":chat}));
+    assert_eq!(
+        ok(&mut phone, "chat_live_state", json!({"id":chat}))["live_state"],
+        "ready"
+    );
+    let sent = voice(&mut phone).unwrap_or_else(|e| panic!("send after enrollment: {e}"));
+    let message = sent["id"].as_str().unwrap().to_owned();
+    let got = ok(&mut bo, "chat_messages", json!({"id":chat}));
+    assert!(got.to_string().contains(&message), "{got}");
+    assert!(bo.chat_media(&chat, &message, 0, "full").is_ok());
+
+    // A third device of the same account is added by the account's own first device, too.
+    let mut tablet = AppleCore::new(&s.base).unwrap();
+    let sent = ok(&mut tablet, "email_code", json!({"email":address}));
+    let vid = sent["verification_id"].as_str().unwrap().to_owned();
+    ok(
+        &mut tablet,
+        "login",
+        json!({"email":address,"verification_id":vid,"code":mailbox_code(&vid),"password":PASSWORD}),
+    );
+    assert_eq!(
+        ok(&mut tablet, "chat_live_state", json!({"id":chat}))["live_state"],
+        "device_enrollment_pending"
+    );
+    ok(&mut ari, "group_maintain", json!({"id":chat}));
+    assert_eq!(
+        ok(&mut tablet, "chat_live_state", json!({"id":chat}))["live_state"],
+        "ready"
+    );
+    ok(
+        &mut tablet,
+        "chat_send",
+        json!({"id":chat,"text":"from the tablet"}),
+    );
+}

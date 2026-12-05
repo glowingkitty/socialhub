@@ -51,7 +51,7 @@ ARG SOCIALHUB_APPLE_APP_IDS
 RUN if [ -n "${SOCIALHUB_APPLE_APP_IDS:-}" ]; then \
       mkdir -p build-real/.well-known && \
       apps="$(printf '%s' "$SOCIALHUB_APPLE_APP_IDS" | tr ',' '\n' | sed 's/.*/"&"/' | paste -sd, -)" && \
-      printf '{"applinks":{"details":[{"appIDs":[%s],"components":[{"/":"/s/*","comment":"Posts shared by link"},{"/":"/i/*","comment":"Invite links"},{"/":"/g/*","comment":"Group invite links"}]}]},"webcredentials":{"apps":[%s]}}\n' "$apps" "$apps" > build-real/.well-known/apple-app-site-association; \
+      printf '{"applinks":{"details":[{"appIDs":[%s],"components":[{"/":"/s/*","comment":"Posts shared by link"},{"/":"/i/*","comment":"Invite links"},{"/":"/g/*","comment":"Group invite links"},{"/":"/u/*","comment":"Shared public profiles"}]}]},"webcredentials":{"apps":[%s]}}\n' "$apps" "$apps" > build-real/.well-known/apple-app-site-association; \
     fi
 
 FROM caddy:2.10.2-alpine AS web

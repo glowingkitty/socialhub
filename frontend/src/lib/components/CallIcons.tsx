@@ -1,5 +1,5 @@
 /** Original line icons for calls (24×24, currentColor; docs/reports/media-inventory.md). */
-export type CallIconName = "phone" | "hangup" | "mic" | "micOff" | "minimize" | "lock" | "relay" | "video" | "videoOff" | "flip" | "screen" | "plus" | "minus" | "fit" | "more";
+export type CallIconName = "phone" | "hangup" | "mic" | "micOff" | "minimize" | "lock" | "relay" | "video" | "videoOff" | "flip" | "screen" | "plus" | "minus" | "fit" | "more" | "transcribe";
 
 const PATHS: Record<CallIconName, string> = {
   phone: "M6.6 3.5h2.6l1.4 4.1-2 1.5a11.5 11.5 0 0 0 6.3 6.3l1.5-2 4.1 1.4v2.6a2 2 0 0 1-2.2 2A16.4 16.4 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z",
@@ -16,6 +16,8 @@ const PATHS: Record<CallIconName, string> = {
   plus: "M12 5v14M5 12h14",
   minus: "M5 12h14",
   fit: "M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5",
+  // A speech bubble with lines of text (call transcription).
+  transcribe: "M4.5 5h15a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-4.5 3.5V16h-1a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1ZM7.5 9h9M7.5 12h6",
   more: "M4.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M10.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0M16.4 12a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0",
 };
 

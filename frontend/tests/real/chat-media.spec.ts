@@ -301,7 +301,8 @@ test('encrypted message actions and media lifetimes across three browser context
     await expect(messages(bobPage).locator('.chat-media-expiry').filter({ hasText: 'Media expired' })).toBeVisible();
     captions.endStep('View-once media becomes Viewed. Timed media counts down and disappears.');
 
-    await page.getByRole('button', { name: 'Chat options' }).click();
+    await page.getByRole('button', { name: 'Chat info' }).click();
+    await page.getByRole('region', { name: /^Chat info for / }).waitFor();
     await page.getByRole('button', { name: 'Clear chat' }).click();
     await page.getByRole('dialog', { name: 'Clear chat' }).getByRole('button', { name: 'Clear chat' }).click();
     await expect(messages(page).locator('.chat-message-row')).toHaveCount(0);

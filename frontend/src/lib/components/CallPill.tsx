@@ -12,8 +12,10 @@ import { useStore } from "#lib/store";
 import { useVoice } from "#lib/voice-session";
 import { openPanel } from "#lib/panels";
 import { calls, callStatus, hangUp, restoreCall, type CallView } from "#lib/calls/state";
+import { transcribeOn } from "#lib/calls/transcribe";
 import CallIcon from "./CallIcons";
 import "./CallScreen.css";
+import "./CallTranscribe.css";
 
 function useTicking(running: boolean) {
   const [now, setNow] = useState(Date.now());
@@ -42,18 +44,21 @@ export default function CallPill() {
   }, [visible]);
   if (!call || !visible) return null;
   const status = callStatus(call, now);
+  // The call is being transcribed: a constant reminder, also while minimised.
+  const transcribing = transcribeOn(call.transcribe);
   return (
     <button
       type="button"
       className="call-pill"
       onClick={() => openPanel({ kind: "chat", id: call.chatId })}
-      aria-label={`Call with ${call.title}, ${status}. Open the chat`}
+      aria-label={`Call with ${call.title}, ${status}${transcribing ? ", being transcribed" : ""}. Open the chat`}
       data-component="CallPill"
     >
       <span className="call-pill-dot" aria-hidden="true" />
       <span className="call-pill-time" role="timer">{status}</span>
       <span className="call-pill-name" aria-hidden="true">· {call.title}</span>
       {call.screen ? <span className="call-pill-sharing" aria-hidden="true">Sharing</span> : null}
+      {transcribing ? <span className="call-pill-sharing call-pill-transcribing" aria-hidden="true">Transcribing</span> : null}
     </button>
   );
 }
@@ -62,10 +67,13 @@ export default function CallPill() {
 export function CallHeaderControl({ call }: { call: CallView }) {
   const now = useTicking(true);
   const status = callStatus(call, now);
+  const transcribing = transcribeOn(call.transcribe);
   return (
     <div className="call-header-control" role="group" aria-label={`Call with ${call.title}`} data-component="CallPill">
-      <button type="button" className="call-header-time" onClick={restoreCall} aria-label={`Return to the call, ${status}`} data-component="CallPill">
-        <span className="call-pill-dot" aria-hidden="true" />
+      <button type="button" className="call-header-time" onClick={restoreCall}
+        aria-label={`Return to the call, ${status}${transcribing ? ", being transcribed" : ""}`} data-component="CallPill">
+        <span className={["call-pill-dot", transcribing ? "call-transcribe-dot" : ""].filter(Boolean).join(" ")} aria-hidden="true" />
+
         <span role="timer">{status}</span>
       </button>
       <button type="button" className="call-header-end" onClick={() => void hangUp()} aria-label="End call" data-component="CallPill">

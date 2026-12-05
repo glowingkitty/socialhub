@@ -36,6 +36,7 @@ import type { Section } from "#lib/types";
 import { usePage } from "#lib/router";
 import { goto } from "#lib/router";
 import { demo, ui, personById, notify, resetDemo, saveDemo, runToastAction } from "#lib/demo";
+import { profileVisit, startProfileVisit } from "#lib/profile-share";
 import { palettes } from "#lib/palettes";
 import { appearance, appearanceOptions, setAppearance } from "#lib/appearance";
 import {
@@ -69,7 +70,7 @@ import { allowNotifications, setReplyDelay, startChatReminders } from "#lib/chat
 import { replySettings } from "#lib/reply-reminders";
 import { pushState, pushSupport } from "#lib/web-push";
 import ReminderSettings from "./ReminderSettings";
-import { EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
+import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
 import MessageRequestSettings from "./MessageRequestSettings";
 import InviteSheet from "./InviteSheet";
 import GroupJoinSheet from "./GroupJoinSheet";
@@ -211,6 +212,11 @@ export default function AppShell({
   useEffect(() => startChatReminders(), []);
   // Hidden-post notices (a confirmed report): an in-app banner once, also when a push arrives.
   useEffect(() => startModerationNotices(), []);
+  // A shared profile link (/u/…): open that public profile, or say it isn't available.
+  useEffect(() => startProfileVisit(), []);
+  useEffect(() => {
+    if (profileVisit.phase === "missing") notify("This profile isn’t available.");
+  }, [profileVisit.phase]);
   useEffect(() => {
     void section;
     state.menuOpen = false;
@@ -827,6 +833,7 @@ export default function AppShell({
                     <p className="sc-appshell">Your contacts, close friends and private profile are end-to-end encrypted.</p>
                     <CallRelaySetting onChange={(value) => void import("#lib/calls/real").then(({ setAlwaysRelay }) => setAlwaysRelay(value))} />
                     <RejectedRequests />
+                    <BlockedPeople />
                     <MessageRequestSettings />
                   </>,
                 },

@@ -267,11 +267,18 @@ impl<T: Transport> Client<T> {
             json!({}),
         )
     }
-    /// Server-side block (message requests and the directory); the app also keeps its own list
-    /// in the encrypted preferences.
+    /// Server-side block (docs/specs/message-requests.md "Block"); the app also keeps its own
+    /// list in the encrypted preferences. It ends a connection between the two like
+    /// [`Client::disconnect`]: when the server answers `rotation_required`, the audience keys
+    /// rotate here (`audiences` in the result), so later private posts skip the blocked person.
     pub fn block_account(&mut self, account_id: &str) -> Result<Value> {
-        self.post_json("/blocks", json!({"account_id": account_id}))
+        let mut result = self.post_json("/blocks", json!({"account_id": account_id}))?;
+        if result["rotation_required"] == true {
+            result["audiences"] = self.share_audiences()?;
+        }
+        Ok(result)
     }
+    /// Removes the block only; it never reconnects the two.
     pub fn unblock_account(&mut self, account_id: &str) -> Result<Value> {
         self.call(
             "DELETE",
@@ -299,6 +306,40 @@ mod tests {
         assert_eq!(longer.len(), BLOCK);
         assert_eq!(plaintext(&"x".repeat(TEXT_CHARS)).unwrap().len() % BLOCK, 0);
         assert_eq!(parse(&short).unwrap(), "Hi");
+    }
+
+    /// Answers `/blocks` with `rotation_required` as given and refuses everything else, so a
+    /// follow-up audience rotation shows as a second request.
+    struct Blocks(bool, std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+    impl crate::Transport for Blocks {
+        fn request(&mut self, r: crate::Request) -> Result<crate::Response> {
+            self.1
+                .lock()
+                .unwrap()
+                .push(format!("{} {}", r.method, r.path));
+            if r.path == "/blocks" {
+                return Ok(crate::Response::json(
+                    200,
+                    json!({"blocked":"bob","disconnected":self.0,"rotation_required":self.0}),
+                ));
+            }
+            bail!("offline")
+        }
+    }
+    #[test]
+    fn blocking_a_connection_rotates_audience_keys_like_a_disconnect() {
+        let paths = std::sync::Arc::new(std::sync::Mutex::new(vec![]));
+        let mut c = crate::Client::new("http://testserver", Blocks(false, paths.clone())).unwrap();
+        assert_eq!(c.block_account("bob").unwrap()["rotation_required"], false);
+        assert_eq!(*paths.lock().unwrap(), ["POST /blocks"]);
+
+        let paths = std::sync::Arc::new(std::sync::Mutex::new(vec![]));
+        let mut c = crate::Client::new("http://testserver", Blocks(true, paths.clone())).unwrap();
+        // The rotation follows at once (here it fails offline, so the error surfaces).
+        assert!(c.block_account("bob").is_err());
+        let seen = paths.lock().unwrap().clone();
+        assert_eq!(seen[0], "POST /blocks");
+        assert!(seen[1].starts_with("GET /audiences/own"), "{seen:?}");
     }
 
     #[test]

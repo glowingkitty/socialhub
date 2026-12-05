@@ -1,4 +1,5 @@
 import { shortPostId } from "./post-share-route";
+import { profileSharePath } from "./profile-share-route";
 import type { Person } from "./types";
 import { observable } from "./store";
 import { goto } from "./router";
@@ -84,6 +85,11 @@ function navigate(next: Panel | null, preserveParent = false) {
     if (shortPostId(url.pathname)) {
       url.pathname = "/";
       if (!url.hash) url.hash = "posts";
+    }
+    // A shared profile link (/u/…, lib/profile-share.ts) lands in People.
+    if (profileSharePath(url.pathname)) {
+      url.pathname = "/";
+      if (!url.hash) url.hash = "people";
     }
     // Back: an in-app entry sits behind this panel, so return to exactly that screen.
     const behind = historyState();

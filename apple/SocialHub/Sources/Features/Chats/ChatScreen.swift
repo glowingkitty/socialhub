@@ -4,11 +4,14 @@
 // bar. Works full screen (phone, iPad portrait: under the 80pt top bar, above the bottom bar)
 // and inside the context pane (wide screens). A request chat (RequestChats.swift, someone you
 // haven't met) has the hint above a text-only composer, then "Request sent · waiting for …" in the
-// header and in place of the composer; no calls, chat options or message actions.
+// header and in place of the composer; no calls, chat info or message actions. "…" opens chat
+// info in place of the chat (ChatInfoView.swift); a blocked one-to-one chat shows a note and
+// Unblock instead of the composer, and no call button.
 //
 // Web counterparts: frontend/src/lib/pages/ChatsPage.tsx (conversation section, panel-only
 // layout), ChatsPage.css, frontend/src/lib/components/MessageBubble.tsx, MessageBubble.css,
-// frontend/src/lib/components/RequestComposer.tsx, RequestComposer.css
+// frontend/src/lib/components/RequestComposer.tsx, RequestComposer.css,
+// frontend/src/lib/components/ChatInfo.tsx
 import SwiftUI
 import SocialHubKit
 #if canImport(UIKit)
@@ -24,6 +27,8 @@ struct ChatScreen: View {
     let conversationId: String
     /// Group info (GroupViews.swift), opened from the header of a group chat.
     @State private var groupInfoOpen = false
+    /// Chat info (ChatInfoView.swift), "…" in the header: in place of the chat.
+    @State private var infoOpen = false
     /// The full-screen viewer of a chat photo or video (ChatMediaViews.swift).
     @State private var viewer: ChatMediaViewerTarget?
     @State private var privateViewer: String?
@@ -84,6 +89,8 @@ struct ChatScreen: View {
                                 select: { toggleSelected($0.id) }, submit: { action in
             try await model.runMessageAction(action, in: conversationId)
             if case .hide = action { selection = nil }
+            // Cleared from chat info: back to the (now empty) chat.
+            if case .clear = action { infoOpen = false }
             if case .delete = action { selection = nil }
         }, forward: { messages, destinations in
             for destination in model.state.conversations where destinations.contains(destination.id) {
@@ -98,10 +105,14 @@ struct ChatScreen: View {
     private var chatBody: some View {
         GeometryReader { proxy in
             VStack(spacing: 0) {
-                if let chat = model.conversation(conversationId) {
+                if infoOpen, let chat = model.conversation(conversationId) {
+                    ChatInfoView(chat: chat, back: closeInfo, openProfile: viewProfile, openMedia: openMedia,
+                                 clear: { controls = .clear })
+                        .transition(.opacity)
+                } else if let chat = model.conversation(conversationId) {
                     ChatHeader(conversation: chat, partner: model.chatPartner(chat), backTitle: model.breadcrumbTitle,
-                               met: model.chatMet(chat), back: back, viewProfile: viewProfile,
-                               showOptions: chat.request == nil ? showChatOptions : nil)
+                               met: model.chatMet(chat), blocked: model.chatBlocked(chat), back: back, viewProfile: viewProfile,
+                               showInfo: chat.request == nil ? openInfo : nil)
                         .blur(radius: focusedMessage == nil ? 0 : 7)
                     if let selection { selectionBar(chat, selection) }
                     pinBar(chat).blur(radius: focusedMessage == nil ? 0 : 7)
@@ -124,6 +135,9 @@ struct ChatScreen: View {
                     if let request = chat.request {
                         RequestComposer(chat: chat, state: request.state)
                             .id(chat.id)
+                    } else if model.chatBlocked(chat) {
+                        // Blocked (chat info → Block): a note and Unblock instead of the composer.
+                        ChatBlockedNote(chat: chat)
                     } else if selection == nil {
                         MessageComposer(onSend: send, onSticker: sendSticker,
                                         attachLockedReason: model.guest.active ? "Create a free account to send photos and files" : nil,
@@ -185,7 +199,15 @@ struct ChatScreen: View {
 
     // MARK: Actions
 
-    private func showChatOptions() { controls = .chatOptions }
+    private func openInfo() {
+        controls = nil
+        selection = nil
+        animate(reduced, Motion.small(reduced:)) { infoOpen = true }
+    }
+
+    private func closeInfo() {
+        animate(reduced, Motion.small(reduced:)) { infoOpen = false }
+    }
 
     private func back() {
         animate(reduced, Motion.page(reduced:)) { model.pop() }
@@ -407,9 +429,12 @@ struct ChatHeader: View {
     var backTitle = "Chats"
     /// Where you met them (ChatMet), under the name.
     var met: String? = nil
+    /// A one-to-one chat with someone you blocked: no call button.
+    var blocked = false
     let back: () -> Void
     let viewProfile: () -> Void
-    var showOptions: (() -> Void)? = nil
+    /// "…": the chat info page (ChatInfoView.swift).
+    var showInfo: (() -> Void)? = nil
 
     var body: some View {
         // One line, vertically centred: back link, avatar and name, call button.
@@ -471,8 +496,8 @@ struct ChatHeader: View {
             .accessibilityIdentifier(GroupChats.isGroup(conversation) ? "group-info-open" : "view-profile")
             // Top right (owner, 5 Dec 2026, like Telegram; web ChatsPage): "…" opens the chat
             // info page, then the one call button, rightmost (tap: voice, hold: video).
-            if let showOptions, conversation.request == nil {
-                Button(action: showOptions) {
+            if let showInfo, conversation.request == nil {
+                Button(action: showInfo) {
                     Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(theme.ink)
                         .frame(width: 44, height: 44)
@@ -484,7 +509,7 @@ struct ChatHeader: View {
                 .accessibilityLabel("Chat info")
                 .accessibilityIdentifier("chat-info-open")
             }
-            if !GroupChats.isGroup(conversation) && conversation.request == nil {
+            if !GroupChats.isGroup(conversation) && conversation.request == nil && !blocked {
                 ChatCallButton(conversation: conversation)
             }
         }
@@ -499,7 +524,7 @@ struct ChatHeader: View {
     }
 
     private var subtitle: String {
-        GroupChats.isGroup(conversation) ? "\(conversation.personIds.count + 1) members · Group info" : "View profile"
+        GroupChats.isGroup(conversation) ? "\(conversation.personIds.count + 1) \(conversation.personIds.isEmpty ? "member" : "members") · Group info" : "View profile"
     }
 }
 
@@ -567,6 +592,18 @@ struct ChatMessageLog: View {
                             .font(.lexend(11.2, .medium)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
                             .padding(.bottom, 16)
                             .accessibilityIdentifier("group-pending")
+                    } else if conversation.enrolling == true {
+                        // Web ChatsPage `.group-pending` (direct chats).
+                        Text("This device is being added to this chat. It happens by itself when \(conversation.title) or another of your devices opens SocialHub. Until then you can read but not send.")
+                            .font(.lexend(11.2, .medium)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
+                            .padding(.bottom, 16)
+                            .accessibilityIdentifier("chat-enrolling")
+                    }
+                    // Admins: "Invite people" and join requests at the top of the history (GroupChatTop.swift).
+                    if conversation.group != nil, GroupChats.isAdmin(conversation) {
+                        GroupChatTop(conversation: conversation)
+                            .padding(.horizontal, 12).padding(.bottom, 16)
+                            .blur(radius: focusedMessage == nil ? 0 : 7)
                     }
                     if conversation.messages.isEmpty {
                         welcome
@@ -792,12 +829,13 @@ struct MessageBubble: View {
             if !own { Spacer(minLength: 0) }
         }
         .environment(\.openURL, OpenURLAction { url in
-            guard SharedPostLink.postID(from: url) != nil || ShareLinks.target(url) != nil else { return .systemAction }
+            guard SharedPostLink.postID(from: url) != nil || ShareLinks.target(url) != nil
+                    || PublicProfileShare.personId(url) != nil else { return .systemAction }
             model.openPostURL(url)
             return .handled
         })
         // Keep links and media controls independently reachable.
-        .accessibilityElement(children: message.sticker == nil && linkAddress == nil
+        .accessibilityElement(children: message.sticker == nil && linkAddress == nil && message.callTranscript == nil
                               && !messageText.runs.contains(where: { $0.link != nil }) ? .combine : .contain)
         .accessibilityIdentifier(own ? "message-own" : "message")
     }
@@ -860,7 +898,17 @@ struct MessageBubble: View {
             if let expiry = message.details?.expiry, expiry.status == .opened, expiry.policy.kind == .timed {
                 GridRow { ChatExpiryIndicator(message: message, expire: expire) }
             }
-            if !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {
+            // A call's transcript (CallTranscriptionViews.swift): its sections instead of the text.
+            if let transcript = message.callTranscript {
+                GridRow {
+                    CallTranscriptView(transcript: transcript, otherName: chat.flatMap { GroupChats.isGroup($0) ? nil : $0.title },
+                                       name: { model.person($0)?.name ?? "Someone" })
+                        .frame(maxWidth: min(300, maxWidth * 0.82), alignment: .leading)
+                        .padding(.bottom, 2)
+                }
+            }
+            if message.callTranscript == nil, !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {
+
                 GridRow {
                     if let linkAddress {
                         ChatLinkCard(url: linkAddress, preview: message.details?.linkPreview)

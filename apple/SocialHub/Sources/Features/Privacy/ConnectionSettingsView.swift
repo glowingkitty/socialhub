@@ -1,6 +1,7 @@
 // Settings for connection requests (docs/specs/invite-links.md):
 // - Privacy and security → Rejected requests: rejecting is silent (to them the request still
 //   looks pending); each row has the photo, the name and Undo, which puts it back in People.
+// - Privacy and security → Blocked people: everyone you blocked, with Unblock (never reconnects).
 // - Notifications and reminders → Email notifications → New connection requests and New message
 //   requests (docs/specs/message-requests.md): emailed only while no SocialHub app is installed
 //   on your devices; the email never names the person.
@@ -113,6 +114,93 @@ struct RejectedRequestsView: View {
             AccessibilityNotification.Announcement(status).post()
         } catch {
             status = CoreErrors.message(error, fallback: "Couldn’t undo that. Try again.")
+        }
+    }
+}
+
+/// Privacy and security → Blocked people (owner, 5 Dec 2026): everyone you blocked (from a chat's
+/// info page, a message request or after a report), with Unblock. Unblocking never reconnects
+/// (a new "We've met" is needed). Logic: AppModel+Blocks.swift.
+struct BlockedPeopleView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @State private var status = ""
+    @State private var busy: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(BlockedPeopleCopy.title)
+                .font(.lexend(15.2, .bold))
+                .foregroundStyle(theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text(BlockedPeopleCopy.note)
+                .font(.lexend(12.8))
+                .foregroundStyle(theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("blocked-people-note")
+            if model.blockedPeople.isEmpty {
+                Text(BlockedPeopleCopy.empty)
+                    .font(.lexend(12.8))
+                    .foregroundStyle(theme.muted)
+                    .accessibilityIdentifier("blocked-people-empty")
+            } else {
+                VStack(spacing: 8) {
+                    ForEach(model.blockedPeople, id: \.self) { row($0) }
+                }
+            }
+            if !status.isEmpty {
+                Text(status)
+                    .font(.lexend(12.8))
+                    .foregroundStyle(theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("blocked-people-status")
+            }
+        }
+        .padding(.top, 18)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("blocked-people")
+    }
+
+    private func row(_ id: String) -> some View {
+        let person = model.person(id)
+        let name = person?.name ?? "Someone"
+        return HStack(spacing: 10) {
+            PersonPhotoFill(id: id, name: name, avatar: person?.avatar ?? "")
+                .frame(width: 40, height: 40)
+                .clipShape(Circle())
+                .accessibilityHidden(true)
+            Text(name)
+                .font(.lexend(14.4, .semibold))
+                .foregroundStyle(theme.ink)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button { Task { await unblock(id, name: name) } } label: {
+                Text("Unblock")
+                    .font(.lexend(13.6, .medium))
+                    .foregroundStyle(theme.ink)
+                    .padding(.vertical, 6).padding(.horizontal, 14)
+                    .frame(minHeight: 36)
+                    .background(Capsule().fill(theme.page))
+                    .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
+            }
+            .buttonStyle(.pressable)
+            .disabled(busy != nil)
+            .accessibilityLabel(BlockedPeopleCopy.unblockLabel(name))
+            .accessibilityIdentifier("blocked-unblock-\(id)")
+        }
+    }
+
+    private func unblock(_ id: String, name: String) async {
+        status = ""
+        busy = id
+        defer { busy = nil }
+        do {
+            try await model.unblockPerson(id)
+            status = BlockedPeopleCopy.unblocked(name)
+            AccessibilityNotification.Announcement(status).post()
+        } catch {
+            status = CoreErrors.message(error, fallback: ChatInfoLogic.unblockFailed)
         }
     }
 }

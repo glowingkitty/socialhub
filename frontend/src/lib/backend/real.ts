@@ -14,6 +14,7 @@ import { setPhotoLoader } from "../photo-store";
 import { forgetIdentityKey, rememberIdentityKey } from "../generated-avatar";
 import { avatarSrc } from "../media";
 import { changed, observable } from "../store";
+import type { GroupJoinRequest } from "../group-invite";
 import { refreshVerification } from "../verification/state";
 import { ownPictureSizes } from "../profile-picture-sizes";
 import { forgetBackgrounds, profileBackgrounds, refreshOwnBackgrounds, refreshPeerBackgrounds } from "./real-backgrounds";
@@ -643,6 +644,8 @@ type ChatMessage = {
   link_preview?: import("../types").LinkPreview | null;
   can_edit?: boolean; can_delete?: boolean; reactions?: import("../types").MessageReaction[]; media_expiry?: import("../types").MessageExpiry;
   call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string } | null;
+  /** A call's transcript (core `call_transcript_ok`): speakers are account ids. */
+  call_transcript?: { media: "audio" | "video"; truncated?: boolean; sections: { started_at: number; seconds: number; lines: { speaker: string; at: number; text: string }[] }[] } | null;
   media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; transcript?: { text?: string; lang?: string | null } | null }[];
   sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;
 };
@@ -699,6 +702,8 @@ async function applyChat(chat: ChatRecord) {
       admins: (chat.admins ?? []).map(personId),
       creatorId: chat.owner_id ? personId(chat.owner_id) : "",
       pending: chat.live_state === "device_enrollment_pending",
+      // Kept apart: a group refresh must not drop the open requests (refreshJoinRequests).
+      joinRequests: joinRequests.get(chat.id) ?? [],
     }
     : undefined;
   const title = group?.name || peers.map(peerName).join(", ") || "Group";
@@ -739,8 +744,31 @@ function refreshChats() {
     // Request chats (lib/request-chats.ts) live on this device until the request is accepted.
     demo.conversations = demo.conversations.filter((chat) => active.has(chat.id) || chat.request);
     applyWaiting(chats);
+    void maintainAll(chats.map(({ id }) => id));
   })().finally(() => { chatRefresh = undefined; });
   return chatRefresh;
+}
+
+/**
+ * Adds this account's and the other person's newly signed-in devices to every chat, not only the
+ * open one, at most every 10 minutes per chat. A new device can't add itself: until a device
+ * already in the chat does this, it can read but not send (Marco's "Not sent · Retry", 5 Dec
+ * 2026; crates/socialhub-server/tests/apple_core.rs `a_newly_signed_in_device_…`).
+ */
+let maintaining = false;
+async function maintainAll(ids: string[]) {
+  if (maintaining) return;
+  maintaining = true;
+  try {
+    for (const id of ids) {
+      const now = Date.now();
+      if (now - (lastChatMaintenance.get(id) ?? 0) < 600_000) continue;
+      lastChatMaintenance.set(id, now);
+      await core("group_maintain", { id }).catch(() => {});
+    }
+  } finally {
+    maintaining = false;
+  }
 }
 
 async function readChat(id: string) {
@@ -751,6 +779,13 @@ async function readChat(id: string) {
   if (now - (lastChatMaintenance.get(id) ?? 0) >= 30_000) {
     lastChatMaintenance.set(id, now);
     await core("group_maintain", { id }).catch(() => {});
+    // A newly signed-in device can read a direct chat but only send once it has been added
+    // (Marco's "Not sent · Retry", 5 Dec 2026): the chat says so.
+    if (!chat.group) {
+      const state = await core<{ live_state?: string }>("chat_live_state", { id }).catch(() => null);
+      const enrolling = state?.live_state === "device_enrollment_pending";
+      if (state && !!chat.enrolling !== enrolling) chat.enrolling = enrolling || undefined;
+    }
   }
   let list: ChatMessage[];
   try {
@@ -795,6 +830,17 @@ async function readChat(id: string) {
     ...(message.created_at ? { sentAt: message.created_at } : {}),
     ...(message.sticker && (ownSticker(message.sticker) ?? stickerById(message.sticker.id)) ? { sticker: ownSticker(message.sticker) ?? stickerById(message.sticker.id) } : {}),
     ...(message.call ? { call: { media: message.call.media, outcome: message.call.outcome, seconds: message.call.seconds ?? 0, outgoing: message.call.caller === session.status?.account?.id } } : {}),
+    ...(message.call_transcript ? {
+      callTranscript: {
+        media: message.call_transcript.media,
+        ...(message.call_transcript.truncated ? { truncated: true } : {}),
+        sections: message.call_transcript.sections.map((s) => ({
+          startedAt: s.started_at, seconds: s.seconds,
+          lines: s.lines.map((l) => ({ speaker: personId(l.speaker), at: l.at, text: l.text })),
+        })),
+      },
+    } : {}),
+
     // Group events name people by account id; the app uses its own person ids.
     ...(message.system ? { system: { ...message.system, ids: message.system.ids?.map(personId) } } : {}),
   }));
@@ -923,12 +969,16 @@ const realGroups: GroupBackend = {
     await refreshJoinRequests(id);
   },
 };
-/** Admins: the open join requests of a group (checked, names opened on this device). */
+/** Admins: the open join requests of each group (checked, names opened on this device). */
+const joinRequests = new Map<string, GroupJoinRequest[]>();
 async function refreshJoinRequests(id: string) {
-  const chat = demo.conversations.find((entry) => entry.id === id);
-  if (!chat?.group) return;
   const list = await core<{ id: string; account_id: string; name: string; username?: string | null; guest: boolean; approved: boolean }[]>("group_link_requests", { id });
-  chat.group.joinRequests = list.map((r) => ({ id: r.id, personId: personId(r.account_id), name: r.name || r.username || "Someone", guest: r.guest, approved: r.approved }));
+  setJoinRequests(id, list.map((r) => ({ id: r.id, personId: personId(r.account_id), name: r.name || r.username || "Someone", guest: r.guest, approved: r.approved })));
+}
+function setJoinRequests(id: string, list: GroupJoinRequest[]) {
+  joinRequests.set(id, list);
+  const chat = demo.conversations.find((entry) => entry.id === id);
+  if (chat?.group) chat.group.joinRequests = list;
   changed();
 }
 const JOIN_POLL_MS = Number(import.meta.env.VITE_SOCIALHUB_JOIN_POLL_MS) || 1500;
@@ -1195,9 +1245,8 @@ const socialSource = {
         void core("group_maintain", { id }).then(() => refreshGroup(id)).catch(() => {});
         // Admins see who asks (Accept / Decline in the chat).
         if (chat?.group?.admins.includes("me")) void refreshJoinRequests(id).catch(() => {});
-      } else if (!join_requests && chat?.group?.joinRequests?.length) {
-        chat.group.joinRequests = [];
-        changed();
+      } else if (!join_requests && joinRequests.get(id)?.length) {
+        setJoinRequests(id, []);
       }
     }
     if (chats.some(({ id }) => !demo.conversations.some((chat) => chat.id === id))) await refreshChats();

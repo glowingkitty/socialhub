@@ -212,6 +212,50 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `-SHVerifyCardReplaced`). The picture comparison itself (`FaceMatch.comparePhotos` →
   `sh_face_compare_photos`) is the shared Rust code tested on Linux and through the web; the
   `-SHFakePhotoMatch same|different|unsure` flag stands in for it in UI tests.
+- Chat info, Block, Blocked people, profile Share, chat viewer (5 Dec 2026, owner; web
+  `7447b757`): kit `ChatInfoLogicTests` (tabs and empty copy, `linksIn` with `www.` → `https://`,
+  trailing punctuation and a kept closing bracket, links newest first and once per message,
+  deleted / view-once or timed / call / group lines left out, media/files/voice split newest
+  first) and `PublicProfileShareTests` (who can be shared, `/u/<account>` and `/u/~<id>` links
+  with no `#`, `k=`, token or key, `/u/` paths back to a person id); compiled on Linux with
+  `swift build --build-tests`, not run (the Linux runner crashes in test discovery at the existing
+  `ChatMediaLogicTests`). UI tests `ChatInfoUITests` (8): info in place of the chat with tabs and
+  empty states and Back (`chat-info` light/dark), Clear chat asks first and returns to the chat
+  (`chat-info-clear-confirmation`), Block → confirmation (`chat-info-block-confirm`) → note, no
+  call button, no composer (`chat-blocked`) → Settings → Blocked people → Unblock
+  (`settings-blocked-people`), Unblock from the note, Media and Links tabs with the viewer and a
+  swipe-right close (`chat-info-media`), the viewer moving up/down and closing past the end,
+  profile Share with link and QR code (`profile-share` light/dark), no Share on your own profile.
+  Updated: `ChatMediaUITests` (Clear chat via chat info; `swipeUp` to the next item) and
+  `MessageRequestsUITests` (no `chat-info-open` in a request chat). Web reference states
+  `chat-info`, `chat-info-block-confirm`, `chat-blocked`, `profile-share` in
+  `frontend/scripts/apple-reference.mjs`. Not run on the Mac.
+  Parity (web ↔ Apple, compared from the web code and reference states): same order, wording,
+  empty states, confirmation text, blocked note, Blocked people copy and Share link. Allowed
+  differences only: the system share sheet (ShareLink) instead of `navigator.share`; "Copy" uses
+  the system pasteboard; the confirmation is the app's own `ProfileConfirmDialog`; arrow keys on
+  the tab row are web-only (keyboard shortcuts); the Mac viewer's up/down arrow buttons stand in
+  for the web's Previous/Next buttons. Universal links: `/u/<id>` opens the public profile in
+  People when the OS hands the link to the app, or when tapped in a chat; the live build's
+  `apple-app-site-association` (infra/staging/Dockerfile) now lists `/u/*` next to `/s/`, `/i/`
+  and `/g/` (takes effect with the next staging deploy). No parity defects known.
+- Call transcription (5 Dec 2026, owner requirement; docs/specs/voice-transcription.md "D.
+  Calls"): kit `CallTranscribeTests` (6: the shared consent vectors
+  `frontend/tests/unit/call-transcribe.vectors.json` read by both the web spec and the kit, texts
+  and toggle, merging both streams into speaker lines, the received transcript's speakers, the
+  live engine with a fake transcriber — ask, allow, stop keeps the section, ask again, mute, the
+  sections sent at the end — and declining the other side's request; the demo) compiled on Linux
+  with `swift build --build-tests`, not run. UI tests `CallTranscriptionUITests` (2; screenshots
+  `call-transcribe-active-*`, `call-transcribe-stopped-*`, `call-transcribe-asked-light`,
+  `call-transcript-*`, matching the web states `call-transcribe-*` in
+  `frontend/scripts/apple-reference.mjs`). The app files were only `swiftc -parse`d on Linux; the
+  first full compile is the next TestFlight build. Riskiest points: `VozCallTranscriber` and the
+  WebRTC factory with an audio processing module (`LKRTCPeerConnectionFactory(audioDeviceModuleType:
+  bypassVoiceProcessing:encoderFactory:decoderFactory:audioProcessingModule:)`, the
+  `LKRTCAudioCustomProcessingDelegate` microphone tap and the `LKRTCAudioRenderer` on the remote
+  track, checked against the webrtc-sdk m150 headers). Real transcription in a call (two Voz live
+  sessions on one model, the microphone tap with the ADM) is unverified until a device check.
+
 - AI labels on profile media and the AI-generated private picture (5 Dec 2026, owner rule): kit
   `ProfileImagesTests.testAnAiGeneratedPrivatePictureIsRefusedWithoutTryAgain` (the
   `image_ai_generated` mapping, the new sentence, no Try again, `showsAiLabel(for:)` never for the
@@ -243,6 +287,20 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `-SHGroupJoinPreview` states `group-join-guest-preview`, `group-join-signed-in-preview`,
   `group-join-waiting-preview`, `group-join-expired-preview` in light and dark, matching the web
   states of the same ids in `frontend/scripts/apple-reference.mjs`). Not run on the Mac.
+- Group corrections (5 Dec 2026, Marco; web `04479e04`): kit `GroupChatsTests` (group of one,
+  20-member cap and texts, recent people ordering and fill, no relationship labels) and
+  `GroupInvitesTests` (approval default and old saved links, waiting texts, demo
+  accept/decline/open joining, a full link), compiled on Linux with `swift build --build-tests`;
+  the Linux test runner crashes in test discovery (`ChatFilesLogicTests`), so not run. UI tests:
+  `GroupChatsUITests` `testNewGroupIsDarkAndNothingOverlapsIt`, `testTheNameIsRequired`,
+  `testInvitePeopleShowsTheFourMostRecentWithoutLabels`,
+  `testSkipMakesAGroupOfOneWithInvitePeopleAtTheTop` (the new create flow in the existing tests)
+  and `GroupInviteLinksUITests` `testApprovalByDefaultThenOpenJoining`, `testDeclineAddsNobody`,
+  `testAFullGroupLinkSaysSo` plus the `-SHGroupJoinPreview` states `waitingRoom` and `full`.
+  Screenshots `chat-new-group` (now the name step), `chat-new-group-invite`, `chat-new-group-dark`,
+  `group-chat-invite`, `group-join-request`, `group-join-waiting-room-preview`,
+  `group-join-full-preview`, matching the web states in `frontend/scripts/apple-reference.mjs`.
+  Not run on the Mac.
 - dSYMs of every TestFlight build are kept on the Mac in `~/SocialHub-dSYMs/<build>/`.
 
 
@@ -1152,7 +1210,19 @@ The named UI captures are `watch-link-device` and `watch-offline-chat`.
   fix on the way: `ProfileBackgrounds.swift` imports CoreGraphics on Darwin, where `.zero` and
   `CGRect(x:y:width:height:)` live). Export/upload fails on the same App ID capabilities
   (Associated Domains, Push Notifications, cloud signing): Marco.
+- Call transcription parity pass (5 Dec 2026; web `CallScreen` transcribe toggle, prompt, status
+  and `CallTranscript` vs. Apple `CallTranscriptionViews.swift`): same states, wording and order
+  (toggle before End call; prompt or status line above the controls; "Transcribing" tag on the
+  pill; the transcript item with expandable sections and "You"/name speakers). Consent machine:
+  TS `transcribe.ts` and kit `CallTranscribe.swift` run the same shared vectors. Differences, all
+  allowed or by design: (1) the app transcribes on this device (Voz) and the web cannot — on the
+  web, starting is disabled with "Open the app to transcribe calls", while the prompt, glow and
+  stop work the same; (2) the toggle's icon is the SF Symbol `text.bubble` on Apple and an
+  original SVG path on the web; (3) the glow is a SwiftUI blur animation vs. a CSS box-shadow
+  animation (both off with reduced motion); (4) sections expand with a SwiftUI disclosure button
+  on Apple and `<details>` on the web. No defects open.
 - Calls corrections (Marco, 30 Nov 2026, web `b01bfdd`): the security code is hidden until the call
+
   screen's ••• menu (`Menu`, "Call options") → **Verify encryption**, with the line "Compare these
   with Lena: if you both see the same four, nobody else can listen in." and Done; the guest
   voice-only note is gone (connected guests and accounts video call like voice; the server
@@ -1463,6 +1533,33 @@ The named UI captures are `watch-link-device` and `watch-offline-chat`.
   (`captureGroupInvite`; URL routing details, web-only); the haptic on joining (allowed 2).
   The two choices ("Link works for", "People who can join") are chip rows on both (web radio
   chips in `GroupInviteLink.tsx` since 5 Dec 2026).
+
+- Group corrections (5 Dec 2026, Marco; mirrors web `04479e04` and server/core `543d9be0`,
+  `0ce2e2ef`). New group: the dialog is dark on the dark palettes (`Theme.scrim`: black at 62%
+  instead of the light ink, which made the backdrop bright; also the chooser, chat action dialogs
+  and sticker packs), and a section dialog now rises above the top bar, tab bar and floating +
+  on phones too (`AppShell` zIndex; before, the + sat on the dialog's bottom right). The flow is
+  the name first (required: "Give the group a name.") with an optional photo, then "Invite
+  people": `GroupChats.recentCandidates` (newest chats first, one-to-one before groups, filled up
+  from your people) = web `recentGroupCandidates`, a "Search for more people" search, no
+  relationship labels (`pickerDetail`: private name · @handle), Skip (a group of one) or Create
+  group; a refused name returns to the name step. Group chats: `GroupChatTop.swift` = web
+  `GroupChatTop` (admins: "Invite people · N/20 members" at the top of the history opening the
+  link view in a sheet titled "Invite people"; request cards "<name> wants to join via invite
+  link" with Decline / Accept, the full note and Accept disabled at 20/20). Link view: "Who can
+  join" chips (Approve each person who joins, default / Anyone with the link can join) and the
+  full note. Join sheet: the approval note, the waiting text by reason (`waiting`: approval /
+  room / device), declined and "Group is full (M/C). Ask an admin to make room." with Join
+  disabled. Cap: `GroupChats.memberMax = 20` for every group (no guest-5 rule), `group_full` →
+  "Group is full (20/20).", group info "N of 20 members". Live: `group_link_create` /
+  `group_link_settings` with `approval`, `group_link_inspect` approval and capacity,
+  `group_link_requests` (refreshed for admins with `join_requests`), `group_link_approve`,
+  `group_link_decline`, `group_link_request.waiting`. Also fixed: `NewGroupView` set GroupInfo's
+  `initialView` (would not have compiled). Parity pass against web `NewGroupDialog.tsx`,
+  `GroupChatTop.tsx`, `GroupInviteLink.tsx`, `GroupJoinPanel.tsx`: same copy, steps, states and
+  rules. Differences: "Invite people" from the chat top is a system sheet (web: a modal dialog;
+  macOS/iOS sheet convention, allowed 6); the Accept / Decline haptic (allowed 2); Share link via
+  the system share sheet (allowed 5). No defects.
 
 - Group chats (29 Nov 2026, mirrors web group chats, docs/specs/group-chats.md). Kit:
   `GroupChats.swift` (`isGroup`, `systemText`, `preview`, `candidates`, the demo's group actions

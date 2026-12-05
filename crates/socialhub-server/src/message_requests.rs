@@ -11,6 +11,10 @@
 //! - Recipients who turned requests off, who blocked the sender or were blocked by them, and
 //!   suspended recipients all answer the same `403 message_requests_off`.
 //! - Accepting does not connect the two; it allows their 1:1 chat ([`accepted_pair`]).
+//! - Blocking ends a connection between the two (like a disconnect, with key rotation),
+//!   silently declines pending requests either way, keeps the blocked person's 1:1 messages and
+//!   calls from the blocker without telling them, and refuses the blocker's own (`403 blocked`).
+//!   Unblocking only removes the block.
 use crate::{
     api::ApiJson,
     error::{ApiError, Result},
@@ -403,15 +407,42 @@ async fn block(
     if count >= 2000 {
         return Err(ApiError::new(409, "block_limit"));
     }
+    let mut tx = s.pool.begin().await?;
     sqlx::query(
         "INSERT INTO account_blocks(blocker_id,blocked_id)
          SELECT $1, id FROM accounts WHERE id=$2 ON CONFLICT DO NOTHING",
     )
     .bind(&a.id)
     .bind(&d.account_id)
-    .execute(&s.pool)
+    .execute(&mut *tx)
     .await?;
-    Ok(Json(json!({"blocked": d.account_id})))
+    // A block ends the connection like a disconnect (both directions, key rotation) ...
+    let ended = crate::social::connected(&mut tx, &a.id, &d.account_id).await?
+        && crate::social::end_connection(&mut tx, &a.id, &d.account_id).await?;
+    // ... and silently declines pending requests either way (the sender keeps seeing pending).
+    sqlx::query(
+        "UPDATE message_requests SET state='declined', decided_at=now()
+         WHERE state='pending' AND ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1))",
+    )
+    .bind(&a.id)
+    .bind(&d.account_id)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Json(
+        json!({"blocked": d.account_id, "disconnected": ended, "rotation_required": ended}),
+    ))
+}
+/// Whether `blocker` blocked `blocked` (one direction): their messages and calls no longer
+/// reach the blocker, without the blocked person being told.
+pub async fn blocked_by(c: &mut PgConnection, blocker: &str, blocked: &str) -> Result<bool> {
+    Ok(sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM account_blocks WHERE blocker_id=$1 AND blocked_id=$2)",
+    )
+    .bind(blocker)
+    .bind(blocked)
+    .fetch_one(c)
+    .await?)
 }
 async fn unblock(
     State(s): State<AppState>,

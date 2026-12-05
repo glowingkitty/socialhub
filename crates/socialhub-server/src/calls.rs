@@ -273,7 +273,13 @@ async fn start(
         return Err(ApiError::new(400, "group_calls_unavailable"));
     }
     let peer = &others[0];
-    if !crate::social::connected(&mut c, &a.id, peer).await? {
+    // Blocks (docs/specs/message-requests.md "Block"): the blocker can't call the person they
+    // blocked; a call from the blocked person looks like one nobody answers and never rings.
+    if crate::message_requests::blocked_by(&mut c, &a.id, peer).await? {
+        return Err(ApiError::new(403, "blocked"));
+    }
+    let silent = crate::message_requests::blocked_by(&mut c, peer, &a.id).await?;
+    if !silent && !crate::social::connected(&mut c, &a.id, peer).await? {
         return Err(ApiError::new(403, "not_connected"));
     }
     // Voice, video and screen sharing follow the same rule (owner, 30 Nov 2026): connected
@@ -329,9 +335,11 @@ async fn start(
         d.media.clone(),
         peer.clone(),
     );
-    tokio::spawn(async move {
-        notify_devices(&push, &callee, &call, &chat, &media, "ringing").await;
-    });
+    if !silent {
+        tokio::spawn(async move {
+            notify_devices(&push, &callee, &call, &chat, &media, "ringing").await;
+        });
+    }
     Ok(Json(json!({
         "id": d.id,
         "ice_servers": ice_servers(&s),
@@ -419,6 +427,9 @@ async fn signal(
     .await?;
     let mut tx = s.pool.begin().await?;
     for recipient in others.iter().chain(std::iter::once(&a.id)) {
+        if crate::message_requests::blocked_by(&mut tx, recipient, &a.id).await? {
+            continue;
+        }
         sqlx::query(
             "INSERT INTO call_signals(call_id,recipient_id,sender_id,envelope,created_at) VALUES($1,$2,$3,$4,$5)",
         )
@@ -484,7 +495,9 @@ async fn signals(
                 .collect();
             let live = sqlx::query(
                 "SELECT k.* FROM calls k JOIN conversation_members m ON m.conversation_id=k.conversation_id AND m.account_id=$1 AND m.active
-                  WHERE k.ended_at IS NULL AND k.created_at > $2 AND (k.guest_deadline IS NULL OR k.guest_deadline > $3) ORDER BY k.created_at",
+                  WHERE k.ended_at IS NULL AND k.created_at > $2 AND (k.guest_deadline IS NULL OR k.guest_deadline > $3)
+                    AND NOT EXISTS (SELECT 1 FROM account_blocks b WHERE b.blocker_id=$1 AND b.blocked_id=k.caller_id)
+                  ORDER BY k.created_at",
             )
             .bind(&a.id)
             .bind(s.now() - Duration::hours(6))
@@ -584,8 +597,14 @@ async fn state(
                 let push = s.clone();
                 let media: String = row.get("media");
                 let (call, chat) = (id.clone(), chat.clone());
+                let mut callees = vec![];
+                for callee in others {
+                    if !crate::message_requests::blocked_by(&mut c, &callee, &a.id).await? {
+                        callees.push(callee);
+                    }
+                }
                 tokio::spawn(async move {
-                    for callee in others {
+                    for callee in callees {
                         notify_devices(&push, &callee, &call, &chat, &media, "missed").await;
                     }
                 });
@@ -615,7 +634,8 @@ pub async fn maintain(s: &AppState) -> Result<Value> {
         let chat: String = row.get("conversation_id");
         let caller: String = row.get("caller_id");
         let callees: Vec<String> = sqlx::query_scalar(
-            "SELECT account_id FROM conversation_members WHERE conversation_id=$1 AND active AND account_id<>$2",
+            "SELECT account_id FROM conversation_members m WHERE conversation_id=$1 AND active AND account_id<>$2
+               AND NOT EXISTS (SELECT 1 FROM account_blocks b WHERE b.blocker_id=m.account_id AND b.blocked_id=$2)",
         )
         .bind(&chat)
         .bind(&caller)

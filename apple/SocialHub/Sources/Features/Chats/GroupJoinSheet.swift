@@ -18,6 +18,8 @@ struct GroupJoinPanel: View {
     @Environment(\.theme) private var theme
     let preview: GroupInvitePreview?
     let stage: GroupJoinStage
+    /// While waiting: an admin's approval, room in the group, or a member's device.
+    var waiting: JoinWaiting = .device
     let error: String
     /// Ask for the name and the terms here (no identity on this device yet).
     let needsProfile: Bool
@@ -52,11 +54,15 @@ struct GroupJoinPanel: View {
                 Text(GroupInvites.joinNote).font(.lexend(13.6)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
                 if needsProfile { profileFields }
                 if preview.full {
-                    alert("This group is full.")
+                    alert(GroupInvites.joinFull(preview)).accessibilityIdentifier("group-join-full")
+                } else if preview.approval && stage != .waiting {
+                    Text(GroupInvites.approvalNote).font(.lexend(13.6)).foregroundStyle(theme.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("group-join-approval")
                 }
                 if !error.isEmpty { alert(error).accessibilityIdentifier("group-join-error") }
                 if stage == .waiting {
-                    Text(GroupInvites.waiting).font(.lexend(13.6)).foregroundStyle(theme.muted)
+                    Text(GroupInvites.waitingText(waiting, capacity: preview.capacity)).font(.lexend(13.6)).foregroundStyle(theme.muted)
                         .multilineTextAlignment(.center).frame(maxWidth: .infinity)
                         .accessibilityIdentifier("group-join-waiting")
                 }
@@ -191,6 +197,7 @@ struct GroupJoinSheet: View {
 
     @State private var preview: GroupInvitePreview?
     @State private var stage: GroupJoinStage = .loading
+    @State private var waiting: JoinWaiting = .device
     @State private var error = ""
     @State private var operation = UUID()
 
@@ -198,7 +205,7 @@ struct GroupJoinSheet: View {
         ZStack {
             GroupJoinBackdrop(preview: preview)
             CompactSheet(label: preview?.name ?? "Invite link", onClose: dismiss) {
-                GroupJoinPanel(preview: preview, stage: stage, error: error, needsProfile: model.groupJoinNeedsProfile,
+                GroupJoinPanel(preview: preview, stage: stage, waiting: waiting, error: error, needsProfile: model.groupJoinNeedsProfile,
                                initialName: model.guest.name, onJoin: join, onClose: dismiss)
             }
             .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
@@ -240,8 +247,10 @@ struct GroupJoinSheet: View {
         stage = .joining
         Task { @MainActor in
             do {
-                let id = try await model.joinGroupLink(invite, name: name.isEmpty ? nil : name) {
-                    if operation == current { stage = .waiting }
+                let id = try await model.joinGroupLink(invite, name: name.isEmpty ? nil : name) { reason in
+                    guard operation == current else { return }
+                    waiting = reason
+                    stage = .waiting
                 }
                 guard operation == current else { return }
                 Haptics.success()
@@ -258,13 +267,14 @@ struct GroupJoinSheet: View {
 }
 
 /// UI tests and screenshots: the sheet in a fixed state over the blurred sample chat (web
-/// GroupJoinPanel preview variants `signedIn`, `waiting`, `expired`).
+/// GroupJoinPanel preview variants `signedIn`, `waiting`, `waitingRoom`, `full`, `expired`).
 struct GroupJoinPreviewState: View {
     @Environment(AppModel.self) private var model
     let variant: String
 
     private var preview: GroupInvitePreview {
-        GroupInvitePreview(chatId: "11111111-2222-4333-8444-555555555555", name: DemoState.sampleInviteGroup, members: 12)
+        GroupInvitePreview(chatId: "11111111-2222-4333-8444-555555555555", name: DemoState.sampleInviteGroup,
+                           members: variant == "full" ? GroupChats.memberMax : 12, full: variant == "full")
     }
 
     var body: some View {
@@ -272,7 +282,8 @@ struct GroupJoinPreviewState: View {
             GroupJoinBackdrop(preview: variant == "expired" ? nil : preview)
             CompactSheet(label: variant == "expired" ? "Invite link" : preview.name, onClose: { model.groupJoinPreview = nil }) {
                 GroupJoinPanel(preview: variant == "expired" ? nil : preview,
-                               stage: variant == "waiting" ? .waiting : variant == "expired" ? .error : .ready,
+                               stage: variant.hasPrefix("waiting") ? .waiting : variant == "expired" ? .error : .ready,
+                               waiting: variant == "waitingRoom" ? .room : .approval,
                                error: variant == "expired" ? GroupInvites.problem(message: "group_link_expired") ?? "" : "",
                                needsProfile: variant == "guest", onJoin: { _ in }, onClose: { model.groupJoinPreview = nil })
             }

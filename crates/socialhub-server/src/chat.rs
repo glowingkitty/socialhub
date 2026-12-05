@@ -559,7 +559,10 @@ async fn chat_create(
 async fn chats(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let a = security::current_device(&s, &h).await?;
     let mut conn = s.pool.acquire().await?;
-    let rows:Vec<Conversation>=sqlx::query_as("SELECT c.* FROM conversations c JOIN conversation_members m ON m.conversation_id=c.id WHERE m.account_id=$1 AND m.active").bind(&a.id).fetch_all(&mut *conn).await?;
+    // A 1:1 chat that someone the viewer blocked opened after the block stays out of the list
+    // (docs/specs/message-requests.md "Block"); its messages are hidden anyway.
+    let rows:Vec<Conversation>=sqlx::query_as("SELECT c.* FROM conversations c JOIN conversation_members m ON m.conversation_id=c.id WHERE m.account_id=$1 AND m.active
+      AND NOT (c.kind='direct' AND c.owner_id<>$1 AND EXISTS (SELECT 1 FROM account_blocks b WHERE b.blocker_id=$1 AND b.blocked_id=c.owner_id AND b.created_at<=m.joined_at))").bind(&a.id).fetch_all(&mut *conn).await?;
     // Since when others' messages wait for this account's reply (reply reminders, unanswered
     // highlight); null when the account wrote last. Metadata the server already has.
     let waiting = crate::reminders::waiting(&mut conn, &a.id).await?;
@@ -719,6 +722,18 @@ async fn chat_send(
     .await?
     .into_iter()
     .collect();
+    // Blocks in 1:1 chats (docs/specs/message-requests.md "Block"): the blocker can't message
+    // the person they blocked; the blocked person's messages are stored for their own devices
+    // only (`destination_id` = sender) and the send looks like any other.
+    let mut hidden = false;
+    if !c.group() && m["kind"] == "application" {
+        for other in members.iter().filter(|id| **id != a.id) {
+            if crate::message_requests::blocked_by(&mut tx, &a.id, other).await? {
+                return Err(ApiError::new(403, "blocked"));
+            }
+            hidden |= crate::message_requests::blocked_by(&mut tx, other, &a.id).await?;
+        }
+    }
     let add = d.add_member.as_deref().filter(|v| !v.is_empty());
     let remove = d.remove_member.as_deref().filter(|v| !v.is_empty());
     let is_admin = admin(&mut tx, &c.id, &a.id).await?;
@@ -925,7 +940,7 @@ async fn chat_send(
         .execute(&mut *tx)
         .await?;
     sqlx::query("INSERT INTO chat_messages(id,conversation_id,sequence,sender_id,kind,epoch_id,destination_id,packet,request_hash,created_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)")
-        .bind(message_id).bind(&c.id).bind(c.sequence).bind(&a.id).bind(string(m,"kind")?).bind(m["epoch_id"].as_str()).bind(m["destination_id"].as_str()).bind(d.packet.value()).bind(request_hash).bind(created).bind(created+Duration::days(30)).execute(&mut *tx).await?;
+        .bind(message_id).bind(&c.id).bind(c.sequence).bind(&a.id).bind(string(m,"kind")?).bind(m["epoch_id"].as_str()).bind(if hidden { Some(a.id.as_str()) } else { m["destination_id"].as_str() }).bind(d.packet.value()).bind(request_hash).bind(created).bind(created+Duration::days(30)).execute(&mut *tx).await?;
     sqlx::query("INSERT INTO outbox(topic,object_id) VALUES('chat.message',$1)")
         .bind(message_id)
         .execute(&mut *tx)
@@ -1154,8 +1169,11 @@ async fn chat_messages(
     let mut out = vec![];
     for row in rows {
         let kind: String = row.get("kind");
-        if kind == "welcome"
-            && row.get::<Option<String>, _>("destination_id").as_deref() != Some(&a.id)
+        let destination: Option<String> = row.get("destination_id");
+        // Welcomes go to one account; an application message with a destination was sent by
+        // someone the viewer blocked and stays with the sender's own devices.
+        if (kind == "welcome" || (kind == "application" && destination.is_some()))
+            && destination.as_deref() != Some(&a.id)
         {
             continue;
         }

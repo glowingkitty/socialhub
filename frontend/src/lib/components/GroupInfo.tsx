@@ -115,7 +115,7 @@ export default function GroupInfo(props: Props) {
             ) : (
               <>
                 <h3 className="gi-name" data-component="GroupInfo">{chat.title}</h3>
-                <p className="gi-sub" data-component="GroupInfo">{members.length} members · end-to-end encrypted</p>
+                <p className="gi-sub" data-component="GroupInfo">{members.length} {members.length === 1 ? "member" : "members"} · end-to-end encrypted</p>
               </>
             )}
             {admin && !renaming ? (

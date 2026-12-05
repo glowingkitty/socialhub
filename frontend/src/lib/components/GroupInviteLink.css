@@ -85,9 +85,8 @@
 }
 .gl-chips[data-component] {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
-  scrollbar-width: none;
 }
 .gl-chips[data-component] button {
   flex: none;

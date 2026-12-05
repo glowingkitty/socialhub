@@ -102,6 +102,8 @@ public struct LiveMessage: Identifiable, Equatable, Sendable {
     public var ownSticker: MessageSticker? = nil
     /// A call's history line (Calls.swift).
     public var call: CallRecord? = nil
+    /// A call's transcript sections (CallTranscribe.swift).
+    public var callTranscript: CallTranscriptRecord? = nil
 
     public var details: ChatMessageDetails? = nil
 
@@ -122,6 +124,8 @@ public struct LiveChat: Identifiable, Equatable, Sendable {
     public var waitingSince: String? = nil
     /// Group chats: decrypted name, photo (thumb), admins and creator (GroupChats.swift).
     public var group: GroupMeta? = nil
+    /// Direct chats: this device waits to be added (`chat_live_state`; Conversation.enrolling).
+    public var enrolling: Bool? = nil
 }
 
 /// A manual chat reminder from the account's end-to-end encrypted `chat_reminders` record:
@@ -189,6 +193,8 @@ public final class LiveSession {
     public private(set) var mutuals: [String: [String]]?
     public internal(set) var people: [LivePerson] = []
     public private(set) var chats: [LiveChat] = []
+    /// Admins: the open join requests per group chat (names opened on this device; LiveGroupLinks.swift).
+    public internal(set) var joinRequests: [String: [GroupJoinRequest]] = [:]
     /// Last seen sequence per chat, to notice new messages.
     public private(set) var sequences: [String: Int] = [:]
     public private(set) var ready = false
@@ -431,6 +437,7 @@ public final class LiveSession {
         loadedChats = []
         chatMaintenance = [:]
         lastJoinPass = [:]
+        joinRequests = [:]
         people = []
         chats = []
         reminders = [:]
@@ -968,7 +975,23 @@ public final class LiveSession {
             if chats[index].waitingSince != since { chats[index].waitingSince = since }
         }
         onChange?()
+        Task { await maintainAll(active.map(\.0)) }
         return active
+    }
+
+    @ObservationIgnored private var maintaining = false
+    /// Adds this account's and the other person's newly signed-in devices to every chat, not only
+    /// the open one, at most every 10 minutes per chat. A new device can't add itself: until a
+    /// device already in the chat does this, it can read but not send (Marco's "Not sent ·
+    /// Retry", 5 Dec 2026; server test `a_newly_signed_in_device_…`; web real.ts `maintainAll`).
+    func maintainAll(_ ids: [String]) async {
+        guard !maintaining else { return }
+        maintaining = true
+        defer { maintaining = false }
+        for id in ids where Date().timeIntervalSince(chatMaintenance[id] ?? .distantPast) >= 600 {
+            chatMaintenance[id] = Date()
+            _ = try? await call("group_maintain", ["id": .string(id)])
+        }
     }
 
     /// `group_info` from the core (one-to-one chats: `kind: direct`, no name). Web real.ts `applyChat`.
@@ -1010,6 +1033,12 @@ public final class LiveSession {
         if Date().timeIntervalSince(chatMaintenance[id] ?? .distantPast) >= 30 {
             chatMaintenance[id] = Date()
             _ = try? await call("group_maintain", ["id": .string(id)])
+            // A newly signed-in device reads a direct chat but sends only once it was added.
+            if opened.group == nil, let state = try? await call("chat_live_state", ["id": .string(id)]),
+               let index = chats.firstIndex(where: { $0.id == id }) {
+                let enrolling: Bool? = state["live_state"].string == "device_enrollment_pending" ? true : nil
+                if chats[index].enrolling != enrolling { chats[index].enrolling = enrolling }
+            }
         }
         let list: [JSONValue]
         do {
@@ -1050,6 +1079,7 @@ public final class LiveSession {
                                stickerId: message["sticker"]["id"].string,
                                ownSticker: Stickers.receivedSticker(message["sticker"]),
                                call: CallRecord.received(message["call"], selfId: status?.accountId),
+                               callTranscript: CallTranscriptRecord.received(message["call_transcript"], personId: personId),
                                details: ChatMessageDetails(wire: message, personId: personId))
         }
         loadedChats.insert(id)

@@ -54,6 +54,8 @@ interface Props {
   onRemoveConnection?: () => void;
   /** Saved contacts: invite them to SocialHub. */
   onInvite?: () => void;
+  /** Signed-up users with a public profile: share its link and QR code (lib/profile-share.ts), left of Message. */
+  onShare?: () => void;
   /** Own profile: the name is edited in place (About me); tapping it goes there. */
   onEditName?: () => void;
   /** "You met at …": scroll to the We met here card. */
@@ -83,6 +85,12 @@ const icons = {
     </>,
   ),
   message: icon(<path d="M4.5 18.8V6.5A2.5 2.5 0 0 1 7 4h10a2.5 2.5 0 0 1 2.5 2.5v7.2a2.5 2.5 0 0 1-2.5 2.5H8.3z" />),
+  share: icon(
+    <>
+      <path d="M12 14.5V4m0 0L8 8m4-4 4 4" />
+      <path d="M7.5 11H6.5A2 2 0 0 0 4.5 13v5.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V13a2 2 0 0 0-2-2h-1" />
+    </>,
+  ),
   invite: icon(
     <>
       <path d="M4 7.5 12 13l8-5.5" />
@@ -274,7 +282,7 @@ function RelationMenu({ relation, onRelation, onRemove }: { relation: Relation; 
 }
 
 /** A small confirmation sheet (bottom sheet on phones, a compact dialog on desktop). */
-function ConfirmSheet({ title, body, confirm, danger = false, onConfirm, onCancel }: { title: string; body: string; confirm: string; danger?: boolean; onConfirm: () => void; onCancel: () => void }) {
+export function ConfirmSheet({ title, body, confirm, danger = false, onConfirm, onCancel }: { title: string; body: string; confirm: string; danger?: boolean; onConfirm: () => void; onCancel: () => void }) {
   return (
     <Modal aria-label={title} onClose={onCancel} className="modal confirm-sheet" data-component="ProfileHeader">
       <h2 data-component="ProfileHeader">{title}</h2>
@@ -310,7 +318,7 @@ function CameraIcon() {
 
 export default function ProfileHeader(props: Props) {
   useStore();
-  const { person, contact, own = false, readOnly = false, pending = false, pendingMessage = false, messageLabel, hideMeet = false, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onEditName, onMetAt, onEditPicture, onEditBackground } = props;
+  const { person, contact, own = false, readOnly = false, pending = false, pendingMessage = false, messageLabel, hideMeet = false, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onShare, onEditName, onMetAt, onEditPicture, onEditBackground } = props;
   // Own profile (owner request, 5 Dec 2026): small camera badges show the picture and the
   // background can be replaced. Never on other people's profiles.
   const badges = own && props.mediaEditable === true;
@@ -435,7 +443,7 @@ export default function ProfileHeader(props: Props) {
         </p>
       ) : null}
       {readOnly && props.dummy ? <DummyHint>{FILLER_HINT.profile}</DummyHint> : null}
-      {!readOnly ? <div className={["actions", own ? "own" : "", contact ? "contact-actions" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
+      {!readOnly ? <div className={["actions", own ? "own" : "", contact ? "contact-actions" : "", onShare && !contact && !own ? "with-share" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
         {own ? null : contact ? (
           <>
             <SideAction label="Invite to SocialHub" onClick={onInvite} title={`Invite ${first} to SocialHub`}>
@@ -453,6 +461,12 @@ export default function ProfileHeader(props: Props) {
             {!met ? (
               <SideAction label={person.following ? "Following" : "Follow"} pressed={person.following} onClick={onFollow}>
                 {person.following ? icons.following : icons.follow}
+              </SideAction>
+            ) : null}
+            {/* Share their PUBLIC profile (owner, 5 Dec 2026): only for signed-up users who have one. */}
+            {onShare ? (
+              <SideAction label="Share" onClick={onShare} title={`Share ${first}’s public profile`}>
+                {icons.share}
               </SideAction>
             ) : null}
             {/* Hidden for people who don't take message requests (docs/specs/message-requests.md). */}

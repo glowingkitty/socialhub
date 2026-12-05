@@ -828,6 +828,15 @@ impl<T: Transport + Clone> Session<T> {
                 let peer = arg(args, "peer_id")?.to_owned();
                 json!({"id":self.authed(|c| c.create_chat(std::slice::from_ref(&peer)))?})
             }
+            // Whether this device can send in a chat yet: a newly signed-in device reads the
+            // chat from the archive but is only in its MLS group once an enrolled device (the
+            // partner's or one of the account's own) has added it ("device_enrollment_pending").
+            // Syncs first, so a welcome waiting for this device is taken.
+            "chat_live_state" => {
+                let id = arg(args, "id")?;
+                let synced = self.authed(|c| c.sync_chat(id))?;
+                json!({"id":id,"live_state":synced["live_state"]})
+            }
             "chat_messages" => {
                 let id = arg(args, "id")?;
                 let synced = self.authed(|c| c.sync_chat(id))?;
@@ -887,6 +896,14 @@ impl<T: Transport + Clone> Session<T> {
                     }
                     // A call's history line (docs/specs/calls.md): media, outcome, seconds, caller.
                     message["call"] = message["body"]["call"].clone();
+                    // A call's transcript sections, only when they fit the limits (anything else
+                    // shows as its plain line).
+                    let transcript = &message["body"]["call_transcript"];
+                    message["call_transcript"] = if socialhub_client_core::calls::call_transcript_ok(transcript) {
+                        transcript.clone()
+                    } else {
+                        Value::Null
+                    };
                     // A sticker: its id and description; the app draws a built-in one from its own
                     // packs. An own-pack sticker carries its artwork as chat attachments: the app
                     // gets which parts exist (bytes via `chatSticker`), never the keys.
@@ -961,6 +978,16 @@ impl<T: Transport + Clone> Session<T> {
                     arg(args, "media")?,
                     arg(args, "outcome")?,
                     args["seconds"].as_u64().unwrap_or(0),
+                )
+            })?,
+            // A call's transcript sections (docs/specs/voice-transcription.md "D. Calls"), sent
+            // by the device that transcribed them once the call ends.
+            "call_transcript_record" => self.authed(|c| {
+                c.call_transcript_record(
+                    arg(args, "chat_id")?,
+                    arg(args, "call_id")?,
+                    arg(args, "media")?,
+                    &args["sections"],
                 )
             })?,
             "voip_token" => self.authed(|c| {

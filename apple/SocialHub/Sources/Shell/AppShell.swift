@@ -194,8 +194,11 @@ struct AppShell: View {
                     }
                     .zIndex(model.sectionModalOpen ? 4 : 0)
                 } else {
+                    // A section's dialog (New group, add event …) covers the top and bottom bars and
+                    // the floating buttons, like the web modal (they sit at z-index 2–3).
                     sectionHost(width: proxy.size.width, wide: wide, paneOpen: false)
                         .accessibilityHidden(!wide && model.topRoute != nil)
+                        .zIndex(model.sectionModalOpen && (wide || model.topRoute == nil) ? 4 : 0)
                     if let route = model.topRoute, !wide {
                         RouteView(route: route)
                             .id(route)
@@ -204,7 +207,8 @@ struct AppShell: View {
                             // nothing reaches the section list underneath.
                             .background(theme.page.contentShape(Rectangle()).onTapGesture {}.ignoresSafeArea())
                             .transition(reduced ? .opacity : .move(edge: .trailing))
-                            .zIndex(1)
+                            // A dialog on the page (group info, Invite people) covers the bars too.
+                            .zIndex(model.sectionModalOpen ? 4 : 1)
                             .gesture(backSwipe)
                             .onPinchClose(enabled: route.supportsPinchClose, back)
                     }

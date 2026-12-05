@@ -36,6 +36,8 @@ struct GroupInviteLinkView: View {
     @Environment(\.theme) private var theme
     let conversationId: String
     let groupName: String
+    /// Members, you included (for "Group is full (20/20)").
+    var members: Int? = nil
     /// Previews and screenshot states: start with this link (nil: off) instead of loading one.
     var initial: GroupInviteLink?? = nil
 
@@ -110,6 +112,11 @@ struct GroupInviteLinkView: View {
                 }
                 Button(action: copy) { label("Copy link") }.buttonStyle(.pressable).accessibilityIdentifier("group-link-copy")
             }
+            if let members, members >= GroupChats.memberMax {
+                Text(GroupInvites.linkFull(members)).font(.lexend(14.4, .semibold)).foregroundStyle(theme.accent)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("group-link-full")
+            }
             Text(GroupInvites.metaLine(link)).font(.lexend(13.6)).foregroundStyle(theme.muted)
                 .accessibilityIdentifier("group-link-meta")
             choices(link)
@@ -133,6 +140,13 @@ struct GroupInviteLinkView: View {
     @ViewBuilder private func choices(_ link: GroupInviteLink) -> some View {
         let expiry = GroupInvites.expiryChoice(link)
         VStack(alignment: .leading, spacing: 8) {
+            // "Approve each person who joins" is the default (owner, 5 Dec 2026).
+            choiceRow("Who can join", id: "group-link-approval", items: GroupInvites.approvalChoices,
+                      selected: link.approval ? 1 : 0) { value in
+                run("approval", fallback: "That didn\u{2019}t work. Try again.") {
+                    try await model.updateGroupLink(conversationId, approval: value == 1)
+                }
+            }
             choiceRow("Link works for", id: "group-link-expiry",
                       items: GroupInvites.expiryChoices.map { ($0.days, $0.label) }, selected: expiry) { days in
                 run("expiry", fallback: "That didn\u{2019}t work. Try again.") { try await model.updateGroupLink(conversationId, expiresInDays: days) }

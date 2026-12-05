@@ -8,7 +8,7 @@ import { personById, demo } from "#lib/demo";
 import { avatarSrc } from "#lib/media";
 import {
   acceptCall, callEngine, calls, declineCall, dismissCall, hangUp, installCallEngine, loadRelaySetting,
-  minimizeCall, screenShareSupport, switchCamera, toggleCamera, toggleMute, toggleScreen,
+  minimizeCall, screenShareSupport, switchCamera, toggleCamera, toggleMute, toggleScreen, transcribeCall,
 } from "#lib/calls/state";
 import { createDemoCallEngine } from "#lib/calls/demo";
 import { REAL_BACKEND } from "#lib/backend";
@@ -17,7 +17,7 @@ import CallPill from "./CallPill";
 
 let demoEngine: ReturnType<typeof createDemoCallEngine> | null = null;
 /** The demo's incoming call for a chat (tests, `?call=incoming`). */
-export function simulateIncomingCall(chatId: string, options?: { video?: boolean; screen?: boolean }) {
+export function simulateIncomingCall(chatId: string, options?: { video?: boolean; screen?: boolean; transcribe?: number }) {
   demoEngine?.incoming(chatId, options);
 }
 export function ensureDemoCallEngine() {
@@ -35,7 +35,7 @@ export default function CallLayer() {
     if (params.get("call") === "incoming" && demoEngine) {
       const caller = params.get("caller");
       const chat = params.get("chat") ?? demo.conversations.find((c) => !c.group && (!caller || c.title === caller))?.id;
-      const options = { video: params.get("video") === "1", screen: params.get("screen") === "1" };
+      const options = { video: params.get("video") === "1", screen: params.get("screen") === "1", transcribe: Number(params.get("transcribe")) || 0 };
       if (chat) setTimeout(() => simulateIncomingCall(chat, options), 300);
     }
   }, []);
@@ -58,7 +58,9 @@ export default function CallLayer() {
       onToggleCamera={() => void toggleCamera()}
       onSwitchCamera={() => void switchCamera()}
       onToggleScreen={() => void toggleScreen()}
+      onTranscribe={transcribeCall}
       onMinimize={minimizeCall}
+
       onDismiss={dismissCall}
     />
   );

@@ -211,7 +211,7 @@ export function RiskyFileDialog({ name, onCancel, onConfirm }: { name: string; o
   );
 }
 
-function FileRow({ chat, message, index, item, onOpen }: { chat: Conversation; message: Message; index: number; item: ChatMedia; onOpen: () => void }) {
+export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversation; message: Message; index: number; item: ChatMedia; onOpen: () => void }) {
   const [warning, setWarning] = useState(false);
   const [busy, setBusy] = useState(false);
   const name = item.filename ?? chatMediaFilename(message, index);

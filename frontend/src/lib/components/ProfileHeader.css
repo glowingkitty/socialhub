@@ -93,6 +93,19 @@ h1[data-component="ProfileHeader"] {
 .actions.own[data-component="ProfileHeader"] {
   width: 168px;
 }
+/* With Share (Follow, Share, Message, We've met): narrower side buttons so Message keeps room. */
+.actions.with-share[data-component="ProfileHeader"] {
+  width: min(100%, 400px);
+  gap: 8px;
+}
+.actions.with-share[data-component="ProfileHeader"] > .side-action {
+  min-width: 60px;
+  padding-inline: 4px;
+}
+.actions.with-share[data-component="ProfileHeader"] > .primary-action {
+  min-width: 0;
+  padding-inline: 12px;
+}
 .primary-action[data-component="ProfileHeader"] {
   flex: 1 1 auto;
   max-width: 210px;

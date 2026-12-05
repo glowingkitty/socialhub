@@ -398,6 +398,8 @@ struct CallScreenView: View {
                     .onExitCommand { verifying = false }
                     #endif
                 }
+                // Call transcription: the consent prompt or the status line (CallTranscriptionViews.swift).
+                CallTranscribeArea(call: call, calls: calls, video: video)
                 controls(ended: ended, video: video)
                 if !ended, call.videoAllowed, !calls.supportsScreenShare, call.phase == .active {
                     Text(CallText.shareOnComputer).font(.lexend(13)).foregroundStyle(muted)
@@ -458,6 +460,9 @@ struct CallScreenView: View {
                         Task { await calls.setScreen(!call.screen) }
                     }
                     .accessibilityIdentifier("call-share")
+                }
+                if call.phase == .active, call.transcribe != nil {
+                    CallTranscribeToggle(call: call, calls: calls, size: size, labelInk: labelInk)
                 }
                 RoundCallButton(label: "End", systemImage: "phone.down.fill", fill: declineRed, ink: .white,
                                 accessibility: "End call", size: size, labelInk: labelInk) { Task { await calls.hangUp() } }
@@ -577,7 +582,7 @@ struct CallHeaderControl: View {
                     .frame(height: 36)
                 }
                 .buttonStyle(.pressableFlat)
-                .accessibilityLabel("Return to the call, \(status)")
+                .accessibilityLabel("Return to the call, \(status)\(calls.transcribing ? ", being transcribed" : "")")
                 .accessibilityIdentifier("call-header-time")
                 Button { Task { await calls.hangUp() } } label: {
                     Image(systemName: "phone.down.fill").font(.system(size: 14, weight: .semibold)).foregroundStyle(.white)
@@ -614,6 +619,12 @@ struct CallPillView: View {
                             Text("Sharing").font(.lexend(11, .semibold)).padding(.horizontal, 6).padding(.vertical, 1)
                                 .background(RoundedRectangle(cornerRadius: 6).fill(declineRed))
                         }
+                        // The call is being transcribed: the reminder stays while minimised.
+                        if calls.transcribing {
+                            Text(CallTranscribeText.labelOn).font(.lexend(11, .semibold)).padding(.horizontal, 6).padding(.vertical, 1)
+                                .background(RoundedRectangle(cornerRadius: 6).fill(Color.accentColor))
+                                .accessibilityIdentifier("call-pill-transcribing")
+                        }
                     }
                     .foregroundStyle(.white)
                     .padding(.leading, 10).padding(.trailing, 12)
@@ -622,7 +633,8 @@ struct CallPillView: View {
                     .shadow(color: .black.opacity(0.22), radius: 7, y: 4)
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel("Call with \(call.title), \(status). Open the chat")
+                .accessibilityLabel("Call with \(call.title), \(status)\(calls.transcribing ? ", being transcribed" : ""). Open the chat")
+
                 .accessibilityIdentifier("call-pill")
             }
             .frame(maxWidth: 304)

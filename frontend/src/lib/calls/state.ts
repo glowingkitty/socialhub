@@ -6,6 +6,7 @@
  */
 import { observable } from "#lib/store";
 import { callAllowed } from "#lib/voice-session";
+import type { Transcribe } from "./transcribe";
 
 export type CallMedia = "audio" | "video";
 export type CallPhase = "calling" | "ringing" | "incoming" | "connecting" | "active" | "ended";
@@ -52,6 +53,14 @@ export interface CallView {
   streams: { local: MediaStream | null; camera: MediaStream | null; screen: MediaStream | null };
   /** The demo's simulated call. */
   demo?: boolean;
+  /**
+   * Call transcription consent (transcribe.ts), once the call runs, and this device's participant
+   * id in it. The web never transcribes itself (browser speech recognition sends audio away): it
+   * shows the state and the glow, answers the prompt and can stop it (`canTranscribe` false).
+   */
+  transcribe?: Transcribe;
+  me?: string;
+  canTranscribe?: boolean;
 }
 
 export interface CallEngine {
@@ -64,6 +73,8 @@ export interface CallEngine {
   setCamera(on: boolean): Promise<void>;
   switchCamera(): Promise<void>;
   setScreen(on: boolean): Promise<void>;
+  /** Call transcription: the toggle (start, decline or stop) and the prompt's answers. */
+  transcribe?(action: "toggle" | "allow" | "decline"): void;
 }
 
 export const calls = observable({
@@ -141,6 +152,11 @@ export async function toggleCamera() {
   await engine?.setCamera(!call.camera);
 }
 export const switchCamera = () => engine?.switchCamera();
+/** The Transcribe toggle and the consent prompt's Allow / Decline. */
+export function transcribeCall(action: "toggle" | "allow" | "decline") {
+  if (calls.current?.phase !== "active") return;
+  engine?.transcribe?.(action);
+}
 export async function toggleScreen() {
   const call = calls.current;
   if (!call || call.phase !== "active" || !call.videoAllowed) return;

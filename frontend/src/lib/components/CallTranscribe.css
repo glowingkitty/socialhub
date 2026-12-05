@@ -1,0 +1,92 @@
+/* Call transcription (docs/specs/voice-transcription.md "D. Calls"): the Transcribe toggle with
+   its glow while the call is transcribed (for everyone in the call), the inline consent prompt and
+   the status line. Apple: `CallTranscribeToggle`, `CallTranscribeArea` in CallTranscriptionViews.swift. */
+.call-round.call-transcribe.live .call-icon {
+  background: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 70%, #000);
+  color: #fff;
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent), 0 0 22px 6px color-mix(in srgb, var(--accent) 45%, transparent);
+  animation: call-transcribe-glow 2.8s ease-in-out infinite;
+}
+.call-round.call-transcribe.pending .call-icon {
+  border-color: var(--accent);
+  border-style: dashed;
+}
+.call-round.call-transcribe.unavailable { cursor: not-allowed; }
+.call-round.call-transcribe.unavailable .call-icon { opacity: 0.45; box-shadow: none; }
+.call-round.call-transcribe.unavailable span { color: var(--muted); }
+@keyframes call-transcribe-glow {
+  0%, 100% { box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, transparent), 0 0 16px 4px color-mix(in srgb, var(--accent) 35%, transparent); }
+  50% { box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 34%, transparent), 0 0 26px 8px color-mix(in srgb, var(--accent) 50%, transparent); }
+}
+
+.call-transcribe-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  margin: 0 auto;
+  max-width: min(440px, calc(100% - 32px));
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+.call-transcribe-status.live { color: var(--ink); font-weight: 600; }
+.call-transcribe-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 8px 2px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+.call-screen.video .call-transcribe-status { color: #fff; text-shadow: 0 1px 4px rgb(0 0 0 / 0.6); }
+
+.call-transcribe-prompt {
+  display: grid;
+  gap: 6px;
+  width: min(420px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 14px 16px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  border-radius: 18px;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+  text-align: center;
+  animation: call-up 200ms ease-out;
+}
+.call-transcribe-title { margin: 0; font-weight: 600; font-size: 0.9375rem; }
+.call-transcribe-detail { margin: 0; color: var(--muted); font-size: 0.8125rem; }
+.call-transcribe-actions { display: flex; justify-content: center; gap: 10px; margin-top: 6px; }
+.call-transcribe-answer {
+  min-width: 112px;
+  min-height: 44px;
+  padding: 8px 18px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.call-transcribe-answer.allow { background: var(--ink); border-color: var(--ink); color: var(--page); }
+.call-transcribe-answer:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+
+.call-pill-transcribing { color: var(--accent); }
+
+@media (prefers-reduced-motion: reduce) {
+  .call-round.call-transcribe.live .call-icon { animation: none; }
+  .call-transcribe-prompt { animation: none; }
+}
+
+/* Phones: with Transcribe a video call has six controls; they stay on one row (a second row
+   would cover the shared screen's zoom buttons). */
+@media (max-width: 480px) {
+  .call-screen.video .call-controls:has(.call-transcribe) { gap: 8px; }
+  .call-screen.video .call-controls:has(.call-transcribe) .call-round .call-icon { width: 50px; height: 50px; padding: 13px; }
+  .call-screen.video .call-controls:has(.call-transcribe) .call-round.decline .call-icon { padding: 11px; }
+  .call-screen.video .call-round.call-transcribe { width: 50px; }
+  .call-screen.video .call-round.call-transcribe span { font-size: 0.75rem; white-space: nowrap; }
+}

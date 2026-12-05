@@ -21,6 +21,11 @@ extension AppModel {
         GroupChats.candidates(state.people, search: search, exclude: exclude, liveOnly: guest.isLive)
     }
 
+    /// "Invite people": the 4 people you most recently chatted with (web `recentGroupCandidates`).
+    func recentGroupCandidates() -> [Person] {
+        GroupChats.recentCandidates(state.conversations, candidates: groupCandidates())
+    }
+
     func createGroup(name: String, personIds: [String], photo: PreparedProfilePhoto?) async throws -> String {
         if let live = guest.live {
             let id = try await live.createGroup(name: name, personIds: personIds, photo: photo)
@@ -63,17 +68,49 @@ extension AppModel {
         return try state.groupLink(id)
     }
 
-    func createGroupLink(_ id: String, reset: Bool = false, expiresInDays: Int? = nil, maxJoins: Int? = nil) async throws -> GroupInviteLink {
+    func createGroupLink(_ id: String, reset: Bool = false, expiresInDays: Int? = nil, maxJoins: Int? = nil,
+                         approval: Bool? = nil) async throws -> GroupInviteLink {
         if let live = guest.live {
             let photo = conversation(id)?.group?.photo.flatMap(GroupLinkPhoto.small)
-            return try await live.createGroupLink(id, reset: reset, expiresInDays: expiresInDays, maxJoins: maxJoins, photo: photo)
+            return try await live.createGroupLink(id, reset: reset, expiresInDays: expiresInDays, maxJoins: maxJoins,
+                                                  approval: approval, photo: photo)
         }
-        return try state.createGroupLink(id, reset: reset, expiresInDays: expiresInDays, maxJoins: maxJoins)
+        let fresh = reset || state.conversations.first { $0.id == id }?.group?.inviteLink == nil
+        let link = try state.createGroupLink(id, reset: reset, expiresInDays: expiresInDays, maxJoins: maxJoins, approval: approval)
+        if fresh { demoAskToJoin(id) }
+        return link
     }
 
-    func updateGroupLink(_ id: String, expiresInDays: Int? = nil, maxJoins: Int? = nil) async throws -> GroupInviteLink {
-        if let live = guest.live { return try await live.updateGroupLink(id, expiresInDays: expiresInDays, maxJoins: maxJoins) }
-        return try state.updateGroupLink(id, expiresInDays: expiresInDays, maxJoins: maxJoins)
+    func updateGroupLink(_ id: String, expiresInDays: Int? = nil, maxJoins: Int? = nil, approval: Bool? = nil) async throws -> GroupInviteLink {
+        if let live = guest.live {
+            return try await live.updateGroupLink(id, expiresInDays: expiresInDays, maxJoins: maxJoins, approval: approval)
+        }
+        return try state.updateGroupLink(id, expiresInDays: expiresInDays, maxJoins: maxJoins, approval: approval)
+    }
+
+    /// Demo: someone asks to join a moment after a link is made (web `demoAskToJoin`, 1.8 s).
+    private func demoAskToJoin(_ id: String) {
+        Task { @MainActor [weak self] in
+            try? await Task.sleep(for: GroupInvites.demoApproval)
+            guard let self, self.guest.live == nil else { return }
+            self.state.demoAskToJoin(id)
+        }
+    }
+
+    /// Admins: who is asking to join a group (live: from the core; demo: kept with the group).
+    func joinRequests(_ id: String) -> [GroupJoinRequest] {
+        if let live = guest.live { return live.joinRequests[id] ?? [] }
+        return conversation(id)?.group?.joinRequests ?? []
+    }
+
+    func approveJoin(_ id: String, request: String) async throws {
+        if let live = guest.live { try await live.approveJoin(id, request: request); mirrorLive(); return }
+        try state.approveJoin(id, request: request)
+    }
+
+    func declineJoin(_ id: String, request: String) async throws {
+        if let live = guest.live { try await live.declineJoin(id, request: request); return }
+        try state.declineJoin(id, request: request)
     }
 
     func revokeGroupLink(_ id: String) async throws {
@@ -96,14 +133,19 @@ extension AppModel {
 
     /// Joins through the link (after the name and terms when needed) and returns the chat id;
     /// `onWaiting` runs while a member's device is asked to add this one.
-    func joinGroupLink(_ invite: GroupInvite, name: String?, onWaiting: @escaping @MainActor () -> Void) async throws -> String {
+    func joinGroupLink(_ invite: GroupInvite, name: String?, onWaiting: @escaping @MainActor (JoinWaiting) -> Void) async throws -> String {
         if let name, groupJoinNeedsProfile { guest.accept(name: name) }
         if let live = guest.live {
             let id = try await live.joinGroupLink(invite, onWaiting: onWaiting)
             mirrorLive()
             return id
         }
-        onWaiting()
+        // The sample group approves each person: an admin there accepts after a moment.
+        let preview = try state.inspectGroupLink(invite)
+        if !preview.member && !preview.full {
+            onWaiting(.approval)
+            try await Task.sleep(for: GroupInvites.demoApproval)
+        }
         return try state.joinGroupLink(invite)
     }
 

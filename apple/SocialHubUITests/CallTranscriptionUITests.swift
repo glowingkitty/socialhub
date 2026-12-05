@@ -1,0 +1,101 @@
+// Call transcription UI tests (docs/specs/voice-transcription.md "D. Calls"), demo mode: this
+// device turns on Transcribe, the simulated person allows, the toggle glows and the status says
+// where it runs; stop keeps the section; the other side asks (`-SHTranscribeCall`) and this
+// device declines or allows; after the call the transcript item in the chat with its sections and
+// speakers. Named screenshots call-transcribe-asked / -active / -stopped and call-transcript in
+// light and dark (web previews CallScreen?variant=transcribeAsked|transcribeActive|transcribeStopped,
+// CallTranscript?variant=twoSections).
+//
+// Web counterparts: frontend/tests/flows/call-transcription.spec.ts,
+// frontend/tests/components/call-transcription.spec.ts.
+// Written but unrun: Apple tests are not run on the Mac (owner rule, 28 Nov 2026); listed in
+// apple/README.md "Written but unrun".
+import XCTest
+
+final class CallTranscriptionUITests: SocialHubUITestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    private func startCall(_ app: XCUIApplication) {
+        let row = app.buttons["chat-christopher"]
+        waitFor(row)
+        row.tap()
+        waitFor(app.buttons["chat-call"])
+        app.buttons["chat-call"].tap()
+        waitFor(app.descendants(matching: .any)["call-screen"])
+        waitFor(app.buttons["call-transcribe"], timeout: 10)
+    }
+
+    func testTurnOnTheOtherSideAllowsStopKeepsTheSectionAndTheTranscriptGoesIntoTheChat() {
+        for appearance in ["light", "dark"] {
+            let app = launch(appearance: appearance, section: "chats")
+            startCall(app)
+            let toggle = app.buttons["call-transcribe"]
+            XCTAssertEqual(toggle.label, "Transcribe this call")
+            toggle.tap()
+            let status = app.descendants(matching: .any)["call-transcribe-status"]
+            waitFor(status)
+            XCTAssertTrue(status.label.hasPrefix("Waiting for Christopher"))
+            XCTAssertEqual(toggle.label, "Cancel the transcription request")
+            // Christopher allows after a moment: on, with the glow, on this device.
+            let running = NSPredicate(format: "label == %@", "Transcribing on your device")
+            expectation(for: running, evaluatedWith: status)
+            waitForExpectations(timeout: 6)
+            XCTAssertEqual(toggle.label, "Stop transcription")
+            XCTAssertEqual(toggle.value as? String, "On")
+            snapshot(app, "call-transcribe-active-\(appearance)")
+            // Minimised: the pill keeps the reminder.
+            app.buttons["call-minimize"].tap()
+            app.buttons["‹ Chats"].firstMatch.tap()
+            waitFor(app.buttons["call-pill"])
+            XCTAssertTrue(app.buttons["call-pill"].label.contains("being transcribed"))
+            app.buttons["call-pill"].tap()
+            app.buttons["call-header-time"].tap()
+            // Stop: at once, what was transcribed is kept.
+            waitFor(toggle)
+            toggle.tap()
+            XCTAssertEqual(status.label, "You stopped transcription · what was transcribed is kept")
+            XCTAssertEqual(toggle.value as? String, "Off")
+            snapshot(app, "call-transcribe-stopped-\(appearance)")
+            app.buttons["call-end"].tap()
+            app.buttons["Close"].firstMatch.tap()
+            // The transcript item: one section, expandable, with speaker labels.
+            let transcript = app.descendants(matching: .any)["call-transcript"]
+            waitFor(transcript, timeout: 6)
+            XCTAssertTrue(app.staticTexts["Call transcript · 1 section"].exists)
+            app.buttons["call-transcript-section"].firstMatch.tap()
+            let line = app.descendants(matching: .any).matching(identifier: "call-transcript-line").firstMatch
+            waitFor(line)
+            XCTAssertTrue(line.label.hasPrefix("Christopher") || line.label.hasPrefix("You"))
+            snapshot(app, "call-transcript-\(appearance)")
+            app.terminate()
+        }
+    }
+
+    func testTheOtherSideAsksDeclineThenAllowOnTheNextRequest() {
+        let app = launch(section: "chats", extra: ["-SHTranscribeCall", "2"])
+        startCall(app)
+        let prompt = app.descendants(matching: .any)["call-transcribe-prompt"]
+        waitFor(prompt, timeout: 8)
+        XCTAssertTrue(app.staticTexts["Allow this call to be transcribed on device?"].exists)
+        snapshot(app, "call-transcribe-asked-light")
+        app.buttons["call-transcribe-decline"].tap()
+        let status = app.descendants(matching: .any)["call-transcribe-status"]
+        waitFor(status)
+        XCTAssertEqual(status.label, "You declined transcription")
+        XCTAssertFalse(prompt.exists)
+        // Asked again: a new section only after allowing.
+        waitFor(prompt, timeout: 8)
+        app.buttons["call-transcribe-allow"].tap()
+        let running = NSPredicate(format: "label == %@", "Transcribing on Christopher’s device")
+        expectation(for: running, evaluatedWith: status)
+        waitForExpectations(timeout: 4)
+        XCTAssertEqual(app.buttons["call-transcribe"].label, "Stop transcription")
+        // Anyone can stop it.
+        app.buttons["call-transcribe"].tap()
+        XCTAssertEqual(status.label, "You stopped transcription · what was transcribed is kept")
+        app.buttons["call-end"].tap()
+        app.terminate()
+    }
+}

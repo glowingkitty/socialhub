@@ -356,7 +356,11 @@ final class AppModel: DemoStateHolder {
                          media: liveMedia, to: &next)
         LiveMirror.apply(events: live.isSignedIn ? (live.events ?? []) : nil,
                          fixtures: repository.loadState().events, to: &next)
+        let added = state.conversations.filter { $0.enrolling == true }.map(\.id)
+            .filter { id in next.conversations.first(where: { $0.id == id })?.enrolling != true }
         if next != state { state = next }
+        // This device was just added to a chat: what failed while it waited is sent now.
+        for id in added { retryAfterEnrollment(in: id) }
         syncRequestChats()
         loadLiveMedia()
     }
@@ -475,6 +479,11 @@ final class AppModel: DemoStateHolder {
         // `/s/<token>#k=<key>`: a post shared by link (the key stays in memory only).
         if let target = ShareLinks.target(url) {
             openSharedLink(target)
+            return
+        }
+        // `/u/<account id>` (demo `/u/~<id>`): a shared public profile (ProfileShareSheet.swift).
+        if let id = PublicProfileShare.personId(url) {
+            openProfileLink(id)
             return
         }
         if let id = SharedPostLink.postID(from: url) {
