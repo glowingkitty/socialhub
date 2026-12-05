@@ -35,6 +35,8 @@ export interface Post { /** Demo filler (demo-filler.ts): display only, never se
   moderationReason?: string;
   /** Own met or close-friends posts: share links are active (docs/specs/posting.md "Share links"). */
   sharedByLink?: boolean;
+  /** Own public posts: the Buffer channels it was cross-posted to and how that went (author only). */
+  crossposts?: import("./crosspost").Crosspost[];
   /** Edits (docs/specs/posting.md "Editing"): the revision (0 = original) and when it was edited. */
   revision?: number; editedAt?: string;
   /** "Paid partnership" label under the author row. */

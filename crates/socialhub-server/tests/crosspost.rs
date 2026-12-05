@@ -1,0 +1,395 @@
+//! Cross-posting through Buffer (docs/specs/crossposting.md) against a local mock of Buffer's
+//! GraphQL API and tus upload service: key check and channel list, the key kept only in the
+//! end-to-end encrypted settings, sending a public post with its full-quality photo to two
+//! channels (queued and failed), retry, a held post sent once it is published, met posts
+//! refused, and the key never stored by the server or echoed in a result.
+mod common;
+use common::*;
+use serde_json::{json, Value};
+use socialhub_client_core::media::MemorySource;
+use std::{
+    io::{BufRead, BufReader, Read, Write},
+    net::TcpListener,
+    sync::{Arc, Mutex},
+};
+
+const KEY: &str = "buf_test_key_0123456789abcdef";
+
+#[derive(Clone, Debug)]
+struct Seen {
+    path: String,
+    authorization: String,
+    metadata: String,
+    body: Vec<u8>,
+}
+
+/// A stand-in for api.buffer.com (`POST /`) and uploads.buffer.com (`POST /uploads`).
+struct BufferApi {
+    base: String,
+    seen: Arc<Mutex<Vec<Seen>>>,
+}
+impl BufferApi {
+    fn start() -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base = format!("http://127.0.0.1:{}", listener.local_addr().unwrap().port());
+        let seen: Arc<Mutex<Vec<Seen>>> = Arc::default();
+        let log = seen.clone();
+        std::thread::spawn(move || {
+            for stream in listener.incoming() {
+                let Ok(mut stream) = stream else { continue };
+                let log = log.clone();
+                std::thread::spawn(move || {
+                    let mut reader = BufReader::new(stream.try_clone().unwrap());
+                    let mut line = String::new();
+                    reader.read_line(&mut line).unwrap();
+                    let (mut length, mut authorization, mut metadata) =
+                        (0usize, String::new(), String::new());
+                    loop {
+                        let mut h = String::new();
+                        reader.read_line(&mut h).unwrap();
+                        if h.trim().is_empty() {
+                            break;
+                        }
+                        let (name, value) = h.split_once(':').unwrap_or((&h, ""));
+                        match name.to_ascii_lowercase().as_str() {
+                            "content-length" => length = value.trim().parse().unwrap_or(0),
+                            "authorization" => authorization = value.trim().into(),
+                            "upload-metadata" => metadata = value.trim().into(),
+                            _ => {}
+                        }
+                    }
+                    let mut body = vec![0; length];
+                    reader.read_exact(&mut body).unwrap();
+                    let path = line.split_whitespace().nth(1).unwrap_or("").to_owned();
+                    let request = Seen {
+                        path,
+                        authorization,
+                        metadata,
+                        body,
+                    };
+                    let (status, answer) = {
+                        let mut log = log.lock().unwrap();
+                        log.push(request.clone());
+                        answer(&request, &log)
+                    };
+                    let _ = write!(
+                        stream,
+                        "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                        answer.len()
+                    );
+                    let _ = stream.write_all(answer.as_bytes());
+                });
+            }
+        });
+        Self { base, seen }
+    }
+    fn seen(&self, path: &str) -> Vec<Seen> {
+        self.seen
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|s| s.path == path)
+            .cloned()
+            .collect()
+    }
+    fn posts(&self) -> Vec<Value> {
+        self.seen("/")
+            .iter()
+            .filter_map(|s| serde_json::from_slice::<Value>(&s.body).ok())
+            .filter(|b| b["query"].as_str().unwrap_or("").contains("createPost"))
+            .map(|b| b["variables"]["input"].clone())
+            .collect()
+    }
+}
+
+fn answer(request: &Seen, log: &[Seen]) -> (&'static str, String) {
+    if request.authorization != format!("Bearer {KEY}") {
+        return (
+            "401 Unauthorized",
+            json!({"errors":[{"message":"Access token is not valid","extensions":{"code":"UNAUTHENTICATED"}}]}).to_string(),
+        );
+    }
+    if request.path == "/uploads" {
+        let n = log.iter().filter(|s| s.path == "/uploads").count();
+        return (
+            "201 Created",
+            json!({"id": format!("asset{n}"), "type":"image", "status":"ready"}).to_string(),
+        );
+    }
+    let body: Value = serde_json::from_slice(&request.body).unwrap_or(Value::Null);
+    let query = body["query"].as_str().unwrap_or("");
+    if query.contains("organizations") {
+        return (
+            "200 OK",
+            json!({"data":{"account":{"organizations":[{"id":"org1","name":"Mine"}]}}}).to_string(),
+        );
+    }
+    if query.contains("channels(") {
+        return ("200 OK", json!({"data":{"channels":[
+            {"id":"c_masto","name":"me","displayName":"Me on Mastodon","service":"mastodon","type":"profile","avatar":"https://example.org/a.png","isDisconnected":false,"isLocked":false,"isQueuePaused":false,"organizationId":"org1","metadata":{"maxCharacters":1000}},
+            {"id":"c_sky","name":"me.example.org","displayName":null,"service":"bluesky","type":"profile","avatar":"","isDisconnected":false,"isLocked":false,"isQueuePaused":false,"organizationId":"org1","metadata":null},
+            {"id":"c_ig","name":"me_ig","displayName":"Me","service":"instagram","type":"profile","avatar":"","isDisconnected":false,"isLocked":false,"isQueuePaused":false,"organizationId":"org1","metadata":{}},
+            {"id":"c_pin","name":"pins","displayName":"Pins","service":"pinterest","type":"profile","avatar":"","isDisconnected":false,"isLocked":false,"isQueuePaused":false,"organizationId":"org1","metadata":{}}
+        ]}}).to_string());
+    }
+    if query.contains("createPost") {
+        let input = &body["variables"]["input"];
+        let channel = input["channelId"].as_str().unwrap_or("");
+        let earlier = log
+            .iter()
+            .filter(|s| {
+                String::from_utf8_lossy(&s.body).contains(&format!("\"channelId\":\"{channel}\""))
+            })
+            .count();
+        // Bluesky refuses the first attempt (its message even quotes the key, which must never
+        // reach the author's view), then accepts the retry.
+        if channel == "c_sky" && earlier == 1 {
+            return ("200 OK", json!({"data":{"createPost":{"message": format!("Bluesky refused the post ({KEY})")}}}).to_string());
+        }
+        let queued = input["mode"] == "addToQueue";
+        return (
+            "200 OK",
+            json!({"data":{"createPost":{"post":{
+                "id": format!("bp_{channel}_{earlier}"),
+                "status": if queued { "scheduled" } else { "sending" },
+                "dueAt": if queued { json!("2026-12-06T09:00:00.000Z") } else { Value::Null },
+                "externalLink": null
+            }}}})
+            .to_string(),
+        );
+    }
+    (
+        "400 Bad Request",
+        json!({"errors":[{"message":"unknown"}]}).to_string(),
+    )
+}
+
+fn system(api: &BufferApi) -> System {
+    let base = api.base.clone();
+    System::configured(move |s| {
+        s.moderation.provider = "mock".into();
+        s.ai_detection.provider = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+        s.buffer_api_url = base.clone();
+        s.buffer_upload_url = base;
+    })
+}
+
+/// A generated photo (never external media) with all three variants.
+fn photo(c: &mut Sdk) -> (Value, Vec<u8>) {
+    let png = |w: u32, h: u32| {
+        let mut out = std::io::Cursor::new(Vec::new());
+        image::RgbImage::from_pixel(w, h, image::Rgb([30, 120, 200]))
+            .write_to(&mut out, image::ImageFormat::Png)
+            .unwrap();
+        out.into_inner()
+    };
+    let full = png(1600, 1200);
+    let mut m = c
+        .prepare_media(&mut MemorySource(&full), "post", None, None)
+        .unwrap();
+    c.upload_media(&m, &mut MemorySource(&full)).unwrap();
+    c.add_variant(&mut m, "feed", &png(1280, 960)).unwrap();
+    c.add_preview(&mut m, &png(480, 360)).unwrap();
+    (m, full)
+}
+
+fn row<'a>(rows: &'a Value, channel: &str) -> &'a Value {
+    rows["crossposts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["channel_id"] == channel)
+        .unwrap()
+}
+
+#[test]
+fn a_public_post_goes_to_the_chosen_buffer_channels_and_the_key_stays_private() {
+    let api = BufferApi::start();
+    let s = system(&api);
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    connect(&mut alice, &mut bob);
+
+    // A wrong key is refused and nothing is saved.
+    fail(
+        alice.buffer_connect("buf_wrong_key_000000"),
+        "buffer_key_invalid",
+    );
+    assert_eq!(alice.buffer().unwrap(), json!({"connected": false}));
+
+    // The right key lists the channels; the view never has the key.
+    let view = alice.buffer_connect(KEY).unwrap();
+    assert_eq!(view["connected"], true);
+    assert_eq!(view["key_hint"], "cdef");
+    assert!(!view.to_string().contains(KEY));
+    let channels = view["channels"].as_array().unwrap();
+    assert_eq!(channels.len(), 4);
+    assert_eq!(channels[0]["name"], "Me on Mastodon");
+    assert_eq!(channels[0]["max_characters"], 1000);
+    assert_eq!(channels[1]["name"], "me.example.org");
+    assert_eq!(channels[2]["notification_only"], true);
+    assert_eq!(channels[3]["supported"], false);
+    // Kept end-to-end encrypted: no plaintext key in the database.
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM encrypted_records WHERE envelope::text LIKE '%{KEY}%'"
+        )),
+        0
+    );
+    // The account's other device has the connection too.
+    let mut laptop = s.client();
+    sign_in(&mut laptop, &email(&s, "alice"), PASSWORD).unwrap();
+    assert_eq!(laptop.buffer().unwrap()["key_hint"], "cdef");
+
+    // Defaults: only supported channels.
+    let chosen = alice
+        .buffer_choose(Some(&["c_masto".into(), "c_sky".into()]), Some("queue"))
+        .unwrap();
+    assert_eq!(chosen["defaults"], json!(["c_masto", "c_sky"]));
+    assert_eq!(chosen["mode"], "queue");
+    fail(
+        alice.buffer_choose(Some(&["c_pin".into()]), None),
+        "unknown_buffer_channel",
+    );
+
+    // Limits are checked before posting.
+    let checked = alice
+        .crosspost_check(&["c_sky".into(), "c_ig".into()], &"x".repeat(301), &[])
+        .unwrap();
+    assert_eq!(checked["c_sky"][0]["level"], "block");
+    assert_eq!(
+        checked["c_ig"][0]["text"],
+        "Instagram needs a photo or video."
+    );
+
+    // Met posts are never cross-posted (that would make private content public).
+    let met = id(&alice.post("met only", "met", None).unwrap());
+    fail(
+        alice.crosspost(&met, &["c_masto".into()], "now"),
+        "crosspost_public_only",
+    );
+    assert_eq!(api.posts().len(), 0);
+
+    // A public post with a photo: queued on Mastodon, refused by Bluesky.
+    let (media, _) = photo(&mut alice);
+    let published = alice
+        .post_with_media("Sunny market morning", "public", None, &[media])
+        .unwrap();
+    assert_eq!(published["status"], "published");
+    let post = id(&published);
+    let result = alice
+        .crosspost(&post, &["c_masto".into(), "c_sky".into()], "queue")
+        .unwrap();
+    let masto = row(&result, "c_masto");
+    assert_eq!(masto["status"], "queued");
+    assert_eq!(masto["label"], "Mastodon · Me on Mastodon");
+    assert!(masto["due_at"]
+        .as_str()
+        .unwrap()
+        .starts_with("2026-12-06T09:00:00"));
+    let sky = row(&result, "c_sky");
+    assert_eq!(sky["status"], "failed");
+    let message = sky["message"].as_str().unwrap();
+    assert!(message.starts_with("Bluesky refused the post"));
+    assert!(!message.contains(KEY), "the key is never echoed: {message}");
+
+    // Buffer got the text, the full-quality photo once for the organization, and the key.
+    let uploads = api.seen("/uploads");
+    assert_eq!(uploads.len(), 1);
+    let full = alice
+        .request(socialhub_client_core::Request {
+            method: "GET".into(),
+            path: format!("/public/posts/{post}/media/0/full"),
+            ..Default::default()
+        })
+        .unwrap()
+        .body;
+    assert_eq!(uploads[0].body, full);
+    assert!(uploads[0].metadata.contains("organizationId"));
+    let sent = api.posts();
+    assert_eq!(sent.len(), 2);
+    assert_eq!(sent[0]["text"], "Sunny market morning");
+    assert_eq!(sent[0]["mode"], "addToQueue");
+    assert_eq!(sent[0]["schedulingType"], "automatic");
+    assert_eq!(sent[0]["assets"], json!([{"image":{"id":"asset1"}}]));
+
+    // Only the author sees the results on the post.
+    let me = alice_id(&mut alice);
+    let own = alice.author_page(&me, None, 10).unwrap();
+    let view = own["posts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|p| p["id"] == post.as_str())
+        .unwrap()
+        .clone();
+    assert_eq!(view["crossposts"].as_array().unwrap().len(), 2);
+    let theirs = bob.feed_page(None, 20).unwrap();
+    assert!(!theirs.to_string().contains("crossposts"));
+    assert!(bob.crossposts(&post).is_err());
+
+    // Retry the failed channel only: now it is queued; Mastodon is not sent twice.
+    let retried = alice.crosspost_retry(&post, &["c_sky".into()]).unwrap();
+    assert_eq!(row(&retried, "c_sky")["status"], "queued");
+    assert_eq!(row(&retried, "c_masto")["status"], "queued");
+    assert_eq!(api.posts().len(), 3);
+
+    // A post held for review waits; once published, the author's device sends it.
+    let held = alice.post("Shut up, idiot.", "public", None).unwrap();
+    assert_eq!(held["status"], "held");
+    let held = id(&held);
+    let waiting = alice.crosspost(&held, &["c_masto".into()], "now").unwrap();
+    assert_eq!(waiting["waiting"], true);
+    assert_eq!(row(&waiting, "c_masto")["status"], "pending");
+    assert_eq!(alice.crosspost_resume().unwrap()["sent"], json!([]));
+    s.sql(&format!(
+        "UPDATE posts SET status='published' WHERE id='{held}'"
+    ));
+    assert_eq!(alice.crosspost_resume().unwrap()["sent"], json!([held]));
+    let rows = alice.crossposts(&held).unwrap();
+    assert_eq!(row(&rows, "c_masto")["status"], "sent");
+    assert_eq!(api.posts().last().unwrap()["mode"], "shareNow");
+
+    // The server never kept the key: not in the cross-post rows nor anywhere they point to.
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM crossposts c WHERE to_jsonb(c)::text LIKE '%{KEY}%'"
+        )),
+        0
+    );
+
+    // Disconnect: the key is gone on every device; results on posts stay.
+    alice.buffer_disconnect().unwrap();
+    assert_eq!(laptop.buffer().unwrap(), json!({"connected": false}));
+    fail(alice.crosspost_retry(&post, &[]), "buffer_not_connected");
+    assert_eq!(
+        alice.crossposts(&post).unwrap()["crossposts"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+
+    // Guests have no Buffer connection.
+    let mut guest = s.client();
+    guest.prepare_anonymous(PASSWORD).unwrap();
+    guest.register_anonymous("web").unwrap();
+    fail(guest.buffer_connect(KEY), "account_required");
+}
+
+fn alice_id(c: &mut Sdk) -> String {
+    c.get("/me").unwrap()["account"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// The cross-posting module never writes to the server's logs (the key passes through it).
+#[test]
+fn the_crosspost_module_has_no_logging() {
+    let source = include_str!("../src/crosspost.rs");
+    for needle in ["eprintln!", "println!", "tracing::", "log::", "dbg!"] {
+        assert!(!source.contains(needle), "crosspost.rs uses {needle}");
+    }
+}

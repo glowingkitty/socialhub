@@ -81,6 +81,10 @@ You keep all rights to the content you create and share. You give us a non-exclu
 
 You are responsible for the content you share and must have the right to share it.
 
+## Cross-posting to other services
+
+You can connect your own Buffer account to also post your public posts on other social networks. This is optional and works only for public posts. When you cross-post, you ask us to send the post's text and media to Buffer on your behalf; Buffer and the networks you chose publish it under their own terms, which apply to you there. You are responsible for following those terms and for the posts on those networks, including deleting them there. SocialHub is not made, endorsed or supported by Buffer. We may pause cross-posting if Buffer changes or limits its service, and we are not responsible for what happens to a post once Buffer has received it.
+
 ## Stickers
 
 You can make your own sticker packs and import sticker packs from Telegram. Stickers are often the work of artists who hold the rights to them. You may only add stickers that you have the right to use, for example your own pictures, or packs whose artists let people use them in their chats.

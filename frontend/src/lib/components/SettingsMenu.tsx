@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import "./SettingsMenu.css";
 
-export type SettingsIconName = "account" | "privacy" | "notifications" | "appearance" | "data" | "legal" | "about" | "delete";
+export type SettingsIconName = "account" | "privacy" | "notifications" | "connected" | "appearance" | "data" | "legal" | "about" | "delete";
 
 export interface SettingsGroup {
   id: string;
@@ -25,6 +25,7 @@ const ICON_PATHS: Record<SettingsIconName, string> = {
   account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c.8-3.4 3.6-5.5 7-5.5s6.2 2.1 7 5.5",
   privacy: "M7 10V7.5a5 5 0 0 1 10 0V10M6 10h12v10H6zM12 14v2.5",
   notifications: "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2.2 2.2 0 0 0 4 0",
+  connected: "M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2",
   appearance: "M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.6 0-.9.7-1.5 1.7-1.5H17a3.5 3.5 0 0 0 3.5-3.5c0-4.3-3.8-7.7-8.5-7.7ZM8 11h.01M11 7.5h.01M15.5 8.5h.01",
   data: "M8 4v13M8 4 4.5 7.5M8 4l3.5 3.5M16 20V7M16 20l-3.5-3.5M16 20l3.5-3.5",
   legal: "M7 3.5h7l4 4V20.5H7zM14 3.5v4h4M9.5 12h6M9.5 15.5h6",

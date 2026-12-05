@@ -3,6 +3,7 @@ import type { ModerationStanding, PublishResult } from '#lib/backend/types';
 import type { PreparedPostMedia } from '#lib/demo-post-media';
 import type { PostQuota, QuotaMetric, QuotaName } from '#lib/post-quota';
 import { statement } from '#lib/demo-moderation';
+import { previewApi, previewConnected } from './crosspost-preview';
 
 // Original generated stand-ins for attachments: simple striped SVGs drawn here.
 function stripes(id: string, colours: string[]): PreparedPostMedia {
@@ -54,6 +55,23 @@ const blockedAnswer = (category: string, reason: string, flagged: { text: boolea
 });
 export default {};
 export const variants: Record<string, { preview: ComposerPreview }> = {
+  // Buffer connected (synthetic channels, crosspost-preview.ts): the picker on a public draft,
+  // with what Bluesky and Instagram would refuse.
+  crosspostPicker: { preview: {
+    text: 'Market day! ' + 'Fresh bread, cheese and the first oranges of the season. '.repeat(6), audience: 'public', publicAudience: true,
+    crosspost: { api: previewApi({ ...previewConnected, defaults: ['ch_mastodon', 'ch_bluesky', 'ch_instagram'] }, 0), view: { ...previewConnected, defaults: ['ch_mastodon', 'ch_bluesky', 'ch_instagram'] }, picker: true },
+  } },
+  // A public draft with default channels: the summary line, Post sends to Buffer in the background.
+  crosspostPublic: { preview: {
+    text: 'Lovely morning at the market.', audience: 'public', publicAudience: true,
+    publishResult: { id: 'preview-crosspost', status: 'published' },
+    crosspost: { api: previewApi(previewConnected), view: previewConnected },
+  } },
+  // A Met post: "Also post to…" is disabled with the reason.
+  crosspostPrivate: { preview: {
+    text: 'Dinner with the climbing group.', audience: 'met', publicAudience: true,
+    crosspost: { api: previewApi(previewConnected), view: previewConnected },
+  } },
   uploading: { preview: {
     text: 'Picnic photos from Sunday.', media: photos,
     uploads: { 'photo-a': { phase: 'uploading', done: 3, total: 8 }, 'photo-b': { phase: 'waiting', done: 0, total: 6 } },

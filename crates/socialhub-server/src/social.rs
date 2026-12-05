@@ -510,6 +510,13 @@ pub(crate) async fn projection(
                         .unwrap_or(Value::Null);
                 }
             }
+            // Only the author sees where a public post was cross-posted (crosspost.rs).
+            if p.visibility == "public" && p.kind == "post" && p.parent_id.is_none() {
+                let crossposts = crate::crosspost::rows(c, &p.id, reader).await?;
+                if !crossposts.is_empty() {
+                    view["crossposts"] = json!(crossposts);
+                }
+            }
             // Only the author learns whether a met or close-friends post has share links.
             if p.visibility == "private" && p.kind == "post" && p.parent_id.is_none() {
                 view["shared_by_link"] = json!(crate::share_links::active(c, &p.id).await?);

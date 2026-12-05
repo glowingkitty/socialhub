@@ -1,0 +1,61 @@
+.buffer-settings {
+  display: grid;
+  gap: 10px;
+  margin-top: 6px;
+}
+.buffer-settings h3 { font-size: .95rem; }
+.buffer-settings .note { color: var(--muted); font-size: .8rem; line-height: 1.45; }
+.buffer-settings .status { font-size: .8rem; color: var(--muted); }
+.buffer-settings .status:empty { display: none; }
+.buffer-settings a { text-decoration: underline; text-underline-offset: 3px; }
+.buffer-steps { margin: 0; padding-left: 1.2rem; display: grid; gap: 4px; font-size: .85rem; line-height: 1.45; }
+.buffer-notice { padding: 10px 12px; border-radius: 12px; background: var(--surface-soft); }
+.buffer-connect { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px; }
+.buffer-connect label { grid-column: 1 / -1; }
+.buffer-connect .button { box-shadow: var(--button-shadow); transition: box-shadow .15s ease, transform .15s ease, filter .15s ease; }
+.buffer-error { color: #a52a2a; font-size: .85rem; }
+[data-theme=dark] .buffer-error { color: #ff9c8f; }
+.buffer-connected { display: flex; align-items: center; gap: 8px; font-size: .9rem; font-weight: 600; }
+.buffer-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--success, #2e7d32); }
+.buffer-settings fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+.buffer-settings legend { font-size: .9rem; font-weight: 600; padding: 0; margin-bottom: 2px; }
+.buffer-settings ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.buffer-channel {
+  display: grid;
+  grid-template-columns: auto 30px 1fr;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: .9rem;
+}
+.buffer-other .buffer-channel { grid-template-columns: 30px 1fr; opacity: .6; }
+.buffer-channel input, .buffer-radio input { width: 20px; height: 20px; accent-color: var(--accent); }
+.buffer-channel-name { display: grid; min-width: 0; }
+.buffer-channel-name, .buffer-channel-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.buffer-radio { display: flex; align-items: center; gap: 10px; min-height: 40px; font-size: .9rem; }
+.buffer-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.buffer-actions .button {
+  min-height: 38px;
+  padding: 7px 14px;
+  box-shadow: var(--button-shadow);
+  transition: box-shadow .15s ease, transform .15s ease, filter .15s ease;
+}
+.buffer-actions .button:hover:not(:disabled) { box-shadow: var(--button-shadow-hover); }
+.buffer-actions .button:active:not(:disabled) { box-shadow: var(--button-shadow-pressed); transform: translateY(1px); }
+.buffer-actions .button.danger { background: #a52a2a; color: #fff; }
+/* An original letter badge per service (never a platform logo). */
+.service-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface-strong);
+  color: var(--ink);
+  font-size: .8rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .buffer-actions .button, .buffer-connect .button { transition: none; }
+}

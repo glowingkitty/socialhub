@@ -181,6 +181,7 @@ Basis: Contract.
 | `accounts.public_profile.interests` | **public interests**: curated ids and up to 5 custom tags the person made public (docs/specs/interests.md) | plaintext, shown to signed-in people and in the public preview | until changed or the account is deleted |
 | `interest_checks` | account, kind (public/private), SHA-256 of the normalized tag, outcome, category, time; **the tag text only for a rejected public tag** (for appeals) | hash + verdict; rejected public tag: plaintext | passed checks 1 day (needed 60 min); rejected 90 days (`rejected_retention_days`); deleted with the account |
 | `profile_verifications` | account, SHA-256 of the verified private image, check id, method, verified/expiry time, the signed result (no biometric data: no frames, landmarks, embeddings or scores) | metadata | until the private image changes or is removed, the owner removes it, or the account is deleted; not shown after 12 months |
+| `crossposts` | per public post cross-posted through the author's own Buffer account (docs/specs/crossposting.md): author, post, Buffer channel id, organisation id, network and display name, now/queue, status, Buffer's error message, Buffer post id and link, due time, attempts, times. **No Buffer key** (the key lives only in the E2EE settings record and passes through the server per request, never stored or logged) | metadata, shown only to the author | with the post or the account (cascade) |
 
 Basis: Contract.
 
@@ -255,6 +256,7 @@ reversed by brute force **(F19)**.
 | Vercel Inc. (USA) | processor | IP and request data when loading the web app | USA | DPA (DPF) needed |
 | OpenStreetMap tiles (OSMF, UK), Photon (komoot, Germany), Overpass API (FOSSGIS, Germany) | **independent controllers**, called from the browser | IP, viewed map area, typed search text, coordinates for "near me"; the contact form reverse-geocodes the current position automatically when permission was granted earlier **(F22)** | UK/DE | to decide: proxy or disclose |
 | Apple (MapKit, CLGeocoder, App Store, TestFlight) | independent controller | search text, coordinates | — | disclosed |
+| Buffer Inc. (USA), only when a person connects their own Buffer account | independent controller under the person's own Buffer agreement; we pass data on at their request | the person's Buffer API key (per request, not stored), text and full-quality, metadata-stripped media of the public posts they choose to cross-post | USA | disclosed in the privacy policy; role split to confirm |
 | Backups | — | **none exist yet (F23)** | — | — |
 
 ## 8. Findings and fixes

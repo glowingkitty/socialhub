@@ -108,6 +108,10 @@ impl<T: Transport> Client<T> {
                 if !record["appeal"].is_null() {
                     view["appeal"] = record["appeal"].clone();
                 }
+                // Own public posts: where they were cross-posted through Buffer (author only).
+                if !record["crossposts"].is_null() {
+                    view["crossposts"] = record["crossposts"].clone();
+                }
                 // Own met or close-friends posts: whether share links are active.
                 if !record["shared_by_link"].is_null() {
                     view["shared_by_link"] = record["shared_by_link"].clone();

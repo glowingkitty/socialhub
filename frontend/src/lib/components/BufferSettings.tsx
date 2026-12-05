@@ -1,0 +1,196 @@
+/**
+ * Settings → Connected accounts → Buffer (docs/specs/crossposting.md): paste a personal Buffer
+ * API key, check it, see the Buffer channels it can post to, choose the default channels and
+ * "post now" or "add to queue", refresh or disconnect. It says plainly what SocialHub sends to
+ * Buffer and when. The key goes into the shared core (end-to-end encrypted settings) and is
+ * never shown again, only its last four characters.
+ * Native: BufferSettingsView.swift.
+ */
+import { useEffect, useId, useState } from "react";
+import { useStore } from "#lib/store";
+import {
+  BUFFER_KEY_URL, bufferError, bufferState, channelName, crosspostApi, serviceName, usable,
+  type BufferChannel, type BufferView, type CrosspostBackend, type CrosspostMode,
+} from "#lib/crosspost";
+import "./BufferSettings.css";
+
+export interface BufferSettingsProps {
+  /** The core's Buffer operations; absent when this build or visitor can't use Buffer. */
+  api?: CrosspostBackend;
+  /** Signed in with an account (guests and the demo can't connect Buffer). */
+  account: boolean;
+  /** A connection to show at once (previews); otherwise loaded from `api`. */
+  initial?: BufferView;
+}
+
+/** A small original badge per service (no platform logos). */
+export function ServiceBadge({ service }: { service: string }) {
+  const name = serviceName(service);
+  return <span className="service-badge" data-service={service} aria-hidden="true">{name === "X" ? "X" : name.slice(0, 1)}</span>;
+}
+
+export function BufferNotice() {
+  return (
+    <p className="note buffer-notice" data-buffer-notice>
+      When you choose Buffer channels for a <strong>public</strong> post, SocialHub sends the post’s text and its
+      photos or video (full quality, without metadata such as location) to Buffer, which publishes them on the
+      platforms you chose under their own rules. Met and close-friends posts are never sent. Your key is stored
+      end-to-end encrypted with your settings; SocialHub’s server passes it to Buffer for each request and never
+      stores it.
+    </p>
+  );
+}
+
+export default function BufferSettings({ api = crosspostApi(), account, initial }: BufferSettingsProps) {
+  useStore();
+  const id = useId();
+  const [view, setView] = useState<BufferView | null>(initial ?? bufferState.view);
+  const [key, setKey] = useState("");
+  const [busy, setBusy] = useState<"" | "connect" | "refresh" | "save" | "disconnect">("");
+  const [status, setStatus] = useState("");
+  const [error, setError] = useState("");
+  const [confirm, setConfirm] = useState(false);
+
+  useEffect(() => {
+    if (initial || !api || !account) return;
+    let active = true;
+    api.get().then((next) => {
+      if (!active) return;
+      setView(next);
+      bufferState.view = next;
+    }, (e) => active && setError(bufferError(e, "Couldn’t load your Buffer connection.")));
+    return () => { active = false; };
+  }, [api, account]);
+
+  function apply(next: BufferView) {
+    setView(next);
+    if (!initial) bufferState.view = next;
+  }
+  async function run(kind: typeof busy, action: () => Promise<BufferView>, done: string): Promise<boolean> {
+    setBusy(kind);
+    setError("");
+    setStatus("");
+    try {
+      apply(await action());
+      setStatus(done);
+      return true;
+    } catch (e) {
+      setError(bufferError(e));
+      return false;
+    } finally {
+      setBusy("");
+    }
+  }
+
+  if (!api || !account) {
+    return (
+      <section className="buffer-settings" aria-labelledby={id + "-title"} data-component="BufferSettings" data-state="unavailable">
+        <h3 id={id + "-title"}>Buffer</h3>
+        <p className="note">Cross-post your public posts to Instagram, Mastodon, Bluesky, LinkedIn, X, Threads and Facebook through your own Buffer account.</p>
+        <p className="note" role="status">{api ? "Buffer needs a SocialHub account. Log in or create one first." : "Not available in this demo: public posts and Buffer need a SocialHub account."}</p>
+      </section>
+    );
+  }
+
+  if (!view?.connected) {
+    const working = busy === "connect";
+    return (
+      <section className="buffer-settings" aria-labelledby={id + "-title"} data-component="BufferSettings" data-state="disconnected">
+        <h3 id={id + "-title"}>Buffer</h3>
+        <p className="note">Also post your public posts to your other social media through your own Buffer account (Instagram, Mastodon, Bluesky, LinkedIn, X, Threads, Facebook).</p>
+        <ol className="buffer-steps">
+          <li>In Buffer, open <a href={BUFFER_KEY_URL} target="_blank" rel="noreferrer noopener">Settings → API</a> and create a new key.</li>
+          <li>Give it the permissions for posts, assets (media) and account.</li>
+          <li>Paste the key here. Buffer shows it only once.</li>
+        </ol>
+        <BufferNotice />
+        <form className="buffer-connect" onSubmit={(event) => {
+          event.preventDefault();
+          if (!key.trim() || working) return;
+          void run("connect", () => api.connect(key.trim()), "Buffer connected.").then(() => setKey(""));
+        }}>
+          <label htmlFor={id + "-key"}>Buffer API key</label>
+          <input id={id + "-key"} type="password" autoComplete="off" spellCheck={false} value={key} disabled={working}
+            aria-invalid={!!error || undefined} aria-describedby={error ? id + "-error" : undefined}
+            onChange={(event) => { setKey(event.currentTarget.value); setError(""); }} placeholder="Paste your key" />
+          <button type="submit" className="button primary" disabled={!key.trim() || working}>{working ? "Checking…" : "Connect"}</button>
+        </form>
+        {error ? <p id={id + "-error"} className="buffer-error" role="alert">{error}</p> : null}
+      </section>
+    );
+  }
+
+  const channels = view.channels ?? [];
+  const defaults = view.defaults ?? [];
+  const mode: CrosspostMode = view.mode ?? "now";
+  const choosable = channels.filter(usable);
+  const other = channels.filter((channel) => !usable(channel));
+
+  /** Show the choice at once; go back if it couldn't be saved. */
+  function save(choice: { defaults?: string[]; mode?: CrosspostMode }) {
+    const before = view!;
+    apply({ ...before, ...choice });
+    void run("save", () => api!.choose(choice), "Saved.").then((ok) => { if (!ok) apply(before); });
+  }
+  function toggle(channel: BufferChannel, on: boolean) {
+    save({ defaults: on ? [...defaults, channel.id].slice(0, 10) : defaults.filter((d) => d !== channel.id) });
+  }
+
+  return (
+    <section className="buffer-settings" aria-labelledby={id + "-title"} data-component="BufferSettings" data-state="connected">
+      <h3 id={id + "-title"}>Buffer</h3>
+      <p className="buffer-connected" data-buffer-connected>
+        <span className="buffer-dot" aria-hidden="true" />Connected <span className="note">· key ending {view.key_hint}</span>
+      </p>
+      <BufferNotice />
+      <fieldset className="buffer-channels" disabled={busy === "refresh" || busy === "disconnect"}>
+        <legend>Default channels</legend>
+        <p className="note">Chosen for every new public post. The composer remembers your last choice here.</p>
+        {choosable.length ? <ul>
+          {choosable.map((channel) => (
+            <li key={channel.id}>
+              <label className="buffer-channel">
+                <input type="checkbox" checked={defaults.includes(channel.id)} onChange={(event) => toggle(channel, event.currentTarget.checked)} />
+                <ServiceBadge service={channel.service} />
+                <span className="buffer-channel-name">{channelName(channel)}<small>{serviceName(channel.service)}{channel.notification_only ? " · reminder in the Buffer app" : ""}{channel.paused ? " · queue paused" : ""}</small></span>
+              </label>
+            </li>
+          ))}
+        </ul> : <p className="note" role="status">No channels SocialHub can post to yet. Connect Instagram, Mastodon, Bluesky, LinkedIn, X, Threads or Facebook in Buffer, then refresh.</p>}
+        {other.length ? <ul className="buffer-other" aria-label="Channels SocialHub can’t post to">
+          {other.map((channel) => (
+            <li key={channel.id}>
+              <span className="buffer-channel" aria-disabled="true">
+                <ServiceBadge service={channel.service} />
+                <span className="buffer-channel-name">{channelName(channel)}<small>{serviceName(channel.service)} · {!channel.supported ? "not supported yet" : channel.disconnected ? "disconnected in Buffer" : "locked in Buffer"}</small></span>
+              </span>
+            </li>
+          ))}
+        </ul> : null}
+      </fieldset>
+      <fieldset className="buffer-mode" disabled={busy === "refresh" || busy === "disconnect"}>
+        <legend>When Buffer publishes</legend>
+        {([["now", "Post now"], ["queue", "Add to my Buffer queue"]] as const).map(([value, label]) => (
+          <label key={value} className="buffer-radio">
+            <input type="radio" name={id + "-mode"} value={value} checked={mode === value}
+              onChange={() => save({ mode: value })} />
+            <span>{label}</span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="buffer-actions">
+        <button type="button" className="button outline" disabled={!!busy} onClick={() => void run("refresh", () => api.refresh(), "Channels updated.")}>
+          {busy === "refresh" ? "Refreshing…" : "Refresh channels"}
+        </button>
+        {confirm ? <>
+          <button type="button" className="button danger" disabled={!!busy} onClick={() => void run("disconnect", () => api.disconnect(), "Buffer disconnected. Your key was removed from all your devices.").then(() => setConfirm(false))}>
+            Disconnect Buffer</button>
+          <button type="button" className="button outline" disabled={!!busy} onClick={() => setConfirm(false)}>Cancel</button>
+        </> : <button type="button" className="button outline" disabled={!!busy} onClick={() => setConfirm(true)}>Disconnect…</button>}
+      </div>
+      {confirm ? <p className="note" role="note">Disconnecting removes the key from all your devices. Posts already sent stay on the other platforms; delete them there if you want.</p> : null}
+      {error ? <p className="buffer-error" role="alert">{error}</p> : null}
+      <p className="status" role="status">{status}</p>
+    </section>
+  );
+}

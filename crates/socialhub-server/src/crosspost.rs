@@ -1,0 +1,808 @@
+//! Cross-posting a public post to the author's other social media through Buffer
+//! (docs/specs/crossposting.md).
+//!
+//! The author's Buffer API key lives only in their end-to-end encrypted settings record. Buffer's
+//! API can't be called from a browser (no CORS) and its docs ask for server-side calls, so the
+//! author's device sends the key in the JSON body of each request (`buffer_key`; a body, not a
+//! header, so no proxy access log can record it) and this module forwards it to Buffer: it is
+//! never stored, logged, put in an error or sent anywhere else.
+//!
+//! * `POST /crosspost/buffer/channels`: check a key and list the Buffer channels it can post to.
+//! * `PUT /posts/{id}/crossposts`: the author's choice for one public post (Buffer channels and
+//!   "post now" or "add to queue"), stored as pending rows without the key.
+//! * `POST /posts/{id}/crossposts/send`: once the post has passed moderation and is published,
+//!   upload its full-quality media (already without metadata, see `socialhub-media-meta`) to
+//!   Buffer and create one Buffer post per channel. Retrying sends only failed rows.
+//! * `GET /crossposts/pending`: published posts whose cross-posts still wait for the author's
+//!   device (it holds the key), e.g. after a post was held for review.
+//!
+//! Only public root posts can be cross-posted: met and close-friends posts are end-to-end
+//! encrypted and must never become public by this route. The per-channel result is shown to
+//! the author only (`social.rs` adds `crossposts` to the author's own post view).
+use crate::{
+    api::ApiJson,
+    error::{ApiError, Result},
+    security::{current, opaque_id},
+    state::AppState,
+};
+use axum::{
+    extract::{Path, State},
+    http::HeaderMap,
+    routing::{get, post},
+    Json, Router,
+};
+use base64::{engine::general_purpose::STANDARD, Engine};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use sqlx::PgConnection;
+use std::{collections::BTreeMap, time::Duration};
+
+/// Channels per post.
+pub const MAX_TARGETS: usize = 10;
+/// Buffer services SocialHub can post to (others need fields SocialHub has no input for, such
+/// as a Pinterest board or a YouTube title).
+pub const SERVICES: [&str; 7] = [
+    "bluesky",
+    "facebook",
+    "instagram",
+    "linkedin",
+    "mastodon",
+    "threads",
+    "twitter",
+];
+const TIMEOUT: Duration = Duration::from_secs(120);
+/// One tus request carries at most 100 MB; larger videos go in parts.
+const SINGLE_REQUEST: usize = 100 * 1024 * 1024;
+const PART: usize = 48 * 1024 * 1024;
+/// Buffer's own limits per file type (binary MB).
+const MAX_IMAGE: u64 = 10 * 1024 * 1024;
+const MAX_GIF: u64 = 15 * 1024 * 1024;
+/// SocialHub videos are at most three minutes and transcoded on the device; this keeps the
+/// server's memory bounded while one is passed on.
+const MAX_VIDEO: u64 = 300 * 1024 * 1024;
+
+pub fn router() -> Router<AppState> {
+    Router::new()
+        .route("/crosspost/buffer/channels", post(channels))
+        .route("/posts/{id}/crossposts", get(list).put(plan))
+        .route("/posts/{id}/crossposts/send", post(send))
+        .route("/crossposts/pending", get(pending))
+}
+
+/// The key from the request body: printable ASCII without spaces, bounded.
+fn key(value: &str) -> Result<String> {
+    Some(value.trim())
+        .filter(|k| (8..=512).contains(&k.len()) && k.bytes().all(|b| b.is_ascii_graphic()))
+        .map(str::to_owned)
+        .ok_or_else(|| ApiError::invalid("buffer_key_missing"))
+}
+
+/// Buffer's API with one author's key for one request.
+struct Buffer {
+    api: String,
+    uploads: String,
+    key: String,
+    http: reqwest::Client,
+}
+
+fn unreachable() -> ApiError {
+    ApiError::new(502, "buffer_unreachable")
+}
+
+impl Buffer {
+    fn new(s: &AppState, key: String) -> Result<Self> {
+        Ok(Self {
+            api: s.settings.buffer_api_url.trim_end_matches('/').to_owned(),
+            uploads: s
+                .settings
+                .buffer_upload_url
+                .trim_end_matches('/')
+                .to_owned(),
+            key,
+            http: crate::http::builder()
+                .timeout(TIMEOUT)
+                .redirect(reqwest::redirect::Policy::none())
+                .build()
+                .map_err(|_| unreachable())?,
+        })
+    }
+
+    /// One GraphQL request: `data`, or an error code the apps explain.
+    async fn graphql(&self, query: &str, variables: Value) -> Result<Value> {
+        let response = self
+            .http
+            .post(format!("{}/", self.api))
+            .bearer_auth(&self.key)
+            .header("Content-Type", "application/json")
+            .body(json!({"query": query, "variables": variables}).to_string())
+            .send()
+            .await
+            .map_err(|_| unreachable())?;
+        let status = response.status().as_u16();
+        let retry = retry_after(response.headers());
+        let body: Value = response
+            .bytes()
+            .await
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or(Value::Null);
+        match status {
+            200..=299 => {}
+            401 => return Err(ApiError::invalid("buffer_key_invalid")),
+            403 => return Err(ApiError::invalid("buffer_key_scope")),
+            429 => return Err(ApiError::new(429, "buffer_rate_limited").retry_after(retry)),
+            _ => return Err(ApiError::new(502, "buffer_unavailable")),
+        }
+        if let Some(error) = body["errors"].as_array().and_then(|e| e.first()) {
+            return Err(match error["extensions"]["code"].as_str() {
+                Some("UNAUTHENTICATED") => ApiError::invalid("buffer_key_invalid"),
+                Some("FORBIDDEN") => ApiError::invalid("buffer_key_scope"),
+                _ => ApiError::new(502, "buffer_error"),
+            });
+        }
+        Ok(body["data"].clone())
+    }
+
+    /// Upload one file to the organization's Buffer media: the asset id, or a sentence for the
+    /// author.
+    async fn upload(
+        &self,
+        organization: &str,
+        filename: &str,
+        bytes: &[u8],
+    ) -> std::result::Result<String, String> {
+        let metadata = format!(
+            "filename {},organizationId {}",
+            STANDARD.encode(filename),
+            STANDARD.encode(organization)
+        );
+        let start = self
+            .http
+            .post(format!("{}/uploads", self.uploads))
+            .bearer_auth(&self.key)
+            .header("Tus-Resumable", "1.0.0")
+            .header("Upload-Length", bytes.len().to_string())
+            .header("Upload-Metadata", metadata);
+        let mut response = if bytes.len() <= SINGLE_REQUEST {
+            start
+                .header("Content-Type", "application/offset+octet-stream")
+                .body(bytes.to_vec())
+                .send()
+                .await
+        } else {
+            start.header("Content-Length", "0").send().await
+        }
+        .map_err(|_| UNREACHABLE.to_owned())?;
+        if bytes.len() > SINGLE_REQUEST && response.status().as_u16() == 201 {
+            // A large video: the upload URL, then parts of at most 48 MB.
+            let location = response
+                .headers()
+                .get("location")
+                .and_then(|v| v.to_str().ok())
+                .ok_or_else(|| UNREACHABLE.to_owned())?
+                .to_owned();
+            let url = if location.starts_with("http") {
+                location
+            } else {
+                format!("{}/{}", self.uploads, location.trim_start_matches('/'))
+            };
+            let mut offset = 0;
+            loop {
+                let end = (offset + PART).min(bytes.len());
+                response = self
+                    .http
+                    .patch(&url)
+                    .bearer_auth(&self.key)
+                    .header("Tus-Resumable", "1.0.0")
+                    .header("Upload-Offset", offset.to_string())
+                    .header("Content-Type", "application/offset+octet-stream")
+                    .body(bytes[offset..end].to_vec())
+                    .send()
+                    .await
+                    .map_err(|_| UNREACHABLE.to_owned())?;
+                offset = end;
+                let status = response.status().as_u16();
+                if offset >= bytes.len() || !(200..300).contains(&status) {
+                    break;
+                }
+            }
+        }
+        let status = response.status().as_u16();
+        let retry = retry_after(response.headers());
+        let text = response.text().await.unwrap_or_default();
+        match status {
+            200 | 201 => {}
+            401 => return Err(KEY_INVALID.into()),
+            403 => return Err(
+                "Your Buffer API key can’t upload media. Create a key with the assets permissions."
+                    .into(),
+            ),
+            413 => return Err("The file is larger than Buffer accepts for this type.".into()),
+            415 => return Err("Buffer doesn’t accept this file type.".into()),
+            429 => {
+                return Err(format!(
+                    "Too many uploads to Buffer right now. Try again in {} minutes.",
+                    retry.div_ceil(60).max(1)
+                ))
+            }
+            422 => {
+                let detail = serde_json::from_str::<Value>(&text)
+                    .ok()
+                    .and_then(|v| v["error"].as_str().map(str::to_owned))
+                    .unwrap_or_else(|| "Buffer couldn’t read this file.".into());
+                return Err(self.clean(&detail));
+            }
+            _ => return Err(UNAVAILABLE.into()),
+        }
+        let asset: Value = serde_json::from_str(&text).map_err(|_| UNAVAILABLE.to_owned())?;
+        let id = asset["id"]
+            .as_str()
+            .filter(|id| !id.is_empty() && id.len() <= 80)
+            .ok_or_else(|| UNAVAILABLE.to_owned())?
+            .to_owned();
+        if asset["status"] == "processing" {
+            self.ready(organization, &id).await?;
+        }
+        Ok(id)
+    }
+
+    /// Wait for an asset that is still processing (5 s, doubling, about 75 s in all).
+    async fn ready(&self, organization: &str, id: &str) -> std::result::Result<(), String> {
+        let mut wait = 5;
+        for _ in 0..4 {
+            tokio::time::sleep(Duration::from_secs(wait)).await;
+            wait *= 2;
+            let data = self
+                .graphql(
+                    &format!(
+                        "query {{ assets(input: {{ organizationId: {}, ids: [{}] }}) {{ edges {{ node {{ id status }} }} }} }}",
+                        literal(organization),
+                        literal(id)
+                    ),
+                    json!({}),
+                )
+                .await
+                .map_err(|e| failure_text(&e))?;
+            match data["assets"]["edges"][0]["node"]["status"].as_str() {
+                Some("ready") => return Ok(()),
+                Some("processing") => continue,
+                _ => return Err("Buffer couldn’t process this file. Try again.".into()),
+            }
+        }
+        Err("Buffer is still processing the media. Try again in a few minutes.".into())
+    }
+
+    /// Never echo the key, however a message came about.
+    fn clean(&self, message: &str) -> String {
+        let message: String = message
+            .replace(&self.key, "•••")
+            .chars()
+            .take(300)
+            .collect();
+        message.trim().to_owned()
+    }
+}
+
+const UNREACHABLE: &str = "Couldn’t reach Buffer. Try again.";
+const UNAVAILABLE: &str = "Buffer didn’t accept the request. Try again later.";
+const KEY_INVALID: &str = "Buffer didn’t accept your API key. Connect Buffer again in Settings.";
+
+fn retry_after(headers: &reqwest::header::HeaderMap) -> u64 {
+    headers
+        .get("retry-after")
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(60)
+}
+
+/// A GraphQL string literal (JSON string syntax is valid GraphQL).
+fn literal(value: &str) -> String {
+    serde_json::to_string(value).unwrap_or_else(|_| "\"\"".into())
+}
+
+/// What a failed request means for the author, in one sentence.
+fn failure_text(error: &ApiError) -> String {
+    match error.detail.as_str() {
+        "buffer_key_invalid" => KEY_INVALID.into(),
+        "buffer_key_scope" => {
+            "Your Buffer API key lacks a permission. Create a key with posts and assets permissions.".into()
+        }
+        "buffer_rate_limited" => format!(
+            "Buffer’s request limit is reached. Try again in {} minutes.",
+            error.retry_after.unwrap_or(60).div_ceil(60).max(1)
+        ),
+        "buffer_unreachable" => UNREACHABLE.into(),
+        _ => UNAVAILABLE.into(),
+    }
+}
+
+/// Check a key and list its channels: `{organizations:[{id,name}], channels:[…]}`.
+#[derive(Deserialize)]
+struct KeyOnly {
+    buffer_key: String,
+}
+
+async fn channels(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    ApiJson(body): ApiJson<KeyOnly>,
+) -> Result<Json<Value>> {
+    let account = current(&s, &headers).await?;
+    crate::security::rate(&s, &format!("buffer-channels:{}", account.id), 20).await?;
+    let buffer = Buffer::new(&s, key(&body.buffer_key)?)?;
+    let data = buffer
+        .graphql("query { account { organizations { id name } } }", json!({}))
+        .await?;
+    let organizations: Vec<Value> = data["account"]["organizations"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .take(20)
+        .map(|o| json!({"id": o["id"], "name": o["name"]}))
+        .collect();
+    let mut channels = Vec::new();
+    for organization in &organizations {
+        let Some(id) = organization["id"].as_str() else {
+            continue;
+        };
+        let data = buffer
+            .graphql(
+                &format!(
+                    "query {{ channels(input: {{ organizationId: {} }}) {{ id name displayName service type avatar isDisconnected isLocked isQueuePaused organizationId metadata {{ ... on MastodonMetadata {{ maxCharacters }} }} }} }}",
+                    literal(id)
+                ),
+                json!({}),
+            )
+            .await?;
+        for c in data["channels"].as_array().into_iter().flatten().take(100) {
+            let service = c["service"].as_str().unwrap_or("");
+            let kind = c["type"].as_str().unwrap_or("");
+            channels.push(json!({
+                "id": c["id"], "organization_id": id, "service": service, "type": kind,
+                "name": c["displayName"].as_str().filter(|n| !n.is_empty()).or(c["name"].as_str()),
+                "handle": c["name"], "avatar": c["avatar"],
+                "disconnected": c["isDisconnected"] == true, "locked": c["isLocked"] == true,
+                "paused": c["isQueuePaused"] == true,
+                "max_characters": c["metadata"]["maxCharacters"],
+                "notification_only": notification_only(service, kind),
+                "supported": SERVICES.contains(&service),
+            }));
+        }
+    }
+    Ok(Json(
+        json!({"organizations": organizations, "channels": channels}),
+    ))
+}
+
+/// Instagram personal profiles and Facebook groups only take reminder (notification) posts.
+fn notification_only(service: &str, kind: &str) -> bool {
+    (service == "instagram" && kind == "profile") || (service == "facebook" && kind == "group")
+}
+
+#[derive(sqlx::FromRow)]
+struct Row {
+    channel_id: String,
+    organization_id: String,
+    service: String,
+    label: String,
+    notification: bool,
+    mode: String,
+    status: String,
+    message: Option<String>,
+    remote_url: Option<String>,
+    due_at: Option<chrono::DateTime<chrono::Utc>>,
+    updated_at: chrono::DateTime<chrono::Utc>,
+}
+impl Row {
+    fn view(&self) -> Value {
+        json!({
+            "channel_id": self.channel_id, "service": self.service, "label": self.label,
+            "mode": self.mode, "status": self.status, "message": self.message,
+            "url": self.remote_url, "due_at": self.due_at, "updated_at": self.updated_at,
+        })
+    }
+}
+const COLUMNS: &str = "channel_id, organization_id, service, label, notification, mode, status, message, remote_url, due_at, updated_at";
+
+/// The author's cross-posts of one post (empty for anyone else).
+pub async fn rows(c: &mut PgConnection, post: &str, author: &str) -> Result<Vec<Value>> {
+    let rows: Vec<Row> = sqlx::query_as(&format!(
+        "SELECT {COLUMNS} FROM crossposts WHERE post_id=$1 AND author_id=$2 ORDER BY created_at, channel_id"
+    ))
+    .bind(post)
+    .bind(author)
+    .fetch_all(c)
+    .await?;
+    Ok(rows.iter().map(Row::view).collect())
+}
+
+struct Post {
+    status: String,
+    payload: Value,
+}
+/// One of the author's own public root posts (never a met or close-friends post).
+async fn own_public_post(s: &AppState, id: &str, author: &str) -> Result<Post> {
+    opaque_id(id)?;
+    let row: Option<(String, String, String, Option<String>, String, Value)> = sqlx::query_as(
+        "SELECT author_id, visibility, status, parent_id, kind, payload::jsonb FROM posts WHERE id=$1",
+    )
+    .bind(id)
+    .fetch_optional(&s.pool)
+    .await?;
+    let Some((owner, visibility, status, parent, kind, payload)) = row else {
+        return Err(ApiError::unavailable());
+    };
+    if owner != author {
+        return Err(ApiError::unavailable());
+    }
+    if visibility != "public" || parent.is_some() || kind != "post" {
+        // Cross-posting would make private content public.
+        return Err(ApiError::new(409, "crosspost_public_only"));
+    }
+    Ok(Post { status, payload })
+}
+
+async fn list(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<Value>> {
+    let account = current(&s, &headers).await?;
+    own_public_post(&s, &id, &account.id).await?;
+    let mut c = s.pool.acquire().await?;
+    Ok(Json(
+        json!({"crossposts": rows(&mut c, &id, &account.id).await?}),
+    ))
+}
+
+#[derive(Deserialize)]
+struct Target {
+    id: String,
+    organization_id: String,
+    service: String,
+    #[serde(default)]
+    label: String,
+    #[serde(default)]
+    notification: bool,
+}
+#[derive(Deserialize)]
+struct Plan {
+    mode: String,
+    targets: Vec<Target>,
+}
+
+fn buffer_id(value: &str) -> bool {
+    !value.is_empty()
+        && value.len() <= 80
+        && value
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+}
+
+/// Record which Buffer channels a public post goes to. Already sent or queued channels stay.
+async fn plan(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    ApiJson(body): ApiJson<Plan>,
+) -> Result<Json<Value>> {
+    let account = current(&s, &headers).await?;
+    let post = own_public_post(&s, &id, &account.id).await?;
+    if ["removed", "restricted", "blocked"].contains(&post.status.as_str()) {
+        return Err(ApiError::new(409, "crosspost_post_unavailable"));
+    }
+    if !["now", "queue"].contains(&body.mode.as_str())
+        || body.targets.is_empty()
+        || body.targets.len() > MAX_TARGETS
+        || body.targets.iter().any(|t| {
+            !buffer_id(&t.id)
+                || !buffer_id(&t.organization_id)
+                || !SERVICES.contains(&t.service.as_str())
+                || t.label.chars().count() > 120
+        })
+    {
+        return Err(ApiError::invalid("invalid_crosspost"));
+    }
+    let mut tx = s.pool.begin().await?;
+    for t in &body.targets {
+        let label = if t.label.trim().is_empty() {
+            t.service.clone()
+        } else {
+            t.label.trim().to_owned()
+        };
+        sqlx::query(
+            "INSERT INTO crossposts(post_id, author_id, channel_id, organization_id, service, label, notification, mode, status)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pending')
+             ON CONFLICT (post_id, channel_id) DO UPDATE SET organization_id=EXCLUDED.organization_id,
+               service=EXCLUDED.service, label=EXCLUDED.label, notification=EXCLUDED.notification,
+               mode=EXCLUDED.mode, status='pending', message=NULL, updated_at=now()
+             WHERE crossposts.status IN ('pending','failed')",
+        )
+        .bind(&id)
+        .bind(&account.id)
+        .bind(&t.id)
+        .bind(&t.organization_id)
+        .bind(&t.service)
+        .bind(&label)
+        .bind(t.notification)
+        .bind(&body.mode)
+        .execute(&mut *tx)
+        .await?;
+    }
+    tx.commit().await?;
+    let mut c = s.pool.acquire().await?;
+    Ok(Json(
+        json!({"crossposts": rows(&mut c, &id, &account.id).await?}),
+    ))
+}
+
+#[derive(Deserialize)]
+struct Send {
+    buffer_key: String,
+    /// Only these channels (a retry); all waiting ones when empty.
+    #[serde(default)]
+    channels: Vec<String>,
+}
+
+/// One post's media as Buffer takes it.
+struct Media {
+    video: bool,
+    filename: String,
+    bytes: Vec<u8>,
+}
+
+fn extension(mime: &str) -> Option<(&'static str, bool, u64)> {
+    Some(match mime {
+        "image/jpeg" => ("jpg", false, MAX_IMAGE),
+        "image/png" => ("png", false, MAX_IMAGE),
+        "image/webp" => ("webp", false, MAX_IMAGE),
+        "image/avif" => ("avif", false, MAX_IMAGE),
+        "image/gif" => ("gif", false, MAX_GIF),
+        "video/mp4" => ("mp4", true, MAX_VIDEO),
+        "video/quicktime" => ("mov", true, MAX_VIDEO),
+        "video/webm" => ("webm", true, MAX_VIDEO),
+        _ => return None,
+    })
+}
+
+/// The full-quality files of a published public post (stored without metadata).
+async fn post_media(s: &AppState, payload: &Value) -> std::result::Result<Vec<Media>, String> {
+    let mut out = Vec::new();
+    for (index, item) in payload["media"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .enumerate()
+    {
+        let mime = item["mime"].as_str().unwrap_or("");
+        let (ext, video, max) = extension(mime)
+            .ok_or_else(|| "This post has a file type Buffer doesn’t take.".to_owned())?;
+        if item["size"].as_u64().unwrap_or(0) > max {
+            return Err(if video {
+                "The video is larger than SocialHub can pass on to Buffer (300 MB).".into()
+            } else {
+                "A photo is larger than Buffer accepts (10 MB).".into()
+            });
+        }
+        let bytes = crate::media::decrypt_disclosed(s, item, max)
+            .await
+            .map_err(|_| "Couldn’t read this post’s media. Try again.".to_owned())?;
+        out.push(Media {
+            video,
+            filename: format!("socialhub-{}.{ext}", index + 1),
+            bytes,
+        });
+    }
+    Ok(out)
+}
+
+/// Pass a published public post on to the claimed Buffer channels.
+async fn send(
+    State(s): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    ApiJson(body): ApiJson<Send>,
+) -> Result<Json<Value>> {
+    let account = current(&s, &headers).await?;
+    let key = key(&body.buffer_key)?;
+    let post = own_public_post(&s, &id, &account.id).await?;
+    let only = body.channels;
+    if only.len() > MAX_TARGETS || only.iter().any(|c| !buffer_id(c)) {
+        return Err(ApiError::invalid("invalid_crosspost"));
+    }
+    let mut c = s.pool.acquire().await?;
+    if post.status != "published" {
+        // Held for review or waiting for the paid-partnership answer: the rows stay pending
+        // and the author's device sends them once the post is published.
+        if ["removed", "restricted", "blocked"].contains(&post.status.as_str()) {
+            sqlx::query(
+                "UPDATE crossposts SET status='failed', message=$3, updated_at=now()
+                 WHERE post_id=$1 AND author_id=$2 AND status IN ('pending','sending')",
+            )
+            .bind(&id)
+            .bind(&account.id)
+            .bind("The post wasn’t published on SocialHub, so it wasn’t sent.")
+            .execute(&mut *c)
+            .await?;
+        }
+        return Ok(Json(
+            json!({"waiting": post.status != "removed" && post.status != "restricted" && post.status != "blocked", "crossposts": rows(&mut c, &id, &account.id).await?}),
+        ));
+    }
+    crate::security::rate(&s, &format!("buffer-send:{}", account.id), 30).await?;
+    // Claim the rows, so two devices never send the same post twice.
+    let claimed: Vec<Row> = sqlx::query_as(&format!(
+        "UPDATE crossposts SET status='sending', attempts=attempts+1, message=NULL, updated_at=now()
+         WHERE post_id=$1 AND author_id=$2
+           AND (status IN ('pending','failed') OR (status='sending' AND updated_at < now() - interval '10 minutes'))
+           AND (cardinality($3::text[]) = 0 OR channel_id = ANY($3::text[]))
+         RETURNING {COLUMNS}"
+    ))
+    .bind(&id)
+    .bind(&account.id)
+    .bind(&only)
+    .fetch_all(&mut *c)
+    .await?;
+    if claimed.is_empty() {
+        return Ok(Json(
+            json!({"crossposts": rows(&mut c, &id, &account.id).await?}),
+        ));
+    }
+    drop(c);
+    let buffer = Buffer::new(&s, key)?;
+    let text = post.payload["text"].as_str().unwrap_or("").to_owned();
+    let mut results: BTreeMap<String, Outcome> = BTreeMap::new();
+    match post_media(&s, &post.payload).await {
+        Err(message) => {
+            for row in &claimed {
+                results.insert(row.channel_id.clone(), Outcome::failed(message.clone()));
+            }
+        }
+        Ok(media) => {
+            // Upload each file once per Buffer organization.
+            let mut assets: BTreeMap<String, std::result::Result<Vec<(bool, String)>, String>> =
+                BTreeMap::new();
+            for row in &claimed {
+                if assets.contains_key(&row.organization_id) {
+                    continue;
+                }
+                let mut ids = Vec::new();
+                let mut failed = None;
+                for item in &media {
+                    match buffer
+                        .upload(&row.organization_id, &item.filename, &item.bytes)
+                        .await
+                    {
+                        Ok(asset) => ids.push((item.video, asset)),
+                        Err(message) => {
+                            failed = Some(message);
+                            break;
+                        }
+                    }
+                }
+                assets.insert(row.organization_id.clone(), failed.map_or(Ok(ids), Err));
+            }
+            for row in &claimed {
+                let outcome = match &assets[&row.organization_id] {
+                    Err(message) => Outcome::failed(message.clone()),
+                    Ok(ids) => create_post(&buffer, row, &text, ids).await,
+                };
+                results.insert(row.channel_id.clone(), outcome);
+            }
+        }
+    }
+    let mut c = s.pool.acquire().await?;
+    for (channel, outcome) in &results {
+        sqlx::query(
+            "UPDATE crossposts SET status=$4, message=$5, remote_id=$6, remote_url=$7, due_at=$8, updated_at=now()
+             WHERE post_id=$1 AND author_id=$2 AND channel_id=$3",
+        )
+        .bind(&id)
+        .bind(&account.id)
+        .bind(channel)
+        .bind(outcome.status)
+        .bind(outcome.message.as_deref().map(|m| buffer.clean(m)))
+        .bind(&outcome.remote_id)
+        .bind(&outcome.url)
+        .bind(outcome.due_at)
+        .execute(&mut *c)
+        .await?;
+    }
+    Ok(Json(
+        json!({"crossposts": rows(&mut c, &id, &account.id).await?}),
+    ))
+}
+
+struct Outcome {
+    status: &'static str,
+    message: Option<String>,
+    remote_id: Option<String>,
+    url: Option<String>,
+    due_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+impl Outcome {
+    fn failed(message: String) -> Self {
+        Self {
+            status: "failed",
+            message: Some(message),
+            remote_id: None,
+            url: None,
+            due_at: None,
+        }
+    }
+}
+
+const CREATE_POST: &str = "mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id status dueAt externalLink } } ... on MutationError { message } } }";
+
+/// Create one Buffer post for one channel.
+async fn create_post(buffer: &Buffer, row: &Row, text: &str, assets: &[(bool, String)]) -> Outcome {
+    let has_video = assets.iter().any(|(video, _)| *video);
+    let mut input = json!({
+        "text": text,
+        "channelId": row.channel_id,
+        "schedulingType": if row.notification { "notification" } else { "automatic" },
+        "mode": if row.mode == "now" { "shareNow" } else { "addToQueue" },
+        "assets": assets.iter().map(|(video, id)| if *video { json!({"video": {"id": id}}) } else { json!({"image": {"id": id}}) }).collect::<Vec<_>>(),
+    });
+    match row.service.as_str() {
+        "instagram" => {
+            input["metadata"] = json!({"instagram": {"type": if has_video { "reel" } else { "post" }, "shouldShareToFeed": true}})
+        }
+        "facebook" => input["metadata"] = json!({"facebook": {"type": "post"}}),
+        _ => {}
+    }
+    let data = match buffer.graphql(CREATE_POST, json!({"input": input})).await {
+        Ok(data) => data,
+        Err(error) => return Outcome::failed(failure_text(&error)),
+    };
+    let result = &data["createPost"];
+    if let Some(post) = result["post"].as_object() {
+        let due_at = post
+            .get("dueAt")
+            .and_then(Value::as_str)
+            .and_then(|d| chrono::DateTime::parse_from_rfc3339(d).ok())
+            .map(|d| d.with_timezone(&chrono::Utc));
+        let status = match post.get("status").and_then(Value::as_str) {
+            Some("sent") | Some("sending") => "sent",
+            _ if row.mode == "now" => "sent",
+            _ => "queued",
+        };
+        return Outcome {
+            status,
+            message: None,
+            remote_id: post
+                .get("id")
+                .and_then(Value::as_str)
+                .filter(|i| i.len() <= 80)
+                .map(str::to_owned),
+            url: post
+                .get("externalLink")
+                .and_then(Value::as_str)
+                .filter(|u| u.starts_with("https://") && u.len() <= 500)
+                .map(str::to_owned),
+            due_at,
+        };
+    }
+    Outcome::failed(
+        result["message"]
+            .as_str()
+            .filter(|m| !m.trim().is_empty())
+            .map(str::to_owned)
+            .unwrap_or_else(|| UNAVAILABLE.into()),
+    )
+}
+
+/// Published public posts whose cross-posts still wait for this author's device.
+async fn pending(State(s): State<AppState>, headers: HeaderMap) -> Result<Json<Value>> {
+    let account = current(&s, &headers).await?;
+    let ids: Vec<String> = sqlx::query_scalar(
+        "SELECT DISTINCT c.post_id FROM crossposts c JOIN posts p ON p.id=c.post_id
+         WHERE c.author_id=$1 AND p.status='published' AND p.visibility='public'
+           AND (c.status='pending' OR (c.status='sending' AND c.updated_at < now() - interval '10 minutes'))
+         LIMIT 20",
+    )
+    .bind(&account.id)
+    .fetch_all(&s.pool)
+    .await?;
+    Ok(Json(json!({"post_ids": ids})))
+}

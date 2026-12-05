@@ -28,6 +28,8 @@ import ReportDialog from "./ReportDialog";
 import ReportSheet from "./ReportSheet";
 import PostEditDialog from "./PostEditDialog";
 import StatementOfReasons, { categoryLabel } from "./StatementOfReasons";
+import CrosspostStatus from "./CrosspostStatus";
+import { crosspostResults } from "#lib/crosspost";
 import { blockPerson } from "#lib/blocks";
 import PostAudienceDialog, { audienceChangeResult } from "./PostAudienceDialog";
 import { postAuthorName } from "#lib/display-name";
@@ -305,6 +307,9 @@ export default function PostCard(props: Props) {
             </p>}
           </div>
         ) : null}
+        {/* Only the author: where this public post was cross-posted through Buffer. */}
+        {own && post.audience === "public" && (crosspostResults[post.id] ?? post.crossposts)?.length
+          ? <CrosspostStatus postId={post.id} rows={post.crossposts ?? []} /> : null}
         <p
           className={["post-text"].filter(Boolean).join(" ")}
           data-component="PostCard"

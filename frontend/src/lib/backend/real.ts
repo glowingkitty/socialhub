@@ -27,6 +27,7 @@ import { API_URL } from "./mode";
 import { sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
 import type { GroupBackend, GroupPhoto } from "./types";
 import type { DiscoverySettings, PublicProfileFields } from "./types";
+import type { BufferView, CrosspostProblem, CrosspostResult } from "../crosspost";
 import type { Backend, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, VerificationStatus } from "./types";
 import type { ItemNotice, ItemSave, PublishProgress, PublishResult, ReportAnswer, ReportCategory } from "./types";
 import { isBlocked, syncBlocks } from "../blocks";
@@ -535,6 +536,7 @@ function toPost(p: CorePost): Post | null {
     ...(p.moderation?.statement ? { statement: p.moderation.statement } : {}),
     ...(p.appeal ? { appeal: p.appeal } : {}),
     ...(p.shared_by_link ? { sharedByLink: true } : {}),
+    ...(p.crossposts?.length ? { crossposts: p.crossposts } : {}),
     ...(p.revision ? { revision: p.revision } : {}),
     ...(p.edited_at ? { editedAt: p.edited_at } : {}),
     ...(p.paid_partnership ? { paidPartnership: true } : {}),
@@ -959,6 +961,7 @@ function signedIn(status: CoreStatus) {
   }).catch(() => {});
   // Private settings synced from the account's other devices (e.g. hiding posts with AI media).
   void import("../ai-filter").then(({ syncAiFilter }) => syncAiFilter()).catch(() => {});
+  void import("../crosspost").then(({ syncBuffer }) => syncBuffer()).catch(() => {});
   void syncBlocks().catch(() => {});
   // The public name and city (People sorts by it; docs/specs/message-requests.md).
   void core<PublicProfileFields>("public_profile").then((fields) => {
@@ -1179,6 +1182,7 @@ export async function signOut() {
   stopSyncLoop();
   stopSocial();
   forgetDirectory();
+  void import("../crosspost").then(({ bufferState }) => { bufferState.view = null; }).catch(() => {});
   Object.assign(ownPublic, { name: null, city: null, point: null, loaded: false });
   ++feedRevision;
   await core("sign_out").catch(() => undefined);
@@ -1352,6 +1356,20 @@ const realBackend: Backend = {
       demo.contacts = demo.contacts.filter((c) => c.id !== id);
       void syncNow();
     },
+  },
+  crosspost: {
+    async get() {
+      if (session.phase !== "signed_in") return { connected: false };
+      return core<BufferView>("buffer");
+    },
+    connect: (key) => core<BufferView>("buffer_connect", { key }),
+    refresh: () => core<BufferView>("buffer_refresh"),
+    choose: (choice) => core<BufferView>("buffer_choose", choice),
+    disconnect: () => core<BufferView>("buffer_disconnect"),
+    check: (channels, text, media) => core<Record<string, CrosspostProblem[]>>("crosspost_check", { channels, text, media }),
+    send: (post_id, channels, mode) => core<CrosspostResult>("crosspost", { post_id, channels, mode }),
+    retry: (post_id, channels) => core<CrosspostResult>("crosspost_retry", { post_id, channels }),
+    resume: () => core<{ sent: string[] }>("crosspost_resume"),
   },
   preferences: {
     async get() {

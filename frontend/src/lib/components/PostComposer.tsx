@@ -26,6 +26,9 @@ import type { PhotoEdit } from "#lib/photo-edit";
 import { testMediaUploads } from "#lib/backend/test-uploads";
 import { looksLikePaidPromotion } from "#lib/demo-moderation";
 import StatementOfReasons from "./StatementOfReasons";
+import CrosspostPicker, { CrosspostIcon, crosspostSummary } from "./CrosspostPicker";
+import { bufferState, sendCrossposts, usable, type BufferView, type CrosspostBackend, type CrosspostMode, type CrosspostProblem } from "#lib/crosspost";
+import { useStore } from "#lib/store";
 import "./PostComposer.css";
 
 /** An attachment still being prepared on this device (a video being transcoded). */
@@ -64,6 +67,8 @@ export interface ComposerPreview {
   /** A chosen post location (the chip) and the place picked for it. */
   location?: PostLocation;
   place?: MeetingPlace;
+  /** Buffer connected (crosspost-preview.ts): "Also post to…" with its picker. */
+  crosspost?: { api: CrosspostBackend; view: BufferView; picker?: boolean };
 }
 
 interface Props {
@@ -323,7 +328,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
     posting: (preview?.posting ?? null) as PostingStage | null,
     media: preview?.media ?? [] as PreparedPostMedia[],
     preparing: preview?.preparing ?? [] as PreparingTile[],
-    picker: (preview?.picker ?? "") as "" | "location" | "audience" | "camera",
+    picker: (preview?.crosspost?.picker ? "crosspost" : preview?.picker ?? "") as "" | "location" | "audience" | "camera" | "crosspost",
     error: "",
     dragging: false,
     /** The place picked in the shared place picker (a venue, a spot on the map, or a search result). */
@@ -348,7 +353,45 @@ export default function PostComposer({ onPublished, preview }: Props) {
     /** The rejected post's id (its statement of reasons can be appealed). */
     blockedId: "",
     quota: (preview?.quota ?? null) as PostQuota | null,
+    /** Buffer channels for this public post (null: the account's defaults) and the mode. */
+    cross: null as string[] | null,
+    crossMode: null as CrosspostMode | null,
+    crossProblems: {} as Record<string, CrosspostProblem[]>,
   }));
+  useStore();
+  // "Also post to…" through Buffer (docs/specs/crossposting.md): accounts with Buffer connected.
+  const crossApi = preview?.crosspost?.api ?? (live && !guestAccount ? backend().crosspost : undefined);
+  const buffer = preview?.crosspost?.view ?? bufferState.view;
+  const crossChannels = crossApi && buffer?.connected ? (buffer.channels ?? []).filter(usable) : [];
+  const crossOn = crossChannels.length > 0;
+  const crossSelected = (state.cross ?? buffer?.defaults ?? []).filter((channel) => crossChannels.some((c) => c.id === channel));
+  const crossMode: CrosspostMode = state.crossMode ?? buffer?.mode ?? "now";
+  const crossPublic = state.audience === "public";
+  /** Chosen channels the platforms would accept (a blocking problem skips one). */
+  const crossTargets = crossSelected.filter((channel) => !(state.crossProblems[channel] ?? []).some((p) => p.level === "block"));
+  const crossKinds = state.media.map((m) => m.kind === "video" ? "video" : "image").join(",");
+  // What each chosen platform would refuse, checked by the core as the draft changes.
+  useEffect(() => {
+    if (!crossApi || !crossPublic || !crossSelected.length) return;
+    let active = true;
+    const timer = setTimeout(() => {
+      crossApi.check(crossSelected, state.text.trim(), crossKinds ? crossKinds.split(",") : [])
+        .then((problems) => { if (active) state.crossProblems = problems; }, () => {});
+    }, 300);
+    return () => { active = false; clearTimeout(timer); };
+  }, [crossApi, crossPublic, crossSelected.join(","), state.text, crossKinds]);
+  /** Remember the choice as the account's defaults (encrypted settings, every device). */
+  function chooseCross(change: { defaults?: string[]; mode?: CrosspostMode }) {
+    if (change.defaults) state.cross = change.defaults;
+    if (change.mode) state.crossMode = change.mode;
+    if (!crossApi) return;
+    void crossApi.choose(change).then((view) => { if (!preview?.crosspost) bufferState.view = view; }, () => {});
+  }
+  /** After publishing: send to Buffer in the background (or wait until the post is published). */
+  function startCross(postId: string) {
+    if (!crossApi || !crossPublic || !postId || !crossTargets.length) return;
+    void sendCrossposts(crossApi, postId, crossTargets, crossMode, (message) => notify(message));
+  }
 
   useEffect(() => {
     mounted.current = true;
@@ -612,6 +655,8 @@ export default function PostComposer({ onPublished, preview }: Props) {
         if (!mounted.current) return;
         if (result.status && result.status !== "published") state.held = true;
         markPostPublished(question.id);
+        // Published now: send the cross-posts that waited for the answer.
+        if (!state.held && crossApi) void crossApi.resume().catch(() => {});
       } else if (!await addDemoPost(state.text.trim(), state.media, paid)) return;
       if (!mounted.current) return;
       finished(state.held ? "" : paid ? "Post shared with the Paid partnership label." : "Post shared.", hadMedia);
@@ -868,6 +913,8 @@ export default function PostComposer({ onPublished, preview }: Props) {
         if (outcome.status === "needs_paid_promotion_answer") {
           // Looks like paid promotion: one quick question, then it is published as checked.
           state.paidQuestion = { id: outcome.id };
+          // Buffer waits for the answer (the cross-posts stay pending until it is published).
+          startCross(outcome.id);
           return;
         }
         if (outcome.status === "blocked") {
@@ -884,6 +931,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
           shared = "";
         }
         if (outcome.id) markPostPublished(outcome.id);
+        if (outcome.id) startCross(outcome.id);
       } else {
         // The demo's stand-in for the check's paid-promotion hint (public drafts only).
         if (state.audience === "public" && looksLikePaidPromotion(text)) {
@@ -1039,6 +1087,14 @@ export default function PostComposer({ onPublished, preview }: Props) {
           onClick={() => { state.picker = state.picker === "audience" ? "" : "audience"; }}>
           <AudienceIcon kind={state.audience} /><span>{audienceLabel}</span>
         </button>
+        {crossOn ? <button type="button" className="composer-crosspost" aria-label={crossPublic && crossTargets.length ? `Also post to: ${crossTargets.length} Buffer ${crossTargets.length === 1 ? "channel" : "channels"}` : "Also post to…"}
+          title={crossPublic ? "Also post to your other social media through Buffer" : "Only public posts can be cross-posted"}
+          aria-controls={state.picker === "crosspost" ? id + "-crosspost" : undefined} aria-expanded={state.picker === "crosspost"}
+          aria-describedby={crossPublic ? undefined : id + "-crosspost-reason"} data-active={crossPublic && crossTargets.length ? true : undefined}
+          disabled={locked || !crossPublic} data-crosspost-button
+          onClick={() => { state.picker = state.picker === "crosspost" ? "" : "crosspost"; }}>
+          <CrosspostIcon />{crossPublic && crossTargets.length ? <span className="crosspost-count">{crossTargets.length}</span> : null}
+        </button> : null}
         <button type="submit" className="button primary composer-submit"
           disabled={!hasDraft || overText || state.publishing || !!state.paidQuestion || !!state.locating || suspended || !!flaggedMedia || textFlagged || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
           {state.publishing ? "Posting…" : "Post"}
@@ -1060,6 +1116,14 @@ export default function PostComposer({ onPublished, preview }: Props) {
           disabled={value === "public" && paused} aria-describedby={value === "public" && paused ? id + "-paused" : undefined}
           onClick={() => { state.audience = value; state.picker = ""; }}><AudienceIcon kind={value} />{label}</button>)}
       </div>}
+      {crossOn && !crossPublic && (state.textEngaged || hasDraft) ? <p id={id + "-crosspost-reason"} className="composer-crosspost-reason" data-crosspost-reason>
+        Also post to… is for public posts only: it would make this post public.</p> : null}
+      {crossOn && crossPublic && state.picker === "crosspost" ? <CrosspostPicker id={id + "-crosspost"} channels={crossChannels} selected={crossSelected}
+        mode={crossMode} problems={state.crossProblems}
+        onToggle={(channel, on) => chooseCross({ defaults: on ? [...crossSelected, channel].slice(0, 10) : crossSelected.filter((c) => c !== channel) })}
+        onMode={(mode) => chooseCross({ mode })} onDone={() => { state.picker = ""; }} /> : null}
+      {crossOn && crossPublic && state.picker !== "crosspost" && crossSelected.length && (state.textEngaged || hasDraft) ? <p className="composer-crosspost-summary" data-crosspost-summary>
+        {crosspostSummary(crossChannels, crossSelected, state.crossProblems, crossMode)}</p> : null}
       {pausedNote && <div id={id + "-paused"} className="composer-notice" role="status" data-paused-notice>
         <p><strong>Public posting is paused for your account. You can post publicly again on {formatDate(state.standing?.public_posts_until)}.</strong></p>
         <p>Met and Close friends posts work as usual. Details are in Settings → Account and profile → Moderation status.</p>

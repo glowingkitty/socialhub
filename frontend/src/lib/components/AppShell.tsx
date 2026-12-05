@@ -74,6 +74,7 @@ import MessageRequestSettings from "./MessageRequestSettings";
 import InviteSheet from "./InviteSheet";
 import GroupJoinSheet from "./GroupJoinSheet";
 import SettingsMenu, { SettingsSubpage } from "./SettingsMenu";
+import BufferSettings from "./BufferSettings";
 import ModerationStatus from "./ModerationStatus";
 import { startModerationNotices } from "#lib/moderation-notices";
 import { openAccountSheet } from "#lib/backend/account-sheet";
@@ -844,6 +845,11 @@ export default function AppShell({
               <p className="sc-appshell call-notice">Incoming and missed calls use the same notifications when SocialHub is in the background or closed. While SocialHub is open, calls ring here.</p>
               <EmailNotificationSettings />
                   </>,
+                },
+                {
+                  // Cross-posting public posts through the account's Buffer (docs/specs/crossposting.md).
+                  id: "connected", label: "Connected accounts", icon: "connected",
+                  content: <BufferSettings account={signedIn} />,
                 },
                 {
                   id: "appearance", label: "Appearance", icon: "appearance",

@@ -106,6 +106,13 @@ fn text_of(v: &Value) -> Result<String> {
 fn arg<'a>(args: &'a Value, key: &str) -> Result<&'a str> {
     args[key].as_str().with_context(|| format!("missing_{key}"))
 }
+/// The strings of a JSON array (other values skipped).
+fn strings(values: &[Value]) -> Vec<String> {
+    values
+        .iter()
+        .filter_map(|v| v.as_str().map(str::to_owned))
+        .collect()
+}
 fn opt<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
     args[key].as_str().filter(|s| !s.is_empty())
 }
@@ -1259,6 +1266,43 @@ impl<T: Transport + Clone> Session<T> {
                 let key = arg(args, "key")?.to_owned();
                 let value = args["value"].clone();
                 self.authed(|c| c.set_preference(&key, value.clone()))?
+            }
+            // Cross-posting public posts through the author's Buffer (crosspost.rs in the
+            // client core). The key goes in once and never comes back out of the core.
+            "buffer" => self.authed(|c| c.buffer())?,
+            "buffer_connect" => {
+                let key = arg(args, "key")?.to_owned();
+                self.authed(|c| c.buffer_connect(&key))?
+            }
+            "buffer_refresh" => self.authed(|c| c.buffer_refresh())?,
+            "buffer_choose" => {
+                let defaults = args["defaults"].as_array().map(|ids| strings(ids));
+                let mode = opt(args, "mode").map(str::to_owned);
+                self.authed(|c| c.buffer_choose(defaults.as_deref(), mode.as_deref()))?
+            }
+            "buffer_disconnect" => self.authed(|c| c.buffer_disconnect())?,
+            "crosspost_check" => {
+                let ids = strings(args["channels"].as_array().map(Vec::as_slice).unwrap_or(&[]));
+                let text = opt(args, "text").unwrap_or("").to_owned();
+                let media: Vec<String> = strings(args["media"].as_array().map(Vec::as_slice).unwrap_or(&[]));
+                let kinds: Vec<&str> = media.iter().map(String::as_str).collect();
+                self.authed(|c| c.crosspost_check(&ids, &text, &kinds))?
+            }
+            "crosspost" => {
+                let id = arg(args, "post_id")?.to_owned();
+                let ids = strings(args["channels"].as_array().map(Vec::as_slice).unwrap_or(&[]));
+                let mode = arg(args, "mode")?.to_owned();
+                self.authed(|c| c.crosspost(&id, &ids, &mode))?
+            }
+            "crosspost_retry" => {
+                let id = arg(args, "post_id")?.to_owned();
+                let ids = strings(args["channels"].as_array().map(Vec::as_slice).unwrap_or(&[]));
+                self.authed(|c| c.crosspost_retry(&id, &ids))?
+            }
+            "crosspost_resume" => self.authed(|c| c.crosspost_resume())?,
+            "crossposts" => {
+                let id = arg(args, "post_id")?.to_owned();
+                self.authed(|c| c.crossposts(&id))?
             }
             "reply_reminders" => self.authed(|c| c.get("/reply-reminders"))?,
             "reply_reminders_set" => self.authed(|c| {

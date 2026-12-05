@@ -1,0 +1,70 @@
+/**
+ * Preview and component-test stand-in for the core's Buffer operations (`CrosspostBackend`):
+ * synthetic channels on example.org, no network. Any key of 8+ characters works except one
+ * starting with "bad". The limit checks here are only a rough stand-in for the previews; the
+ * real ones are in the shared core (`crosspost.rs`).
+ */
+import type { BufferChannel, BufferView, Crosspost, CrosspostBackend, CrosspostMode, CrosspostProblem } from "#lib/crosspost";
+
+export const previewChannels: BufferChannel[] = [
+  { id: "ch_mastodon", organization_id: "org_1", service: "mastodon", type: "profile", name: "Ada on Mastodon", handle: "ada@example.social", supported: true, max_characters: 500 },
+  { id: "ch_bluesky", organization_id: "org_1", service: "bluesky", type: "profile", name: "ada.example.org", handle: "ada.example.org", supported: true },
+  { id: "ch_instagram", organization_id: "org_1", service: "instagram", type: "business", name: "ada.makes", handle: "ada.makes", supported: true },
+  { id: "ch_linkedin", organization_id: "org_1", service: "linkedin", type: "profile", name: "Ada Example", handle: "ada-example", supported: true },
+  { id: "ch_pinterest", organization_id: "org_1", service: "pinterest", type: "profile", name: "Ada’s boards", handle: "adaboards", supported: false },
+];
+
+export const previewConnected: BufferView = {
+  connected: true, key_hint: "7f3a", channels: previewChannels, defaults: ["ch_mastodon", "ch_bluesky"], mode: "now",
+};
+
+const LIMITS: Record<string, [string, number]> = { mastodon: ["Mastodon", 500], bluesky: ["Bluesky", 300], instagram: ["Instagram", 2196], linkedin: ["LinkedIn", 3000] };
+
+export function previewApi(start: BufferView = { connected: false }, delay = 250): CrosspostBackend {
+  let view: BufferView = structuredClone(start);
+  const wait = <T,>(value: T) => new Promise<T>((resolve) => setTimeout(() => resolve(structuredClone(value)), delay));
+  const fail = (code: string) => new Promise<never>((_, reject) => setTimeout(() => reject(new Error(code)), delay));
+  const results = new Map<string, Crosspost[]>();
+  return {
+    get: () => wait(view),
+    connect: (key) => key.startsWith("bad") || key.length < 8 ? fail("422: buffer_key_invalid") : wait(view = { ...previewConnected, defaults: [], key_hint: key.slice(-4) }),
+    refresh: () => wait(view),
+    choose: (choice) => wait(view = { ...view, ...(choice.defaults ? { defaults: choice.defaults } : {}), ...(choice.mode ? { mode: choice.mode } : {}) }),
+    disconnect: () => wait(view = { connected: false }),
+    async check(channels, text, media) {
+      const out: Record<string, CrosspostProblem[]> = {};
+      for (const id of channels) {
+        const channel = view.channels?.find((c) => c.id === id);
+        const [name, max] = LIMITS[channel?.service ?? ""] ?? ["", Infinity];
+        const problems: CrosspostProblem[] = [];
+        if ([...text].length > max) problems.push({ level: "block", text: `${name} allows ${max.toLocaleString("en")} characters; this post has ${[...text].length.toLocaleString("en")}.` });
+        if (channel?.service === "instagram" && !media.length) problems.push({ level: "block", text: "Instagram needs a photo or video." });
+        out[id] = problems;
+      }
+      return out;
+    },
+    send(postId: string, channels: string[], mode: CrosspostMode) {
+      const rows: Crosspost[] = channels.map((id) => {
+        const channel = view.channels?.find((c) => c.id === id);
+        return { channel_id: id, service: channel?.service ?? "", label: channel?.name ?? id, mode, status: mode === "queue" ? "queued" : "sent", due_at: mode === "queue" ? "2026-12-06T09:00:00Z" : null };
+      });
+      results.set(postId, rows);
+      // Component tests read what was sent (previews show no toasts).
+      ((globalThis as { __crosspostSends?: unknown[] }).__crosspostSends ??= []).push({ postId, channels, mode });
+      return wait({ crossposts: rows });
+    },
+    retry(postId, channels) {
+      const rows = (results.get(postId) ?? previewResults).map((row) => channels.includes(row.channel_id) ? { ...row, status: "sent" as const, message: null } : row);
+      results.set(postId, rows);
+      return wait({ crossposts: rows });
+    },
+    resume: () => wait({ sent: [] }),
+  };
+}
+
+/** A post's results with one failure, for the status preview. */
+export const previewResults: Crosspost[] = [
+  { channel_id: "ch_mastodon", service: "mastodon", label: "Mastodon · Ada on Mastodon", mode: "now", status: "sent" },
+  { channel_id: "ch_bluesky", service: "bluesky", label: "Bluesky · ada.example.org", mode: "queue", status: "queued", due_at: "2026-12-06T09:00:00Z" },
+  { channel_id: "ch_linkedin", service: "linkedin", label: "LinkedIn · Ada Example", mode: "now", status: "failed", message: "LinkedIn posts cannot exceed 3000 characters." },
+];

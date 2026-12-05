@@ -17,6 +17,7 @@ pub mod contact_form;
 pub mod contact_model;
 pub mod contact_sync;
 pub mod contacts;
+pub mod crosspost;
 pub mod group_links;
 pub mod grouping;
 pub mod groups;

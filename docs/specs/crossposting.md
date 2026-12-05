@@ -1,0 +1,105 @@
+# Cross-posting through Buffer
+
+Status: implemented 5 December 2026 (server, shared core, web; Apple follows the same ops).
+
+A signed-in person can connect their own Buffer account and have a **public** SocialHub post also
+published on the channels they connected in Buffer (Instagram, Mastodon, Bluesky, LinkedIn, X,
+Threads, Facebook). SocialHub is not made or endorsed by Buffer and never uses "Buffer" in its name
+(Buffer API terms).
+
+## Why Buffer, and which API
+
+- Buffer's current API is GraphQL at `https://api.buffer.com` with `Authorization: Bearer <key>`.
+  Every Buffer user can create a **personal API key** in Buffer → Settings → API
+  (`https://publish.buffer.com/settings/api`) and pick its permissions (posts, assets, account).
+- OAuth for third-party apps needs a registered app client; it is not used yet. The pasted key is
+  the supported way to connect. OAuth can be added later without changing the storage or ops.
+- Media goes through Buffer's upload service (`https://uploads.buffer.com/uploads`, tus 1.0.0:
+  one request up to 100 MB, larger files in parts), then `createPost` references the asset ids.
+- Limits on the free plan: 150 requests per 15 minutes, 600 per day, 1,000 posts per channel per
+  30 days; uploads 30 per minute. SocialHub sends at most 10 channels per post.
+
+## Decision: where the key lives and who calls Buffer
+
+**The key is stored end-to-end encrypted in the person's synced settings; the server forwards each
+Buffer request with the key the client sends for that request, and never stores or logs it.**
+
+- `api.buffer.com` sends no CORS headers (checked with a preflight on 5 December 2026) and Buffer
+  says to call it from a server, so a browser cannot call it directly. The Apple app could, but both
+  apps share one core and one path, so the server forwards for both.
+- The key is part of the `buffer` entry of the encrypted `preferences` record
+  (`crates/socialhub-client-core/src/crosspost.rs`, `preferences.rs`). The server only ever sees the
+  ciphertext at rest. Other devices get it through the normal settings sync.
+- Per request, the core sends the key **in the JSON body** (`buffer_key`), not a header, because the
+  host proxy logs request lines and headers can end up in logs; bodies are never logged.
+- `crates/socialhub-server/src/crosspost.rs` has no logging at all (a test greps for it), replaces
+  the key with `•••` in any Buffer message it passes back, and its database table has no key column.
+- The UI only gets `key_hint` (the last four characters).
+
+## What is sent and when
+
+- Only public, top-level posts (`visibility = public`, `kind = post`); met and close-friends posts
+  are refused by the server (`409 crosspost_public_only`) and the composer button is disabled with
+  the reason.
+- The post's text, and its media in full quality as stored for the public post (already stripped
+  of metadata on the device by `socialhub-media-meta`), read by the server from its own storage.
+- Sending happens only once the SocialHub post is **published** (passed moderation). The composer
+  stores the choice first (`PUT /posts/{id}/crossposts`, no key); `POST …/send` sends only a
+  published post and otherwise answers `waiting`. Held posts and posts waiting for the paid
+  partnership answer are sent later: the client calls `crosspost_resume` after sign-in, when the
+  app comes back to the foreground, and after the paid answer. Rows are claimed atomically, so two
+  devices never send the same post twice.
+- "Post now" (`shareNow`) or "Add to queue" (`addToQueue`), from the person's setting or the choice
+  in the composer picker. Instagram personal profiles and Facebook groups get Buffer's reminder
+  ("notification") scheduling.
+
+## Platform limits (warned before posting)
+
+`crosspost_check` in the core lists, per chosen channel, what the platform would refuse
+(`block`: the channel is skipped) or might change (`warn`):
+
+| Network | Text | Images | Videos | Notes |
+|---|---|---|---|---|
+| Bluesky | 300 graphemes, links count host + 16 | 4 | 1 | |
+| Facebook | 5,000 | 10 | 1 | |
+| Instagram | 2,196 (line break counts 2) | 10 | 1 | needs a photo or video |
+| LinkedIn | 3,000, links count 24 | 9 | 1 | |
+| Mastodon | 500 or the server's limit, links count 23 | 4 | 1 | |
+| Threads | 500 | 10 | 1 | |
+| X | 280, links count 23 | 4 | 1 | longer text only warns (Premium) |
+
+Images and videos are never mixed except on Instagram and Threads. Disconnected or locked channels
+are blocked; a paused queue warns.
+
+## Results
+
+`crossposts` rows (migration `0044_crossposts.sql`): per post and channel the status (`pending`,
+`sending`, `sent`, `queued`, `failed`), Buffer's message for failures, the Buffer post id and link,
+the due time and attempts. They are shown only on the author's own post view ("Also posted through
+Buffer · only you see this") with Retry for failures, and deleted with the post or the account.
+
+## Ops (shared core, web and Apple)
+
+`buffer`, `buffer_connect{key}`, `buffer_refresh`, `buffer_choose{defaults?, mode?}`,
+`buffer_disconnect`, `crosspost_check{channels, text, media}`, `crosspost{post_id, channels, mode}`,
+`crosspost_retry{post_id, channels}`, `crosspost_resume`, `crossposts{post_id}`.
+
+Server routes: `POST /crosspost/buffer/channels`, `GET|PUT /posts/{id}/crossposts`,
+`POST /posts/{id}/crossposts/send`, `GET /crossposts/pending`. Buffer URLs are configurable for
+tests (`SOCIALHUB_BUFFER_API_URL`, `SOCIALHUB_BUFFER_UPLOAD_URL`).
+
+## Connecting (for people)
+
+1. In Buffer, open Settings → API and create a key with the permissions for posts, assets and account.
+2. In SocialHub, open Settings → Connected accounts → Buffer, paste the key and press Connect.
+3. Choose default channels and "Post now" or "Add to my Buffer queue".
+4. In the composer, with Everyone as the audience, the "Also post to…" button shows the channels.
+
+## Tests
+
+- `crates/socialhub-server/tests/crosspost.rs`: a mocked Buffer API covers key validation, channel
+  listing, defaults, a public post with a photo sent now and queued, a failure with retry, private
+  posts refused, a held post sent after publishing, the key never in the database or the stored
+  rows, disconnect and guests; and that the module has no logging.
+- `crates/socialhub-client-core/src/crosspost.rs`: limits and settings validation unit tests.
+- `frontend/tests/components/crosspost.spec.ts`: Settings, composer button and picker, status.

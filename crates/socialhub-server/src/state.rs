@@ -55,6 +55,11 @@ pub struct Settings {
     pub telegram_bot_token: Option<String>,
     /// Bot API base URL (`SOCIALHUB_TELEGRAM_API_BASE`); tests point it at a local mock.
     pub telegram_api_base: String,
+    /// Buffer's GraphQL API and upload service for cross-posting (`SOCIALHUB_BUFFER_API_URL`,
+    /// `SOCIALHUB_BUFFER_UPLOAD_URL`); tests point them at a local mock. No key here: each
+    /// author's device sends its own (crosspost.rs).
+    pub buffer_api_url: String,
+    pub buffer_upload_url: String,
     /// Calls: TURN and STUN URLs, credential lifetime, APNs topic (`SOCIALHUB_CALLS` JSON).
     pub calls: crate::calls::CallSettings,
     /// coturn `static-auth-secret` for TURN REST credentials (`SOCIALHUB_TURN_SECRET`, Vault).
@@ -101,6 +106,8 @@ impl Default for Settings {
             csam: crate::csam::CsamSettings::default(),
             telegram_bot_token: None,
             telegram_api_base: "https://api.telegram.org".into(),
+            buffer_api_url: "https://api.buffer.com".into(),
+            buffer_upload_url: "https://uploads.buffer.com".into(),
             calls: crate::calls::CallSettings::default(),
             turn_secret: None,
             apns_key: None,

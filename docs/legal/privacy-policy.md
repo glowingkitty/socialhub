@@ -135,6 +135,16 @@ You have these rights, and this is how you use them:
 
 What we keep after a deletion, and why: records about reports concerning you and moderation decisions, for the periods above (to handle complaints and prevent abuse); if your account was suspended, a scrambled form of your email address until the suspension ends (at most 90 days), so a suspension can't be avoided by signing up again; and anything the law requires us to keep or report.
 
+## Cross-posting through Buffer (optional)
+
+You can connect your own account at **Buffer** (Buffer Inc., USA), a service that publishes posts on other social networks, so that a public post you make on SocialHub is also posted to the channels you connected there (for example Instagram, Mastodon, Bluesky, LinkedIn, X, Threads or Facebook). Nothing is sent to Buffer unless you connect it and choose channels for a post.
+
+- **What you give us:** a personal API key that you create in your Buffer account. Your app stores it end-to-end encrypted with your other settings, so we can't read it at rest. Buffer doesn't accept requests straight from browsers or apps, so each time you check the key, refresh your channels or cross-post, your app sends the key to our server for that one request and our server passes it on to Buffer. We don't store the key, write it to logs, or keep it after the request.
+- **What we send to Buffer:** only for **public** posts you choose to cross-post: the post's text and its photos or videos in full quality, without hidden metadata such as the location where they were taken, plus the channels you chose and whether to publish now or add the post to your Buffer queue. Met and close-friends posts are never sent. Buffer and the networks you chose then publish the post under their own terms and privacy policies, and it stays there until you delete it there.
+- **What we keep:** for each cross-posted post, which channels you chose (their Buffer id, network and display name), whether sending worked, Buffer's error message if it didn't, and a link to the published post. Only you see this, next to your post. It is deleted with the post or your account.
+- **How to stop:** disconnect Buffer in Settings → Connected accounts. This removes the key from all your devices. Posts already published on other networks stay there; delete them there if you want. You can also revoke the key in your Buffer account at any time.
+- **Why we may do this:** to carry out what you asked for (Art. 6(1)(b) GDPR). Buffer receives the data as the service you chose, under your own agreement with Buffer, not as our processor. [For legal review: confirm this role split and the transfer basis to the USA.]
+
 ## Who helps us
 
 We don't sell your data and don't share it with advertisers. These companies help us run SocialHub and may only use your data for that:

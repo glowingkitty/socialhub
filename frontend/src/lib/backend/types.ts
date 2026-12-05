@@ -136,6 +136,8 @@ export interface CorePost {
   parent_id?: string | null;
   /** Own met or close-friends posts: whether share links are active. */
   shared_by_link?: boolean;
+  /** Own public posts: where they were cross-posted through Buffer (author only). */
+  crossposts?: import("../crosspost").Crosspost[];
 }
 export interface CoreSyncResult {
   pulled: number;
@@ -467,6 +469,8 @@ export interface Backend {
     set(key: string, value: unknown): Promise<void>;
   };
   reminders?: RemindersBackend;
+  /** Cross-posting public posts through the account's Buffer (accounts on the real backend). */
+  crosspost?: import("../crosspost").CrosspostBackend;
   contacts: ContactsBackend;
   posts: PostsBackend;
   chats?: ChatBackend;

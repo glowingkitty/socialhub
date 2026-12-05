@@ -1,0 +1,36 @@
+.crosspost-status {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+  font-size: .85rem;
+}
+.crosspost-status-head { font-weight: 600; }
+.crosspost-status ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.crosspost-status li {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+}
+.crosspost-status-text { display: grid; min-width: 0; }
+.crosspost-status-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crosspost-status small { line-height: 1.4; }
+.crosspost-status a { text-decoration: underline; text-underline-offset: 3px; }
+.crosspost-status li[data-status=failed] small { color: #a52a2a; }
+[data-theme=dark] .crosspost-status li[data-status=failed] small { color: #ff9c8f; }
+.crosspost-status li[data-status=sent] .service-badge,
+.crosspost-status li[data-status=queued] .service-badge { box-shadow: 0 0 0 2px var(--success, #2e7d32); }
+.crosspost-status .button {
+  min-height: 36px;
+  padding: 6px 14px;
+  box-shadow: var(--button-shadow);
+  transition: box-shadow .15s ease, transform .15s ease;
+}
+.crosspost-status .button:hover:not(:disabled) { box-shadow: var(--button-shadow-hover); }
+.crosspost-status .button:active:not(:disabled) { transform: translateY(1px); box-shadow: var(--button-shadow-pressed); }
+.crosspost-status-error { color: #a52a2a; font-size: .8rem; }
+@media (prefers-reduced-motion: reduce) { .crosspost-status .button { transition: none; } }

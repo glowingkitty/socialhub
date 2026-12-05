@@ -9,13 +9,15 @@ use serde_json::{json, Map, Value};
 pub const PREFERENCES: &str = "preferences";
 const ATTEMPTS: usize = 4;
 /// Settings this record may hold (small values only).
-const KEYS: [&str; 2] = ["hide_ai_media", "blocked_people"];
+const KEYS: [&str; 3] = ["hide_ai_media", "blocked_people", crate::crosspost::SETTING];
 /// At most this many blocked people, each an app person id of bounded length.
 const MAX_BLOCKED: usize = 500;
 const MAX_ID: usize = 80;
 
 fn valid(key: &str, value: &Value) -> bool {
     match key {
+        // The Buffer connection for cross-posting (crosspost.rs), the key included.
+        crate::crosspost::SETTING => crate::crosspost::valid_setting(value),
         "blocked_people" => {
             value.is_null()
                 || value.as_array().is_some_and(|ids| {

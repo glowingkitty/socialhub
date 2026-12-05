@@ -9,6 +9,7 @@ pub mod chat;
 mod chat_media_retirement;
 pub mod community_catalog;
 mod connection_codes;
+pub mod crosspost;
 pub mod csam;
 pub mod directory;
 pub mod error;
@@ -78,6 +79,7 @@ pub fn app(state: AppState) -> Router {
         .merge(reminders::router())
         .merge(media::router())
         .merge(social::router())
+        .merge(crosspost::router())
         .merge(share_links::router())
         .merge(gatherings::router())
         .merge(reports::router())

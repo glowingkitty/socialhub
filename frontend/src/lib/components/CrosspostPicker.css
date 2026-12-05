@@ -1,0 +1,59 @@
+.crosspost-picker {
+  display: grid;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--surface-soft);
+  font-size: .85rem;
+}
+.crosspost-head { font-weight: 600; font-size: .85rem; }
+.crosspost-picker > ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.crosspost-channel {
+  display: grid;
+  grid-template-columns: auto 28px 1fr;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-size: .9rem;
+}
+.crosspost-channel input { width: 20px; height: 20px; accent-color: var(--accent); }
+.crosspost-name { display: grid; min-width: 0; }
+.crosspost-name, .crosspost-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crosspost-problems { list-style: none; margin: 0 0 6px 30px; padding: 0; display: grid; gap: 2px; font-size: .8rem; line-height: 1.4; }
+.crosspost-problems li[data-level=block] { color: #a52a2a; }
+.crosspost-problems li[data-level=warn] { color: #8a5a00; }
+[data-theme=dark] .crosspost-problems li[data-level=block] { color: #ff9c8f; }
+[data-theme=dark] .crosspost-problems li[data-level=warn] { color: #f2c46b; }
+.crosspost-mode { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.crosspost-mode button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 99px;
+  background: var(--page);
+  color: var(--ink);
+  box-shadow: var(--button-shadow, var(--shadow));
+  transition: box-shadow .15s ease, transform .15s ease, color .15s ease;
+}
+.crosspost-mode button:hover { box-shadow: var(--button-shadow-hover, var(--shadow)); }
+.crosspost-mode button:active { transform: translateY(1px); box-shadow: var(--button-shadow-pressed, var(--shadow)); }
+.crosspost-mode button[aria-checked=true] { background: var(--ink); color: var(--inverse); }
+.crosspost-mode .crosspost-done { margin-inline-start: auto; }
+.crosspost-note, .crosspost-empty { color: var(--muted); font-size: .78rem; line-height: 1.4; }
+.composer-crosspost-summary { color: var(--muted); font-size: .8rem; line-height: 1.4; }
+.composer-crosspost-reason { color: var(--muted); font-size: .8rem; }
+.composer-tools > .composer-crosspost { position: relative; }
+.composer-crosspost .crosspost-count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--inverse);
+  font-size: .7rem;
+  line-height: 18px;
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) { .crosspost-mode button { transition: none; } }
