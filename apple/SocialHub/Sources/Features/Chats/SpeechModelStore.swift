@@ -286,9 +286,10 @@ final class SpeechModelStore {
 /// places finished files in the app group and reports progress.
 final class VozBackgroundDownloads: NSObject, BADownloadManagerDelegate, @unchecked Sendable {
     let folder: URL
-    @MainActor var onProgress: (Double) -> Void = { _ in }
-    @MainActor var onComplete: () -> Void = {}
-    @MainActor var onFailure: () -> Void = {}
+    /// Called on the main actor; set before `start()`.
+    var onProgress: @MainActor (Double) -> Void = { _ in }
+    var onComplete: @MainActor () -> Void = {}
+    var onFailure: @MainActor () -> Void = {}
     private let lock = NSLock()
     private var written: [String: Int64] = [:]
     private var finished = false
