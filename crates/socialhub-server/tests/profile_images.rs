@@ -137,6 +137,138 @@ fn public_and_private_images_are_checked_stored_and_shared() {
     assert_eq!(alice.profile_image("me", "private", "thumb").unwrap(), t);
 }
 
+/// docs/specs/profile-images.md "Sizes": small ≈160, medium ≈640 and large ≈2048 px.
+fn three(bg: [u8; 3], fg: [u8; 3], share: f64) -> [Vec<u8>; 3] {
+    [
+        picture(160, 120, bg, fg, share),
+        picture(640, 480, bg, fg, share),
+        picture(2048, 1536, bg, fg, share),
+    ]
+}
+
+#[test]
+fn pictures_are_stored_in_three_sizes_and_legacy_pictures_keep_working() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    connect(&mut alice, &mut bob);
+    let me = id(&alice.account);
+    let url = |size: &str| format!("/people/{me}/profile-image?size={size}");
+    let get = |size: &str| {
+        let r = s.request("GET", &url(size), None, json!(null));
+        assert_eq!(r.status(), 200, "size={size}");
+        r.bytes().unwrap().to_vec()
+    };
+
+    // A legacy public picture (two sizes): small is its thumb, medium and large its large one.
+    let (t, l) = pair(SKY, [60, 140, 60], 0.3);
+    alice.set_profile_image("public", &t, &l).unwrap();
+    assert_eq!(get("small"), t);
+    assert_eq!(get("thumb"), t);
+    assert_eq!(get("medium"), l);
+    assert_eq!(get("large"), l);
+    let status = alice.profile_image_status("me").unwrap();
+    assert_eq!(status["sizes"]["public"], 2);
+    assert_eq!(status["legacy"], true);
+
+    // Three sizes: each size returns its own bytes; the old `thumb` is the small one.
+    let [small, medium, large] = three(SKY, [60, 140, 60], 0.3);
+    let r = alice
+        .set_profile_image_sizes("public", &small, &medium, &large)
+        .unwrap();
+    assert_eq!(r["sizes"], 3);
+    assert_eq!(get("small"), small);
+    assert_eq!(get("thumb"), small);
+    assert_eq!(get("medium"), medium);
+    assert_eq!(get("large"), large);
+    assert_eq!(get(""), large);
+    assert_eq!(bob.profile_image(&me, "public", "medium").unwrap(), medium);
+    assert_eq!(
+        s.count(&format!(
+            "SELECT cardinality(objects)::bigint FROM profile_images WHERE account_id='{me}' AND kind='public'"
+        )),
+        3
+    );
+    let meta = bob.profile_image_status(&me).unwrap();
+    assert_eq!(meta["public"]["sizes"], 3);
+    assert_eq!(meta["sizes"]["public"], 3);
+    assert_eq!(meta["legacy"], false);
+
+    // A legacy private picture still decrypts, and maps medium and large to its large one.
+    let (pt, pl) = pair(SKY, SKIN, 0.2);
+    alice.set_profile_image("private", &pt, &pl).unwrap();
+    assert_eq!(alice.profile_image_status("me").unwrap()["legacy"], true);
+    alice.sync_peer_cards().unwrap();
+    bob.sync_peer_cards().unwrap();
+    assert_eq!(bob.profile_image(&me, "private", "small").unwrap(), pt);
+    assert_eq!(bob.profile_image(&me, "private", "medium").unwrap(), pl);
+    assert_eq!(bob.profile_image(&me, "private", "large").unwrap(), pl);
+    assert_eq!(
+        bob.profile_image_status(&me).unwrap()["sizes"]["private"],
+        2
+    );
+
+    // Three private sizes: each encrypted with its own key, ciphertext only on the server.
+    let [small, medium, large] = three(SKY, SKIN, 0.2);
+    let r = alice
+        .set_profile_image_sizes("private", &small, &medium, &large)
+        .unwrap();
+    assert_eq!(r["sizes"], 3);
+    let stored = s.json(&format!(
+        "SELECT json_build_object('objects',p.objects,'hashes',c.sha256s) FROM profile_images p JOIN image_checks c ON c.id=p.check_id WHERE p.account_id='{me}' AND p.kind='private'"
+    ));
+    let objects = stored["objects"].as_array().unwrap();
+    assert_eq!(objects.len(), 3);
+    assert_eq!(stored["hashes"].as_array().unwrap().len(), 3);
+    for (object, plain) in objects.iter().zip([&small, &medium, &large]) {
+        let blob = s.object(&format!("media-{}-000000", object.as_str().unwrap()));
+        assert!(
+            !blob
+                .windows(16)
+                .any(|w| plain.windows(16).next() == Some(w)),
+            "ciphertext only"
+        );
+        assert!(image::load_from_memory(&blob).is_err());
+    }
+    let own = alice.profile_image_status("me").unwrap();
+    assert_eq!(own["sizes"], json!({"public":3,"private":3}));
+    assert_eq!(own["legacy"], false);
+    let card = alice.state["profile"]["image"].clone();
+    let keys: Vec<&str> = ["thumb", "medium", "large"]
+        .iter()
+        .map(|f| card[*f]["key"].as_str().unwrap())
+        .collect();
+    assert!(
+        keys[0] != keys[1] && keys[1] != keys[2] && keys[0] != keys[2],
+        "each size has its own key"
+    );
+    alice.sync_peer_cards().unwrap();
+    bob.sync_peer_cards().unwrap();
+    assert_eq!(bob.profile_image(&me, "private", "small").unwrap(), small);
+    assert_eq!(bob.profile_image(&me, "private", "thumb").unwrap(), small);
+    assert_eq!(bob.profile_image(&me, "private", "medium").unwrap(), medium);
+    assert_eq!(bob.profile_image(&me, "private", "large").unwrap(), large);
+    assert_eq!(
+        bob.profile_image_status(&me).unwrap()["sizes"]["private"],
+        3
+    );
+    // A new device of Alice restores all three sizes from her encrypted record.
+    alice.restore_profile_image().unwrap();
+    assert_eq!(
+        alice.profile_image("me", "private", "medium").unwrap(),
+        medium
+    );
+    // Four variants are refused.
+    let four: Vec<String> = [&small, &medium, &large, &large]
+        .iter()
+        .map(socialhub_client_core::encoded)
+        .collect();
+    fail(
+        alice.post_json("/images/check", json!({"kind":"public","variants":four})),
+        "invalid_image",
+    );
+}
+
 #[test]
 fn private_images_must_show_a_real_face_and_no_image_may_be_explicit() {
     let s = system();

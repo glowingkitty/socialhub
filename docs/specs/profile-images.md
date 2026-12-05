@@ -12,11 +12,12 @@ decisions of 28 Nov 2026.
   - **Private image**: shown only to people the account has met. It must be a clear photo of the
     person's face, so people they met can recognise them later. AI-generated pictures are refused.
 - Both are processed on the device like post photos: orientation fixed, metadata (EXIF, GPS)
-  stripped by re-encoding, a ≈480 px thumb and a ≈1280 px large JPEG.
+  stripped by re-encoding, in three JPEG sizes (see "Sizes" below).
 
 ## Checked once, before anything is saved
 
-`POST /images/check {kind, variants:[thumb, large]}` (accounts only, not while suspended) runs,
+`POST /images/check {kind, variants:[small, medium, large]}` (1–3 variants, smallest first;
+older apps send `[thumb, large]`; accounts only, not while suspended) runs,
 in order, and stores **only the outcome and the SHA-256 of each variant** (`image_checks`):
 
 1. The variants must show the same picture (perceptual hash), else `image_variants_mismatch`.
@@ -31,6 +32,49 @@ in order, and stores **only the outcome and the SHA-256 of each variant** (`imag
 
 The private image is sent to this endpoint once over TLS **before** it is encrypted. The server
 keeps no copy, not even after a CSAM match (only hashes and report metadata).
+
+## Sizes
+
+Owner request of 5 Dec 2026 (the full-screen picture was blurry: only ≈480/≈1280 px existed).
+Every profile picture, private and public, is prepared **on the device** in three sizes, each
+checked, stored and (private) encrypted with its own key:
+
+| Size | Edge | Where |
+| --- | --- | --- |
+| small | ≈160 px, short edge | post authors, People and chat list rows, chat headers, the own top-bar avatar |
+| medium | ≈640 px, short edge | the large circle on a profile page, People cards, the photo pickers' circles |
+| large | ≈2048 px, long edge | the full-screen view when the picture is tapped |
+
+- Small and medium are sized by the short edge (an avatar shows the centred square; a very wide
+  picture stays within 4× the edge), large by the long edge; nothing is upscaled. Byte ceilings
+  256 KiB / 1 MiB / 3.5 MB (JPEG quality steps down; the server accepts ≤ 4 MiB per variant).
+  Web `lib/profile-picture-sizes.ts` (`profilePictureSize`, `avatarSizeFor`), Apple
+  `ProfileImageLimits.pictureSize` and `ProfileImageSize.forAvatar` (kit).
+- Retina aware: a place picks the size from its drawn size times the screen scale (≤ 160 device
+  px small, ≤ 640 medium, else large). A 40 pt avatar on a 3× screen is still small.
+- Loading: the small size is what every person carries (`Person.avatar` / `picture`); medium and
+  large are loaded once on demand and cached (web `useAvatarSrc` with
+  `profileImages.sized`, Apple `LiveSession.profileImagePath`). The small one shows meanwhile, so
+  nothing waits or shifts. After an upload the device keeps its own three sizes (no download).
+- API: `GET /people/{id}/profile-image?size=small|medium|large` (`thumb` = small for older apps;
+  no size = large); `meta.public.sizes` is 3 or 2. Core `profile_image(person, kind, size)` takes
+  the same names; `profile_image_status` adds `sizes: {public, private}` (3, 2 or null) and
+  `legacy` (any own/shown picture with two sizes). `set_profile_image_sizes(kind, small, medium,
+  large)`; web-core op `profile_image_set {kind, small, medium}` + the large bytes (older apps:
+  `{kind, thumb}` + large).
+- Private manifests keep the field names older apps read: `{check_id, thumb, medium, large}`,
+  where `thumb` is the small size. A card or record without `medium` is a legacy picture and still
+  valid. The QR photo is cut from medium (a legacy picture: its thumb). Verification still compares
+  against the `large` variant's hash.
+- **Backfill (decision of 5 Dec 2026): nothing is regenerated on the server** (the private picture
+  is end-to-end encrypted, and re-encoding the public one would mean a new check). A picture saved
+  before the three sizes has two variants and maps small → thumb (≈480), medium → large (≈1280),
+  large → large. On the own profile one gentle line asks the owner to upload it again ("Upload
+  your picture again for a sharper full-screen view.", with Replace opening the picture sheet;
+  web `LegacyPicturePrompt`, the line in the picture sheet; Apple `LegacyPicturePrompt`). Uploading
+  again also ends an existing profile verification, as any new private picture does.
+- Group photos keep their two sizes (`[thumb, large]`); the server accepts 1–3 variants for every
+  kind.
 
 ## Storage and sharing
 
@@ -81,7 +125,9 @@ of 30 Nov 2026.
   Reposition, Remove, or Add). Tapping the own picture opens the same kind of sheet for the
   two profile pictures. Guests have none.
 - Prepared on the device like the photos (orientation fixed, EXIF/GPS dropped by re-encoding):
-  the whole picture at ≈640 px (People cards) and ≈1600 px (profile header). The visible areas
+  the whole picture at ≈640 px (People cards) and ≈2048 px (profile header and the full-screen
+  background view; ≈1600 px before 5 Dec 2026, raised because full screen on a 2× desktop or iPad
+  was visibly soft; older backgrounds keep their 1600 px variant). The visible areas
   are chosen afterwards for both shapes, the profile header (wide, cut by its circle) and the
   square People card: `crop = {header:{x,y,zoom}, card:{x,y,zoom}}`, focus point in permille
   of the picture and zoom in percent (100–400) over "cover" (integers: records and peer cards

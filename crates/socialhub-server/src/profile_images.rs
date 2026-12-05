@@ -95,7 +95,9 @@ fn valid_crop(crop: &Value) -> bool {
 #[serde(deny_unknown_fields)]
 struct CheckRequest {
     kind: String,
-    /// The processed variants, smallest first (thumb, large), base64.
+    /// The processed variants, smallest first, base64: profile pictures `[small ≈160,
+    /// medium ≈640, large ≈2048]` (older clients: `[thumb ≈480, large ≈1280]`), backgrounds
+    /// `[card, header]`, group photos `[thumb, large]`.
     variants: Vec<String>,
 }
 
@@ -103,8 +105,11 @@ fn reject(code: &str) -> ApiError {
     ApiError::new(422, code)
 }
 
+/// Most variants of one picture (profile pictures: small, medium, large).
+const MAX_VARIANTS: usize = 3;
+
 fn decode_variants(variants: &[String]) -> Result<Vec<Vec<u8>>> {
-    if variants.is_empty() || variants.len() > 2 {
+    if variants.is_empty() || variants.len() > MAX_VARIANTS {
         return Err(ApiError::invalid("invalid_image"));
     }
     variants
@@ -343,6 +348,10 @@ async fn set_public(
         s.objects.put(&object_key(&a.id, i), bytes).await?;
         objects.push(object_key(&a.id, i));
     }
+    // A picture with fewer sizes than the one it replaces: its extra objects go.
+    for i in raw.len()..MAX_VARIANTS {
+        let _ = s.objects.delete(&object_key(&a.id, i)).await;
+    }
     let v: (i64,) = sqlx::query_as("INSERT INTO profile_images(account_id,kind,check_id,objects,ai_generated,ai,updated_at)VALUES($1,'public',$2,$3,$4,$5,$6) ON CONFLICT(account_id,kind) DO UPDATE SET check_id=excluded.check_id,objects=excluded.objects,ai_generated=excluded.ai_generated,ai=excluded.ai,version=profile_images.version+1,updated_at=excluded.updated_at RETURNING version")
         .bind(&a.id).bind(&d.check_id).bind(&objects).bind(result["ai_generated"].as_f64()).bind(result["ai"] == true).bind(s.now())
         .fetch_one(&s.pool).await?;
@@ -355,7 +364,8 @@ async fn set_public(
 #[serde(deny_unknown_fields)]
 struct PrivateUpload {
     check_id: String,
-    /// The encrypted media objects (thumb, large) the client uploaded with purpose `profile`.
+    /// The encrypted media objects (one per checked variant, smallest first) the client uploaded
+    /// with purpose `profile`.
     object_ids: Vec<String>,
 }
 
@@ -424,7 +434,21 @@ struct SizeQuery {
     size: Option<String>,
 }
 
-/// The published profile image, including for signed-out visitors: `size=thumb|large`.
+/// Which stored variant serves a requested size (docs/specs/profile-images.md "Sizes"):
+/// `small` (alias `thumb`, older clients) the first, `large` (and no size) the last, `medium` the
+/// middle one of three. A picture saved before the three sizes has two variants (≈480 and
+/// ≈1280 px): small is its thumb, medium and large are its large one.
+pub fn variant_index(size: Option<&str>, count: usize) -> usize {
+    let last = count.saturating_sub(1);
+    match size {
+        Some("small" | "thumb") => 0,
+        Some("medium") if count >= 3 => 1,
+        _ => last,
+    }
+}
+
+/// The published profile image, including for signed-out visitors:
+/// `size=small|medium|large` (`thumb` = small).
 async fn public_image(
     State(s): State<AppState>,
     Path(id): Path<String>,
@@ -438,11 +462,7 @@ async fn public_image(
     .fetch_optional(&s.pool)
     .await?;
     let objects = objects.ok_or_else(ApiError::unavailable)?;
-    let key = if q.size.as_deref() == Some("thumb") {
-        objects.first()
-    } else {
-        objects.last()
-    };
+    let key = objects.get(variant_index(q.size.as_deref(), objects.len()));
     let bytes = s
         .objects
         .get(key.ok_or_else(ApiError::unavailable)?)
@@ -466,21 +486,25 @@ async fn meta(
 ) -> Result<Json<Value>> {
     let viewer = current_device(&s, &h).await?;
     opaque_id(&id)?;
-    type Row = (String, i64, bool, Option<f64>, Option<Value>);
+    type Row = (String, i64, bool, Option<f64>, Option<Value>, i32);
     let rows: Vec<Row> = sqlx::query_as(
-        "SELECT kind,version,ai,ai_generated,crop FROM profile_images WHERE account_id=$1",
+        "SELECT kind,version,ai,ai_generated,crop,coalesce(cardinality(objects),0) FROM profile_images WHERE account_id=$1",
     )
     .bind(&id)
     .fetch_all(&s.pool)
     .await?;
     let mut out =
         json!({"public":null,"private":false,"background":null,"private_background":false});
-    for (kind, version, ai, score, crop) in rows {
+    for (kind, version, ai, score, crop, sizes) in rows {
         if kind == BACKGROUND {
             out["background"] = json!({"version":version,"ai":ai,"crop":crop});
         }
         match kind.as_str() {
-            "public" => out["public"] = json!({"version":version,"ai":ai,"ai_generated":score}),
+            // `sizes`: 3 (small, medium, large) or 2 for a picture saved before the three sizes.
+            "public" => {
+                out["public"] =
+                    json!({"version":version,"ai":ai,"ai_generated":score,"sizes":sizes})
+            }
             "private" => out["private"] = json!(true),
             PRIVATE_BACKGROUND => out["private_background"] = json!(true),
             _ => {}
@@ -655,4 +679,34 @@ async fn public_background(
         .header(header::CONTENT_TYPE, mime)
         .body(Body::from(bytes))
         .map_err(|_| ApiError::new(500, "internal_error"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::variant_index;
+
+    #[test]
+    fn sizes_pick_the_right_variant_and_legacy_pictures_their_best_copy() {
+        // Three sizes: small, medium, large (no size: large).
+        for (size, i) in [
+            (Some("small"), 0),
+            (Some("thumb"), 0),
+            (Some("medium"), 1),
+            (Some("large"), 2),
+            (None, 2),
+            (Some("other"), 2),
+        ] {
+            assert_eq!(variant_index(size, 3), i, "{size:?}");
+        }
+        // A legacy picture (thumb ≈480, large ≈1280): medium and large are its large one.
+        for (size, i) in [
+            (Some("small"), 0),
+            (Some("thumb"), 0),
+            (Some("medium"), 1),
+            (Some("large"), 1),
+        ] {
+            assert_eq!(variant_index(size, 2), i, "{size:?}");
+        }
+        assert_eq!(variant_index(Some("medium"), 1), 0);
+    }
 }

@@ -1543,13 +1543,22 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 json!({})
             }
-            // Profile images (accounts only): `bytes` = the large variant, `thumb` = base64 of
-            // the ≈480 px variant; both are checked by the server before they are saved.
+            // Profile images (accounts only, docs/specs/profile-images.md "Sizes"): `bytes` = the
+            // large variant (≈2048 px), `small` (≈160) and `medium` (≈640) base64; all are
+            // checked by the server before they are saved. Older apps send `thumb` (≈480) and a
+            // ≈1280 px large one instead: that two-size picture is still saved.
             "profile_image_set" => {
                 let kind = arg(args, "kind")?.to_owned();
-                let thumb = clean_media(&socialhub_client_core::decoded(&args["thumb"])?, false)?;
                 let large = clean_media(bytes.context("missing_bytes")?, false)?;
-                let r = self.authed(|c| c.set_profile_image(&kind, &thumb, &large))?;
+                let variant =
+                    |field: &str| clean_media(&socialhub_client_core::decoded(&args[field])?, false);
+                let r = if args["medium"].is_string() {
+                    let (small, medium) = (variant("small")?, variant("medium")?);
+                    self.authed(|c| c.set_profile_image_sizes(&kind, &small, &medium, &large))?
+                } else {
+                    let thumb = variant("thumb")?;
+                    self.authed(|c| c.set_profile_image(&kind, &thumb, &large))?
+                };
                 if kind == "private" {
                     let _ = self.authed(|c| c.sync_peer_cards());
                 }
@@ -1816,7 +1825,8 @@ impl<T: Transport + Clone> Session<T> {
         }
     }
     /// A profile image's bytes (`person` "me" or an account id; `kind` public/private;
-    /// `size` thumb/large). A peer's private image is verified against its server check.
+    /// `size` small/medium/large, `thumb` = small). A private image is verified against its
+    /// server check.
     pub fn profile_image(&mut self, person: &str, kind: &str, size: &str) -> Result<Vec<u8>> {
         self.authed(|c| c.profile_image(person, kind, size))
     }

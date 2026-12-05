@@ -413,7 +413,8 @@ pub unsafe extern "C" fn sh_core_post_media(
 }
 
 /// A profile image's bytes (`person` "me" or an account id, `kind` "public"/"private",
-/// `size` "thumb"/"large"); NULL with `*error` set (free it) on failure.
+/// `size` "small"/"medium"/"large", "thumb" = small; a picture saved before the three sizes
+/// serves medium and large from its large variant); NULL with `*error` set (free it) on failure.
 ///
 /// # Safety
 /// As `sh_core_contact_photo`.

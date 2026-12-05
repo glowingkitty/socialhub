@@ -502,11 +502,7 @@ impl<T: Transport> Client<T> {
             "invalid_card"
         );
         let (name, private_name) = card_names(&plain)?;
-        let image = if plain["image"].is_object()
-            && crate::media::validate_manifest(&plain["image"]["thumb"]).is_ok()
-            && crate::media::validate_manifest(&plain["image"]["large"]).is_ok()
-            && plain["image"]["check_id"].is_string()
-        {
+        let image = if crate::profile_image::valid_private_image(&plain["image"]) {
             plain["image"].clone()
         } else {
             Value::Null

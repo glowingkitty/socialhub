@@ -9,31 +9,85 @@ use std::collections::BTreeMap;
 
 const PRIVATE_PROFILE: &str = "private_profile";
 
+/// Sizes of a profile picture (docs/specs/profile-images.md "Sizes"), smallest first, as the
+/// device prepares them: small ≈160 px (list and post avatars), medium ≈640 px (the profile
+/// circle, chat header), large ≈2048 px (full screen). Pictures saved before 5 Dec 2026 have two:
+/// a ≈480 px thumb and a ≈1280 px large one.
+pub const PROFILE_IMAGE_SIZES: [&str; 3] = ["small", "medium", "large"];
+
+/// The manifest field of a private picture that serves `size` (`small`/`thumb`, `medium`,
+/// `large`). Private pictures keep the field names older clients read: `thumb` holds the small
+/// variant (≈160 px, or ≈480 px in a legacy picture), `large` the largest; `medium` exists only
+/// in three-size pictures, and a legacy one serves medium from its large variant.
+pub(crate) fn private_size_field(image: &Value, size: &str) -> &'static str {
+    match size {
+        "small" | "thumb" => "thumb",
+        "medium" if image["medium"].is_object() => "medium",
+        _ => "large",
+    }
+}
+
+/// How many sizes a private picture record or card carries (3, or 2 for a legacy one).
+pub(crate) fn private_image_sizes(image: &Value) -> usize {
+    if image["medium"].is_object() {
+        3
+    } else {
+        2
+    }
+}
+
+/// A private picture as a peer card or the owner's record carries it: the check id and the
+/// `thumb` and `large` manifests, plus `medium` in a three-size picture (older cards have none).
+pub(crate) fn valid_private_image(image: &Value) -> bool {
+    image.is_object()
+        && image["check_id"].is_string()
+        && crate::media::validate_manifest(&image["thumb"]).is_ok()
+        && crate::media::validate_manifest(&image["large"]).is_ok()
+        && (image["medium"].is_null() || crate::media::validate_manifest(&image["medium"]).is_ok())
+}
+
 impl<T: Transport> Client<T> {
-    /// Check and save a profile image: `kind` is `public` or `private`, `thumb` ≈480 px and
-    /// `large` ≈1280 px, both already processed on the device. A rejected image fails with the
+    /// Check and save a profile picture in the three sizes (small ≈160, medium ≈640, large
+    /// ≈2048 px), all already processed on the device. A rejected picture fails with the
     /// server's reason (`422: image_no_face`, `image_ai_generated`, `image_explicit`, …).
+    pub fn set_profile_image_sizes(
+        &mut self,
+        kind: &str,
+        small: &[u8],
+        medium: &[u8],
+        large: &[u8],
+    ) -> Result<Value> {
+        self.set_profile_image_variants(kind, &[small, medium, large])
+    }
+
+    /// The older two-size upload (`thumb` ≈480 px, `large` ≈1280 px), still accepted so older
+    /// apps keep working; such a picture is shown with the "upload again" hint.
     pub fn set_profile_image(&mut self, kind: &str, thumb: &[u8], large: &[u8]) -> Result<Value> {
+        self.set_profile_image_variants(kind, &[thumb, large])
+    }
+
+    fn set_profile_image_variants(&mut self, kind: &str, variants: &[&[u8]]) -> Result<Value> {
         ensure!(!self.is_anonymous(), "account_required");
         ensure!(matches!(kind, "public" | "private"), "invalid_image_kind");
-        let check = self.post_json(
-            "/images/check",
-            json!({"kind":kind,"variants":[encoded(thumb),encoded(large)]}),
-        )?;
+        ensure!(matches!(variants.len(), 2 | 3), "invalid_image");
+        let wire: Vec<String> = variants.iter().map(encoded).collect();
+        let check = self.post_json("/images/check", json!({"kind":kind,"variants":wire}))?;
         let check_id = text(&check["check_id"])?.to_owned();
         if kind == "public" {
             let r = self.call(
                 "PUT",
                 "/me/profile-image/public",
-                Some(json!({"check_id":check_id,"variants":[encoded(thumb),encoded(large)]})),
+                Some(json!({"check_id":check_id,"variants":wire})),
                 BTreeMap::new(),
             )?;
             self.state["profile"]["public_image"] = json!({"version":r["version"],"ai":r["ai"]});
             self.persist()?;
-            return Ok(json!({"kind":"public","ai":r["ai"],"version":r["version"]}));
+            return Ok(
+                json!({"kind":"public","ai":r["ai"],"version":r["version"],"sizes":variants.len()}),
+            );
         }
         let mut manifests = vec![];
-        for bytes in [thumb, large] {
+        for bytes in variants.iter().copied() {
             let mut source = crate::media::MemorySource(bytes);
             let m = self.prepare_media(&mut source, "profile", None, None)?;
             self.upload_media(&m, &mut crate::media::MemorySource(bytes))?;
@@ -46,10 +100,16 @@ impl<T: Transport> Client<T> {
             Some(json!({"check_id":check_id,"object_ids":ids})),
             BTreeMap::new(),
         )?;
-        let image = json!({"check_id":check_id,"thumb":manifests[0],"large":manifests[1]});
+        let mut image = json!({"check_id":check_id,"thumb":manifests[0]});
+        if manifests.len() == 3 {
+            image["medium"] = manifests[1].clone();
+        }
+        image["large"] = manifests[manifests.len() - 1].clone();
         self.store_private_image(image)?;
-        self.publish_qr_photo(Some(thumb))?;
-        Ok(json!({"kind":"private"}))
+        // The QR photo is cut from the medium size (larger than the QR photo; a legacy
+        // picture's ≈480 px thumb is too).
+        self.publish_qr_photo(Some(variants[variants.len() - 2]))?;
+        Ok(json!({"kind":"private","sizes":variants.len()}))
     }
 
     /// Remember the private image locally, in the owner's encrypted record (other devices) and
@@ -134,7 +194,13 @@ impl<T: Transport> Client<T> {
         let photo = self.card_image();
         let id = &photo["thumb"]["object_id"];
         if id.is_string() && self.state["qr_photo_source"] != *id {
-            let bytes = self.profile_image("me", "private", "thumb")?;
+            // Medium (≈640 px) is larger than the QR photo; a legacy picture's thumb (≈480) too.
+            let size = if photo["medium"].is_object() {
+                "medium"
+            } else {
+                "small"
+            };
+            let bytes = self.profile_image("me", "private", size)?;
             self.publish_qr_photo(Some(&bytes))?;
         } else if id.is_null() && self.state["qr_photo_source"].is_string() {
             self.publish_qr_photo(None)?;
@@ -160,8 +226,10 @@ impl<T: Transport> Client<T> {
     }
 
     /// Bytes of a profile image: `person` is `me` or an account id, `kind` `public`/`private`,
-    /// `size` `thumb`/`large`. A peer's private image is verified against the server's check
-    /// (it passed, and these exact bytes were checked) before it is returned.
+    /// `size` `small`/`medium`/`large` (`thumb` = small, for older callers). A legacy picture
+    /// (two sizes) serves medium and large from its large variant. A private image (own or a
+    /// peer's) is verified against the server's check (it passed, and these exact bytes were
+    /// checked) before it is returned.
     pub fn profile_image(&mut self, person: &str, kind: &str, size: &str) -> Result<Vec<u8>> {
         let me = self.account["id"].as_str().unwrap_or("").to_owned();
         let id = if person == "me" {
@@ -185,7 +253,7 @@ impl<T: Transport> Client<T> {
             self.state["peer_images"][&id].clone()
         };
         ensure!(!image.is_null(), "404: profile_image_unavailable");
-        let manifest = image[if size == "thumb" { "thumb" } else { "large" }].clone();
+        let manifest = image[private_size_field(&image, size)].clone();
         crate::media::validate_manifest(&manifest)?;
         let check = self.get(&format!("/images/checks/{}", text(&image["check_id"])?))?;
         ensure!(
@@ -225,6 +293,9 @@ impl<T: Transport> Client<T> {
     }
 
     /// Which images exist: own private image locally, public image metadata from the server.
+    /// `sizes` says how many sizes each picture has (3, or 2 for one saved before the three
+    /// sizes; null without one) and `legacy` is true when any of them has only two, so the apps
+    /// can ask the owner to upload it again for a sharp full-screen view.
     pub fn profile_image_status(&mut self, person: &str) -> Result<Value> {
         let id = if person == "me" {
             self.account["id"].as_str().unwrap_or("").to_owned()
@@ -233,14 +304,35 @@ impl<T: Transport> Client<T> {
         };
         let meta = self.get(&format!("/people/{id}/profile-image/meta"))?;
         let own = person == "me";
-        let private_local = if own {
-            !self.state["profile"]["image"].is_null()
+        let private_image = if own {
+            self.state["profile"]["image"].clone()
         } else {
-            !self.state["peer_images"][&id].is_null()
+            self.state["peer_images"][&id].clone()
         };
+        let private_local = !private_image.is_null();
         // Profile verification: only for the private image this device shows (see verification.rs).
         let verified = self.verified_for(&id, own, &meta);
-        Ok(json!({"public":meta["public"],"private":private_local,"verified":verified}))
+        let public_sizes = if meta["public"].is_object() {
+            // Servers before the three sizes don't report it: their pictures have two.
+            json!(meta["public"]["sizes"].as_u64().unwrap_or(2))
+        } else {
+            Value::Null
+        };
+        let private_sizes = if private_local {
+            json!(private_image_sizes(&private_image))
+        } else {
+            Value::Null
+        };
+        let legacy = [&public_sizes, &private_sizes]
+            .iter()
+            .any(|n| n.as_u64().is_some_and(|n| n < 3));
+        Ok(json!({
+            "public":meta["public"],
+            "private":private_local,
+            "verified":verified,
+            "sizes":{"public":public_sizes,"private":private_sizes},
+            "legacy":legacy,
+        }))
     }
 }
 
@@ -459,4 +551,62 @@ fn qr_thumbnail(bytes: &[u8]) -> Result<Vec<u8>> {
         }
     }
     anyhow::bail!("photo_too_large")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use socialhub_crypto::stream::{self, CHUNK_SIZE, PREFIX};
+
+    /// A well-formed media manifest of `size` bytes (keys are zeros; only the shape matters).
+    fn manifest(size: u64, n: u8) -> Value {
+        let id = format!("00000000-0000-4000-8000-0000000000{n:02}");
+        json!({
+            "v":1,"kind":"media","object_id":id,"size":size,"chunk_size":CHUNK_SIZE,
+            "chunk_count":stream::chunk_count(size),"key":encoded([0u8; 32]),
+            "prefix":encoded(vec![0u8; PREFIX]),"sha256":"ab".repeat(32),
+            "context":{"object_id":id,"size":size},
+        })
+    }
+    fn three() -> Value {
+        json!({"check_id":"c","thumb":manifest(10,1),"medium":manifest(20,2),"large":manifest(30,3)})
+    }
+    fn legacy() -> Value {
+        json!({"check_id":"c","thumb":manifest(10,1),"large":manifest(30,3)})
+    }
+
+    #[test]
+    fn three_size_pictures_serve_each_size() {
+        let image = three();
+        assert_eq!(private_size_field(&image, "small"), "thumb");
+        assert_eq!(private_size_field(&image, "thumb"), "thumb");
+        assert_eq!(private_size_field(&image, "medium"), "medium");
+        assert_eq!(private_size_field(&image, "large"), "large");
+        assert_eq!(private_image_sizes(&image), 3);
+        assert!(valid_private_image(&image));
+    }
+
+    #[test]
+    fn legacy_pictures_map_medium_and_large_to_their_large_variant() {
+        let image = legacy();
+        assert_eq!(private_size_field(&image, "small"), "thumb");
+        assert_eq!(private_size_field(&image, "medium"), "large");
+        assert_eq!(private_size_field(&image, "large"), "large");
+        assert_eq!(private_image_sizes(&image), 2);
+        assert!(valid_private_image(&image), "older cards stay valid");
+    }
+
+    #[test]
+    fn broken_private_pictures_are_refused() {
+        let mut bad = three();
+        bad["medium"] = json!({"v":1});
+        assert!(!valid_private_image(&bad));
+        let mut no_check = three();
+        no_check["check_id"] = Value::Null;
+        assert!(!valid_private_image(&no_check));
+        let mut no_large = legacy();
+        no_large["large"] = Value::Null;
+        assert!(!valid_private_image(&no_large));
+        assert!(!valid_private_image(&Value::Null));
+    }
 }
