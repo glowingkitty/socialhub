@@ -102,6 +102,13 @@ is implemented on web and Apple (status in D below). How Voz is wired and why:
   Engine, 10–30 s; pre-loaded right after the download), and dropped on a memory warning.
 
 **B. Delivery**
+- **Parked on 5 Dec 2026** (`dd874d28`): the TestFlight archive failed because the App IDs'
+  profiles lack the App Group `group.dev.socialhub.app`, which automatic signing with the API key
+  can't register. The extension, its App Group and the `BA*` Info.plist keys are parked in
+  `apple/project.yml`; meanwhile the app downloads the model itself with the SDK's `Voz.download`
+  from Hugging Face while it is open (same files, same source). To restore: in the developer
+  portal add the App Group `group.dev.socialhub.app` to the App IDs `dev.socialhub.app` and
+  `dev.socialhub.app.assets`, then un-park the three blocks in `apple/project.yml`.
 - A Background Assets extension (`apple/SocialHubAssets`, ExtensionKit, self-hosted/unmanaged,
   embedded in the iOS and macOS apps) runs at install, update and periodically. It returns one
   non-essential `BAURLDownload` per missing model file (18 files, 336,665,673 bytes, Hugging Face

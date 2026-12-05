@@ -17,7 +17,7 @@ Update the text for every new version.
 - "Not sent · Retry" on a device you signed in to recently: the chat now says "This device is being added to this chat" until the other person or another of your devices opens SocialHub, then what failed is sent by itself.
 - Groups: + > New group: name first, then Invite people (your 4 latest chats, search, or Skip). Max 20 members. In a group, Invite people at the top gives link, QR, Share; admins Accept or Decline requests there, or allow "Anyone with the link". Open a link elsewhere and join, also without an account.
 - Cross-posting through Buffer (needs an account): Settings > Connected accounts > Buffer, paste a Buffer API key. In the composer with Everyone, "Also post to…" shows your channels and each platform's limits; your post then shows sent, queued or failed with Retry.
-- Voice transcripts (on device): the model downloads by itself after install. A sent voice message shows its transcript below; received ones without one get it with no tap.
+- Voice transcripts (on device): the model (337 MB, from Hugging Face) downloads by itself after the first launch; keep the app open until it finishes (Settings shows the progress). A sent voice message shows its transcript below; received ones without one get it with no tap.
 - Call transcription: in a call tap Transcribe; the other person must Allow. While on, the button glows for both; either can stop it. After the call the chat shows "Call transcript" with its sections. Before the speech model has downloaded, Transcribe is greyed out; tap it for why (you can still Allow).
 - Apple Watch rebuilt: tap the pill, turn the Crown, wait. Try the QR, hold a post picture, hold the mic.
 <!-- what-to-test:end -->
