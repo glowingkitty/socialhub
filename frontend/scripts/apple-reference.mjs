@@ -364,6 +364,15 @@ export const STATES = [
   { id: "chat-info-block-confirm", hash: "chats", fresh: true,
     click: ['.chat-item[aria-label*="Lena"]', 'role=button[name="Chat info"]', 'role=button[name="Block Lena"]'],
     measure: [".confirm-sheet", ".confirm-sheet button"] },
+  { id: "chat-blocked", hash: "chats", fresh: true,
+    click: ['.chat-item[aria-label*="Lena"]', 'role=button[name="Chat info"]', 'role=button[name="Block Lena"]'],
+    steps: [{ click: '.confirm-sheet >> role=button[name="Block"s]' },
+      { click: 'role=button[name="Back to the chat with Lena"]' }],
+    measure: [".chat-blocked", ".chat-blocked button"] },
+  // Profile Share (owner, 5 Dec 2026): Apple ProfileShareSheet.
+  { id: "profile-share", hash: "chats", fresh: true,
+    click: ['.chat-item[aria-label*="Lena"]', ".chat-header .partner", 'role=button[name="Share"s]'],
+    measure: [".profile-share", ".post-share-qr", ".post-share-link"] },
   { id: "chat-emoji", hash: "chats", click: [".chat-item", "[data-component=MessageComposer] .emoji"], measure: [".emoji-panel", ".emoji-search", ".categories .category", ".panel-heading", ".emoji-cell", ".panel-tabs", ".panel-tab"] },
   // Chat swipe actions, released partway so the row snaps open (lena: Archive/Delete/Mute
   // on the left, Unread/Pin/Remind on the right).

@@ -126,7 +126,7 @@ final class MessageRequestsUITests: SocialHubUITestCase {
         let hint = any(app, "request-chat-hint")
         waitFor(hint)
         XCTAssertEqual(hint.label, "Amina hasn’t met you yet: your first message goes as a request (text only, up to 500 characters).")
-        XCTAssertFalse(app.buttons["Chat options"].exists)
+        XCTAssertFalse(app.buttons["chat-info-open"].exists)
         XCTAssertFalse(any(app, "request-chat-waiting").exists)
         snapshot(app, "\(device)-light-request-chat-draft")
 

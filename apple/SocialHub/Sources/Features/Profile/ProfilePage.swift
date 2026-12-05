@@ -26,7 +26,7 @@ import SwiftUI
 import SocialHubKit
 
 enum ProfilePageSheet: Equatable {
-    case meet, remove
+    case meet, remove, share
 }
 
 /// Kept while a post, event or project detail covers the profile.
@@ -447,6 +447,12 @@ struct ProfilePage: View {
     /// ProfilePage `onEditPicture` / `onEditBackground`).
     private var ownMediaEditable: Bool { own && model.guest.live?.profileImagesAvailable == true }
 
+    /// Share: someone else's public profile, never yours, a sample filler or a saved contact, and
+    /// not for guests (web ProfilePage `onShare`).
+    private func canShare(_ person: Person) -> Bool {
+        !own && !model.isFiller(person: person) && PublicProfileShare.canShare(person, viewerIsGuest: model.guest.active)
+    }
+
     private func openMediaSheet(_ kind: ProfileMediaKind, origin: CGRect? = nil) {
         Haptics.tap()
         model.profilePictureOrigin = origin
@@ -481,13 +487,22 @@ struct ProfilePage: View {
                         model.profileToggleFollow(person.id)
                     }
                 }
+                // Share their PUBLIC profile (owner, 5 Dec 2026): only for signed-up users who
+                // have one (SocialHubKit PublicProfileShare; web ProfileHeader `onShare`).
+                if canShare(person) {
+                    ProfileSideAction(label: "Share", glyph: .share, identifier: "profile-share-open",
+                                      accessibility: "Share") {
+                        Haptics.tap()
+                        sheet = .share
+                    }
+                }
                 // Hidden for people who don't take message requests (docs/specs/message-requests.md).
                 if person.connected || person.messageRequests != false {
                     messageAction(person)
                 }
                 connection(person)
             }
-            .frame(maxWidth: 360)
+            .frame(maxWidth: canShare(person) ? 440 : 360)
         }
     }
 
@@ -635,6 +650,8 @@ struct ProfilePage: View {
                                      model.profileRemoveConnection(person.id)
                                      AccessibilityNotification.Announcement("You’re no longer connected with \(first).").post()
                                  }, onCancel: { sheet = nil })
+        } else if sheet == .share {
+            ProfileShareSheet(person: person, close: { sheet = nil })
         }
     }
 }

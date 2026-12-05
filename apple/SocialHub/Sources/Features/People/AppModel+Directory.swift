@@ -114,6 +114,40 @@ extension AppModel {
         directoryVisited[entry.id] = entry
     }
 
+    /// A shared profile link (`/u/<account id>`, demo `/u/~<id>`; SocialHubKit PublicProfileShare)
+    /// opens that public profile in People; one that isn't available says so (web
+    /// `startProfileVisit`).
+    func openProfileLink(_ id: String) {
+        func show(_ personId: String) {
+            if section != .people { select(.people) }
+            if topRoute != .person(personId) { push(.person(personId)) }
+        }
+        guard id.hasPrefix(LiveMirror.personPrefix), let mode = directoryMode else {
+            // The fixture demo: its sample SocialHub users.
+            if let person = person(id), person.dummy != true, !isFiller(person: person) { show(id) } else { notify(PublicProfileShare.missing) }
+            return
+        }
+        // Already one of your people.
+        if state.people.contains(where: { $0.id == id }) { show(id); return }
+        Task { @MainActor in
+            do {
+                let entry: DirectoryPerson
+                if mode == .account, let live = guest.live {
+                    entry = try await live.directoryPerson(id)
+                } else if let api = publicAPI {
+                    entry = try PublicDirectory.decodePerson(try await Self.publicGet(PublicDirectory.personURL(api: api, id: id)))
+                } else {
+                    notify(PublicProfileShare.missing)
+                    return
+                }
+                directoryVisited[entry.id] = entry
+                show(PublicDirectory.personId(entry, signedIn: mode == .account))
+            } catch {
+                notify(PublicProfileShare.missing)
+            }
+        }
+    }
+
     // MARK: Cache (Caches folder)
 
     private static var directoryCacheURL: URL? {

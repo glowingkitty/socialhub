@@ -205,6 +205,34 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Chat info, Block, Blocked people, profile Share, chat viewer (5 Dec 2026, owner; web
+  `7447b757`): kit `ChatInfoLogicTests` (tabs and empty copy, `linksIn` with `www.` → `https://`,
+  trailing punctuation and a kept closing bracket, links newest first and once per message,
+  deleted / view-once or timed / call / group lines left out, media/files/voice split newest
+  first) and `PublicProfileShareTests` (who can be shared, `/u/<account>` and `/u/~<id>` links
+  with no `#`, `k=`, token or key, `/u/` paths back to a person id); compiled on Linux with
+  `swift build --build-tests`, not run (the Linux runner crashes in test discovery at the existing
+  `ChatMediaLogicTests`). UI tests `ChatInfoUITests` (8): info in place of the chat with tabs and
+  empty states and Back (`chat-info` light/dark), Clear chat asks first and returns to the chat
+  (`chat-info-clear-confirmation`), Block → confirmation (`chat-info-block-confirm`) → note, no
+  call button, no composer (`chat-blocked`) → Settings → Blocked people → Unblock
+  (`settings-blocked-people`), Unblock from the note, Media and Links tabs with the viewer and a
+  swipe-right close (`chat-info-media`), the viewer moving up/down and closing past the end,
+  profile Share with link and QR code (`profile-share` light/dark), no Share on your own profile.
+  Updated: `ChatMediaUITests` (Clear chat via chat info; `swipeUp` to the next item) and
+  `MessageRequestsUITests` (no `chat-info-open` in a request chat). Web reference states
+  `chat-info`, `chat-info-block-confirm`, `chat-blocked`, `profile-share` in
+  `frontend/scripts/apple-reference.mjs`. Not run on the Mac.
+  Parity (web ↔ Apple, compared from the web code and reference states): same order, wording,
+  empty states, confirmation text, blocked note, Blocked people copy and Share link. Allowed
+  differences only: the system share sheet (ShareLink) instead of `navigator.share`; "Copy" uses
+  the system pasteboard; the confirmation is the app's own `ProfileConfirmDialog`; arrow keys on
+  the tab row are web-only (keyboard shortcuts); the Mac viewer's up/down arrow buttons stand in
+  for the web's Previous/Next buttons. Universal links: `/u/<id>` opens the public profile in
+  People when the OS hands the link to the app, or when tapped in a chat; the live build's
+  `apple-app-site-association` (infra/staging/Dockerfile) now lists `/u/*` next to `/s/`, `/i/`
+  and `/g/` (takes effect with the next staging deploy). No parity defects known.
+
 - AI labels on profile media and the AI-generated private picture (5 Dec 2026, owner rule): kit
   `ProfileImagesTests.testAnAiGeneratedPrivatePictureIsRefusedWithoutTryAgain` (the
   `image_ai_generated` mapping, the new sentence, no Try again, `showsAiLabel(for:)` never for the

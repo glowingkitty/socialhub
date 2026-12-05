@@ -6,7 +6,7 @@ import AppKit
 #endif
 
 enum MessageControlPanel: Hashable {
-    case actions(String), edit(String), forward([String]), delete([String]), clear, chatOptions, reaction(String, String)
+    case actions(String), edit(String), forward([String]), delete([String]), clear, reaction(String, String)
 }
 
 struct ChatControlButton: View {
@@ -234,8 +234,6 @@ struct ChatMessageControlSheet: View {
                     perform { for id in ids { try await submit(.delete(id)) } }
                 }.disabled(busy)
             }
-        case .chatOptions:
-            ChatControlButton(title: "Clear chat") { show(.clear) }.disabled(chat.messages.isEmpty)
         case .clear:
             title("Clear chat")
             Text("Clear this chat for you on all your devices?").font(.lexend(14))

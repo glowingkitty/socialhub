@@ -43,7 +43,8 @@ final class ChatMediaUITests: SocialHubUITestCase {
         app.buttons["chat-media-tile-0"].tap()
         waitFor(app.descendants(matching: .any)["chat-media-viewer"])
         waitFor(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '1 of 3'")).firstMatch)
-        app.swipeLeft()
+        // Up and down move through every photo and video of the chat (like the post viewer).
+        app.swipeUp()
         waitFor(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '2 of 3'")).firstMatch)
         app.buttons["chat-media-save"].tap()
         waitFor(app.buttons["chat-media-share"], timeout: 20)
@@ -135,8 +136,10 @@ final class ChatMediaUITests: SocialHubUITestCase {
             waitFor(app.descendants(matching: .any)["chat-message-selection"])
             snapshot(app, "\(device)-\(appearance)-chat-message-selection")
             app.buttons["Cancel"].tap()
-            app.buttons["Chat options"].tap()
-            app.buttons["Clear chat"].tap()
+            // "…" opens chat info (ChatInfoView); Clear chat there asks first.
+            app.buttons["chat-info-open"].tap()
+            waitFor(app.buttons["chat-info-clear"])
+            app.buttons["chat-info-clear"].tap()
             waitFor(app.staticTexts["Clear this chat for you on all your devices?"])
             snapshot(app, "\(device)-\(appearance)-chat-clear-confirmation")
             app.terminate()

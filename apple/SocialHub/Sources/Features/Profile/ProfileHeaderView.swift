@@ -22,7 +22,7 @@ import SocialHubKit
 // MARK: Glyphs (the web's inline 24×24 stroke SVGs)
 
 enum ProfileGlyphKind {
-    case follow, following, message, invite, met, connected, pending, chevron, check
+    case follow, following, message, invite, met, connected, pending, chevron, check, share
 }
 
 /// Stroke part of a glyph, drawn in its own viewBox (24, chevron 12, check 16).
@@ -119,6 +119,20 @@ struct ProfileGlyphShape: Shape {
             p.move(to: CGPoint(x: 3.5, y: 8.5))
             p.addLine(to: CGPoint(x: 6.5, y: 11.5))
             p.addLine(to: CGPoint(x: 12.5, y: 4.5))
+        case .share:
+            // Web ProfileHeader `icons.share`: an arrow up out of an open box.
+            p.move(to: CGPoint(x: 12, y: 14.5)); p.addLine(to: CGPoint(x: 12, y: 4))
+            p.move(to: CGPoint(x: 8, y: 8)); p.addLine(to: CGPoint(x: 12, y: 4)); p.addLine(to: CGPoint(x: 16, y: 8))
+            p.move(to: CGPoint(x: 7.5, y: 11))
+            p.addLine(to: CGPoint(x: 6.5, y: 11))
+            p.addArc(center: CGPoint(x: 6.5, y: 13), radius: 2, startAngle: .degrees(270), endAngle: .degrees(180), clockwise: true)
+            p.addLine(to: CGPoint(x: 4.5, y: 18.5))
+            p.addArc(center: CGPoint(x: 6.5, y: 18.5), radius: 2, startAngle: .degrees(180), endAngle: .degrees(90), clockwise: true)
+            p.addLine(to: CGPoint(x: 17.5, y: 20.5))
+            p.addArc(center: CGPoint(x: 17.5, y: 18.5), radius: 2, startAngle: .degrees(90), endAngle: .degrees(0), clockwise: true)
+            p.addLine(to: CGPoint(x: 19.5, y: 13))
+            p.addArc(center: CGPoint(x: 17.5, y: 13), radius: 2, startAngle: .degrees(0), endAngle: .degrees(270), clockwise: true)
+            p.addLine(to: CGPoint(x: 16.5, y: 11))
         }
     }
 }

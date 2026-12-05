@@ -474,6 +474,11 @@ final class AppModel: DemoStateHolder {
             openSharedLink(target)
             return
         }
+        // `/u/<account id>` (demo `/u/~<id>`): a shared public profile (ProfileShareSheet.swift).
+        if let id = PublicProfileShare.personId(url) {
+            openProfileLink(id)
+            return
+        }
         if let id = SharedPostLink.postID(from: url) {
             if section != .posts { select(.posts) }
             if topRoute != .post(id) { push(.post(id)) }
