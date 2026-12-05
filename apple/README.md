@@ -204,6 +204,28 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Community spaces and events, honest empty texts (5 Dec 2026, owner request; web `f2da476`,
+  Apple `454be89`, `909c6bd`): Spaces load the 500 listings nearest to the current city
+  (`SpaceViews.publicPath(near:)` / `LiveSession.catalogSpaces(near:)` = web `spaces?limit=500&lat&lon`);
+  `CommunityListingSource` shows Website, the source link and the data credit
+  (`ListingAttribution.text` = web `listingAttribution`, ids `community-listing-website`,
+  `-source`, `-attribution`); `CommunityMap` no longer shows "No matching places"; Events,
+  Spaces and profile tabs use `GatheringEmpty.text` (= web `gatheringEmptyText`: "No … match
+  your search." only with a search, interest or Interested filter, else "There are no events/spaces
+  yet." or the profile's own text). Kit tests: `GatheringEmptyTests` (compiled locally with
+  `--build-tests`). UI tests: `LiveCatalogUITests` (`SH_LIVE_UI_TESTS=1`, guest and signed-in
+  against staging: event and space cards, no map message, empty search text).
+  Simulator run 5 Dec (build Mac, `3ed78d67`, iPhone 17 + iPad, iOS 26.5): guest Events/Spaces passed
+  on iPhone (community events in Berlin with "Community listing", pins and clusters), signed-in passed
+  on iPad; the two other device runs failed in test steps only (iPhone: the login sheet's e-mail field
+  was not typed into yet; iPad: the shared filter panel's field is `filter-search`), both handled
+  since. **Why Events were empty:** TestFlight builds up to 202612040342 (`21912ec`) predate the
+  community events (server/core `7746e2d`, Apple `6962d5e`): the guest path read only `events` from
+  `/public/events`, the core's `events` op returned no community listings, and the old empty text said
+  "No events match your search." for every empty list. 202612041311 and later show them.
+  Parity pass (web `f2da476` vs Apple `454be89`/`909c6bd`): same empty texts, attribution line,
+  Website link, nearest-500 spaces and no map message. Allowed differences: Apple Maps tiles (native
+  1.4) and "this device" wording; none other.
 - Crop before upload (5 Dec 2026, owner request; web `2df6577`, docs/specs/profile-images.md
   "Crop before upload"): profile pictures and backgrounds, private and public, are cropped on the
   device and only the crop is prepared and uploaded. Kit: `ProfileCrop.swift` (= web

@@ -50,8 +50,14 @@ final class LiveCatalogUITests: SocialHubUITestCase {
         tapMenuItem(app, "menu-log-in")
         let emailField = app.textFields["login-email"]
         waitFor(emailField)
-        typeText(into: emailField, email)
-        typeText(into: app.secureTextFields["login-password"], password)
+        // The sheet is still settling on a fresh launch: type until the field holds the address
+        // (the password field appears only then).
+        let passwordField = app.secureTextFields["login-password"]
+        for _ in 0..<3 where !passwordField.waitForExistence(timeout: 1) {
+            typeText(into: emailField, email)
+        }
+        waitFor(passwordField)
+        typeText(into: passwordField, password)
         let left = 30 - Int(Date().timeIntervalSince1970) % 30
         if left < 8 { Thread.sleep(forTimeInterval: TimeInterval(left + 1)) }
         typeText(into: app.textFields["login-code"], PhysicalDevicePostUITests.totp(secret))
@@ -68,10 +74,12 @@ final class LiveCatalogUITests: SocialHubUITestCase {
         let filter = app.buttons["open-filter"].firstMatch
         if filter.waitForExistence(timeout: 5) {
             filter.tap()
-            let search = app.textFields["events-search"]
+            // iPhone: the section's own filter sheet; iPad and Mac: the shared filter panel,
+            // which closes on Return (no "Show results").
+            let search = app.textFields.matching(NSPredicate(format: "identifier IN %@", ["events-search", "filter-search"])).firstMatch
             waitFor(search)
             typeText(into: search, "zzqx no such place")
-            app.buttons["show-results"].tap()
+            if app.buttons["show-results"].exists { app.buttons["show-results"].tap() } else { search.typeText("\n") }
             waitFor(app.staticTexts["No events match your search."])
             XCTAssertFalse(app.staticTexts["No matching places"].exists)
             snapshot(app, "\(device)-light-live-guest-events-no-results")
