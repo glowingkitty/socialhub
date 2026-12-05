@@ -257,11 +257,7 @@ public enum ComposerCopy {
     /// "4 December 2026" (web `toLocaleDateString("en-GB", {day, month: long, year})`).
     public static func date(_ date: Date?, timeZone: TimeZone = .current) -> String {
         guard let date else { return "" }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_GB")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = "d MMMM yyyy"
-        return formatter.string(from: date)
+        return SharedFormatters.string(date, .format("d MMMM yyyy"), locale: Locale(identifier: "en_GB"), timeZone: timeZone)
     }
 
     /// The composer's sentence while suspended ("" otherwise). Strikes stay private (owner decision,

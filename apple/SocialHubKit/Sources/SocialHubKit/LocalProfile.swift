@@ -173,10 +173,7 @@ public struct LocalProfileStore {
 
     /// JavaScript `Date.toISOString()` format: UTC with milliseconds.
     public static func isoString(_ date: Date) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        return formatter.string(from: date)
+        SharedFormatters.isoMilliseconds(date)
     }
 
     private func read<T: Decodable>(_ type: T.Type, _ key: String) -> T? {

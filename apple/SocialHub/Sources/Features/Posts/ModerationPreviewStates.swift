@@ -106,7 +106,7 @@ extension AppModel {
             demoModeration = store
         case "card":
             if let index = state.posts.firstIndex(where: { $0.id == "drawing" }) {
-                state.posts[index].editedAt = ISO8601DateFormatter().date(from: "2026-11-30T09:12:00Z")
+                state.posts[index].editedAt = SharedFormatters.parseISO("2026-11-30T09:12:00Z")
                 state.posts[index].revision = 1
                 state.posts[index].paidPartnership = true
             }

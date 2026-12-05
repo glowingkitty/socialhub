@@ -5,16 +5,9 @@ public enum MeetingDate {
     public static func parse(_ value: String?) -> Date? {
         guard let value else { return nil }
         if value.count == 10 {
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.dateFormat = "yyyy-MM-dd"
-            return formatter.date(from: value)
+            return SharedFormatters.date(value, .format("yyyy-MM-dd"), locale: Locale(identifier: "en_US_POSIX"))
         }
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = iso.date(from: value) { return date }
-        iso.formatOptions = [.withInternetDateTime]
-        return iso.date(from: value)
+        return SharedFormatters.parseISO(value)
     }
 
     public static func summary(_ place: MeetingPlace, now: Date = Date(), calendar: Calendar = .current) -> String {
@@ -32,9 +25,7 @@ public enum MeetingDate {
             when = today.formatted(Date.AnchoredRelativeFormatStyle(
                 anchor: week, allowedFields: [.week], presentation: .named, calendar: calendar))
         default:
-            let month = DateFormatter()
-            month.setLocalizedDateFormatFromTemplate("MMMM yyyy")
-            when = month.string(from: date)
+            when = SharedFormatters.string(date, .template("MMMM yyyy"))
         }
         return "You met at \(place.name) · \(when)"
     }

@@ -199,12 +199,8 @@ public enum PrivateProfile {
     static func instant(_ value: String?) -> Date? {
         guard let value, !value.isEmpty else { return nil }
         if let date = ItemDates.date(value) { return date }
-        let local = DateFormatter()
-        local.locale = Locale(identifier: "en_US_POSIX")
-        local.timeZone = .current
         for format in ["yyyy-MM-dd'T'HH:mm:ss", "yyyy-MM-dd'T'HH:mm"] {
-            local.dateFormat = format
-            if let date = local.date(from: value) { return date }
+            if let date = SharedFormatters.date(value, .format(format), locale: Locale(identifier: "en_US_POSIX")) { return date }
         }
         return nil
     }

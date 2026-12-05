@@ -36,7 +36,7 @@ public enum RequestChats {
     /// The sent request as your bubble, marked "Message request".
     public static func message(_ request: MessageRequest) -> Message {
         var message = Message(id: "request-message:\(request.id)", authorId: "me", text: request.text ?? "",
-                              time: "Sent", sentAt: ISO8601DateFormatter().date(from: request.createdAt))
+                              time: "Sent", sentAt: SharedFormatters.parseISO(request.createdAt))
         var details = ChatMessageDetails()
         details.messageRequest = true
         message.details = details

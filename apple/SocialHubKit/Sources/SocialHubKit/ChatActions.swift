@@ -129,17 +129,11 @@ public enum ChatActions {
 
     /// ISO 8601 with milliseconds in UTC, like the web's `Date.toISOString()`.
     public static func iso(_ date: Date) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.string(from: date)
+        SharedFormatters.isoMilliseconds(date)
     }
 
     public static func date(_ iso: String) -> Date? {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: iso) { return date }
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: iso)
+        SharedFormatters.parseISO(iso)
     }
 
     public static func muteUntil(_ choice: MuteChoice, now: Date) -> String {

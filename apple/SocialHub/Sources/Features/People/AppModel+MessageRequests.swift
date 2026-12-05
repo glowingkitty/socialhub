@@ -151,7 +151,7 @@ extension AppModel {
             case .failure(let problem): throw CoreError(problem.rawValue)
             }
             let who = person(personId)
-            let request = MessageRequest(id: "demo-sent-\(personId)", createdAt: ISO8601DateFormatter().string(from: Date()),
+            let request = MessageRequest(id: "demo-sent-\(personId)", createdAt: SharedFormatters.isoSeconds(Date()),
                                          text: checked,
                                          person: .init(id: personId, username: who?.handle ?? "", name: who?.name ?? ""),
                                          personId: personId)

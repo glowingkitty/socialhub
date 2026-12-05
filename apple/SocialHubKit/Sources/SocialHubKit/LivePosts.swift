@@ -295,11 +295,7 @@ public enum LivePosts {
     }
 
     static func date(_ text: String) -> Date? {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: text) { return date }
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: text)
+        SharedFormatters.parseISO(text)
     }
 
     /// A core post as the app's `Post` (web `toPost`): nil when this device cannot read it.

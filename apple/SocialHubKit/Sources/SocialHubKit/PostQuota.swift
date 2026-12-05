@@ -170,11 +170,7 @@ public enum QuotaCopy {
 
     /// "1 December" in UTC (the server's periods are UTC).
     static func dayMonth(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_GB")
-        formatter.timeZone = TimeZone(identifier: "UTC")
-        formatter.dateFormat = "d MMMM"
-        return formatter.string(from: date)
+        return SharedFormatters.string(date, .format("d MMMM"), locale: Locale(identifier: "en_GB"), timeZone: TimeZone(identifier: "UTC") ?? .current)
     }
 
     /// When a period starts again, in words: "tomorrow" or "on 1 December".

@@ -204,6 +204,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- `SharedFormattersTests` (main-thread hangs from per-row date formatters): run alone on Linux
+  (3 passed, 5 Dec 2026), not run on the Mac.
+- dSYMs of every TestFlight build are kept on the Mac in `~/SocialHub-dSYMs/<build>/`.
+
+
 - Community spaces and events, honest empty texts (5 Dec 2026, owner request; web `f2da476`,
   Apple `454be89`, `909c6bd`): Spaces load the 500 listings nearest to the current city
   (`SpaceViews.publicPath(near:)` / `LiveSession.catalogSpaces(near:)` = web `spaces?limit=500&lat&lon`);

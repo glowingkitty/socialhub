@@ -82,7 +82,7 @@ extension AppModel {
         let me = state.me
         let name = me.privateName.flatMap { $0.isEmpty ? nil : $0 } ?? ProfileInfo.firstName(me.name)
         let link = InviteLinks.demoLink(version: demoInviteVersion, name: name)
-        let expires = ISO8601DateFormatter().string(from: Date().addingTimeInterval(Double(InviteLinks.validDays) * 86_400))
+        let expires = SharedFormatters.isoSeconds(Date().addingTimeInterval(Double(InviteLinks.validDays) * 86_400))
         return OwnInviteLink(url: InviteLinks.url(link, origin: InviteLinks.demoOrigin), expiresAt: expires)
     }
 
@@ -129,10 +129,7 @@ extension AppModel {
 /// Local date of an ISO 8601 expiry for the reset confirmation ("until 7 Dec 2026").
 enum InviteExpiry {
     static func display(_ iso: String) -> String? {
-        let plain = ISO8601DateFormatter()
-        let fractional = ISO8601DateFormatter()
-        fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        guard let date = fractional.date(from: iso) ?? plain.date(from: iso) else { return nil }
+        guard let date = SharedFormatters.parseISO(iso) else { return nil }
         return date.formatted(date: .abbreviated, time: .omitted)
     }
 }

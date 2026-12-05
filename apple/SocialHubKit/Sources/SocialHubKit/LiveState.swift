@@ -39,11 +39,7 @@ extension LivePerson {
 
 extension LiveMessage {
     var sentDate: Date? {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: createdAt) { return date }
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: createdAt)
+        SharedFormatters.parseISO(createdAt)
     }
 
     public func asMessage(timeZone: TimeZone = .current) -> Message {

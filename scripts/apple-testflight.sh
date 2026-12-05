@@ -313,6 +313,14 @@ archive() { # $1 scheme, $2 destination, $3 archive name
 if (( ! resume )); then
   (( ios )) && archive SocialHub_iOS 'generic/platform=iOS' SocialHub-iOS
   (( mac )) && archive SocialHub_macOS 'generic/platform=macOS' SocialHub-macOS
+  # Hang and crash reports need these long after the disk cleanup has removed the build folder.
+  for symbols in "$out"/*.xcarchive/dSYMs; do
+    [[ -d "$symbols" ]] || continue
+    platform="$(basename "$(dirname "$symbols")" .xcarchive)"
+    mkdir -p "$HOME/SocialHub-dSYMs/$build"
+    ditto -c -k --keepParent "$symbols" "$HOME/SocialHub-dSYMs/$build/$platform.zip" \
+      || say "could not keep the dSYMs of $platform"
+  done
 fi
 
 # --- 7. verify the signed apps --------------------------------------------------------------------

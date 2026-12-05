@@ -65,9 +65,7 @@ public enum ContactBook {
     }
 
     public static func isoNow(_ date: Date = Date()) -> String {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter.string(from: date)
+        SharedFormatters.isoMilliseconds(date)
     }
 
     /// Web `contactDisplayName`.

@@ -346,14 +346,18 @@ public enum EditCopy {
         return "Couldn’t save your edit. Try again."
     }
 
+    private nonisolated(unsafe) static let countFormatter: NumberFormatter = {
+        let formatter = NumberFormatter()
+        formatter.locale = Locale(identifier: "en_US")
+        formatter.numberStyle = .decimal
+        return formatter
+    }()
+
     /// "2,050 / 2,200" past 2,000 characters (web `post-edit-count`), nil below.
     public static func count(_ text: String) -> String? {
         let count = PostTextLimit.characters(text)
         guard count > PostTextLimit.limit - 200 else { return nil }
-        let formatter = NumberFormatter()
-        formatter.locale = Locale(identifier: "en_US")
-        formatter.numberStyle = .decimal
-        func format(_ value: Int) -> String { formatter.string(from: NSNumber(value: value)) ?? "\(value)" }
+        func format(_ value: Int) -> String { countFormatter.string(from: NSNumber(value: value)) ?? "\(value)" }
         return "\(format(count)) / \(format(PostTextLimit.limit))"
     }
 
@@ -372,20 +376,12 @@ public enum EditedMark {
     public static let text = "· edited"
 
     public static func title(_ date: Date, timeZone: TimeZone = .current) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_GB")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = "d MMM yyyy, HH:mm"
-        return "Edited \(formatter.string(from: date))"
+        return "Edited \(SharedFormatters.string(date, .format("d MMM yyyy, HH:mm"), locale: Locale(identifier: "en_GB"), timeZone: timeZone))"
     }
 
     /// Comments (web `toLocaleString("en-GB")`: "30/11/2026, 09:12:00").
     public static func commentTitle(_ date: Date, timeZone: TimeZone = .current) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_GB")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = "dd/MM/yyyy, HH:mm:ss"
-        return "Edited \(formatter.string(from: date))"
+        return "Edited \(SharedFormatters.string(date, .format("dd/MM/yyyy, HH:mm:ss"), locale: Locale(identifier: "en_GB"), timeZone: timeZone))"
     }
 }
 

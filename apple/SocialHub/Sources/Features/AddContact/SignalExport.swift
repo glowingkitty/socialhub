@@ -1,4 +1,5 @@
 // Web counterparts: frontend/src/lib/signal-import/import.worker.js and types.ts.
+import SocialHubKit
 import Foundation
 import SocialHubSignalImport
 
@@ -37,9 +38,7 @@ struct ImportedContact: Decodable, Sendable, Identifiable {
     var lastMessageDate: String? {
         guard let lastContact else { return nil }
         let date = Date(timeIntervalSince1970: Double(lastContact) / 1000)
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withFullDate]
-        return formatter.string(from: date)
+        return SharedFormatters.isoDay(date)
     }
 }
 

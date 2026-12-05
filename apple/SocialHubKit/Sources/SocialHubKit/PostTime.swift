@@ -2,6 +2,27 @@
 import Foundation
 
 public enum PostTime {
+    #if canImport(Darwin)
+    private final class RelativeCache: @unchecked Sendable {
+        private let lock = NSLock()
+        private var formatters: [String: RelativeDateTimeFormatter] = [:]
+
+        func formatter(_ locale: Locale, short: Bool) -> RelativeDateTimeFormatter {
+            let key = "\(locale.identifier)|\(short)"
+            lock.lock(); defer { lock.unlock() }
+            if let formatter = formatters[key] { return formatter }
+            let formatter = RelativeDateTimeFormatter()
+            formatter.locale = locale
+            formatter.dateTimeStyle = .named
+            if short { formatter.unitsStyle = .short }
+            formatters[key] = formatter
+            return formatter
+        }
+    }
+
+    private static let relativeCache = RelativeCache()
+    #endif
+
     public static func label(_ post: Post, now: Date, compact: Bool = false, calendar: Calendar = .current,
                              locale: Locale = .current) -> String {
         guard let created = post.createdAt ?? ListGrouper.postDate(post.time) else { return post.time }
@@ -11,21 +32,19 @@ public enum PostTime {
                                            to: calendar.startOfDay(for: now)).day ?? 0
         let english = locale.language.languageCode?.identifier == "en"
         #if canImport(Darwin)
-        let relative = RelativeDateTimeFormatter()
-        relative.locale = locale
-        relative.dateTimeStyle = .named
+        // Only other languages need Foundation's relative wording; built once per locale and width.
+        func relative(short: Bool = false) -> RelativeDateTimeFormatter { Self.relativeCache.formatter(locale, short: short) }
         #endif
         if minutes == 0 {
             #if canImport(Darwin)
-            if !english { return relative.localizedString(from: DateComponents(second: 0)) }
+            if !english { return relative().localizedString(from: DateComponents(second: 0)) }
             #endif
             return "just now"
         }
         if minutes < 60 {
             #if canImport(Darwin)
             if !english {
-                relative.unitsStyle = .short
-                return relative.localizedString(from: DateComponents(minute: -minutes))
+                return relative(short: true).localizedString(from: DateComponents(minute: -minutes))
             }
             #endif
             return "\(minutes) min ago"
@@ -45,26 +64,23 @@ public enum PostTime {
                 return "\(hours) h"
             }
             #if canImport(Darwin)
-            if !english { return relative.localizedString(from: DateComponents(hour: -hours)) }
+            if !english { return relative().localizedString(from: DateComponents(hour: -hours)) }
             #endif
             return hours == 1 ? "1 hour ago" : "\(hours) hours ago"
         }
-        let formatter = DateFormatter()
-        formatter.locale = locale
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
+        func text(_ style: SharedFormatters.Style) -> String {
+            SharedFormatters.string(created, style, locale: locale, timeZone: calendar.timeZone, calendar: calendar)
+        }
         if days == 0 || days == 1 {
             var day = days == 0 ? "today" : "yesterday"
             #if canImport(Darwin)
-            if !english { day = relative.localizedString(from: DateComponents(day: -days)) }
+            if !english { day = relative().localizedString(from: DateComponents(day: -days)) }
             #endif
             if compact { return day }
-            formatter.timeStyle = .short
-            return "\(day), \(formatter.string(from: created))"
+            return "\(day), \(text(.shortTime))"
         }
-        formatter.setLocalizedDateFormatFromTemplate(
+        return text(.template(
             calendar.component(.year, from: created) == calendar.component(.year, from: now) ? "MMMd" : "yMMMd"
-        )
-        return formatter.string(from: created)
+        ))
     }
 }

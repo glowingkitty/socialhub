@@ -105,9 +105,7 @@ public enum ChatMessages {
         }
         let date = Date(timeIntervalSince1970: Double(milliseconds) / 1000)
         let sameDay = Calendar.current.isDate(date, inSameDayAs: message.sentAt ?? now)
-        let formatter = DateFormatter()
-        formatter.setLocalizedDateFormatFromTemplate(sameDay ? "jjmm" : "MMM d jjmm")
-        return "Edited " + formatter.string(from: date)
+        return "Edited " + SharedFormatters.string(date, .template(sameDay ? "jjmm" : "MMM d jjmm"))
     }
 
     /// Message time as the web shows it for new messages: 24-hour "HH:mm".

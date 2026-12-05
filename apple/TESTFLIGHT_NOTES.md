@@ -6,6 +6,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Short freezes after opening the app (fixed): open the app on iPhone, wait a minute, scroll Posts, Chats and Events. It should not stutter or freeze. Dates and times read as before.
 - Post-quantum encryption (no visible change): sign in with an existing account and check that your chats, posts and contacts still open. Add a new device with the pairing QR code (both screens show the same code), start a new chat and keep chatting in an older one. If anything fails to open, send a screenshot.
 - Events and Spaces: Events lists upcoming community events (from the spaces' own public calendars, with a link to the source and no creator), signed in and signed out. Spaces has about 1,300 hackerspaces, makerspaces, fab labs and queer centres across Europe, nearest first; a listing's page shows "Community listing", its website, its source and the data credit (e.g. "© OpenStreetMap contributors (ODbL)"). The map never shows "No matching places"; the list says "No events match your search" only while you search or filter, otherwise "There are no events yet".
 - Your profile, About me (iPhone, iPad, Mac): no Edit profile button. Tap a field to edit it in place: "A little about me" and Home city each for people you've met (encrypted) and for everyone (checked against the guidelines), your names, interests (add/edit right there). Leaving a field or the check mark saves; "Saved" shows.

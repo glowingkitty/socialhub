@@ -201,12 +201,12 @@ struct ContactFormView: View {
             if draft.meetingPlace != nil {
                 if let when = MeetingDate.parse(draft.meetingPlace?.date) {
                     DatePicker("When you met", selection: Binding(get: { MeetingDate.parse(draft.meetingPlace?.date) ?? when },
-                        set: { draft.meetingPlace?.date = ISO8601DateFormatter().string(from: $0) }))
+                        set: { draft.meetingPlace?.date = SharedFormatters.isoSeconds($0) }))
                         .font(.lexend(14)).accessibilityIdentifier("contact-meeting-time")
                     Button("Clear meeting time") { draft.meetingPlace?.date = nil }
                         .buttonStyle(.pressableFlat)
                 } else {
-                    Button("Add meeting time") { draft.meetingPlace?.date = ISO8601DateFormatter().string(from: Date()) }
+                    Button("Add meeting time") { draft.meetingPlace?.date = SharedFormatters.isoSeconds(Date()) }
                         .buttonStyle(.pressableFlat)
                 }
             }

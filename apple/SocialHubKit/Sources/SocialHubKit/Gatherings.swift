@@ -133,12 +133,8 @@ public enum Gatherings {
 
     /// "Fri, Oct 30" for a calendar day (web Intl short weekday, short month, numeric day).
     public static func eventDateLabel(_ date: Date) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.timeZone = .current
-        formatter.dateFormat = "EEE, MMM d"
-        return formatter.string(from: date)
+        return SharedFormatters.string(date, .format("EEE, MMM d"), locale: Locale(identifier: "en_US_POSIX"),
+                                       calendar: Calendar(identifier: .gregorian))
     }
 
     /// The dialog's default day: 30 Oct 2026, noon.

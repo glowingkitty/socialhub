@@ -39,10 +39,8 @@ extension AppModel {
         try files.setAttributes([.protectionKey: FileProtectionType.complete], ofItemAtPath: folder.path)
         #endif
 
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd HH-mm"
-        let stamp = formatter.string(from: post.createdAt ?? Date())
+        let stamp = SharedFormatters.string(post.createdAt ?? Date(), .format("yyyy-MM-dd HH-mm"),
+                                            locale: Locale(identifier: "en_US_POSIX"))
         var parts: [URL] = []
 
         func target(video: Bool, ext: String, index: Int, count: Int) -> URL {

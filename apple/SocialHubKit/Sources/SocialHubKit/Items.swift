@@ -166,39 +166,24 @@ public struct ItemValidationError: Error, Equatable, Sendable, CustomStringConve
 
 public enum ItemDates {
     static func parse(_ value: String) -> Date? {
-        let full = ISO8601DateFormatter()
-        full.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        let plain = ISO8601DateFormatter()
-        return plain.date(from: value) ?? full.date(from: value)
+        SharedFormatters.parseISO(value)
     }
 
     public static func date(_ value: String?) -> Date? { value.flatMap(parse) }
 
     /// RFC 3339 with the zone's offset at that moment ("2026-12-05T14:00:00+01:00").
     public static func rfc3339(_ date: Date, timeZone: TimeZone = .current) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = timeZone
-        f.dateFormat = "yyyy-MM-dd'T'HH:mm:ssxxx"
-        return f.string(from: date)
+        SharedFormatters.string(date, .format("yyyy-MM-dd'T'HH:mm:ssxxx"), locale: Locale(identifier: "en_US_POSIX"), timeZone: timeZone)
     }
 
     /// "Sat 5 Dec" (web `eventDateLabel`, en-GB).
     public static func dateLabel(_ value: String, timeZone: TimeZone = .current) -> String {
         guard let d = parse(value) else { return "" }
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_GB")
-        f.timeZone = timeZone
-        f.dateFormat = "EEE d MMM"
-        return f.string(from: d)
+        return SharedFormatters.string(d, .format("EEE d MMM"), locale: Locale(identifier: "en_GB"), timeZone: timeZone)
     }
 
     static func clock(_ d: Date, _ timeZone: TimeZone) -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "en_GB")
-        f.timeZone = timeZone
-        f.dateFormat = "HH:mm"
-        return f.string(from: d)
+        SharedFormatters.string(d, .format("HH:mm"), locale: Locale(identifier: "en_GB"), timeZone: timeZone)
     }
 
     /// "14:00–17:00", or across days "22:00 – Sun 6 Dec 02:00" (web `eventTimeLabel`).
@@ -408,11 +393,8 @@ public enum ItemFixtures {
     public static func ics(_ item: EventItem, now: Date = Date()) -> String {
         let utc: (String) -> String = { value in
             let d = ItemDates.date(value) ?? now
-            let f = DateFormatter()
-            f.locale = Locale(identifier: "en_US_POSIX")
-            f.timeZone = TimeZone(identifier: "UTC")
-            f.dateFormat = "yyyyMMdd'T'HHmmss'Z'"
-            return f.string(from: d)
+            return SharedFormatters.string(d, .format("yyyyMMdd'T'HHmmss'Z'"), locale: Locale(identifier: "en_US_POSIX"),
+                                           timeZone: TimeZone(identifier: "UTC") ?? .current)
         }
         let text: (String) -> String = {
             $0.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: ";", with: "\\;")
