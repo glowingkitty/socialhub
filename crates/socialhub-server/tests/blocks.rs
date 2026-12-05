@@ -11,6 +11,12 @@ fn system() -> System {
         // Calls between people who no longer share an in-person connection go through TURN.
         s.turn_secret = Some("test-turn-secret".into());
         s.calls.turn_urls = vec!["turn:127.0.0.1:3478?transport=udp".into()];
+        // Group names are checked (group_chats.rs uses the same mocks).
+        s.moderation.provider = "mock".into();
+        s.moderation.admin_email = Some("admin@example.test".into());
+        s.ai_detection.provider = "mock".into();
+        s.csam.hash_providers = vec!["mock".into()];
+        s.csam.classifier = "mock".into();
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
     })
 }
@@ -59,7 +65,7 @@ fn a_block_ends_the_connection_and_hides_the_blocked_persons_messages() {
     let blocked = alice.block_account(&id(&bob.account)).unwrap();
     assert_eq!(blocked["blocked"], json!(id(&bob.account)));
     assert_eq!(blocked["rotation_required"], true);
-    assert!(blocked["audiences"].is_object(), "{blocked}");
+    assert!(blocked["audiences"].is_array(), "{blocked}");
     assert!(!active(&s, &alice, &bob));
     assert!(!active(&s, &bob, &alice));
     // Both minimum versions go up, as after a disconnect; the core rotated Alice's met key.
@@ -179,9 +185,19 @@ fn a_block_declines_pending_requests_and_refuses_new_ones() {
         alice.message_requests(false).unwrap()["incoming"],
         json!([])
     );
-    // Bob still sees his request as pending (no hint), and sending again gives the same one.
+    // Alice drops out of Bob's directory (as before); a request sent anyway resolves to the
+    // same one, still shown as pending (no hint).
+    fail(
+        bob.send_message_request(&id(&alice.account), "hi again"),
+        "404",
+    );
+    let sealed = json!({"v":1,"enc":"a".repeat(43),"ciphertext":"b".repeat(100)});
     let again = bob
-        .send_message_request(&id(&alice.account), "hi again")
+        .post_json(
+            "/message-requests",
+            json!({"id":uuid::Uuid::new_v4().to_string(),"recipient_id":id(&alice.account),
+                   "message":sealed,"sender_copy":sealed}),
+        )
         .unwrap();
     assert_eq!(again["state"], "pending");
     assert_eq!(again["id"], request["id"]);
