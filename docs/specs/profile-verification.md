@@ -5,7 +5,7 @@ same task (see "Apple"). Code: `frontend/src/lib/verification/`, `frontend/src/l
 VerificationFlow.tsx`, `VerifyProfileCard.tsx`, `VerifiedBadge.tsx`; shared face match
 `crates/socialhub-face`; core ops `crates/socialhub-client-core/src/verification.rs`; server
 `crates/socialhub-server/src/verification.rs`, migrations `0021_profile_verification.sql` and
-`0045_previous_private_image.sql`. Update of 5 Dec 2026 (owner request): a web download under
+`0046_previous_private_image.sql`. Update of 5 Dec 2026 (owner request): a web download under
 10 MB (YuNet + packed SFace instead of MediaPipe + the 39 MB model), the card with the check mark,
 "Changing the picture" with an on-device face match, and the model facts below.
 

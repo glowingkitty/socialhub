@@ -10,7 +10,7 @@
   background: var(--accent-soft, var(--surface-soft));
   color: var(--ink);
 }
-.verify-card-icon { display: inline-flex; font-size: 2rem; line-height: 1; padding-top: 2px; }
+.verify-card-icon { display: inline-flex; align-self: start; font-size: 2rem; line-height: 1; padding-top: 2px; }
 .verify-card-actions { grid-column: 1 / -1; }
 .verify-card h2 { margin: 0 0 4px; font-size: 1.05rem; }
 .verify-card p { margin: 0; font-size: 0.95rem; line-height: 1.45; color: var(--muted); }
