@@ -1,6 +1,9 @@
 import AvatarViewer from "#lib/components/AvatarViewer";
 import ProfileZoomImage from "#lib/components/ProfileZoomImage";
 import { backgroundOf } from "#lib/profile-backgrounds";
+import { CENTER, HEADER_ASPECT, PICTURE_ASPECT } from "#lib/profile-crop";
+import { useCroppedImage } from "#lib/use-cropped-image";
+import { testProfileMediaEnabled } from "#lib/backend/test-profile-media";
 import EventComposer from "#lib/components/EventComposer";
 import ContactMediaViewer from "#lib/components/ContactMediaViewer";
 import { avatarSrc } from "#lib/media";
@@ -205,11 +208,17 @@ export default function ProfilePage({
   );
 
   const mediaContact = contact ? demo.contacts.find(({ id }) => id === contact.id) ?? contact : undefined;
-  const ownMediaEditable = REAL_BACKEND && own && !publicProfile && !contact && backend().profileImages?.available();
+  // Signed-up accounts (tests may stand in for them: backend/test-profile-media.ts).
+  const ownMediaEditable = (REAL_BACKEND || testProfileMediaEnabled()) && own && !publicProfile && !contact && backend().profileImages?.available();
   const shownBackground = backgroundOf(displayPerson);
   // Full screen shows the large size (≈2048 px) of someone else's picture.
   const largeAvatar = useAvatarSrc(displayPerson, "large");
-  const readOnlyMedia = state.mediaSheet === "background" ? shownBackground?.header : displayPerson.avatar ? largeAvatar || undefined : undefined;
+  // Full screen shows the same crop as the header or the circle (docs/specs/profile-images.md
+  // "Crop before upload"): older, uncropped pictures are cut to it here.
+  const readOnlyMedia = useCroppedImage(
+    state.mediaSheet === "background" ? shownBackground?.header : state.mediaSheet && displayPerson.avatar ? largeAvatar || undefined : undefined,
+    state.mediaSheet === "background" ? HEADER_ASPECT : PICTURE_ASPECT,
+    state.mediaSheet === "background" ? shownBackground?.crop.header ?? CENTER : CENTER);
   const tabKey = contact ? `contact:${contact.id}` : personId;
   // Only real shared connections; the tab is left out when there are none.
   const mutuals = contact || own ? [] : mutualConnections(person, demo.people);

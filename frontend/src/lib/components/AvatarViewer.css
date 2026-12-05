@@ -65,3 +65,18 @@ dialog.avatar-viewer[data-component="AvatarViewer"] {
   user-select: none;
   pointer-events: none;
 }
+
+/* The square crop editor in the picture viewer (docs/specs/profile-images.md "Crop before
+   upload"): between the top and bottom controls, on the viewer's dark background. */
+.avatar-viewer .profile-crop-editor.av-crop {
+  position: absolute;
+  inset: 132px 12px 176px;
+  grid-template-rows: minmax(0, 1fr) auto;
+}
+.avatar-viewer .av-crop .pce-stage {
+  aspect-ratio: auto;
+  height: 100%;
+  max-height: none;
+  background: transparent;
+}
+.avatar-viewer .av-crop .pce-zoom { color: #fff; max-width: 420px; width: 100%; margin-inline: auto; }

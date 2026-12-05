@@ -20,12 +20,6 @@
   .background .pms-slots[data-component="ProfileMediaSheet"] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .background .background-crop-editor[data-component="BackgroundCropEditor"] {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .background .bce-shape.card[data-component="BackgroundCropEditor"] {
-    width: min(60%, 220px);
-  }
 }
 .pms-status[data-component="ProfileMediaSheet"] {
   font-size: 0.82rem;
@@ -59,7 +53,7 @@
   opacity: 0.5;
   pointer-events: none;
 }
-/* The backgrounds sheet needs room for two crop editors side by side on wide screens. */
+/* The backgrounds sheet needs room for the crop editor on wide screens. */
 @media (min-width: 900px) {
   dialog.post-sheet[data-component="PostSheet"]:has(.profile-media-sheet.background) {
     width: min(820px, calc(100vw - 48px));

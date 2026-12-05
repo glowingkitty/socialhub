@@ -1,19 +1,25 @@
-import { useId, useState, type ChangeEvent } from "react";
+import { useEffect, useId, useState, type ChangeEvent } from "react";
 import { LegalDialog } from "#lib/legal/LegalDocument";
 import { PROFILE_PHOTO_ACCEPT } from "#lib/demo-post-media";
 import { REJECTION_TEXT, type ProfileImageKind, type ProfileImagePickerState } from "#lib/profile-images";
 import { AiLabel } from "./MediaBadges";
 import PersonIcon from "./PersonIcon";
 import { useAvatarSrc } from "#lib/use-avatar-src";
+import { CENTER, type CropPoint } from "#lib/profile-crop";
+import ProfileCropEditor from "./ProfileCropEditor";
 import "./ProfileImagePicker.css";
 
 interface Props {
   kind: ProfileImageKind;
   state: ProfileImagePickerState;
   onChoose: (file: File) => void;
-  /** Check and save the chosen photo. */
-  onSave: () => void;
+  /** Prepare the square crop (only those pixels), check and save it; no crop: try the prepared one again. */
+  onSave: (point?: CropPoint) => void;
   onRemove: () => void;
+  /** Crop the saved picture again. */
+  onReposition?: () => void;
+  /** Back to the saved picture (cancel the crop). */
+  onCancel?: () => void;
   /** Signup: a short line on why the photo helps (hidden in Edit profile). */
   intro?: boolean;
 }
@@ -32,14 +38,19 @@ const COPY: Record<ProfileImageKind, { title: string; intro: string; alt: string
 };
 
 /**
- * One profile image (private or public) for a signed-up account: choose a photo (prepared on
- * this device), check and save it once, then change or remove it. Rejections are shown inline
- * under the picker; the private photo carries the note on how it's protected.
+ * One profile image (private or public) for a signed-up account: choose a photo, crop it to a
+ * square on this device (the circle shows what avatars show; only the square is uploaded), check
+ * and save it once, then reposition, change or remove it. Rejections are shown inline under the
+ * picker; the private photo carries the note on how it's protected.
  */
-export default function ProfileImagePicker({ kind, state, onChoose, onSave, onRemove, intro = false }: Props) {
+export default function ProfileImagePicker({ kind, state, onChoose, onSave, onRemove, onReposition, onCancel, intro = false }: Props) {
   const id = useId();
   const [guidelines, setGuidelines] = useState(false);
   const copy = COPY[kind];
+  const [point, setPoint] = useState<CropPoint>(state.step === "cropping" ? state.point : CENTER);
+  useEffect(() => {
+    if (state.step === "cropping") setPoint(state.point);
+  }, [state.step === "cropping" ? state.preview : ""]);
   const chosen = "preview" in state ? state.preview : undefined;
   // A 96 px circle: the medium size of a saved picture (docs/specs/profile-images.md "Sizes").
   const medium = useAvatarSrc(chosen ? { id: "me", name: "", avatar: chosen } : undefined, "medium");
@@ -54,8 +65,12 @@ export default function ProfileImagePicker({ kind, state, onChoose, onSave, onRe
   const chooseLabel = state.step === "empty" || state.step === "preparing" ? "Choose a photo" : state.step === "done" ? "Change photo" : "Choose another";
   return (
     <section className={`profile-image-picker ${kind}`} aria-labelledby={`${id}-title`} data-step={state.step} data-component="ProfileImagePicker">
+      {state.step === "cropping" ? (
+        <ProfileCropEditor key={state.preview} className="pip-crop" src={state.preview} shape="picture" point={point} onChange={setPoint}
+          label={`Crop your ${kind} photo`} alt={copy.alt} />
+      ) : null}
       <div className="pip-avatar" data-component="ProfileImagePicker">
-        {preview ? (
+        {state.step === "cropping" ? null : preview ? (
           <img src={preview} alt={copy.alt} className={state.step === "checking" ? "checking" : ""} data-component="ProfileImagePicker" />
         ) : (
           <span className="pip-empty" aria-hidden="true" data-component="ProfileImagePicker"><PersonIcon /></span>
@@ -68,6 +83,7 @@ export default function ProfileImagePicker({ kind, state, onChoose, onSave, onRe
         {intro ? <p className="pip-intro" data-component="ProfileImagePicker">{copy.intro}</p> : null}
         <p className="pip-status" role="status" data-component="ProfileImagePicker">
           {state.step === "preparing" ? "Preparing your photo…"
+            : state.step === "cropping" ? "Drag and zoom. Only the square is uploaded; the circle is what your picture shows."
             : state.step === "checking" ? "Checking your photo…"
             : state.step === "done" ? (state.ai ? "Saved. It’s labelled “AI generated” for everyone." : "Saved.")
             : ""}
@@ -81,17 +97,23 @@ export default function ProfileImagePicker({ kind, state, onChoose, onSave, onRe
           </p>
         ) : null}
         <div className="pip-actions" data-component="ProfileImagePicker">
-          {state.step === "chosen" ? (
-            <button type="button" className="button primary" onClick={onSave} data-component="ProfileImagePicker">Use this photo</button>
+          {state.step === "cropping" ? (
+            <>
+              <button type="button" className="button primary" onClick={() => onSave(point)} data-component="ProfileImagePicker">{state.fresh ? "Use this photo" : "Save position"}</button>
+              {onCancel ? <button type="button" className="button outline" onClick={onCancel} data-component="ProfileImagePicker">Cancel</button> : null}
+            </>
           ) : null}
           {retry ? (
-            <button type="button" className="button primary" onClick={onSave} data-component="ProfileImagePicker">Try again</button>
+            <button type="button" className="button primary" onClick={() => onSave()} data-component="ProfileImagePicker">Try again</button>
           ) : null}
-          <label className={["button", state.step === "empty" ? "primary" : "outline", "pip-choose", busy ? "disabled" : ""].filter(Boolean).join(" ")} data-component="ProfileImagePicker">
+          {state.step === "done" && onReposition ? (
+            <button type="button" className="button outline" onClick={onReposition} aria-label={`Reposition ${copy.title.toLowerCase()}`} data-component="ProfileImagePicker">Reposition</button>
+          ) : null}
+          {state.step !== "cropping" ? <label className={["button", state.step === "empty" ? "primary" : "outline", "pip-choose", busy ? "disabled" : ""].filter(Boolean).join(" ")} data-component="ProfileImagePicker">
             <span aria-hidden="true">{chooseLabel}</span>
             <input type="file" accept={PROFILE_PHOTO_ACCEPT} className="sr-only" disabled={busy}
               aria-label={kind === "private" ? "Choose a private photo" : "Choose a public photo"} onChange={picked} />
-          </label>
+          </label> : null}
           {state.step === "done" ? (
             <button type="button" className="button outline" onClick={onRemove} aria-label={`Remove ${copy.title.toLowerCase()}`} data-component="ProfileImagePicker">Remove</button>
           ) : null}

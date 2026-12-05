@@ -52,6 +52,12 @@ function visibleOrigin(origin?: HTMLElement | null): Rect | null {
   return rect;
 }
 
+/** Waits up to 300 ms for the picture element to be rendered. */
+async function pictureSoon(find: () => HTMLImageElement | null) {
+  const until = performance.now() + 300;
+  while (!find() && performance.now() < until) await new Promise((resolve) => requestAnimationFrame(resolve));
+}
+
 async function ready(image: HTMLImageElement | null) {
   if (!image || (image.complete && image.naturalWidth)) return;
   await Promise.race([image.decode().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 250))]);
@@ -85,6 +91,9 @@ export default function AvatarViewer({ onClose, origin, header, children, classN
   /** Plays the open (forward) or close (reverse) transition; resolves when it is done. */
   async function transition(forward: boolean) {
     const id = ++transitionId.current;
+    // The picture may arrive a moment later (an older picture is cut to its crop first; the
+    // content marks that with `data-avatar-pending`).
+    if (forward && !parts().image && parts().node?.querySelector("[data-avatar-pending]")) await pictureSoon(() => parts().image);
     const { node, image, backdrop, chrome } = parts();
     const reduced = reducedMotion();
     const from = reduced ? null : visibleOrigin(origin);

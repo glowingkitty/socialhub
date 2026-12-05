@@ -585,10 +585,11 @@ export interface ProfileBackgroundsBackend {
   available(): boolean;
   /** The own background of that kind on this device (object URLs), if any. */
   current(kind: import("../profile-backgrounds").BackgroundKind): import("../profile-backgrounds").ProfileBackground | null;
-  /** Check and save a picture prepared on this device (card ≈640 px, header ≈1600 px). */
+  /**
+   * Check and save a picture cropped and prepared on this device (`prepareProfileBackgroundCrop`:
+   * card and header sizes of the header crop; `crop` centred for such pictures).
+   */
   set(kind: import("../profile-backgrounds").BackgroundKind, picture: { card: Blob; header: Blob }, crop: import("../profile-backgrounds").BackgroundCrop): Promise<{ ai: boolean }>;
-  /** Move the visible areas only (no new check). */
-  reposition(kind: import("../profile-backgrounds").BackgroundKind, crop: import("../profile-backgrounds").BackgroundCrop): Promise<void>;
   /** Delete it (the server deletes the stored blobs at once). */
   remove(kind: import("../profile-backgrounds").BackgroundKind): Promise<void>;
   /** Fetch the sharp header size of a person's background once their profile opens. */
@@ -603,7 +604,7 @@ export interface ProfileImagesBackend {
    * `sizes`: 3, or 2 for a picture saved before the three sizes (docs/specs/profile-images.md "Sizes").
    */
   current(kind: ProfileImageKind): { url: string; ai: boolean; sizes: number } | null;
-  /** Check and save a picture prepared on this device (`prepareProfilePicture`: small, medium, large). */
+  /** Check and save a picture cropped and prepared on this device (`prepareProfilePictureCrop`: small, medium, large squares). */
   set(kind: ProfileImageKind, image: { small: Blob; medium: Blob; large: Blob }): Promise<{ ai: boolean }>;
   remove(kind: ProfileImageKind): Promise<void>;
   /**

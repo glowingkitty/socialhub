@@ -18,3 +18,11 @@ export const landscapePicture = svg(
   '<path d="M0 380c90-60 170-70 250-30s150 40 230 0V600H0Z" fill="#6f8f5a"/>' +
   '<path d="M0 460c110-40 220-30 300 0s130 20 180 0V600H0Z" fill="#45663e"/>',
 );
+/**
+ * A wide test card (1600 × 1000) for the crop editor: four coloured quadrants, a centre circle
+ * and a white cross, so where the crop lands is easy to see.
+ */
+export const widePicture = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">` +
+  '<rect width="800" height="500" fill="#d9534f"/><rect x="800" width="800" height="500" fill="#4f8fd9"/>' +
+  '<rect y="500" width="800" height="500" fill="#5cb85c"/><rect x="800" y="500" width="800" height="500" fill="#f0ad4e"/>' +
+  '<circle cx="800" cy="500" r="220" fill="#fff6e0"/><path d="M790 0h20v1000h-20zM0 490h1600v20H0z" fill="#fff"/></svg>')}`;

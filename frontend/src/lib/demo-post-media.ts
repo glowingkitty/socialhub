@@ -11,6 +11,7 @@ import {
 } from "./post-media-limits";
 import { VIDEO_TOO_LONG, VideoCanceled, processPostVideo } from "./post-video";
 import { PROFILE_PICTURE_MAX_BYTES, profilePictureSize, type ProfilePictureSize } from "./profile-picture-sizes";
+import { cropRect, croppedSize, HEADER_ASPECT, PICTURE_ASPECT, type CropPoint, type CropRect } from "./profile-crop";
 
 export { MAX_POST_FILE_BYTES, MAX_POST_IMAGES, MAX_POST_VIDEO_SECONDS } from "./post-media-limits";
 export { VideoCanceled } from "./post-video";
@@ -51,8 +52,11 @@ function renderFrame(source: CanvasImageSource, width: number, height: number, m
   return renderSized(source, dimensions(width, height, maxEdge), type, maxBytes);
 }
 
-/** Draw `source` at exactly `size` and encode it; retries lower quality above `maxBytes`. */
-async function renderSized(source: CanvasImageSource, size: { width: number; height: number }, type: string, maxBytes = Infinity) {
+/**
+ * Draw `source` (or only its `rect`, in source pixels) at exactly `size` and encode it; retries
+ * lower quality above `maxBytes`.
+ */
+async function renderSized(source: CanvasImageSource, size: { width: number; height: number }, type: string, maxBytes = Infinity, rect?: CropRect) {
   const canvas = document.createElement("canvas");
   Object.assign(canvas, size);
   const context = canvas.getContext("2d");
@@ -62,7 +66,8 @@ async function renderSized(source: CanvasImageSource, size: { width: number; hei
     context.fillStyle = "#fff";
     context.fillRect(0, 0, canvas.width, canvas.height);
   }
-  context.drawImage(source, 0, 0, canvas.width, canvas.height);
+  if (rect) context.drawImage(source, rect.x, rect.y, rect.width, rect.height, 0, 0, canvas.width, canvas.height);
+  else context.drawImage(source, 0, 0, canvas.width, canvas.height);
   let quality = PHOTO_QUALITY;
   let blob = await encode(canvas, type, quality);
   while (blob.size > maxBytes && quality > 0.4) {
@@ -74,7 +79,7 @@ async function renderSized(source: CanvasImageSource, size: { width: number; hei
 }
 
 /** Decode a photo with its orientation applied (EXIF/GPS are dropped when it is re-encoded). */
-async function openImage(file: File): Promise<{ source: CanvasImageSource; width: number; height: number; dispose: () => void }> {
+async function openImage(file: Blob): Promise<{ source: CanvasImageSource; width: number; height: number; dispose: () => void }> {
   try {
     const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
     return { source: bitmap, width: bitmap.width, height: bitmap.height, dispose: () => bitmap.close() };
@@ -364,57 +369,82 @@ export async function prepareProfilePhoto(file: File): Promise<{ thumb: Blob; la
   }
 }
 
-/**
- * A profile picture in its three sizes (docs/specs/profile-images.md "Sizes"; lib/profile-picture-sizes.ts):
- * small ≈160 px (list and post avatars), medium ≈640 px (the profile circle, People cards) and
- * large ≈2048 px (full screen), prepared on this device like a post photo (orientation applied,
- * EXIF/GPS dropped by the canvas re-encode). The aspect ratio is kept, as in `prepareProfilePhoto`.
- */
-export async function prepareProfilePicture(file: File): Promise<ProfilePicture> {
-  if (!/^image\/(jpeg|png|webp|hei[cf])$/.test(file.type.toLowerCase()) && !/\.(jpe?g|png|webp|hei[cf])$/i.test(file.name))
-    throw new Error("Choose a JPEG, PNG, WebP or HEIC photo.");
-  if (file.size > MAX_POST_FILE_BYTES) throw new Error("A photo can be up to 40 MB.");
-  const { source, width, height, dispose } = await openImage(file);
-  try {
-    const render = (size: ProfilePictureSize) =>
-      renderSized(source, profilePictureSize(width, height, size), "image/jpeg", PROFILE_PICTURE_MAX_BYTES[size]);
-    const [small, medium, large] = await Promise.all([render("small"), render("medium"), render("large")]);
-    return { small, medium, large, ...profilePictureSize(width, height, "large") };
-  } finally {
-    dispose();
-  }
-}
 export interface ProfilePicture { small: Blob; medium: Blob; large: Blob; width: number; height: number }
 
 /**
- * Profile background sizes (docs/specs/profile-images.md "Backgrounds"). The header size was
- * raised from 1600 to 2048 px on 5 Dec 2026: the full-screen background view and the wide
- * header on a 2× desktop or iPad were visibly soft at 1600. Older backgrounds keep their 1600.
+ * A picture opened on this device for the crop editor (docs/specs/profile-images.md "Crop
+ * before upload"): the decoded picture with its orientation applied, and a local preview (JPEG,
+ * ≤ 2048 px) the editor shows. Neither leaves the device; only the crop is prepared from it.
+ */
+export interface CropSource {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  /** Object URL of the preview (revoked by `dispose`). */
+  preview: string;
+  dispose: () => void;
+}
+
+const CROP_PREVIEW_EDGE = 2048;
+
+/**
+ * Open a chosen file (checked: JPEG, PNG, WebP or HEIC up to 40 MB) or a saved picture
+ * (`check: false`, Reposition) for the crop editor.
+ */
+export async function openCropSource(file: Blob, { check = true }: { check?: boolean } = {}): Promise<CropSource> {
+  if (check) {
+    const name = file instanceof File ? file.name : "";
+    if (!/^image\/(jpeg|png|webp|hei[cf])$/.test(file.type.toLowerCase()) && !/\.(jpe?g|png|webp|hei[cf])$/i.test(name))
+      throw new Error("Choose a JPEG, PNG, WebP or HEIC photo.");
+    if (file.size > MAX_POST_FILE_BYTES) throw new Error("A photo can be up to 40 MB.");
+  }
+  const { source, width, height, dispose } = await openImage(file);
+  try {
+    const preview = URL.createObjectURL(await renderSized(source, dimensions(width, height, CROP_PREVIEW_EDGE), "image/jpeg"));
+    return { source, width, height, preview, dispose: () => { URL.revokeObjectURL(preview); dispose(); } };
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+}
+
+/**
+ * A profile picture from its square crop, in the three sizes (docs/specs/profile-images.md
+ * "Sizes"; lib/profile-picture-sizes.ts): small ≈160, medium ≈640 and large ≈2048 px squares,
+ * never upscaled. Drawn from the crop only and re-encoded as JPEG through a canvas, so nothing
+ * outside the crop and no EXIF or location leaves the device.
+ */
+export async function prepareProfilePictureCrop(picture: CropSource, point: CropPoint): Promise<ProfilePicture> {
+  const rect = cropRect(picture.width, picture.height, PICTURE_ASPECT, point);
+  const side = Math.max(1, Math.round(Math.min(rect.width, rect.height)));
+  const render = (size: ProfilePictureSize) =>
+    renderSized(picture.source, profilePictureSize(side, side, size), "image/jpeg", PROFILE_PICTURE_MAX_BYTES[size], rect);
+  const [small, medium, large] = await Promise.all([render("small"), render("medium"), render("large")]);
+  return { small, medium, large, ...profilePictureSize(side, side, "large") };
+}
+
+/**
+ * Profile background sizes (docs/specs/profile-images.md "Backgrounds"), both of the header crop
+ * (`HEADER_ASPECT`): header ≈2048 px wide (the profile header and the full-screen view; 1600
+ * before 5 Dec 2026) and card ≈640 px high (People cards show its middle as a square).
  */
 export const BACKGROUND_CARD_EDGE = 640;
 export const BACKGROUND_HEADER_EDGE = 2048;
 const BACKGROUND_MAX_BYTES = 3_500_000;
 
 /**
- * A profile background, prepared on this device like a profile photo (orientation applied,
- * EXIF and location dropped by re-encoding): the whole picture at ≈640 px for People cards and
- * ≈2048 px for the profile header. The visible areas are chosen afterwards (crops), so the
- * check sees the whole picture and repositioning needs no new upload.
+ * A profile background from its header crop: only the cropped pixels, in the card and header
+ * sizes, re-encoded as JPEG (no EXIF or location). Never upscaled.
  */
-export async function prepareProfileBackground(file: File): Promise<{ card: Blob; header: Blob; width: number; height: number }> {
-  if (!/^image\/(jpeg|png|webp|hei[cf])$/.test(file.type.toLowerCase()) && !/\.(jpe?g|png|webp|hei[cf])$/i.test(file.name))
-    throw new Error("Choose a JPEG, PNG, WebP or HEIC picture.");
-  if (file.size > MAX_POST_FILE_BYTES) throw new Error("A picture can be up to 40 MB.");
-  const { source, width, height, dispose } = await openImage(file);
-  try {
-    const [header, card] = await Promise.all([
-      renderFrame(source, width, height, BACKGROUND_HEADER_EDGE, "image/jpeg", BACKGROUND_MAX_BYTES),
-      renderFrame(source, width, height, BACKGROUND_CARD_EDGE, "image/jpeg", THUMB_MAX_BYTES),
-    ]);
-    return { card, header, ...dimensions(width, height, BACKGROUND_HEADER_EDGE) };
-  } finally {
-    dispose();
-  }
+export async function prepareProfileBackgroundCrop(picture: CropSource, point: CropPoint): Promise<{ card: Blob; header: Blob; width: number; height: number }> {
+  const rect = cropRect(picture.width, picture.height, HEADER_ASPECT, point);
+  const headerSize = croppedSize(rect, BACKGROUND_HEADER_EDGE);
+  const cardSize = croppedSize(rect, Math.round(BACKGROUND_CARD_EDGE * HEADER_ASPECT));
+  const [header, card] = await Promise.all([
+    renderSized(picture.source, headerSize, "image/jpeg", BACKGROUND_MAX_BYTES, rect),
+    renderSized(picture.source, cardSize, "image/jpeg", THUMB_MAX_BYTES, rect),
+  ]);
+  return { card, header, ...headerSize };
 }
 
 export function mediaDuration(seconds: number) {

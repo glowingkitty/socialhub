@@ -11,8 +11,9 @@ decisions of 28 Nov 2026.
     allow (people, objects, architecture). Likely AI-generated images get the "AI generated" label.
   - **Private image**: shown only to people the account has met. It must be a clear photo of the
     person's face, so people they met can recognise them later. AI-generated pictures are refused.
-- Both are processed on the device like post photos: orientation fixed, metadata (EXIF, GPS)
-  stripped by re-encoding, in three JPEG sizes (see "Sizes" below).
+- Both are cropped to a square on the device and only the crop is processed like post photos:
+  orientation fixed, metadata (EXIF, GPS) stripped by re-encoding, in three JPEG sizes (see
+  "Crop before upload" and "Sizes" below).
 
 ## Checked once, before anything is saved
 
@@ -76,6 +77,43 @@ checked, stored and (private) encrypted with its own key:
 - Group photos keep their two sizes (`[thumb, large]`); the server accepts 1–3 variants for every
   kind.
 
+## Crop before upload
+
+Owner request of 5 Dec 2026 (privacy: what is outside the crop never leaves the device).
+Choosing or replacing a profile picture or a background, private and public alike, opens the
+crop editor (web `ProfileCropEditor`, Apple `ProfileCropEditor` in ProfileCropViews.swift); the
+math is shared by both (web `lib/profile-crop.ts`, Apple kit `ProfileCrop`):
+
+- **Picture**: a square frame with the avatar's circle inside it (the square is stored, the circle
+  is what avatars show). **Background**: a wide frame at the phone header's aspect (390 × 247)
+  with its curved bottom edge (the header's ellipse, `ellipse(75.3% 118.8% at 50% -18.8%)`) and
+  the dashed portrait hint. The whole picture shows; everything outside the frame is dimmed, and
+  inside it the corners outside the circle or below the curve are dimmed lighter, so both are
+  visible. Drag (or the arrow keys) to move, pinch, the wheel, the slider or + and − to zoom
+  (100–400 %).
+- A crop is `{x, y, zoom}`: the largest rectangle of the frame's aspect, divided by the zoom, at
+  `x`, `y` (0–1) of the remaining room (`cropRect`).
+- **Only the cropped pixels are prepared**, from the decoded picture (orientation applied), and
+  re-encoded as JPEG through a canvas (web) or CGImage (Apple), so EXIF and GPS are gone:
+  pictures as three squares (small 160, medium 640, large up to 2048 px), backgrounds as header
+  (long edge up to 2048 px) and card (≈640 px high) of the header crop. Never upscaled. Each size
+  goes through the check and, private, is encrypted exactly as before. The original stays on the
+  device and is discarded.
+- New backgrounds are saved with both stored crops centred (`{x:500,y:500,zoom:100}`): the
+  header shows the picture as it is (cover; wider headers on desktop and iPad show its middle
+  band), People cards its middle as a square. Older backgrounds, stored whole with crops, render
+  exactly as before.
+- **Full screen shows the same crop** in high resolution: the large square of a picture and the
+  header size of a background. Older uploads (stored whole) are cut on the device to the crop
+  the header (`crop.header` at the header aspect) or the circle (the centred square) shows
+  (web `useCroppedImage`, Apple `ProfileCrop.displayRect`). This fixed the full-screen
+  background showing a different part of the picture than the header: the viewer used the whole
+  stored picture and ignored `crop.header` (its focus point and zoom).
+- **Replace** opens the editor on the new picture; **Reposition** opens it on the kept
+  high-resolution crop (large picture, header background), starting from the whole crop, or for
+  an older background on the whole stored picture at its current crop. Saving a reposition
+  prepares the new crop and checks and uploads it like a new picture (the old blobs are replaced).
+
 ## Storage and sharing
 
 - Public: `PUT /me/profile-image/public {check_id, variants}`; the hashes must match a passed,
@@ -129,16 +167,16 @@ of 30 Nov 2026.
   and on the own profile by tapping the background (a sheet with both slots: Replace,
   Reposition, Remove, or Add). Tapping the own picture opens the same kind of sheet for the
   two profile pictures. Guests have none.
-- Prepared on the device like the photos (orientation fixed, EXIF/GPS dropped by re-encoding):
-  the whole picture at ≈640 px (People cards) and ≈2048 px (profile header and the full-screen
-  background view; ≈1600 px before 5 Dec 2026, raised because full screen on a 2× desktop or iPad
-  was visibly soft; older backgrounds keep their 1600 px variant). The visible areas
-  are chosen afterwards for both shapes, the profile header (wide, cut by its circle) and the
-  square People card: `crop = {header:{x,y,zoom}, card:{x,y,zoom}}`, focus point in permille
-  of the picture and zoom in percent (100–400) over "cover" (integers: records and peer cards
-  are canonical JSON). Rendering: cover, the focus point at the same relative place in the box,
-  then the zoom around it (web `cropStyle`, Apple `BackgroundCrop.frame`). Repositioning
-  changes only the crops; there is no new check.
+- Cropped on the device to the header shape and prepared like the photos (see "Crop before
+  upload"): the crop at ≈640 px high (People cards) and up to 2048 px wide (profile header and
+  the full-screen background view). Until 5 Dec 2026 the whole picture was uploaded (≈640 and
+  ≈1600/2048 px) and the visible areas were chosen afterwards for both shapes:
+  `crop = {header:{x,y,zoom}, card:{x,y,zoom}}`, focus point in permille of the picture and zoom
+  in percent (100–400) over "cover" (integers: records and peer cards are canonical JSON). Those
+  older backgrounds still render with their crops: cover, the focus point at the same relative
+  place in the box, then the zoom around it (web `cropStyle`, Apple `BackgroundCrop.frame`).
+  New ones store both crops centred. The crop-only API (`PUT …/crop`, core
+  `set_profile_background_crop`) stays for older apps; the apps reposition by uploading a new crop.
 - **Same check as the profile images** (`POST /images/check`, kinds `background` and
   `private_background`): variants must match, known CSAM (context
   `public_profile_background` / `private_profile_background`), the community guidelines (Jev)
@@ -171,4 +209,14 @@ card, restored on a new device, blobs deleted on replace and remove; explicit, g
 mismatched variants refused without a strike; CSAM blocked and reported),
 `frontend/tests/components/profile-background-picker.spec.ts`,
 `frontend/tests/real/profile-backgrounds.spec.ts` (three accounts: owner, a connection and a
-stranger).
+stranger; the header and full screen show the uploaded crop, reposition uploads a new crop).
+
+Crop before upload tests: `frontend/tests/unit/profile-crop.spec.ts` (crop math),
+`frontend/tests/components/profile-crop-editor.spec.ts` (square + circle and wide + curve
+overlays, drag, wheel, keys, slider), `profile-image-picker.spec.ts` and
+`profile-background-picker.spec.ts` (editor in the pickers, Reposition),
+`frontend/tests/flows/profile-crop.spec.ts` (fixture app with the test upload stand-in: only the
+cropped sizes are uploaded, without EXIF; circle, header and full screen show that crop; older
+whole backgrounds open full screen at their header crop), `frontend/tests/real/profile-images.spec.ts`
+("crop before upload": the request bodies to the server carry only the three squares of the crop,
+no EXIF and none of the original's bytes), and the Apple kit's `ProfileCropTests`.

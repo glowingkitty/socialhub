@@ -146,3 +146,10 @@
   .pip-spinner[data-component="ProfileImagePicker"] { inset: 20px; }
 }
 .profile-images-editor[data-component="ProfileImagesEditor"] { display: grid; gap: 12px; }
+/* Cropping: the editor across the whole picker, the controls below it. */
+.profile-image-picker[data-step="cropping"][data-component="ProfileImagePicker"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.profile-image-picker[data-step="cropping"] .pip-avatar[data-component="ProfileImagePicker"] {
+  display: none;
+}

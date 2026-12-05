@@ -1,0 +1,66 @@
+.profile-crop-editor[data-component="ProfileCropEditor"] {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+/* The whole picture on a dark stage; the crop frame sits in the middle. */
+.pce-stage[data-component="ProfileCropEditor"] {
+  position: relative;
+  overflow: hidden;
+  touch-action: none;
+  cursor: grab;
+  background: #101013;
+  border-radius: 14px;
+  outline-offset: 3px;
+  user-select: none;
+}
+.profile-crop-editor.picture .pce-stage[data-component="ProfileCropEditor"] {
+  aspect-ratio: 1;
+  max-height: min(70dvh, 520px);
+  margin-inline: auto;
+  width: 100%;
+}
+.profile-crop-editor.header .pce-stage[data-component="ProfileCropEditor"] {
+  aspect-ratio: 16 / 11;
+  max-height: min(60dvh, 460px);
+  margin-inline: auto;
+  width: 100%;
+}
+.pce-stage[data-component="ProfileCropEditor"]:active {
+  cursor: grabbing;
+}
+.pce-stage[aria-disabled="true"][data-component="ProfileCropEditor"] {
+  cursor: default;
+  opacity: 0.7;
+}
+.pce-stage[data-component="ProfileCropEditor"] img[data-component="ProfileCropEditor"] {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.pce-overlay[data-component="ProfileCropEditor"] {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+/* Outside the crop: never uploaded. */
+.pce-overlay .pce-outside { fill: #101013b8; }
+/* In the crop, but outside the circle or below the curve: lighter. */
+.pce-overlay .pce-corners { fill: #10101366; }
+.pce-overlay .pce-inner { fill: none; stroke: #fff; stroke-width: 2; }
+.pce-overlay .pce-frame { fill: none; stroke: #ffffffcc; stroke-width: 1.5; }
+.pce-overlay .pce-portrait { fill: #0000002e; stroke: #ffffffcc; stroke-width: 2; stroke-dasharray: 6 5; }
+.pce-zoom[data-component="ProfileCropEditor"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+.pce-zoom[data-component="ProfileCropEditor"] input {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { acceptProfileSheet, account, cliDevice, guestName, opened, signUp, startSignUp, type Account, openAccount } from './backend';
+import { API_URL } from '../../playwright.real.config';
 
 // Profile images against the real server (WASM core). The E2B stack runs the server with mock
 // moderation, mock AI detection and mock CSAM matching, which read generated colour markers:
@@ -279,5 +280,101 @@ test('three sizes: each place loads the size it needs, also after a reload', asy
     await expect.poll(() => naturalWidth(viewer.getByRole('img', { name: 'Your private photo' })), { timeout: 30_000 }).toBe(1600);
     await page.screenshot({ path: info.outputPath(`sizes-full-screen-${round}.png`) });
     await viewer.getByRole('button', { name: 'Close', exact: true }).click();
+  }
+});
+
+/** Width and height from a JPEG's frame header (SOFn). */
+function jpegSize(b: Buffer) {
+  let pos = 2;
+  while (pos + 9 < b.length && b[pos] === 0xff) {
+    const marker = b[pos + 1];
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { width: b.readUInt16BE(pos + 7), height: b.readUInt16BE(pos + 5) };
+    pos += 2 + b.readUInt16BE(pos + 2);
+  }
+  return null;
+}
+
+test('crop before upload: only the square crop is checked and stored, without EXIF; circle and full screen show it', async ({ page }, info) => {
+  test.setTimeout(180_000);
+  const a = account('cropped');
+  await signUp(page, a);
+  // Every request body this page sends (the core's worker included).
+  const bodies: { url: string; body: Buffer }[] = [];
+  page.on('request', (r) => { const body = r.postDataBuffer(); if (body) bodies.push({ url: r.url(), body }); });
+
+  // A 2400 × 1600 public photo, red | yellow | blue columns, with EXIF (camera and GPS).
+  const data = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 2400;
+    canvas.height = 1600;
+    const g = canvas.getContext('2d')!;
+    [['rgb(220,40,40)', 0], ['rgb(230,200,40)', 800], ['rgb(40,80,220)', 1600]].forEach(([c, x]) => { g.fillStyle = c as string; g.fillRect(x as number, 0, 800, 1600); });
+    return canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
+  });
+  const jpeg = Buffer.from(data, 'base64');
+  const exif = Buffer.concat([Buffer.from('Exif\0\0', 'latin1'), Buffer.from('II*\0\x08\0\0\0\x01\0\x0f\x01\x02\0\x08\0\0\0\x1a\0\0\0\0\0\0\0TestCam\0', 'latin1')]);
+  const original = Buffer.concat([jpeg.subarray(0, 2), Buffer.from([0xff, 0xe1, (exif.length + 2) >> 8, (exif.length + 2) & 0xff]), exif, jpeg.subarray(2)]);
+
+  await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+  const details = page.getByRole('region', { name: 'Profile details' });
+  await details.getByRole('button', { name: 'Change profile pictures' }).click();
+  const viewer = page.getByRole('dialog', { name: 'Profile pictures' });
+  await viewer.getByRole('button', { name: 'Public', exact: true }).click();
+  await viewer.getByLabel('Choose a public photo').setInputFiles({ name: 'columns.jpg', mimeType: 'image/jpeg', buffer: original });
+  // The square editor with the circle; zoom 200 % at the right edge (the blue column).
+  const editor = viewer.getByRole('group', { name: 'Crop your public photo' });
+  await expect(editor.locator('[data-overlay="circle"]')).toHaveCount(1);
+  await expect(editor.locator('[data-overlay="square"]')).toHaveCount(1);
+  await viewer.getByRole('slider', { name: 'Crop your public photo zoom' }).fill('200');
+  await editor.focus();
+  for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowRight');
+  await page.screenshot({ path: info.outputPath('crop-editor.png') });
+  await viewer.getByRole('button', { name: 'Use this photo' }).click();
+  await expect(viewer.getByRole('status')).toContainText('Saved.', { timeout: 30_000 });
+
+  // The check saw exactly three squares of the crop (160, 640, 800: zoom 2 of the 1600 px
+  // square), without EXIF; no request carried the original or anything of its size.
+  const checks = bodies.filter((b) => b.url === API_URL + '/images/check');
+  expect(checks).toHaveLength(1);
+  const variants = (JSON.parse(checks[0].body.toString()).variants as string[]).map((v) => Buffer.from(v, 'base64'));
+  expect(variants.map(jpegSize)).toEqual([{ width: 160, height: 160 }, { width: 640, height: 640 }, { width: 800, height: 800 }]);
+  for (const v of variants) expect(v.includes(Buffer.from('TestCam')) || v.includes(Buffer.from('Exif\0'))).toBe(false);
+  const probe = original.subarray(original.length - 4096, original.length - 2048);
+  for (const { url, body } of bodies) {
+    expect(body.includes(probe), `original bytes in ${url}`).toBe(false);
+    expect(body.includes(Buffer.from('TestCam')), `EXIF in ${url}`).toBe(false);
+  }
+
+  // Full screen: the large size of that crop (800 px square, blue in the middle).
+  const full = viewer.getByRole('img', { name: 'Your public photo' });
+  await expect.poll(() => naturalWidth(full)).toBe(800);
+  const centre = (image: ReturnType<Page['locator']>) => image.evaluate(async (el: HTMLImageElement) => {
+    const bitmap = await createImageBitmap(await (await fetch(el.currentSrc || el.src)).blob());
+    const c = new OffscreenCanvas(bitmap.width, bitmap.height);
+    c.getContext('2d')!.drawImage(bitmap, 0, 0);
+    return { size: [bitmap.width, bitmap.height], rgb: [...c.getContext('2d')!.getImageData(bitmap.width >> 1, bitmap.height >> 1, 1, 1).data].slice(0, 3) };
+  });
+  const blue = (rgb: number[]) => rgb[2] > 180 && rgb[0] < 90;
+  const fullView = await centre(full);
+  expect(fullView.size).toEqual([800, 800]);
+  expect(blue(fullView.rgb)).toBe(true);
+  // Reposition opens the same editor on the saved crop.
+  await viewer.getByRole('button', { name: 'Reposition public photo' }).click();
+  await expect(viewer.getByRole('button', { name: 'Save position' })).toBeVisible({ timeout: 30_000 });
+  await viewer.getByRole('button', { name: 'Cancel' }).click();
+  await viewer.getByRole('button', { name: 'Close', exact: true }).click();
+
+  // The profile circle: the medium size of the same crop, also after a reload (from the server).
+  for (const round of ['saved', 'reloaded']) {
+    if (round === 'reloaded') {
+      await page.reload();
+      await opened(page);
+      await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+    }
+    const portrait = details.locator('img.portrait');
+    await expect.poll(() => naturalWidth(portrait), { timeout: 30_000 }).toBe(640);
+    const circle = await centre(portrait);
+    expect(circle.size).toEqual([640, 640]);
+    expect(blue(circle.rgb)).toBe(true);
   }
 });

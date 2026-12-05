@@ -24,12 +24,32 @@ test('empty private picker: choose a photo, with the encryption note', async ({ 
   await healthy(page);
 });
 
-test('chosen photo: preview and "Use this photo" saves', async ({ page }) => {
-  await preview(page, 'ProfileImagePicker', 'chosen');
+test('cropping a chosen photo: the square with its circle, zoom, "Use this photo" saves the crop, Cancel goes back', async ({ page }) => {
+  await preview(page, 'ProfileImagePicker', 'cropping');
   await listen(page);
+  const editor = page.getByRole('group', { name: 'Crop your private photo' });
+  await expect(editor).toBeVisible();
+  for (const overlay of ['outside', 'square', 'circle', 'circle-corners']) await expect(editor.locator(`[data-overlay="${overlay}"]`)).toHaveCount(1);
   await expect(page.getByRole('img', { name: 'Your private photo' })).toBeVisible();
+  await expect(page.locator('.profile-image-picker').getByRole('status')).toContainText('Only the square is uploaded');
+  // While cropping there is nothing else to choose.
+  await expect(page.getByLabel('Choose a private photo')).toHaveCount(0);
+  await page.getByRole('slider', { name: 'Crop your private photo zoom' }).fill('150');
   await page.getByRole('button', { name: 'Use this photo' }).click();
-  await expect.poll(() => events(page)).toEqual(['save']);
+  await page.getByRole('button', { name: 'Cancel' }).click();
+  const [saved, cancel] = await events(page);
+  expect(JSON.parse(saved.slice('save:'.length))).toEqual({ x: 0.5, y: 0.5, zoom: 1.5 });
+  expect(cancel).toBe('cancel');
+});
+
+test('repositioning a saved photo opens the editor with "Save position"', async ({ page }) => {
+  await preview(page, 'ProfileImagePicker', 'repositioning');
+  await expect(page.getByRole('group', { name: 'Crop your private photo' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Save position' })).toBeVisible();
+  await preview(page, 'ProfileImagePicker', 'done');
+  await listen(page);
+  await page.getByRole('button', { name: 'Reposition private photo' }).click();
+  await expect.poll(() => events(page)).toEqual(['reposition']);
 });
 
 test('checking shows progress and disables choosing', async ({ page }) => {
@@ -111,7 +131,7 @@ test('AI generated public pictures are labelled on profile cards and the header'
 for (const [width, height] of [[390, 844], [1440, 900]]) {
   test(`picker fits at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    for (const variant of ['', 'noFace', 'publicDoneAi', 'guidelines']) {
+    for (const variant of ['', 'noFace', 'publicDoneAi', 'guidelines', 'cropping']) {
       await preview(page, 'ProfileImagePicker', variant);
       const box = (await page.locator('.profile-image-picker').boundingBox())!;
       expect(box.x).toBeGreaterThanOrEqual(0);

@@ -1,7 +1,11 @@
-import { landscapePicture, portraitPicture } from "./profile-image-preview";
+import { landscapePicture, portraitPicture, widePicture } from "./profile-image-preview";
 
 const fire = (detail: string) => () => document.dispatchEvent(new CustomEvent("preview-action", { detail }));
-const callbacks = { onChoose: (file: File) => document.dispatchEvent(new CustomEvent("preview-action", { detail: `choose:${file.name}` })), onSave: fire("save"), onRemove: fire("remove") };
+const callbacks = {
+  onChoose: (file: File) => document.dispatchEvent(new CustomEvent("preview-action", { detail: `choose:${file.name}` })),
+  onSave: (point?: unknown) => document.dispatchEvent(new CustomEvent("preview-action", { detail: point ? `save:${JSON.stringify(point)}` : "save" })),
+  onRemove: fire("remove"), onReposition: fire("reposition"), onCancel: fire("cancel"),
+};
 const rejected = (reason: string, kind = "private") => ({ kind, state: { step: "rejected", preview: portraitPicture, reason }, ...callbacks });
 
 export default { kind: "private", state: { step: "empty" }, ...callbacks };
@@ -9,7 +13,8 @@ export const variants = {
   publicEmpty: { kind: "public", state: { step: "empty" }, ...callbacks },
   signup: { intro: true },
   preparing: { state: { step: "preparing" } },
-  chosen: { state: { step: "chosen", preview: portraitPicture } },
+  cropping: { state: { step: "cropping", preview: widePicture, point: { x: 0.5, y: 0.5, zoom: 1 }, fresh: true } },
+  repositioning: { state: { step: "cropping", preview: portraitPicture, point: { x: 0.5, y: 0.5, zoom: 1 }, fresh: false } },
   checking: { state: { step: "checking", preview: portraitPicture } },
   noFace: rejected("no_face"),
   aiGenerated: rejected("ai_generated"),

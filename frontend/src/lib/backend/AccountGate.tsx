@@ -14,6 +14,7 @@ import ProfileInterestsStep from "../components/ProfileInterestsStep";
 import { privateNameProblem } from "../components/PrivateNameField";
 import { backend } from ".";
 import { useProfileImagePicker, type ProfileImageKind } from "../profile-images";
+import type { CropPoint } from "../profile-crop";
 import { notify } from "../demo";
 import { adoptStatus, answerUseHere, claimDevice, core, deviceLock, enrollPasskey, parsePairLink, passkeyLogin, refreshConnections, refreshFeed, session, signOut, syncNow, useHere } from "./real";
 import type { CoreConnection, CorePerson, CoreStatus } from "./types";
@@ -230,7 +231,7 @@ function SignupPhotoStep({ kind, onNext }: { kind: ProfileImageKind; onNext: () 
   const [nameError, setNameError] = useState("");
   const [saving, setSaving] = useState(false);
   const pickerProps = { state: picker.state, step: signupProgress(kind), onChoose: (file: File) => void picker.choose(file),
-    onSave: () => void picker.save(), onRemove: () => void picker.remove() };
+    onSave: (point?: CropPoint) => void picker.save(point), onRemove: () => void picker.remove(), onCancel: picker.reset };
   if (kind === "public") return <ProfilePhotosStep kind="public" {...pickerProps} onSkip={onNext} onContinue={onNext} />;
   async function saveName() {
     const problem = privateNameProblem(name, true);
@@ -261,7 +262,7 @@ function SignupBackgroundStep({ onNext }: { onNext: () => void }) {
       <p className="pps-progress" data-component="ProfilePhotosStep">Step {progress.index} of {progress.total} · optional</p>
       <h2 id="profile-photos-title" data-component="ProfilePhotosStep">Add a background</h2>
       <p className="pps-lead" data-component="ProfilePhotosStep">A picture behind your profile header and your card in People. No face needed.</p>
-      <ProfileBackgroundsEditor name={localProfile.name || undefined} />
+      <ProfileBackgroundsEditor />
       <p className="pps-later" data-component="ProfilePhotosStep">You can change, reposition or remove them any time.</p>
       <div className="pps-actions" data-component="ProfilePhotosStep">
         <button type="button" className={any ? "button primary" : "button outline"} onClick={onNext} data-component="ProfilePhotosStep">{any ? "Continue" : "Skip for now"}</button>

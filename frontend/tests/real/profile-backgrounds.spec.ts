@@ -23,16 +23,28 @@ async function picture(page: Page, kind: Kind) {
   return { name: `${kind}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(data, 'base64') };
 }
 
-/** Choose a picture in a background picker, move the card area a little and save it. */
+/** Choose a picture in a background picker, move the header crop a little and save it. */
 async function chooseBackground(page: Page, scope: Locator, kind: 'private' | 'public', picture_: Kind) {
   await scope.getByLabel(`Choose a ${kind} background`).setInputFiles(await picture(page, picture_));
   const slot = scope.locator(`.profile-background-picker.${kind}`);
-  await expect(slot.getByRole('group', { name: 'People card' })).toBeVisible();
-  await slot.getByRole('group', { name: 'People card' }).focus();
+  const editor = slot.getByRole('group', { name: `Crop your ${kind} background` });
+  await expect(editor).toBeVisible();
+  await editor.focus();
   await page.keyboard.press('ArrowDown');
   await slot.getByRole('button', { name: 'Use this picture' }).click();
   return slot;
 }
+/** The own backgrounds sheet with its pickers (a saved background opens full screen first). */
+async function backgroundsSheet(page: Page) {
+  await header(page).getByRole('button', { name: 'Change background' }).click();
+  const sheet = page.getByRole('dialog', { name: 'Backgrounds' });
+  const edit = sheet.getByRole('button', { name: 'Edit background' });
+  if (await edit.isVisible().catch(() => false)) await edit.click();
+  await expect(sheet.locator('.profile-background-picker').first()).toBeVisible();
+  return sheet;
+}
+/** The decoded size of a shown picture (0 until loaded). */
+const natural = (image: Locator) => image.evaluate((el: HTMLImageElement) => el.complete ? [el.naturalWidth, el.naturalHeight] : [0, 0]);
 const EXPLICIT = 'This picture can’t be used: nudity and sexual content aren’t allowed. Swimwear is fine.';
 
 async function connections(page: Page) {
@@ -83,7 +95,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
   await first.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: 'Skip for now' }).click();
 
-  // The optional backgrounds step: a private and a public one, each positioned for both shapes.
+  // The optional backgrounds step: a private and a public one, each cropped to the header shape.
   const step = page.getByRole('dialog', { name: 'Add a background' });
   await expect(step.getByText('Step 3 of 4 · optional')).toBeVisible();
   const priv = await chooseBackground(page, step, 'private', 'landscape');
@@ -111,10 +123,18 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
   await expect(pictures).toHaveCount(0);
   await expect(header(page).getByRole('button', { name: 'Change profile pictures' })).toBeFocused();
 
-  // Tapping the background opens the backgrounds sheet: replace the public one with an
-  // AI-generated picture (allowed, labelled); the private slot stays as it was.
+  // Tapping the background opens it full screen: the same crop the header shows (a 1200 × 800
+  // picture cropped to the header shape: 1200 × 760, nothing else was uploaded).
   await header(page).getByRole('button', { name: 'Change background' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Backgrounds' });
+  const viewer = page.getByRole('dialog', { name: 'Backgrounds' });
+  const full = viewer.getByRole('img', { name: 'Your profile background' });
+  await expect.poll(() => natural(full), { timeout: 30_000 }).toEqual([1200, 760]);
+  expect(await natural(header(page).locator('.header-bg img'))).toEqual([1200, 760]);
+  await viewer.getByRole('button', { name: 'Close', exact: true }).click();
+
+  // The backgrounds sheet: replace the public one with an AI-generated picture (allowed,
+  // labelled); the private slot stays as it was.
+  const sheet = await backgroundsSheet(page);
   const privateImg = sheet.getByRole('img', { name: 'Your private background' }).locator('.background-image img');
   const privateSrc = await privateImg.getAttribute('src');
   await sheet.getByRole('button', { name: 'Public', exact: true }).click();
@@ -131,15 +151,16 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
   await page.screenshot({ path: info.outputPath('sheet-rejected.png') });
   await sheet.locator('.profile-background-picker.private').getByRole('button', { name: 'Cancel' }).click();
   await expect(privateImg).toHaveAttribute('src', privateSrc!);
-  // Reposition the private one: only its crops change.
+  // Reposition the private one: the same editor on the saved crop; 180 % of it is prepared,
+  // checked and uploaded (1200 × 760 / 1.8 ≈ 667 × 422).
   await sheet.getByRole('button', { name: 'Reposition private background' }).click();
-  await sheet.locator('.profile-background-picker.private').getByRole('slider', { name: 'Profile header zoom' }).fill('180');
+  await sheet.locator('.profile-background-picker.private').getByRole('slider', { name: 'Crop your private background zoom' }).fill('180');
   await sheet.getByRole('button', { name: 'Save position' }).click();
   await expect(sheet.locator('.profile-background-picker.private').getByRole('status')).toHaveText('Saved.', { timeout: 30_000 });
   await page.screenshot({ path: info.outputPath('sheet-backgrounds.png') });
   await sheet.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(sheet).toHaveCount(0);
-  await expect(header(page).locator('.header-bg img')).toHaveAttribute('style', /scale\(1\.8\)/);
+  await expect.poll(() => natural(header(page).locator('.header-bg img'))).toEqual([667, 422]);
   const publicPost = 'Out by the water today.';
 
   const b = account('bgfriend');
@@ -204,7 +225,8 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
     // private one. Nothing moves when the background is there or not (no layout shift).
     await page.goto('/#people');
     await page.getByRole('button', { name: 'Your profile', exact: true }).click();
-    await header(page).getByRole('button', { name: 'Change background' }).click();
+    await backgroundsSheet(page);
+    await page.getByRole('button', { name: 'Public', exact: true }).click();
     await page.getByRole('dialog', { name: 'Backgrounds' }).getByRole('button', { name: 'Remove public background' }).click();
     await expect(page.getByRole('dialog', { name: 'Backgrounds' }).getByLabel('Choose a public background')).toBeAttached();
     await page.getByRole('dialog', { name: 'Backgrounds' }).getByRole('button', { name: 'Close', exact: true }).click();
@@ -220,7 +242,8 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
     // Removing the private one too: B falls back (no public one left: the default style).
     await page.goto('/#people');
     await page.getByRole('button', { name: 'Your profile', exact: true }).click();
-    await header(page).getByRole('button', { name: 'Change background' }).click();
+    await backgroundsSheet(page);
+    await page.getByRole('button', { name: 'Private', exact: true }).click();
     await page.getByRole('dialog', { name: 'Backgrounds' }).getByRole('button', { name: 'Remove private background' }).click();
     await expect(page.getByRole('dialog', { name: 'Backgrounds' }).getByLabel('Choose a private background')).toBeAttached();
     await page.getByRole('dialog', { name: 'Backgrounds' }).getByRole('button', { name: 'Close', exact: true }).click();

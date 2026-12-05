@@ -11,6 +11,7 @@ import { shortPostLink } from "../post-share-route";
 import { demoShareToken } from "../shared-post";
 import { demoAppeal, demoCheck, demoHumanReview, demoReport, demoAttempt, demoNoticesSeen, demoStanding, statement } from "../demo-moderation";
 import type { Backend, VerificationStatus } from "./types";
+import { testProfileBackgrounds, testProfileImages, testProfileMediaEnabled } from "./test-profile-media";
 import type { Comment } from "../types";
 
 /** The demo's moderation check takes a moment, like the real one (so "Checking…" can be seen). */
@@ -44,6 +45,9 @@ import { fixtureEvents, fixtureProjects } from "../gatherings";
 const demoInvite = { version: 1, email: true };
 export const fixtureBackend: Backend = {
   mode: "fixtures",
+  // Test builds only: specs may stand in for the real profile picture and background uploads.
+  get profileImages() { return testProfileMediaEnabled() ? testProfileImages : undefined; },
+  get profileBackgrounds() { return testProfileMediaEnabled() ? testProfileBackgrounds : undefined; },
   savedWhere: "in this browser",
   deletedWhere: "from this browser",
   // Demo invite link on a reserved example domain; requests are fixtures (lib/demo-requests.ts).

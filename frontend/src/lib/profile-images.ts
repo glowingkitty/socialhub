@@ -1,21 +1,27 @@
 /**
  * Profile image picking (signed-up accounts only): presentation state for the picker in the
- * signup photo steps and in Edit profile. The photo is prepared on this device in three sizes
- * (`prepareProfilePicture`, docs/specs/profile-images.md "Sizes"); the check, the encryption of the private image and the upload are
- * done by the shared core (`backend().profileImages`).
+ * signup photo steps, Edit profile and the own picture sheet. The photo is cropped to a square on
+ * this device (`ProfileCropEditor`, docs/specs/profile-images.md "Crop before upload") and only
+ * the crop is prepared in three sizes (`prepareProfilePictureCrop`, "Sizes"); the check, the
+ * encryption of the private image and the upload are done by the shared core
+ * (`backend().profileImages`).
  */
 import { useEffect, useRef, useState } from "react";
 import { backend } from "./backend";
 import type { ProfileImageKind } from "./backend/types";
-import { prepareProfilePicture, type ProfilePicture } from "./demo-post-media";
+import { openCropSource, prepareProfilePictureCrop, type CropSource, type ProfilePicture } from "./demo-post-media";
+import { CENTER, cleanCrop, type CropPoint } from "./profile-crop";
 
 export type { ProfileImageKind } from "./backend/types";
 
-/** What the picker shows. `preview` is an object URL of the chosen picture (large) or the saved one (small). */
+/**
+ * What the picker shows. `preview`: while cropping, the local preview of the picture being
+ * cropped (`point` is the crop on it); after it, the prepared large size; when saved, the small one.
+ */
 export type ProfileImagePickerState =
   | { step: "empty" }
   | { step: "preparing" }
-  | { step: "chosen"; preview: string }
+  | { step: "cropping"; preview: string; point: CropPoint; fresh: boolean }
   | { step: "checking"; preview: string }
   | { step: "rejected"; preview?: string; reason: ProfileImageRejection }
   | { step: "done"; preview: string; ai?: boolean };
@@ -64,42 +70,82 @@ export function profileImageRejection(error: unknown): ProfileImageRejection {
 }
 
 /**
- * Picker state for one image kind: choose (prepared on this device, then shown), save (the
- * server check runs once, "Checking your photo…"), remove. Starts from the saved image.
+ * Picker state for one image kind: choose (opened on this device, then cropped to a square),
+ * save (only the crop is prepared; the server check runs once, "Checking your photo…"),
+ * reposition (the saved large size cropped again), remove. Starts from the saved image.
  */
 export function useProfileImagePicker(kind: ProfileImageKind) {
   const images = backend().profileImages;
   const saved = images?.current(kind) ?? null;
   const [state, setState] = useState<ProfileImagePickerState>(() =>
     saved ? { step: "done", preview: saved.url, ai: saved.ai } : { step: "empty" });
+  /** The picture being cropped (stays on this device). */
+  const source = useRef<CropSource | null>(null);
+  /** The prepared crop, kept for "Try again". */
   const prepared = useRef<ProfilePicture | null>(null);
   const urls = useRef<string[]>([]);
   useEffect(() => () => {
-    // Saved previews belong to the backend's cache; only the chosen ones are ours.
+    source.current?.dispose();
+    // Saved previews belong to the backend's cache; only the prepared ones are ours.
     for (const url of urls.current) if (url !== images?.current(kind)?.url) URL.revokeObjectURL(url);
   }, []);
 
-  async function choose(file: File) {
+  function dropSource() {
+    source.current?.dispose();
+    source.current = null;
+  }
+  async function open(blob: Blob, fresh: boolean, check: boolean) {
     setState({ step: "preparing" });
     try {
-      const photo = await prepareProfilePicture(file);
-      prepared.current = photo;
-      // The large size: the own-profile sheet shows the chosen picture full screen.
-      const preview = URL.createObjectURL(photo.large);
-      urls.current.push(preview);
-      setState({ step: "chosen", preview });
-    } catch {
+      dropSource();
       prepared.current = null;
+      source.current = await openCropSource(blob, { check });
+      setState({ step: "cropping", preview: source.current.preview, point: CENTER, fresh });
+    } catch {
+      dropSource();
       setState({ step: "rejected", reason: "invalid" });
     }
   }
-  async function save() {
-    const photo = prepared.current;
-    if (!images || !photo || (state.step !== "chosen" && state.step !== "rejected") || !("preview" in state) || !state.preview) return;
-    const preview = state.preview;
+  async function choose(file: File) {
+    await open(file, true, true);
+  }
+  /** Crop the saved picture again: its large size (an older, uncropped one: from its centred square). */
+  async function reposition() {
+    const current = images?.current(kind);
+    if (!images || !current || state.step !== "done") return;
+    try {
+      const large = (await images.sized("me", current.url, "large")) ?? current.url;
+      await open(await (await fetch(large)).blob(), false, false);
+    } catch {
+      setState({ step: "rejected", reason: "invalid" });
+    }
+  }
+  /** Prepare the square crop (only those pixels) and check and save it; without a crop, try the prepared one again. */
+  async function save(point?: CropPoint) {
+    if (!images) return;
+    if (state.step === "cropping") {
+      if (!source.current) return;
+      const at = cleanCrop(point ?? state.point);
+      setState({ step: "checking", preview: state.preview });
+      try {
+        prepared.current = await prepareProfilePictureCrop(source.current, at);
+      } catch {
+        setState({ step: "rejected", reason: "invalid" });
+        return;
+      }
+      dropSource();
+      const large = URL.createObjectURL(prepared.current.large);
+      urls.current.push(large);
+      return upload(prepared.current, large);
+    }
+    if (state.step === "rejected" && prepared.current && state.preview) return upload(prepared.current, state.preview);
+  }
+  async function upload(photo: ProfilePicture, preview: string) {
+    if (!images) return;
     setState({ step: "checking", preview });
     try {
       const { ai } = await images.set(kind, photo);
+      prepared.current = null;
       setState({ step: "done", preview: images.current(kind)?.url ?? preview, ai });
     } catch (error) {
       setState({ step: "rejected", preview, reason: profileImageRejection(error) });
@@ -117,11 +163,12 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
       setState(before.step === "done" ? before : { step: "rejected", reason: profileImageRejection(error) });
     }
   }
-  /** Back to the saved image (or empty) after a rejection or a chosen photo. */
+  /** Back to the saved image (or empty) after a rejection or a cancelled crop. */
   function reset() {
     prepared.current = null;
+    dropSource();
     const current = images?.current(kind);
     setState(current ? { step: "done", preview: current.url, ai: current.ai } : { step: "empty" });
   }
-  return { state, choose, save, remove, reset, canRetry: !!prepared.current };
+  return { state, choose, reposition, save, remove, reset, canRetry: !!prepared.current };
 }

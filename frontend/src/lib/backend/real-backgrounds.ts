@@ -170,12 +170,6 @@ export const profileBackgrounds: ProfileBackgroundsBackend = {
     applyOwn();
     return { ai: !!r.ai };
   },
-  async reposition(kind, c) {
-    await core("profile_background_crop", { kind, crop: cropToWire(c) });
-    const bg = own[kind];
-    if (bg) own[kind] = { ...bg, crop: c };
-    applyOwn();
-  },
   async remove(kind) {
     await core("profile_background_remove", { kind });
     setOwn(kind, null);

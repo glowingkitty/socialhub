@@ -1,24 +1,22 @@
 import { useEffect, useId, useState, type ChangeEvent } from "react";
 import { LegalDialog } from "#lib/legal/LegalDocument";
 import { PROFILE_PHOTO_ACCEPT } from "#lib/demo-post-media";
-import { BACKGROUND_REJECTION_TEXT, type BackgroundCrop, type BackgroundKind, type BackgroundPickerState } from "#lib/profile-backgrounds";
+import { BACKGROUND_REJECTION_TEXT, type BackgroundKind, type BackgroundPickerState, type CropPoint } from "#lib/profile-backgrounds";
 import { AiLabel } from "./MediaBadges";
 import BackgroundImage from "./BackgroundImage";
-import BackgroundCropEditor from "./BackgroundCropEditor";
+import ProfileCropEditor from "./ProfileCropEditor";
 import "./ProfileBackgroundPicker.css";
 
 interface Props {
   kind: BackgroundKind;
   state: BackgroundPickerState;
   onChoose: (file: File) => void;
-  /** Check and save the positioned picture (a reposition only saves the crops). */
-  onSave: (crop: BackgroundCrop) => void;
+  /** Prepare the crop (only those pixels), check and save it. */
+  onSave: (point: CropPoint) => void;
   onReposition: () => void;
   onRemove: () => void;
-  /** Back to the saved background (cancel positioning, dismiss a rejection). */
+  /** Back to the saved background (cancel cropping, dismiss a rejection). */
   onCancel: () => void;
-  /** Shown on the card preview while positioning. */
-  name?: string;
   /** The compact slot of the own-profile sheet: no title or note. */
   compact?: boolean;
 }
@@ -39,21 +37,22 @@ export const BACKGROUND_COPY: Record<BackgroundKind, { title: string; audience: 
 };
 
 /**
- * One profile background (private or public) for a signed-up account: choose a picture
- * (prepared on this device), position it for the profile header and the People card, check and
- * save it once; later reposition, change or remove it. Rejections show inline.
+ * One profile background (private or public) for a signed-up account: choose a picture, crop it
+ * to the profile header's shape on this device (only the crop is uploaded), check and save it
+ * once; later reposition (crop the saved picture again), change or remove it. People cards show
+ * the middle of the header crop. Rejections show inline.
  */
-export default function ProfileBackgroundPicker({ kind, state, onChoose, onSave, onReposition, onRemove, onCancel, name, compact = false }: Props) {
+export default function ProfileBackgroundPicker({ kind, state, onChoose, onSave, onReposition, onRemove, onCancel, compact = false }: Props) {
   const id = useId();
   const copy = BACKGROUND_COPY[kind];
   const [guidelines, setGuidelines] = useState(false);
-  // The crops being edited (positioning and while checking).
-  const [crop, setCrop] = useState<BackgroundCrop | null>("crop" in state && state.crop ? state.crop : null);
+  // The crop being edited (cropping and while checking).
+  const [point, setPoint] = useState<CropPoint | null>("point" in state && state.point ? state.point : null);
   useEffect(() => {
-    if (state.step === "positioning") setCrop(state.crop);
-  }, [state.step === "positioning" ? state.preview : "", state.step]);
+    if (state.step === "cropping") setPoint(state.point);
+  }, [state.step === "cropping" ? state.preview : "", state.step]);
   const busy = state.step === "preparing" || state.step === "checking";
-  const editing = state.step === "positioning" || state.step === "checking" || (state.step === "rejected" && !!state.preview && !!state.crop);
+  const editing = state.step === "cropping" || state.step === "checking" || (state.step === "rejected" && !!state.preview && !!state.point);
   const preview = "preview" in state ? state.preview : undefined;
   function picked(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
@@ -61,12 +60,13 @@ export default function ProfileBackgroundPicker({ kind, state, onChoose, onSave,
     if (file) onChoose(file);
   }
   const chooseLabel = state.step === "empty" || state.step === "preparing" ? (compact ? "Add" : "Choose a picture") : state.step === "done" ? (compact ? "Replace" : "Change picture") : "Choose another";
-  const fresh = state.step === "positioning" ? state.fresh : true;
+  const fresh = state.step === "cropping" ? state.fresh : true;
   return (
     <section className={["profile-background-picker", kind, compact ? "compact" : ""].filter(Boolean).join(" ")} aria-labelledby={`${id}-title`} data-step={state.step} data-component="ProfileBackgroundPicker">
       <h3 id={`${id}-title`} className={compact ? "pbp-audience" : ""} data-component="ProfileBackgroundPicker">{compact ? copy.audience : copy.title}</h3>
-      {editing && preview && crop ? (
-        <BackgroundCropEditor src={preview} crop={crop} onChange={setCrop} name={name} disabled={busy} />
+      {editing && preview && point ? (
+        <ProfileCropEditor key={preview} src={preview} shape="header" point={point} onChange={setPoint} disabled={busy || state.step === "rejected"}
+          label={`Crop your ${kind} background`} alt={copy.alt} />
       ) : (
         <div className="pbp-preview" data-component="ProfileBackgroundPicker">
           {state.step === "done" ? (
@@ -82,7 +82,7 @@ export default function ProfileBackgroundPicker({ kind, state, onChoose, onSave,
       <p className="pbp-status" role="status" data-component="ProfileBackgroundPicker">
         {state.step === "preparing" ? "Preparing your picture…"
           : state.step === "checking" ? "Checking your picture…"
-          : state.step === "positioning" ? "Drag to choose what shows in your profile header and on your People card."
+          : state.step === "cropping" ? "Drag and zoom to choose your profile header. Only the part in the frame is uploaded; People cards show its middle."
           : state.step === "done" ? (state.ai ? "Saved. It’s labelled “AI generated”." : "Saved.")
           : ""}
       </p>
@@ -95,16 +95,16 @@ export default function ProfileBackgroundPicker({ kind, state, onChoose, onSave,
         </p>
       ) : null}
       <div className="pbp-actions" data-component="ProfileBackgroundPicker">
-        {state.step === "positioning" && crop ? (
+        {state.step === "cropping" && point ? (
           <>
-            <button type="button" className="button primary" onClick={() => onSave(crop)} data-component="ProfileBackgroundPicker">{fresh ? "Use this picture" : "Save position"}</button>
+            <button type="button" className="button primary" onClick={() => onSave(point)} data-component="ProfileBackgroundPicker">{fresh ? "Use this picture" : "Save position"}</button>
             <button type="button" className="button outline" onClick={onCancel} data-component="ProfileBackgroundPicker">Cancel</button>
           </>
         ) : null}
-        {state.step === "rejected" && preview && crop && (state.reason === "unavailable" || state.reason === "failed") ? (
-          <button type="button" className="button primary" onClick={() => onSave(crop)} data-component="ProfileBackgroundPicker">Try again</button>
+        {state.step === "rejected" && preview && point && (state.reason === "unavailable" || state.reason === "failed") ? (
+          <button type="button" className="button primary" onClick={() => onSave(point)} data-component="ProfileBackgroundPicker">Try again</button>
         ) : null}
-        {state.step !== "positioning" ? (
+        {state.step !== "cropping" ? (
           <label className={["button", state.step === "empty" ? "primary" : "outline", "pbp-choose", busy ? "disabled" : ""].filter(Boolean).join(" ")} data-component="ProfileBackgroundPicker">
             <span aria-hidden="true">{chooseLabel}</span>
             <input type="file" accept={PROFILE_PHOTO_ACCEPT} className="sr-only" disabled={busy}

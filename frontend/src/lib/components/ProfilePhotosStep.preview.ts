@@ -18,7 +18,7 @@ export const variants = {
   privateFromGuest: { name: "Marco", step: { index: 1, total: 4 } },
   privateNameMissing: { nameError: "Add the name you introduce yourself with." },
   privateSaving: { name: "Christopher", saving: true },
-  privateChosen: { name: "Christopher", state: { step: "chosen", preview: portraitPicture } },
+  privateCropping: { name: "Christopher", state: { step: "cropping", preview: portraitPicture, point: { x: 0.5, y: 0.5, zoom: 1 }, fresh: true } },
   privateChecking: { name: "Christopher", state: { step: "checking", preview: portraitPicture } },
   privateNoFace: { state: { step: "rejected", preview: portraitPicture, reason: "no_face" } },
   privateAi: { state: { step: "rejected", preview: portraitPicture, reason: "ai_generated" } },

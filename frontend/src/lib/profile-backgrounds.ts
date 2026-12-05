@@ -1,35 +1,32 @@
 /**
  * Profile backgrounds (docs/specs/profile-images.md "Backgrounds"): presentation state for the
  * background pickers (signup step, Edit profile, the own-profile background sheet). The picture
- * is prepared on this device (`prepareProfileBackground`: EXIF and location stripped, ≈640 px
- * card and ≈2048 px header); the check, the encryption of the private one and the upload are
- * done by the shared core (`backend().profileBackgrounds`). Reposition changes only the crops.
+ * is cropped on this device to the header's shape (`ProfileCropEditor`), and only the crop is
+ * prepared (`prepareProfileBackgroundCrop`: EXIF and location stripped, card and header sizes);
+ * the check, the encryption of the private one and the upload are done by the shared core
+ * (`backend().profileBackgrounds`). Reposition crops the saved picture again and uploads that.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { backend } from "./backend";
 import { coverSrc } from "./media";
-import { prepareProfileBackground } from "./demo-post-media";
+import { openCropSource, prepareProfileBackgroundCrop, type CropSource } from "./demo-post-media";
+import { CENTER, cleanCrop, type CropPoint } from "./profile-crop";
 import { profileImageRejection, type ProfileImageRejection } from "./profile-images";
 import { photoUrl } from "./photo-store";
 import type { Person, SavedContact } from "./types";
 
 export type BackgroundKind = "private" | "public";
-/** The visible area of one shape: focus point (0…1 of the picture) and zoom (1…4) over "cover". */
-export type CropPoint = { x: number; y: number; zoom: number };
+export { CENTER, cleanCrop, MAX_ZOOM, type CropPoint } from "./profile-crop";
+/**
+ * The stored visible areas. Backgrounds saved since 5 Dec 2026 are the header crop already and
+ * keep both centred; older ones were stored whole and still render with their crops.
+ */
 export type BackgroundCrop = { header: CropPoint; card: CropPoint };
 export type BackgroundShape = keyof BackgroundCrop;
 /** A background as shown: object URLs (or fixture paths) of both sizes, crops and the AI label. */
 export interface ProfileBackground { card: string; header: string; crop: BackgroundCrop; ai?: boolean }
 
-export const CENTER: CropPoint = { x: 0.5, y: 0.5, zoom: 1 };
 export const DEFAULT_CROP: BackgroundCrop = { header: CENTER, card: CENTER };
-export const MAX_ZOOM = 4;
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
-export function cleanCrop(c: CropPoint): CropPoint {
-  const round = (v: number) => Math.round(v * 1000) / 1000;
-  return { x: round(clamp(c.x, 0, 1)), y: round(clamp(c.y, 0, 1)), zoom: round(clamp(c.zoom, 1, MAX_ZOOM)) };
-}
 
 /** Wire format (canonical JSON has no floats): focus in permille, zoom in percent. */
 export type WireCrop = Record<BackgroundShape, { x: number; y: number; zoom: number }>;
@@ -122,18 +119,23 @@ export const BACKGROUND_REJECTION_TEXT: Record<BackgroundRejection, string> = {
   failed: "This picture couldn’t be saved. Try again.",
 };
 
-/** What a background picker shows. `preview` is the header-size object URL. */
+/**
+ * What a background picker shows. `preview` is the header size (object URL); while cropping it is
+ * the local preview of the picture being cropped, `point` the header crop on it.
+ */
 export type BackgroundPickerState =
   | { step: "empty" }
   | { step: "preparing" }
-  | { step: "positioning"; preview: string; crop: BackgroundCrop; fresh: boolean }
-  | { step: "checking"; preview: string; crop: BackgroundCrop }
-  | { step: "rejected"; preview?: string; crop?: BackgroundCrop; reason: BackgroundRejection }
+  | { step: "cropping"; preview: string; point: CropPoint; fresh: boolean }
+  | { step: "checking"; preview: string; point: CropPoint }
+  | { step: "rejected"; preview?: string; point?: CropPoint; reason: BackgroundRejection }
   | { step: "done"; preview: string; card: string; crop: BackgroundCrop; ai?: boolean };
 
 /**
- * Picker state for one background: choose (prepared here, then positioned for both shapes),
- * save (checked once, "Checking your picture…"), reposition (crops only) and remove.
+ * Picker state for one background: choose (opened here, then cropped to the header's shape),
+ * save (only the crop is prepared and checked once, "Checking your picture…"), reposition (the
+ * saved picture cropped again from its current crop, then checked and saved like a new one) and
+ * remove.
  */
 export function useBackgroundPicker(kind: BackgroundKind) {
   const api = backend().profileBackgrounds;
@@ -141,56 +143,74 @@ export function useBackgroundPicker(kind: BackgroundKind) {
   const fromSaved = (b: ProfileBackground | null): BackgroundPickerState =>
     b ? { step: "done", preview: b.header, card: b.card, crop: b.crop, ai: b.ai } : { step: "empty" };
   const [state, setState] = useState<BackgroundPickerState>(() => fromSaved(saved));
+  /** The picture being cropped (stays on this device). */
+  const source = useRef<CropSource | null>(null);
+  /** The prepared crop, kept for "Try again". */
   const prepared = useRef<{ card: Blob; header: Blob } | null>(null);
-  const urls = useRef<string[]>([]);
   // Follow the saved background when another place (sheet, Edit profile) changes it.
   const savedKey = saved ? `${saved.header}|${JSON.stringify(saved.crop)}` : "";
   useEffect(() => {
     setState((s) => (s.step === "done" || s.step === "empty" ? fromSaved(api?.current(kind) ?? null) : s));
   }, [savedKey]);
-  useEffect(() => () => {
-    const current = api?.current(kind)?.header;
-    for (const url of urls.current) if (url !== current) URL.revokeObjectURL(url);
-  }, []);
+  useEffect(() => () => dropSource(), []);
 
-  async function choose(file: File) {
+  function dropSource() {
+    source.current?.dispose();
+    source.current = null;
+  }
+  async function open(blob: Blob, point: CropPoint, fresh: boolean, check: boolean) {
     setState({ step: "preparing" });
     try {
-      const picture = await prepareProfileBackground(file);
-      prepared.current = picture;
-      const preview = URL.createObjectURL(picture.header);
-      urls.current.push(preview);
-      setState({ step: "positioning", preview, crop: DEFAULT_CROP, fresh: true });
-    } catch {
+      dropSource();
       prepared.current = null;
+      source.current = await openCropSource(blob, { check });
+      setState({ step: "cropping", preview: source.current.preview, point: cleanCrop(point), fresh });
+    } catch {
+      dropSource();
       setState({ step: "rejected", reason: "invalid" });
     }
   }
-  /** Start repositioning the saved background. */
-  function reposition() {
-    if (state.step !== "done") return;
-    setState({ step: "positioning", preview: state.preview, crop: state.crop, fresh: false });
+  async function choose(file: File) {
+    await open(file, CENTER, true, true);
   }
-  /** Save the positioned picture (a new one is checked first; a reposition only moves the crops). */
-  async function save(crop: BackgroundCrop) {
-    if (!api || (state.step !== "positioning" && state.step !== "rejected")) return;
-    const preview = state.step === "positioning" ? state.preview : state.preview;
-    const fresh = state.step === "positioning" ? state.fresh : !!prepared.current;
-    if (!preview) return;
-    setState({ step: "checking", preview, crop });
+  /** Crop the saved background again, starting from its current crop (older ones: on the whole picture). */
+  async function reposition() {
+    if (state.step !== "done") return;
+    const { preview, crop } = state;
     try {
-      if (fresh) {
-        if (!prepared.current) return;
-        const r = await api.set(kind, prepared.current, crop);
-        prepared.current = null;
-        const now = api.current(kind);
-        setState({ step: "done", preview: now?.header ?? preview, card: now?.card ?? preview, crop, ai: r.ai });
-      } else {
-        await api.reposition(kind, crop);
-        setState(fromSaved(api.current(kind)));
+      const blob = await (await fetch(preview)).blob();
+      await open(blob, crop.header, false, false);
+    } catch {
+      setState({ step: "rejected", reason: "invalid" });
+    }
+  }
+  /** Prepare the crop (only those pixels), then check and save it. Without a crop: try the prepared one again. */
+  async function save(point?: CropPoint) {
+    if (!api) return;
+    let picture = prepared.current;
+    let preview = "preview" in state ? state.preview : undefined;
+    const at = point ?? ("point" in state ? state.point : undefined) ?? CENTER;
+    if (state.step === "cropping") {
+      if (!source.current) return;
+      setState({ step: "checking", preview: state.preview, point: at });
+      try {
+        picture = await prepareProfileBackgroundCrop(source.current, at);
+      } catch {
+        setState({ step: "rejected", preview: state.preview, point: at, reason: "invalid" });
+        return;
       }
+      prepared.current = picture;
+    } else if (state.step !== "rejected" || !picture) return;
+    if (!picture || !preview) return;
+    setState({ step: "checking", preview, point: at });
+    try {
+      const r = await api.set(kind, picture, DEFAULT_CROP);
+      prepared.current = null;
+      dropSource();
+      const now = api.current(kind);
+      setState(now ? { ...fromSaved(now), ai: r.ai } as BackgroundPickerState : { step: "empty" });
     } catch (error) {
-      setState({ step: "rejected", preview, crop, reason: profileImageRejection(error) });
+      setState({ step: "rejected", preview, point: at, reason: profileImageRejection(error) });
     }
   }
   async function remove() {
@@ -200,14 +220,16 @@ export function useBackgroundPicker(kind: BackgroundKind) {
     try {
       await api.remove(kind);
       prepared.current = null;
+      dropSource();
       setState({ step: "empty" });
     } catch (error) {
       setState(before.step === "done" ? before : { step: "rejected", reason: profileImageRejection(error) });
     }
   }
-  /** Back to the saved background (or empty) after a rejection or a cancelled positioning. */
+  /** Back to the saved background (or empty) after a rejection or a cancelled crop. */
   function reset() {
     prepared.current = null;
+    dropSource();
     setState(fromSaved(api?.current(kind) ?? null));
   }
   const canRetry = state.step === "rejected" && !!prepared.current && (state.reason === "unavailable" || state.reason === "failed");

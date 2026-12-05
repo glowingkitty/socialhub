@@ -265,8 +265,9 @@ locally, and automated checks generate their test files at runtime.
 
 Added 28 Nov 2026 (all made by this project's code, no external media):
 
-- `frontend/src/lib/components/profile-image-preview.ts`: two original SVG drawings generated in
-  code (a simple portrait and a landscape) used only by the profile photo picker previews.
+- `frontend/src/lib/components/profile-image-preview.ts`: original SVG drawings generated in
+  code (a simple portrait, a landscape and, since 5 Dec 2026, a wide colour-quadrant test card
+  for the crop editor) used only by the profile photo, background and crop editor previews.
 - `frontend/src/lib/components/post-preview-media.ts`: generated colour-band media for the AI
   label and paging previews.
 - Posting, profile photo and moderation tests draw their images at run time (solid colours,
