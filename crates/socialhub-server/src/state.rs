@@ -345,7 +345,7 @@ pub struct Account {
     /// Made by this project's own test/check automation (migration 0039): never shown to real
     /// people in public discovery.
     pub synthetic: bool,
-    /// Post-quantum identity (`bundle.pq`, migration 0040): set once, then immutable.
+    /// Post-quantum identity (`bundle.pq`, migration 0041): set once, then immutable.
     pub pq_identity: Option<Value>,
 }
 impl Account {
