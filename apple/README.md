@@ -2444,6 +2444,19 @@ on both. Kit not rebuilt for this change: no Swift files changed. Written but un
 The core paths are covered by `crates/socialhub-server/tests/post_quantum.rs` and
 `apple_core.rs` (E2B).
 
+Follow-up (5 Dec 2026, docs/reports/post-quantum.md §7):
+
+- Call frames are AES-256-GCM: `WebRTCCallMedia.swift` creates the LiveKit
+  `LKRTCFrameCryptorKeyProvider` with `keySize: 256` (the web frame worker uses a 256-bit
+  AES-GCM key). The 32-byte frame key comes from the core.
+- Call keys only come from hybrid MLS chats (core). A chat that cannot move up yet shows the
+  core's `call_needs_update` text, mapped in `CoreBridge.swift` with the web wording ("Calls need
+  everyone in this chat on the current app version. Ask them to update, then try again.").
+- Audience link keys (cheaper rotations) are entirely in the core; no Swift change.
+
+Parity pass: no differences. Kit compiled locally (`swift build`); `WebRTCCallMedia.swift` builds
+on the Mac with the TestFlight release. Written but unrun: none new.
+
 ## Cross-posting through Buffer (5 Dec 2026)
 
 Spec: `docs/specs/crossposting.md`. Settings → Connected accounts → Buffer
