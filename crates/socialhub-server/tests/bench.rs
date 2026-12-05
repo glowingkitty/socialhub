@@ -150,6 +150,8 @@ struct Keys {
     auth: Value,
     signing: Value,
     receiving: Value,
+    /// The signed post-quantum identity (`accounts.pq_identity`), as every current client has.
+    pq: Option<Value>,
 }
 fn keys() -> Keys {
     Keys {
@@ -157,7 +159,34 @@ fn keys() -> Keys {
         auth: crypto(json!({}), "signing_keypair").unwrap(),
         signing: crypto(json!({}), "signing_keypair").unwrap(),
         receiving: crypto(json!({}), "receiving_keypair").unwrap(),
+        pq: None,
     }
+}
+/// Keys with a PQ identity: an X-Wing receiving key and an ML-DSA-65 key, bound to the classical
+/// keys by both signatures (docs/reports/post-quantum.md §4).
+fn pq_keys() -> Keys {
+    let mut k = keys();
+    let receiving = crypto(json!({"kem":"x-wing"}), "receiving_keypair").unwrap();
+    let signing = crypto(json!({}), "pq_signing_keypair").unwrap();
+    let mut pq = json!({"v":1,"kem":"x-wing","receiving_public_key":receiving["public_key"],
+        "sig":"ml-dsa-65","signing_public_key":signing["public_key"]});
+    let classical = json!({"auth_public_key":k.auth["public_key"],"signing_public_key":k.signing["public_key"],
+        "receiving_public_key":k.receiving["public_key"]});
+    let message = socialhub_crypto::pq::identity_message(&json!(k.id), &classical, &pq);
+    pq["signature"] = crypto(
+        json!({"private_key":k.signing["private_key"],"message":message}),
+        "sign",
+    )
+    .unwrap()["signature"]
+        .clone();
+    pq["pq_signature"] = crypto(
+        json!({"private_key":signing["private_key"],"message":message}),
+        "pq_sign",
+    )
+    .unwrap()["signature"]
+        .clone();
+    k.pq = Some(pq);
+    k
 }
 fn insert_accounts(system: &System, accounts: &[&Keys], plan: &str) {
     let ids: Vec<String> = accounts.iter().map(|k| k.id.clone()).collect();
@@ -172,11 +201,15 @@ fn insert_accounts(system: &System, accounts: &[&Keys], plan: &str) {
             .collect()
     };
     let (auth, sign, recv) = (pk(|k| &k.auth), pk(|k| &k.signing), pk(|k| &k.receiving));
+    let pq: Vec<Option<String>> = accounts
+        .iter()
+        .map(|k| k.pq.as_ref().map(|p| p.to_string()))
+        .collect();
     for chunk in (0..ids.len()).collect::<Vec<_>>().chunks(2000) {
         let r = chunk[0]..chunk[chunk.len() - 1] + 1;
         system.runtime.block_on(
-            sqlx::query("INSERT INTO accounts(id,email,username,bundle,auth_public_key,signing_public_key,receiving_public_key,plan,profile_status) SELECT id, id||'@bench.example', u, '{}'::json, a, s, r, $6, 'development_fixture' FROM unnest($1::text[],$2::text[],$3::text[],$4::text[],$5::text[]) AS t(id,u,a,s,r)")
-                .bind(&ids[r.clone()]).bind(&names[r.clone()]).bind(&auth[r.clone()]).bind(&sign[r.clone()]).bind(&recv[r.clone()]).bind(plan)
+            sqlx::query("INSERT INTO accounts(id,email,username,bundle,auth_public_key,signing_public_key,receiving_public_key,plan,profile_status,pq_identity) SELECT id, id||'@bench.example', u, '{}'::json, a, s, r, $6, 'development_fixture', q::jsonb FROM unnest($1::text[],$2::text[],$3::text[],$4::text[],$5::text[],$7::text[]) AS t(id,u,a,s,r,q)")
+                .bind(&ids[r.clone()]).bind(&names[r.clone()]).bind(&auth[r.clone()]).bind(&sign[r.clone()]).bind(&recv[r.clone()]).bind(plan).bind(&pq[r.clone()])
                 .execute(&system.state.pool),
         ).unwrap();
     }
@@ -460,16 +493,24 @@ fn crypto_micro(r: &mut Report) {
 }
 
 /// Audience key rotation for an author with `n` met contacts, 10 % of them close friends.
-fn rotation(r: &mut Report, n: u64) {
+/// `pq`: every reader has a PQ identity, so each grant is a hybrid X-Wing (v2) grant; without it
+/// the readers are pre-PQ accounts with X25519 (v1) grants, for comparison.
+fn rotation(r: &mut Report, n: u64, pq: bool) {
     let system = System::new();
     let mut owner = synthetic(&system, "basic");
-    let peers: Vec<Keys> = (0..n + 1).map(|_| keys()).collect();
+    let peers: Vec<Keys> = (0..n + 1)
+        .map(|_| if pq { pq_keys() } else { keys() })
+        .collect();
     insert_accounts(&system, &peers.iter().collect::<Vec<_>>(), "free");
     let ids: Vec<String> = peers.iter().map(|k| k.id.clone()).collect();
     let close: HashSet<String> = ids.iter().take((n / 10) as usize).cloned().collect();
     let owner_id = id(&owner.account);
     connect_all(&system, &owner_id, &ids[..n as usize], &close);
-    let s = "audience rotation";
+    let s = if pq {
+        "audience rotation (PQ readers)"
+    } else {
+        "audience rotation (pre-PQ readers)"
+    };
     // Close friends are an encrypted list of the owner's (the server never stores them).
     let picked: Vec<(String, bool, bool)> = close.iter().map(|p| (p.clone(), true, true)).collect();
     let (_, t, d) = measure(&mut owner, |c| c.set_close_many(&picked).unwrap());
@@ -1200,7 +1241,8 @@ fn benchmarks() {
     let scales = env_list("BENCH_SCALES", "1000,5000");
     crypto_micro(&mut r);
     for n in &scales {
-        rotation(&mut r, *n);
+        rotation(&mut r, *n, true);
+        rotation(&mut r, *n, false);
     }
     for n in &scales {
         contacts(&mut r, *n);
