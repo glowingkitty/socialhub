@@ -52,6 +52,12 @@ fn plain_manifest(m: &Value) -> bool {
 /// public like the text), exactly matching the referenced uploads. A video brings a poster
 /// frame and up to eight keyframes, all images, so it can be checked without decoding video.
 pub fn valid_public_media(media: &Value, refs: &[String]) -> bool {
+    valid_public_media_with(media, refs, 8, false)
+}
+
+/// The same checks with an item limit; `mixed`: photos and videos together (projects, up to
+/// ten; docs/specs/events-projects.md). Posts carry photos or one video.
+pub fn valid_public_media_with(media: &Value, refs: &[String], max: usize, mixed: bool) -> bool {
     let Some(items) = media.as_array() else {
         return false;
     };
@@ -59,7 +65,7 @@ pub fn valid_public_media(media: &Value, refs: &[String]) -> bool {
         .iter()
         .filter(|m| m["mime"].as_str().is_some_and(|t| t.starts_with("video/")))
         .count();
-    if items.is_empty() || items.len() > 8 || (videos > 0 && items.len() != 1) {
+    if items.is_empty() || items.len() > max || (!mixed && videos > 0 && items.len() != 1) {
         return false;
     }
     let mut ids = vec![];
@@ -811,5 +817,22 @@ mod tests {
             &[a.into(), b.into(), c.into()]
         ));
         assert!(!valid_public_media(&json!([video, photo]), &[a.into()]));
+        // Projects: photos and videos together, up to ten.
+        let d = "00000000-0000-4000-8000-000000000004";
+        let photo = manifest(d, "image/jpeg");
+        let all = [a.into(), b.into(), c.into(), d.into()];
+        assert!(!valid_public_media(&json!([video, photo]), &all));
+        assert!(valid_public_media_with(
+            &json!([video, photo]),
+            &all,
+            10,
+            true
+        ));
+        assert!(!valid_public_media_with(
+            &json!([video, photo]),
+            &all,
+            1,
+            true
+        ));
     }
 }

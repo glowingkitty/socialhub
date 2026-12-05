@@ -260,12 +260,12 @@ pub(crate) fn valid_public_at(
     refs: &[String],
     now: Option<DateTime<Utc>>,
 ) -> Result<()> {
+    // Events: one cover photo or video. Projects: up to ten photos and videos, mixed.
     let media_ok = |max: usize| {
-        payload.get("media").is_none_or(|m| {
-            m.as_array()
-                .is_some_and(|a| !a.is_empty() && a.len() <= max)
-                && crate::moderation_flow::valid_public_media(m, refs)
-        }) && (payload.get("media").is_some() || refs.is_empty())
+        payload
+            .get("media")
+            .is_none_or(|m| crate::moderation_flow::valid_public_media_with(m, refs, max, max > 1))
+            && (payload.get("media").is_some() || refs.is_empty())
     };
     text_field(payload, "title", 1, MAX_TITLE)?;
     text_field(payload, "text", 0, MAX_TEXT)?;
