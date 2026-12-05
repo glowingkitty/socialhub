@@ -14,6 +14,7 @@ import { setPhotoLoader } from "../photo-store";
 import { forgetIdentityKey, rememberIdentityKey } from "../generated-avatar";
 import { avatarSrc } from "../media";
 import { changed, observable } from "../store";
+import type { GroupJoinRequest } from "../group-invite";
 import { refreshVerification } from "../verification/state";
 import { ownPictureSizes } from "../profile-picture-sizes";
 import { forgetBackgrounds, profileBackgrounds, refreshOwnBackgrounds, refreshPeerBackgrounds } from "./real-backgrounds";
@@ -675,6 +676,8 @@ async function applyChat(chat: ChatRecord) {
       admins: (chat.admins ?? []).map(personId),
       creatorId: chat.owner_id ? personId(chat.owner_id) : "",
       pending: chat.live_state === "device_enrollment_pending",
+      // Kept apart: a group refresh must not drop the open requests (refreshJoinRequests).
+      joinRequests: joinRequests.get(chat.id) ?? [],
     }
     : undefined;
   const title = group?.name || peers.map(peerName).join(", ") || "Group";
@@ -940,12 +943,16 @@ const realGroups: GroupBackend = {
     await refreshJoinRequests(id);
   },
 };
-/** Admins: the open join requests of a group (checked, names opened on this device). */
+/** Admins: the open join requests of each group (checked, names opened on this device). */
+const joinRequests = new Map<string, GroupJoinRequest[]>();
 async function refreshJoinRequests(id: string) {
-  const chat = demo.conversations.find((entry) => entry.id === id);
-  if (!chat?.group) return;
   const list = await core<{ id: string; account_id: string; name: string; username?: string | null; guest: boolean; approved: boolean }[]>("group_link_requests", { id });
-  chat.group.joinRequests = list.map((r) => ({ id: r.id, personId: personId(r.account_id), name: r.name || r.username || "Someone", guest: r.guest, approved: r.approved }));
+  setJoinRequests(id, list.map((r) => ({ id: r.id, personId: personId(r.account_id), name: r.name || r.username || "Someone", guest: r.guest, approved: r.approved })));
+}
+function setJoinRequests(id: string, list: GroupJoinRequest[]) {
+  joinRequests.set(id, list);
+  const chat = demo.conversations.find((entry) => entry.id === id);
+  if (chat?.group) chat.group.joinRequests = list;
   changed();
 }
 const JOIN_POLL_MS = Number(import.meta.env.VITE_SOCIALHUB_JOIN_POLL_MS) || 1500;
@@ -1212,9 +1219,8 @@ const socialSource = {
         void core("group_maintain", { id }).then(() => refreshGroup(id)).catch(() => {});
         // Admins see who asks (Accept / Decline in the chat).
         if (chat?.group?.admins.includes("me")) void refreshJoinRequests(id).catch(() => {});
-      } else if (!join_requests && chat?.group?.joinRequests?.length) {
-        chat.group.joinRequests = [];
-        changed();
+      } else if (!join_requests && joinRequests.get(id)?.length) {
+        setJoinRequests(id, []);
       }
     }
     if (chats.some(({ id }) => !demo.conversations.some((chat) => chat.id === id))) await refreshChats();

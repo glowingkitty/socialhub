@@ -81,17 +81,24 @@ test('three browsers: create a group, chat, rename, admin rules, remove with a k
     await page.goto('/#chats');
     await page.getByRole('button', { name: 'Start a new chat' }).click();
     await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: /New group/ }).click();
+    // The name first (Marco, 5 Dec 2026), then Invite people.
     const dialog = page.getByRole('dialog', { name: 'New group' });
-    await dialog.getByRole('checkbox', { name: new RegExp(bob.username) }).click();
-    await dialog.getByRole('checkbox', { name: new RegExp(carol.username) }).click();
-    await expect(dialog.getByText('2 selected')).toBeVisible();
+    await dialog.getByLabel('Group name').fill('kill yourself club');
     await dialog.getByRole('button', { name: 'Next' }).click();
-    const details = page.getByRole('dialog', { name: 'Name your group' });
-    await details.getByLabel('Group name').fill('kill yourself club');
-    await details.getByRole('button', { name: 'Create group' }).click();
-    await expect(details.getByRole('alert')).toContainText('breaks the community guidelines');
-    await details.getByLabel('Group name').fill(NAME);
-    await details.getByRole('button', { name: 'Create group' }).click();
+    const invite = page.getByRole('dialog', { name: 'Invite people' });
+    for (const who of [bob.username, carol.username]) {
+      await invite.getByRole('searchbox').fill(who);
+      await invite.getByRole('checkbox', { name: new RegExp(who) }).click();
+    }
+    await invite.getByRole('searchbox').fill('');
+    await expect(invite.getByText('2 selected')).toBeVisible();
+    await invite.getByRole('button', { name: 'Create group' }).click();
+    // The refused name goes back to the name step with the reason; the people stay chosen.
+    await expect(dialog.getByRole('alert')).toContainText('breaks the community guidelines', { timeout: 30_000 });
+    await dialog.getByLabel('Group name').fill(NAME);
+    await dialog.getByRole('button', { name: 'Next' }).click();
+    await expect(invite.getByText('2 selected')).toBeVisible();
+    await invite.getByRole('button', { name: 'Create group' }).click();
     await expect(page.getByRole('link', { name: `Group info for ${NAME}` })).toBeVisible({ timeout: 60_000 });
     await expect(messages(page).getByText(`You created the group “${NAME}”`)).toBeVisible();
     await send(page, 'First course at eight.');
