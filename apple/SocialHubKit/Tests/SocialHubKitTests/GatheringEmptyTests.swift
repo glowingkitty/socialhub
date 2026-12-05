@@ -23,6 +23,11 @@ final class GatheringEmptyTests: XCTestCase {
         XCTAssertEqual(ListingAttribution.text(source), "Data: © OpenStreetMap contributors (ODbL), Wikidata (CC0)")
     }
 
+    func testAProfileKeepsItsOwnTextWhenNothingIsFiltered() {
+        XCTAssertEqual(GatheringEmpty.text(.event, search: "", filter: .all, interests: [], nothingText: "No events yet."), "No events yet.")
+        XCTAssertEqual(GatheringEmpty.text(.event, search: "x", filter: .all, interests: [], nothingText: "No events yet."), "No events match your search.")
+    }
+
     func testSpacesAskForTheNearestFiveHundred() {
         XCTAssertEqual(SpaceViews.publicPath(near: nil), "spaces?limit=500")
         XCTAssertEqual(SpaceViews.publicPath(near: GeoPoint(latitude: 52.52, longitude: 13.405)), "spaces?limit=500&lat=52.52000&lon=13.40500")
