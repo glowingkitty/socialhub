@@ -509,25 +509,25 @@ connection, once) and switches to v3 grants. Old grants and posts stay readable.
 Test: `rotations_reuse_one_hybrid_link_per_reader_and_the_server_checks_every_link_grant`.
 
 Measured with `scripts/e2b.sh bench` (E2B, 8 vCPU, release build), 5,000 readers with PQ
-identities. Before: 5d566f37 (`E2B bench passed 5d566f379fd7 14m11s`). After: link keys
-(`E2B bench passed bacbad1c1d2b 10m20s`; new-connection row from the final commit, see below).
-Time is end to end against the server; upload is what the author's device sends.
+identities. Before: 5d566f37 (`E2B bench passed 5d566f379fd7 14m11s`). After: c4d06024
+(`E2B bench passed c4d06024fd9c 11m20s`). Time is end to end against the server; upload is what
+the author's device sends.
 
 | Scenario (5,000 PQ readers) | Before | After | Change |
 |---|---|---|---|
-| Rotation after a removal (met + close), eager | 3.41 s, 18.4 MiB | 0.48 s, 3.89 MiB | 7.1× faster, 4.7× less upload |
-| Next post with a lazy rotation | not measured separately | 0.55 s, 3.89 MiB | |
-| Close-friend demotion (close rotation) | 1.95 s, 9.21 MiB | 0.43 s, 1.97 MiB | 4.6× faster, 4.7× less upload |
-| Initial grants (met + close) | 1.75 s, 9.19 MiB | 0.27 s, 1.95 MiB | 6.6× faster, 4.7× less upload |
-| One-time link setup (first rotation after the update) | n/a | 3.96 s, 12.4 MiB | once per author |
-| Client crypto per reader and rotation | 155–205 µs (X-Wing + Ed25519) | 4.6 µs (XChaCha20-Poly1305) | 34× less |
-| Grant keys to one newly met person | 172 ms, 42 KiB down | NEW_PERSON | |
-| Post without rotation | 31 ms | 20 ms | unchanged path |
+| Rotation after a removal (met + close), eager | 3.41 s, 18.4 MiB | 0.52 s, 3.89 MiB | 6.5× faster, 4.7× less upload |
+| Next post with a lazy rotation | not measured separately | 0.60 s, 3.89 MiB | |
+| Close-friend demotion (close rotation) | 1.95 s, 9.21 MiB | 0.55 s, 1.97 MiB | 3.6× faster, 4.7× less upload |
+| Initial grants (met + close) | 1.75 s, 9.19 MiB | 0.30 s, 1.95 MiB | 5.8× faster, 4.7× less upload |
+| One-time link setup (first rotation after the update) | n/a | 4.81 s, 12.4 MiB | once per author |
+| Client crypto per reader and rotation | 155–205 µs (X-Wing + Ed25519) | 4.6 µs (XChaCha20-Poly1305) | about 40× less |
+| Grant keys to one newly met person | 172 ms, 42 KiB down | 175 ms, 42 KiB down | unchanged |
+| Post without rotation | 31 ms | 24 ms | unchanged path |
 
 - A rotation for 5,000 readers is now well under the 2 s target (it was 3.4 s), and a PQ
   rotation costs the same as a classical one did: the size no longer depends on the KEM.
 - The expensive hybrid grant is paid once per connection (the link), not once per rotation.
-  The first rotation after the update makes all links at once (3.96 s, 12.4 MiB at 5,000
+  The first rotation after the update makes all links at once (4.8 s, 12.4 MiB at 5,000
   readers); every later one is cheap.
 - Readers open one extra grant (the link) once per author; after that a v3 grant opens with one
   symmetric decryption.
