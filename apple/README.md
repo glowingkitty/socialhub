@@ -204,6 +204,13 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Picture checks paused and the own private picture kept (5 Dec 2026, owner bug; `c6a6768a`,
+  `ac56be61`): `ProfileImagesTests` asserts `503: image_check_paused` → `.paused`, its text
+  ("Photo checks are paused on our side, …") and that it is not retryable (no Try again). The
+  restore of a lost private picture and the username-sync fix are in the shared core (Rust
+  tests `profile_images.rs`, E2B passed), so the app gets them with the next core build.
+  Parity: web `REJECTION_TEXT.paused` and `BACKGROUND_REJECTION_TEXT.paused` = Apple
+  `ProfileImageRejection.paused.text` / `.backgroundText`; no difference.
 - `SharedFormattersTests` (main-thread hangs from per-row date formatters): run alone on Linux
   (3 passed, 5 Dec 2026), not run on the Mac.
 - dSYMs of every TestFlight build are kept on the Mac in `~/SocialHub-dSYMs/<build>/`.
