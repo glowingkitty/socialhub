@@ -35,9 +35,11 @@ public struct DirectoryPerson: Codable, Equatable, Sendable, Identifiable {
     /// "about me" and public links (nil: not sent).
     public var about: String? = nil
     public var links: [PublicLink]? = nil
+    /// …and the About me story's public items, in order (AboutStory.swift).
+    public var story: [StoryItem]? = nil
 
     enum CodingKeys: String, CodingKey {
-        case id, username, name, city, about, links
+        case id, username, name, city, about, links, story
         case distanceKm = "distance_km", photoVersion = "photo_version", backgroundVersion = "background_version"
         case backgroundCrop = "background_crop", messageRequests = "message_requests"
         case signingPublicKey = "signing_public_key"
@@ -69,6 +71,7 @@ public struct DirectoryPerson: Codable, Equatable, Sendable, Identifiable {
         signingPublicKey = try c.decodeIfPresent(String.self, forKey: .signingPublicKey)
         about = try c.decodeIfPresent(String.self, forKey: .about)?.trimmingCharacters(in: .whitespacesAndNewlines)
         links = try c.decodeIfPresent(JSONValue.self, forKey: .links).map(PublicLink.list)
+        story = try c.decodeIfPresent(JSONValue.self, forKey: .story).map { StoryItem.list($0, visibility: .everyone) }
     }
 
     /// The public background's crop (default when the entry has none).

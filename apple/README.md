@@ -204,6 +204,16 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- About me story (5 Dec 2026, owner request; web `1945ae5`, server/core `d3599ad`): new
+  `AboutStoryUITests` (`testPromptCardsAreAddedReorderedEditedAndDeleted`: add three prompt cards,
+  Move up / Move down, drag the handle above the first card, edit with the n/250 count, delete,
+  order kept when About me is opened again; screenshots `own-story-empty` and
+  `own-story-prompt-form` = web `apple-reference.mjs` states; `testTheStoryHoldsAtMostTwelveItems`).
+  Kit `AboutStoryTests` (compiled locally): the prompt catalog equals
+  `frontend/src/lib/story-prompts.json`, split/merge with private `after` anchors, moves and drag
+  drop positions, the public change and server/directory shapes, saves only the list that changed.
+  Live public/private visibility, the linked project and photos for connections and strangers are
+  covered by the web's `tests/real/about-story.spec.ts`.
 - Landscape on iPhone and iPad (5 Dec 2026, owner request; web `frontend/src/lib/landscape.css`,
   `tests/flows/landscape.spec.ts`): iPhone now supports landscape left/right (`project.yml`).
   New `LandscapeUITests` rotate with `XCUIDevice.shared.orientation` and take
@@ -2120,6 +2130,17 @@ reminder cancelled on another device before this device syncs) will need:
 | Visual parity with web | report-only comparison: chats/profile 2–6%, people/posts 3–13%; maps differ (Apple Maps vs OSM tiles) | — | — |
 
 ## Pending web changes
+
+- **About me story, 5 Dec 2026 (owner request).** Web `OwnStory.tsx` / `StoryView.tsx` and the
+  Apple port (`Features/Profile/StoryViews.swift`, kit `AboutStory.swift`) are in: prompt cards
+  from the shared 36-prompt catalog, a linked project card, up to six square photos opening the
+  post, one free order (drag handle + Move up / Move down), per-item People you've met / Everyone,
+  shown after the home city in your own About me and after the about text on others' profiles.
+  Parity differences: allowed — the drag is a SwiftUI drag gesture with native feel (web pointer
+  events) and VoiceOver gets Move up / Move down as actions on the handle (web: arrow keys on the
+  handle, keyboard shortcuts are web-only); the photo post opens in `PostsMapDialog` (web
+  `PostSheet`), same content. Defects to check in the simulator pass: none known; row tool icons
+  are drawn shapes matching the web's inline SVGs, not pixel-compared yet.
 
 - **Landscape everywhere, 5 Dec 2026 (owner request).** Web `landscape.css` (viewport-fit=cover,
   side insets, short-landscape header/cover/share/call/add-contact fits) and the Apple port

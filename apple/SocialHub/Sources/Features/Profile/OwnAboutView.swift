@@ -36,7 +36,7 @@ struct OwnAboutView: View {
             aboutGroup(me)
             cityGroup(me)
             // Story (StoryViews.swift): prompt cards, linked project, highlighted photos.
-            EmptyView()
+            OwnStoryView(store: store)
             nameGroup(me)
             if !model.guest.isLive { DemoHomeAddressView() }
             interestsGroup(me)

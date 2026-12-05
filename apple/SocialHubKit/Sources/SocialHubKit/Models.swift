@@ -127,6 +127,10 @@ public struct Person: Codable, Hashable, Identifiable, Sendable {
     /// (yours: your own; web `Person.privateAbout` / `privateHomeCity`).
     public var privateAbout: String? = nil
     public var privateHomeCity: String? = nil
+    /// About me story (AboutStory.swift): the public items (everyone) and, for connections and
+    /// yourself, the private ones with their anchors (web `Person.publicStory` / `privateStory`).
+    public var publicStory: [StoryItem]? = nil
+    public var privateStory: [StoryItem]? = nil
 
     public var isCloseFriend: Bool { connected && closeFriend == true }
 }

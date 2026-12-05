@@ -123,6 +123,13 @@ public struct PublicProfileChange: Equatable, Sendable {
         return change
     }
 
+    /// The About me story's public items, in order (AboutStory.swift; checked by the server).
+    public static func story(_ items: [JSONValue]) -> PublicProfileChange {
+        var change = PublicProfileChange()
+        change.args["story"] = .array(items)
+        return change
+    }
+
     public static func links(_ links: [PublicLink]) -> PublicProfileChange {
         var change = PublicProfileChange()
         change.args["links"] = .array(links.map(\.json))
@@ -168,6 +175,9 @@ public struct DemoOwnProfile: Codable, Equatable, Sendable {
         let fields = OwnPublicProfile(publicFields)
         me.publicAbout = fields.about
         me.publicLinks = fields.links
+        // The About me story (AboutStory.swift).
+        me.publicStory = fields.story
+        me.privateStory = StoryItem.list(shared["story"], visibility: .met)
     }
 }
 

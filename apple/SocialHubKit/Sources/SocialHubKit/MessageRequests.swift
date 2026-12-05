@@ -119,6 +119,8 @@ public struct OwnPublicProfile: Equatable, Sendable {
     /// The public "about me" (moderated) and the messenger links marked public (OwnAbout.swift).
     public var about: String?
     public var links: [PublicLink]
+    /// The About me story's public items, in order (AboutStory.swift).
+    public var story: [StoryItem] = []
     public init(name: String? = nil, city: String? = nil, cityPoint: GeoPoint? = nil, username: String? = nil,
                 about: String? = nil, links: [PublicLink] = []) {
         self.name = name; self.city = city; self.cityPoint = cityPoint; self.username = username
@@ -133,6 +135,7 @@ public struct OwnPublicProfile: Equatable, Sendable {
         username = json["username"].text
         about = json["about"].text
         links = PublicLink.list(json["links"])
+        story = StoryItem.list(json["story"], visibility: .everyone)
     }
 }
 

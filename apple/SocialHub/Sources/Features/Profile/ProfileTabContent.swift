@@ -318,8 +318,6 @@ struct ProfileAboutMe: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("profile-about-text")
                 }
-                // Story (StoryViews.swift): prompt cards, linked project, highlighted photos.
-                EmptyView()
                 // Public first, then private ones for people they've met; shared ones are
                 // highlighted (compared on this device; Features/Interests/InterestViews.swift).
                 InterestChipsView(items: Interests.visible(person, own: false, met: met),
@@ -336,6 +334,9 @@ struct ProfileAboutMe: View {
                 }
             }
             .foregroundStyle(theme.ink)
+            // Story (StoryViews.swift) after the about text: public items for everyone, private
+            // ones for connections (web ProfilePage StoryView).
+            StoryView(person: person, items: AboutStory.merge(public: shown.publicStory ?? [], private: met ? person.privateStory ?? [] : []))
             if met {
                 ProfileCardsView(person: person)
             }

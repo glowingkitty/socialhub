@@ -55,6 +55,7 @@ extension AppModel {
         var shown = person
         shown.publicAbout = entry.about.flatMap { $0.isEmpty ? nil : $0 }
         shown.publicLinks = entry.links ?? []
+        shown.publicStory = entry.story ?? []
         return shown
     }
 
