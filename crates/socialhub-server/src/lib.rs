@@ -13,6 +13,7 @@ pub mod csam;
 pub mod directory;
 pub mod error;
 pub mod gatherings;
+pub mod group_links;
 pub mod http;
 pub mod interests;
 pub mod invite_links;
@@ -84,6 +85,7 @@ pub fn app(state: AppState) -> Router {
         .merge(interests::router())
         .merge(spaces::router())
         .merge(chat::router())
+        .merge(group_links::router())
         .merge(calls::router())
         .merge(pairing::router())
         .merge(passkeys::router())

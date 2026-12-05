@@ -844,6 +844,7 @@ impl<T: Transport + Clone> Session<T> {
                         list.insert(0, first);
                     }
                 }
+                let mut names_changed = false;
                 for message in messages.as_array_mut().context("invalid_history")? {
                     // Photos and videos: what the bubble needs to lay them out at once (kind,
                     // size, duration, the tiny blurred preview, file name), never the keys.
@@ -866,6 +867,17 @@ impl<T: Transport + Clone> Session<T> {
                     message.as_object_mut().context("invalid_message")?.remove("sender_device_id");
                     // Group events (joined, left, renamed …), shown as system lines.
                     message["system"] = message["body"]["system"].clone();
+                    // Someone who joined through the invite link named themselves in that line:
+                    // members who aren't connected with them show that name.
+                    if message["system"]["type"] == "joined" {
+                        if let (Some(sender), Some(name)) = (message["sender_id"].as_str(), message["system"]["name"].as_str()) {
+                            let name: String = name.trim().chars().take(60).collect();
+                            if !name.is_empty() && self.client.state["group_names"][id][sender] != name.as_str() {
+                                self.client.state["group_names"][id][sender] = json!(name);
+                                names_changed = true;
+                            }
+                        }
+                    }
                     // A call's history line (docs/specs/calls.md): media, outcome, seconds, caller.
                     message["call"] = message["body"]["call"].clone();
                     // A sticker: its id and description; the app draws a built-in one from its own
@@ -884,6 +896,9 @@ impl<T: Transport + Clone> Session<T> {
                         .as_object_mut()
                         .context("invalid_message")?
                         .remove("body");
+                }
+                if names_changed {
+                    let _ = self.client.persist();
                 }
                 messages
             }
@@ -972,6 +987,40 @@ impl<T: Transport + Clone> Session<T> {
                 json!({"id":self.authed(|c| c.create_group(&name, &members, photo))?})
             }
             "group_info" => self.authed(|c| c.group_info(arg(args, "id")?))?,
+            // Group invite links (docs/specs/group-invite-links.md). `group_link_create` and
+            // `group_link_preview` take the preview's small JPEG as `bytes` (optional).
+            "group_link" => self.authed(|c| c.group_link(arg(args, "id")?))?,
+            "group_link_create" => {
+                let (days, max) = (args["expires_in_days"].as_i64(), args["max_joins"].as_i64());
+                let reset = args["reset"] == true;
+                self.authed(|c| c.group_link_create(arg(args, "id")?, reset, bytes, days, max))?
+            }
+            "group_link_settings" => {
+                let (days, max) = (args["expires_in_days"].as_i64(), args["max_joins"].as_i64());
+                self.authed(|c| c.group_link_settings(arg(args, "id")?, days, max))?
+            }
+            "group_link_preview" => {
+                let photo = if args["remove_photo"] == true { Some(None) } else { bytes.map(Some) };
+                self.authed(|c| c.group_link_refresh_preview(arg(args, "id")?, photo))?
+            }
+            "group_link_revoke" => self.authed(|c| c.group_link_revoke(arg(args, "id")?))?,
+            // Opening a link needs no identity yet: the preview first, the name sheet after.
+            "group_link_inspect" => {
+                let (token, key) = (arg(args, "token")?, arg(args, "key")?);
+                if self.signed_in && !self.client.token.is_null() {
+                    self.authed(|c| c.group_link_inspect(token, key))?
+                } else {
+                    self.client.group_link_inspect(token, key)?
+                }
+            }
+            "group_link_join" => {
+                let (token, key) = (arg(args, "token")?, arg(args, "key")?);
+                self.authed(|c| c.group_link_join(token, key))?
+            }
+            "group_link_request" => {
+                self.authed(|c| c.group_link_request_state(arg(args, "id")?))?
+            }
+            "group_link_announce" => self.authed(|c| c.group_link_announce(arg(args, "id")?))?,
             "group_maintain" => self.authed(|c| c.maintain_group(arg(args, "id")?))?,
             "group_add" => {
                 let members: Vec<String> =

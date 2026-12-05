@@ -64,7 +64,7 @@ impl<T: Transport> Client<T> {
 
     /// Devices of `account` with a free key package for `adapter` (the conversation's MLS
     /// adapter) that are not in `present` (`account:device`).
-    fn devices_of(
+    pub(crate) fn devices_of(
         &mut self,
         account: &str,
         adapter: &str,
@@ -86,7 +86,7 @@ impl<T: Transport> Client<T> {
         Ok(out.into_iter().collect())
     }
 
-    fn claim(&mut self, chat: &str, account: &str, device: &str) -> Result<Add> {
+    pub(crate) fn claim(&mut self, chat: &str, account: &str, device: &str) -> Result<Add> {
         let r = self.call(
             "POST",
             &format!("/chats/{chat}/key-packages/{account}/claim"),
@@ -133,7 +133,7 @@ impl<T: Transport> Client<T> {
         Ok(out)
     }
 
-    fn roster(&self, chat: &str) -> Result<BTreeSet<String>> {
+    pub(crate) fn roster(&self, chat: &str) -> Result<BTreeSet<String>> {
         let state = &self.state["groups"][chat];
         ensure!(!state.is_null(), "device_enrollment_pending");
         let r = self.mls("members", Some(state), json!({}))?;
@@ -143,8 +143,19 @@ impl<T: Transport> Client<T> {
             .collect())
     }
 
-    fn group_record(&self, chat: &str, name: &str, photo: &Value, version: u64) -> Result<Value> {
-        let body = json!({"v":1,"conversation_id":chat,"name":name,"photo":photo,"updated_by":self.account["id"],"version":version});
+    pub(crate) fn group_record(
+        &self,
+        chat: &str,
+        name: &str,
+        photo: &Value,
+        version: u64,
+        invite: &Value,
+    ) -> Result<Value> {
+        let mut body = json!({"v":1,"conversation_id":chat,"name":name,"photo":photo,"updated_by":self.account["id"],"version":version});
+        // The invite link's token and secret (docs/specs/group-invite-links.md): members only.
+        if !invite.is_null() {
+            body["invite"] = invite.clone();
+        }
         Ok(json!({"body":body,"signature":self.sign(&body,false)?}))
     }
 
@@ -213,7 +224,7 @@ impl<T: Transport> Client<T> {
     /// for `members` (after the change) and the group record re-sealed for it; then one
     /// welcome per added device. `flag` is the server's `add_member`/`remove_member`.
     #[allow(clippy::too_many_arguments)]
-    fn group_commit(
+    pub(crate) fn group_commit(
         &mut self,
         chat: &str,
         info: &Value,
@@ -222,6 +233,7 @@ impl<T: Transport> Client<T> {
         flag: Option<(&str, &str)>,
         members: &Value,
         record: Option<&Value>,
+        join_request: Option<&str>,
     ) -> Result<Value> {
         ensure!(
             self.state["outbox"].is_null(),
@@ -267,6 +279,9 @@ impl<T: Transport> Client<T> {
         if let Some((name, id)) = flag {
             data[name] = json!(id);
         }
+        if let Some(request) = join_request {
+            data["join_request"] = json!(request);
+        }
         if let Some(record) = record {
             let key =
                 self.mls("export", Some(&group["state"]), json!({"context":chat}))?["key"].clone();
@@ -306,7 +321,7 @@ impl<T: Transport> Client<T> {
         }
     }
 
-    fn admin_info(&mut self, chat: &str) -> Result<Value> {
+    pub(crate) fn admin_info(&mut self, chat: &str) -> Result<Value> {
         let info = self.get(&format!("/chats/{chat}"))?;
         ensure!(info["kind"] == "group", "409: not_a_group");
         ensure!(
@@ -318,7 +333,7 @@ impl<T: Transport> Client<T> {
 
     /// Send a system message (who joined, left, renamed …). They are ordinary encrypted
     /// messages; a failure (a rate limit) does not undo the change itself.
-    fn send_system(&mut self, chat: &str, event: Value) -> Result<()> {
+    pub(crate) fn send_system(&mut self, chat: &str, event: Value) -> Result<()> {
         self.send_chat_body(chat, json!({"text":"","system":event}))
             .map(|_| ())
     }
@@ -385,7 +400,7 @@ impl<T: Transport> Client<T> {
         }
         ensure!(!adds.is_empty(), "409: peer_key_package_pending");
         let info = self.get(&format!("/chats/{chat}"))?;
-        let record = self.group_record(&chat, &name, &Value::Null, 1)?;
+        let record = self.group_record(&chat, &name, &Value::Null, 1, &Value::Null)?;
         self.group_commit(
             &chat,
             &info,
@@ -394,6 +409,7 @@ impl<T: Transport> Client<T> {
             None,
             &info["members"],
             Some(&record),
+            None,
         )?;
         let _ = self.send_system(&chat, json!({"type":"created","name":name}));
         if let (Some((thumb, large)), Some(check)) = (photo, photo_check) {
@@ -417,17 +433,33 @@ impl<T: Transport> Client<T> {
         };
         let body = record.map(|r| r["body"].clone()).unwrap_or(Value::Null);
         let admins = ids(&info["admins"]);
+        // Names people gave when they joined through the invite link (end-to-end encrypted
+        // system line), for members nobody here is connected with.
+        let mut members = info["members"].clone();
+        for m in members.as_array_mut().into_iter().flatten() {
+            if let Some(id) = m["id"].as_str() {
+                let name = self.state["group_names"][chat][id].clone();
+                if name.is_string() {
+                    m["group_name"] = name;
+                }
+            }
+        }
         Ok(json!({
             "id": chat, "kind": info["kind"], "name": body["name"],
             "photo": !body["photo"].is_null(), "photo_ai": body["photo"]["ai"] == true,
             "version": body["version"],
-            "members": info["members"], "admins": admins, "owner_id": info["owner_id"],
+            "members": members, "admins": admins, "owner_id": info["owner_id"],
+            "invite_link": info["invite_link"], "join_requests": info["join_requests"].as_array().map_or(0, Vec::len),
             "admin": admins.contains(&me),
             "live_state": if self.state["groups"][chat].is_null() {"device_enrollment_pending"} else {"ready"},
         }))
     }
 
-    fn record_parts(&mut self, chat: &str, info: &Value) -> Result<(String, Value, u64)> {
+    pub(crate) fn record_parts(
+        &mut self,
+        chat: &str,
+        info: &Value,
+    ) -> Result<(String, Value, u64)> {
         let record = self
             .current_record(chat, info)?
             .context("group_info_unavailable")?;
@@ -439,7 +471,8 @@ impl<T: Transport> Client<T> {
         ))
     }
 
-    fn put_record(
+    /// A new signed record with `name` and `photo`; the invite link (if any) is kept.
+    pub(crate) fn put_record(
         &mut self,
         chat: &str,
         info: &Value,
@@ -447,7 +480,24 @@ impl<T: Transport> Client<T> {
         photo: &Value,
         version: u64,
     ) -> Result<()> {
-        let record = self.group_record(chat, name, photo, version)?;
+        let invite = self
+            .current_record(chat, info)
+            .ok()
+            .flatten()
+            .map(|r| r["body"]["invite"].clone())
+            .unwrap_or(Value::Null);
+        self.put_record_with(chat, info, name, photo, version, &invite)
+    }
+    pub(crate) fn put_record_with(
+        &mut self,
+        chat: &str,
+        info: &Value,
+        name: &str,
+        photo: &Value,
+        version: u64,
+        invite: &Value,
+    ) -> Result<()> {
+        let record = self.group_record(chat, name, photo, version, invite)?;
         let epoch = text(&info["epoch_id"])?.to_owned();
         let key = self.archive_key(chat, &epoch)?;
         let sealed = self.seal_record(chat, &key, &epoch, &record)?;
@@ -477,6 +527,10 @@ impl<T: Transport> Client<T> {
         let name = self.check_group_name(name)?;
         let (_, photo, version) = self.record_parts(chat, &info)?;
         self.put_record(chat, &info, &name, &photo, version + 1)?;
+        // The invite link's preview shows the new name.
+        if !info["invite_link"].is_null() {
+            let _ = self.group_link_refresh_preview(chat, None);
+        }
         let _ = self.send_system(chat, json!({"type":"renamed","name":name}));
         Ok(json!({"id":chat,"name":name}))
     }
@@ -495,6 +549,16 @@ impl<T: Transport> Client<T> {
             Value::Null
         };
         self.put_record(chat, &info, &name, &value, version + 1)?;
+        // The invite link's preview follows (a small photo only; the apps send a smaller one
+        // with `group_link_preview` when the thumbnail is larger).
+        if !info["invite_link"].is_null() {
+            let small = photo
+                .map(|(thumb, _)| thumb)
+                .filter(|t| t.len() <= crate::group_links::PREVIEW_PHOTO_BYTES);
+            if photo.is_none() || small.is_some() {
+                let _ = self.group_link_refresh_preview(chat, Some(small));
+            }
+        }
         let event = if value.is_null() {
             "photo_removed"
         } else {
@@ -592,6 +656,7 @@ impl<T: Transport> Client<T> {
                 (!existing).then_some(("add_member", id.as_str())),
                 &members,
                 record.as_ref(),
+                None,
             )?;
             if !existing {
                 added.push(id.clone());
@@ -626,6 +691,7 @@ impl<T: Transport> Client<T> {
             Some(("remove_member", account)),
             &members,
             record.as_ref(),
+            None,
         )?;
         let _ = self.send_system(chat, json!({"type":"removed","ids":[account]}));
         Ok(json!({"id":chat,"removed":account}))
@@ -690,6 +756,7 @@ impl<T: Transport> Client<T> {
                 Some(("remove_member", leaver.as_str())),
                 &info["members"],
                 record.as_ref(),
+                None,
             ) {
                 Ok(_) => {}
                 // Another member's device removed them first.
@@ -737,11 +804,19 @@ impl<T: Transport> Client<T> {
                 None,
                 &info["members"],
                 record.as_ref(),
+                None,
             )?;
             changed = true;
         }
         if !group {
             return Ok(json!({"id":chat,"changed":changed}));
+        }
+        // People who asked through the invite link (docs/specs/group-invite-links.md).
+        let pending_joins = self.get(&format!("/chats/{chat}"))?["join_requests"]
+            .as_array()
+            .is_some_and(|l| !l.is_empty());
+        if pending_joins && self.process_join_requests(chat).unwrap_or(0) > 0 {
+            changed = true;
         }
         let info = self.get(&format!("/chats/{chat}"))?;
         if ids(&info["admins"]).contains(&me) {

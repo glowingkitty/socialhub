@@ -135,7 +135,7 @@ pub(crate) struct Conversation {
     owner_id: String,
     epoch_id: Option<String>,
     /// `direct` or `group`.
-    kind: String,
+    pub(crate) kind: String,
     /// Groups: the name and photo, sealed with the current epoch's archive key (never plaintext).
     info: Option<Value>,
     info_version: i32,
@@ -169,7 +169,11 @@ pub(crate) async fn member(
     }
     Ok(conversation)
 }
-async fn active_member(conn: &mut PgConnection, chat: &str, account: &str) -> Result<bool> {
+pub(crate) async fn active_member(
+    conn: &mut PgConnection,
+    chat: &str,
+    account: &str,
+) -> Result<bool> {
     Ok(sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND account_id=$2 AND active)",
     )
@@ -179,7 +183,7 @@ async fn active_member(conn: &mut PgConnection, chat: &str, account: &str) -> Re
     .await?)
 }
 /// Group admins (the creator and whoever an admin promoted). Direct chats: their creator.
-async fn admin(conn: &mut PgConnection, chat: &str, account: &str) -> Result<bool> {
+pub(crate) async fn admin(conn: &mut PgConnection, chat: &str, account: &str) -> Result<bool> {
     Ok(sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM conversation_members WHERE conversation_id=$1 AND account_id=$2 AND active AND role='admin')",
     )
@@ -345,7 +349,9 @@ async fn packages(
     adapter(&q.adapter)?;
     let mut conn = s.pool.acquire().await?;
     let a = person(&mut conn, &id).await?;
-    if !crate::api::peer_visible(&mut conn, &viewer.id, &id).await? {
+    if !crate::api::peer_visible(&mut conn, &viewer.id, &id).await?
+        && !crate::group_links::asked_to_join_with(&mut conn, &viewer.id, &id).await?
+    {
         paid(&s.settings, &viewer)?;
         paid(&s.settings, &a).map_err(|_| ApiError::unavailable())?;
     }
@@ -369,11 +375,18 @@ async fn package_claim(
     let c = member(&mut tx, &chat, &a.id, true).await?;
     // Admins add people; any member may add another device of someone already in the chat
     // (their own new phone, say), so multi-device does not wait for an admin.
-    if !admin(&mut tx, &chat, &a.id).await? && !active_member(&mut tx, &chat, &id).await? {
+    // Someone asking to join through the group's invite link (docs/specs/group-invite-links.md):
+    // any member's device may add them, after checking the request's proof on the device.
+    let via_link = crate::group_links::has_open_request(&mut tx, &chat, &id).await?;
+    if !admin(&mut tx, &chat, &a.id).await?
+        && !active_member(&mut tx, &chat, &id).await?
+        && !via_link
+    {
         return Err(ApiError::new(403, "admin_required"));
     }
     let peer = person(&mut tx, &id).await?;
     if (paid(&s.settings, &a).is_err() || paid(&s.settings, &peer).is_err())
+        && !via_link
         && !active_member(&mut tx, &chat, &peer.id).await?
         && !crate::social::connected(&mut tx, &a.id, &peer.id).await?
     {
@@ -403,6 +416,7 @@ async fn check_new_members(
     members: &HashSet<String>,
     added: Option<&str>,
     group: bool,
+    via_link: bool,
 ) -> Result<()> {
     let ids: Vec<&str> = members.iter().map(String::as_str).collect();
     let actors: Vec<Account> = sqlx::query_as("SELECT * FROM accounts WHERE id=ANY($1)")
@@ -412,7 +426,12 @@ async fn check_new_members(
     if actors.len() != members.len() {
         return Err(ApiError::unavailable());
     }
-    if actors.iter().any(Account::anonymous) && members.len() > crate::anonymous::GROUP_LIMIT {
+    // A group with an invite link allows guests up to the normal size (checked by the caller);
+    // any other chat with a guest stays at the guest rule's 5 members.
+    if !via_link
+        && actors.iter().any(Account::anonymous)
+        && members.len() > crate::anonymous::GROUP_LIMIT
+    {
         return Err(ApiError::invalid("anonymous_group_limit"));
     }
     let edges: HashSet<(String, String)> = sqlx::query_as(
@@ -437,6 +456,10 @@ async fn check_new_members(
     for (i, a) in actors.iter().enumerate() {
         for b in &actors[i + 1..] {
             if added.is_some_and(|id| a.id != id && b.id != id) {
+                continue;
+            }
+            // Joining through the invite link: the link (made by an admin) vouches for them.
+            if via_link {
                 continue;
             }
             // Groups: the admin who adds someone vouches for them, so only that pair needs the
@@ -509,7 +532,7 @@ async fn chat_create(
         }
         return Ok(Json(json!({"id":d.id,"sequence":c.sequence})));
     }
-    check_new_members(&mut tx, &s.settings, &a.id, &ids, None, group).await?;
+    check_new_members(&mut tx, &s.settings, &a.id, &ids, None, group, false).await?;
     if group {
         crate::limits::check(
             &s,
@@ -545,11 +568,16 @@ async fn chats(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     // Since when others' messages wait for this account's reply (reply reminders, unanswered
     // highlight); null when the account wrote last. Metadata the server already has.
     let waiting = crate::reminders::waiting(&mut conn, &a.id).await?;
+    // Open invite-link join requests, so an online member device adds the joiners.
+    let joins = crate::group_links::pending_counts(&mut conn, &a.id).await?;
     let chats: Vec<Value> = rows
         .iter()
         .map(|c| {
             let mut v = serde_json::to_value(c).expect("conversation JSON");
             v["waiting_since"] = json!(waiting.get(&c.id).map(|t| t.to_rfc3339()));
+            if let Some(n) = joins.get(&c.id) {
+                v["join_requests"] = json!(n);
+            }
             v
         })
         .collect();
@@ -563,6 +591,7 @@ async fn chat_get(
     let a = security::current_device(&s, &h).await?;
     let mut conn = s.pool.acquire().await?;
     let c = member(&mut conn, &id, &a.id, false).await?;
+    let c_group = c.group();
     let people:Vec<Account>=sqlx::query_as("SELECT a.* FROM accounts a JOIN conversation_members m ON m.account_id=a.id WHERE m.conversation_id=$1 AND m.active ORDER BY m.joined_at, a.id").bind(&id).fetch_all(&mut *conn).await?;
     let admins: Vec<String> = sqlx::query_scalar(
         "SELECT account_id FROM conversation_members WHERE conversation_id=$1 AND active AND role='admin' ORDER BY joined_at, account_id",
@@ -575,6 +604,10 @@ async fn chat_get(
     v["members"] = json!(people.iter().map(public).collect::<Vec<_>>());
     v["admins"] = json!(admins);
     v["pending_removals"] = json!(pending);
+    if c_group {
+        v["invite_link"] = crate::group_links::link_view(&mut conn, &id, s.now()).await?;
+        v["join_requests"] = json!(crate::group_links::pending_requests(&mut conn, &id).await?);
+    }
     Ok(Json(v))
 }
 
@@ -591,6 +624,9 @@ struct ChatWrite {
     add_member: Option<String>,
     #[serde(default)]
     remove_member: Option<String>,
+    /// Groups: the open join request (invite link) that lets any member add `add_member`.
+    #[serde(default)]
+    join_request: Option<String>,
     /// Groups: the name/photo record re-sealed with the new epoch's archive key. Required with
     /// every new epoch of a group that has one, so a removed member cannot read later renames.
     #[serde(default)]
@@ -694,6 +730,19 @@ async fn chat_send(
     let pending = pending_removals(&mut tx, &c.id).await?;
     // Removing someone who left: any remaining member's device may commit it.
     let removes_leaver = remove.is_some_and(|id| pending.iter().any(|p| p == id));
+    // Adding someone who asked through the invite link: any member's device may commit it.
+    let join_request = d.join_request.as_deref().filter(|v| !v.is_empty());
+    let via_link = match (add, join_request) {
+        (Some(id), Some(request)) if c.group() => {
+            opaque_id(request)?;
+            if !crate::group_links::open_request(&mut tx, &c.id, id, request).await? {
+                return Err(ApiError::new(409, "join_request_unavailable"));
+            }
+            true
+        }
+        (_, Some(_)) => return Err(ApiError::invalid("invalid_request")),
+        _ => false,
+    };
     // Nothing new is encrypted to someone who left: their removal is committed first.
     if !pending.is_empty()
         && !removes_leaver
@@ -702,7 +751,7 @@ async fn chat_send(
         return Err(ApiError::new(409, "pending_group_removal"));
     }
     if add.is_some() || remove.is_some() {
-        if !(is_admin || removes_leaver)
+        if !(is_admin || removes_leaver || via_link)
             || m["kind"] != "commit"
             || add.is_some() == remove.is_some()
         {
@@ -717,8 +766,30 @@ async fn chat_send(
             if members.len() > s.settings.limits.group_members {
                 return Err(ApiError::invalid("too_many_members"));
             }
-            check_new_members(&mut tx, &s.settings, &a.id, &members, Some(id), c.group()).await?;
-            sqlx::query("INSERT INTO conversation_members (conversation_id,account_id,active,role,joined_at,pending_removal) VALUES($1,$2,true,'member',now(),false) ON CONFLICT(conversation_id,account_id) DO UPDATE SET active=true,role='member',joined_at=now(),pending_removal=false").bind(&c.id).bind(id).execute(&mut *tx).await?;
+            let link_group = c.group() && crate::group_links::link_group(&mut tx, &c.id).await?;
+            check_new_members(
+                &mut tx,
+                &s.settings,
+                &a.id,
+                &members,
+                Some(id),
+                c.group(),
+                via_link,
+            )
+            .await
+            .or_else(|e| {
+                // An admin adding a guest by hand to a group that has an invite link: the 5-member
+                // guest rule gives way to the link group's size (guests stay text-only).
+                if link_group && e.detail == "anonymous_group_limit" {
+                    Ok(())
+                } else {
+                    Err(e)
+                }
+            })?;
+            sqlx::query("INSERT INTO conversation_members (conversation_id,account_id,active,role,joined_at,pending_removal,removed_by_admin) VALUES($1,$2,true,'member',now(),false,false) ON CONFLICT(conversation_id,account_id) DO UPDATE SET active=true,role='member',joined_at=now(),pending_removal=false,removed_by_admin=false").bind(&c.id).bind(id).execute(&mut *tx).await?;
+            if let Some(request) = join_request {
+                crate::group_links::complete(&mut tx, request).await?;
+            }
         }
         if let Some(id) = remove {
             opaque_id(id)?;
@@ -728,7 +799,7 @@ async fn chat_send(
                 if !members.contains(id) || id == a.id || id == c.owner_id {
                     return Err(ApiError::new(409, "invalid_membership_change"));
                 }
-                sqlx::query("UPDATE conversation_members SET active=false,role='member' WHERE conversation_id=$1 AND account_id=$2").bind(&c.id).bind(id).execute(&mut *tx).await?;
+                sqlx::query("UPDATE conversation_members SET active=false,role='member',removed_by_admin=true WHERE conversation_id=$1 AND account_id=$2").bind(&c.id).bind(id).execute(&mut *tx).await?;
                 members.remove(id);
             }
         }
@@ -740,7 +811,7 @@ async fn chat_send(
         // A new epoch: an admin's commit or reset, or any member's commit that adds a device of
         // someone already in the chat or removes someone who left (checked above).
         if !matches!(m["kind"].as_str(), Some("commit" | "reset"))
-            || (!is_admin && (m["kind"] == "reset" || add.is_some()))
+            || (!is_admin && (m["kind"] == "reset" || (add.is_some() && !via_link)))
         {
             return Err(ApiError::new(403, "epoch_change_not_authorized"));
         }

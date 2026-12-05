@@ -214,6 +214,54 @@ pub struct Limits {
     /// Public People directory pages per address (and per account with a session).
     #[serde(default = "default_directory")]
     pub directory: Window,
+    /// Group invite links (docs/specs/group-invite-links.md).
+    #[serde(default)]
+    pub group_links: GroupLinkLimits,
+}
+
+/// Group invite links: who may join how fast, and how large such a group may get.
+///
+/// Decision (5 Dec 2026): a group that has (or had) an invite link allows guests up to the
+/// normal group size ([`Limits::group_members`], 100) instead of the 5-member rule for groups
+/// with a guest added by hand. Guests stay text-only (no photos, videos or files), joining is
+/// rate limited per link, per joiner and per address, a group holds at most
+/// `pending_per_group` open join requests, and someone an admin removed cannot come back
+/// through the link.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
+pub struct GroupLinkLimits {
+    /// Links created, reset, changed or revoked per account.
+    pub writes: Window,
+    /// Link previews opened per client address (no session needed).
+    pub inspects: Window,
+    /// Join requests through one link (all joiners together).
+    pub joins_per_link: Window,
+    /// Join requests one guest sends (any links); `guest_joins_per_ip` per address as well.
+    pub guest_joins: Window,
+    pub guest_joins_per_ip: Window,
+    /// Join requests one account sends (any links).
+    pub account_joins: Window,
+    /// Open join requests one group can hold at a time.
+    pub pending_per_group: i64,
+    /// Longest expiry an admin can choose, in days (`None` in the request: never expires).
+    pub max_days: i64,
+    /// Expiry of a new link unless the admin chooses another one.
+    pub default_days: i64,
+}
+impl Default for GroupLinkLimits {
+    fn default() -> Self {
+        Self {
+            writes: Window::new(Some(10), Some(30), Some(100)),
+            inspects: Window::new(Some(30), Some(300), Some(1000)),
+            joins_per_link: Window::new(Some(20), Some(60), Some(300)),
+            guest_joins: Window::new(Some(3), Some(10), Some(20)),
+            guest_joins_per_ip: Window::new(Some(10), Some(30), Some(100)),
+            account_joins: Window::new(Some(5), Some(20), Some(50)),
+            pending_per_group: 25,
+            max_days: 30,
+            default_days: 7,
+        }
+    }
 }
 fn default_message_requests() -> Window {
     Window::new(Some(2), Some(10), Some(20))
@@ -335,6 +383,7 @@ impl Default for Limits {
             invite_link_requests: default_invite_link_requests(),
             message_requests: default_message_requests(),
             directory: default_directory(),
+            group_links: GroupLinkLimits::default(),
         }
     }
 }

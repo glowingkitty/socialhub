@@ -151,6 +151,8 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("voip_tokens", "SELECT platform, environment, created_at FROM voip_tokens WHERE account_id=$1"),
         ("alert_tokens", "SELECT platform, environment, created_at FROM alert_tokens WHERE account_id=$1"),
         ("invite_link", "SELECT version, expires_at, created_at FROM invite_links WHERE owner_id=$1"),
+        ("group_join_requests", "SELECT conversation_id, state, created_at FROM group_join_requests WHERE account_id=$1"),
+        ("group_invite_links_created", "SELECT conversation_id, version, expires_at, max_joins, joins, created_at FROM group_invite_links WHERE created_by=$1"),
         ("email_settings", "SELECT connection_requests, message_requests, updated_at FROM email_settings WHERE account_id=$1"),
         // Message requests: the sealed text stays sealed (only your devices can open it); a
         // request you sent that was declined reads as pending, as it does in the app.
@@ -511,6 +513,14 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
             "DELETE FROM alert_tokens WHERE account_id=$1",
         ),
         ("invite_links", "DELETE FROM invite_links WHERE owner_id=$1"),
+        (
+            "group_join_requests",
+            "DELETE FROM group_join_requests WHERE account_id=$1",
+        ),
+        (
+            "group_invite_links",
+            "UPDATE group_invite_links SET created_by=NULL WHERE created_by=$1",
+        ),
         (
             "email_settings",
             "DELETE FROM email_settings WHERE account_id=$1",
