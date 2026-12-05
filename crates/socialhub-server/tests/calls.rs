@@ -24,10 +24,15 @@ fn system(turn: bool) -> System {
     })
 }
 
+/// A user on the hybrid post-quantum MLS suite, as every current app is (calls need it).
+fn user(s: &System, name: &str, paid: bool) -> Sdk {
+    s.user_adapter(name, paid, "openmls-pq")
+}
+
 /// A QR-connected pair with a direct chat both have joined.
 fn pair(s: &System, a: &str, b: &str) -> (Sdk, Sdk, String) {
-    let mut alice = s.user(a, false);
-    let mut bob = s.user(b, false);
+    let mut alice = user(&s, a, false);
+    let mut bob = user(&s, b, false);
     connect(&mut alice, &mut bob);
     bob.publish_device().unwrap();
     let chat = alice.create_chat(&[id(&bob.account)]).unwrap();
@@ -219,7 +224,7 @@ fn who_may_call_whom() {
     let (mut alice, mut bob, chat) = pair(&s, "carla", "dario");
 
     // Strangers cannot use the call routes on someone else's call.
-    let mut eve = s.user("evelyn", false);
+    let mut eve = user(&s, "evelyn", false);
     let call = alice.call_start(&chat, "audio").unwrap();
     let call_id = field(&call, "id");
     fail(eve.call_state(&call_id, "answered", None), "404");
@@ -293,8 +298,8 @@ fn a_garbled_or_forged_signal_is_dropped() {
 #[test]
 fn people_not_met_in_person_are_always_relayed() {
     let s = system(true);
-    let mut alice = s.user("hanna", true);
-    let mut bob = s.user("ivano", true);
+    let mut alice = user(&s, "hanna", true);
+    let mut bob = user(&s, "ivano", true);
     let request = alice.request_connection(&id(&bob.account), None).unwrap();
     bob.accept_connection(&id(&request)).unwrap();
     bob.publish_device().unwrap();
@@ -312,8 +317,8 @@ fn people_not_met_in_person_are_always_relayed() {
 
     // Without a relay configured, such calls are refused instead of leaking addresses.
     let bare = system(false);
-    let mut carol = bare.user("jonas", true);
-    let mut dave = bare.user("kiara", true);
+    let mut carol = user(&bare, "jonas", true);
+    let mut dave = user(&bare, "kiara", true);
     let r = carol.request_connection(&id(&dave.account), None).unwrap();
     dave.accept_connection(&id(&r)).unwrap();
     dave.publish_device().unwrap();
@@ -333,7 +338,7 @@ fn connected_guests_and_accounts_call_each_other_by_voice_and_video() {
     // account can both start voice and video calls, in either direction; only people who are
     // not connected (or blocked, which ends the connection) are refused.
     let s = system(true);
-    let mut account = s.user("nadia", false);
+    let mut account = user(&s, "nadia", false);
     let mut guest = s.client();
     guest.prepare_anonymous(PASSWORD).unwrap();
     guest.register_anonymous("cli").unwrap();
@@ -497,4 +502,50 @@ fn ringing_and_missed_calls_push_only_ids_to_the_callees_browsers() {
     let maintained = s.maintain();
     assert_eq!(s.count("SELECT count(*) FROM calls"), 0, "{maintained}");
     assert_eq!(s.count("SELECT count(*) FROM call_signals"), 0);
+}
+
+#[test]
+fn calls_only_use_keys_of_hybrid_chats_and_a_classical_chat_moves_up_first() {
+    let s = system(true);
+    // A chat made by an older client: the classical MLS suite.
+    let mut alice = s.user_adapter("olivia", false, "openmls");
+    let mut bob = user(&s, "pablo", false);
+    connect(&mut alice, &mut bob);
+    bob.publish_device().unwrap();
+    let chat = alice.create_chat(&[id(&bob.account)]).unwrap();
+    bob.sync_chat(&chat).unwrap();
+    // Neither side derives call keys from it; only the owner can move the chat up.
+    fail(bob.call_start(&chat, "audio"), "call_needs_update");
+    let epoch = alice.get(&format!("/chats/{chat}")).unwrap()["epoch_id"].clone();
+    fail(
+        bob.call_keys(
+            &chat,
+            "call",
+            epoch.as_str().unwrap(),
+            &["x:1".into()],
+            None,
+        ),
+        "call_needs_update",
+    );
+
+    // Alice updates (hybrid client): her next call re-establishes the chat on the hybrid suite
+    // first, then both derive the same keys from the hybrid epoch.
+    alice.adapter = "openmls-pq".into();
+    alice.publish_device().unwrap();
+    let call = alice.call_start(&chat, "audio").unwrap();
+    assert_eq!(
+        alice.get(&format!("/chats/{chat}")).unwrap()["adapter"],
+        "openmls-pq"
+    );
+    bob.sync_chat(&chat).unwrap();
+    let (call_id, epoch) = (field(&call, "id"), field(&call, "epoch_id"));
+    let who = vec![field(&call, "participant")];
+    let mine = alice
+        .call_keys(&chat, &call_id, &epoch, &who, None)
+        .unwrap();
+    let theirs = bob.call_keys(&chat, &call_id, &epoch, &who, None).unwrap();
+    assert_eq!(mine["media"], theirs["media"]);
+    alice
+        .call_state(&call_id, "ended", Some("cancelled"))
+        .unwrap();
 }

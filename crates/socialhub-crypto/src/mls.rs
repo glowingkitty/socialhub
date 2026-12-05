@@ -220,6 +220,12 @@ fn open_request(v: &Value, suite: Ciphersuite) -> Result<Value> {
     }
     result["members"]=json!(group.members().map(|m|json!({"index":m.index.u32(),"identity":String::from_utf8_lossy(m.credential.serialized_content()).to_string()})).collect::<Vec<_>>());
     result["epoch"] = json!(group.epoch().as_u64());
+    // The suite the group really uses (calls and recovery check it, not what a server reports).
+    result["suite"] = json!(if group.ciphersuite() == PQ_SUITE {
+        "openmls-pq"
+    } else {
+        "openmls"
+    });
     result["state"] = snapshot_open(&p, &state.signer, &state.credential, Some(group.group_id()))?;
     Ok(result)
 }
@@ -428,6 +434,7 @@ fn rs_request(v: &Value) -> Result<Value> {
         }
         result["members"]=json!(group.roster().members_iter().map(|m|json!({"index":m.index(),"identity":String::from_utf8_lossy(m.signing_identity.credential.as_basic().unwrap().identifier()).to_string()})).collect::<Vec<_>>());
         result["epoch"] = json!(group.current_epoch());
+        result["suite"] = json!("mls-rs");
         group.write_to_storage()?;
         Some(group.group_id().to_vec())
     };

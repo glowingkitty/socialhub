@@ -1,9 +1,10 @@
 // The call's media on Apple (docs/specs/calls.md): LiveKit's WebRTC build (`LiveKitWebRTC`,
 // BSD) with its frame cryptor on every sender and receiver, so every audio and video frame is
 // AES-GCM encrypted end to end on top of DTLS-SRTP, in the same format as the web's frame worker:
-//   header (Opus 1 byte, VP8 10 or 3) ‖ AES-128-GCM(payload) ‖ iv (12) ‖ 0x0C ‖ key index
-// Frame keys: HKDF-SHA256(key material from the shared Rust core, salt "SocialHubCallFrameKey",
-// 128 zero bytes of info). Three transceivers in a fixed order, as on the web: audio, camera,
+//   header (Opus 1 byte, VP8 10 or 3) ‖ AES-256-GCM(payload) ‖ iv (12) ‖ 0x0C ‖ key index
+// Frame keys: 256-bit HKDF-SHA256(key material from the shared Rust core, salt
+// "SocialHubCallFrameKey", 128 zero bytes of info; `keySize: 256`). The material comes only from
+// chats on the hybrid post-quantum suite (the core refuses others). Three transceivers in a fixed order, as on the web: audio, camera,
 // screen (VP8 only); the camera and the screen swap their sender's track, never renegotiating.
 // Relay only (`iceTransportPolicy = .relay`) when the person was not met in person or "Always
 // relay calls" is on. Screen sharing: macOS through ScreenCaptureKit's system picker; iOS would
@@ -56,7 +57,8 @@ final class WebRTCCallMedia: NSObject, CallMedia {
     /// without a key are dropped (never sent or played in the clear).
     private let keys = LKRTCFrameCryptorKeyProvider(
         ratchetSalt: Data("SocialHubCallFrameKey".utf8), ratchetWindowSize: 0, sharedKeyMode: false, uncryptedMagicBytes: nil,
-        failureTolerance: -1, keyRingSize: 16, discardFrameWhenCryptorNotReady: true, keyDerivationAlgorithm: .HKDF)
+        failureTolerance: -1, keyRingSize: 16, discardFrameWhenCryptorNotReady: true, keyDerivationAlgorithm: .HKDF,
+        keySize: 256)
 
     func requestMicrophone() async -> Bool {
         #if os(iOS)

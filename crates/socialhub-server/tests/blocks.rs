@@ -23,8 +23,8 @@ fn system() -> System {
 
 /// A QR-connected pair with a direct chat both have joined.
 fn pair(s: &System, a: &str, b: &str) -> (Sdk, Sdk, String) {
-    let mut alice = s.user(a, false);
-    let mut bob = s.user(b, false);
+    let mut alice = s.user_adapter(a, false, "openmls-pq");
+    let mut bob = s.user_adapter(b, false, "openmls-pq");
     connect(&mut alice, &mut bob);
     bob.publish_device().unwrap();
     let chat = alice.create_chat(&[id(&bob.account)]).unwrap();

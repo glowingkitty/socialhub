@@ -52,6 +52,7 @@ const FRIENDLY: Record<string, string> = {
   connection_code_used: "That QR code was already used. Ask them to show a fresh one.",
   already_connected: "You’re already connected.",
   // Pairing by typed code works only with up-to-date devices (post-quantum pairing keys).
+  call_needs_update: "Calls need everyone in this chat on the current app version. Ask them to update, then try again.",
   pairing_needs_link: "That device needs an update first, or open its pairing link or QR code instead of typing the code.",
   profile_required: "Choose a username first.",
   transport_failed: "The server can’t be reached. Check your connection.",

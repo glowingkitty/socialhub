@@ -126,7 +126,7 @@ AES-GCM with keys that only the call's members hold.
 
 ```
 frame = header (clear: audio 1 byte, VP8 key frame 10, VP8 delta 3) ‖
-        AES-128-GCM(key, iv, aad = header, payload) (16-byte tag) ‖ iv (12) ‖ 0x0C ‖ key index
+        AES-256-GCM(key, iv, aad = header, payload) (16-byte tag) ‖ iv (12) ‖ 0x0C ‖ key index
 iv    = ssrc (u32 BE) ‖ rtp timestamp (u32 BE) ‖ (timestamp − (counter mod 0xFFFF)) (u32 BE),
         counter random per sender, +1 per frame
 ```
@@ -140,13 +140,22 @@ tests use to check what went over the wire.
 Every chat is an MLS group; each epoch has an archive key, an MLS exporter secret shared by the
 members of that epoch (docs/specs/group-chats.md).
 
+Post-quantum (5 Dec 2026, docs/reports/post-quantum.md): call keys only come from chats whose MLS
+group uses the hybrid suite (`openmls-pq`, X-Wing key agreement), and whose archive keys are
+granted to X-Wing keys. Each device checks its own group state, not the server's answer. Starting
+a call in a classical chat first re-establishes the chat on the hybrid suite when the caller owns
+it and every member device has a hybrid key package; otherwise the call is refused
+(`call_needs_update`, "Calls need everyone in this chat on the current app version"). The
+answering side refuses keys of a classical chat the same way. Frame keys are AES-256 (call
+secret salt `socialhub-call-v2`); a v1 client and a v2 client cannot connect a call.
+
 ```
-call secret  = HKDF-SHA256(ikm = archive key of epoch E, salt = "socialhub-call-v1",
+call secret  = HKDF-SHA256(ikm = archive key of epoch E, salt = "socialhub-call-v2",
                            info = conversation id ‖ call id ‖ E)
 signal key   = HKDF(call secret, info = "signal")                     (32 bytes, XChaCha20-Poly1305 seal)
 media material for participant P = HKDF(call secret, info = "media" ‖ P)   (32 bytes)
 frame key    = HKDF-SHA256(ikm = media material, salt = "SocialHubCallFrameKey",
-                           info = 128 zero bytes, 16 bytes)        (what the frame cryptors derive)
+                           info = 128 zero bytes, 32 bytes)        (what the frame cryptors derive)
 security code = HKDF(call secret, info = "sas" ‖ sorted DTLS fingerprints) → 4 × 6 bits
                 → 4 emoji from a fixed list of 64
 ```
@@ -302,7 +311,7 @@ tests written but not run on the Mac):
   tests `CallsTests.swift`.
 - App: `apple/SocialHub/Sources/Features/Calls/`: `WebRTCCallMedia` (LiveKitWebRTC 150.7871.06,
   three transceivers in the web's order, VP8 only, `RTCFrameCryptor` on every sender and receiver
-  with a per-participant key provider: HKDF, salt `SocialHubCallFrameKey`, no ratchet, frames
+  with a per-participant key provider: HKDF, salt `SocialHubCallFrameKey`, `keySize: 256`, no ratchet, frames
   without a key dropped; `RTCCameraVideoCapturer`; macOS screen sharing through
   `SCContentSharingPicker` and `SCStream` into a screencast video source), `CallKitController`
   (iOS: CallKit with video and hold, PushKit VoIP; calls are not added to the phone's recents),

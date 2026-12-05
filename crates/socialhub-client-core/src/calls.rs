@@ -3,11 +3,15 @@
 //!
 //! - Keys: everything comes from the chat's archive key of one epoch (an MLS exporter secret
 //!   only that epoch's members hold) via `socialhub_crypto::calls`; the server never has it.
+//!   Calls only use keys of chats whose MLS group (on this device) uses the hybrid
+//!   post-quantum suite: a classical chat is first moved to it (when this device owns it and
+//!   every member can), otherwise the call is refused (`call_needs_update`). A classical
+//!   archive key never becomes a call key, on the calling or the answering side.
 //! - Signals (offer, answer, ICE candidates, ringing, accept, decline, busy, hang up): signed by
 //!   the sender's account key like chat packets, then sealed with the call's signal key. The
 //!   server stores `{v, epoch_id, sealed}` as opaque base64 for two minutes.
 //! - Media: the platforms' frame cryptors get one key material per participant
-//!   (`account id:join id`) and derive their AES-128 frame keys from it.
+//!   (`account id:join id`) and derive their AES-256 frame keys from it.
 //! - History: the caller's device sends a normal encrypted chat message with a `call` body
 //!   when the call ends ("Voice call · 4 min", "Missed voice call").
 use crate::{
@@ -227,6 +231,7 @@ pub fn call_duration(seconds: u64) -> String {
 
 impl<T: Transport> Client<T> {
     fn call_archive_key(&mut self, chat: &str, epoch: &str) -> Result<Value> {
+        ensure!(self.hybrid_chat(chat), "call_needs_update");
         let index = (chat.to_owned(), epoch.to_owned());
         if let Some(key) = ARCHIVE_KEYS
             .lock()
@@ -257,6 +262,7 @@ impl<T: Transport> Client<T> {
     /// The server checks who may call whom and rings the other person's devices.
     pub fn call_start(&mut self, chat_id: &str, media: &str) -> Result<Value> {
         ensure!(matches!(media, "audio" | "video"), "invalid_media");
+        self.hybrid_for_call(chat_id)?;
         let info = self.get(&format!("/chats/{chat_id}"))?;
         let epoch = text(&info["epoch_id"])?.to_owned();
         // The archive key must be readable before anyone's phone rings.
@@ -272,6 +278,24 @@ impl<T: Transport> Client<T> {
         started["media"] = json!(media);
         Ok(started)
     }
+    /// Make sure the chat runs on the hybrid suite before a call: a classical chat this device
+    /// owns, whose members all have hybrid key packages, is re-established on it now (the same
+    /// one-way step as a recovery; earlier messages stay readable). Anything else can't call yet.
+    fn hybrid_for_call(&mut self, chat_id: &str) -> Result<()> {
+        if self.hybrid_chat(chat_id) {
+            return Ok(());
+        }
+        let info = self.get(&format!("/chats/{chat_id}"))?;
+        if info["owner_id"] == self.account["id"]
+            && self.adapter == "openmls-pq"
+            && self.can_upgrade(&info)?
+        {
+            self.recover_chat(chat_id)?;
+        }
+        ensure!(self.hybrid_chat(chat_id), "call_needs_update");
+        Ok(())
+    }
+
     /// This device's participant id for a new call: `account id:random join id`.
     pub fn call_participant(&self) -> String {
         let join = uid();

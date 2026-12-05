@@ -198,9 +198,16 @@ impl<T: Transport> Client<T> {
             }
             return Ok("openmls-pq".into());
         }
-        if current != "openmls" || self.adapter != "openmls-pq" {
+        if current != "openmls" || self.adapter != "openmls-pq" || !self.can_upgrade(info)? {
             return Ok(current);
         }
+        self.upgrade_chat(chat_id)?;
+        Ok("openmls-pq".into())
+    }
+
+    /// Can this classical chat move to the hybrid suite: does every member device (other than
+    /// this one, which re-creates the group) have a hybrid key package?
+    pub(crate) fn can_upgrade(&mut self, info: &Value) -> Result<bool> {
         for member in crate::array(&info["members"])? {
             let account = crate::text(&member["id"])?;
             let devices =
@@ -222,11 +229,21 @@ impl<T: Transport> Client<T> {
             if (hybrid.is_empty() && member["id"] != self.account["id"])
                 || !classical.is_subset(&hybrid)
             {
-                return Ok(current);
+                return Ok(false);
             }
         }
-        self.upgrade_chat(chat_id)?;
-        Ok("openmls-pq".into())
+        Ok(true)
+    }
+
+    /// Does this device's MLS group of the chat use the hybrid suite? The device's own group
+    /// state decides, not what the server reports. Without a group (enrolment pending) the
+    /// device can't tell and answers no.
+    pub(crate) fn hybrid_chat(&self, chat_id: &str) -> bool {
+        let state = &self.state["groups"][chat_id];
+        state.is_object()
+            && self
+                .mls_with("openmls-pq", "members", Some(state), json!({}))
+                .is_ok_and(|r| r["suite"] == "openmls-pq")
     }
 
     fn upgrade_chat(&mut self, chat_id: &str) -> Result<()> {

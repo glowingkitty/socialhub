@@ -5,14 +5,15 @@
  * Every encoded audio (and later video) frame is encrypted before it leaves the browser and
  * decrypted after it arrives, so a TURN relay or the group server only forwards ciphertext:
  *
- *   header (clear: audio 1 byte, VP8 key frame 10, VP8 delta 3) ‖ AES-128-GCM(payload, aad = header)
+ *   header (clear: audio 1 byte, VP8 key frame 10, VP8 delta 3) ‖ AES-256-GCM(payload, aad = header)
  *   ‖ iv (12) ‖ 0x0C ‖ key index
  *   iv = ssrc ‖ rtp timestamp ‖ (timestamp − counter mod 0xFFFF)
  *
  * The same format as Apple's frame cryptor (and LiveKit's E2EE for group calls later). Keys:
  * the shared Rust core derives one 32-byte key material per participant from the chat's MLS
- * archive key; here it becomes the AES key with HKDF-SHA256 (salt "SocialHubCallFrameKey",
- * 128 zero bytes of info), exactly as the core's reference (`socialhub_crypto::calls`).
+ * archive key (of a hybrid post-quantum chat; the core refuses others); here it becomes the
+ * 256-bit AES key with HKDF-SHA256 (salt "SocialHubCallFrameKey", 128 zero bytes of info),
+ * exactly as the core's reference (`socialhub_crypto::calls`) and Apple's `keySize: 256`.
  *
  * Fails closed: a frame without the trailer, with an unknown key index or that does not
  * authenticate is dropped, never played. Messages:
@@ -54,7 +55,7 @@ async function frameKey(material: ArrayBuffer): Promise<CryptoKey> {
   return crypto.subtle.deriveKey(
     { name: "HKDF", hash: "SHA-256", salt: FRAME_SALT, info: new Uint8Array(128) },
     base,
-    { name: "AES-GCM", length: 128 },
+    { name: "AES-GCM", length: 256 },
     false,
     ["encrypt", "decrypt"],
   );
