@@ -359,4 +359,43 @@ about 24 MB).
 
 ### Measurements
 
-Pending the E2B runs on this commit.
+`scripts/e2b.sh bench` on 5d566f37 (E2B, 8 vCPU, release build; `E2B bench passed 5d566f379fd7
+14m11s`). Each audience scenario runs twice on fresh servers: readers with a PQ identity (every
+grant hybrid, as for current accounts) and readers from before PQ identities (X25519 grants),
+with the same client code.
+
+Primitives (native, per operation):
+
+| | Classical | Hybrid | Factor |
+|---|---|---|---|
+| Grant wrap per recipient | 104 µs (X25519 HPKE) | 134 µs (X-Wing) | 1.3× |
+| Grant open | 78 µs | 159 µs | 2.0× |
+| Grant as stored (JSON) | 140 B | 1,607 B | 11.5× |
+| Identity signature | Ed25519 sign 40 µs, verify 49 µs | ML-DSA-65 sign 746 µs, verify 231 µs | once per account / pin |
+
+Audience keys (time is end to end against the server; upload is what the author's device sends):
+
+| Scenario | Readers | Pre-PQ readers | PQ readers |
+|---|---|---|---|
+| Initial grants (met + close) | 1,000 | 238 ms, 450 KiB | 325 ms, 1.84 MiB |
+| | 5,000 | 1.24 s, 2.19 MiB | 1.75 s, 9.19 MiB |
+| Rotation after a removal (met), eager | 1,000 | 468 ms, 0.88 MiB | 655 ms, 3.67 MiB |
+| | 5,000 | 2.35 s, 4.39 MiB | 3.41 s, 18.4 MiB |
+| Close-friend demotion (close rotation) | 5,000 | 1.40 s, 2.22 MiB | 1.95 s, 9.21 MiB |
+| Grant keys to one newly met person | 5,000 | 132 ms, 3.6 KiB | 172 ms, 13.6 KiB |
+| Post without rotation | 5,000 | 26 ms | 31 ms |
+
+What this means:
+
+- Posting, reading and adding one connection barely change: one hybrid grant is 1.5 KiB.
+- Whole-audience operations (initial share, rotation after removing someone) cost about 1.4×
+  the time and 4.2× the upload. At 5,000 readers a rotation uploads 18.4 MiB and takes 3.4 s on
+  this machine (2.3 s classically). The 2 s target for a 5,000-reader rotation was already
+  missed by the classical run and is missed by more now. The upload fits the 40 MiB audience
+  limit up to about 10,000 readers.
+- The grant is 11.5× larger than the classical one only because of the 1,088-byte ML-KEM
+  ciphertext (plus the X25519 share); the base64 JSON adds a third. A binary encoding would save
+  about 25 % and is not worth a format change now.
+- Possible later work if large audiences become common: send rotations in parallel batches
+  (the time is mostly upload and server inserts, not crypto: 0.19 ms per recipient on the
+  client).
