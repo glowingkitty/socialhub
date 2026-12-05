@@ -73,7 +73,7 @@ Implemented in the Apple app (iOS, iPadOS, macOS; written, built only on the Mac
 tests written but unrun per the owner rule). The bubble (web `351dc0c`, Apple `d63fb50`): the first
 line of the transcript with "Show more", on web and Apple alike; the web shows the sender's or a
 saved transcript and otherwise "Open the app to transcribe" (chat-files.md "Playback"). D. Calls
-is being built on the reusable `VozLiveTranscriber` (status in D below once it lands). How Voz is wired and why:
+is implemented on web and Apple (status in D below). How Voz is wired and why:
 [voz-evaluation-2026-12.md "How integrated"](../reports/voz-evaluation-2026-12.md#how-integrated).
 
 **A. Model**
@@ -134,7 +134,46 @@ is being built on the reusable `VozLiveTranscriber` (status in D below once it l
   About screen of the Apple app carries "Voz by Desert Ant Labs" (link to desertant.com) and the
   NVIDIA Parakeet CC BY 4.0 credit. Licence audit: [licence-agpl.md](../reports/licence-agpl.md).
 
+**D. Calls** (5 Dec 2026: core, web and Apple)
+- Consent state machine: one pure step function with the same rules in TypeScript
+  (`frontend/src/lib/calls/transcribe.ts`) and Swift (SocialHubKit `CallTranscribe.swift`), run
+  against the same JSON vectors (`frontend/tests/unit/call-transcribe.vectors.json`). It lives in
+  the clients, not the Rust core, because the call screens step it synchronously from sealed call
+  signals; the core validates and carries the signals and the transcript. Status: `off`,
+  `asking` (this device allowed, waiting for others), `asked` (this device must answer), `active`
+  (everyone in the call allowed), `paused` (someone joined who hasn't allowed yet). A decline
+  ends the request and shows "X declined transcription" to everyone; a stop ends the section at
+  once and keeps it; a new request has a new section id. Group-call joins are in the machine only
+  (calls are one-to-one today).
+- Signals: a new sealed call signal kind `transcribe` with `state` ∈ request, allow, decline,
+  active, paused, stop, a short `section` id and the `requester`; the core
+  (`socialhub-client-core` `calls::signal_ok`) refuses any other key or value on send and on
+  receipt.
+- Transcribing: only the requester's device, and only in the app. Apple: `VozCallTranscriber`
+  runs two `VozLiveTranscriber` sessions, one on the microphone after WebRTC's echo cancellation
+  (a capture post-processing hook on the factory's audio processing module) and one on the other
+  side's decoded audio (an audio renderer on the remote track); the two streams give the speaker.
+  Muting stops the microphone's stream. Words are merged into lines per speaker at pauses over
+  1.6 s (`CallTranscriptLines`). The web can't transcribe: starting is disabled with "Open the app
+  to transcribe calls"; it shows the prompt, the glow and the status, and can stop.
+- After the call: the transcribing device sends one end-to-end encrypted chat message per call
+  (`call_transcript_record`, body `{text: "Call transcript · N sections", call_transcript: {call,
+  media, sections[{started_at, seconds, lines[{speaker, at, text}]}], truncated?}}`); at most 20
+  sections, 2,000 lines, 120,000 bytes (10,000 for guests); what doesn't fit is cut at the end and
+  marked. It can't be edited or forwarded; it can be deleted like any message. Speakers are
+  account ids on the wire and people in the UI ("You" or the name). No summaries.
+- UI: the Transcribe toggle before End call (glows while on, dashed while asking), the inline
+  prompt or a status line above the controls, a "Transcribing" tag on the minimised pill, and the
+  transcript item in the chat with expandable sections. Demo: `?transcribe=N` on the web,
+  `-SHTranscribeCall N` in the app (the simulated person asks N times; turning it on yourself,
+  they allow after a moment).
+- Legal: the privacy policy drafts describe it, flagged "Draft — for lawyer review (§201 StGB,
+  GDPR)".
+- Unverified until a device check: real transcription during a call (the microphone tap with the
+  platform audio device module, two live Voz sessions on one loaded model).
+
 **Open points**
+
 - Desert Ant Labs API key (Marco, platform.desertant.com) before external testers.
 - Ask licensing@desertant.com: macOS reports `platform: "server"`; downloading the weights from
   Hugging Face with Background Assets (not Apple-hosted) is the SDK's own source, so no hosting
