@@ -268,11 +268,20 @@ export const STATES = [
   { id: "chats-unanswered", hash: "chats", fresh: true, click: ".app-shell > .filter-fab", steps: [
     { click: 'role=button[name="Unanswered"]' }, { click: 'role=button[name="Show results"]' },
   ], measure: [...shell, ".filtered-hint", ".chat-item.unanswered", ".row-flag.waiting"] },
-  // Group chats (docs/specs/group-chats.md; GroupChatsUITests): "New group" with two people
-  // chosen, the Friday Makers group chat, and its group info.
+  // Group chats (docs/specs/group-chats.md; GroupChatsUITests): "New group" (the name first, then
+  // "Invite people" with the 4 most recent chats and two chosen; owner, 5 Dec 2026), the Friday
+  // Makers group chat, and its group info.
   { id: "chat-new-group", hash: "chats", fresh: true, click: 'role=button[name="Start a new chat"]', steps: [
-    { click: 'role=button[name=/New group/]' }, { click: 'role=checkbox[name=/^Lena/]' }, { click: 'role=checkbox[name=/^Noah/]' },
+    { click: 'role=button[name=/New group/]' },
+  ], measure: ["dialog.new-group-dialog", ".ng-details input", ".ng-photo", ".ng-actions .button"] },
+  { id: "chat-new-group-invite", hash: "chats", fresh: true, click: 'role=button[name="Start a new chat"]', steps: [
+    { click: 'role=button[name=/New group/]' }, { fill: 'role=textbox[name="Group name"]', value: "Supper club" },
+    { click: 'role=button[name="Next"]' }, { click: '.group-people button >> nth=0' }, { click: '.group-people button >> nth=1' },
   ], measure: ["dialog.new-group-dialog", ".group-people button", ".group-count", ".ng-actions .button"] },
+  // "Invite people" at the top of a group chat and a join request with Accept / Decline.
+  { id: "group-chat-invite", path: "/dev/preview/GroupChatTop", query: { chrome: "0" }, measure: [".gct-invite", ".gct-icon"] },
+  { id: "group-join-request", path: "/dev/preview/GroupChatTop", query: { chrome: "0", variant: "requests" },
+    measure: [".gct-invite", ".gct-request", ".gct-actions .button"] },
   { id: "chat-group", hash: "chats", click: '.chat-item[aria-label*="Friday Makers"]', measure: [".conversation .chat-header", ".message-row", ".system-line"] },
   { id: "chat-group-presentation", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Friday Makers"]',
@@ -299,6 +308,10 @@ export const STATES = [
     measure: [".gj-head", ".gj-photo", ".local-profile-actions .button"] },
   { id: "group-join-waiting", path: "/dev/preview/GroupJoinPanel", query: { chrome: "0", variant: "waiting" },
     measure: [".gj-head", ".gj-waiting", ".local-profile-actions .button"] },
+  { id: "group-join-waiting-room", path: "/dev/preview/GroupJoinPanel", query: { chrome: "0", variant: "waitingRoom" },
+    measure: [".gj-head", ".gj-waiting", ".local-profile-actions .button"] },
+  { id: "group-join-full", path: "/dev/preview/GroupJoinPanel", query: { chrome: "0", variant: "full" },
+    measure: [".gj-head", ".local-profile-error", ".local-profile-actions .button"] },
   { id: "group-join-expired", path: "/dev/preview/GroupJoinPanel", query: { chrome: "0", variant: "expired" },
     measure: [".gj-problem", ".local-profile-actions .button"] },
   { id: "group-join-sheet", path: "/g/Kq3v8TzR1nWm0YpXa5cHf7Ld2Sg9Bj4Ue6Ni1Oo3PrX", hash: "k=Zt5Gh8Jk2Lm4Nb6Vc1Xz3Qw7Er9Ty0Ui5Op8As2DfYZ", fresh: true,

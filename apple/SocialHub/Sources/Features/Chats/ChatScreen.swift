@@ -574,6 +574,12 @@ struct ChatMessageLog: View {
                             .padding(.bottom, 16)
                             .accessibilityIdentifier("chat-enrolling")
                     }
+                    // Admins: "Invite people" and join requests at the top of the history (GroupChatTop.swift).
+                    if conversation.group != nil, GroupChats.isAdmin(conversation) {
+                        GroupChatTop(conversation: conversation)
+                            .padding(.horizontal, 12).padding(.bottom, 16)
+                            .blur(radius: focusedMessage == nil ? 0 : 7)
+                    }
                     if conversation.messages.isEmpty {
                         welcome
                     }

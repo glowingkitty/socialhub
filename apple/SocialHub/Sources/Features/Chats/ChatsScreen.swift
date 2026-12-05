@@ -608,7 +608,7 @@ struct NewChatChooser: View {
 
     private var chooser: some View {
         ZStack {
-            theme.ink.opacity(0.35)
+            theme.scrim
                 .ignoresSafeArea()
                 .onTapGesture(perform: close)
                 .accessibilityHidden(true)

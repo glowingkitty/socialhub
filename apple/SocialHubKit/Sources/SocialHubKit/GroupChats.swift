@@ -10,10 +10,60 @@ import Foundation
 
 public enum GroupChats {
     public static let nameMax = 60
-    /// Members of one group, you included (server `limits.group_members`).
-    public static let memberMax = 100
-    /// A group with a guest in it (server `anonymous::GROUP_LIMIT`).
-    public static let guestGroupMax = 5
+    /// Members of one group, you and guests included (server `limits.group_members`; owner, 5 Dec 2026).
+    public static let memberMax = 20
+    /// "Invite people" shows this many people you most recently chatted with.
+    public static let recentLimit = 4
+
+    /// "Group is full (20/20)" (web `groupFullText`).
+    public static func fullText(_ members: Int = memberMax) -> String { "Group is full (\(members)/\(memberMax))" }
+    /// The "Invite people" entry at the top of a group chat (web `GroupChatTop`).
+    public static func inviteSubtitle(_ members: Int) -> String {
+        members >= memberMax ? fullText(members) : "Share a link or QR code \u{00B7} \(members)/\(memberMax) members"
+    }
+    /// Group info's members heading: "6 of 20 members", or the full text.
+    public static func membersHeading(_ members: Int) -> String {
+        members >= memberMax ? fullText(members) : "\(members) of \(memberMax) members"
+    }
+    public static let nameMissing = "Give the group a name."
+    public static let inviteNote = "Up to \(memberMax) people, you included. You can skip this and share the group\u{2019}s invite link later."
+    public static let detailsNote = "The name and photo are end-to-end encrypted: only members see them. They\u{2019}re checked against the community guidelines first."
+    public static let noRecent = "No recent chats yet. Search for people, or skip and invite them by link later."
+
+    /// The line under a name in the picker: the private name and @handle, no relationship label.
+    public static func pickerDetail(_ person: Person) -> String {
+        var parts: [String] = []
+        if let alias = person.privateName, !alias.isEmpty, alias != person.name { parts.append(alias) }
+        if !person.handle.isEmpty { parts.append("@" + (person.handle.hasPrefix("@") ? String(person.handle.dropFirst()) : person.handle)) }
+        return parts.joined(separator: " \u{00B7} ")
+    }
+
+    /// The people you most recently chatted with (web `recentGroupCandidates`): newest chats first
+    /// (list order when there's no time), one-to-one chats before groups, filled up from your other
+    /// people when there are fewer chats.
+    public static func recentCandidates(_ conversations: [Conversation], candidates: [Person], limit: Int = recentLimit) -> [Person] {
+        let allowed = Dictionary(candidates.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        func stamp(_ chat: Conversation) -> Double { chat.messages.last?.sentAt?.timeIntervalSince1970 ?? -1 }
+        let ordered = conversations.enumerated().sorted { a, b in
+            let (sa, sb) = (stamp(a.element), stamp(b.element))
+            if sa != sb { return sa > sb }
+            let (ga, gb) = (isGroup(a.element), isGroup(b.element))
+            if ga != gb { return !ga }
+            return a.offset < b.offset
+        }
+        var out: [Person] = []
+        for (_, chat) in ordered {
+            for id in chat.personIds {
+                guard let person = allowed[id], !out.contains(where: { $0.id == id }) else { continue }
+                out.append(person)
+                if out.count == limit { return out }
+            }
+        }
+        for person in candidates where out.count < limit && !out.contains(where: { $0.id == person.id }) {
+            out.append(person)
+        }
+        return out
+    }
 
     public static func isGroup(_ chat: Conversation) -> Bool { chat.group != nil || chat.personIds.count > 1 }
     public static func isAdmin(_ chat: Conversation, _ who: String = "me") -> Bool { chat.group?.admins.contains(who) ?? false }
@@ -116,8 +166,8 @@ public extension DemoState {
     /// A new group with you as creator and admin; returns its id.
     mutating func createGroup(name: String, personIds: [String], photo: Data? = nil, at date: Date = Date()) throws -> String {
         let title = try GroupChats.checkDemoName(name)
-        guard !personIds.isEmpty else { throw CoreError("400: invalid_group_members") }
-        guard personIds.count + 1 <= GroupChats.memberMax else { throw CoreError("400: too_many_members") }
+        // A group can start with only you (people join later by link; owner, 5 Dec 2026).
+        guard personIds.count + 1 <= GroupChats.memberMax else { throw CoreError("409: group_full") }
         var chat = Conversation(id: "group-\(UUID().uuidString)", personIds: personIds, title: title, unread: 0, messages: [])
         chat.group = GroupMeta(name: title, photo: photo, admins: ["me"], creatorId: "me")
         conversations.insert(chat, at: 0)
@@ -128,7 +178,7 @@ public extension DemoState {
     mutating func addToGroup(_ id: String, personIds: [String], at date: Date = Date()) throws {
         let index = try adminIndex(id)
         let fresh = personIds.filter { !conversations[index].personIds.contains($0) }
-        guard conversations[index].personIds.count + fresh.count + 1 <= GroupChats.memberMax else { throw CoreError("400: too_many_members") }
+        guard conversations[index].personIds.count + fresh.count + 1 <= GroupChats.memberMax else { throw CoreError("409: group_full") }
         guard !fresh.isEmpty else { return }
         conversations[index].personIds += fresh
         stamp(index, GroupEvent(type: .added, ids: fresh), at: date)

@@ -236,6 +236,20 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `-SHGroupJoinPreview` states `group-join-guest-preview`, `group-join-signed-in-preview`,
   `group-join-waiting-preview`, `group-join-expired-preview` in light and dark, matching the web
   states of the same ids in `frontend/scripts/apple-reference.mjs`). Not run on the Mac.
+- Group corrections (5 Dec 2026, Marco; web `04479e04`): kit `GroupChatsTests` (group of one,
+  20-member cap and texts, recent people ordering and fill, no relationship labels) and
+  `GroupInvitesTests` (approval default and old saved links, waiting texts, demo
+  accept/decline/open joining, a full link), compiled on Linux with `swift build --build-tests`;
+  the Linux test runner crashes in test discovery (`ChatFilesLogicTests`), so not run. UI tests:
+  `GroupChatsUITests` `testNewGroupIsDarkAndNothingOverlapsIt`, `testTheNameIsRequired`,
+  `testInvitePeopleShowsTheFourMostRecentWithoutLabels`,
+  `testSkipMakesAGroupOfOneWithInvitePeopleAtTheTop` (the new create flow in the existing tests)
+  and `GroupInviteLinksUITests` `testApprovalByDefaultThenOpenJoining`, `testDeclineAddsNobody`,
+  `testAFullGroupLinkSaysSo` plus the `-SHGroupJoinPreview` states `waitingRoom` and `full`.
+  Screenshots `chat-new-group` (now the name step), `chat-new-group-invite`, `chat-new-group-dark`,
+  `group-chat-invite`, `group-join-request`, `group-join-waiting-room-preview`,
+  `group-join-full-preview`, matching the web states in `frontend/scripts/apple-reference.mjs`.
+  Not run on the Mac.
 - dSYMs of every TestFlight build are kept on the Mac in `~/SocialHub-dSYMs/<build>/`.
 
 
@@ -1456,6 +1470,33 @@ The named UI captures are `watch-link-device` and `watch-offline-chat`.
   (`captureGroupInvite`; URL routing details, web-only); the haptic on joining (allowed 2).
   The two choices ("Link works for", "People who can join") are chip rows on both (web radio
   chips in `GroupInviteLink.tsx` since 5 Dec 2026).
+
+- Group corrections (5 Dec 2026, Marco; mirrors web `04479e04` and server/core `543d9be0`,
+  `0ce2e2ef`). New group: the dialog is dark on the dark palettes (`Theme.scrim`: black at 62%
+  instead of the light ink, which made the backdrop bright; also the chooser, chat action dialogs
+  and sticker packs), and a section dialog now rises above the top bar, tab bar and floating +
+  on phones too (`AppShell` zIndex; before, the + sat on the dialog's bottom right). The flow is
+  the name first (required: "Give the group a name.") with an optional photo, then "Invite
+  people": `GroupChats.recentCandidates` (newest chats first, one-to-one before groups, filled up
+  from your people) = web `recentGroupCandidates`, a "Search for more people" search, no
+  relationship labels (`pickerDetail`: private name · @handle), Skip (a group of one) or Create
+  group; a refused name returns to the name step. Group chats: `GroupChatTop.swift` = web
+  `GroupChatTop` (admins: "Invite people · N/20 members" at the top of the history opening the
+  link view in a sheet titled "Invite people"; request cards "<name> wants to join via invite
+  link" with Decline / Accept, the full note and Accept disabled at 20/20). Link view: "Who can
+  join" chips (Approve each person who joins, default / Anyone with the link can join) and the
+  full note. Join sheet: the approval note, the waiting text by reason (`waiting`: approval /
+  room / device), declined and "Group is full (M/C). Ask an admin to make room." with Join
+  disabled. Cap: `GroupChats.memberMax = 20` for every group (no guest-5 rule), `group_full` →
+  "Group is full (20/20).", group info "N of 20 members". Live: `group_link_create` /
+  `group_link_settings` with `approval`, `group_link_inspect` approval and capacity,
+  `group_link_requests` (refreshed for admins with `join_requests`), `group_link_approve`,
+  `group_link_decline`, `group_link_request.waiting`. Also fixed: `NewGroupView` set GroupInfo's
+  `initialView` (would not have compiled). Parity pass against web `NewGroupDialog.tsx`,
+  `GroupChatTop.tsx`, `GroupInviteLink.tsx`, `GroupJoinPanel.tsx`: same copy, steps, states and
+  rules. Differences: "Invite people" from the chat top is a system sheet (web: a modal dialog;
+  macOS/iOS sheet convention, allowed 6); the Accept / Decline haptic (allowed 2); Share link via
+  the system share sheet (allowed 5). No defects.
 
 - Group chats (29 Nov 2026, mirrors web group chats, docs/specs/group-chats.md). Kit:
   `GroupChats.swift` (`isGroup`, `systemText`, `preview`, `candidates`, the demo's group actions

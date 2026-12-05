@@ -26,6 +26,9 @@ struct Theme: Equatable {
     var controlMuted: Color { accent.mix(with: ink, by: 0.22) }
     /// `--disabled-ink`
     var disabledInk: Color { accent.mix(with: ink, by: 0.35) }
+    /// A dialog's backdrop: dark on the dark palettes (their ink is light, so an ink scrim would
+    /// brighten the screen behind the dialog), ink at 35% on the light ones.
+    var scrim: Color { isDark ? Color.black.opacity(0.62) : ink.opacity(0.35) }
     /// `--button-shadow`: 0 2px 2px ink at 20%.
     var buttonShadow: Color { ink.opacity(0.2) }
 

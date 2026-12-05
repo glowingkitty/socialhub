@@ -61,7 +61,8 @@ final class GroupInvitesTests: XCTestCase {
         XCTAssertEqual(GroupInvites.problem(CoreError("409: gone")), GroupInvites.problem(CoreError("404: group_link_unavailable")))
         XCTAssertEqual(GroupInvites.problem(CoreError("409: group_link_full")),
                        "This invite link has reached its limit of people who can join. Ask an admin for a new one.")
-        XCTAssertEqual(GroupInvites.problem(CoreError("409: group_full")), "This group is full.")
+        XCTAssertEqual(GroupInvites.problem(CoreError("409: group_full")), "Group is full (20/20). Ask an admin to make room.")
+        XCTAssertEqual(GroupInvites.problem(CoreError("409: declined")), "An admin of the group declined your request to join.")
         XCTAssertEqual(GroupInvites.problem(CoreError("403: removed_from_group")),
                        "An admin removed you from this group, so the link can\u{2019}t add you again.")
         XCTAssertEqual(GroupInvites.problem(CoreError("409: refused")), "This invite link couldn\u{2019}t be checked. Ask an admin of the group for a new one.")
@@ -117,5 +118,60 @@ final class GroupInvitesTests: XCTestCase {
         XCTAssertEqual(try s.joinGroupLink(invite), joined)
         // Members can't change the sample group's link.
         XCTAssertThrowsError(try s.createGroupLink(joined)) { XCTAssertEqual(CoreErrors.code($0), "admin_required") }
+    }
+
+    // Approval by default, the waiting reasons and the cap (owner, 5 Dec 2026).
+
+    func testApprovalIsTheDefaultAndOldLinksDecodeWithIt() throws {
+        let old = #"{"token":"t","key":"k","version":1,"joins":0,"active":true}"#.data(using: .utf8)!
+        XCTAssertTrue(try JSONDecoder().decode(GroupInviteLink.self, from: old).approval)
+        XCTAssertEqual(GroupInviteLink(JSONValue.object(["token": .string("t"), "key": .string("k"), "approval": .bool(false)]))?.approval, false)
+        XCTAssertEqual(GroupInvites.approvalChoices.map(\.1), ["Approve each person who joins", "Anyone with the link can join"])
+    }
+
+    func testWaitingTexts() {
+        XCTAssertEqual(GroupInvites.waitingText(.approval), "Asked to join. Waiting for an admin to accept you\u{2026} You can leave this open.")
+        XCTAssertEqual(GroupInvites.waitingText(.room), "Accepted. Group is full (20/20), so you\u{2019}re added as soon as there\u{2019}s room.")
+        XCTAssertEqual(GroupInvites.waitingText(.device), GroupInvites.waiting)
+        let full = GroupInvitePreview(chatId: "c", name: "G", members: 20, full: true)
+        XCTAssertEqual(GroupInvites.joinFull(full), "Group is full (20/20). Ask an admin to make room.")
+        XCTAssertEqual(GroupInvites.linkFull(20), "Group is full (20/20). The link admits no one until there\u{2019}s room; requests wait.")
+    }
+
+    func testDemoRequestsAcceptDeclineAndOpenJoining() throws {
+        var s = DemoState(fixtures: try SocialHubKitTests.fixtures())
+        let id = try s.createGroup(name: "Garden club", personIds: [])
+        let link = try s.createGroupLink(id)
+        XCTAssertTrue(link.approval)
+        XCTAssertTrue(s.demoAskToJoin(id))
+        var request = try XCTUnwrap(s.conversations.first { $0.id == id }?.group?.joinRequests?.first)
+        try s.approveJoin(id, request: request.id)
+        var chat = try XCTUnwrap(s.conversations.first { $0.id == id })
+        XCTAssertEqual(chat.personIds, [request.personId])
+        XCTAssertEqual(chat.group?.joinRequests, [])
+        XCTAssertEqual(chat.messages.last?.system?.type, .joined)
+        // Decline: nobody is added.
+        XCTAssertTrue(s.demoAskToJoin(id))
+        request = try XCTUnwrap(s.conversations.first { $0.id == id }?.group?.joinRequests?.first)
+        try s.declineJoin(id, request: request.id)
+        chat = try XCTUnwrap(s.conversations.first { $0.id == id })
+        XCTAssertEqual(chat.personIds.count, 1)
+        // "Anyone with the link can join": added without a request.
+        _ = try s.updateGroupLink(id, approval: false)
+        XCTAssertTrue(s.demoAskToJoin(id))
+        chat = try XCTUnwrap(s.conversations.first { $0.id == id })
+        XCTAssertEqual(chat.personIds.count, 2)
+        XCTAssertEqual(chat.group?.joinRequests ?? [], [])
+    }
+
+    func testAFullDemoLinkSaysSo() throws {
+        var s = DemoState(fixtures: try SocialHubKitTests.fixtures())
+        let token = "Kq3v8TzR1nWm0YpXa5cHf7Ld2Sg9Bj4Ue6Ni1OoFULL"
+        let preview = try s.inspectGroupLink(GroupInvite(token: token, key: token))
+        XCTAssertTrue(preview.full)
+        XCTAssertEqual(preview.members, 20)
+        XCTAssertThrowsError(try s.joinGroupLink(GroupInvite(token: token, key: token))) {
+            XCTAssertEqual(CoreErrors.code($0), "group_full")
+        }
     }
 }

@@ -1,5 +1,5 @@
-// Group chats (docs/specs/group-chats.md): the group avatar, "New group" (choose people, then a
-// name and an optional photo) and group info (members, admins, rename, photo, mute, add,
+// Group chats (docs/specs/group-chats.md): the group avatar, "New group" (the name first, then
+// "Invite people": the 4 most recent chats and a search, or Skip; owner, 5 Dec 2026) and group info (members, admins, rename, photo, mute, add,
 // remove, leave, and for admins "Invite via link", GroupInviteLinkView.swift). Custom SocialHub dialogs like the "Say hello to someone" chooser.
 //
 // Web counterparts: frontend/src/lib/components/NewGroupDialog.tsx (+ .css, GroupMemberPicker),
@@ -32,23 +32,25 @@ struct GroupAvatar: View {
 // MARK: - Dialog chrome
 
 /// Scrim plus a rounded card, like `NewChatChooser`.
-private struct GroupDialog<Content: View>: View {
+struct GroupDialog<Content: View>: View {
     @Environment(\.theme) private var theme
     let title: String
     var back: (() -> Void)? = nil
+    var backLabel = "Back to group info"
     let close: () -> Void
     let identifier: String
+    var closeLabel = "Close group info"
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         ZStack {
-            theme.ink.opacity(0.35).ignoresSafeArea().onTapGesture(perform: close).accessibilityHidden(true)
+            theme.scrim.ignoresSafeArea().onTapGesture(perform: close).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 8) {
                     if let back {
                         Button(action: back) { circle("‹") }
                             .buttonStyle(.pressable)
-                            .accessibilityLabel(identifier == "group-info" ? "Back to group info" : "Back to choosing people")
+                            .accessibilityLabel(backLabel)
                             .accessibilityIdentifier("\(identifier)-back")
                     }
                     Text(title).font(.lexend(19.2, .bold)).foregroundStyle(theme.ink)
@@ -56,7 +58,7 @@ private struct GroupDialog<Content: View>: View {
                     Spacer(minLength: 0)
                     Button(action: close) { circle("×") }
                         .buttonStyle(.pressable)
-                        .accessibilityLabel(identifier == "group-info" ? "Close group info" : "Close new group")
+                        .accessibilityLabel(closeLabel)
                         .accessibilityIdentifier("\(identifier)-close")
                 }
                 .padding(.bottom, 16)
@@ -81,7 +83,7 @@ private struct GroupDialog<Content: View>: View {
     }
 }
 
-private struct GroupButtonLabel: View {
+struct GroupButtonLabel: View {
     @Environment(\.theme) private var theme
     let title: String
     var primary = false
@@ -103,16 +105,24 @@ struct GroupMemberPicker: View {
     @Binding var selected: [String]
     @Binding var search: String
     var max = GroupChats.memberMax - 1
+    /// Shown while the search is empty ("Recent chats"); without it, everyone is listed.
+    var recent: [Person]? = nil
 
+    private var browsing: Bool { recent != nil && search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     private var shown: [Person] {
         let query = search.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        if let recent, browsing {
+            // People chosen through a search stay listed with the recent ones.
+            return recent + people.filter { person in selected.contains(person.id) && !recent.contains { $0.id == person.id } }
+        }
         return people.filter { query.isEmpty || "\($0.name) \($0.privateName ?? "") \($0.handle)".lowercased().contains(query) }
     }
+    private var searchTitle: String { recent == nil ? "Search your people" : "Search for more people" }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Search your people").font(.lexend(12)).foregroundStyle(theme.ink)
+                Text(searchTitle).font(.lexend(12)).foregroundStyle(theme.ink)
                 TextField("", text: $search, prompt: Text("Name or username").foregroundStyle(theme.muted))
                     .font(.lexend(16))
                     #if os(iOS)
@@ -122,16 +132,16 @@ struct GroupMemberPicker: View {
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.page))
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-                    .accessibilityLabel("Search your people")
+                    .accessibilityLabel(searchTitle)
                     .accessibilityIdentifier("group-search")
             }
-            Text(selected.isEmpty ? "People you’ve met and close friends" : "\(selected.count) selected")
+            Text(!selected.isEmpty ? "\(selected.count) selected" : browsing ? "Recent chats" : recent != nil ? "Your people" : "People you’ve met and close friends")
                 .font(.lexend(12)).foregroundStyle(theme.muted)
                 .accessibilityIdentifier("group-count")
             ScrollView {
                 LazyVStack(spacing: 8) {
                     if shown.isEmpty {
-                        Text(search.isEmpty ? "Groups are for people you’ve met. Add a connection first." : "No people match that search.")
+                        Text(!search.isEmpty ? "No people match that search." : recent != nil ? GroupChats.noRecent : "Groups are for people you’ve met. Add a connection first.")
                             .font(.lexend(13.6)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
                             .frame(maxWidth: .infinity).padding(.vertical, 24)
                     }
@@ -146,9 +156,8 @@ struct GroupMemberPicker: View {
     private func row(_ person: Person) -> some View {
         let on = selected.contains(person.id)
         let full = selected.count >= max
-        var detail = person.isCloseFriend ? "Close friend" : "Met"
-        if let alias = person.privateName, alias != person.name { detail += " · \(alias)" }
-        if !person.handle.isEmpty { detail += " · @\(person.handle.hasPrefix("@") ? String(person.handle.dropFirst()) : person.handle)" }
+        // The private name and @handle only, no relationship label (owner, 5 Dec 2026).
+        let detail = GroupChats.pickerDetail(person)
         return Button {
             Haptics.tap()
             if on { selected.removeAll { $0 == person.id } } else { selected.append(person.id) }
@@ -157,7 +166,9 @@ struct GroupMemberPicker: View {
                 PersonPhoto(person: person, size: 41.6)
                 VStack(alignment: .leading, spacing: 2.4) {
                     Text(person.name).font(.lexend(13.6, .bold)).foregroundStyle(theme.ink)
-                    Text(detail).font(.lexend(11.2)).foregroundStyle(theme.muted).lineLimit(1)
+                    if !detail.isEmpty {
+                        Text(detail).font(.lexend(11.2)).foregroundStyle(theme.muted).lineLimit(1)
+                    }
                 }
                 Spacer(minLength: 0)
                 Text(on ? "✓" : "").font(.lexend(12.8, .bold)).foregroundStyle(theme.inverse)
@@ -180,40 +191,39 @@ struct GroupMemberPicker: View {
 
 // MARK: - New group
 
-/// "New group" (web `NewGroupDialog`): choose people, then a name and an optional photo.
+/// "New group" (web `NewGroupDialog`; owner correction, 5 Dec 2026): the name (required) and an
+/// optional photo, then "Invite people": the 4 people you most recently chatted with and a search
+/// for more. That step can be skipped: the group starts with only you and people join by link.
 struct NewGroupView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
     let close: () -> Void
+    /// Screenshot and UI-test states: 0 the name, 1 "Invite people".
+    var initialStep = 0
+    var initialName = ""
     @State private var step = 0
     @State private var selected: [String] = []
     @State private var search = ""
     @State private var name = ""
+    @State private var nameMissing = false
     @State private var photo: PreparedProfilePhoto?
     @State private var item: PhotosPickerItem?
     @State private var busy = false
     @State private var error = ""
 
+    private var trimmed: String { name.trimmingCharacters(in: .whitespacesAndNewlines) }
+
     var body: some View {
-        GroupDialog(title: step == 0 ? "New group" : "Name your group", back: backAction,
-                    close: close, identifier: "new-group") {
-            if step == 0 {
-                GroupMemberPicker(people: model.groupCandidates(), selected: $selected, search: $search)
-                HStack {
-                    Spacer()
-                    Button { step = 1 } label: { GroupButtonLabel(title: "Next", primary: true) }
-                        .buttonStyle(.pressable)
-                        .disabled(selected.isEmpty)
-                        .opacity(selected.isEmpty ? 0.45 : 1)
-                        .accessibilityIdentifier("new-group-next")
-                }
-                .padding(.top, 12)
-            } else {
-                details
-            }
+        GroupDialog(title: step == 0 ? "New group" : "Invite people", back: backAction, backLabel: "Back to the group name",
+                    close: close, identifier: "new-group", closeLabel: "Close new group") {
+            if step == 0 { details } else { invite }
         }
-        .onAppear { model.sectionModalOpen = true; view = initialView }
+        .onAppear {
+            model.sectionModalOpen = true
+            step = initialStep
+            if name.isEmpty { name = initialName }
+        }
         .onDisappear { model.sectionModalOpen = false }
         .onChange(of: item) { _, next in load(next) }
     }
@@ -225,6 +235,28 @@ struct NewGroupView: View {
 
     private var details: some View {
         VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Group name").font(.lexend(14.4)).foregroundStyle(theme.ink)
+                TextField("", text: $name, prompt: Text("Supper club").foregroundStyle(theme.muted))
+                    .font(.lexend(16))
+                    .foregroundStyle(theme.ink)
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.surfaceSoft))
+                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(nameMissing && trimmed.isEmpty ? theme.accent : theme.line, lineWidth: 1))
+                    .onChange(of: name) { _, value in
+                        if value.count > GroupChats.nameMax { name = String(value.prefix(GroupChats.nameMax)) }
+                        nameMissing = false
+                    }
+                    .onSubmit(next)
+                    .submitLabel(.next)
+                    .accessibilityLabel("Group name")
+                    .accessibilityIdentifier("new-group-name")
+                if nameMissing && trimmed.isEmpty {
+                    Text(GroupChats.nameMissing).font(.lexend(13.6, .semibold)).foregroundStyle(theme.accent)
+                        .accessibilityIdentifier("new-group-name-missing")
+                }
+            }
             HStack(spacing: 12) {
                 Group {
                     if let image = PlatformImage.image(photo?.thumb) {
@@ -246,31 +278,52 @@ struct NewGroupView: View {
                     Button("Remove") { photo = nil }.font(.lexend(13)).foregroundStyle(theme.muted).buttonStyle(.pressableFlat)
                 }
             }
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Group name").font(.lexend(14.4)).foregroundStyle(theme.ink)
-                TextField("", text: $name, prompt: Text("Supper club").foregroundStyle(theme.muted))
-                    .font(.lexend(16))
-                    .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.page))
-                    .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-                    .onChange(of: name) { _, value in if value.count > GroupChats.nameMax { name = String(value.prefix(GroupChats.nameMax)) } }
-                    .accessibilityLabel("Group name")
-                    .accessibilityIdentifier("new-group-name")
-            }
-            Text("\(selected.count + 1) people, you included. The name and photo are end-to-end encrypted: only members see them. They’re checked against the community guidelines first.")
-                .font(.lexend(12)).foregroundStyle(theme.muted)
-            if !error.isEmpty {
-                Text(error).font(.lexend(13.6)).foregroundStyle(Color.hex(0xa52a2a))
-                    .accessibilityIdentifier("new-group-error")
-            }
+            Text(GroupChats.detailsNote).font(.lexend(12)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
+            errorLine
             HStack {
                 Spacer()
-                Button(action: create) { GroupButtonLabel(title: busy ? "Creating…" : "Create group", primary: true) }
+                Button(action: next) { GroupButtonLabel(title: "Next", primary: true) }
                     .buttonStyle(.pressable)
-                    .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty)
-                    .accessibilityIdentifier("new-group-create")
+                    .opacity(trimmed.isEmpty ? 0.6 : 1)
+                    .accessibilityIdentifier("new-group-next")
             }
         }
+    }
+
+    private var invite: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(GroupChats.inviteNote).font(.lexend(12)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 4)
+            GroupMemberPicker(people: model.groupCandidates(), selected: $selected, search: $search,
+                              recent: model.recentGroupCandidates())
+            errorLine
+            HStack(spacing: 8) {
+                Spacer()
+                Button { create([]) } label: { GroupButtonLabel(title: "Skip") }
+                    .buttonStyle(.pressable)
+                    .disabled(busy)
+                    .accessibilityIdentifier("new-group-skip")
+                Button { create(selected) } label: { GroupButtonLabel(title: busy ? "Creating…" : "Create group", primary: true) }
+                    .buttonStyle(.pressable)
+                    .disabled(busy)
+                    .accessibilityIdentifier("new-group-create")
+            }
+            .padding(.top, 4)
+        }
+    }
+
+    @ViewBuilder private var errorLine: some View {
+        if !error.isEmpty {
+            Text(error).font(.lexend(13.6)).foregroundStyle(theme.accent).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("new-group-error")
+        }
+    }
+
+    private func next() {
+        guard !busy else { return }
+        guard !trimmed.isEmpty else { nameMissing = true; return }
+        error = ""
+        step = 1
     }
 
     private func load(_ item: PhotosPickerItem?) {
@@ -287,17 +340,21 @@ struct NewGroupView: View {
         }
     }
 
-    private func create() {
+    private func create(_ ids: [String]) {
+        guard !busy, !trimmed.isEmpty else { return }
         busy = true
         error = ""
         Task { @MainActor in
             do {
-                let id = try await model.createGroup(name: name, personIds: selected, photo: photo)
+                let id = try await model.createGroup(name: name, personIds: ids, photo: photo)
                 close()
                 animate(reduced, Motion.page(reduced:)) { model.openNewGroup(id) }
             } catch {
                 self.error = GroupChats.message(for: error)
                 busy = false
+                // The name or photo was refused: back to where they can be changed.
+                let raw = (error as? CoreError)?.raw ?? String(describing: error)
+                if raw.contains("group_name") || raw.contains("image_") || raw.contains("photo") { step = 0 }
             }
         }
     }
@@ -335,12 +392,13 @@ struct GroupInfoView: View {
                 case "add": add(chat)
                 case "leave": leave(chat)
                 case "mute": mute(chat)
-                case "link": GroupInviteLinkView(conversationId: chat.id, groupName: chat.title, initial: initialLink)
+                case "link": GroupInviteLinkView(conversationId: chat.id, groupName: chat.title, members: chat.personIds.count + 1,
+                                                 initial: initialLink)
                 default: info(chat)
                 }
             }
         }
-        .onAppear { model.sectionModalOpen = true }
+        .onAppear { model.sectionModalOpen = true; view = initialView }
         .onDisappear { model.sectionModalOpen = false }
         .onChange(of: item) { _, next in loadPhoto(next) }
     }
@@ -439,7 +497,8 @@ struct GroupInfoView: View {
                            id: "group-invite-link") { view = "link" }
                 }
                 HStack {
-                    Text("\(members.count) members").font(.lexend(14.4, .bold)).foregroundStyle(theme.ink)
+                    Text(GroupChats.membersHeading(members.count)).font(.lexend(14.4, .bold)).foregroundStyle(theme.ink)
+                        .accessibilityIdentifier("group-members-heading")
                     Spacer()
                     if admin {
                         Button { picked = []; view = "add" } label: { GroupButtonLabel(title: "Add people") }

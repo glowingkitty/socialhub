@@ -361,10 +361,12 @@ public struct GroupMeta: Codable, Hashable, Sendable {
     public var pending: Bool?
     /// The demo's invite link, kept with the group on this device (live: the core's sealed record).
     public var inviteLink: GroupInviteLink?
+    /// The demo's open join requests (live: `LiveSession.joinRequests`).
+    public var joinRequests: [GroupJoinRequest]?
     public init(name: String, photo: Data? = nil, photoAi: Bool? = nil, admins: [String], creatorId: String, pending: Bool? = nil,
-                inviteLink: GroupInviteLink? = nil) {
+                inviteLink: GroupInviteLink? = nil, joinRequests: [GroupJoinRequest]? = nil) {
         self.name = name; self.photo = photo; self.photoAi = photoAi; self.admins = admins; self.creatorId = creatorId; self.pending = pending
-        self.inviteLink = inviteLink
+        self.inviteLink = inviteLink; self.joinRequests = joinRequests
     }
 }
 

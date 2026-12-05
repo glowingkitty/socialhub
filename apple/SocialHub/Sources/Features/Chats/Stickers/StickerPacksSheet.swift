@@ -37,7 +37,7 @@ struct StickerPacksSheet: View {
 
     var body: some View {
         ZStack {
-            theme.ink.opacity(0.35).ignoresSafeArea().onTapGesture(perform: close).accessibilityHidden(true)
+            theme.scrim.ignoresSafeArea().onTapGesture(perform: close).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 0) {
                 header.padding(.bottom, 16)
                 ScrollView {

@@ -53,9 +53,12 @@ final class GroupChatsTests: XCTestCase {
         }
         XCTAssertThrowsError(try s.createGroup(name: "   ", personIds: ["lena"]))
         XCTAssertThrowsError(try s.createGroup(name: String(repeating: "a", count: 61), personIds: ["lena"]))
-        XCTAssertThrowsError(try s.createGroup(name: "Big", personIds: (0..<100).map { "p\($0)" })) {
-            XCTAssertEqual(CoreErrors.code($0), "too_many_members")
+        // One size for every group: 20 members, you included (owner, 5 Dec 2026).
+        XCTAssertThrowsError(try s.createGroup(name: "Big", personIds: (0..<20).map { "p\($0)" })) {
+            XCTAssertEqual(CoreErrors.code($0), "group_full")
+            XCTAssertEqual(CoreErrors.message($0), "Group is full (20/20).")
         }
+        XCTAssertNoThrow(try s.createGroup(name: "Nineteen", personIds: (0..<19).map { "p\($0)" }))
     }
 
     func testCandidatesAreMetPeopleCloseFriendsFirstAndSearchable() throws {
@@ -102,5 +105,58 @@ final class GroupChatsTests: XCTestCase {
         XCTAssertNil(s.conversations.first { $0.id == direct }?.group)
         var list = s.conversations
         XCTAssertNotEqual(ProfileChat.start(with: lena, in: &list), group)
+    }
+
+    // Marco's corrections, 5 Dec 2026 (web frontend/tests/flows/group-chats.spec.ts).
+
+    func testAGroupCanStartWithOnlyYou() throws {
+        var s = try state()
+        let id = try s.createGroup(name: "Just me", personIds: [])
+        let chat = try XCTUnwrap(s.conversations.first { $0.id == id })
+        XCTAssertEqual(chat.personIds, [])
+        XCTAssertEqual(chat.group?.admins, ["me"])
+        XCTAssertEqual(GroupChats.inviteSubtitle(1), "Share a link or QR code \u{00B7} 1/20 members")
+    }
+
+    func testFullTextAndHeadings() {
+        XCTAssertEqual(GroupChats.memberMax, 20)
+        XCTAssertEqual(GroupChats.fullText(), "Group is full (20/20)")
+        XCTAssertEqual(GroupChats.inviteSubtitle(20), "Group is full (20/20)")
+        XCTAssertEqual(GroupChats.membersHeading(6), "6 of 20 members")
+        XCTAssertEqual(GroupChats.membersHeading(20), "Group is full (20/20)")
+        XCTAssertEqual(GroupChats.nameMissing, "Give the group a name.")
+    }
+
+    func testRecentCandidatesNewestFirstDirectBeforeGroupsAndFilled() throws {
+        let s = try state()
+        let candidates = GroupChats.candidates(s.people, search: "")
+        let recent = GroupChats.recentCandidates(s.conversations, candidates: candidates)
+        XCTAssertEqual(recent.count, 4)
+        XCTAssertEqual(Set(recent.map(\.id)).count, 4)
+        // A new message moves that person to the top.
+        guard let last = recent.last else { return XCTFail("no people") }
+        var chats = s.conversations
+        chats.append(Conversation(id: "fresh", personIds: [last.id], title: last.name, unread: 0, messages: [
+            Message(id: "m", authorId: "me", text: "Picnic?", time: "now", sentAt: Date()),
+        ]))
+        XCTAssertEqual(GroupChats.recentCandidates(chats, candidates: candidates).first?.id, last.id)
+        // One-to-one chats come before groups when neither has a time.
+        let people = Array(candidates.prefix(3))
+        let ordered = GroupChats.recentCandidates([
+            Conversation(id: "g", personIds: [people[0].id, people[1].id], title: "G", unread: 0, messages: []),
+            Conversation(id: "d", personIds: [people[2].id], title: "D", unread: 0, messages: []),
+        ], candidates: people, limit: 3)
+        XCTAssertEqual(ordered.map(\.id), [people[2].id, people[0].id, people[1].id])
+        // Fewer chats than 4: the rest of your people fill the list.
+        XCTAssertEqual(GroupChats.recentCandidates([], candidates: candidates).map(\.id), Array(candidates.prefix(4)).map(\.id))
+    }
+
+    func testPickerDetailHasNoRelationshipLabel() throws {
+        let s = try state()
+        for person in GroupChats.candidates(s.people, search: "") {
+            let detail = GroupChats.pickerDetail(person)
+            XCTAssertFalse(detail.contains("Close friend"))
+            XCTAssertFalse(detail.contains("Met"))
+        }
     }
 }

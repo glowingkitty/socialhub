@@ -191,6 +191,8 @@ public final class LiveSession {
     public private(set) var mutuals: [String: [String]]?
     public internal(set) var people: [LivePerson] = []
     public private(set) var chats: [LiveChat] = []
+    /// Admins: the open join requests per group chat (names opened on this device; LiveGroupLinks.swift).
+    public internal(set) var joinRequests: [String: [GroupJoinRequest]] = [:]
     /// Last seen sequence per chat, to notice new messages.
     public private(set) var sequences: [String: Int] = [:]
     public private(set) var ready = false
@@ -427,6 +429,7 @@ public final class LiveSession {
         loadedChats = []
         chatMaintenance = [:]
         lastJoinPass = [:]
+        joinRequests = [:]
         people = []
         chats = []
         reminders = [:]
