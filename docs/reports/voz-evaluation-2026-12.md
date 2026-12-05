@@ -42,7 +42,7 @@ What changes compared with the earlier evaluation in [chat-files.md](../specs/ch
 
 Before shipping:
 
-- Get the API key (section 4).
+- ~~Get the API key (section 4).~~ Dropped: Marco, 5 Dec 2026: no API key requirement and no licensing email; the model comes straight from Desert Ant's Hugging Face repo, never self-hosted. The SDK runs without one.
 - Set `DesertAnt.fasterNeuralEngineCompile = false` (section 2).
 - Add the attribution line.
 - Disclose the licence check in the privacy policy (section 5).
@@ -110,7 +110,7 @@ So:
 - [unknown] Whether a self-hosted copy on our own CDN, served only to our app, counts as a
   "hosted service". The terms do not address it either.
 - Recommendation: use an Apple-hosted asset pack, load with `Voz(modelDirectory:)`, and confirm by
-  email to licensing@desertant.com.
+  email to licensing@desertant.com. **Superseded** (Marco, 5 Dec 2026: no API key requirement and no licensing email; the model comes straight from Desert Ant's Hugging Face repo, never self-hosted.)
 - Fallback: `Voz.download { progress in … }` from Hugging Face. It works today without asking.
 - Apple docs:
   [downloading Apple-hosted asset packs](https://developer.apple.com/documentation/backgroundassets/downloading-apple-hosted-asset-packs)
@@ -385,5 +385,5 @@ Nothing was built or run here: the dev server compiles the kit only; the app bui
   licence; no content in either. The privacy policy draft names both with the exact fields.
 - **Attribution**: menu → About → Acknowledgements: "Voz by Desert Ant Labs" linking desertant.com,
   and the NVIDIA Parakeet CC BY 4.0 credit.
-- **Still to do before external testers**: the API key (section 4) and Marco's report on
-  telemetry (this file).
+- **Still to do**: Marco's report on telemetry (this file). The API key and the licensing email are
+  dropped (Marco, 5 Dec 2026: no API key requirement and no licensing email; the model comes straight from Desert Ant's Hugging Face repo, never self-hosted.).

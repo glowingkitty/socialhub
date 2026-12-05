@@ -1,4 +1,4 @@
-// Background Assets extension (self-hosted, unmanaged) of the iOS and macOS apps
+// Background Assets extension (unmanaged: the files come straight from Desert Ant's Hugging Face repo, nothing self-hosted) of the iOS and macOS apps
 // (docs/specs/voice-transcription.md "B. Delivery"). The system runs it right after the app is
 // installed or updated, and now and then in the background: it asks for the pinned Voz model
 // files (Hugging Face `desert-ant-labs/voz` at `v0.5.0`, 337 MB) that are not on the device yet, as

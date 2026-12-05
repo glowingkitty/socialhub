@@ -91,5 +91,5 @@ cause is proven. Specs: [chat-files.md](../specs/chat-files.md) "Voice messages"
 ## Follow-ups
 - Outbox: one undeliverable pending change blocks later sends (`pending_outbox_requires_retry`).
 - A new device can't add itself to a chat (needs MLS external joins).
-- Before external testers: a Desert Ant API key (`DESERT_ANT_API_KEY`) and a reply from
-  licensing@desertant.com about hosting the model for Background Assets.
+- Voz: no API key and no licensing email (Marco, later on 5 Dec 2026); the model comes straight from
+  Hugging Face.

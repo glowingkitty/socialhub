@@ -18,8 +18,8 @@ import WhisperKit
 /// Configured once, before the first Voz model loads.
 enum DesertAntSetup {
     /// The production key comes from the build setting `DESERT_ANT_API_KEY` (Info.plist
-    /// `DesertAntAPIKey`; empty by default, never committed). Without it the SDK runs in
-    /// development mode, which its licence allows for internal testing.
+    /// `DesertAntAPIKey`; empty by default, never committed). Optional: without it the SDK
+    /// loads and runs models the same way (no key required, Marco 5 Dec 2026).
     static let configured: Void = {
         // Avoid the private Core ML key the SDK sets on M6/A20 Pro chips (App Review risk).
         DesertAnt.fasterNeuralEngineCompile = false

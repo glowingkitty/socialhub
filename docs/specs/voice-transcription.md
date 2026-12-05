@@ -82,10 +82,14 @@ is implemented on web and Apple (status in D below). How Voz is wired and why:
   `Sources/Usage`). Model `desert-ant-labs/voz` at `v0.5.0`. Not in the Watch app (its target
   compiles no transcription source and links no Desert Ant product).
 - `DesertAnt.fasterNeuralEngineCompile = false` before the first load; `DesertAnt.configure(apiKey:)`
-  from Info.plist `DesertAntAPIKey` = build setting `DESERT_ANT_API_KEY` (empty by default; empty
-  means development mode, which the licence allows for internal testing). The TestFlight script
-  passes it from the Mac's environment or `~/.config/socialhub/apple-remote.env` when set
-  (redacted from logs). **A key is needed before testers outside the company use TestFlight.**
+  from Info.plist `DesertAntAPIKey` = build setting `DESERT_ANT_API_KEY` (empty by default). **No key is required**
+  (Marco, 5 Dec 2026): in the SDK source (6.0.1, `Sources/Usage`) the key is optional
+  (`hostProvidedApiKey()` returns nil without one, and models load and run), and its README says
+  "You can build and test without a key". The same README says "An app in production needs an API
+  key. Keys are free" (platform.desertant.com); if Marco ever wants one it is this one build
+  setting, which the TestFlight script passes from the Mac's environment when set (redacted from
+  logs). The model downloads straight from `huggingface.co/desert-ant-labs/voz` (Background Assets
+  with that manifest, or the SDK's own `Voz.download`); nothing is self-hosted.
 - Engine per device: Voz has no language detection and no language parameter. The app picks the
   engine from the device's first preferred language: Voz when Voz covers it (25 languages), else
   WhisperKit (≈ 99 languages, detects the language itself). The transcript's `lang` is recognised
@@ -188,8 +192,6 @@ is implemented on web and Apple (status in D below). How Voz is wired and why:
 
 **Open points**
 
-- Desert Ant Labs API key (Marco, platform.desertant.com) before external testers.
-- Ask licensing@desertant.com: macOS reports `platform: "server"`; downloading the weights from
-  Hugging Face with Background Assets (not Apple-hosted) is the SDK's own source, so no hosting
-  question arises; Apple-hosted asset packs would need their confirmation.
+- No API key and no licensing email (Marco, 5 Dec 2026); the weights come from Hugging Face, the
+  SDK's own source. Apple-hosted asset packs are not used.
 - AGPL §7 additional permission for the SDK before going public (licence-agpl.md).

@@ -109,8 +109,8 @@ never printed; `--config FILE` or `SOCIALHUB_APPLE_REMOTE_ENV` for another file)
 `SSH_TARGET`, `MAC_REPO` (checkout on the Mac), `DEVELOPMENT_TEAM`, `ASC_KEY_ID`, `ASC_ISSUER_ID`,
 `ASC_KEY_PATH` (the `.p8` on the Mac), `SOCIALHUB_BUILD_KEYCHAIN`, `SOCIALHUB_BUILD_KEYCHAIN_PASSWORD_FILE`
 (a file on the Mac), `SOCIALHUB_MAC_XCODE_LOCK` (the Mac's shared Xcode lock); optional
-`DEVELOPER_DIR`, `SOCIALHUB_API_URL`, `DESERT_ANT_API_KEY` (the Voz production key, baked into
-Info.plist and redacted from the logs; unset: Voz runs in development mode). Then it:
+`DEVELOPER_DIR`, `SOCIALHUB_API_URL`, `DESERT_ANT_API_KEY` (optional and not required, Marco 5 Dec 2026:
+Voz runs without it; when set it is baked into Info.plist and redacted from the logs). Then it:
 1. refuses unless local `HEAD` is on `origin/main` (push first), and checks the Mac answers over
    SSH ("offline or asleep": wake the Mac, check Tailscale);
 2. moves the Mac checkout to exactly that commit (`git checkout --detach`); local Mac commits or
