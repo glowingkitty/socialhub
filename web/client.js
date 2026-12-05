@@ -55,10 +55,25 @@ export class Client {
   }
   sign(message,auth=false) {return crypt('sign',{private_key:this.vault[auth?'auth':'signing'].private_key,message}).signature;}
   packet(message,auth=false) {return {message,signature:this.sign(message,auth)};}
+  // Same pinning rules as the Rust core (docs/reports/post-quantum.md): classical keys never
+  // change; a PQ identity is accepted once its Ed25519 + ML-DSA binding verifies, then kept
+  // (a later response without it is filled in from the pin) and never replaced.
   pin(person) {
     const value=Object.fromEntries(['id','auth_public_key','signing_public_key','receiving_public_key'].map(k=>[k,person[k]]));
-    if(this.state.peers[person.id]&&JSON.stringify(this.state.peers[person.id])!==JSON.stringify(value))throw new Error('identity_changed');
-    this.state.peers[person.id]=value;return person;
+    const pinned=this.state.peers[person.id];
+    const classical=p=>JSON.stringify(Object.fromEntries(['id','auth_public_key','signing_public_key','receiving_public_key'].map(k=>[k,p[k]])));
+    if(pinned&&classical(pinned)!==JSON.stringify(value))throw new Error('identity_changed');
+    if(pinned?.pq&&person.pq&&JSON.stringify(pinned.pq)!==JSON.stringify(person.pq))throw new Error('identity_changed');
+    if(pinned?.pq)value.pq=pinned.pq;
+    else if(person.pq){
+      try{crypt('pq_verify_identity',{person:{...value,pq:person.pq}});}catch{throw new Error('identity_changed');}
+      value.pq=person.pq;
+    }
+    this.state.peers[person.id]=value;return value.pq?{...person,pq:value.pq}:person;
+  }
+  // Open a grant sealed to this account: v1 (X25519) or v2 (X-Wing).
+  openGrant(grant,context) {
+    return crypt('grant_open',{private_key:this.vault.receiving.private_key,...(this.vault.receiving_pq?{pq_private_key:this.vault.receiving_pq.private_key}:{}),grant,context}).key;
   }
   async person(identifier) {return this.pin(await this.call('GET','/people/'+identifier));}
   createBundle(password) {
@@ -129,7 +144,12 @@ export class Client {
     const result=await this.call('POST','/connections/'+request_id+'/accept',this.packet({v:1,purpose:'met-accept',request_id,sender_id:sender.id,recipient_id:this.account.id,request_digest:digest(request.request)}));
     await this.shareAudiences();return result;
   }
-  grant(key,person,context) {return this.packet({context,grant:crypt('grant_wrap',{key,public_key:person.receiving_public_key,context})});}
+  // Hybrid (X-Wing) for anyone with a pinned or verified PQ identity, never X25519-only then.
+  grant(key,person,context) {
+    const pq=this.state.peers[person.id]?.pq??person.pq;
+    const public_key=pq?pq.receiving_public_key:person.receiving_public_key;
+    return this.packet({context,grant:crypt('grant_wrap',{key,public_key,context,require_pq:!!pq})});
+  }
   ownEpochKey(e) {
     if(this.audienceCache[e.id])return this.audienceCache[e.id];
     crypt('verify',{public_key:this.bundle.signing_public_key,...e.manifest});
@@ -163,7 +183,7 @@ export class Client {
     const author=this.pin(entry.author),context=ctx('audience-grant',{author_id,recipient_id:this.account.id,epoch_id});
     if(digest(context)!==digest(entry.packet.message.context))throw new Error('wrong_grant');
     crypt('verify',{public_key:author.signing_public_key,...entry.packet});
-    const key=crypt('grant_open',{private_key:this.vault.receiving.private_key,grant:entry.packet.message.grant,context}).key;
+    const key=this.openGrant(entry.packet.message.grant,context);
     this.audienceCache[epoch_id]=key;return key;
   }
   async post(text,audience='public',parent_id=null) {
@@ -208,7 +228,7 @@ export class Client {
       const author=this.pin(entry.author),context=ctx('audience-grant',{author_id:author.id,recipient_id:this.account.id,epoch_id:entry.epoch_id});
       if(digest(context)!==digest(entry.packet.message.context))throw new Error('wrong_grant');
       crypt('verify',{public_key:author.signing_public_key,...entry.packet});
-      this.audienceCache[entry.epoch_id]=crypt('grant_open',{private_key:this.vault.receiving.private_key,grant:entry.packet.message.grant,context}).key;
+      this.audienceCache[entry.epoch_id]=this.openGrant(entry.packet.message.grant,context);
     }
     return Promise.all(posts.map(p=>this.readPost(p)));
   }
@@ -250,7 +270,7 @@ export class Client {
     const context=ctx('chat-archive-grant',{conversation_id:chat_id,epoch_id,recipient_id:this.account.id,author_id:author.id});
     if(digest(context)!==digest(entry.packet.message.context))throw new Error('wrong_grant');
     crypt('verify',{public_key:author.signing_public_key,...entry.packet});
-    return crypt('grant_open',{private_key:this.vault.receiving.private_key,grant:entry.packet.message.grant,context}).key;
+    return this.openGrant(entry.packet.message.grant,context);
   }
   remember(chat_id,message) {
     this.state.history??={};
@@ -313,10 +333,20 @@ export class Client {
     const merged=Object.values(local).sort((a,b)=>a.sequence-b.sequence);
     this.state.history??={};this.state.history[chat_id]=merged;await this.save();return merged;
   }
+  // A link may carry a `sha256:` commitment to an X-Wing pairing key: fetch and check it.
+  async resolvePairKey(pair_id,value) {
+    if(!value.startsWith('sha256:'))return value;
+    const found=await this.call('POST','/pairing/lookup',{pair_id});
+    const hash=new Uint8Array(await crypto.subtle.digest('SHA-256',unb64(found.receiving_public_key)));
+    const urlsafe=b64(hash).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+    if(found.pair_id!==pair_id||'sha256:'+urlsafe!==value)throw new Error('invalid_pairing');
+    return found.receiving_public_key;
+  }
   async approvePairing(pair_id,receiving_public_key) {
+    receiving_public_key=await this.resolvePairKey(pair_id,receiving_public_key);
     const context=ctx('device-pair-approval',{pair_id,account_id:this.account.id,receiving_public_key});
     const key=b64(bytes({master:this.master,bundle:this.bundle,email:this.email,account_id:this.account.id}));
-    return this.call('POST','/pairing/'+pair_id+'/approve',this.packet({context,envelope:crypt('grant_wrap',{public_key:receiving_public_key,key,context})}));
+    return this.call('POST','/pairing/'+pair_id+'/approve',this.packet({context,envelope:crypt('grant_wrap',{public_key:receiving_public_key,key,context,require_pq:receiving_public_key.length>44})}));
   }
   async enrollPasskey() {
     const options=await this.call('POST','/passkeys/register/options');

@@ -342,6 +342,15 @@ pub fn request(value: &Value) -> Result<Value> {
             let secret = Zeroizing::new(bytes(value, "private_key")?);
             Ok(json!({"signature":b64(pq::mldsa_sign(&secret, &value["message"])?)}))
         }
+        // A person's PQ identity (`person.pq`) against their account id and classical keys.
+        "pq_verify_identity" => {
+            pq::verify_identity(
+                &value["person"]["id"],
+                &value["person"],
+                &value["person"]["pq"],
+            )?;
+            Ok(json!({"valid":true}))
+        }
         "pq_verify" => {
             pq::mldsa_verify(
                 &bytes(value, "public_key")?,

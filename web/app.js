@@ -22,7 +22,7 @@ async function run(action) {
   try {return await navigator.locks.request('socialhub-client',async()=>{status('Working…');if(client.account)await client.load();const result=await action();if(result!==undefined)render(result);status(client.account?'Signed in as '+client.account.username:'Ready');return result;});}
   catch(error){status(error.message);}
 }
-function signedIn() {if(metFields){$('#connect [name=account_id]').value=metFields.account_id;}if(pairFields){$('#pairing').hidden=false;$('#pair-code').textContent=digest(pairFields).slice(0,12);}$('#auth').hidden=true;$('#workspace').hidden=false;$('#login').reset();$('#signup').reset();}
+function signedIn() {if(metFields){$('#connect [name=account_id]').value=metFields.account_id;}if(pairFields){$('#pairing').hidden=false;client.resolvePairKey(pairFields.pair_id,pairFields.receiving_public_key).then(key=>{$('#pair-code').textContent=digest({...pairFields,receiving_public_key:key}).slice(0,12);}).catch(e=>status(e.message));}$('#auth').hidden=true;$('#workspace').hidden=false;$('#login').reset();$('#signup').reset();}
 $('#login-code').onclick=()=>run(async()=>{const result=await client.requestCode(fields($('#login')).email);$('#login [name=verification_id]').value=result.verification_id;return 'We sent a 6-digit code to your email.';});
 $('#login').onsubmit=event=>{event.preventDefault();const f=fields(event.target);run(async()=>{await client.login(f.email,f.password,f.verification_id,f.code);signedIn();});};
 $('#passkey-login').onclick=()=>run(async()=>{await client.passkeyLogin(fields($('#login')).email);signedIn();});
