@@ -31,6 +31,29 @@ in order, and stores **only the outcome and the SHA-256 of each variant** (`imag
    image a clear face (`image_no_face` unless the largest detected face is at least 15 % of the
    image width with probability ≥ 0.8).
 
+Jev's call for a profile picture also asks three photo questions (AI-generated or drawn, nudity
+or sexual content, a clearly visible face), in the same request. When Sightengine can't answer
+(step 4), these answers decide with the same rules (`clear_face` ≥ 0.6, explicit ≥ 0.5, AI at the
+AI threshold); `image_checks.result.by` says which provider decided (`sightengine` or `jev`).
+
+### Provider outages (5 Dec 2026)
+
+On staging Sightengine's plan reached its 30-day usage limit; every picture failed with "can't
+be checked right now" and nobody noticed. Now (`provider_health.rs`):
+
+- A failure is logged with the provider, the problem (`quota_exhausted`, `credentials_rejected`,
+  `rate_limited`, `timeout`, `unreachable`, `bad_response`; Jev: its cause) and the provider's
+  message, kept in `provider_status`, and emailed to `SOCIALHUB_ADMIN_EMAIL` when it starts
+  (again every 6 h while it lasts or when the problem changes, and once when it recovers).
+- The worker probes Sightengine (a generated grey picture, `genai` only) and Jev (a one-word group
+  name) every 6 h unless real traffic checked them meanwhile.
+- `GET /health/providers` (no provider messages) and `socialhub-server providers [--probe]`.
+- Nothing is saved unchecked. When neither Sightengine nor Jev's photo reading can decide:
+  `503 image_check_paused` if the owner has to act (used-up plan, refused key, nothing
+  configured): "Photo checks are paused on our side, so this picture wasn't saved. We've been
+  alerted and are fixing it; you don't need to keep trying." (no Try again); otherwise
+  `503 image_check_unavailable` (Try again).
+
 The private image is sent to this endpoint once over TLS **before** it is encrypted. The server
 keeps no copy, not even after a CSAM match (only hashes and report metadata).
 
