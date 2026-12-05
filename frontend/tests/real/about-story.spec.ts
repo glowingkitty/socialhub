@@ -1,7 +1,6 @@
 import { expect, test, type Locator, type Page, type Request } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
 import { account, cliDevice, openAccount, signedIn, signUp, type Account } from './backend';
-import { openOwnAbout } from './own-about';
 
 // The About me story against the real server and the WASM core (owner request, 5 Dec 2026;
 // docs/specs/private-profile.md "About me story"). A adds a public prompt (checked by the mock
@@ -82,6 +81,14 @@ async function createProject(page: Page, who: Account, photo: Buffer) {
   await expect(page.getByText('Project created.')).toBeVisible({ timeout: 60_000 });
 }
 
+/** Your own profile's About me (the profile route, so the header covers nothing). */
+async function openOwnAbout(page: Page, who: Account) {
+  await page.goto('/profile');
+  await signedIn(page, who);
+  await page.getByRole('tab', { name: 'About me', exact: true }).first().click();
+  await expect(page.getByRole('region', { name: 'My story' })).toBeVisible({ timeout: 30_000 });
+}
+
 async function add(page: Page, kind: 'Prompt' | 'Project' | 'Photos', fill: (form: Locator) => Promise<void>, everyone: boolean) {
   const story = page.getByRole('region', { name: 'My story' });
   await story.getByRole('button', { name: `+ ${kind}` }).click();
@@ -110,7 +117,7 @@ test('About me story: public and private items; a connection sees all, a strange
   await publishPhoto(page, PUBLIC_PHOTO, 'public', await png(page, ['#c45a3c', '#5a8f52']));
   await createProject(page, a, await png(page, ['#5a8f52', '#e0a23a', '#2f6f8f']));
 
-  await openOwnAbout(page);
+  await openOwnAbout(page, a);
   const story = page.getByRole('region', { name: 'My story' });
   await add(page, 'Prompt', async (form) => {
     await form.getByRole('button', { name: 'Ask me about…', exact: true }).click();
@@ -149,8 +156,7 @@ test('About me story: public and private items; a connection sees all, a strange
   await expect.poll(() => order(story)).toEqual(expected);
 
   // Kept across a reload; the private answer never reached the server in plaintext.
-  await page.reload();
-  await openOwnAbout(page);
+  await openOwnAbout(page, a);
   await expect.poll(() => order(story), { timeout: 30_000 }).toEqual(expected);
   for (const request of requests) expect(`${request.url()} ${request.postData() ?? ''}`).not.toContain('Hiddenlake');
   const publicSave = requests.filter((request) => request.url() === `${API_URL}/me/public-profile` && request.method() === 'PUT');
