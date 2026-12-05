@@ -525,8 +525,11 @@ fn without_any_photo_check_the_error_says_checks_are_paused() {
 fn the_own_private_picture_survives_a_sign_in_and_comes_back_when_lost() {
     let s = system();
     let mut alice = s.user("alice", true);
-    let (t, l) = pair(SKY, SKIN, 0.2);
-    alice.set_profile_image("private", &t, &l).unwrap();
+    // Three sizes: a legacy picture would be backfilled by the own status calls below.
+    let [t, m, l] = three(SKY, SKIN, 0.2);
+    alice
+        .set_profile_image_sizes("private", &t, &m, &l)
+        .unwrap();
     // A stored name that differs from the account's (an older device state): the sign-in
     // sync used to replace the whole local profile, keys of the picture included.
     alice.state["profile"]["username"] = json!("someone-else");
