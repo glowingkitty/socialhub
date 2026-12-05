@@ -55,6 +55,7 @@ struct PostMediaViewer: View {
     @State private var overlaysFaded = false
     /// Measured per post: its two-line caption preview is really cut.
     @State private var captionCut: [String: Bool] = [:]
+    /// The viewer starts with sound; the feed's muted autoplay never carries over.
     @State private var muted = false
     @State private var playback = PostVideoPlayback()
     @State private var scrubTime: Double?
@@ -165,7 +166,8 @@ struct PostMediaViewer: View {
                 animate(reduced, Motion.page(reduced:)) { shown = true }
             }
         }
-        .onDisappear { playback.unload() }
+        // Closed: the feed gets its ambient, muted autoplay back (the session switch runs off the main thread).
+        .onDisappear { playback.finish() }
         .onChange(of: muted) { _, value in playback.mute(value) }
         .onChange(of: model.liveMediaRevision) { _, _ in
             if draft == nil { model.loadFullLiveMedia(post.id) }

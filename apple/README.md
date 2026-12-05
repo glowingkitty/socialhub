@@ -178,6 +178,16 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Viewer video autoplay with sound (Apple-only fix, 5 Dec 2026; the web already did this): opening
+  a video post plays it at once with sound, moving to another video plays that one, closing hands
+  the feed back its ambient, muted autoplay. `PostVideoPlayback` shows "playing" at once
+  (optimistic), switches the session to `.video` off the main thread (`AudioSessionGate`) and calls
+  `play()` once that is done and the item is ready; the chat media viewer plays only the page in
+  view, with sound. UI: `PostMediaViewerUITests.testViewerAutoplaysOnOpenAndAfterSwipe` ("Pause
+  video" right after opening, after swiping back and after swiping to the next video post; time
+  advances). Web counterpart: `frontend/src/lib/components/PostMediaViewer.tsx`. App and UI test
+  files `swiftc -parse` only. Allowed difference: the native viewer plays through the silent
+  switch (playback category); the web has no silent switch.
 - Media crash hardening (Apple-only, 4 Dec 2026; no web change): Kit:
   `PostComposerTests.testVideoDisplayPixelsRejectNonFiniteAndEmptyEdges` (a video track with a
   NaN, infinite or empty display size is reported unreadable instead of trapping).

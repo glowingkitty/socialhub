@@ -13,4 +13,5 @@ Update the text for every new version.
 - Location picker ("Where is this post from?" and "Where you met"): events show only from 2 h before they start until 2 h after they end, labelled "Event · starts in 40 min", "Event · now" or "Event · ended 1 h ago". Spaces always show as "Space · <kind>".
 - Message requests: open a public profile of someone you haven't met (People, after your circles). It opens the regular profile screen, with Posts as a list. Tap Message: a normal chat opens with a hint above the field. Your first message (text only) is the request; then the chat shows "Request sent · waiting for <name>" instead of the field, and it is in Chats. Once they accept, the real chat replaces it. Signed out, Message asks you to sign up.
 - Passkey login on iPad, iPhone and Mac still asks only once.
+- Videos: open a video post full screen. It plays at once with sound (also with the silent switch on); swipe to the next video and it plays with sound while the previous one stops. Close the viewer: the feed videos play muted again. Videos in a chat's media viewer play with sound too.
 <!-- what-to-test:end -->

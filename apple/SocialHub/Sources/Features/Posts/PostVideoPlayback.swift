@@ -1,5 +1,11 @@
 // Native playback behind the custom full-screen controls.
 // Web counterpart: frontend/src/lib/components/PostMediaViewer.tsx.
+//
+// Opening a video (or moving to the next one) plays it at once with sound, like the web viewer:
+// the play state shows "playing" immediately (optimistic), the audio session is switched to
+// `.video` off the main thread (AudioSessionGate; a synchronous activation hung the UI for
+// ~1 s), and `play()` runs once that is done and the item is ready to play. `finish()` (viewer
+// closed) hands the session back to the feed's ambient, muted autoplay.
 import AVKit
 import SwiftUI
 #if os(iOS)
@@ -19,6 +25,16 @@ final class PostVideoPlayback {
     private var endObserver: NSObjectProtocol?
     private var seekID = 0
     private var seeking = false
+    /// Bumped per loaded item: a session preparation finishing late never starts an old item.
+    private var loadID = 0
+    /// The audio session is set up for this item (AudioSessionGate `.video`).
+    private var sessionReady = false
+    /// Playback was asked for (on open, or by the play button) and not stopped by the person.
+    private var wantsPlay = false
+    /// `play()` has been issued for the current item; before that `playing` is the intent.
+    private var started = false
+    /// Some item of this viewer switched the session to `.video` (kept across items until `finish()`).
+    private var sessionUsed = false
     var active = false
     var playing = false
     var ready = false
@@ -50,18 +66,16 @@ final class PostVideoPlayback {
             failed = true
             return
         }
-        #if os(iOS)
-        let session = AVAudioSession.sharedInstance()
-        try? session.setCategory(.playback, mode: .moviePlayback, options: [.mixWithOthers])
-        try? session.setActive(true)
-        #endif
         let item = AVPlayerItem(url: url)
         player.replaceCurrentItem(with: item)
         player.isMuted = muted
         layer.player = player
         layer.videoGravity = .resizeAspect
         active = true
+        // Optimistic: the controls show "playing" now; the sound starts once the session and the item are ready.
+        wantsPlay = true
         playing = true
+        let id = loadID
 
         observers = [
             player.observe(\.timeControlStatus, options: [.new]) { [weak self] _, _ in
@@ -88,6 +102,7 @@ final class PostVideoPlayback {
                                                               object: item, queue: .main) { [weak self] _ in
             Task { @MainActor in
                 guard self?.player.currentItem === item else { return }
+                self?.wantsPlay = false
                 self?.playing = false
             }
         }
@@ -107,11 +122,36 @@ final class PostVideoPlayback {
                 }
             })
         }
-        if playing { player.play() }
+        // The session switch (playback category: sound even with the silent switch on, like
+        // Instagram) runs off the main thread; play once it is done and the item is ready.
+        sessionUsed = true
+        Task { [weak self] in
+            await AudioSessionGate.prepare(.video)
+            guard let self, self.loadID == id else { return }
+            self.sessionReady = true
+            self.startIfReady()
+        }
+    }
+
+    /// Closes the viewer's playback and gives the session back to the feed (ambient, muted
+    /// autoplay that honours the silent switch), off the main thread.
+    func finish() {
+        unload()
+        guard sessionUsed else { return }
+        sessionUsed = false
+        Task { await AudioSessionGate.prepare(.feed) }
+    }
+
+    /// Issues `play()` once: the person still wants playback, the session is set up and the item is ready.
+    private func startIfReady() {
+        guard active, wantsPlay, !started, sessionReady,
+              let item = player.currentItem, item.status == .readyToPlay else { return }
+        started = true
+        player.play()
+        playing = true
     }
 
     func unload() {
-        let hadVideo = active
         pip?.stopPictureInPicture()
         pip = nil
         observers.removeAll()
@@ -133,20 +173,23 @@ final class PostVideoPlayback {
         aspectRatio = nil
         seekID += 1
         seeking = false
-        #if os(iOS)
-        if hadVideo { try? AVAudioSession.sharedInstance().setActive(false, options: [.notifyOthersOnDeactivation]) }
-        #endif
+        wantsPlay = false
+        started = false
+        sessionReady = false
+        loadID += 1
     }
 
     func toggle() {
         guard active else { return }
         if playing {
+            wantsPlay = false
             player.pause()
             playing = false
         } else {
             if duration > 0, time >= duration - 0.1 { seek(0) }
-            player.play()
+            wantsPlay = true
             playing = true
+            if started { player.play() } else { startIfReady() }
         }
     }
 
@@ -182,7 +225,9 @@ final class PostVideoPlayback {
     private func refresh(_ item: AVPlayerItem) {
         guard player.currentItem === item else { return }
         updateTime(player.currentTime().seconds)
-        playing = player.timeControlStatus != .paused
+        startIfReady()
+        // Until `play()` is issued the state is the intent (optimistic); then the player's own.
+        playing = started ? player.timeControlStatus != .paused : wantsPlay
         ready = layer.isReadyForDisplay
         failed = item.status == .failed
         let size = item.presentationSize

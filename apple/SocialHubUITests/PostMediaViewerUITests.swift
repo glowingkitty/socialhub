@@ -142,6 +142,50 @@ final class PostMediaViewerUITests: SocialHubUITestCase {
         waitFor(playback)
     }
 
+    /// Marco, 5 Dec 2026: opening a video plays it at once with sound (web PostMediaViewer), and
+    /// moving to another video plays that one. The play state is "playing" (button "Pause video")
+    /// right after opening, before the item is ready (optimistic), and time then advances.
+    func testViewerAutoplaysOnOpenAndAfterSwipe() throws {
+        try XCTSkipIf(ProcessInfo.processInfo.environment["SOCIALHUB_MEDIA"] == "none")
+        let app = launch(section: "posts", media: "full")
+        openMedia(video, in: app)
+        let playback = app.buttons["media-playback"]
+        let stage = element(app, "media-stage")
+        waitFor(playback)
+        XCTAssertEqual(playback.label, "Pause video", "The viewer did not start playing on open")
+        XCTAssertEqual(app.buttons["media-mute"].label, "Mute video", "The viewer opened muted")
+        let progress = element(app, "media-current-time")
+        expectation(for: NSPredicate(format: "label != %@", "0:00"), evaluatedWith: progress)
+        waitForExpectations(timeout: 6)
+
+        // Away from the video and back: it plays again without a tap.
+        let opened = currentItem(app)
+        swipeNext(stage)
+        expectItem(app, "!=", opened)
+        swipePrevious(stage)
+        expectItem(app, "==", opened)
+        waitFor(playback)
+        XCTAssertEqual(playback.label, "Pause video", "The video did not play after swiping back to it")
+
+        // On to the next video post in the feed: it plays too.
+        var foundNext = false
+        for _ in 0..<8 {
+            let before = currentItem(app)
+            swipeNext(stage)
+            expectItem(app, "!=", before)
+            guard currentItem(app) != opened else { continue }
+            if playback.waitForExistence(timeout: 1.5) {
+                foundNext = true
+                break
+            }
+        }
+        XCTAssertTrue(foundNext, "No second video post found within eight items")
+        guard foundNext else { return }
+        XCTAssertEqual(playback.label, "Pause video", "The next video did not start playing after the swipe")
+        expectation(for: NSPredicate(format: "label != %@", "0:00"), evaluatedWith: progress)
+        waitForExpectations(timeout: 6)
+    }
+
     // MARK: One swipe axis, persistent hidden controls, chevrons (web b0f50f1)
 
     /// The current item, read from the stage's media (its alt text), which stays readable while the controls are hidden.

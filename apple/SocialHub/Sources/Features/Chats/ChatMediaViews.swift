@@ -272,6 +272,10 @@ struct ChatMediaViewer: View {
         .onAppear {
             position = all.firstIndex { $0.message.id == start.messageId && $0.index == start.index } ?? 0
         }
+        // Closed after a video: give the audio back to other apps (off the main thread).
+        .onDisappear {
+            if all.contains(where: { $0.message.media?[safe: $0.index]?.kind == .video }) { AudioSessionGate.release() }
+        }
         .onChange(of: privateMessage?.details?.expiry?.status) { _, value in
             if value == .expired { close() }
         }
@@ -304,7 +308,8 @@ struct ChatMediaViewer: View {
     private func mediaPage(_ chat: Conversation, entry: (message: Message, index: Int), position: Int) -> some View {
         ChatMediaPage(chat: chat, message: entry.message, index: entry.index,
                       toggleChrome: { withAnimation(.easeInOut(duration: 0.2)) { chromeHidden.toggle() } },
-                      close: close, startScale: position == startPosition ? openingScale : 1)
+                      close: close, startScale: position == startPosition ? openingScale : 1,
+                      current: position == self.position)
     }
 
     private func move(_ step: Int) {
@@ -410,6 +415,8 @@ private struct ChatMediaPage: View {
     let toggleChrome: () -> Void
     let close: () -> Void
     var startScale: CGFloat = 1
+    /// The page in view (the pager keeps its neighbours alive): only it plays its video.
+    var current = true
     @State private var preview: Data?
     @State private var full: Data?
     @State private var player: AVPlayer?
@@ -429,8 +436,17 @@ private struct ChatMediaPage: View {
                     .font(.lexend(14.4)).foregroundStyle(.white).multilineTextAlignment(.center).padding(24)
             } else if item?.kind == .video, let player {
                 VideoPlayer(player: player)
-                    .onAppear { player.play() }
                     .onDisappear { player.pause() }
+                    // Only the page in view plays, with sound (playback session, like the post
+                    // viewer); a neighbour page the pager keeps alive stays paused. The session
+                    // switch runs off the main thread (AudioSessionGate), then play.
+                    .task(id: "\(ObjectIdentifier(player).hashValue)-\(current)") {
+                        guard current else { player.pause(); return }
+                        await AudioSessionGate.prepare(.video)
+                        guard !Task.isCancelled else { return }
+                        player.isMuted = false
+                        player.play()
+                    }
             } else if let image = PlatformImage.image(full ?? preview) {
                 GeometryReader { proxy in
                     let fitted = fittedSize(proxy.size)
