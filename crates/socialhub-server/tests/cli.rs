@@ -475,6 +475,12 @@ fn cli_pair_renders_real_qr_and_keeps_fresh_device_state() {
             .into_owned()
             .collect();
     assert_eq!(fields["purpose"], "device-pair");
+    // The link carries a commitment to the X-Wing pairing key; the code covers the full key
+    // (looked up while the request is still open).
+    assert!(fields["receiving_public_key"].starts_with("sha256:"));
+    let expected = approving
+        .pairing_code(&fields["pair_id"], &fields["receiving_public_key"])
+        .unwrap();
     approving
         .approve_pairing(&fields["pair_id"], &fields["receiving_public_key"])
         .unwrap();
@@ -489,11 +495,6 @@ fn cli_pair_renders_real_qr_and_keeps_fresh_device_state() {
     );
     let text = String::from_utf8(output.stdout).unwrap();
     assert!(text.lines().filter(|line| line.contains('█')).count() > 20);
-    // The link carries a commitment to the X-Wing pairing key; the code covers the full key.
-    assert!(fields["receiving_public_key"].starts_with("sha256:"));
-    let expected = approving
-        .pairing_code(&fields["pair_id"], &fields["receiving_public_key"])
-        .unwrap();
     assert!(text.contains(&format!(
         "Match this code in the approving browser: {expected}"
     )));
