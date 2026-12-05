@@ -205,9 +205,8 @@ struct MessengerRow: View {
 
     private func open(_ method: MessengerLink) {
         guard let url = method.url else { model.notice = "\(method.name): \(method.value)"; return }
-        openURL(url) { accepted in
-            if !accepted { model.notice = "Open \(method.name) on your iPhone: \(method.value)" }
-        }
+        // watchOS opens tel:, mailto: and web links itself (no completion handler on watchOS).
+        openURL(url)
     }
 }
 
@@ -513,9 +512,9 @@ struct FilterScreen: View {
                 } onSubmit: { model.searches[tab] = $0 }
                 switch tab {
                 case .people:
-                    ForEach(CircleFilter.allCases, id: \.self) { choice($0.label, model.circleFilter == $0) { model.circleFilter = $0 } }
+                    ForEach(CircleFilter.allCases, id: \.self) { item in choice(item.label, model.circleFilter == item) { model.circleFilter = item } }
                 case .posts:
-                    ForEach(PostFilter.allCases, id: \.self) { choice($0.label, model.postFilter == $0) { model.postFilter = $0 } }
+                    ForEach(PostFilter.allCases, id: \.self) { item in choice(item.label, model.postFilter == item) { model.postFilter = item } }
                     Toggle("Hide AI images", isOn: $model.hideAiMedia).font(WatchFont.body)
                 case .events:
                     Toggle("Going only", isOn: $model.goingOnly).font(WatchFont.body)

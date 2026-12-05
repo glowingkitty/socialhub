@@ -2,6 +2,7 @@
 // page, Lexend Deca (iOS Typography) at watch sizes, the SocialHub Figma icons (shared asset
 // catalog) and the pieces every Figma WATCH frame repeats: the section pill, the "‹ Back"
 // header, the curved header, round buttons, stacked avatars and small map cards.
+import ImageIO
 import MapKit
 import SocialHubKit
 import SwiftUI
