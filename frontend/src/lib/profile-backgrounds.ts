@@ -2,7 +2,7 @@
  * Profile backgrounds (docs/specs/profile-images.md "Backgrounds"): presentation state for the
  * background pickers (signup step, Edit profile, the own-profile background sheet). The picture
  * is prepared on this device (`prepareProfileBackground`: EXIF and location stripped, ≈640 px
- * card and ≈1600 px header); the check, the encryption of the private one and the upload are
+ * card and ≈2048 px header); the check, the encryption of the private one and the upload are
  * done by the shared core (`backend().profileBackgrounds`). Reposition changes only the crops.
  */
 import { useEffect, useRef, useState, type CSSProperties } from "react";

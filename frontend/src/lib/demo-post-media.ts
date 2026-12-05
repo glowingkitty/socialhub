@@ -10,6 +10,7 @@ import {
   PHOTO_FEED_EDGE, PHOTO_FULL_EDGE, PHOTO_QUALITY, PHOTO_THUMB_EDGE, THUMB_MAX_BYTES,
 } from "./post-media-limits";
 import { VIDEO_TOO_LONG, VideoCanceled, processPostVideo } from "./post-video";
+import { PROFILE_PICTURE_MAX_BYTES, profilePictureSize, type ProfilePictureSize } from "./profile-picture-sizes";
 
 export { MAX_POST_FILE_BYTES, MAX_POST_IMAGES, MAX_POST_VIDEO_SECONDS } from "./post-media-limits";
 export { VideoCanceled } from "./post-video";
@@ -46,9 +47,14 @@ function encode(canvas: HTMLCanvasElement, type: string, quality: number) {
 }
 
 /** Draw `source` at most `maxEdge` long and encode it; retries lower quality above `maxBytes`. */
-async function renderFrame(source: CanvasImageSource, width: number, height: number, maxEdge: number, type: string, maxBytes = Infinity) {
+function renderFrame(source: CanvasImageSource, width: number, height: number, maxEdge: number, type: string, maxBytes = Infinity) {
+  return renderSized(source, dimensions(width, height, maxEdge), type, maxBytes);
+}
+
+/** Draw `source` at exactly `size` and encode it; retries lower quality above `maxBytes`. */
+async function renderSized(source: CanvasImageSource, size: { width: number; height: number }, type: string, maxBytes = Infinity) {
   const canvas = document.createElement("canvas");
-  Object.assign(canvas, dimensions(width, height, maxEdge));
+  Object.assign(canvas, size);
   const context = canvas.getContext("2d");
   if (!context) throw new Error("Photos and video previews aren’t available here.");
   if (type === "image/jpeg") {
@@ -358,15 +364,41 @@ export async function prepareProfilePhoto(file: File): Promise<{ thumb: Blob; la
   }
 }
 
-/** Profile background sizes (docs/specs/profile-images.md "Backgrounds"). */
+/**
+ * A profile picture in its three sizes (docs/specs/profile-images.md "Sizes"; lib/profile-picture-sizes.ts):
+ * small ≈160 px (list and post avatars), medium ≈640 px (the profile circle, People cards) and
+ * large ≈2048 px (full screen), prepared on this device like a post photo (orientation applied,
+ * EXIF/GPS dropped by the canvas re-encode). The aspect ratio is kept, as in `prepareProfilePhoto`.
+ */
+export async function prepareProfilePicture(file: File): Promise<ProfilePicture> {
+  if (!/^image\/(jpeg|png|webp|hei[cf])$/.test(file.type.toLowerCase()) && !/\.(jpe?g|png|webp|hei[cf])$/i.test(file.name))
+    throw new Error("Choose a JPEG, PNG, WebP or HEIC photo.");
+  if (file.size > MAX_POST_FILE_BYTES) throw new Error("A photo can be up to 40 MB.");
+  const { source, width, height, dispose } = await openImage(file);
+  try {
+    const render = (size: ProfilePictureSize) =>
+      renderSized(source, profilePictureSize(width, height, size), "image/jpeg", PROFILE_PICTURE_MAX_BYTES[size]);
+    const [small, medium, large] = await Promise.all([render("small"), render("medium"), render("large")]);
+    return { small, medium, large, ...profilePictureSize(width, height, "large") };
+  } finally {
+    dispose();
+  }
+}
+export interface ProfilePicture { small: Blob; medium: Blob; large: Blob; width: number; height: number }
+
+/**
+ * Profile background sizes (docs/specs/profile-images.md "Backgrounds"). The header size was
+ * raised from 1600 to 2048 px on 5 Dec 2026: the full-screen background view and the wide
+ * header on a 2× desktop or iPad were visibly soft at 1600. Older backgrounds keep their 1600.
+ */
 export const BACKGROUND_CARD_EDGE = 640;
-export const BACKGROUND_HEADER_EDGE = 1600;
+export const BACKGROUND_HEADER_EDGE = 2048;
 const BACKGROUND_MAX_BYTES = 3_500_000;
 
 /**
  * A profile background, prepared on this device like a profile photo (orientation applied,
  * EXIF and location dropped by re-encoding): the whole picture at ≈640 px for People cards and
- * ≈1600 px for the profile header. The visible areas are chosen afterwards (crops), so the
+ * ≈2048 px for the profile header. The visible areas are chosen afterwards (crops), so the
  * check sees the whole picture and repositioning needs no new upload.
  */
 export async function prepareProfileBackground(file: File): Promise<{ card: Blob; header: Blob; width: number; height: number }> {

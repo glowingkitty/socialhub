@@ -16,7 +16,7 @@ import { useLocalValue } from "./component-state";
 import "./ProfileCard.css";
 import type { Person } from "#lib/types";
 import { demoSettings } from "#lib/demo-settings";
-import { avatarSrc } from "#lib/media";
+import { useAvatarSrc } from "#lib/use-avatar-src";
 import { displayProfileBackground, cropStyle } from "#lib/profile-backgrounds";
 interface Props {
   query?: string;
@@ -36,6 +36,8 @@ export default function ProfileCard(props: Props) {
   // The shared resolver only decides which background is revealed.
   const portraitReveal = (mode ?? demoSettings.profileCards) === "portrait";
   const background = displayProfileBackground(person);
+  // The picture fills most of the card: the medium size (docs/specs/profile-images.md "Sizes").
+  const portrait = useAvatarSrc(person, "medium");
   return (
     <>
       <button
@@ -86,7 +88,7 @@ export default function ProfileCard(props: Props) {
         <img
           loading={"lazy"}
           decoding={"async"}
-          src={avatarSrc(person)}
+          src={portrait}
           alt={""}
           className={["portrait"].filter(Boolean).join(" ")}
           data-component="ProfileCard"

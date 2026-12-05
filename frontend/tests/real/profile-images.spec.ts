@@ -10,9 +10,9 @@ const AI_TEXT = 'AI-generated pictures can’t be your private photo. Please use
 const NO_FACE_TEXT = 'We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you.';
 
 type Kind = 'face' | 'face2' | 'plain' | 'cyan' | 'landscape';
-/** A generated JPEG (quality 0.95, so the marker colours survive). */
-async function picture(page: Page, kind: Kind) {
-  const data = await page.evaluate((kind) => {
+/** A generated JPEG (quality 0.95, so the marker colours survive), 800×1000 times `scale`. */
+async function picture(page: Page, kind: Kind, scale = 1) {
+  const data = await page.evaluate(([kind, scale]) => {
     const canvas = document.createElement('canvas');
     canvas.width = 800;
     canvas.height = 1000;
@@ -38,13 +38,18 @@ async function picture(page: Page, kind: Kind) {
         g.fillRect(222, 276, 356, 448);
       }
     }
-    return canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
-  }, kind);
+    if (scale === 1) return canvas.toDataURL('image/jpeg', 0.95).split(',')[1];
+    const big = document.createElement('canvas');
+    big.width = 800 * scale;
+    big.height = 1000 * scale;
+    big.getContext('2d')!.drawImage(canvas, 0, 0, big.width, big.height);
+    return big.toDataURL('image/jpeg', 0.95).split(',')[1];
+  }, [kind, scale] as const);
   return { name: `${kind}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(data, 'base64') };
 }
 
-async function choose(page: Page, scope: ReturnType<Page['getByRole']>, label: string, kind: Kind) {
-  await scope.getByLabel(label).setInputFiles(await picture(page, kind));
+async function choose(page: Page, scope: ReturnType<Page['getByRole']>, label: string, kind: Kind, scale = 1) {
+  await scope.getByLabel(label).setInputFiles(await picture(page, kind, scale));
   await expect(scope.getByRole('img', { name: label.replace('Choose a ', 'Your ') })).toBeVisible();
   await scope.getByRole('button', { name: 'Use this photo' }).click();
 }
@@ -139,6 +144,8 @@ test('signup photos: rejections, a private and a public photo, edit profile and 
     await other.goto('/#people');
     const card = other.getByRole('button', { name: new RegExp(`^View ${a.username}'s profile`) }).first();
     await expect(card.locator('img.portrait')).toHaveAttribute('src', /^blob:/, { timeout: 60_000 });
+    // People cards show the medium size (docs/specs/profile-images.md "Sizes"): 640 px short edge.
+    await expect.poll(() => naturalWidth(card.locator('img.portrait')), { timeout: 60_000 }).toBe(640);
     await other.screenshot({ path: info.outputPath('connection-sees-photo.png') });
   } finally {
     await other.close();
@@ -224,5 +231,49 @@ test('without a photo a connection sees the generated avatar, then the private p
     await other.screenshot({ path: info.outputPath('connection-sees-replaced-photo.png') });
   } finally {
     await other.close();
+  }
+});
+
+/** The decoded width of an image (0 until it has loaded). */
+function naturalWidth(image: ReturnType<Page['locator']>) {
+  return image.evaluate((element) => (element as HTMLImageElement).complete ? (element as HTMLImageElement).naturalWidth : 0);
+}
+
+test('three sizes: each place loads the size it needs, also after a reload', async ({ page }, info) => {
+  test.setTimeout(180_000);
+  const a = account('sizes');
+  await signUp(page, a);
+  // A 1600×2000 private photo: small 160×200, medium 640×800, large 1600×2000 (never upscaled).
+  await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+  const details = page.getByRole('region', { name: 'Profile details' });
+  await details.getByRole('button', { name: 'Change profile pictures' }).click();
+  let viewer = page.getByRole('dialog', { name: 'Profile pictures' });
+  await choose(page, viewer, 'Choose a private photo', 'face', 2);
+  await expect(viewer.getByRole('status')).toContainText('Saved.', { timeout: 30_000 });
+  const full = viewer.getByRole('img', { name: 'Your private photo' });
+  await expect.poll(() => naturalWidth(full)).toBe(1600);
+  // A picture in three sizes gets no "upload again" hint.
+  await expect(viewer.getByText('Upload your picture again for a sharper full-screen view.')).toHaveCount(0);
+  await viewer.getByRole('button', { name: 'Close', exact: true }).click();
+
+  for (const round of ['saved', 'reloaded']) {
+    if (round === 'reloaded') {
+      // From the server: the own avatar (small), Edit profile's circle (medium), full screen (large).
+      await page.reload();
+      await opened(page);
+    }
+    await page.goto('/#people');
+    const own = page.getByRole('button', { name: 'Your profile', exact: true }).locator('img');
+    await expect.poll(() => naturalWidth(own), { timeout: 30_000 }).toBe(160);
+    await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+    await details.getByRole('button', { name: 'Edit profile' }).click();
+    const edit = page.getByRole('dialog', { name: 'Edit profile' });
+    await expect.poll(() => naturalWidth(edit.getByRole('img', { name: 'Your private photo' })), { timeout: 30_000 }).toBe(640);
+    await edit.getByRole('button', { name: 'Close edit profile' }).click();
+    await details.getByRole('button', { name: 'Change profile pictures' }).click();
+    viewer = page.getByRole('dialog', { name: 'Profile pictures' });
+    await expect.poll(() => naturalWidth(viewer.getByRole('img', { name: 'Your private photo' })), { timeout: 30_000 }).toBe(1600);
+    await page.screenshot({ path: info.outputPath(`sizes-full-screen-${round}.png`) });
+    await viewer.getByRole('button', { name: 'Close', exact: true }).click();
   }
 });

@@ -17,7 +17,7 @@ export interface PublicPost {
 }
 
 export function publicPhotoUrl(id?: string, version?: number | null): string {
-  return id && version != null ? `${API_URL}/people/${encodeURIComponent(id)}/profile-image?size=thumb&v=${version}` : "";
+  return id && version != null ? `${API_URL}/people/${encodeURIComponent(id)}/profile-image?size=small&v=${version}` : "";
 }
 
 export function registerPublicPostMedia(post: PublicPost) {

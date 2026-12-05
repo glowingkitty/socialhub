@@ -4,6 +4,7 @@ import { PROFILE_PHOTO_ACCEPT } from "#lib/demo-post-media";
 import { REJECTION_TEXT, type ProfileImageKind, type ProfileImagePickerState } from "#lib/profile-images";
 import { AiLabel } from "./MediaBadges";
 import PersonIcon from "./PersonIcon";
+import { useAvatarSrc } from "#lib/use-avatar-src";
 import "./ProfileImagePicker.css";
 
 interface Props {
@@ -39,7 +40,10 @@ export default function ProfileImagePicker({ kind, state, onChoose, onSave, onRe
   const id = useId();
   const [guidelines, setGuidelines] = useState(false);
   const copy = COPY[kind];
-  const preview = "preview" in state ? state.preview : undefined;
+  const chosen = "preview" in state ? state.preview : undefined;
+  // A 96 px circle: the medium size of a saved picture (docs/specs/profile-images.md "Sizes").
+  const medium = useAvatarSrc(chosen ? { id: "me", name: "", avatar: chosen } : undefined, "medium");
+  const preview = chosen ? medium || chosen : undefined;
   const busy = state.step === "preparing" || state.step === "checking";
   const retry = state.step === "rejected" && !!state.preview && (state.reason === "unavailable" || state.reason === "failed");
   function picked(event: ChangeEvent<HTMLInputElement>) {

@@ -1,17 +1,17 @@
 /**
  * Profile image picking (signed-up accounts only): presentation state for the picker in the
- * signup photo steps and in Edit profile. The photo is prepared on this device
- * (`prepareProfilePhoto`); the check, the encryption of the private image and the upload are
+ * signup photo steps and in Edit profile. The photo is prepared on this device in three sizes
+ * (`prepareProfilePicture`, docs/specs/profile-images.md "Sizes"); the check, the encryption of the private image and the upload are
  * done by the shared core (`backend().profileImages`).
  */
 import { useEffect, useRef, useState } from "react";
 import { backend } from "./backend";
 import type { ProfileImageKind } from "./backend/types";
-import { prepareProfilePhoto } from "./demo-post-media";
+import { prepareProfilePicture, type ProfilePicture } from "./demo-post-media";
 
 export type { ProfileImageKind } from "./backend/types";
 
-/** What the picker shows. `preview` is an object URL of the chosen (or saved) thumb. */
+/** What the picker shows. `preview` is an object URL of the chosen picture (large) or the saved one (small). */
 export type ProfileImagePickerState =
   | { step: "empty" }
   | { step: "preparing" }
@@ -36,6 +36,12 @@ export const REJECTION_TEXT: Record<ProfileImageRejection, string> = {
   account_required: "Create an account to add profile photos.",
   failed: "This picture couldn’t be saved. Try again.",
 };
+
+/**
+ * The hint on the own profile for a picture saved before the three sizes (≈480/≈1280 px):
+ * nothing is regenerated on the server, so only a new upload makes full screen sharp.
+ */
+export const LEGACY_PICTURE_TEXT = "Upload your picture again for a sharper full-screen view.";
 
 /** Core error ("422: image_no_face", …) → the reason shown under the picker. */
 export function profileImageRejection(error: unknown): ProfileImageRejection {
@@ -66,7 +72,7 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
   const saved = images?.current(kind) ?? null;
   const [state, setState] = useState<ProfileImagePickerState>(() =>
     saved ? { step: "done", preview: saved.url, ai: saved.ai } : { step: "empty" });
-  const prepared = useRef<{ thumb: Blob; large: Blob } | null>(null);
+  const prepared = useRef<ProfilePicture | null>(null);
   const urls = useRef<string[]>([]);
   useEffect(() => () => {
     // Saved previews belong to the backend's cache; only the chosen ones are ours.
@@ -76,9 +82,10 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
   async function choose(file: File) {
     setState({ step: "preparing" });
     try {
-      const photo = await prepareProfilePhoto(file);
+      const photo = await prepareProfilePicture(file);
       prepared.current = photo;
-      const preview = URL.createObjectURL(photo.thumb);
+      // The large size: the own-profile sheet shows the chosen picture full screen.
+      const preview = URL.createObjectURL(photo.large);
       urls.current.push(preview);
       setState({ step: "chosen", preview });
     } catch {

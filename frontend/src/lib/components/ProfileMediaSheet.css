@@ -39,6 +39,12 @@
   font-size: 0.8rem;
   line-height: 1.4;
 }
+/* A picture saved before the three sizes: one quiet line above Replace. */
+.pms-legacy[data-component="ProfileMediaSheet"] {
+  font-size: 0.8rem;
+  line-height: 1.4;
+  opacity: 0.85;
+}
 .pms-actions[data-component="ProfileMediaSheet"] {
   display: flex;
   flex-wrap: wrap;

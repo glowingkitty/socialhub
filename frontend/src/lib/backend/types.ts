@@ -588,11 +588,20 @@ export interface ProfileBackgroundsBackend {
 export interface ProfileImagesBackend {
   /** True for a signed-up account (guests can't have profile images). */
   available(): boolean;
-  /** The own image of that kind on this device (thumb as an object URL), if any. */
-  current(kind: ProfileImageKind): { url: string; ai: boolean } | null;
-  /** Check and save a photo prepared on this device (`thumb` ≈480 px, `large` ≈1280 px). */
-  set(kind: ProfileImageKind, image: { thumb: Blob; large: Blob }): Promise<{ ai: boolean }>;
+  /**
+   * The own image of that kind on this device (the small size as an object URL), if any.
+   * `sizes`: 3, or 2 for a picture saved before the three sizes (docs/specs/profile-images.md "Sizes").
+   */
+  current(kind: ProfileImageKind): { url: string; ai: boolean; sizes: number } | null;
+  /** Check and save a picture prepared on this device (`prepareProfilePicture`: small, medium, large). */
+  set(kind: ProfileImageKind, image: { small: Blob; medium: Blob; large: Blob }): Promise<{ ai: boolean }>;
   remove(kind: ProfileImageKind): Promise<void>;
+  /**
+   * A larger size of a shown picture as an object URL, loaded once and cached: `person` is "me"
+   * or a person id, `shown` the small URL that person's avatar shows now (it picks the own
+   * picture's kind and drops stale requests). Null when it can't be loaded.
+   */
+  sized(person: string, shown: string, size: "medium" | "large"): Promise<string | null>;
 }
 /** How an identity confirms its deletion (`delete_options`). */
 export interface DeleteOptions {

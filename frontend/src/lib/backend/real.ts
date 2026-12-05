@@ -13,6 +13,7 @@ import { forgetIdentityKey, rememberIdentityKey } from "../generated-avatar";
 import { avatarSrc } from "../media";
 import { observable } from "../store";
 import { refreshVerification } from "../verification/state";
+import { ownPictureSizes } from "../profile-picture-sizes";
 import { forgetBackgrounds, profileBackgrounds, refreshOwnBackgrounds, refreshPeerBackgrounds } from "./real-backgrounds";
 import type { CallRecord, Conversation, GroupEvent, GroupMeta, MessageSticker, OwnMessageSticker, Post, PostLocation, PostStatus, SavedContact } from "../types";
 import { groupAvatar, messagePreview } from "../group-chats";
@@ -262,28 +263,47 @@ const interests: NonNullable<Backend["interests"]> = {
 // ---- profile images (accounts only) -------------------------------------------------------
 
 type ImageStatus = {
-  public: { version: number; ai: boolean; ai_generated?: number | null } | null;
+  public: { version: number; ai: boolean; ai_generated?: number | null; sizes?: number } | null;
   private: boolean;
   /** Profile verification of the private image this device shows (the core checks the hash). */
   verified?: { verified_at: number; expires_at: number } | null;
+  /** Sizes of each picture: 3, or 2 for one saved before the three sizes (null: none). */
+  sizes?: { public: number | null; private: number | null };
 };
-/** The own images on this device: thumbs as object URLs. */
-const ownImages: Record<ProfileImageKind, { url: string; ai: boolean } | null> = { private: null, public: null };
+/** The own images on this device: the small size as object URLs. */
+const ownImages: Record<ProfileImageKind, { url: string; ai: boolean; sizes: number } | null> = { private: null, public: null };
 /** People's shown image: the private one for connections (decrypted here), else the public one. */
-const peerImages = new Map<string, { key: string; url: string | null; ai: boolean; at: number }>();
+const peerImages = new Map<string, { key: string; url: string | null; ai: boolean; at: number; kind: ProfileImageKind | null }>();
+/**
+ * Medium and large sizes, loaded when a place needs them (`profileImages.sized`), by
+ * "<person>|<small url>|<size>": a new picture has a new small URL, so stale entries are dropped.
+ */
+const sizedImages = new Map<string, Promise<string | null>>();
+function dropSized(shown: string | null | undefined) {
+  if (!shown) return;
+  for (const [key, url] of sizedImages)
+    if (key.split("|")[1] === shown) {
+      sizedImages.delete(key);
+      void url.then((u) => u && URL.revokeObjectURL(u));
+    }
+}
 const PEER_IMAGE_MS = 5 * 60_000;
 let privateImageVersions: Record<string, string> = {};
 let lastPeerImagePoll = 0;
 let peerImageRefresh: Promise<void> | undefined;
 
-async function imageUrl(person: string, kind: ProfileImageKind) {
-  const bytes = await core<ArrayBuffer>("profile_image", { person, kind, size: "thumb" });
+async function imageUrl(person: string, kind: ProfileImageKind, size: "small" | "medium" | "large" = "small") {
+  const bytes = await core<ArrayBuffer>("profile_image", { person, kind, size });
   return URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
 }
-function setOwnImage(kind: ProfileImageKind, image: { url: string; ai: boolean } | null) {
+function setOwnImage(kind: ProfileImageKind, image: { url: string; ai: boolean; sizes: number } | null) {
   const old = ownImages[kind]?.url;
-  if (old && old !== image?.url) URL.revokeObjectURL(old);
+  if (old && old !== image?.url) {
+    URL.revokeObjectURL(old);
+    dropSized(old);
+  }
   ownImages[kind] = image;
+  ownPictureSizes[kind] = image?.sizes ?? 0;
 }
 /** Own avatar: the private photo (you see what people you've met see), else the public one. */
 function applyOwnAvatar() {
@@ -306,8 +326,8 @@ async function refreshOwnImages() {
     for (const url of [privateUrl, publicUrl]) if (url) URL.revokeObjectURL(url);
     return;
   }
-  setOwnImage("private", privateUrl ? { url: privateUrl, ai: false } : null);
-  setOwnImage("public", publicUrl ? { url: publicUrl, ai: !!status.public?.ai } : null);
+  setOwnImage("private", privateUrl ? { url: privateUrl, ai: false, sizes: status.sizes?.private ?? 2 } : null);
+  setOwnImage("public", publicUrl ? { url: publicUrl, ai: !!status.public?.ai, sizes: status.sizes?.public ?? 2 } : null);
   applyOwnAvatar();
   void refreshVerification();
 }
@@ -335,8 +355,11 @@ function refreshPeerImages(): Promise<void> {
         let entry = known;
         if (!known || known.key !== key || (kind === "private" && Date.now() - known.at > PEER_IMAGE_MS)) {
           const url = kind ? await imageUrl(id, kind).catch(() => null) : null;
-          if (known?.url) URL.revokeObjectURL(known.url);
-          entry = { key, url, ai: kind === "public" && !!status.public?.ai, at: Date.now() };
+          if (known?.url) {
+            URL.revokeObjectURL(known.url);
+            dropSized(known.url);
+          }
+          entry = { key, url, ai: kind === "public" && !!status.public?.ai, at: Date.now(), kind };
           peerImages.set(id, entry);
         }
         const current = demo.people.find((p) => p.id === person.id);
@@ -368,6 +391,8 @@ function forgetProfileImages() {
   for (const kind of ["private", "public"] as const) setOwnImage(kind, null);
   for (const { url } of peerImages.values()) if (url) URL.revokeObjectURL(url);
   peerImages.clear();
+  for (const url of sizedImages.values()) void url.then((u) => u && URL.revokeObjectURL(u));
+  sizedImages.clear();
   privateImageVersions = {};
   lastPeerImagePoll = 0;
   delete demo.me.avatarAi;
@@ -385,11 +410,15 @@ function base64(blob: Blob) {
 const profileImages: NonNullable<Backend["profileImages"]> = {
   available: () => session.phase === "signed_in",
   current: (kind) => ownImages[kind],
-  async set(kind, { thumb, large }) {
+  async set(kind, { small, medium, large }) {
     if (session.phase !== "signed_in") throw new Error("403: account_required");
     const r = await core<{ kind: string; ai?: boolean; version?: number }>("profile_image_set",
-      { kind, thumb: await base64(thumb) }, await large.arrayBuffer());
-    setOwnImage(kind, { url: URL.createObjectURL(thumb), ai: kind === "public" && !!r.ai });
+      { kind, small: await base64(small), medium: await base64(medium) }, await large.arrayBuffer());
+    const url = URL.createObjectURL(small);
+    setOwnImage(kind, { url, ai: kind === "public" && !!r.ai, sizes: 3 });
+    // The bigger sizes are on this device already: no download for the profile circle or full screen.
+    sizedImages.set(`me|${url}|medium`, Promise.resolve(URL.createObjectURL(medium)));
+    sizedImages.set(`me|${url}|large`, Promise.resolve(URL.createObjectURL(large)));
     applyOwnAvatar();
     // A new private photo ends the profile verification (the server deletes it too).
     if (kind === "private") void refreshVerification();
@@ -400,6 +429,28 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
     setOwnImage(kind, null);
     applyOwnAvatar();
     if (kind === "private") void refreshVerification();
+  },
+  sized(person, shown, size) {
+    const key = `${person}|${shown}|${size}`;
+    const cached = sizedImages.get(key);
+    if (cached) return cached;
+    let target: { person: string; kind: ProfileImageKind } | null = null;
+    if (person === "me") {
+      const kind = (["private", "public"] as const).find((k) => ownImages[k]?.url === shown);
+      if (kind) target = { person: "me", kind };
+    } else if (person.startsWith(AUTHOR_PREFIX)) {
+      const id = person.slice(AUTHOR_PREFIX.length);
+      const entry = peerImages.get(id);
+      if (entry?.url === shown && entry.kind) target = { person: id, kind: entry.kind };
+    }
+    // Not the picture shown now (replaced meanwhile) or not a real account's picture.
+    if (!target) return Promise.resolve(null);
+    const loading = imageUrl(target.person, target.kind, size).catch(() => {
+      sizedImages.delete(key);
+      return null;
+    });
+    sizedImages.set(key, loading);
+    return loading;
   },
 };
 

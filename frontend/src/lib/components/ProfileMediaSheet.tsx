@@ -3,13 +3,15 @@ import { useStore } from "#lib/store";
 import ProfileZoomImage from "./ProfileZoomImage";
 import { useId, useRef, useState, type ChangeEvent, type TouchEvent } from "react";
 import { PROFILE_PHOTO_ACCEPT } from "#lib/demo-post-media";
-import { REJECTION_TEXT, useProfileImagePicker, type ProfileImageKind } from "#lib/profile-images";
+import { LEGACY_PICTURE_TEXT, REJECTION_TEXT, useProfileImagePicker, type ProfileImageKind } from "#lib/profile-images";
 import { useBackgroundPicker, type BackgroundKind } from "#lib/profile-backgrounds";
 import { AiLabel } from "./MediaBadges";
 import PersonIcon from "./PersonIcon";
 import Modal from "#lib/Modal";
 import ProfileBackgroundPicker from "./ProfileBackgroundPicker";
 import AvatarViewer from "./AvatarViewer";
+import { useAvatarSrc } from "#lib/use-avatar-src";
+import { ownPictureLegacy } from "#lib/profile-picture-sizes";
 import "./ProfileMediaSheet.css";
 
 export type ProfileMediaKind = "picture" | "background";
@@ -97,7 +99,10 @@ function PictureSlot({ kind }: { kind: ProfileImageKind }) {
   const id = useId();
   const picker = useProfileImagePicker(kind);
   const { state } = picker;
-  const preview = "preview" in state ? state.preview : undefined;
+  const chosen = "preview" in state ? state.preview : undefined;
+  // Full screen: the saved picture's large size (loaded once; the small one shows meanwhile).
+  const large = useAvatarSrc(chosen ? { id: "me", name: "", avatar: chosen } : undefined, "large");
+  const preview = chosen ? large || chosen : undefined;
   const busy = state.step === "preparing" || state.step === "checking";
   const alt = kind === "private" ? "Your private photo" : "Your public photo";
   function picked(event: ChangeEvent<HTMLInputElement>) {
@@ -119,6 +124,7 @@ function PictureSlot({ kind }: { kind: ProfileImageKind }) {
         {state.step === "preparing" ? "Preparing your photo…" : state.step === "checking" ? "Checking your photo…" : state.step === "done" ? (state.ai ? "Saved. Labelled “AI generated”." : "Saved.") : ""}
       </p>
       {state.step === "rejected" ? <p className="pms-error" role="alert" data-component="ProfileMediaSheet">{REJECTION_TEXT[state.reason]}</p> : null}
+      {state.step === "done" && ownPictureLegacy(kind) ? <p className="pms-legacy" data-component="ProfileMediaSheet">{LEGACY_PICTURE_TEXT}</p> : null}
       <div className="pms-actions" data-component="ProfileMediaSheet">
         {state.step === "chosen" ? (
           <>
