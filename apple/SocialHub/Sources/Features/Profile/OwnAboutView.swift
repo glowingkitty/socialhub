@@ -51,7 +51,7 @@ struct OwnAboutView: View {
 
     // MARK: Groups
 
-    private func group<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
+    private func group<Content: View>(_ title: String, @ViewBuilder content: @escaping () -> Content) -> some View {
         ProfilePanel(spacing: 14) {
             Text(title).font(.lexend(20, .bold)).accessibilityAddTraits(.isHeader)
             content()
