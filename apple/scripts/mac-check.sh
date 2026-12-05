@@ -123,6 +123,15 @@ if (( ! quick )); then
   filtered=$(( ${#ios_only[@]} + ${#mac_only[@]} ))
   step "5. UI tests (iPhone + iPad)"
   if (( filtered && ! ${#ios_only[@]} )); then echo "skipped: only macOS tests selected"
+  elif (( filtered )); then
+    # A requested simulator check (owner rule, 5 Dec 2026): record both simulators while the
+    # selected tests run (proof/, copied back by scripts/apple-remote-release.sh).
+    mkdir -p "$out/proof"
+    xcrun simctl io "$phone" recordVideo --codec=h264 --force "$out/proof/check-iphone.mp4" & rec_phone=$!
+    xcrun simctl io "$pad" recordVideo --codec=h264 --force "$out/proof/check-ipad.mp4" & rec_pad=$!
+    sleep 2
+    ui_tests UITests || status=1
+    kill -INT "$rec_phone" "$rec_pad"; wait "$rec_phone" "$rec_pad" || true
   else ui_tests UITests || status=1; fi
   if [[ "$media" == none ]]; then
     step "5b. UI tests, media-off mode"

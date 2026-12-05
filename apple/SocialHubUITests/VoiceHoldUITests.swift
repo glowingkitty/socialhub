@@ -78,4 +78,34 @@ final class VoiceHoldUITests: SocialHubUITestCase {
         XCTAssertFalse(app.buttons["voice-stop"].exists)
         XCTAssertTrue(hint.waitForNonExistence(timeout: 4))
     }
+
+    /// Marco's hang (TestFlight 202612041029, 971 ms on a play tap): the play buttons answer at
+    /// once now (the audio session is activated off the main thread). The time from the tap to
+    /// the pause state is attached to the result.
+    func testPlayButtonsAnswerAtOnce() {
+        let app = open()
+        recordHandsFree(app)
+        waitFor(app.buttons["voice-stop"])
+        sleep(2)
+        app.buttons["voice-stop"].tap()
+        let preview = app.buttons["voice-preview-play"]
+        waitFor(preview)
+        XCTAssertLessThan(tapToState(preview, app.buttons["Pause recording"], "preview"), 0.5)
+        app.buttons["send-message"].tap()
+        let play = app.buttons.matching(identifier: "voice-play").firstMatch
+        waitFor(play, timeout: 30)
+        XCTAssertLessThan(tapToState(play, app.buttons["Pause voice message"], "bubble"), 0.5)
+    }
+
+    private func tapToState(_ button: XCUIElement, _ state: XCUIElement, _ name: String) -> TimeInterval {
+        let start = Date()
+        button.tap()
+        _ = state.waitForExistence(timeout: 3)
+        let seconds = Date().timeIntervalSince(start)
+        let note = XCTAttachment(string: "\(name) play → pause state: \(Int(seconds * 1000)) ms")
+        note.name = "voice-play-latency-\(name)"
+        note.lifetime = .keepAlways
+        add(note)
+        return seconds
+    }
 }
