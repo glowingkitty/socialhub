@@ -119,3 +119,9 @@
 .gl-confirm[data-component] p {
   margin: 0;
 }
+.gl-full[data-component] {
+  margin: 0;
+  color: var(--accent);
+  font-weight: 600;
+  font-size: 0.9rem;
+}

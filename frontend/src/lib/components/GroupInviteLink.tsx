@@ -5,14 +5,16 @@
  */
 import { useEffect, useState } from "react";
 import QRCode from "qrcode";
+import Modal from "#lib/Modal";
 import { friendlyError } from "#lib/backend/errors";
+import { GROUP_MEMBER_MAX, groupFullText } from "#lib/group-chats";
 import { EXPIRY_CHOICES, MAX_JOIN_CHOICES, expiryText, groupInviteUrl, type GroupInviteLink } from "#lib/group-invite";
 import "./GroupInviteLink.css";
 
 export interface InviteLinkActions {
   load(): Promise<GroupInviteLink | null>;
-  create(options?: { reset?: boolean; expiresInDays?: number; maxJoins?: number }): Promise<GroupInviteLink>;
-  update(options: { expiresInDays?: number; maxJoins?: number }): Promise<GroupInviteLink>;
+  create(options?: { reset?: boolean; expiresInDays?: number; maxJoins?: number; approval?: boolean }): Promise<GroupInviteLink>;
+  update(options: { expiresInDays?: number; maxJoins?: number; approval?: boolean }): Promise<GroupInviteLink>;
   revoke(): Promise<void>;
 }
 interface Props {
@@ -22,6 +24,21 @@ interface Props {
   initial?: GroupInviteLink | null;
   /** "Copied" and similar short notices. */
   onNotice?: (text: string) => void;
+  /** Members, you included (for "Group is full (20/20)"). */
+  members?: number;
+}
+
+/** "Invite people" from the top of a group chat: the same link view in its own dialog. */
+export function GroupInviteDialog({ onClose, ...props }: Props & { onClose: () => void }) {
+  return (
+    <Modal aria-labelledby="group-invite-title" onClose={onClose} className="new-group-dialog group-invite-dialog" data-component="GroupInviteLink">
+      <div className="ng-heading" data-component="GroupInviteLink">
+        <h2 id="group-invite-title" data-component="GroupInviteLink">Invite people</h2>
+        <button type="button" className="ng-close" aria-label="Close invite people" onClick={onClose} data-component="GroupInviteLink">×</button>
+      </div>
+      <GroupInviteLink {...props} />
+    </Modal>
+  );
 }
 
 /** A row of chips, one chosen (Apple: the same chips in `GroupInviteLinkView.swift`). */
@@ -48,7 +65,7 @@ function expiryChoice(link: GroupInviteLink | null): number {
   return EXPIRY_CHOICES.filter((c) => c.days).reduce((best, c) => (Math.abs(c.days - days) < Math.abs(best - days) ? c.days : best), 7);
 }
 
-export default function GroupInviteLink({ groupName, actions, initial, onNotice }: Props) {
+export default function GroupInviteLink({ groupName, actions, initial, onNotice, members }: Props) {
   const [link, setLink] = useState<GroupInviteLink | null>(initial ?? null);
   const [loading, setLoading] = useState(initial === undefined);
   const [qr, setQr] = useState("");
@@ -120,7 +137,7 @@ export default function GroupInviteLink({ groupName, actions, initial, onNotice 
   }
   return (
     <div className="gl" data-component="GroupInviteLink">
-      <p className="gl-lead" data-component="GroupInviteLink">Anyone with this link can join “{groupName}”, also without an account. They see messages from when they join.</p>
+      <p className="gl-lead" data-component="GroupInviteLink">Anyone with this link can ask to join “{groupName}”, also without an account. They see messages from when they join.</p>
       <div className="gl-qr" data-component="GroupInviteLink">
         {qr ? <img src={qr} alt={`QR code to join ${groupName}`} data-component="GroupInviteLink" /> : <span data-component="GroupInviteLink">Preparing QR code…</span>}
       </div>
@@ -132,12 +149,17 @@ export default function GroupInviteLink({ groupName, actions, initial, onNotice 
         </button>
         <button type="button" className="button outline" onClick={() => void copy()} data-component="GroupInviteLink">Copy link</button>
       </div>
+      {members !== undefined && members >= GROUP_MEMBER_MAX ? (
+        <p className="gl-full" role="status" data-component="GroupInviteLink">{groupFullText(members)}. The link admits no one until there’s room; requests wait.</p>
+      ) : null}
       <p className="gl-meta" data-component="GroupInviteLink">
         {link.active ? expiryText(link.expiresAt) : "This link has stopped working"} · {link.joins === 1 ? "1 person joined" : `${link.joins} people joined`}{link.maxJoins ? ` of ${link.maxJoins}` : ""}
       </p>
       <div className="gl-settings" data-component="GroupInviteLink">
         <Choices title="Link works for" items={EXPIRY_CHOICES.map((c) => [c.days, c.label] as const)} selected={expiryChoice(link)} disabled={!!busy}
           pick={(days) => void run("expiry", () => actions.update({ expiresInDays: days }), "That didn’t work. Try again.")} />
+        <Choices title="Who can join" items={[[1, "Approve each person who joins"], [0, "Anyone with the link can join"]] as const} selected={link.approval ? 1 : 0} disabled={!!busy}
+          pick={(value) => void run("approval", () => actions.update({ approval: value === 1 }), "That didn’t work. Try again.")} />
         <Choices title="People who can join" items={MAX_JOIN_CHOICES.map((n) => [n, n ? `Up to ${n}` : "No limit"] as const)} selected={link.maxJoins ?? 0} disabled={!!busy}
           pick={(most) => void run("max", () => actions.update({ maxJoins: most }), "That didn’t work. Try again.")} />
       </div>

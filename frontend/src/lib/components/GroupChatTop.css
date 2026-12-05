@@ -1,0 +1,74 @@
+/* The top of a group chat (GroupChatTop.tsx): "Invite people" and join requests for admins. */
+.gct[data-component] {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.25rem 0 0.75rem;
+}
+.gct-invite[data-component] {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface-soft);
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+.gct-icon[data-component] {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  flex: none;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--inverse, #fff);
+}
+.gct-text[data-component] {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+}
+.gct-text[data-component] small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.gct-chevron[data-component] {
+  font-size: 1.4rem;
+  color: var(--muted);
+}
+.gct-requests[data-component] {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.gct-request[data-component] {
+  display: grid;
+  gap: 0.4rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 1rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  background: var(--page);
+}
+.gct-request[data-component] p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.gct-request[data-component] small {
+  color: var(--muted);
+}
+.gct-full[data-component] {
+  color: var(--accent);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+.gct-actions[data-component] {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}

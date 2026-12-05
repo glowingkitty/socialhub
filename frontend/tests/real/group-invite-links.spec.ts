@@ -72,30 +72,30 @@ test('invite link: a guest and an account join end to end; text only for guests;
     await page.getByRole('button', { name: 'Start a new chat' }).click();
     await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: /New group/ }).click();
     const dialog = page.getByRole('dialog', { name: 'New group' });
-    await dialog.getByRole('checkbox', { name: new RegExp(bob.username) }).click();
+    await dialog.getByLabel('Group name').fill(NAME);
     await dialog.getByRole('button', { name: 'Next' }).click();
-    const details = page.getByRole('dialog', { name: 'Name your group' });
-    await details.getByLabel('Group name').fill(NAME);
-    await details.getByRole('button', { name: 'Create group' }).click();
+    const invite = page.getByRole('dialog', { name: 'Invite people' });
+    await invite.getByRole('searchbox').fill(bob.username);
+    await invite.getByRole('checkbox', { name: new RegExp(bob.username) }).click();
+    await invite.getByRole('button', { name: 'Create group' }).click();
     await expect(page.getByRole('link', { name: `Group info for ${NAME}` })).toBeVisible({ timeout: 60_000 });
     await send(page, 'Before the link: seedlings on Saturday.');
     captions.endStep('Alice creates the group with Bob and writes the first message.');
 
-    // Invite via link: the link with its QR code.
-    await page.getByRole('link', { name: `Group info for ${NAME}` }).click();
-    await page.getByRole('dialog', { name: 'Group info' }).getByRole('button', { name: /Invite via link/ }).click();
-    const view = page.getByRole('dialog', { name: 'Invite via link' });
+    // "Invite people" at the top of the chat: the link with its QR code; approval is the default.
+    await messages(page).getByRole('button', { name: /Invite people/ }).click();
+    const view = page.getByRole('dialog', { name: 'Invite people' });
+    const who = view.getByRole('radiogroup', { name: 'Who can join' });
     const urlText = view.getByTestId('group-invite-url');
     await expect(urlText).toHaveText(/\/g\/[A-Za-z0-9_-]{43}#k=[A-Za-z0-9_-]{43}$/, { timeout: 30_000 });
     await expect(view.getByRole('img', { name: `QR code to join ${NAME}` })).toBeVisible();
     await expect(view.getByText(/Expires in (6|7) days/)).toBeVisible();
+    await expect(who.getByRole('radio', { name: 'Approve each person who joins' })).toHaveAttribute('aria-checked', 'true');
     const link = new URL((await urlText.textContent())!);
     const secret = new URLSearchParams(link.hash.slice(1)).get('k')!;
     await page.screenshot({ path: info.outputPath('invite-link.png'), scale: 'css' });
-    await view.getByRole('button', { name: /Close/ }).first().click();
-    // Alice stays in the chat list: her device adds people who ask to join.
-    await page.goto('/#chats');
-    captions.endStep('Alice makes an invite link with a QR code; it works for 7 days.');
+    await view.getByRole('button', { name: 'Close invite people' }).click();
+    captions.endStep('Alice opens Invite people at the top of the chat: a link with a QR code, approval on.');
 
     // The guest: a fresh browser, name and terms in the join sheet over the blurred chat.
     await guestPage.goto(link.pathname + link.hash);
@@ -106,7 +106,14 @@ test('invite link: a guest and an account join end to end; text only for guests;
     await sheet.getByLabel('Your name').fill(anna);
     await sheet.getByRole('checkbox', { name: /I accept the Terms of Use/ }).check();
     await guestPage.screenshot({ path: info.outputPath('join-sheet-guest.png'), scale: 'css' });
+    await expect(sheet.getByText('An admin approves each person who joins.')).toBeVisible();
     await sheet.getByRole('button', { name: 'Join group' }).click();
+    await expect(sheet.getByRole('status')).toContainText('Waiting for an admin to accept you', { timeout: 60_000 });
+    // Alice sees the request in the chat (the name arrives end-to-end encrypted) and accepts.
+    const asking = messages(page).getByRole('list', { name: 'Asking to join' });
+    await expect(asking.getByText(`${anna} wants to join via invite link`)).toBeVisible({ timeout: 60_000 });
+    await page.screenshot({ path: info.outputPath('join-request.png'), scale: 'css' });
+    await asking.getByRole('button', { name: `Accept ${anna}` }).click();
     await expect(sheet).toHaveCount(0, { timeout: 90_000 });
     await expect(guestPage.getByRole('link', { name: `Group info for ${NAME}` })).toBeVisible({ timeout: 60_000 });
     // No history from before joining.
@@ -118,12 +125,15 @@ test('invite link: a guest and an account join end to end; text only for guests;
     captions.endStep('A guest opens the link, gives a name, accepts the terms and joins without an account.');
 
     // Members see who joined and read the guest's message.
-    await page.getByRole('button', { name: `Open conversation with ${NAME}, group` }).first().click();
     await expect(messages(page).getByText(`${anna} joined via invite link`)).toBeVisible({ timeout: 60_000 });
     await expect(messages(page).getByText('Hi all, I can water on Sundays.')).toBeVisible({ timeout: 30_000 });
 
-    // Carol (an account, connected to nobody here) just taps Join.
-    await page.goto('/#chats');
+    // "Anyone with the link can join": Carol (an account, connected to nobody here) just taps
+    // Join, and a member's device adds her without a request.
+    await messages(page).getByRole('button', { name: /Invite people/ }).click();
+    await who.getByRole('radio', { name: 'Anyone with the link can join' }).click();
+    await expect(who.getByRole('radio', { name: 'Anyone with the link can join' })).toHaveAttribute('aria-checked', 'true', { timeout: 30_000 });
+    await view.getByRole('button', { name: 'Close invite people' }).click();
     await carolPage.goto(link.pathname + link.hash);
     const carolSheet = carolPage.getByRole('dialog', { name: NAME });
     await expect(carolSheet).toBeVisible({ timeout: 30_000 });
@@ -132,10 +142,9 @@ test('invite link: a guest and an account join end to end; text only for guests;
     await expect(carolSheet).toHaveCount(0, { timeout: 90_000 });
     await expect(carolPage.getByRole('link', { name: `Group info for ${NAME}` })).toBeVisible({ timeout: 60_000 });
     await expect(carolPage.getByRole('button', { name: 'Attach a file' })).not.toHaveAttribute('aria-disabled', 'true');
-    captions.endStep('Carol, signed in, opens the same link and joins with one tap.');
+    captions.endStep('With "Anyone with the link can join", Carol, signed in, joins with one tap.');
 
     // Everyone reads new messages, end to end.
-    await page.getByRole('button', { name: `Open conversation with ${NAME}, group` }).first().click();
     await send(page, 'Welcome both! Tools are in the shed.');
     for (const p of [bobPage, guestPage, carolPage]) {
       if (p !== guestPage && p !== carolPage) {
@@ -155,10 +164,11 @@ test('invite link: a guest and an account join end to end; text only for guests;
     // Turning the link off: it stops at once.
     await page.getByRole('link', { name: `Group info for ${NAME}` }).click();
     await page.getByRole('dialog', { name: 'Group info' }).getByRole('button', { name: /Invite via link/ }).click();
-    await expect(view.getByText(/2 people joined/)).toBeVisible({ timeout: 30_000 });
-    await view.getByRole('button', { name: 'Turn off link' }).click();
-    await view.getByRole('group', { name: 'Turn off the link' }).getByRole('button', { name: 'Turn off link' }).click();
-    await expect(view.getByRole('button', { name: 'Make invite link' })).toBeVisible();
+    const linkView = page.getByRole('dialog', { name: 'Invite via link' });
+    await expect(linkView.getByText(/2 people joined/)).toBeVisible({ timeout: 30_000 });
+    await linkView.getByRole('button', { name: 'Turn off link' }).click();
+    await linkView.getByRole('group', { name: 'Turn off the link' }).getByRole('button', { name: 'Turn off link' }).click();
+    await expect(linkView.getByRole('button', { name: 'Make invite link' })).toBeVisible();
     await latePage.goto(link.pathname + link.hash);
     await expect(latePage.getByRole('alert')).toContainText('This invite link doesn’t work anymore', { timeout: 30_000 });
     captions.endStep('Alice turns the link off; a new browser opening it is told it no longer works.');

@@ -30,6 +30,18 @@ export interface GroupInviteLink extends GroupInvite {
   /** People who asked to join through this link so far. */
   joins: number;
   active: boolean;
+  /** "Approve each person who joins" (default) instead of "Anyone with the link can join". */
+  approval: boolean;
+}
+/** What a join waits for: an admin's approval, room in a full group, or a member's device. */
+export type JoinWaiting = "approval" | "room" | "device";
+/** Someone asking to join through the link, as admins see it (the name is end-to-end encrypted). */
+export interface GroupJoinRequest {
+  id: string;
+  personId: string;
+  name: string;
+  guest: boolean;
+  approved: boolean;
 }
 /** What the link shows before joining. */
 export interface GroupInvitePreview {
@@ -40,6 +52,10 @@ export interface GroupInvitePreview {
   members: number;
   member: boolean;
   full: boolean;
+  /** An admin approves each person who joins. */
+  approval: boolean;
+  /** Most members (20). */
+  capacity: number;
 }
 
 /** Expiry choices (days; 0 = never). 7 days is the default for a new link. */
@@ -116,8 +132,9 @@ export function inviteProblem(error: unknown): string | null {
   if (/group_link_expired/.test(message)) return "This invite link has expired. Ask an admin of the group for a new one.";
   if (/group_link_unavailable|invalid_group_link|\bgone\b/.test(message)) return "This invite link doesn’t work anymore. It was reset or turned off by an admin. Ask them for a new one.";
   if (/group_link_full/.test(message)) return "This invite link has reached its limit of people who can join. Ask an admin for a new one.";
-  if (/group_full/.test(message)) return "This group is full.";
+  if (/group_full/.test(message)) return "Group is full (20/20). Ask an admin to make room.";
   if (/removed_from_group/.test(message)) return "An admin removed you from this group, so the link can’t add you again.";
+  if (/declined/.test(message)) return "An admin of the group declined your request to join.";
   if (/refused/.test(message)) return "This invite link couldn’t be checked. Ask an admin of the group for a new one.";
   if (/group_join_rate_limited|group_link_rate_limited|group_link_busy/.test(message)) return "Too many people are joining right now. Try again in a few minutes.";
   return null;

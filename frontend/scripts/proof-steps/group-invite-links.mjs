@@ -9,11 +9,12 @@ export default async function steps(page, { caption, checkpoint }) {
   await page.getByRole("button", { name: "Start a new chat" }).click();
   await page.getByRole("dialog", { name: "Say hello to someone" }).getByRole("button", { name: /New group/ }).click();
   const dialog = page.getByRole("dialog", { name: "New group" });
-  await dialog.getByRole("checkbox", { name: /^Lena/ }).click();
+  caption("New group: the name first");
+  await dialog.getByLabel("Group name").pressSequentially("Board games", { delay: 40 });
   await dialog.getByRole("button", { name: "Next" }).click();
-  const details = page.getByRole("dialog", { name: "Name your group" });
-  await details.getByLabel("Group name").pressSequentially("Board games", { delay: 40 });
-  await details.getByRole("button", { name: "Create group" }).click();
+  caption("Invite people can be skipped: the group starts with only you");
+  await pause(page, 1400);
+  await page.getByRole("dialog", { name: "Invite people" }).getByRole("button", { name: "Skip" }).click();
   caption("An admin opens Group info → Invite via link");
   await page.getByRole("link", { name: "Group info for Board games" }).click();
   await pause(page, 700);

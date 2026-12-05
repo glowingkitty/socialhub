@@ -57,10 +57,12 @@ test('stickers reach the recipient as stickers, one-to-one and in a group', asyn
     await page.getByRole('button', { name: 'Start a new chat' }).click();
     await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: /New group/ }).click();
     const dialog = page.getByRole('dialog', { name: 'New group' });
-    await dialog.getByRole('checkbox', { name: new RegExp(b.username) }).click();
+    await dialog.getByLabel('Group name').fill('Sticker club');
     await dialog.getByRole('button', { name: 'Next' }).click();
-    await page.getByRole('dialog', { name: 'Name your group' }).getByLabel('Group name').fill('Sticker club');
-    await page.getByRole('dialog', { name: 'Name your group' }).getByRole('button', { name: 'Create group' }).click();
+    const invite = page.getByRole('dialog', { name: 'Invite people' });
+    await invite.getByRole('searchbox').fill(b.username);
+    await invite.getByRole('checkbox', { name: new RegExp(b.username) }).click();
+    await invite.getByRole('button', { name: 'Create group' }).click();
     await expect(page.getByRole('link', { name: 'Group info for Sticker club' })).toBeVisible({ timeout: 60_000 });
     await bobPage.goto('/#chats');
     await bobPage.getByRole('button', { name: /^Open conversation with Sticker club, group/ }).first().click({ timeout: 30_000 });

@@ -126,10 +126,12 @@ test('voice messages and 50 / 100 MB files between two accounts, one-to-one and 
     await page.getByRole('button', { name: 'Start a new chat' }).click();
     await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: /New group/ }).click({ timeout: 30_000 });
     const dialog = page.getByRole('dialog', { name: 'New group' });
-    await dialog.getByRole('checkbox', { name: new RegExp(bob.username) }).click();
+    await dialog.getByLabel('Group name').fill('Voice notes');
     await dialog.getByRole('button', { name: 'Next' }).click();
-    await page.getByRole('dialog', { name: 'Name your group' }).getByLabel('Group name').fill('Voice notes');
-    await page.getByRole('dialog', { name: 'Name your group' }).getByRole('button', { name: 'Create group' }).click();
+    const invite = page.getByRole('dialog', { name: 'Invite people' });
+    await invite.getByRole('searchbox').fill(bob.username);
+    await invite.getByRole('checkbox', { name: new RegExp(bob.username) }).click();
+    await invite.getByRole('button', { name: 'Create group' }).click();
     await expect(page.getByRole('link', { name: 'Group info for Voice notes' })).toBeVisible({ timeout: 60_000 });
     await bobPage.goto('/#chats');
     await opened(bobPage);

@@ -13,12 +13,12 @@ import { cityPoint } from "../places";
 import { setPhotoLoader } from "../photo-store";
 import { forgetIdentityKey, rememberIdentityKey } from "../generated-avatar";
 import { avatarSrc } from "../media";
-import { observable } from "../store";
+import { changed, observable } from "../store";
 import { refreshVerification } from "../verification/state";
 import { ownPictureSizes } from "../profile-picture-sizes";
 import { forgetBackgrounds, profileBackgrounds, refreshOwnBackgrounds, refreshPeerBackgrounds } from "./real-backgrounds";
 import type { CallRecord, Conversation, GroupEvent, GroupMeta, MessageSticker, OwnMessageSticker, Post, PostLocation, PostStatus, SavedContact } from "../types";
-import { groupAvatar, messagePreview } from "../group-chats";
+import { GROUP_MEMBER_MAX, groupAvatar, messagePreview } from "../group-chats";
 import { STICKER_PACKS } from "../stickers";
 import { isMuted } from "../chat-actions";
 import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
@@ -845,18 +845,18 @@ const realGroups: GroupBackend = {
   },
   async createInviteLink(id, options = {}) {
     const photo = await smallGroupPhoto(id);
-    const link = await core<CoreGroupLink>("group_link_create", { id, reset: !!options.reset, expires_in_days: options.expiresInDays, max_joins: options.maxJoins }, photo);
+    const link = await core<CoreGroupLink>("group_link_create", { id, reset: !!options.reset, expires_in_days: options.expiresInDays, max_joins: options.maxJoins, approval: options.approval }, photo);
     return toInviteLink(link);
   },
   async updateInviteLink(id, options) {
-    return toInviteLink(await core<CoreGroupLink>("group_link_settings", { id, expires_in_days: options.expiresInDays, max_joins: options.maxJoins }));
+    return toInviteLink(await core<CoreGroupLink>("group_link_settings", { id, expires_in_days: options.expiresInDays, max_joins: options.maxJoins, approval: options.approval }));
   },
   async revokeInviteLink(id) {
     await core("group_link_revoke", { id });
   },
   async inspectInvite(link) {
-    const r = await core<{ chat_id: string; name: string; photo?: string | null; members: number; member?: boolean; full?: boolean }>("group_link_inspect", { token: link.token, key: link.key });
-    return { chatId: r.chat_id, name: r.name, photo: r.photo ? `data:image/jpeg;base64,${r.photo}` : "", members: r.members, member: !!r.member, full: !!r.full };
+    const r = await core<{ chat_id: string; name: string; photo?: string | null; members: number; member?: boolean; full?: boolean; approval?: boolean; capacity?: number }>("group_link_inspect", { token: link.token, key: link.key });
+    return { chatId: r.chat_id, name: r.name, photo: r.photo ? `data:image/jpeg;base64,${r.photo}` : "", members: r.members, member: !!r.member, full: !!r.full, approval: r.approval !== false, capacity: r.capacity ?? GROUP_MEMBER_MAX };
   },
   async joinInvite(link, onWaiting) {
     // A guest's device registers now (after the name and terms in the join sheet).
@@ -864,12 +864,14 @@ const realGroups: GroupBackend = {
     const asked = await core<{ id: string | null; state: string; chat_id: string }>("group_link_join", { token: link.token, key: link.key });
     const chatId = asked.chat_id;
     if (asked.state === "pending" && asked.id) {
-      onWaiting?.();
-      // A member's device adds this one when it is online (usually within seconds).
+      onWaiting?.("device");
+      // An admin accepts (approval on), or a member's device adds this one when it is online.
       for (let state = asked.state; state !== "member";) {
         await new Promise((resolve) => setTimeout(resolve, JOIN_POLL_MS));
-        state = (await core<{ state: string }>("group_link_request", { id: asked.id })).state;
-        if (state === "refused" || state === "gone") throw new Error(`409: ${state}`);
+        const r = await core<{ state: string; waiting?: "approval" | "room" | null }>("group_link_request", { id: asked.id });
+        state = r.state;
+        if (state === "refused" || state === "declined" || state === "gone") throw new Error(`409: ${state}`);
+        if (state === "pending") onWaiting?.(r.waiting ?? "device");
       }
     }
     await refreshChats();
@@ -885,12 +887,29 @@ const realGroups: GroupBackend = {
     await refreshGroup(chatId).catch(() => {});
     return chatId;
   },
+  async approveJoin(id, request) {
+    await core("group_link_approve", { id, request });
+    await refreshJoinRequests(id);
+    await refreshGroup(id);
+  },
+  async declineJoin(id, request) {
+    await core("group_link_decline", { id, request });
+    await refreshJoinRequests(id);
+  },
 };
+/** Admins: the open join requests of a group (checked, names opened on this device). */
+async function refreshJoinRequests(id: string) {
+  const chat = demo.conversations.find((entry) => entry.id === id);
+  if (!chat?.group) return;
+  const list = await core<{ id: string; account_id: string; name: string; username?: string | null; guest: boolean; approved: boolean }[]>("group_link_requests", { id });
+  chat.group.joinRequests = list.map((r) => ({ id: r.id, personId: personId(r.account_id), name: r.name || r.username || "Someone", guest: r.guest, approved: r.approved }));
+  changed();
+}
 const JOIN_POLL_MS = Number(import.meta.env.VITE_SOCIALHUB_JOIN_POLL_MS) || 1500;
-type CoreGroupLink = { token: string; key: string; version: number; expires_at?: string | null; max_joins?: number | null; joins?: number; active?: boolean };
+type CoreGroupLink = { token: string; key: string; version: number; expires_at?: string | null; max_joins?: number | null; joins?: number; active?: boolean; approval?: boolean };
 const toInviteLink = (link: CoreGroupLink) => ({
   token: link.token, key: link.key, version: link.version, expiresAt: link.expires_at ?? null,
-  maxJoins: link.max_joins ?? null, joins: link.joins ?? 0, active: !!link.active,
+  maxJoins: link.max_joins ?? null, joins: link.joins ?? 0, active: !!link.active, approval: link.approval !== false,
 });
 /** The group photo as a small JPEG for the link preview (at most 160 px, well under 48 KiB). */
 async function smallGroupPhoto(id: string): Promise<ArrayBuffer | undefined> {
@@ -1144,9 +1163,15 @@ const socialSource = {
     const { chats } = await core<{ chats: { id: string; sequence?: number; waiting_since?: string | null; join_requests?: number }[] }>("chats");
     // People asking to join through a group's invite link: this device checks and adds them.
     for (const { id, join_requests } of chats) {
+      const chat = demo.conversations.find((entry) => entry.id === id);
       if (join_requests && Date.now() - (lastJoinPass.get(id) ?? 0) >= 4000) {
         lastJoinPass.set(id, Date.now());
         void core("group_maintain", { id }).then(() => refreshGroup(id)).catch(() => {});
+        // Admins see who asks (Accept / Decline in the chat).
+        if (chat?.group?.admins.includes("me")) void refreshJoinRequests(id).catch(() => {});
+      } else if (!join_requests && chat?.group?.joinRequests?.length) {
+        chat.group.joinRequests = [];
+        changed();
       }
     }
     if (chats.some(({ id }) => !demo.conversations.some((chat) => chat.id === id))) await refreshChats();

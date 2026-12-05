@@ -128,7 +128,8 @@ export interface Message { id: string; /** The first message of an accepted mess
  * A group chat's details (end-to-end encrypted name and photo; members and admins). Absent for
  * one-to-one chats. `photo` is an object URL (accounts) or a demo photo id; none: generated avatar.
  */
-export interface GroupMeta { name: string; photo?: string; photoAi?: boolean; admins: string[]; creatorId: string; /** This device waits for another device or an admin to add it. */ pending?: boolean; /** Demo only: the group's invite link (accounts: from the core). */ inviteLink?: import("./group-invite").GroupInviteLink }
+export interface GroupMeta { name: string; photo?: string; photoAi?: boolean; admins: string[]; creatorId: string; /** This device waits for another device or an admin to add it. */ pending?: boolean; /** Demo only: the group's invite link (accounts: from the core). */ joinRequests?: import("./group-invite").GroupJoinRequest[];
+  inviteLink?: import("./group-invite").GroupInviteLink }
 export interface Conversation {
   id: string; personIds: string[]; title: string; unread: number; messages: Message[];
   /** Group chats only. */

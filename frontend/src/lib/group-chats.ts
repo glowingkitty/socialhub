@@ -21,9 +21,9 @@ import type { GroupInvite, GroupInviteLink } from "./group-invite";
 
 export const GROUP_NAME_MAX = 60;
 /** Members of one group, you included (server: `limits.group_members`). */
-export const GROUP_MEMBER_MAX = 100;
-/** A group with a guest in it (server: `anonymous::GROUP_LIMIT`). */
-export const GUEST_GROUP_MAX = 5;
+export const GROUP_MEMBER_MAX = 20;
+/** "Group is full (20/20)". */
+export const groupFullText = (members = GROUP_MEMBER_MAX) => `Group is full (${members}/${GROUP_MEMBER_MAX})`;
 
 export const isGroup = (chat: Conversation) => !!chat.group || chat.personIds.length > 1;
 export const isGroupAdmin = (chat: Conversation, who = "me") => !!chat.group?.admins.includes(who);
@@ -42,6 +42,37 @@ export function chatAvatar(chat: Conversation): string {
 }
 
 /** The members you can choose from: people you've met and close friends (close friends first). */
+/**
+ * The people you most recently chatted with one to one (local chat data, newest first), who can be
+ * invited to a group: the first `limit` (4) shown under "Invite people" (owner, 5 Dec 2026).
+ */
+export function recentGroupCandidates(limit = 4): Person[] {
+  const allowed = new Map(groupCandidates("").map((person) => [person.id, person]));
+  const stamp = (chat: Conversation) => {
+    const last = chat.messages.at(-1);
+    const at = last?.sentAt ? Date.parse(last.sentAt) : NaN;
+    return Number.isFinite(at) ? at : -1;
+  };
+  // Newest chats first (the list's own order when there's no time); one-to-one chats before groups.
+  const chats = demo.conversations
+    .map((chat, index) => ({ chat, index }))
+    .sort((a, b) => stamp(b.chat) - stamp(a.chat) || Number(isGroup(a.chat)) - Number(isGroup(b.chat)) || a.index - b.index);
+  const out: Person[] = [];
+  for (const { chat } of chats) {
+    for (const id of chat.personIds) {
+      const person = allowed.get(id);
+      if (person && !out.includes(person)) out.push(person);
+      if (out.length === limit) return out;
+    }
+  }
+  // Fewer chats than that: the rest of your people (close friends first) fill the list.
+  for (const person of allowed.values()) {
+    if (out.length === limit) break;
+    if (!out.includes(person)) out.push(person);
+  }
+  return out;
+}
+
 export function groupCandidates(search: string, exclude: readonly string[] = []): Person[] {
   const real = !!backend().chats;
   const query = search.trim().toLocaleLowerCase();
@@ -139,8 +170,8 @@ export const demoGroups: GroupBackend = {
   checkName: checkDemoName,
   async create(name, personIds, photo) {
     const title = await checkDemoName(name);
-    if (!personIds.length) throw new Error("400: invalid_group_members");
-    if (personIds.length + 1 > GROUP_MEMBER_MAX) throw new Error("400: too_many_members");
+    // A group can start with only you (people join later by link).
+    if (personIds.length + 1 > GROUP_MEMBER_MAX) throw new Error("409: group_full");
     const chat: Conversation = {
       id: `group-${crypto.randomUUID()}`, personIds: [...personIds], title, unread: 0, messages: [],
       group: { name: title, photo: photo ? await putPhoto(photo.thumb) : undefined, admins: ["me"], creatorId: "me" },
@@ -154,7 +185,7 @@ export const demoGroups: GroupBackend = {
     const chat = demoChat(chatId);
     demoAdmin(chat);
     const fresh = personIds.filter((id) => !chat.personIds.includes(id));
-    if (chat.personIds.length + fresh.length + 1 > GROUP_MEMBER_MAX) throw new Error("400: too_many_members");
+    if (chat.personIds.length + fresh.length + 1 > GROUP_MEMBER_MAX) throw new Error("409: group_full");
     if (!fresh.length) return;
     chat.personIds = [...chat.personIds, ...fresh];
     stamp(chat, { type: "added", ids: fresh });
@@ -216,10 +247,13 @@ export const demoGroups: GroupBackend = {
       token: randomToken(), key: randomToken(), version: (old?.version ?? 0) + 1,
       expiresAt: days ? new Date(Date.now() + days * 86_400_000).toISOString() : null,
       maxJoins: options.maxJoins ?? old?.maxJoins ?? null, joins: 0, active: true,
+      approval: options.approval ?? old?.approval ?? true,
     };
     if (link.maxJoins === 0) link.maxJoins = null;
     chat.group!.inviteLink = link;
+    chat.group!.joinRequests = [];
     saveDemo();
+    demoAskToJoin(chat.id);
     return { ...link };
   },
   async updateInviteLink(chatId, options) {
@@ -229,6 +263,7 @@ export const demoGroups: GroupBackend = {
     if (!link) throw new Error("404: group_link_unavailable");
     if (options.expiresInDays !== undefined) link.expiresAt = options.expiresInDays ? new Date(Date.now() + options.expiresInDays * 86_400_000).toISOString() : null;
     if (options.maxJoins !== undefined) link.maxJoins = options.maxJoins || null;
+    if (options.approval !== undefined) link.approval = options.approval;
     link.active = demoLinkActive(link);
     saveDemo();
     return { ...link };
@@ -237,21 +272,29 @@ export const demoGroups: GroupBackend = {
     const chat = demoChat(chatId);
     demoAdmin(chat);
     delete chat.group!.inviteLink;
+    chat.group!.joinRequests = [];
     saveDemo();
   },
   async inspectInvite(invite) {
     const own = demo.conversations.find((chat) => chat.group?.inviteLink?.token === invite.token);
     if (own) {
       if (!demoLinkActive(own.group!.inviteLink!)) throw new Error(own.group!.inviteLink!.expiresAt && new Date(own.group!.inviteLink!.expiresAt) <= new Date() ? "410: group_link_expired" : "409: group_link_full");
-      return { chatId: own.id, name: own.title, photo: groupAvatar(own), members: own.personIds.length + 1, member: true, full: false };
+      const members = own.personIds.length + 1;
+      return { chatId: own.id, name: own.title, photo: groupAvatar(own), members, member: true, full: members >= GROUP_MEMBER_MAX, approval: own.group!.inviteLink!.approval, capacity: GROUP_MEMBER_MAX };
     }
     const joined = demo.conversations.find((chat) => chat.id === sampleId(invite));
-    return { chatId: sampleId(invite), name: SAMPLE_GROUP, photo: "", members: (joined?.personIds.length ?? sampleMembers().length) + (joined ? 1 : 0), member: !!joined, full: false };
+    // "full" in the token's last letters lets a demo link show a full group (20/20).
+    const full = !joined && invite.token.endsWith("FULL");
+    const members = full ? GROUP_MEMBER_MAX : (joined?.personIds.length ?? sampleMembers().length) + (joined ? 1 : 0);
+    return { chatId: sampleId(invite), name: SAMPLE_GROUP, photo: "", members, member: !!joined, full, approval: true, capacity: GROUP_MEMBER_MAX };
   },
   async joinInvite(invite, onWaiting) {
     const preview = await demoGroups.inspectInvite(invite);
     if (preview.member) return preview.chatId;
-    onWaiting?.();
+    if (preview.full) throw new Error("409: group_full");
+    // The sample group approves each person: an admin there accepts after a moment.
+    onWaiting?.("approval");
+    await new Promise((resolve) => setTimeout(resolve, DEMO_APPROVAL_MS));
     const people = sampleMembers();
     const chat: Conversation = {
       id: preview.chatId, personIds: people, title: SAMPLE_GROUP, unread: 0, messages: [],
@@ -263,9 +306,46 @@ export const demoGroups: GroupBackend = {
     saveDemo();
     return chat.id;
   },
+  async approveJoin(chatId, requestId) {
+    const chat = demoChat(chatId);
+    demoAdmin(chat);
+    const request = chat.group!.joinRequests?.find((entry) => entry.id === requestId);
+    if (!request) throw new Error("404: join_request_gone");
+    addJoiner(chat, request.personId, request.name);
+    chat.group!.joinRequests = chat.group!.joinRequests!.filter((entry) => entry.id !== requestId);
+    saveDemo();
+  },
+  async declineJoin(chatId, requestId) {
+    const chat = demoChat(chatId);
+    demoAdmin(chat);
+    chat.group!.joinRequests = (chat.group!.joinRequests ?? []).filter((entry) => entry.id !== requestId);
+    saveDemo();
+  },
 };
 
 const SAMPLE_GROUP = "Climbing crew";
+const DEMO_APPROVAL_MS = 1800;
+/** Demo: someone asks to join a group whose link you just made (the demo has no other people
+ * with links), so admins see the request with Accept and Decline. */
+function demoAskToJoin(chatId: string) {
+  setTimeout(() => {
+    const chat = demo.conversations.find((entry) => entry.id === chatId);
+    const link = chat?.group?.inviteLink;
+    if (!chat || !link || !demoLinkActive(link) || chat.personIds.length + 1 >= GROUP_MEMBER_MAX) return;
+    const person = demo.people.find((p) => !isDemoFiller(p) && !chat.personIds.includes(p.id));
+    if (!person) return;
+    link.joins += 1;
+    const request = { id: `request-${crypto.randomUUID()}`, personId: person.id, name: person.name, guest: false, approved: false };
+    if (link.approval) chat.group!.joinRequests = [...(chat.group!.joinRequests ?? []), request];
+    else addJoiner(chat, request.personId, request.name);
+    saveDemo();
+  }, DEMO_APPROVAL_MS);
+}
+function addJoiner(chat: Conversation, personId: string, name: string) {
+  if (chat.personIds.length + 1 >= GROUP_MEMBER_MAX) throw new Error("409: group_full");
+  chat.personIds = [...chat.personIds, personId];
+  stamp(chat, { type: "joined", via: "link", name }, personId);
+}
 const sampleId = (invite: GroupInvite) => `group-link-${invite.token.slice(0, 12)}`;
 const sampleMembers = () => demo.people.filter((person) => !isDemoFiller(person)).slice(0, 4).map((person) => person.id);
 function randomToken() {

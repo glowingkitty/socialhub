@@ -61,7 +61,9 @@ import { isRequestChat, REQUEST_CHAT_PREFIX, syncRequestChats } from "#lib/reque
 import { avatarSrc } from "#lib/media";
 import NewGroupDialog from "#lib/components/NewGroupDialog";
 import GroupInfo from "#lib/components/GroupInfo";
-import { canCreateGroups, chatAvatar, groupCandidates, groups, isGroup, systemText } from "#lib/group-chats";
+import GroupChatTop from "#lib/components/GroupChatTop";
+import { GroupInviteDialog } from "#lib/components/GroupInviteLink";
+import { canCreateGroups, chatAvatar, groupCandidates, groups, isGroup, isGroupAdmin, recentGroupCandidates, systemText } from "#lib/group-chats";
 import ChatMediaGrid from "#lib/components/ChatMediaGrid";
 import ChatMediaViewer from "#lib/components/ChatMediaViewer";
 import { adoptLocalChatMedia, isChatMediaFile, localChatMedia, prepareChatMedia, storeDemoChatMedia, type ChatItem, type PreparedChatMedia } from "#lib/chat-media";
@@ -108,6 +110,7 @@ export default function ChatsPage({
     groupInfo: false,
     /** The full-screen chat info page ("…" in the header). */
     chatInfo: false,
+    groupInvite: false,
     // The full-screen viewer of a chat photo or video.
     viewer: null as null | { messageId: string; index: number; once?: boolean },
     reply: null as Message | null,
@@ -992,6 +995,12 @@ export default function ChatsPage({
                   {remoteChats ? "End-to-end encrypted conversation" : "Demo conversation · saved on this device"}
                 </p>
                 {meetingLine && <p className="sc-chatspage system-line" data-system="meeting">{meetingLine}</p>}
+                {isGroup(selected) && isGroupAdmin(selected) ? (
+                  <GroupChatTop members={selected.personIds.length + 1} requests={selected.group?.joinRequests ?? []}
+                    onInvite={() => { state.groupInvite = true; }}
+                    onAccept={async (request) => { await groups().approveJoin(selected!.id, request); notify("Added to the group"); }}
+                    onDecline={async (request) => { await groups().declineJoin(selected!.id, request); notify("Request declined"); }} />
+                ) : null}
                 {selected.group?.pending ? (
                   <p role="status" className="sc-chatspage device-note group-pending">
                     This device is being added to the group. Open SocialHub on one of your other devices, or wait for an admin.
@@ -1243,6 +1252,7 @@ export default function ChatsPage({
       {state.newGroup ? (
         <NewGroupDialog
           people={groupCandidates("")}
+          recent={recentGroupCandidates()}
           onCreate={(name, ids, photo) => groups().create(name, ids, photo)}
           onCreated={(id) => {
             state.newGroup = false;
@@ -1301,6 +1311,16 @@ export default function ChatsPage({
           state.messageDialog = null;
         }}
       />}
+      {selected && state.groupInvite && isGroup(selected) ? (
+        <GroupInviteDialog groupName={selected.title} members={selected.personIds.length + 1} onNotice={notify}
+          onClose={() => { state.groupInvite = false; }}
+          actions={{
+            load: () => groups().inviteLink(selected!.id),
+            create: (options) => groups().createInviteLink(selected!.id, options),
+            update: (options) => groups().updateInviteLink(selected!.id, options),
+            revoke: () => groups().revokeInviteLink(selected!.id),
+          }} />
+      ) : null}
       {selected && state.groupInfo && isGroup(selected) ? (
         <GroupInfo
           chat={selected}

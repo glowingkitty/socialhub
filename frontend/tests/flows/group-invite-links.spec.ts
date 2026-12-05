@@ -16,11 +16,10 @@ async function createGroup(page: Page, name: string) {
   await page.getByRole('button', { name: 'Start a new chat' }).click();
   await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: /New group/ }).click();
   const dialog = page.getByRole('dialog', { name: 'New group' });
-  await dialog.getByRole('checkbox', { name: /^Lena/ }).click();
+  await dialog.getByLabel('Group name').fill(name);
   await dialog.getByRole('button', { name: 'Next' }).click();
-  const details = page.getByRole('dialog', { name: 'Name your group' });
-  await details.getByLabel('Group name').fill(name);
-  await details.getByRole('button', { name: 'Create group' }).click();
+  // Skip "Invite people": a group of one, people join by link.
+  await page.getByRole('dialog', { name: 'Invite people' }).getByRole('button', { name: 'Skip' }).click();
   await page.getByRole('link', { name: `Group info for ${name}` }).click();
 }
 
@@ -87,4 +86,82 @@ test('a turned-off link shows a clear message', async ({ page }) => {
   await expect(page.getByRole('alert')).toContainText('This invite link has expired');
   await page.getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+// Marco's corrections, 5 Dec 2026: "Invite people" at the top of the chat; "Approve each person
+// who joins" by default (Accept / Decline in the chat) or "Anyone with the link can join"; at
+// most 20 members with "Group is full (20/20)".
+test('invite people from the top of the chat; approval by default, then open joining', async ({ page }) => {
+  await createGroup(page, 'Garden club');
+  await info(page).getByRole('button', { name: 'Close group info' }).click();
+  const log = page.getByRole('log', { name: 'Messages' });
+  const entry = log.getByRole('button', { name: /Invite people/ });
+  await expect(entry).toBeVisible();
+  // It sits above every message: the first thing in the history after the encryption note.
+  const above = await entry.evaluate((el) => {
+    const created = [...el.closest('[role="log"]')!.querySelectorAll('*')].find((node) => node.textContent?.startsWith('You created the group'));
+    return !!created && !!(el.compareDocumentPosition(created) & Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+  expect(above).toBe(true);
+  await entry.click();
+  const view = page.getByRole('dialog', { name: 'Invite people' });
+  await expect(view.getByTestId('group-invite-url')).toHaveText(/\/g\/[A-Za-z0-9_-]{43}#k=/);
+  await expect(view.getByRole('img', { name: 'QR code to join Garden club' })).toBeVisible();
+  await expect(view.getByRole('button', { name: /Copy/ }).first()).toBeVisible();
+  const who = view.getByRole('radiogroup', { name: 'Who can join' });
+  await expect(who.getByRole('radio', { name: 'Approve each person who joins' })).toHaveAttribute('aria-checked', 'true');
+  await view.getByRole('button', { name: 'Close invite people' }).click();
+
+  // Someone asks (the demo sends one request): Accept / Decline in the chat, for admins.
+  const requests = log.getByRole('list', { name: 'Asking to join' });
+  await expect(requests.getByText(/wants to join via invite link/)).toBeVisible({ timeout: 10_000 });
+  const name = (await requests.locator('strong').first().textContent())!;
+  await requests.getByRole('button', { name: `Accept ${name}` }).click();
+  await expect(log.getByText(new RegExp(`${name} joined via invite link`))).toBeVisible();
+  await expect(requests).toHaveCount(0);
+  await expect(entry).toContainText('2/20 members');
+
+  // "Anyone with the link can join": the next person is added without a request.
+  await entry.click();
+  await who.getByRole('radio', { name: 'Anyone with the link can join' }).click();
+  await expect(who.getByRole('radio', { name: 'Anyone with the link can join' })).toHaveAttribute('aria-checked', 'true');
+  await view.getByRole('button', { name: 'Reset link' }).click();
+  await view.getByRole('group', { name: 'Reset the link' }).getByRole('button', { name: 'Reset link' }).click();
+  await view.getByRole('button', { name: 'Close invite people' }).click();
+  await expect(entry).toContainText('3/20 members', { timeout: 10_000 });
+  await expect(log.getByRole('list', { name: 'Asking to join' })).toHaveCount(0);
+});
+
+test('declining a request removes it without adding anyone', async ({ page }) => {
+  await createGroup(page, 'Quiet room');
+  await info(page).getByRole('button', { name: 'Close group info' }).click();
+  const log = page.getByRole('log', { name: 'Messages' });
+  await log.getByRole('button', { name: /Invite people/ }).click();
+  await page.getByRole('dialog', { name: 'Invite people' }).getByRole('button', { name: 'Close invite people' }).click();
+  const requests = log.getByRole('list', { name: 'Asking to join' });
+  await expect(requests.getByText(/wants to join via invite link/)).toBeVisible({ timeout: 10_000 });
+  const name = (await requests.locator('strong').first().textContent())!;
+  await requests.getByRole('button', { name: `Decline ${name}` }).click();
+  await expect(requests).toHaveCount(0);
+  await expect(log.getByRole('button', { name: /Invite people/ })).toContainText('1/20 members');
+});
+
+test('a full group says "Group is full (20/20)" and the link admits no one', async ({ page }) => {
+  await page.goto(`/g/${token.slice(0, -4)}FULL#k=${key}`);
+  const sheet = page.getByRole('dialog', { name: 'Climbing crew' });
+  await expect(sheet.getByRole('alert')).toContainText('Group is full (20/20)');
+  await expect(sheet.getByRole('button', { name: 'Join group' })).toBeDisabled();
+});
+
+test('joining a group that approves each person waits for an admin', async ({ page }) => {
+  await page.goto(`/g/${token}#k=${key}`);
+  const sheet = page.getByRole('dialog', { name: 'Climbing crew' });
+  await expect(sheet.getByText('An admin approves each person who joins.')).toBeVisible();
+  if (await sheet.getByLabel('Your name').isVisible()) {
+    await sheet.getByLabel('Your name').fill('Anna');
+    await sheet.getByRole('checkbox', { name: /I accept the Terms of Use/ }).check();
+  }
+  await sheet.getByRole('button', { name: 'Join group' }).click();
+  await expect(sheet.getByRole('status')).toContainText('Waiting for an admin to accept you');
+  await expect(page.getByRole('log', { name: 'Messages' }).getByText(/joined via invite link/)).toBeVisible();
 });
