@@ -385,7 +385,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     // MARK: Contacts (iOS AppModel+AddContact)
 
     func searchSocialHub(_ text: String) -> [Person] {
-        ContactInput.searchSocialHub(text, people: allPeople + directoryProfiles)
+        ContactInputClassifier.searchSocialHub(text, people: allPeople + directoryProfiles)
     }
 
     @discardableResult
@@ -847,6 +847,6 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
 extension Person {
     /// A commenter without a profile on this watch: their name and a generated picture.
     static func placeholder(_ name: String) -> Person {
-        LiveMirror.live(id: "name:\(name)", name: name, handle: "")
+        Person.live(id: "name:\(name)", name: name, handle: "")
     }
 }

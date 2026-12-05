@@ -105,8 +105,9 @@ dd="$out/dd"
 echo "[mac] build-for-testing (watchOS Simulator)"
 if ! xcodebuild build-for-testing -project apple/SocialHub.xcodeproj -scheme SocialHubWatch \
     -destination 'generic/platform=watchOS Simulator' -derivedDataPath "$dd" CODE_SIGNING_ALLOWED=NO \
+    -IDEBuildingContinueBuildingAfterErrors=YES SWIFT_COMPILATION_MODE=wholemodule \
     > "$out/build.log" 2>&1; then
-  grep -E 'error:|\*\* BUILD FAILED' "$out/build.log" | sort -u | head -60
+  grep -E 'error:|\*\* BUILD FAILED' "$out/build.log" | sort -u | head -150
   exit 2
 fi
 echo "[mac] build succeeded"
