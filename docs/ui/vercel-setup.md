@@ -1,6 +1,20 @@
 # Separate Vercel UI testing project
 
-## Current staging deployment, 5 December 2026 (voice messages: hold to record)
+## Current staging deployment, 5 December 2026 (profile verification: smaller models, picture change)
+
+Browser bundle `index-DZG6-0fV.js` (`dpl_FQ5F7hCACeJBsRhFsRaDypTp1oMV`) and the Rust API at `73dad15c`
+(migration `0046_previous_private_image`). Built from the group-links revision `8ec4891f` plus only
+the verification commits (`6de0746f` … `00ce726e`; worktree `.local/staging/wt-verify`, script
+`.local/staging/deploy-verify.sh`, rollback images `socialhub-staging-{server,web}:before-verify`).
+Face check: YuNet + packed SFace in Rust/WASM (MediaPipe removed); over the wire 9.26 MB (WASM
+2.85 MB, SFace 6.21 MB, YuNet 0.20 MB, brotli). The [fixture demo](https://socialhub-ui-demo.vercel.app/#people)
+serves the same web source (`index-DWgnlZKq.js`, built with `VITE_BACKEND_MODE=off`,
+`VITE_SOCIALHUB_MEDIA=full`, `--prebuilt --prod`). See [profile verification](../specs/profile-verification.md).
+`E2B web-core passed 38a8d4eee9a9 13m40s`, `E2B playwright passed 38a8d4eee9a9 2m30s`,
+`E2B rust-test passed 91987d80f76a 30m08s`, `E2B frontend passed eacfed3a2d24 1m39s`,
+`E2B rust-lint passed eacfed3a2d24 1m49s`.
+
+## Earlier staging deployment, 5 December 2026 (voice messages: hold to record)
 
 Browser bundle `index-ChFm8bb5.js` (`dpl_45kGL9oSefZJUMjwVDmtndsMpxBv`), web only; the Rust API stays
 at `4b48877`. Built from `821ae88`: the deployed revision `8a97ae2` plus only the voice web files of
