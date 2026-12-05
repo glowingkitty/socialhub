@@ -1,8 +1,11 @@
 # German community catalog
 
 Initial listings checked on 4 December 2026. Venue addresses come from the venue operators.
-[Mapall.space](https://mapall.space/) and the [EU makerspace directory](https://cop-demos.jrc.ec.europa.eu/eu-makerspaces)
-were used for discovery. Pins use operator coordinates where available and OpenStreetMap address
+Places were first found by browsing [Mapall.space](https://mapall.space/) and the
+[EU makerspace directory](https://cop-demos.jrc.ec.europa.eu/eu-makerspaces); no data was copied
+from either (each fact comes from the operator's own site). The Europe-wide spaces now come from
+open sources: [community-spaces-europe.md](community-spaces-europe.md). Upcoming events:
+[community-events.md](community-events.md). Pins use operator coordinates where available and OpenStreetMap address
 data elsewhere. A map pin is the default card image.
 
 ## Spaces
