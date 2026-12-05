@@ -16,6 +16,8 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("chat_media_retirements", "owner_id"),
     ("contact_invites", "owner_id"),
     ("audience_grants", "recipient_id"),
+    ("audience_links", "owner_id"),
+    ("audience_links", "peer_id"),
     ("archive_grants", "recipient_id"),
     ("challenges", "account_id"),
     ("connection_requests", "sender_id"),

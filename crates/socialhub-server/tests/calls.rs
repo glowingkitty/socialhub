@@ -31,8 +31,8 @@ fn user(s: &System, name: &str, paid: bool) -> Sdk {
 
 /// A QR-connected pair with a direct chat both have joined.
 fn pair(s: &System, a: &str, b: &str) -> (Sdk, Sdk, String) {
-    let mut alice = user(&s, a, false);
-    let mut bob = user(&s, b, false);
+    let mut alice = user(s, a, false);
+    let mut bob = user(s, b, false);
     connect(&mut alice, &mut bob);
     bob.publish_device().unwrap();
     let chat = alice.create_chat(&[id(&bob.account)]).unwrap();

@@ -80,9 +80,18 @@ fn grants_are_hybrid_and_a_server_that_hides_the_pq_identity_cannot_downgrade_th
     let mut b = s.user_adapter("pq_reader", true, "openmls-pq");
     connect(&mut a, &mut b);
     b.share_audiences().unwrap();
-    // Every audience grant either way is an X-Wing grant.
-    assert_eq!(grant_versions(&s, &id(&b.account)), json!(["2"]));
-    assert_eq!(grant_versions(&s, &id(&a.account)), json!(["2"]));
+    // Every audience grant either way is sealed under a link key that went out in an X-Wing
+    // grant (one per connection).
+    assert_eq!(grant_versions(&s, &id(&b.account)), json!(["3"]));
+    assert_eq!(grant_versions(&s, &id(&a.account)), json!(["3"]));
+    assert_eq!(
+        s.json("SELECT json_agg(DISTINCT (packet->'message'->'grant'->>'v')) FROM audience_links WHERE pq"),
+        json!(["2"])
+    );
+    assert_eq!(
+        s.count("SELECT count(*) FROM audience_links WHERE NOT pq"),
+        0
+    );
     let post = a.post("sealed for the met audience", "met", None).unwrap();
     assert_eq!(
         post_body(&mut b, &id(&post))["text"],
@@ -395,4 +404,61 @@ fn classical_fallback_packages_stay_few_and_chats_with_older_clients_stay_classi
     old.sync_chat(&chat).unwrap();
     a.send_chat(&chat, "classical for an older client").unwrap();
     assert_eq!(messages(&mut old, &chat), ["classical for an older client"]);
+}
+
+#[test]
+fn rotations_reuse_one_hybrid_link_per_reader_and_the_server_checks_every_link_grant() {
+    let s = System::new();
+    let mut a = s.user_adapter("link_author", true, "openmls-pq");
+    let mut b = s.user_adapter("link_reader", true, "openmls-pq");
+    let mut c = s.user_adapter("link_other", true, "openmls-pq");
+    connect(&mut a, &mut b);
+    connect(&mut a, &mut c);
+    a.share_audiences().unwrap();
+    let aid = id(&a.account);
+    let links = format!("SELECT count(*) FROM audience_links WHERE owner_id='{aid}'");
+    assert_eq!(s.count(&links), 2, "one link per connection");
+    let first = a.post("before the removal", "met", None).unwrap();
+    assert_eq!(post_body(&mut b, &id(&first))["text"], "before the removal");
+
+    // Removing c rotates the met key: b's new grant reuses b's link (no new KEM grant), and the
+    // new version still counts as post-quantum.
+    delete(&mut a, &format!("/connections/{}", id(&c.account))).unwrap();
+    a.share_audiences().unwrap();
+    assert_eq!(s.count(&links), 2);
+    let after = a.post("after the removal", "met", None).unwrap();
+    assert_eq!(post_body(&mut b, &id(&after))["text"], "after the removal");
+    assert_eq!(
+        s.count(&format!("SELECT count(*) FROM audience_epochs WHERE owner_id='{aid}' AND kind='met' AND signed_manifest->'message'->>'pq'='true'")),
+        2
+    );
+    assert!(c.get(&format!("/posts/{}", id(&after))).is_err());
+    // A second device of b opens the link from the server's signed link packet.
+    let mut b2 = s.client();
+    sign_in(&mut b2, &email(&s, "link_reader"), PASSWORD).unwrap();
+    assert_eq!(post_body(&mut b2, &id(&after))["text"], "after the removal");
+
+    // The server refuses a v3 grant whose link is not the author's link to that reader, or that
+    // carries a signature, so nobody can pass off one reader's link for another.
+    let epoch: String = s.json(&format!("SELECT to_json(id) FROM audience_epochs WHERE owner_id='{aid}' AND kind='met' ORDER BY version DESC LIMIT 1")).as_str().unwrap().to_owned();
+    let packet = s.json(&format!(
+        "SELECT packet FROM audience_grants WHERE epoch_id='{epoch}' AND recipient_id='{}'",
+        id(&b.account)
+    ));
+    let mut forged = packet.clone();
+    let other_link = s.json(&format!(
+        "SELECT to_json(id) FROM audience_links WHERE owner_id='{aid}' AND peer_id='{}'",
+        id(&c.account)
+    ));
+    forged["message"]["grant"]["link"] = other_link;
+    fail(
+        a.post_json(&format!("/audiences/{epoch}/grants"), forged),
+        "unknown_audience_link",
+    );
+    let mut signed = packet.clone();
+    signed["signature"] = json!("AAAA");
+    fail(
+        a.post_json(&format!("/audiences/{epoch}/grants"), signed),
+        "unknown_audience_link",
+    );
 }

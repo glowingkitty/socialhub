@@ -10,6 +10,15 @@
 //! promoted friend). Changing the list rotates the close-friends key for every met
 //! connection at once (one packet each, ≈ 0.3 s for 1,000 people), so neither a promotion nor
 //! a demotion stands out.
+//!
+//! Link keys (docs/reports/post-quantum.md §7): each connection gets one random link key, sent
+//! once in a signed grant (a hybrid X-Wing grant when they have a PQ identity) and kept by the
+//! author sealed with the master key. A version's key then goes to each reader sealed under
+//! that reader's link key (grant v3, XChaCha20-Poly1305 bound to author, reader and version),
+//! about 400 bytes instead of 2 KB and no per-reader KEM or signature. The protection is the
+//! same: only the author and that reader hold the link key, a removed reader gets no grant
+//! for any later version, and anyone who could open the link could already open every grant to
+//! that reader.
 use crate::{array, crypto, digest, purpose, text, uid, Client, Transport};
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::{json, Value};
@@ -187,7 +196,9 @@ impl<T: Transport> Client<T> {
         if let Some(c) = &chain {
             manifest["previous"] = c.clone();
         }
+        self.ensure_links(peers)?;
         let mut packets: Vec<Value> = Vec::with_capacity(peers.len());
+        let mut all_pq = true;
         for c in peers {
             let p = &c["peer"];
             let real = kind == "met" || p["id"].as_str().is_some_and(|i| members.contains(i));
@@ -196,17 +207,18 @@ impl<T: Transport> Client<T> {
             } else {
                 crypto(json!({}), "random_key")?["key"].clone()
             };
-            packets.push(self.grant_packet(
-                &k,
+            let (packet, pq) = self.audience_packet(
                 p,
+                &k,
                 purpose(
                     "audience-grant",
                     json!({"author_id":self.account["id"],"recipient_id":p["id"],"epoch_id":id}),
                 ),
-            )?);
+            )?;
+            all_pq &= pq;
+            packets.push(packet);
         }
-        // Whether every grant of this version is hybrid (PQ catch-up rotation, `pq.rs`).
-        let all_pq = packets.iter().all(|p| p["message"]["grant"]["v"] == 2);
+        // Whether every grant of this version is post-quantum (PQ catch-up rotation, `pq.rs`).
         if all_pq {
             manifest["pq"] = json!(true);
         }
@@ -223,6 +235,129 @@ impl<T: Transport> Client<T> {
         Ok(
             json!({"id":id,"kind":kind,"version":old+1,"owner_envelope":owner,"manifest":self.packet(manifest,false)?}),
         )
+    }
+
+    /// Make sure every connection in `peers` has a usable link key: one exists, and it is
+    /// hybrid if they have a PQ identity (a classical link is replaced once they do). Links
+    /// another device of this account made are loaded first; the rest are created and sent
+    /// (2,000 per request).
+    pub(crate) fn ensure_links(&mut self, peers: &[Value]) -> Result<()> {
+        let needs = |c: &Self, peer: &Value| {
+            let link = &c.state["audience_links"][peer["id"].as_str().unwrap_or_default()];
+            !(link.is_object() && (link["pq"] == true || !c.peer_has_pq(peer)))
+        };
+        if !peers.iter().any(|c| needs(self, &c["peer"])) {
+            return Ok(());
+        }
+        self.load_own_links()?;
+        let missing: Vec<Value> = peers
+            .iter()
+            .map(|c| c["peer"].clone())
+            .filter(|p| needs(self, p))
+            .collect();
+        let mut items = Vec::with_capacity(missing.len());
+        for peer in &missing {
+            let id = uid();
+            let peer_id = text(&peer["id"])?.to_owned();
+            let key = crypto(json!({}), "random_key")?["key"].clone();
+            let context = purpose(
+                "audience-link",
+                json!({"author_id":self.account["id"],"recipient_id":peer_id,"link_id":id}),
+            );
+            let packet = self.grant_packet(&key, peer, context)?;
+            let pq = packet["message"]["grant"]["v"] == 2;
+            let owner_envelope = crypto(
+                json!({"key":self.master,"plaintext":key,"context":self.link_owner_context(&id, &peer_id)}),
+                "seal",
+            )?;
+            items.push((
+                json!({"id":id,"peer_id":peer_id,"packet":packet,"owner_envelope":owner_envelope}),
+                json!({"id":id,"key":key,"pq":pq}),
+            ));
+        }
+        for chunk in items.chunks(2000) {
+            let links: Vec<Value> = chunk.iter().map(|(l, _)| l.clone()).collect();
+            self.post_json("/audiences/links", json!({ "links": links }))?;
+            for (link, entry) in chunk {
+                self.state["audience_links"][text(&link["peer_id"])?] = entry.clone();
+            }
+        }
+        self.persist()
+    }
+
+    /// This account's links from the server (made by any of its devices), opened with the
+    /// master key. A hybrid link wins over a classical one for the same connection.
+    fn load_own_links(&mut self) -> Result<()> {
+        let r = self.get("/audiences/links")?;
+        for l in array(&r["links"])? {
+            let (id, peer) = (text(&l["id"])?, text(&l["peer_id"])?);
+            let current = &self.state["audience_links"][peer];
+            if current["id"] == l["id"] || (current["pq"] == true && l["pq"] != true) {
+                continue;
+            }
+            let key = crypto(
+                json!({"key":self.master,"envelope":l["owner_envelope"],"context":self.link_owner_context(id, peer)}),
+                "open",
+            )?["plaintext"]
+                .clone();
+            self.state["audience_links"][peer] = json!({"id":id,"key":key,"pq":l["pq"] == true});
+        }
+        Ok(())
+    }
+    fn link_owner_context(&self, link_id: &str, peer_id: &str) -> Value {
+        purpose(
+            "audience-link-owner",
+            json!({"owner_id":self.account["id"],"recipient_id":peer_id,"link_id":link_id}),
+        )
+    }
+
+    /// The packet that carries `key` to `peer` for an audience version, and whether it is
+    /// post-quantum. With a usable link key: a v3 grant sealed under it (unsigned; the AEAD and
+    /// the signed link authenticate it). Otherwise a signed grant to their receiving key.
+    pub(crate) fn audience_packet(
+        &self,
+        peer: &Value,
+        key: &Value,
+        context: Value,
+    ) -> Result<(Value, bool)> {
+        let link = &self.state["audience_links"][text(&peer["id"])?];
+        if link.is_object() && (link["pq"] == true || !self.peer_has_pq(peer)) {
+            let sealed = crypto(
+                json!({"key":link["key"],"plaintext":key,"context":context}),
+                "seal",
+            )?;
+            let grant = json!({"v":3,"link":link["id"],"nonce":sealed["nonce"],"ciphertext":sealed["ciphertext"]});
+            return Ok((
+                json!({"message":{"context":context,"grant":grant},"signature":""}),
+                link["pq"] == true,
+            ));
+        }
+        let packet = self.grant_packet(key, peer, context)?;
+        let pq = packet["message"]["grant"]["v"] == 2;
+        Ok((packet, pq))
+    }
+
+    /// A reader's link key from `author`: from this device's cache, or from the signed link
+    /// packet the server returns with a v3 grant (checked against its context and signature,
+    /// then opened with this account's receiving key).
+    pub(crate) fn link_key(
+        &mut self,
+        author: &Value,
+        packet: &Value,
+        link_id: &str,
+    ) -> Result<Value> {
+        if let Some(key) = self.state["link_keys"][link_id].as_str() {
+            return Ok(json!(key));
+        }
+        let expected = purpose(
+            "audience-link",
+            json!({"author_id":author["id"],"recipient_id":self.account["id"],"link_id":link_id}),
+        );
+        ensure!(packet["message"]["context"] == expected, "wrong_grant");
+        crate::verify_packet(author, packet)?;
+        let key = self.open_grant(&packet["message"]["grant"], &expected)?;
+        self.state["link_keys"][link_id] = key.clone();
+        Ok(key)
     }
 
     /// The key a missing grant carries: the real key for met, and for close friends only for

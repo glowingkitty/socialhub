@@ -75,6 +75,20 @@ export class Client {
   openGrant(grant,context) {
     return crypt('grant_open',{private_key:this.vault.receiving.private_key,...(this.vault.receiving_pq?{pq_private_key:this.vault.receiving_pq.private_key}:{}),grant,context}).key;
   }
+  // An audience grant entry: v1/v2 signed grants, or v3 sealed under this reader's link key
+  // (the signed link packet comes with it; docs/reports/post-quantum.md §7).
+  openAudienceGrant(entry,author,context) {
+    const grant=entry.packet.message.grant;
+    if(grant.v!==3){crypt('verify',{public_key:author.signing_public_key,...entry.packet});return this.openGrant(grant,context);}
+    this.linkKeys??={};
+    if(!this.linkKeys[grant.link]) {
+      const linkContext=ctx('audience-link',{author_id:author.id,recipient_id:this.account.id,link_id:grant.link});
+      if(!entry.link||digest(linkContext)!==digest(entry.link.message.context))throw new Error('wrong_grant');
+      crypt('verify',{public_key:author.signing_public_key,...entry.link});
+      this.linkKeys[grant.link]=this.openGrant(entry.link.message.grant,linkContext);
+    }
+    return crypt('open',{key:this.linkKeys[grant.link],envelope:{v:1,nonce:grant.nonce,ciphertext:grant.ciphertext},context}).plaintext;
+  }
   async person(identifier) {return this.pin(await this.call('GET','/people/'+identifier));}
   createBundle(password) {
     const account_id=id();this.master=crypt('random_key').key;
@@ -182,8 +196,7 @@ export class Client {
     const entry=(await this.call('GET','/audiences/grants?epoch_ids='+epoch_id)).grants[0];if(!entry)throw new Error('audience_key_unavailable');
     const author=this.pin(entry.author),context=ctx('audience-grant',{author_id,recipient_id:this.account.id,epoch_id});
     if(digest(context)!==digest(entry.packet.message.context))throw new Error('wrong_grant');
-    crypt('verify',{public_key:author.signing_public_key,...entry.packet});
-    const key=this.openGrant(entry.packet.message.grant,context);
+    const key=this.openAudienceGrant(entry,author,context);
     this.audienceCache[epoch_id]=key;return key;
   }
   async post(text,audience='public',parent_id=null) {
@@ -227,8 +240,7 @@ export class Client {
     if(ids.length)for(const entry of (await this.call('GET','/audiences/grants?epoch_ids='+ids.join(','))).grants) {
       const author=this.pin(entry.author),context=ctx('audience-grant',{author_id:author.id,recipient_id:this.account.id,epoch_id:entry.epoch_id});
       if(digest(context)!==digest(entry.packet.message.context))throw new Error('wrong_grant');
-      crypt('verify',{public_key:author.signing_public_key,...entry.packet});
-      this.audienceCache[entry.epoch_id]=this.openGrant(entry.packet.message.grant,context);
+      this.audienceCache[entry.epoch_id]=this.openAudienceGrant(entry,author,context);
     }
     return Promise.all(posts.map(p=>this.readPost(p)));
   }

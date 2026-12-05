@@ -695,7 +695,15 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
     )
     .await?;
 
-    // 5. Audiences: own key versions and every grant to or from this identity.
+    // 5. Audiences: own key versions, link keys and every grant to or from this identity.
+    step(
+        c,
+        &mut counts,
+        "audience_links",
+        "DELETE FROM audience_links WHERE owner_id=$1 OR peer_id=$1",
+        id,
+    )
+    .await?;
     step(c, &mut counts, "audience_grants", "DELETE FROM audience_grants WHERE recipient_id=$1 OR epoch_id IN (SELECT id FROM audience_epochs WHERE owner_id=$1)", id).await?;
     step(
         c,

@@ -883,6 +883,7 @@ impl<T: Transport> Client<T> {
                     .and_then(|e| e["id"].as_str().map(str::to_owned))
             })
             .collect();
+        self.ensure_links(&peers)?;
         let mut items = Vec::with_capacity(missing.len());
         // Kinds whose current, all-hybrid version would need an X25519 grant (a connection on
         // an older client): the server refuses that, so the version is rotated instead.
@@ -892,8 +893,8 @@ impl<T: Transport> Client<T> {
             let peer = self.state["peers"][recipient].clone();
             ensure!(!peer.is_null(), "connection_unknown");
             let key = self.grant_key_for(epoch, latest_close.as_deref(), recipient, &members)?;
-            let packet = self.grant_packet(&key,&peer,purpose("audience-grant",json!({"author_id":self.account["id"],"recipient_id":recipient,"epoch_id":epoch_id})))?;
-            if packet["message"]["grant"]["v"] != 2 {
+            let (packet, pq) = self.audience_packet(&peer,&key,purpose("audience-grant",json!({"author_id":self.account["id"],"recipient_id":recipient,"epoch_id":epoch_id})))?;
+            if !pq {
                 if current.contains(epoch_id) && epoch["manifest"]["message"]["pq"] == true {
                     let kind = if epoch["kind"] == "close" {
                         "close"
@@ -951,8 +952,20 @@ impl<T: Transport> Client<T> {
             json!({"author_id":author_id,"recipient_id":self.account["id"],"epoch_id":entry["epoch_id"]}),
         );
         ensure!(packet["message"]["context"] == expected, "wrong_grant");
-        verify_packet(&author, packet)?;
-        let key = self.open_grant(&packet["message"]["grant"], &expected)?;
+        let grant = &packet["message"]["grant"];
+        let key = if grant["v"] == 3 {
+            // Sealed under this reader's link key (`audience.rs`): the AEAD, bound to author,
+            // reader and version, authenticates it.
+            let link = self.link_key(&author, &entry["link"], text(&grant["link"])?)?;
+            crypto(
+                json!({"key":link,"envelope":{"v":1,"nonce":grant["nonce"],"ciphertext":grant["ciphertext"]},"context":expected}),
+                "open",
+            )?["plaintext"]
+                .clone()
+        } else {
+            verify_packet(&author, packet)?;
+            self.open_grant(grant, &expected)?
+        };
         // Close friends: a packet holds the real key or a decoy; the signed key check tells.
         let manifest = self.epoch_manifest(&author, entry)?;
         let epoch_id = text(&entry["epoch_id"])?.to_owned();

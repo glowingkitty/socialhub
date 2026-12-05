@@ -285,6 +285,8 @@ pub fn router() -> Router<AppState> {
         .route("/audiences/grants", get(grants))
         .route("/audiences/grants/batch", post(grants_batch))
         .route("/audiences/of/{author_id}", get(author_epochs))
+        // Link keys: one hybrid grant per connection, once (clients send 2,000 per request).
+        .route("/audiences/links", post(links_create).get(links_own))
         .route("/posts", post(post_create))
         .route(
             "/posts/{id}",
@@ -987,8 +989,47 @@ async fn validate_grant(
 ) -> Result<String> {
     let recipient = grant_recipient(a, e, p)?;
     let peer = connection(c, &a.id, &recipient).await?;
-    authorize_grant(a, e, p, peer.as_ref())?;
+    let links = links_of(c, &a.id, std::iter::once(p)).await?;
+    authorize_grant(a, e, p, peer.as_ref(), &links)?;
     Ok(recipient)
+}
+/// The author's audience links a set of grants refer to: link id → (peer, hybrid).
+type Links = HashMap<String, (String, bool)>;
+async fn links_of<'a>(
+    c: &mut PgConnection,
+    owner: &str,
+    packets: impl Iterator<Item = &'a SignedPacket>,
+) -> Result<Links> {
+    let ids: Vec<String> = packets
+        .filter(|p| p.message["grant"]["v"] == 3)
+        .filter_map(|p| p.message["grant"]["link"].as_str().map(str::to_owned))
+        .collect::<HashSet<_>>()
+        .into_iter()
+        .collect();
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    Ok(sqlx::query_as::<_, (String, String, bool)>(
+        "SELECT id, peer_id, pq FROM audience_links WHERE owner_id=$1 AND id=ANY($2)",
+    )
+    .bind(owner)
+    .bind(&ids)
+    .fetch_all(&mut *c)
+    .await?
+    .into_iter()
+    .map(|(id, peer, pq)| (id, (peer, pq)))
+    .collect())
+}
+/// Is this grant post-quantum: a hybrid X-Wing grant (v2), or sealed under a link key that
+/// itself went out in a hybrid grant (v3)?
+fn grant_pq(p: &SignedPacket, links: &Links) -> bool {
+    let g = &p.message["grant"];
+    g["v"] == 2
+        || (g["v"] == 3
+            && g["link"]
+                .as_str()
+                .and_then(|l| links.get(l))
+                .is_some_and(|(_, pq)| *pq))
 }
 fn grant_recipient(a: &Account, e: &Epoch, p: &SignedPacket) -> Result<String> {
     p.validate()?;
@@ -1013,6 +1054,7 @@ fn authorize_grant(
     e: &Epoch,
     p: &SignedPacket,
     peer: Option<&Connection>,
+    links: &Links,
 ) -> Result<()> {
     let peer = peer.ok_or_else(|| ApiError::new(403, "grant_not_authorized"))?;
     if !peer.active
@@ -1024,6 +1066,18 @@ fn authorize_grant(
             }
     {
         return Err(ApiError::new(403, "grant_not_authorized"));
+    }
+    if p.message["grant"]["v"] == 3 {
+        // Sealed under the link key only the author and this recipient hold, so the AEAD
+        // authenticates it; no per-grant signature (the link itself went out signed).
+        let link = link_grant(&p.message["grant"])?;
+        let recipient = p.message["context"]["recipient_id"].as_str();
+        if !p.signature.is_empty()
+            || links.get(link).map(|(peer, _)| Some(peer.as_str())) != Some(recipient)
+        {
+            return Err(ApiError::invalid("unknown_audience_link"));
+        }
+        return Ok(());
     }
     envelope(&p.message["grant"], true)?;
     verify(&a.signing_public_key, &p.message, &p.signature)?;
@@ -1145,8 +1199,9 @@ async fn epoch_create(
         }
         manifest["previous"] = previous.clone();
     }
+    let links = links_of(&mut tx, &a.id, d.grants.iter()).await?;
     if d.pq == Some(true) {
-        if d.grants.iter().any(|p| p.message["grant"]["v"] != 2) {
+        if d.grants.iter().any(|p| !grant_pq(p, &links)) {
             return Err(ApiError::invalid("pq_flag_mismatch"));
         }
         manifest["pq"] = json!(true);
@@ -1175,7 +1230,7 @@ async fn epoch_create(
     let mut packets = Vec::with_capacity(d.grants.len());
     for p in &d.grants {
         let id = grant_recipient(&a, &e, p)?;
-        authorize_grant(&a, &e, p, connections.get(&id))?;
+        authorize_grant(&a, &e, p, connections.get(&id), &links)?;
         if !granted.insert(id.clone()) {
             return Err(ApiError::invalid("duplicate_recipient"));
         }
@@ -1298,18 +1353,19 @@ async fn grants_batch(
             current.insert(e.id.clone(), e.version);
         }
     }
+    let links = links_of(&mut tx, &a.id, d.grants.iter().map(|g| &g.packet)).await?;
     let mut pairs = HashSet::new();
     let mut items = Vec::with_capacity(d.grants.len());
     for g in &d.grants {
         let e = &epochs[&g.epoch_id];
         if current.contains_key(&e.id)
             && e.signed_manifest["message"]["pq"] == true
-            && g.packet.message["grant"]["v"] != 2
+            && !grant_pq(&g.packet, &links)
         {
             return Err(ApiError::new(409, "pq_audience_version"));
         }
         let recipient = grant_recipient(&a, e, &g.packet)?;
-        authorize_grant(&a, e, &g.packet, connections.get(&recipient))?;
+        authorize_grant(&a, e, &g.packet, connections.get(&recipient), &links)?;
         if !pairs.insert((g.epoch_id.clone(), recipient.clone())) {
             return Err(ApiError::invalid("duplicate_recipient"));
         }
@@ -1379,7 +1435,11 @@ async fn grants(
             .bind(&a.id)
             .fetch_one(&mut *c)
             .await?;
-            out.push(json!({"epoch_id":e.id,"kind":e.kind,"version":e.version,"manifest":e.signed_manifest,"packet":p,"author":public(&account(&mut c,&e.owner_id,false).await?)}));
+            let mut entry = json!({"epoch_id":e.id,"kind":e.kind,"version":e.version,"manifest":e.signed_manifest,"packet":p,"author":public(&account(&mut c,&e.owner_id,false).await?)});
+            if let Some(link) = link_for(&mut c, &a.id, &entry["packet"]).await? {
+                entry["link"] = link;
+            }
+            out.push(entry);
         }
     }
     Ok(Json(json!({"grants":out})))
@@ -2497,8 +2557,119 @@ async fn author_epochs(
         .bind(&q.kind)
         .fetch_all(&s.pool)
         .await?;
+    let mut out = Vec::with_capacity(rows.len());
+    let mut c = s.pool.acquire().await?;
+    for (id, version, manifest, packet) in rows {
+        let mut entry = json!({"epoch_id":id,"kind":q.kind,"version":version,"manifest":manifest,"packet":packet});
+        if let Some(link) = link_for(&mut c, &a.id, &entry["packet"]).await? {
+            entry["link"] = link;
+        }
+        out.push(entry);
+    }
+    Ok(Json(json!({ "epochs": out })))
+}
+/// The signed link packet a v3 grant to `reader` refers to (only the reader's own links).
+async fn link_for(c: &mut PgConnection, reader: &str, packet: &Value) -> Result<Option<Value>> {
+    let grant = &packet["message"]["grant"];
+    let Some(link) = grant["link"].as_str().filter(|_| grant["v"] == 3) else {
+        return Ok(None);
+    };
+    Ok(
+        sqlx::query_scalar("SELECT packet FROM audience_links WHERE id=$1 AND peer_id=$2")
+            .bind(link)
+            .bind(reader)
+            .fetch_optional(&mut *c)
+            .await?,
+    )
+}
+
+#[derive(Deserialize)]
+struct LinkItem {
+    id: String,
+    peer_id: String,
+    packet: SignedPacket,
+    owner_envelope: Value,
+}
+#[derive(Deserialize)]
+struct LinkBatch {
+    links: Vec<LinkItem>,
+}
+/// Create audience links (docs/reports/post-quantum.md §7): per connection a link key sent once
+/// in a signed grant (hybrid when the connection has a PQ identity). Up to 10,000 per request.
+async fn links_create(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<LinkBatch>,
+) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    if d.links.is_empty() || d.links.len() > 10_000 {
+        return Err(ApiError::invalid("invalid_batch"));
+    }
+    let mut tx = s.pool.begin().await?;
+    let a = account(&mut tx, &a.id, true).await?;
+    let active: HashSet<String> =
+        sqlx::query_scalar("SELECT peer_id FROM connections WHERE owner_id=$1 AND active")
+            .bind(&a.id)
+            .fetch_all(&mut *tx)
+            .await?
+            .into_iter()
+            .collect();
+    let mut seen = HashSet::new();
+    let (mut ids, mut peers, mut packets, mut envelopes, mut pqs) =
+        (vec![], vec![], vec![], vec![], vec![]);
+    for l in &d.links {
+        opaque_id(&l.id)?;
+        opaque_id(&l.peer_id)?;
+        if !active.contains(&l.peer_id) {
+            return Err(ApiError::new(403, "grant_not_authorized"));
+        }
+        if !seen.insert(l.id.clone()) {
+            return Err(ApiError::invalid("duplicate_link"));
+        }
+        l.packet.validate()?;
+        let m = &l.packet.message;
+        if !exact(m, &["context", "grant"])
+            || m["context"]
+                != json!({"purpose":"audience-link","author_id":a.id,"recipient_id":l.peer_id,"link_id":l.id})
+        {
+            return Err(ApiError::invalid("invalid_grant_context"));
+        }
+        envelope(&m["grant"], true)?;
+        verify(&a.signing_public_key, m, &l.packet.signature)?;
+        envelope(&l.owner_envelope, false)?;
+        ids.push(l.id.clone());
+        peers.push(l.peer_id.clone());
+        packets.push(l.packet.value().to_string());
+        envelopes.push(l.owner_envelope.to_string());
+        pqs.push(m["grant"]["v"] == 2);
+    }
+    let created: Vec<String> = sqlx::query_scalar("INSERT INTO audience_links(id,owner_id,peer_id,packet,owner_envelope,pq) SELECT i,$1,p,k::jsonb,e::jsonb,q FROM unnest($2::text[],$3::text[],$4::text[],$5::text[],$6::bool[]) AS t(i,p,k,e,q) ON CONFLICT (id) DO NOTHING RETURNING id")
+        .bind(&a.id)
+        .bind(&ids)
+        .bind(&peers)
+        .bind(&packets)
+        .bind(&envelopes)
+        .bind(&pqs)
+        .fetch_all(&mut *tx)
+        .await?;
+    if created.len() != ids.len() {
+        return Err(ApiError::new(409, "link_exists"));
+    }
+    tx.commit().await?;
+    Ok(Json(json!({ "created": created.len() })))
+}
+/// This account's audience links, for its other devices: `{links: [{id, peer_id,
+/// owner_envelope, pq}]}`, oldest first.
+async fn links_own(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = current(&s, &h).await?;
+    let rows: Vec<(String, String, Value, bool)> = sqlx::query_as(
+        "SELECT id, peer_id, owner_envelope, pq FROM audience_links WHERE owner_id=$1 ORDER BY created_at, id",
+    )
+    .bind(&a.id)
+    .fetch_all(&s.pool)
+    .await?;
     Ok(Json(
-        json!({"epochs":rows.into_iter().map(|(id,version,manifest,packet)| json!({"epoch_id":id,"kind":q.kind,"version":version,"manifest":manifest,"packet":packet})).collect::<Vec<_>>()}),
+        json!({"links":rows.into_iter().map(|(id,peer,envelope,pq)| json!({"id":id,"peer_id":peer,"owner_envelope":envelope,"pq":pq})).collect::<Vec<_>>()}),
     ))
 }
 

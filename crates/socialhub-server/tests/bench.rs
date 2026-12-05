@@ -556,6 +556,21 @@ fn rotation(r: &mut Report, n: u64, pq: bool) {
         "",
     );
 
+    // With link keys (docs/reports/post-quantum.md §7) a rotation only seals the key per reader.
+    let link = crypto(json!({}), "random_key").unwrap()["key"].clone();
+    let start = Instant::now();
+    for p in &people {
+        crypto(json!({"key":link,"plaintext":key,"context":{"purpose":"audience-grant","author_id":owner_id,"recipient_id":p["id"],"epoch_id":"e"}}), "seal").unwrap();
+    }
+    r.add(
+        s,
+        n,
+        "client crypto per recipient (link key)",
+        ms(start.elapsed()) * 1000.0 / n as f64,
+        "µs",
+        None,
+        "",
+    );
     // Eager: remove one person, rotate immediately.
     delete(&mut owner, &format!("/connections/{}", ids[n as usize - 1])).unwrap();
     let (_, t, d) = measure(&mut owner, |c| c.share_audiences().unwrap());

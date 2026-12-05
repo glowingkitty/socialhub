@@ -110,6 +110,20 @@ pub fn envelope(v: &Value, hpke: bool) -> Result<()> {
     }
     Ok(())
 }
+/// A grant sealed under an audience link key (v3): `{v: 3, link, nonce (24), ciphertext}`; the
+/// ciphertext is a 32-byte key plus the 16-byte tag (XChaCha20-Poly1305).
+pub fn link_grant(v: &Value) -> Result<&str> {
+    if !exact(v, &["v", "link", "nonce", "ciphertext"]) || v["v"] != 3 {
+        return Err(ApiError::invalid("invalid_envelope"));
+    }
+    let link = v["link"]
+        .as_str()
+        .ok_or_else(|| ApiError::invalid("invalid_envelope"))?;
+    opaque_id(link)?;
+    binary(&v["nonce"], Some(24))?;
+    binary(&v["ciphertext"], Some(48))?;
+    Ok(link)
+}
 pub fn exact(v: &Value, keys: &[&str]) -> bool {
     v.as_object()
         .is_some_and(|o| o.len() == keys.len() && keys.iter().all(|k| o.contains_key(*k)))
