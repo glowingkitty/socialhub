@@ -1,358 +1,445 @@
-// Design reference: MySocialHub Apple Watch frames for People, Posts, Events, Spaces and Chats.
-import ImageIO
-import MapKit
+// SocialHub on Apple Watch: the Figma WATCH frames (docs/design/watch-wireframes/) on the iOS
+// data path (WatchModel). No login needed: a guest browses People, Posts, Events and Spaces and
+// chats with the guest identity on this watch; "Login" pairs the watch with an account.
 import SocialHubKit
 import SwiftUI
 
 @main
 struct SocialHubWatchApp: App {
-    @State private var store = WatchStore()
+    @State private var model = WatchModel()
     var body: some Scene {
         WindowGroup {
-            WatchHome()
-                .environment(store)
+            WatchRoot()
+                .environment(model)
                 .preferredColorScheme(.dark)
-                .task { await store.start() }
+                .task { await model.start() }
         }
     }
 }
 
-private struct WatchHome: View {
-    @Environment(WatchStore.self) private var store
-    @State private var section = WatchSection.people
-    @State private var sectionPicker = false
-    @State private var confirmSignOut = false
+struct WatchRoot: View {
+    @Environment(WatchModel.self) private var model
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        @Bindable var model = model
+        ZStack {
+            if model.ready {
+                NavigationStack(path: $model.path) {
+                    SectionScreen(tab: model.tab)
+                        .navigationDestination(for: WatchRoute.self) { RouteScreen(route: $0) }
+                }
+                .id(model.tab)
+                .opacity(model.switcherOpen || model.viewer != nil ? 0 : 1)
+                .disabled(model.switcherOpen || model.viewer != nil)
+                if model.switcherOpen {
+                    SectionSwitcher().transition(.opacity).zIndex(1)
+                }
+                if let viewer = model.viewer {
+                    PostViewer(start: viewer.start).transition(.opacity).zIndex(2)
+                }
+            } else {
+                ProgressView().tint(WatchColor.accent)
+            }
+        }
+        .background(WatchColor.page.ignoresSafeArea())
+        .animation(.easeOut(duration: 0.2), value: model.switcherOpen)
+        .animation(.easeOut(duration: 0.2), value: model.viewer)
+        .sheet(isPresented: profilePrompt) { ProfilePromptSheet() }
+        .overlay(alignment: .bottom) { NoticeToast() }
+        .onChange(of: scenePhase) { _, phase in model.live?.setAppActive(phase == .active) }
+    }
+
+    private var profilePrompt: Binding<Bool> {
+        Binding(get: { model.live?.prompt != nil || model.fixturePrompt != nil },
+                set: { if !$0 { model.dismissProfilePrompt() } })
+    }
+}
+
+/// A section's main screen with the section pill at the top left.
+struct SectionScreen: View {
+    @Environment(WatchModel.self) private var model
+    let tab: WatchTab
 
     var body: some View {
         Group {
-            if !store.ready {
-                ProgressView()
-            } else if store.signedIn {
-                catalog
-            } else {
-                WatchSetup()
+            switch tab {
+            case .people: PeopleScreen()
+            case .posts: PostsScreen()
+            case .events: EventsScreen()
+            case .spaces: SpacesScreen()
+            case .chats: ChatsScreen()
+            case .search: SearchScreen()
             }
         }
-        .background(Color.black)
-    }
-
-    private var catalog: some View {
-        NavigationStack {
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 8) {
-                    if section == .people {
-                        Button { store.requestNearby() } label: {
-                            Text("People nearby").font(.headline.bold())
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Sort by current location")
-                        .padding(.horizontal, 8)
-                    }
-                    if section == .events || section == .spaces {
-                        let places = (store.cached.sections[section] ?? []).filter { $0.point != nil }
-                        if !places.isEmpty { catalogMap(places) }
-                    }
-                    if let cards = store.cached.sections[section], !cards.isEmpty {
-                        ForEach(cards) { card in
-                            NavigationLink(value: card) { cardLabel(card) }
-                                .buttonStyle(.plain)
-                        }
-                    } else if store.loading {
-                        ProgressView().frame(maxWidth: .infinity)
-                    } else {
-                        Text(store.offline ? "This list hasn’t synced to your watch." : "No \(section.title.lowercased()) to show.")
-                            .foregroundStyle(.secondary).font(.footnote)
-                    }
-                    if store.offline, store.cached.sections[section]?.isEmpty == false {
-                        Text("Saved on this watch").foregroundStyle(.secondary).font(.caption2)
-                    }
-                }
-                .padding(.horizontal, 4)
-            }
-            .background(Color.black)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button { sectionPicker = true } label: {
-                        HStack(spacing: 5) {
-                            Image(systemName: section.symbol)
-                            Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold))
-                        }
-                        .foregroundStyle(.black)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 4)
-                        .background(.white.opacity(0.85), in: Capsule())
-                        .accessibilityLabel(section.title)
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityIdentifier("watch-section-menu")
-                }
-            }
-            .navigationTitle("")
-            .navigationDestination(for: WatchCard.self) { card in
-                if section == .chats { WatchChat(card: card) }
-                else { details(card) }
-            }
-            .task(id: section) { await store.refresh(section) }
-            .refreshable { await store.refresh(section) }
-            .sheet(isPresented: $sectionPicker) {
-                List {
-                    ForEach(WatchSection.allCases) { choice in
-                        Button {
-                            section = choice
-                            sectionPicker = false
-                        } label: {
-                            Label(choice.title, systemImage: choice.symbol)
-                        }
-                        .accessibilityIdentifier("watch-tab-\(choice.rawValue)")
-                    }
-                    Button("Sign out", systemImage: "rectangle.portrait.and.arrow.right", role: .destructive) {
-                        confirmSignOut = true
-                    }
-                }
-                .confirmationDialog("Sign out of this watch?", isPresented: $confirmSignOut) {
-                    Button("Sign out", role: .destructive) {
-                        sectionPicker = false
-                        Task { await store.signOut() }
-                    }
-                }
+        .navigationBarBackButtonHidden(true)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                SectionPill(tab: tab) { model.switcherOpen = true }
             }
         }
+        .background(WatchColor.page)
     }
-
-    private func cardLabel(_ card: WatchCard) -> some View {
-        let post = section == .posts
-        return VStack(alignment: .leading, spacing: 5) {
-            if section == .people {
-                personCard(card)
-            } else {
-                if section == .events || section == .spaces, let cover = card.cover {
-                    AsyncImage(url: URL(string: cover)) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: { Color(white: 0.30) }
-                    .aspectRatio(1, contentMode: .fit)
-                    .clipped()
-                }
-                VStack(alignment: .leading, spacing: 6) {
-                    HStack(alignment: .center, spacing: 7) {
-                        if post || section == .chats { portrait(card, size: post ? 38 : 43) }
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(card.title).font(.system(size: 15, weight: .bold))
-                            if !card.detail.isEmpty {
-                                Text(card.detail).font(.system(size: 13, weight: .medium)).opacity(0.70)
-                            }
-                        }
-                    }
-                    if !card.body.isEmpty {
-                        Text(card.body).font(.system(size: 14, weight: .medium))
-                            .opacity(post ? 1 : 0.72).lineLimit(4)
-                    }
-                    if card.listingSource != nil {
-                        Text("Community listing").font(.caption2).opacity(0.72)
-                    }
-                }
-                .padding(9)
-                if post, card.mediaIndex != nil { WatchPostThumbnail(card: card) }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .foregroundStyle(post ? .black : .white)
-        .background(Color(white: post ? 0.90 : 0.15), in: RoundedRectangle(cornerRadius: 13))
-        .clipShape(RoundedRectangle(cornerRadius: 13))
-        .accessibilityElement(children: .combine)
-    }
-
-    private func portrait(_ card: WatchCard, size: CGFloat) -> some View {
-        Text(PeopleDirectory.initials(card.title))
-            .font(.caption.weight(.semibold))
-            .foregroundStyle(.black)
-            .frame(width: size, height: size)
-            .background(Color(white: 0.72), in: Circle())
-            .accessibilityHidden(true)
-    }
-
-    private func personCard(_ card: WatchCard) -> some View {
-        let seed = card.id.utf8.reduce(UInt32(2166136261)) { ($0 ^ UInt32($1)) &* 16777619 }
-        let hue = Double(seed % 360) / 360
-        return GeometryReader { proxy in
-            ZStack(alignment: .bottomLeading) {
-                Color(hue: hue, saturation: 0.30, brightness: 0.82)
-                Ellipse()
-                    .fill(Color(hue: (hue + 0.15).truncatingRemainder(dividingBy: 1), saturation: 0.48, brightness: 0.8))
-                    .frame(width: proxy.size.width * 0.85, height: proxy.size.height * 0.7)
-                    .offset(x: proxy.size.width * 0.28, y: -proxy.size.height * 0.4)
-                portrait(card, size: proxy.size.width * 0.49)
-                Text(card.title).font(.system(size: 13, weight: .bold))
-                    .lineLimit(1).padding(7)
-                    .frame(maxWidth: .infinity, alignment: .trailing)
-                    .background(Color.black.opacity(0.55), alignment: .bottom)
-            }
-        }
-        .aspectRatio(1, contentMode: .fit)
-        .clipped()
-    }
-
-    private func catalogMap(_ places: [WatchCard]) -> some View {
-        Map(interactionModes: []) {
-            ForEach(places.prefix(20)) { place in
-                if let point = place.point {
-                    Marker(place.title, coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
-                }
-            }
-        }
-        .frame(height: 75)
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .accessibilityLabel("Map with \(section.title.lowercased())")
-    }
-
-    private func details(_ card: WatchCard) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 9) {
-                if !card.detail.isEmpty { Text(card.detail).font(.footnote).foregroundStyle(.secondary) }
-                if let point = card.point {
-                    Map(interactionModes: []) {
-                        Marker(card.title, coordinate: CLLocationCoordinate2D(latitude: point.latitude, longitude: point.longitude))
-                    }
-                    .frame(height: 110)
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
-                }
-                Text(card.body).font(.body)
-                if section == .posts, card.mediaIndex != nil { WatchPostThumbnail(card: card) }
-                if let source = card.listingSource, let url = URL(string: source.url) {
-                    Link(source.name, destination: url).accessibilityLabel("Source \(source.name)")
-                }
-            }
-        }
-        .background(Color.black)
-        .navigationTitle(card.title)
-    }
-
 }
 
-private struct WatchPostThumbnail: View {
-    @Environment(WatchStore.self) private var store
-    @State private var image: CGImage?
-    let card: WatchCard
+struct RouteScreen: View {
+    let route: WatchRoute
+    var body: some View {
+        switch route {
+        case .person(let id): PersonScreen(id: id)
+        case .contact(let id): ContactScreen(id: id)
+        case .share: ShareScreen()
+        case .addContact: AddContactScreen()
+        case .contactForm: ContactFormScreen()
+        case .requests: RequestsScreen()
+        case .filter(let tab): FilterScreen(tab: tab)
+        case .compose(let tab): ComposeScreen(tab: tab)
+        case .comments(let id): CommentsScreen(id: id)
+        case .event(let id): EventDetailScreen(id: id)
+        case .space(let id): SpaceDetailScreen(id: id)
+        case .chat(let id): ChatScreen(id: id)
+        case .menu: MenuScreen()
+        case .login: LoginScreen()
+        case .legal(let name): LegalScreen(name: name)
+        }
+    }
+}
+
+// MARK: Section switcher
+
+/// Frames 01, 07, 09, 11: ••• and Login (or share and your picture), the highlighted section's
+/// actions, and the sections carousel. Digital Crown or swipe moves through it; a tap opens a
+/// section, and releasing on one opens it after `WatchNavigation.autoOpenDelay`.
+struct SectionSwitcher: View {
+    @Environment(WatchModel.self) private var model
+    @State private var selection = 0
+    @State private var crown = 0.0
+    @State private var drag: CGFloat = 0
+    @State private var dragging = false
+    @State private var moved = false
+    @FocusState private var focused: Bool
+    private let tabs = WatchTab.allCases
 
     var body: some View {
-        Color(white: 0.85)
-            .aspectRatio(1.6, contentMode: .fit)
-            .overlay {
-                if let image { Image(decorative: image, scale: 1).resizable().scaledToFit() }
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            let button = min(46, width * 0.25)
+            VStack(spacing: 0) {
+                topRow(button: button)
+                    .padding(.top, 4)
+                Spacer(minLength: 6)
+                actionRow(button: button)
+                Spacer(minLength: 6)
+                carousel(width: width)
             }
-            .task(id: card.id) {
-                if let data = await store.postThumbnail(card),
-                   let source = CGImageSourceCreateWithData(data as CFData, nil) {
-                    image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
-                        kCGImageSourceCreateThumbnailFromImageAlways: true,
-                        kCGImageSourceCreateThumbnailWithTransform: true,
-                        kCGImageSourceThumbnailMaxPixelSize: 400
-                    ] as CFDictionary)
+            .padding(.horizontal, 4)
+        }
+        .background(WatchColor.page.ignoresSafeArea())
+        .focusable(true)
+        .focused($focused)
+        .digitalCrownRotation($crown, from: 0, through: Double(tabs.count - 1), by: 1, sensitivity: .low,
+                              isContinuous: false, isHapticFeedbackEnabled: true)
+        .onChange(of: crown) { _, value in
+            let next = WatchNavigation.index(crown: value, count: tabs.count)
+            if next != selection { selection = next; moved = true }
+        }
+        .onAppear {
+            selection = tabs.firstIndex(of: model.tab) ?? 0
+            crown = Double(selection)
+            focused = true
+        }
+        .task(id: AutoOpen(selection: selection, dragging: dragging, moved: moved)) {
+            guard moved, !dragging else { return }
+            try? await Task.sleep(for: .seconds(WatchNavigation.autoOpenDelay))
+            guard !Task.isCancelled else { return }
+            model.open(tabs[selection])
+        }
+        .accessibilityIdentifier("watch-switcher")
+        .accessibilityValue(tabs[selection].title)
+    }
+
+    private struct AutoOpen: Hashable { var selection: Int; var dragging: Bool; var moved: Bool }
+
+    private var highlighted: WatchTab { tabs[selection] }
+
+    private func topRow(button: CGFloat) -> some View {
+        HStack {
+            RoundButton(size: button * 0.85, label: "Menu", identifier: "watch-menu", action: { model.show(.menu) }) {
+                Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold))
+            }
+            Spacer()
+            if model.signedIn {
+                Button { model.show(.share) } label: {
+                    HStack(spacing: 6) {
+                        WatchIconView(.share, size: 16).foregroundStyle(WatchColor.ink).padding(.leading, 10)
+                        WatchAvatar(person: model.me, size: button * 0.85)
+                    }
+                    .background(Capsule().fill(WatchColor.surfaceStrong))
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Share your profile")
+                .accessibilityIdentifier("watch-share")
+            } else {
+                Button { model.show(.login) } label: {
+                    Text("Login")
+                        .font(WatchFont.lexend(16, .bold))
+                        .foregroundStyle(WatchColor.ink)
+                        .frame(maxWidth: .infinity, minHeight: button * 0.85)
+                        .background(Capsule().fill(WatchColor.surfaceStrong))
+                }
+                .buttonStyle(.plain)
+                .padding(.leading, 8)
+                .accessibilityIdentifier("watch-login")
+            }
+        }
+    }
+
+    @ViewBuilder private func actionRow(button: CGFloat) -> some View {
+        let actions = highlighted.actions
+        HStack {
+            ForEach(Array(actions.enumerated()), id: \.element) { index, action in
+                if index > 0 { Spacer() }
+                RoundButton(size: button, label: action.label(for: highlighted), identifier: "watch-action-\(action.rawValue)",
+                            action: { perform(action) }) {
+                    switch action {
+                    case .filter: WatchIconView(.filter, size: button * 0.5)
+                    case .cards:
+                        Image(systemName: "rectangle.on.rectangle.angled").font(.system(size: button * 0.38, weight: .semibold))
+                            .overlay(alignment: .topTrailing) {
+                                if !model.requests.isEmpty {
+                                    Text(PendingRequest.badge(model.requests.count) ?? "")
+                                        .font(WatchFont.lexend(9, .bold)).foregroundStyle(WatchColor.inverse)
+                                        .padding(3).background(Circle().fill(WatchColor.accent)).offset(x: 8, y: -8)
+                                }
+                            }
+                    case .add: Image(systemName: "plus").font(.system(size: button * 0.45, weight: .semibold))
+                    }
                 }
             }
-            .accessibilityHidden(true)
+        }
+        .frame(height: button)
+        .opacity(actions.isEmpty ? 0 : 1)
+    }
+
+    private func perform(_ action: WatchAction) {
+        let tab = highlighted
+        switch action {
+        case .filter: model.show(.filter(tab), in: tab)
+        case .cards: model.show(.requests, in: tab)
+        case .add: model.show(tab == .people ? .addContact : .compose(tab), in: tab)
+        }
+    }
+
+    private func carousel(width: CGFloat) -> some View {
+        let slot = width / 3
+        return ZStack {
+            ForEach(Array(tabs.enumerated()), id: \.element) { index, tab in
+                let offset = CGFloat(index - selection) * slot + drag
+                let current = index == selection
+                Button { model.open(tab) } label: {
+                    VStack(spacing: 3) {
+                        WatchIconView(.of(tab), size: current ? 34 : 28)
+                        Text(tab.title)
+                            .font(WatchFont.lexend(current ? 14 : 12, current ? .bold : .medium))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
+                    .foregroundStyle(current ? WatchColor.ink : WatchColor.muted.opacity(0.55))
+                    .frame(width: slot, height: 62)
+                }
+                .buttonStyle(.plain)
+                .offset(x: offset)
+                .opacity(abs(offset) > slot * 1.6 ? 0 : 1)
+                .accessibilityLabel(tab.title)
+                .accessibilityAddTraits(current ? .isSelected : [])
+                .accessibilityIdentifier("watch-switch-\(tab.rawValue)")
+            }
+        }
+        .frame(width: width, height: 62)
+        .clipped()
+        .contentShape(Rectangle())
+        .animation(.easeOut(duration: 0.18), value: selection)
+        .gesture(
+            DragGesture(minimumDistance: 8)
+                .onChanged { value in dragging = true; drag = value.translation.width }
+                .onEnded { value in
+                    let next = WatchNavigation.index(after: value.translation.width, from: selection, count: tabs.count)
+                    drag = 0
+                    if next != selection { selection = next; crown = Double(next) }
+                    moved = true
+                    dragging = false
+                }
+        )
     }
 }
 
-private struct WatchSetup: View {
-    @Environment(WatchStore.self) private var store
+// MARK: Menu, login, name and terms
+
+struct MenuScreen: View {
+    @Environment(WatchModel.self) private var model
+    @State private var confirmSignOut = false
+
+    var body: some View {
+        @Bindable var model = model
+        ScrollView {
+            VStack(spacing: 8) {
+                if model.hasProfile {
+                    VStack(spacing: 2) {
+                        WatchAvatar(person: model.me, size: 44)
+                        Text(model.me.name).font(WatchFont.name).foregroundStyle(WatchColor.ink)
+                    }
+                    if let live = model.live, !live.isSignedIn {
+                        TextFieldLink(prompt: Text("Your name")) { row("Change your name", "pencil") } onSubmit: { name in
+                            Task { try? await live.rename(name) }
+                        }
+                    }
+                    NavigationLink(value: WatchRoute.share) { row("Your QR code", "qrcode") }
+                }
+                if model.signedIn {
+                    Button { confirmSignOut = true } label: { row("Sign out", "rectangle.portrait.and.arrow.right") }
+                } else {
+                    NavigationLink(value: WatchRoute.login) { row("Login", "person.crop.circle.badge.checkmark") }
+                }
+                Toggle(isOn: $model.hideAiMedia) { Text("Hide AI images").font(WatchFont.body) }
+                    .onChange(of: model.hideAiMedia) { _, hide in UserDefaults.standard.set(hide, forKey: AiMediaFilter.storageKey) }
+                    .padding(.horizontal, 10).frame(minHeight: 40).watchCard()
+                NavigationLink(value: WatchRoute.legal("terms-of-use")) { row("Terms of Use", "doc.text") }
+                NavigationLink(value: WatchRoute.legal("privacy-policy")) { row("Privacy Policy", "hand.raised") }
+                NavigationLink(value: WatchRoute.legal("community-guidelines")) { row("Community Guidelines", "person.3") }
+            }
+            .buttonStyle(.plain)
+        }
+        .backHeader(model.tab.title)
+        .confirmationDialog("Sign out of this watch?", isPresented: $confirmSignOut) {
+            Button("Sign out", role: .destructive) { Task { await model.signOut() } }
+        }
+    }
+
+    private func row(_ title: String, _ symbol: String) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).frame(width: 20)
+            Text(title).font(WatchFont.body).lineLimit(2)
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(WatchColor.ink)
+        .padding(.horizontal, 10)
+        .frame(minHeight: 40)
+        .watchCard()
+    }
+}
+
+/// "Login": pair this watch with your account on the iPhone (or another signed-in device).
+struct LoginScreen: View {
+    @Environment(WatchModel.self) private var model
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 10) {
-                Text("SocialHub").font(.headline)
-                if let pair = store.pairing {
-                    Text("On a signed-in device, visit").font(.footnote)
+                if model.live == nil {
+                    Text("Signing in needs the live app. This is the sample demo.").font(WatchFont.body)
+                } else if model.signedIn {
+                    Text("This watch is signed in.").font(WatchFont.body)
+                } else if let pair = model.pairing {
+                    Text("On your iPhone or a signed-in device, open").font(WatchFont.meta)
                     Text(pair.shortURL.absoluteString.replacingOccurrences(of: "https://", with: ""))
-                        .font(.caption2).foregroundStyle(.secondary)
-                    Text(DevicePairing.formatted(pair.code)).font(.footnote.monospaced().bold())
-                        .accessibilityLabel("Pairing code")
-                    Text("Check that both screens show this code before approving.").font(.footnote)
-                    if store.phoneReachable {
-                        Button("Review on iPhone") { Task { await store.openApprovalOnPhone(pair) } }
+                        .font(WatchFont.small).foregroundStyle(WatchColor.muted)
+                    Text(DevicePairing.formatted(pair.code))
+                        .font(.system(size: 20, weight: .bold, design: .monospaced))
+                        .foregroundStyle(WatchColor.accent)
+                        .accessibilityLabel("Pairing code \(pair.code)")
+                    Text("Check that both screens show this code before approving.").font(WatchFont.meta)
+                    if model.phoneReachable {
+                        PrimaryButton(title: "Review on iPhone") { Task { await model.openApprovalOnPhone(pair) } }
                     }
-                    ProgressView().accessibilityLabel("Waiting for approval")
-                        .task(id: pair.code) { await store.awaitApproval(pair) }
-                    Button("Get a new code") { Task { await store.beginPairing() } }
-                        .disabled(store.loading)
+                    ProgressView().frame(maxWidth: .infinity).accessibilityLabel("Waiting for approval")
+                        .task(id: pair.code) { await model.awaitApproval(pair) }
+                    PrimaryButton(title: "Get a new code", filled: false) { Task { await model.beginPairing() } }
                 } else {
-                    Text("Link your account once to use SocialHub on this watch.").font(.footnote)
-                    Button("Link device") { Task { await store.beginPairing() } }
-                        .accessibilityIdentifier("watch-link-device")
-                        .disabled(store.loading)
+                    Text("Sign in to sync your posts, events and contacts with this watch. Until then, everything stays on this watch.")
+                        .font(WatchFont.meta)
+                    PrimaryButton(title: "Pair with iPhone", identifier: "watch-link-device") { Task { await model.beginPairing() } }
+                        .disabled(model.busy)
                 }
-                if let note = store.notice { Text(note).font(.caption2).foregroundStyle(.secondary) }
             }
+            .foregroundStyle(WatchColor.ink)
             .padding(.horizontal, 4)
+        }
+        .backHeader(model.tab.title) { model.cancelPairing(); model.path.removeAll() }
+    }
+}
+
+/// Name and terms on first use (iOS LocalProfileSheet): asked before chatting, sharing your
+/// code or saving a contact; the name goes end-to-end encrypted to the people you connect with.
+struct ProfilePromptSheet: View {
+    @Environment(WatchModel.self) private var model
+    @State private var name = ""
+    @State private var reading: String?
+
+    var body: some View {
+        let reason = model.live?.prompt?.reason ?? model.fixturePrompt ?? .profile
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Your name").font(WatchFont.title)
+                    Text(reason.note).font(WatchFont.meta).foregroundStyle(WatchColor.muted)
+                    TextField("Name", text: $name)
+                        .textContentType(.name)
+                        .accessibilityIdentifier("watch-profile-name")
+                    Text("By continuing you accept the Terms of Use and the Privacy Policy.")
+                        .font(WatchFont.small).foregroundStyle(WatchColor.muted)
+                    HStack {
+                        NavigationLink("Terms", value: "terms-of-use")
+                        NavigationLink("Privacy", value: "privacy-policy")
+                    }
+                    .font(WatchFont.small)
+                    PrimaryButton(title: "Continue", identifier: "watch-profile-continue") { model.acceptProfile(name: name) }
+                        .disabled(name.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                .foregroundStyle(WatchColor.ink)
+            }
+            .navigationDestination(for: String.self) { LegalScreen(name: $0) }
         }
     }
 }
 
-private struct WatchChat: View {
-    @Environment(WatchStore.self) private var store
-    @Environment(\.scenePhase) private var scenePhase
-    @State private var draft = ""
-    @State private var sending = false
-    let card: WatchCard
-
+struct LegalScreen: View {
+    let name: String
     var body: some View {
         ScrollView {
-            LazyVStack(spacing: 7) {
-                let messages = store.cached.messages[card.id] ?? []
-                if messages.isEmpty {
-                    Text(store.offline ? "This chat hasn’t synced to your watch." : "No messages yet.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                ForEach(messages) { message in
-                    VStack(alignment: .trailing, spacing: 2) {
-                        Text(message.text).frame(maxWidth: .infinity, alignment: .leading)
-                        Text(message.time).font(.caption2).foregroundStyle(.secondary)
-                    }
-                    .font(.footnote)
-                    .padding(8)
-                    .frame(maxWidth: 145)
-                    .background(Color(white: message.outgoing ? 0.25 : 0.15), in: RoundedRectangle(cornerRadius: 12))
-                    .frame(maxWidth: .infinity, alignment: message.outgoing ? .trailing : .leading)
-                }
-                if let notice = store.notice { Text(notice).font(.caption2).foregroundStyle(.secondary) }
-                if store.offline, !messages.isEmpty {
-                    Text("Saved on this watch").font(.caption2).foregroundStyle(.secondary)
-                }
-            }
+            Text(text).font(WatchFont.meta).foregroundStyle(WatchColor.ink).frame(maxWidth: .infinity, alignment: .leading)
         }
-        .defaultScrollAnchor(.bottom)
-        .safeAreaInset(edge: .bottom) {
-            HStack {
-                TextField("Message", text: $draft)
-                    .accessibilityIdentifier("watch-message")
-                Button {
-                    guard !sending else { return }
-                    sending = true
-                    Task {
-                        if await store.send(draft, to: card.id) { draft = "" }
-                        sending = false
-                    }
-                } label: { Image(systemName: "arrow.up") }
-                .buttonStyle(.borderedProminent)
-                .disabled(sending || draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-                .accessibilityLabel("Send message")
-            }
-        }
-        .background(Color.black)
-        .navigationTitle(card.title)
-        .toolbar {
-            if card.canCall && store.phoneReachable {
-                ToolbarItem(placement: .primaryAction) {
-                    Button { Task { await store.call(card.id) } } label: { Image(systemName: "phone.fill") }
-                        .accessibilityLabel("Voice call on iPhone")
+        .navigationTitle(name.replacingOccurrences(of: "-", with: " ").capitalized)
+    }
+
+    private var text: AttributedString {
+        guard let url = Bundle.main.url(forResource: name, withExtension: "md", subdirectory: "Legal"),
+              let raw = try? String(contentsOf: url, encoding: .utf8) else { return AttributedString("Not available on this watch.") }
+        let cleaned = raw.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { $0.replacingOccurrences(of: "#", with: "").trimmingCharacters(in: .whitespaces) }
+            .joined(separator: "\n")
+        return (try? AttributedString(markdown: cleaned, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace)))
+            ?? AttributedString(cleaned)
+    }
+}
+
+/// A short note at the bottom (sent, failed, needs an account), like the iOS toast.
+struct NoticeToast: View {
+    @Environment(WatchModel.self) private var model
+    var body: some View {
+        if let notice = model.notice {
+            Text(notice)
+                .font(WatchFont.small)
+                .foregroundStyle(WatchColor.ink)
+                .multilineTextAlignment(.center)
+                .padding(8)
+                .background(RoundedRectangle(cornerRadius: 12).fill(WatchColor.surfaceStrong))
+                .padding(.horizontal, 6)
+                .onTapGesture { model.notice = nil }
+                .task(id: notice) {
+                    try? await Task.sleep(for: .seconds(4))
+                    if model.notice == notice { model.notice = nil }
                 }
-            }
-        }
-        .task(id: scenePhase) {
-            while !Task.isCancelled && scenePhase == .active {
-                await store.chat(card.id)
-                try? await Task.sleep(for: .seconds(8))
-            }
+                .accessibilityIdentifier("watch-notice")
         }
     }
 }

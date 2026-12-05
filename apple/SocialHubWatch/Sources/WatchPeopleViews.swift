@@ -1,0 +1,562 @@
+// People on the watch: frames 01 (list), 02 (add contact), 03 (contact form), 04 (contact
+// profile) and 05 (public profile). The list order, contact cards, public directory and dummy
+// profiles come from `PeopleDirectory.build`, exactly as on iOS.
+import SocialHubKit
+import SwiftUI
+
+struct PeopleScreen: View {
+    @Environment(WatchModel.self) private var model
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 10) {
+                Text(WatchTab.peopleTitle(city: model.peopleCity))
+                    .font(WatchFont.lexend(18, .bold))
+                    .foregroundStyle(WatchColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.horizontal, 4)
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityIdentifier("watch-people-title")
+                if !model.requests.isEmpty {
+                    NavigationLink(value: WatchRoute.requests) {
+                        Label(RequestCopy.pending(model.requests.count), systemImage: "rectangle.on.rectangle.angled")
+                            .font(WatchFont.meta).foregroundStyle(WatchColor.ink)
+                            .frame(maxWidth: .infinity, minHeight: 36).watchCard(WatchColor.accentSoft)
+                    }
+                    .buttonStyle(.plain)
+                }
+                ForEach(model.peopleEntries) { entry in
+                    NavigationLink(value: PersonLink.route(entry.person)) {
+                        PersonSquare(person: entry.person, dummy: model.isFiller(entry.person))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("watch-person-\(entry.person.id)")
+                }
+                if model.live != nil, !model.directory.fillerReady {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .task { if model.live != nil, !model.directory.loaded { await model.loadDirectory() } }
+    }
+}
+
+enum PersonLink {
+    /// Saved contacts and connections open the contact profile (frame 04); everyone else the
+    /// public profile (frame 05).
+    static func route(_ person: Person) -> WatchRoute {
+        if person.id.hasPrefix(PeopleDirectory.contactPrefix) || person.connected { return .contact(person.id) }
+        return .person(person.id)
+    }
+}
+
+/// A large square card: the profile picture fills it (no background picture on the watch),
+/// the name below on a scrim.
+struct PersonSquare: View {
+    let person: Person
+    var dummy = false
+
+    var body: some View {
+        Color.clear
+            .aspectRatio(1, contentMode: .fit)
+            .overlay { WatchPhoto(path: person.avatar.isEmpty ? nil : person.avatar, name: person.name) }
+            .overlay(alignment: .bottomLeading) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(DisplayName.privateName(person))
+                        .font(WatchFont.lexend(16, .bold))
+                        .lineLimit(1)
+                    if let place = person.currentCity ?? person.homeCity, !place.isEmpty {
+                        Text(place).font(WatchFont.small).opacity(0.85).lineLimit(1)
+                    }
+                }
+                .foregroundStyle(.white)
+                .padding(.horizontal, 10).padding(.vertical, 8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .top, endPoint: .bottom))
+            }
+            .overlay(alignment: .topTrailing) {
+                HStack(spacing: 4) {
+                    if person.verified != nil { Image(systemName: "checkmark.seal.fill").foregroundStyle(WatchColor.accent) }
+                    if dummy { Text("Dummy").font(WatchFont.lexend(9, .bold)).padding(.horizontal, 5).padding(.vertical, 2)
+                        .background(Capsule().fill(.black.opacity(0.55))) }
+                }
+                .foregroundStyle(.white)
+                .padding(7)
+            }
+            .watchCard(WatchColor.surfaceStrong, radius: 18)
+            .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: Contact profile (frame 04)
+
+struct ContactScreen: View {
+    @Environment(WatchModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    let id: String
+
+    var body: some View {
+        let person = model.person(id)
+        let contact = model.contact(id)
+        ScrollView {
+            VStack(spacing: 10) {
+                ZStack(alignment: .top) {
+                    CurvedHeader(height: 54)
+                    WatchAvatar(person: person, size: 96).padding(.top, 2)
+                }
+                Text(person.map(DisplayName.privateName) ?? contact.map(ContactBook.displayName) ?? "")
+                    .font(WatchFont.lexend(20, .bold)).foregroundStyle(WatchColor.ink)
+                    .multilineTextAlignment(.center)
+                let methods = MessengerLink.all(person: person, contact: contact)
+                if !methods.isEmpty {
+                    Text("You can contact me via").font(WatchFont.lexend(14, .medium)).foregroundStyle(WatchColor.muted)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    MessengerRow(methods: methods)
+                }
+                if let lives = livesIn(person, contact) {
+                    section("Lives in:") { MapCard(point: lives.point, title: lives.name, chip: nil, height: 80) }
+                }
+                if let met = person?.meetingPlace ?? contact?.meetingPlace {
+                    section("Where you met:") { MapCard(point: met.point, title: met.name, chip: met.name, height: 86) }
+                }
+                if let person, person.connected {
+                    PrimaryButton(title: "Message", identifier: "watch-message-person") {
+                        Task { if let chat = await model.startChat(with: person.id) { model.path.append(.chat(chat)) } }
+                    }
+                }
+            }
+            .padding(.horizontal, 2)
+        }
+        .ignoresSafeArea(edges: .top)
+        .backHeader("People")
+    }
+
+    private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
+        VStack(spacing: 6) {
+            Text(title).font(WatchFont.lexend(14, .medium)).foregroundStyle(WatchColor.muted)
+            content()
+        }
+    }
+
+    private func livesIn(_ person: Person?, _ contact: SavedContact?) -> (name: String, point: GeoPoint?)? {
+        if let address = person?.homeAddress ?? contact?.homeAddress {
+            return (address.city ?? address.label, address.point ?? ContactBook.knownCity(address.city, in: model.fixtures.knownCities))
+        }
+        guard let city = person?.homeCity ?? contact?.homeCities?.first, !city.isEmpty else { return nil }
+        return (city, contact?.homeCityPoints?[city] ?? ContactBook.knownCity(city, in: model.fixtures.knownCities))
+    }
+}
+
+/// A messenger button target: phone, Signal, Instagram, WhatsApp, Telegram, email.
+struct MessengerLink: Identifiable, Hashable {
+    var id: String { name }
+    var name: String
+    var symbol: String
+    var value: String
+    var url: URL?
+
+    static func all(person: Person?, contact: SavedContact?) -> [MessengerLink] {
+        var links: [MessengerLink] = []
+        let c = person?.contacts
+        if let phone = c?.phone ?? (contact?.phone.isEmpty == false ? contact?.phone : nil) {
+            links.append(MessengerLink(name: "Phone", symbol: "phone.fill", value: phone,
+                                       url: URL(string: "tel:\(phone.filter { $0.isNumber || $0 == "+" })")))
+        }
+        if let signal = c?.signal {
+            links.append(MessengerLink(name: "Signal", symbol: "message.fill", value: signal, url: URL(string: "https://signal.me/#u/\(signal)")))
+        }
+        if let instagram = c?.instagram {
+            let handle = instagram.trimmingCharacters(in: CharacterSet(charactersIn: "@"))
+            links.append(MessengerLink(name: "Instagram", symbol: "camera.fill", value: "@\(handle)", url: URL(string: "https://www.instagram.com/\(handle)/")))
+        }
+        if let email = c?.email {
+            links.append(MessengerLink(name: "Email", symbol: "envelope.fill", value: email, url: URL(string: "mailto:\(email)")))
+        }
+        for account in contact?.accounts ?? [] where !links.contains(where: { $0.name.lowercased() == account.platform.rawValue }) {
+            let symbol = switch account.platform {
+            case .signal: "message.fill"
+            case .whatsapp: "phone.bubble.fill"
+            case .instagram: "camera.fill"
+            case .telegram: "paperplane.fill"
+            default: "link"
+            }
+            links.append(MessengerLink(name: account.platform.rawValue.capitalized, symbol: symbol, value: account.label,
+                                       url: account.href.flatMap(URL.init(string:))))
+        }
+        return links
+    }
+}
+
+struct MessengerRow: View {
+    @Environment(WatchModel.self) private var model
+    @Environment(\.openURL) private var openURL
+    let methods: [MessengerLink]
+
+    var body: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 44), spacing: 10)], spacing: 10) {
+            ForEach(methods) { method in
+                RoundButton(size: 44, fill: WatchColor.control, ink: WatchColor.inverse, label: "\(method.name): \(method.value)",
+                            identifier: "watch-messenger-\(method.name)", action: { open(method) }) {
+                    Image(systemName: method.symbol).font(.system(size: 18, weight: .semibold))
+                }
+            }
+        }
+    }
+
+    private func open(_ method: MessengerLink) {
+        guard let url = method.url else { model.notice = "\(method.name): \(method.value)"; return }
+        openURL(url) { accepted in
+            if !accepted { model.notice = "Open \(method.name) on your iPhone: \(method.value)" }
+        }
+    }
+}
+
+// MARK: Public profile (frame 05)
+
+struct PersonScreen: View {
+    @Environment(WatchModel.self) private var model
+    let id: String
+    @State private var about = false
+
+    var body: some View {
+        let person = model.person(id)
+        ScrollView {
+            VStack(spacing: 10) {
+                ZStack(alignment: .top) {
+                    CurvedHeader(height: 54)
+                    WatchAvatar(person: person, size: 96)
+                        .overlay(alignment: .bottomTrailing) { if person?.verified != nil { VerifiedBadge().offset(x: 6, y: 4) } }
+                        .padding(.top, 2)
+                }
+                Text(person.map(DisplayName.username) ?? "").font(WatchFont.lexend(20, .bold)).foregroundStyle(WatchColor.ink)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                if let text = description(person), !text.isEmpty {
+                    Text(text).font(WatchFont.lexend(13, .medium)).foregroundStyle(WatchColor.ink).multilineTextAlignment(.center)
+                }
+                PrimaryButton(title: "We have met", filled: false, identifier: "watch-we-have-met") { model.path.append(.share) }
+                HStack {
+                    Button(person?.following == true ? "Following" : "Follow") { model.toggleFollow(id) }
+                        .accessibilityIdentifier("watch-follow")
+                    Spacer()
+                    messageButton(person)
+                }
+                .font(WatchFont.lexend(15, .semibold))
+                .foregroundStyle(WatchColor.ink)
+                .buttonStyle(.plain)
+                .padding(.horizontal, 10)
+                HStack(spacing: 16) {
+                    tab("Posts", selected: !about) { about = false }
+                    tab("About me", selected: about) { about = true }
+                }
+                if about {
+                    aboutMe(person)
+                } else {
+                    let posts = model.posts(by: id)
+                    if posts.isEmpty {
+                        Text("No posts yet.").font(WatchFont.meta).foregroundStyle(WatchColor.muted)
+                    }
+                    ForEach(posts) { PostCard(post: $0) }
+                }
+            }
+        }
+        .ignoresSafeArea(edges: .top)
+        .backHeader("People")
+    }
+
+    private func description(_ person: Person?) -> String? {
+        guard let person else { return nil }
+        if let text = person.publicAbout, !text.isEmpty { return text }
+        return person.tagline.isEmpty ? person.about : person.tagline
+    }
+
+    @ViewBuilder private func messageButton(_ person: Person?) -> some View {
+        if let person, let live = model.live, live.isSignedIn, !person.connected, person.messageRequests == true {
+            TextFieldLink(prompt: Text("Message")) { Text("Message") } onSubmit: { text in
+                Task {
+                    do { _ = try await live.sendMessageRequest(to: PublicDirectory.accountId(person.id), text: text); model.notice = "Request sent." }
+                    catch { model.notice = CoreErrors.message(error) }
+                }
+            }
+            .accessibilityIdentifier("watch-message")
+        } else {
+            Button("Message") {
+                Task { if let chat = await model.startChat(with: id) { model.path.append(.chat(chat)) } }
+            }
+            .accessibilityIdentifier("watch-message")
+        }
+    }
+
+    private func tab(_ title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(WatchFont.lexend(14, selected ? .bold : .medium))
+                .foregroundStyle(selected ? WatchColor.ink : WatchColor.muted)
+                .padding(.bottom, 3)
+                .overlay(alignment: .bottom) { if selected { Capsule().fill(WatchColor.accent).frame(height: 2) } }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    @ViewBuilder private func aboutMe(_ person: Person?) -> some View {
+        if let person {
+            VStack(alignment: .leading, spacing: 6) {
+                if !person.about.isEmpty { Text(person.about).font(WatchFont.meta) }
+                if let city = person.homeCity ?? (person.location.isEmpty ? nil : person.location) {
+                    Label(city, systemImage: "house.fill").font(WatchFont.meta)
+                }
+                let interests = person.interests.map(Interests.label)
+                if !interests.isEmpty {
+                    Text(interests.joined(separator: " · ")).font(WatchFont.small).foregroundStyle(WatchColor.muted)
+                }
+            }
+            .foregroundStyle(WatchColor.ink)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(10)
+            .watchCard()
+        }
+    }
+}
+
+// MARK: Add contact (frames 02 and 03)
+
+struct AddContactScreen: View {
+    @Environment(WatchModel.self) private var model
+    @State private var query = ""
+    @State private var lift: CGFloat = 0
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack(alignment: .bottom) {
+                ScrollView {
+                    VStack(spacing: 8) {
+                        TextField("Search SocialHub…", text: $query)
+                            .accessibilityIdentifier("watch-search-socialhub")
+                        ForEach(model.searchSocialHub(query)) { person in
+                            NavigationLink(value: PersonLink.route(person)) {
+                                HStack(spacing: 8) {
+                                    WatchAvatar(person: person, size: 30)
+                                    VStack(alignment: .leading) {
+                                        Text(person.name).font(WatchFont.name)
+                                        Text(DisplayName.username(person)).font(WatchFont.small).foregroundStyle(WatchColor.muted)
+                                    }
+                                    Spacer(minLength: 0)
+                                }
+                                .foregroundStyle(WatchColor.ink).padding(8).watchCard()
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.bottom, 80)
+                }
+                swipePanel(width: proxy.size.width)
+            }
+        }
+        .ignoresSafeArea(edges: .bottom)
+        .backHeader("People")
+    }
+
+    /// The curved "Swipe up / To enter a contact" panel: a swipe up (or a tap) opens the form.
+    private func swipePanel(width: CGFloat) -> some View {
+        VStack(spacing: 1) {
+            Text("Swipe up").font(WatchFont.lexend(15, .bold))
+            Text("To enter a contact").font(WatchFont.lexend(14, .medium))
+        }
+        .foregroundStyle(WatchColor.ink)
+        .frame(width: width, height: 78)
+        .padding(.top, 14)
+        .background(
+            Ellipse().fill(WatchColor.surfaceStrong).frame(width: width * 1.6, height: 150).offset(y: 52)
+        )
+        .clipped()
+        .offset(y: lift)
+        .contentShape(Rectangle())
+        .onTapGesture { model.path.append(.contactForm) }
+        .gesture(DragGesture(minimumDistance: 10)
+            .onChanged { lift = min(0, $0.translation.height) }
+            .onEnded { value in
+                lift = 0
+                if value.translation.height < -24 { model.path.append(.contactForm) }
+            })
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityIdentifier("watch-swipe-up")
+    }
+}
+
+struct ContactFormScreen: View {
+    @Environment(WatchModel.self) private var model
+    @State private var name = ""
+    @State private var cities = ""
+    @State private var place = ""
+    @State private var signal = ""
+    @State private var whatsapp = ""
+    @State private var saving = false
+    @State private var error: String?
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                field("Name", $name, id: "name").textContentType(.name)
+                field("Home cities", $cities, id: "cities")
+                VStack(spacing: 0) {
+                    field("Where met?", $place, id: "place")
+                    MapCard(point: placePoint, title: place, chip: place.isEmpty ? nil : place, height: 92)
+                }
+                .watchCard(WatchColor.surfaceStrong)
+                field("Signal username", $signal, id: "signal")
+                field("WhatsApp", $whatsapp, id: "whatsapp").textContentType(.telephoneNumber)
+                if let error { Text(error).font(WatchFont.small).foregroundStyle(WatchColor.accent) }
+            }
+            .padding(.bottom, 56)
+        }
+        .overlay(alignment: .bottom) {
+            PrimaryButton(title: saving ? "Saving…" : "Save", identifier: "watch-save-contact") { save() }
+                .frame(width: 120)
+                .shadow(color: .black.opacity(0.6), radius: 8, y: 3)
+                .disabled(saving || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                .padding(.bottom, 2)
+        }
+        .backHeader("Search")
+        .onAppear {
+            model.requestLocation()
+            if place.isEmpty, let suggestion = suggestedPlace { place = suggestion.title }
+        }
+    }
+
+    /// The place you are at: the nearest known space (the iOS place suggestions), else your location.
+    private var suggestedPlace: SpaceItem? {
+        let spaces = model.allSpaces
+        guard let here = model.here else { return model.fixtureMode ? spaces.first : nil }
+        return spaces.min { Geo.distanceKm(here, Gatherings.point($0, fixtures: model.fixtures)) < Geo.distanceKm(here, Gatherings.point($1, fixtures: model.fixtures)) }
+            .flatMap { Geo.distanceKm(here, Gatherings.point($0, fixtures: model.fixtures)) < 0.3 ? $0 : nil }
+    }
+
+    private var placePoint: GeoPoint? {
+        if let space = model.allSpaces.first(where: { $0.title == place }) { return Gatherings.point(space, fixtures: model.fixtures) }
+        return model.here
+    }
+
+    private func field(_ title: String, _ text: Binding<String>, id: String) -> some View {
+        TextField(title, text: text)
+            .font(WatchFont.lexend(14, .medium))
+            .accessibilityIdentifier("watch-field-\(id)")
+    }
+
+    private func save() {
+        var draft = ContactDraft()
+        draft.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        draft.homeCities = cities.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        draft.homeCitiesTouched = !draft.homeCities.isEmpty
+        if !place.trimmingCharacters(in: .whitespaces).isEmpty {
+            let point = placePoint
+            draft.meetingPlace = MeetingPlace(name: place, city: model.peopleCity, latitude: point?.latitude, longitude: point?.longitude,
+                                              source: "watch", date: ContactBook.isoNow())
+        }
+        var accounts: [LinkedAccount] = []
+        for (platform, typed) in [(TypedPlatform.signal, signal), (.whatsapp, whatsapp)] where !typed.trimmingCharacters(in: .whitespaces).isEmpty {
+            switch ContactLinks.typedAccount(platform, typed) {
+            case .account(let link): accounts.append(link.linkedAccount(id: UUID().uuidString, addedAt: ContactBook.isoNow(), via: "typed"))
+            case .error(let message): error = message; return
+            }
+        }
+        draft.accounts = accounts
+        saving = true
+        Task {
+            if let saved = await model.saveContact(draft) {
+                model.path = [.contact(PeopleDirectory.contactPrefix + saved.id)]
+            }
+            saving = false
+        }
+    }
+}
+
+// MARK: Requests (the cards action)
+
+struct RequestsScreen: View {
+    @Environment(WatchModel.self) private var model
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                if model.requests.isEmpty {
+                    Text("No connection requests right now.").font(WatchFont.meta).foregroundStyle(WatchColor.muted)
+                }
+                ForEach(model.requests, id: \.id) { request in
+                    VStack(spacing: 6) {
+                        Text(request.name).font(WatchFont.name)
+                        if let via = request.via { Text(via).font(WatchFont.small).foregroundStyle(WatchColor.muted) }
+                        HStack {
+                            Button("Decline") { Task { await model.answer(request, accept: false) } }
+                            Button("Accept") { Task { await model.answer(request, accept: true) } }.tint(WatchColor.accent)
+                        }
+                    }
+                    .foregroundStyle(WatchColor.ink).padding(8).watchCard()
+                }
+            }
+        }
+        .backHeader(model.tab.title)
+    }
+}
+
+// MARK: Filter and + per section
+
+struct FilterScreen: View {
+    @Environment(WatchModel.self) private var model
+    let tab: WatchTab
+
+    var body: some View {
+        @Bindable var model = model
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                TextFieldLink(prompt: Text("Search \(tab.title.lowercased())")) {
+                    Label(model.searches[tab].flatMap { $0.isEmpty ? nil : $0 } ?? "Search \(tab.title.lowercased())", systemImage: "magnifyingglass")
+                        .font(WatchFont.body).frame(maxWidth: .infinity, minHeight: 38, alignment: .leading).padding(.horizontal, 10).watchCard()
+                } onSubmit: { model.searches[tab] = $0 }
+                switch tab {
+                case .people:
+                    ForEach(CircleFilter.allCases, id: \.self) { choice($0.label, model.circleFilter == $0) { model.circleFilter = $0 } }
+                case .posts:
+                    ForEach(PostFilter.allCases, id: \.self) { choice($0.label, model.postFilter == $0) { model.postFilter = $0 } }
+                    Toggle("Hide AI images", isOn: $model.hideAiMedia).font(WatchFont.body)
+                case .events:
+                    Toggle("Going only", isOn: $model.goingOnly).font(WatchFont.body)
+                case .spaces:
+                    Toggle("Saved only", isOn: $model.savedOnly).font(WatchFont.body)
+                case .chats:
+                    ForEach(ChatFilter.Who.allCases, id: \.self) { who in
+                        choice(who.label, model.chatFilter.who == who) { model.chatFilter.who = who }
+                    }
+                    Toggle("Unread only", isOn: $model.chatFilter.unread).font(WatchFont.body)
+                case .search:
+                    EmptyView()
+                }
+            }
+            .foregroundStyle(WatchColor.ink)
+        }
+        .backHeader(tab.title)
+    }
+
+    private func choice(_ title: String, _ selected: Bool, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack {
+                Text(title).font(WatchFont.body)
+                Spacer()
+                if selected { Image(systemName: "checkmark").foregroundStyle(WatchColor.accent) }
+            }
+            .padding(.horizontal, 10).frame(minHeight: 38).watchCard(selected ? WatchColor.accentSoft : WatchColor.surface)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+struct ComposeScreen: View {
+    let tab: WatchTab
+    var body: some View {
+        switch tab {
+        case .posts: PostComposer()
+        case .events, .spaces: GatheringComposer(kind: tab)
+        case .chats: NewChatScreen()
+        default: AddContactScreen()
+        }
+    }
+}

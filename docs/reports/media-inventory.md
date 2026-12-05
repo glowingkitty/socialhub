@@ -280,3 +280,7 @@ Added 28 Nov 2026 (all made by this project's code, no external media):
 | Files | Count | Kind | Where used | Class | Action |
 | --- | ---: | --- | --- | --- | --- |
 | `docs/design/watch-wireframes/01.png` … `12.png` | 12 | Marco's Figma wireframe screenshots (some contain the same icon glyphs and platform logos as the other Figma assets) | design reference only (`docs/handovers/apple-watch-wireframes.md`) | original-by-Marco | remove before public |
+
+Added 5 Dec 2026 (Apple Watch rebuild): the watch app adds no media files. It bundles the
+existing iOS fixtures, Lexend Deca, demo media and legal texts (`apple/project.yml`), and draws its
+QR code at run time with `QRCodeMatrix` (SocialHubKit).

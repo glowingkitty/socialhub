@@ -164,6 +164,24 @@ targets:
       - path: SocialHub/Sources/Core/CoreStores.swift
       - path: SocialHub/Resources/Assets.xcassets
         buildPhase: resources
+      # The same sample data, fonts, demo videos and legal texts as the iOS app (Figma WATCH
+      # rebuild, 5 Dec 2026): Fixtures/demo.json, Lexend Deca, Media/ and Legal/<name>.md.
+      - path: SocialHub/Resources/Fixtures/demo.json
+        buildPhase: resources
+      - path: SocialHub/Resources/Fonts/LexendDeca-Regular.ttf
+        buildPhase: resources
+      - path: SocialHub/Resources/Fonts/LexendDeca-Medium.ttf
+        buildPhase: resources
+      - path: SocialHub/Resources/Fonts/LexendDeca-SemiBold.ttf
+        buildPhase: resources
+      - path: SocialHub/Resources/Fonts/LexendDeca-Bold.ttf
+        buildPhase: resources
+      - path: SocialHub/Resources/Media
+        type: folder
+        buildPhase: resources
+      - path: SocialHub/Resources/Legal
+        type: folder
+        buildPhase: resources
     dependencies:
       - package: SocialHubKit
       - framework: build/core/SocialHubCore.xcframework
@@ -178,7 +196,13 @@ targets:
         WKCompanionAppBundleIdentifier: dev.socialhub.app
         WKRunsIndependentlyOfCompanionApp: true
         SocialHubAPIURL: $(SOCIALHUB_API_URL)
-        NSLocationWhenInUseUsageDescription: SocialHub sorts people you’ve met nearby.
+        NSLocationWhenInUseUsageDescription: SocialHub sorts people you’ve met nearby and suggests where you met.
+        NSMicrophoneUsageDescription: SocialHub records voice messages while you hold the microphone button.
+        UIAppFonts:
+          - LexendDeca-Regular.ttf
+          - LexendDeca-Medium.ttf
+          - LexendDeca-SemiBold.ttf
+          - LexendDeca-Bold.ttf
         ITSAppUsesNonExemptEncryption: *testflightEncryptionExempt
     settings:
       base:

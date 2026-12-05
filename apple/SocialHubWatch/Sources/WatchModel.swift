@@ -1,0 +1,852 @@
+// The watch's data, the same way as the iOS app (App/AppModel.swift + Core/LiveCore.swift):
+// - the sample state from Fixtures/demo.json (`LocalFixtureRepository`, kept on this watch),
+// - the live session on the shared Rust core (`LiveSession`): the guest identity (name and
+//   terms on first use, no account needed), connection codes, requests, connections, chats and,
+//   signed in, posts and events. `LiveMirror` folds it into the state exactly like iOS
+//   `mirrorLive`, so sorting (`PeopleDirectory`, `PostCircles`), decryption (in the core) and
+//   privacy rules are the iOS ones.
+// - `-SHFixtures` (UI tests and screenshots): sample data only, no network, a local guest.
+// Signed in, the decrypted state is cached on the watch, sealed with a device-only Keychain key.
+import CoreLocation
+import CryptoKit
+import Foundation
+import Security
+import SocialHubKit
+import WatchConnectivity
+
+private enum EncryptedWatchCache {
+    private static let keyQuery: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "dev.socialhub.app.watch",
+        kSecAttrAccount as String: "local-cache",
+    ]
+    private static var file: URL { URL.applicationSupportDirectory.appendingPathComponent("socialhub-watch-state.sealed") }
+
+    private static func key(create: Bool) throws -> SymmetricKey {
+        var query = keyQuery
+        query[kSecReturnData as String] = true
+        var item: CFTypeRef?
+        let status = SecItemCopyMatching(query as CFDictionary, &item)
+        if status == errSecSuccess, let bytes = item as? Data { return SymmetricKey(data: bytes) }
+        guard create, status == errSecItemNotFound else { throw CocoaError(.fileReadNoPermission) }
+        let key = SymmetricKey(size: .bits256)
+        var record = keyQuery
+        record[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        record[kSecValueData as String] = key.withUnsafeBytes { Data($0) }
+        guard SecItemAdd(record as CFDictionary, nil) == errSecSuccess else { throw CocoaError(.fileWriteNoPermission) }
+        return key
+    }
+
+    struct Sealed: Codable { var account: String; var state: DemoState }
+
+    static func read(account: String) -> DemoState? {
+        guard let data = try? Data(contentsOf: file), let box = try? AES.GCM.SealedBox(combined: data),
+              let key = try? key(create: false), let plain = try? AES.GCM.open(box, using: key),
+              let sealed = try? JSONDecoder().decode(Sealed.self, from: plain), sealed.account == account else { return nil }
+        return sealed.state
+    }
+
+    static func write(_ state: DemoState, account: String) {
+        guard let plain = try? JSONEncoder().encode(Sealed(account: account, state: state)),
+              let key = try? key(create: true), let boxed = try? AES.GCM.seal(plain, using: key),
+              let data = boxed.combined else { return }
+        try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: file, options: [.atomic, .completeFileProtection])
+        DeviceFiles.excludeFromBackup(file.deletingLastPathComponent())
+    }
+
+    static func clear() {
+        try? FileManager.default.removeItem(at: file)
+        SecItemDelete(keyQuery as CFDictionary)
+    }
+}
+
+@MainActor
+@Observable
+final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
+    let fixtures: DemoFixtures
+    @ObservationIgnored private let repository: LocalFixtureRepository
+    var state: DemoState { didSet { scheduleSave() } }
+    let settings = DemoSettings()
+    private(set) var live: LiveSession?
+    /// Sample data only (UI tests, screenshots): no network.
+    let fixtureMode: Bool
+    let testing: Bool
+    let circleSeed: String
+
+    // Navigation and list choices (presentation state, like iOS AppModel).
+    var tab: WatchTab = .people
+    var switcherOpen = false
+    /// The open detail screens of the current section.
+    var path: [WatchRoute] = []
+    /// The full-screen media viewer (posts with a picture or video, the one to start at).
+    var viewer: ViewerState?
+    var circleFilter: CircleFilter = .all
+    var postFilter: PostFilter = .all
+    var chatFilter = ChatFilter()
+    var goingOnly = false
+    var savedOnly = false
+    var hideAiMedia = UserDefaults.standard.bool(forKey: AiMediaFilter.storageKey)
+    var searches: [WatchTab: String] = [:]
+    var notice: String?
+
+    // Live extras.
+    var directory = PublicDirectoryState()
+    var imageData: [String: Data] = [:]
+    @ObservationIgnored private var imageLoads: Set<String> = []
+    private(set) var spaces: [SpaceItem]?
+    private(set) var phoneReachable = false
+    private(set) var pairing: DevicePairing?
+    private(set) var busy = false
+    private(set) var ready = false
+    private(set) var here: GeoPoint?
+    @ObservationIgnored private var location: CLLocationManager?
+
+    /// Fixture mode's guest (live mode keeps it in the core's `LocalProfileStore`).
+    private(set) var fixtureGuest: String?
+    /// The name-and-terms sheet in fixture mode (live mode uses `live.prompt`).
+    var fixturePrompt: ProfileReason?
+    @ObservationIgnored private var fixtureWaiting: [CheckedContinuation<Bool, Never>] = []
+    @ObservationIgnored private var saveTask: Task<Void, Never>?
+
+    override init() {
+        let arguments = ProcessInfo.processInfo.arguments
+        testing = arguments.contains("-SHWatchUITest")
+        fixtureMode = testing || arguments.contains("-SHFixtures")
+        let loaded: DemoFixtures
+        do { loaded = try DemoFixtures.load(from: .main) } catch { fatalError("Fixtures/demo.json is missing: \(error)") }
+        fixtures = loaded
+        let folder = testing ? nil : URL.applicationSupportDirectory.appendingPathComponent(fixtureMode ? "SocialHubWatchDemo" : "SocialHubWatchLive")
+        repository = LocalFixtureRepository(fixtures: loaded, directory: folder)
+        var initial = repository.loadState()
+        // A guest has no posts of their own yet (the sample person's posts are not theirs; iOS).
+        if !fixtureMode { initial.posts.removeAll { $0.authorId == initial.me.id } }
+        state = initial
+        circleSeed = Self.value("-SHSeed") ?? "watch"
+        super.init()
+        if let tab = Self.value("-SHTab").flatMap(WatchTab.init(rawValue:)) { self.tab = tab }
+        if testing, let name = Self.value("-SHLocalProfile") { fixtureGuest = name }
+        // UI tests and screenshots open a screen directly.
+        if let route = Self.value("-SHRoute").flatMap(WatchRoute.init(argument:)) { path = [route] }
+        switcherOpen = arguments.contains("-SHSwitcher")
+        if let id = Self.value("-SHViewer") { viewer = ViewerState(start: id) }
+    }
+
+    static func value(_ name: String) -> String? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: name), arguments.indices.contains(index + 1) else { return nil }
+        return arguments[index + 1]
+    }
+
+    var grouper: ListGrouper { ListGrouper(knownCities: fixtures.knownCities) }
+    var publicAPI: URL? { URL(string: Self.apiURL) }
+    var signedIn: Bool { live?.isSignedIn == true }
+
+    static var apiURL: String {
+        let value = (Bundle.main.object(forInfoDictionaryKey: "SocialHubAPIURL") as? String ?? "").trimmingCharacters(in: .whitespaces)
+        return value.hasPrefix("https://") ? value : "https://socialhub-api.glowingkitty.com/api"
+    }
+
+    func open(_ next: WatchTab) {
+        path = []
+        tab = next
+        switcherOpen = false
+    }
+
+    /// Opens a screen of a section from the switcher (filter, +, cards, share, login).
+    func show(_ route: WatchRoute, in next: WatchTab? = nil) {
+        if let next { tab = next }
+        path = [route]
+        switcherOpen = false
+    }
+
+    // MARK: Start
+
+    func start() async {
+        guard !ready else { return }
+        defer { ready = true }
+        if WCSession.isSupported(), !testing {
+            WCSession.default.delegate = self
+            WCSession.default.activate()
+        }
+        guard !fixtureMode, let bridge = try? FFICore(apiURL: Self.apiURL) else { return }
+        let client = CoreClient(apiURL: Self.apiURL, bridge: bridge, journal: FileJournalStore.standard(), masterStore: KeychainMasterKeyStore())
+        let session = LiveSession(client: client, profileStore: LocalProfileStore(),
+                                  postFiles: PostDraftFiles(directory: URL.temporaryDirectory.appendingPathComponent("watch-drafts")))
+        live = session
+        session.onChange = { [weak self] in self?.mirrorLive() }
+        session.onAccountDeleted = { [weak self] in self?.forgetAccount() }
+        await session.start()
+        if let account = session.status?.accountId, session.isSignedIn, let cached = EncryptedWatchCache.read(account: account) {
+            state = cached
+        }
+        mirrorLive()
+        await refresh()
+    }
+
+    /// Everything the current section shows, from the core (best effort; offline keeps the copy).
+    func refresh() async {
+        guard let live else { return }
+        do {
+            if live.phase != .signedOut {
+                try await live.refreshConnections()
+                _ = try await live.refreshChats()
+            }
+            if live.isSignedIn {
+                try await live.refreshFeed()
+                try await live.refreshEvents()
+                if let contacts = try? await live.loadContacts() { state.contacts = contacts }
+            }
+            mirrorLive()
+        } catch {
+            notice = CoreErrors.message(error, fallback: "Couldn’t reach SocialHub. Showing what’s saved on this watch.")
+        }
+        await loadDirectory()
+        if spaces == nil { spaces = try? await live.catalogSpaces(near: here) }
+    }
+
+    /// iOS `AppModel.mirrorLive`: live people, chats, posts and events into the state.
+    func mirrorLive() {
+        guard let live else { return }
+        if let message = live.notice { live.notice = nil; notice = message }
+        var next = state
+        LiveMirror.apply(people: live.people, chats: live.chats, openChatId: live.openChatId,
+                         reminders: live.isSignedIn ? live.reminders.mapValues(\.at) : nil, to: &next)
+        let me = state.me.id
+        LiveMirror.apply(posts: live.isSignedIn ? (live.posts ?? []) : nil,
+                         fixtures: repository.loadState().posts.filter { $0.authorId != me }, to: &next)
+        LiveMirror.apply(events: live.isSignedIn ? (live.events ?? []) : nil, fixtures: repository.loadState().events, to: &next)
+        if next != state { state = next }
+    }
+
+    private func scheduleSave() {
+        saveTask?.cancel()
+        saveTask = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard let self, !Task.isCancelled else { return }
+            if let live, live.isSignedIn, let account = live.status?.accountId {
+                EncryptedWatchCache.write(state, account: account)
+            }
+            try? repository.save(live == nil ? state : LiveMirror.persistable(state))
+        }
+    }
+
+    // MARK: You
+
+    /// You as the screens show you: the guest's name or the account's private name.
+    var me: Person {
+        var me = state.me
+        if let live {
+            me.name = live.isSignedIn ? (live.ownPrivateName ?? live.username) : live.name
+            me.handle = live.username
+            me.avatar = ""
+            me.verified = nil
+            me.contacts = nil
+        } else if let fixtureGuest {
+            me.name = fixtureGuest
+        }
+        return me
+    }
+
+    var hasProfile: Bool { live?.hasProfile ?? (fixtureGuest != nil) }
+
+    /// Name and terms first (iOS `requireLocalProfile`); false when the sheet was closed.
+    func requireProfile(_ reason: ProfileReason) async -> Bool {
+        if let live {
+            do { try await live.ensureGuestIdentity(reason); return true } catch {
+                if CoreErrors.code(error) != CoreError.profileRequired.code { notice = CoreErrors.message(error) }
+                return false
+            }
+        }
+        if fixtureGuest != nil { return true }
+        fixturePrompt = reason
+        return await withCheckedContinuation { fixtureWaiting.append($0) }
+    }
+
+    func acceptProfile(name: String) {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        if let live { live.acceptProfile(name: clean); return }
+        fixtureGuest = clean
+        fixturePrompt = nil
+        let waiting = fixtureWaiting
+        fixtureWaiting = []
+        waiting.forEach { $0.resume(returning: true) }
+    }
+
+    func dismissProfilePrompt() {
+        if let live { live.dismissPrompt(); return }
+        fixturePrompt = nil
+        let waiting = fixtureWaiting
+        fixtureWaiting = []
+        waiting.forEach { $0.resume(returning: false) }
+    }
+
+    // MARK: People (iOS AppModel+People / +Directory)
+
+    var allPeople: [Person] {
+        let ids = Set(state.people.map(\.id))
+        let edits = Dictionary(state.populationEdits.map { ($0.id, $0) }, uniquingKeysWith: { _, last in last })
+        let pool = (DemoFiller.enabled ? fixtures.population.prefix(settings.nearbyPeople) : [])
+            .filter { !ids.contains($0.id) }
+            .map { edits[$0.id] ?? $0 }
+        return state.people + pool
+    }
+
+    var directoryProfiles: [Person] {
+        guard let live else { return [] }
+        return PublicDirectory.profiles(directory.people, filter: circleFilter, interests: [],
+                                        search: searches[.people] ?? "", api: publicAPI, signedIn: live.isSignedIn)
+    }
+
+    /// The People cards in the iOS order: your saved contacts and connections, the circles
+    /// (Nearby first), real public profiles, then the dummy profiles.
+    var peopleEntries: [PeopleEntry] {
+        let query = PeopleDirectory.Query(filter: circleFilter, search: searches[.people] ?? "", sort: .nearby)
+        let guestPreview = live != nil && !signedIn
+        let connections = guestPreview ? state.people.filter { $0.id.hasPrefix(LiveMirror.personPrefix) } : []
+        let available = live == nil ? allPeople : allPeople.filter { person in
+            if !person.id.hasPrefix(LiveMirror.personPrefix) { return true }
+            return !guestPreview && (person.connected || person.following)
+        }
+        let result = PeopleDirectory.build(available: available, contacts: state.contacts, me: state.me, query: query,
+                                           seed: circleSeed, grouper: grouper, guestPreview: guestPreview,
+                                           connections: connections, publicProfiles: directoryProfiles,
+                                           publicDistances: PublicDirectory.distances(directory.people, signedIn: signedIn),
+                                           fillerLast: live != nil, fillerReady: live == nil || directory.fillerReady)
+        return result.groups.flatMap(\.items)
+    }
+
+    var peopleCity: String { PeopleDirectory.context(for: state.me).city }
+
+    func person(_ id: String) -> Person? {
+        if id == "me" || id == state.me.id { return me }
+        if let contactId = ContactBook.contactId(fromCard: id), let contact = state.contacts.first(where: { $0.id == contactId }) {
+            return PeopleDirectory.contactPerson(contact)
+        }
+        return state.people.first { $0.id == id }
+            ?? fixtures.population.first { $0.id == id }
+            ?? directoryProfiles.first { $0.id == id }
+    }
+
+    func contact(_ id: String) -> SavedContact? {
+        let contactId = ContactBook.contactId(fromCard: id) ?? id
+        return state.contacts.first { $0.id == contactId }
+    }
+
+    func isFiller(_ person: Person) -> Bool { live != nil && DemoFiller.isDemoFiller(person) }
+
+    func loadDirectory() async {
+        guard let live else { return }
+        let near = PublicDirectory.near(ownCityPoint: nil, contextCity: peopleCity, grouper: grouper)
+        if directory.near != near || !directory.loaded { directory = PublicDirectoryState(near: near) }
+        for page in 0..<3 {
+            guard let offset = directory.begin(refresh: page == 0) else { return }
+            do {
+                let result: DirectoryPage
+                if live.isSignedIn {
+                    result = try await live.directory(near: near, offset: offset)
+                } else if let api = publicAPI {
+                    let (data, _) = try await URLSession.shared.data(from: PublicDirectory.peopleURL(api: api, near: near, offset: offset))
+                    result = try PublicDirectory.decodePage(data)
+                } else { return }
+                directory.apply(result, offset: offset)
+                if result.nextOffset == nil { return }
+            } catch {
+                directory.fail()
+                return
+            }
+        }
+    }
+
+    func toggleFollow(_ id: String) {
+        guard let index = state.people.firstIndex(where: { $0.id == id }) else {
+            if let person = person(id) {
+                var copy = person
+                copy.following = true
+                state.people.append(copy)
+            }
+            return
+        }
+        state.people[index].following.toggle()
+    }
+
+    /// The incoming connection requests (People's request cards).
+    var requests: [PendingRequest] { live?.incoming ?? [] }
+
+    func answer(_ request: PendingRequest, accept: Bool) async {
+        guard let live else { return }
+        do {
+            if accept { try await live.acceptRequest(request.id) } else { try await live.declineRequest(request.id) }
+            mirrorLive()
+        } catch { notice = CoreErrors.message(error) }
+    }
+
+    // MARK: Contacts (iOS AppModel+AddContact)
+
+    func searchSocialHub(_ text: String) -> [Person] {
+        ContactInput.searchSocialHub(text, people: allPeople + directoryProfiles)
+    }
+
+    @discardableResult
+    func saveContact(_ draft: ContactDraft) async -> SavedContact? {
+        guard await requireProfile(.contact) else { return nil }
+        if let live {
+            do {
+                let saved = try await live.saveContact(draft, id: nil, existing: nil, photo: nil, removePhoto: false)
+                state.contacts.removeAll { $0.id == saved.id }
+                state.contacts.insert(saved, at: 0)
+                return saved
+            } catch {
+                notice = CoreErrors.message(error, fallback: "Couldn’t save this contact. Try again.")
+                return nil
+            }
+        }
+        var contacts = state.contacts
+        let saved = ContactBook.save(draft, in: &contacts)
+        state.contacts = contacts
+        return saved
+    }
+
+    // MARK: Posts (iOS AppModel+Posts)
+
+    func isFiller(post: Post) -> Bool { live != nil && post.live != true && fixtures.posts.contains { $0.id == post.id } }
+
+    var feed: [Post] {
+        let latest = PostCircles.latestOwnPost(in: state.posts, userID: state.me.id)
+        let fillerShown = postFilter == .all || postFilter == .discover
+        let blocked = Set(UserDefaults.standard.stringArray(forKey: BlockedPeople.storageKey) ?? [])
+        let visible = PostCircles.visiblePosts(state.posts.filter {
+            !blocked.contains($0.authorId) && ($0.authorId != state.me.id || $0.id == latest?.id) && (fillerShown || !isFiller(post: $0))
+        }, people: state.people, me: state.me, filter: postFilter, search: searches[.posts] ?? "")
+        let groups = DemoFiller.trailing(visible, isFiller: { self.isFiller(post: $0) }) { list, _ in
+            PostCircles.listGroups(list, sort: .nearby, me: self.state.me, authorOf: { self.person($0) }, grouper: self.grouper)
+        }
+        return AiMediaFilter.split(groups.flatMap(\.items), hide: hideAiMedia).kept
+    }
+
+    func posts(by authorId: String) -> [Post] {
+        state.posts.filter { $0.authorId == authorId }
+    }
+
+    func post(_ id: String) -> Post? { state.posts.first { $0.id == id } }
+
+    func toggleLike(_ id: String) {
+        guard let index = state.posts.firstIndex(where: { $0.id == id }) else { return }
+        let liked = !state.posts[index].liked
+        state.posts[index].liked = liked
+        state.posts[index].likes = max(0, state.posts[index].likes + (liked ? 1 : -1))
+        guard let live, state.posts[index].live == true else { return }
+        Task {
+            do { try await live.likePost(id, like: liked) } catch { notice = CoreErrors.message(error) }
+        }
+    }
+
+    /// A comment by dictation, Scribble or the keyboard. Sample posts keep it on this watch.
+    func comment(_ text: String, on id: String) async {
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, let index = state.posts.firstIndex(where: { $0.id == id }) else { return }
+        let post = state.posts[index]
+        if let live, post.live == true {
+            do {
+                _ = try await live.reply(to: id, audience: post.audience, text: clean)
+                let replies = try await live.replies(id)
+                if let at = state.posts.firstIndex(where: { $0.id == id }) { state.posts[at].comments = replies }
+            } catch { notice = CoreErrors.message(error, fallback: "Couldn’t send the comment. Try again.") }
+            return
+        }
+        guard await requireProfile(.chat) else { return }
+        state.posts[index].comments.append(Comment(id: UUID().uuidString, author: me.name, text: clean, authorId: "me"))
+    }
+
+    func loadComments(_ id: String) async {
+        guard let live, post(id)?.live == true, let replies = try? await live.replies(id),
+              let index = state.posts.firstIndex(where: { $0.id == id }) else { return }
+        state.posts[index].comments = replies
+    }
+
+    func publish(_ text: String, audience: String) async -> Bool {
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return false }
+        if let live {
+            guard live.isSignedIn else {
+                notice = CoreErrors.message(CoreError.accountRequired)
+                return false
+            }
+            do {
+                _ = try await live.publishPost(text: clean, audience: audience, location: nil, media: [])
+                try? await live.refreshFeed()
+                mirrorLive()
+                return true
+            } catch {
+                notice = CoreErrors.message(error, fallback: "Couldn’t share the post. Try again.")
+                return false
+            }
+        }
+        // Post has no public memberwise init: a sample post's shape with every field replaced.
+        guard var post = fixtures.posts.first else { return false }
+        post.id = "watch-\(UUID().uuidString)"
+        post.authorId = state.me.id
+        post.text = clean
+        post.time = "Just now"
+        post.createdAt = Date()
+        post.audience = audience
+        post.image = nil; post.imageAlt = nil; post.video = nil; post.mediaLayout = nil; post.ai = nil
+        post.liked = false; post.likes = 0; post.comments = []; post.location = nil; post.attachments = nil
+        post.status = nil; post.moderationReason = nil; post.live = nil; post.aiMedia = nil; post.mediaCount = nil
+        state.posts.insert(post, at: 0)
+        return true
+    }
+
+    /// The commenters' pictures under a post (first three, distinct).
+    func commenters(_ post: Post) -> [Person?] {
+        var seen = Set<String>()
+        return post.comments.compactMap { comment -> Person?? in
+            let id = PostCircles.commenterId(comment, me: state.me)
+            guard seen.insert(id).inserted else { return nil }
+            return .some(person(id) ?? Person.placeholder(comment.author))
+        }
+    }
+
+    /// Live posts' photos (decrypted by the core) by "post-media:<post>/<index>".
+    func loadImage(_ path: String) async {
+        guard path.hasPrefix("post-media:"), imageData[path] == nil, !imageLoads.contains(path), let live else { return }
+        imageLoads.insert(path)
+        defer { imageLoads.remove(path) }
+        let parts = path.dropFirst("post-media:".count).split(separator: "/")
+        guard parts.count == 2, let index = Int(parts[1]),
+              let data = try? await live.postMedia(post: String(parts[0]), index: index, part: .thumb) else { return }
+        imageData[path] = data
+    }
+
+    /// The square picture of a post: a sample photo, or the live post's first picture.
+    func mediaPath(_ post: Post) -> String? {
+        if post.live == true { return (post.attachments?.isEmpty == false || (post.mediaCount ?? 0) > 0) ? "post-media:\(post.id)/0" : nil }
+        return post.image
+    }
+
+    // MARK: Events and spaces (iOS AppModel+Events / +Items)
+
+    func isFiller(event: EventItem) -> Bool { live != nil && event.live != true && fixtures.events.contains { $0.id == event.id } }
+
+    var events: [EventItem] {
+        let list = Gatherings.filterEvents(state.events, search: searches[.events] ?? "", goingOnly: goingOnly,
+                                           hostName: { self.person($0)?.name })
+        let groups = DemoFiller.trailing(list, isFiller: { self.isFiller(event: $0) }) { items, _ in
+            Gatherings.eventGroups(items, sort: .nearby, grouper: self.grouper, here: self.peopleCity,
+                                   pointOf: { Gatherings.eventPoint($0, fixtures: self.fixtures) })
+        }
+        return groups.flatMap(\.items)
+    }
+
+    var allSpaces: [SpaceItem] {
+        let saved = Set(state.spaces.map(\.id))
+        return state.spaces + (spaces ?? []).filter { !saved.contains($0.id) }
+    }
+
+    var spaceList: [SpaceItem] {
+        let list = Gatherings.filterSpaces(allSpaces, search: searches[.spaces] ?? "", savedOnly: savedOnly,
+                                           hostName: { self.person($0)?.name })
+        return Gatherings.spaceGroups(list, sort: .nearby, grouper: grouper, here: peopleCity,
+                                      pointOf: { Gatherings.point($0, fixtures: self.fixtures) }).flatMap(\.items)
+    }
+
+    func toggleGoing(_ id: String) {
+        guard let index = state.events.firstIndex(where: { $0.id == id }) else { return }
+        let going = !state.events[index].going
+        state.events[index].going = going
+        guard let live, state.events[index].live == true else { return }
+        Task {
+            do { try await live.rsvp(id, status: going ? .going : nil) } catch { notice = CoreErrors.message(error) }
+        }
+    }
+
+    func toggleSaved(_ id: String) {
+        if let index = state.spaces.firstIndex(where: { $0.id == id }) {
+            state.spaces[index].saved.toggle()
+        } else if var space = spaces?.first(where: { $0.id == id }) {
+            space.saved = true
+            state.spaces.append(space)
+        }
+        guard let live, spaces?.contains(where: { $0.id == id }) == true else { return }
+        let saved = state.spaces.first { $0.id == id }?.saved ?? false
+        Task { try? await live.saveSpace(id, saved: saved) }
+    }
+
+    func addEvent(title: String, place: String, time: String) {
+        guard let template = fixtures.events.first else { return }
+        let event = Gatherings.newEvent(from: template, id: "watch-\(UUID().uuidString)", title: title, location: place,
+                                        date: Date(), time: time)
+        state.events.insert(event, at: 0)
+    }
+
+    func addSpace(title: String, place: String) {
+        guard let template = fixtures.spaces.first else { return }
+        state.spaces.insert(Gatherings.newSpace(from: template, id: "watch-\(UUID().uuidString)", title: title, location: place), at: 0)
+    }
+
+    func names(_ ids: [String]) -> [String] { ids.compactMap { person($0)?.name } }
+
+    // MARK: Chats (iOS AppModel+Chats)
+
+    var chats: [Conversation] {
+        let listed = RequestChats.listed(state.conversations, openId: nil)
+        let filtered = ChatList.filter(listed, search: searches[.chats] ?? "", filter: chatFilter, person: { self.person($0) })
+        return ChatList.recent(filtered) + ChatList.earlier(filtered)
+    }
+
+    func conversation(_ id: String) -> Conversation? { state.conversations.first { $0.id == id } }
+
+    func chatPerson(_ chat: Conversation) -> Person? { chat.personIds.first.flatMap { person($0) } }
+
+    func openChat(_ id: String) {
+        state.markRead(id)
+        guard let live else { return }
+        live.openChatId = id
+        Task { try? await live.readChat(id); mirrorLive() }
+    }
+
+    func closeChat() { live?.openChatId = nil }
+
+    func send(_ text: String, in id: String) async {
+        let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty, clean.utf8.count <= 4_000 else { return }
+        guard await requireProfile(.chat) else { return }
+        if let live {
+            do { try await live.send(clean, in: id); mirrorLive() } catch {
+                notice = CoreErrors.message(error, fallback: "Couldn’t send the message. Try again.")
+            }
+            return
+        }
+        state.sendMessage(ChatMessages.make(text: clean), to: id)
+    }
+
+    func sendSticker(_ sticker: MessageSticker, in id: String) async {
+        guard await requireProfile(.chat) else { return }
+        if let live {
+            do { try await live.sendSticker(sticker, in: id); mirrorLive() } catch {
+                notice = CoreErrors.message(error, fallback: "The sticker couldn’t be sent. Try again.")
+            }
+            return
+        }
+        state.sendMessage(ChatMessages.make(text: ChatMessages.stickerText(sticker), sticker: sticker), to: id)
+    }
+
+    /// A voice message, the iOS way (`sendChatMedia` with one audio attachment): accounts send it
+    /// through the core; a live guest gets the same "account needed" note as on iOS; the sample
+    /// demo keeps it on this watch.
+    func sendVoice(_ upload: ChatFileUpload, in id: String) async {
+        guard await requireProfile(.chat) else { return }
+        if let live {
+            guard live.isSignedIn else {
+                notice = CoreErrors.message(CoreError.accountRequired)
+                return
+            }
+            do {
+                _ = try await live.sendMedia(id, text: "", items: [], files: PostDraftFiles(directory: URL.temporaryDirectory),
+                                             attachments: [upload]) { _, _ in }
+                mirrorLive()
+            } catch { notice = CoreErrors.message(error, fallback: "Couldn’t send the voice message. Try again.") }
+            return
+        }
+        let folder = URL.temporaryDirectory.appendingPathComponent("watch-chat-media", isDirectory: true)
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        _ = try? state.sendDemoMedia([], attachments: [upload], files: PostDraftFiles(directory: folder), caption: "",
+                                     to: id, folder: folder)
+    }
+
+    func startChat(with personId: String) async -> String? {
+        guard await requireProfile(.chat) else { return nil }
+        if let live, personId.hasPrefix(LiveMirror.personPrefix) {
+            do {
+                let id = try await live.createChat(with: personId)
+                _ = try? await live.refreshChats()
+                mirrorLive()
+                return id
+            } catch {
+                notice = CoreErrors.message(error)
+                return nil
+            }
+        }
+        guard let person = person(personId) else { return nil }
+        return state.startChat(with: person)
+    }
+
+    var chatCandidates: [Person] {
+        let connected = state.people.filter(\.connected)
+        return connected.isEmpty ? Array(state.people.prefix(12)) : connected
+    }
+
+    // MARK: Share (iOS ShareProfileScreen)
+
+    var sharePreset: SharePreset? {
+        state.sharePresets.first { $0.id == state.activeSharePreset } ?? state.sharePresets.first
+    }
+
+    /// The text in your QR code: the rotating, server-signed connection link (live), or the
+    /// sample profile link (fixtures), the same as iOS.
+    var shareLink: String {
+        if let live { return live.connectionQRText ?? "" }
+        return ProfileShare.url(personId: "me", palette: settings.palette, preset: sharePreset)
+    }
+
+    func runConnectionCodes() async {
+        guard let live else { return }
+        guard await requireProfile(.share) else { return }
+        await live.runConnectionCodes()
+    }
+
+    var shareMethods: [ShareContactMethod] {
+        live == nil ? ProfileShare.contactMethods(for: state.me, preset: sharePreset) : []
+    }
+
+    func toggleShareChannel(_ channel: String) {
+        guard let index = state.sharePresets.firstIndex(where: { $0.id == sharePreset?.id }) else { return }
+        if let at = state.sharePresets[index].channels.firstIndex(of: channel) {
+            state.sharePresets[index].channels.remove(at: at)
+        } else {
+            state.sharePresets[index].channels.append(channel)
+        }
+    }
+
+    // MARK: Search (all sections)
+
+    struct SearchHit: Identifiable, Hashable {
+        enum Kind: String { case person, post, event, space, chat }
+        var kind: Kind
+        var id: String
+        var title: String
+        var detail: String
+    }
+
+    func search(_ text: String) -> [SearchHit] {
+        let query = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return [] }
+        var hits: [SearchHit] = []
+        hits += allPeople.filter { SearchText.matches(query, $0.name, $0.handle, $0.location) }.prefix(6)
+            .map { SearchHit(kind: .person, id: $0.id, title: $0.name, detail: $0.location) }
+        hits += state.posts.filter { SearchText.matches(query, $0.text, $0.location?.label) }.prefix(6)
+            .map { SearchHit(kind: .post, id: $0.id, title: person($0.authorId)?.name ?? "Post", detail: $0.text) }
+        hits += state.events.filter { SearchText.matches(query, $0.title, $0.venue, $0.description) }.prefix(6)
+            .map { SearchHit(kind: .event, id: $0.id, title: $0.title, detail: "\($0.date) · \($0.time)") }
+        hits += allSpaces.filter { SearchText.matches(query, $0.title, $0.address, $0.description) }.prefix(6)
+            .map { SearchHit(kind: .space, id: $0.id, title: $0.title, detail: $0.address) }
+        hits += state.conversations.filter { SearchText.matches(query, $0.title, $0.messages.last?.text) }.prefix(6)
+            .map { SearchHit(kind: .chat, id: $0.id, title: $0.title, detail: ChatList.preview($0)) }
+        return hits
+    }
+
+    // MARK: Location (where you met, nearby)
+
+    func requestLocation() {
+        let manager = location ?? CLLocationManager()
+        location = manager
+        manager.delegate = self
+        switch manager.authorizationStatus {
+        case .notDetermined: manager.requestWhenInUseAuthorization()
+        case .authorizedAlways, .authorizedWhenInUse: manager.requestLocation()
+        default: break
+        }
+    }
+
+    nonisolated func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        let allowed = manager.authorizationStatus == .authorizedAlways || manager.authorizationStatus == .authorizedWhenInUse
+        if allowed { Task { @MainActor in self.location?.requestLocation() } }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        guard let coordinate = locations.last?.coordinate else { return }
+        Task { @MainActor in self.here = GeoPoint(latitude: coordinate.latitude, longitude: coordinate.longitude) }
+    }
+
+    nonisolated func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {}
+
+    // MARK: Account: pairing with the iPhone account ("Login"), sign out
+
+    func beginPairing() async {
+        guard let live, !busy else { return }
+        busy = true
+        notice = nil
+        defer { busy = false }
+        do { pairing = try await live.beginDevicePairing() } catch {
+            notice = "Couldn’t start pairing. Check your connection and try again."
+        }
+    }
+
+    func cancelPairing() { pairing = nil }
+
+    func awaitApproval(_ pair: DevicePairing) async {
+        guard let live else { return }
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(300)
+        while pairing == pair, !Task.isCancelled, clock.now < deadline {
+            do {
+                if !busy, try await live.devicePairingApproved(), pairing == pair, !Task.isCancelled {
+                    try await live.finishDevicePairing()
+                    pairing = nil
+                    notice = nil
+                    mirrorLive()
+                    await refresh()
+                    return
+                }
+            } catch let error as CoreError where error.raw.hasPrefix("404:") {
+                break
+            } catch {
+                if !Task.isCancelled { notice = "Reconnecting to SocialHub…" }
+            }
+            try? await Task.sleep(for: .seconds(3))
+        }
+        if pairing == pair, !Task.isCancelled {
+            pairing = nil
+            notice = "This code expired. Start a new pairing."
+        }
+    }
+
+    func signOut() async {
+        guard let live else { return }
+        do {
+            try await live.signOut()
+            forgetAccount()
+        } catch { notice = "Couldn’t sign out. Try again when online." }
+    }
+
+    private func forgetAccount() {
+        EncryptedWatchCache.clear()
+        state = repository.loadState()
+        state.posts.removeAll { $0.authorId == state.me.id }
+        mirrorLive()
+    }
+
+    // MARK: iPhone link
+
+    nonisolated func session(_ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState, error: Error?) {
+        let reachable = session.isReachable
+        Task { @MainActor in self.phoneReachable = reachable }
+    }
+
+    nonisolated func sessionReachabilityDidChange(_ session: WCSession) {
+        let reachable = session.isReachable
+        Task { @MainActor in self.phoneReachable = reachable }
+    }
+
+    func openApprovalOnPhone(_ pair: DevicePairing) async { await phone(.pair(pair.code)) }
+    func callOnPhone(_ chatId: String) async { await phone(.callOnPhone(chatId)) }
+
+    private func phone(_ command: WatchCommand) async {
+        guard phoneReachable, let data = try? JSONEncoder().encode(command) else { return }
+        do {
+            let raw = try await withCheckedThrowingContinuation { (reply: CheckedContinuation<Data, Error>) in
+                WCSession.default.sendMessageData(data, replyHandler: { reply.resume(returning: $0) },
+                                                  errorHandler: { reply.resume(throwing: $0) })
+            }
+            notice = String(data: raw, encoding: .utf8)
+        } catch { notice = "Open SocialHub on your iPhone and try again." }
+    }
+}
+
+extension Person {
+    /// A commenter without a profile on this watch: their name and a generated picture.
+    static func placeholder(_ name: String) -> Person {
+        LiveMirror.live(id: "name:\(name)", name: name, handle: "")
+    }
+}
