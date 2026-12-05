@@ -1,5 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 import { account, skipProfilePhotos, startSignUp } from './backend';
+import { editAbout, openOwnAbout } from './own-about';
 import { openSettings } from '../settings';
 
 // The public People directory and message requests against the real server, in three signed-up
@@ -27,16 +28,11 @@ async function person(browser: Browser, label: string, wire?: string[]) {
   return { page, a };
 }
 
-/** Edit profile → public display name and city. */
+/** About me, edited in place → public display name and city. */
 async function publicProfile(page: Page, name: string, city: string) {
-  await page.getByRole('button', { name: 'Your profile', exact: true }).click();
-  await page.getByRole('region', { name: 'Profile details' }).getByRole('button', { name: 'Edit profile' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Edit profile' });
-  await sheet.getByLabel('Public display name').fill(name);
-  await sheet.getByLabel('Public city').fill(city);
-  await sheet.getByRole('button', { name: 'Save public profile' }).click();
-  await expect(sheet.locator('.public-profile-form [role=status]')).toHaveText('Saved.', { timeout: 30_000 });
-  await sheet.getByRole('button', { name: 'Close edit profile' }).click();
+  await openOwnAbout(page);
+  await editAbout(page, 'name-public', name);
+  await editAbout(page, 'city-public', city);
 }
 
 async function privacy(page: Page) {

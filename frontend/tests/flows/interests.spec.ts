@@ -20,8 +20,9 @@ test('own profile: pick by synonym, add own tags (checked, at most five), save a
   await expect(chips(page).locator('li')).toHaveText(['Community', 'Design', 'Outdoors', /^Climbing, private/, /^Sourdough baking, private/]);
   await expect(chips(page).locator('li.private')).toHaveText([/^Climbing/, /^Sourdough baking/]);
 
-  await page.getByRole('button', { name: 'Edit profile', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Edit profile' });
+  // Edited in place in About me (owner request, 5 Dec 2026).
+  await page.getByRole('button', { name: 'Edit interests', exact: true }).click();
+  const dialog = page.getByRole('region', { name: 'Interests', exact: true });
   const search = dialog.getByRole('searchbox', { name: 'Search interests' });
 
   // Synonyms: "trekking" finds Hiking.
@@ -54,9 +55,8 @@ test('own profile: pick by synonym, add own tags (checked, at most five), save a
   await dialog.getByRole('button', { name: 'Tram spotting: private. Make it public' }).click();
   await expect(dialog.locator('[data-interest="custom:Tram spotting"]')).toHaveAttribute('data-visibility', 'public');
   await dialog.getByRole('button', { name: 'Remove Design', exact: true }).click();
-  await dialog.getByRole('button', { name: 'Save profile', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Save interests', exact: true }).click();
 
-  await page.getByRole('tab', { name: 'About me', exact: true }).click();
   await expect(chips(page).locator('li')).toHaveText(['Community', 'Outdoors', 'Hiking', 'Tram spotting', /^Climbing,/, /^Sourdough baking,/, /^Night swimming,/, /^Mushroom foraging,/, /^Choir singing,/]);
   await page.reload();
   await page.getByRole('tab', { name: 'About me', exact: true }).click();

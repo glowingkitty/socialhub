@@ -832,7 +832,7 @@ STATES.push(
   { id: "interests-own-profile", path: "/profile", devices: guestSocialDevices, fresh: true,
     steps: [{ click: aboutTab }, { scroll: ".interest-chip-row" }], measure: interestMeasure },
   { id: "interests-picker-synonym", path: "/profile", devices: guestSocialDevices, fresh: true,
-    steps: [{ click: 'role=button[name="Edit profile"]' }, { fill: 'role=searchbox[name="Search interests"]', value: "bouldering" },
+    steps: [{ click: aboutTab }, { click: 'role=button[name="Edit interests"]' }, { fill: 'role=searchbox[name="Search interests"]', value: "bouldering" },
       { scroll: ".ip-options" }], measure: pickerMeasure },
   { id: "interests-person-shared", path: "/people", query: { person: "lena" }, devices: guestSocialDevices, fresh: true,
     steps: [{ click: `.context-pane >> ${aboutTab}` }, { scroll: ".context-pane .interest-chip-row" }], measure: interestMeasure },

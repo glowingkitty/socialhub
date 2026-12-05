@@ -54,7 +54,8 @@ interface Props {
   onRemoveConnection?: () => void;
   /** Saved contacts: invite them to SocialHub. */
   onInvite?: () => void;
-  onEdit?: () => void;
+  /** Own profile: the name is edited in place (About me); tapping it goes there. */
+  onEditName?: () => void;
   /** "You met at …": scroll to the We met here card. */
   onMetAt?: () => void;
   /** Own profile (accounts): tapping the picture or the background opens its edit sheet. */
@@ -297,9 +298,22 @@ function ConfirmSheet({ title, body, confirm, danger = false, onConfirm, onCance
  * Saved contacts: the same three buttons: Invite (left), Message (opens their preferred
  * messenger) and the Met / Close friend menu.
  */
+/** The replace badge on the own picture and background (an original outline camera). */
+function CameraIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 8h3l1.6-2.2h6.8L17 8h3v11H4z" />
+      <circle cx="12" cy="13.2" r="3.4" />
+    </svg>
+  );
+}
+
 export default function ProfileHeader(props: Props) {
   useStore();
-  const { person, contact, own = false, readOnly = false, pending = false, pendingMessage = false, messageLabel, hideMeet = false, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onEdit, onMetAt, onEditPicture, onEditBackground } = props;
+  const { person, contact, own = false, readOnly = false, pending = false, pendingMessage = false, messageLabel, hideMeet = false, onFollow, onMessage, onMeet, onWithdraw, onRelation, onRemoveConnection, onInvite, onEditName, onMetAt, onEditPicture, onEditBackground } = props;
+  // Own profile (owner request, 5 Dec 2026): small camera badges show the picture and the
+  // background can be replaced. Never on other people's profiles.
+  const badges = own && props.mediaEditable === true;
   // The background fills the visible part of the big circle (real accounts: the one this viewer
   // sees; demo people: their cover). None: the plain accent circle.
   const background = displayProfileBackground(person, contact ?? undefined);
@@ -318,7 +332,12 @@ export default function ProfileHeader(props: Props) {
       const top = node.offsetTop;
       const w = node.offsetWidth;
       const h = node.offsetHeight;
-      setCircle({ "--visible-h": `${Math.max(0, top + h)}px`, "--circle-rx": `${w / 2}px`, "--circle-ry": `${h / 2}px`, "--circle-cy": `${top + h / 2}px` } as CSSProperties);
+      // The background badge sits inside the curved bottom edge, towards the right.
+      const width = section.current!.offsetWidth;
+      const dx = Math.min(width / 2 - 30, (w / 2) * 0.72);
+      const edge = top + h / 2 + (h / 2) * Math.sqrt(Math.max(0, 1 - (dx / (w / 2)) ** 2));
+      setCircle({ "--visible-h": `${Math.max(0, top + h)}px`, "--circle-rx": `${w / 2}px`, "--circle-ry": `${h / 2}px`, "--circle-cy": `${top + h / 2}px`,
+        "--bg-badge-x": `${width / 2 + dx - 40}px`, "--bg-badge-y": `${Math.max(8, edge - 44)}px` } as CSSProperties);
     };
     measure();
     const observer = new ResizeObserver(measure);
@@ -367,6 +386,7 @@ export default function ProfileHeader(props: Props) {
       {onEditBackground ? (
         <button type="button" className="header-bg-edit" onClick={onEditBackground} aria-label={props.mediaEditable === false ? "View profile background" : "Change background"} title={props.mediaEditable === false ? "View profile background" : "Change background"} data-component="ProfileHeader" />
       ) : null}
+      {onEditBackground && badges ? <span className="edit-badge bg-badge" aria-hidden="true" data-edit-badge="background" data-component="ProfileHeader"><CameraIcon /></span> : null}
       <div className="portrait-wrap" data-component="ProfileHeader">
         {photo ? (
           <img src={photo} alt={contact ? `Photo of ${name}` : name} width={170} height={170} className="portrait" data-component="ProfileHeader" />
@@ -385,10 +405,13 @@ export default function ProfileHeader(props: Props) {
         {onEditPicture ? (
           <button type="button" className="portrait-edit" onClick={(event) => onEditPicture(event.currentTarget.parentElement)} aria-label={props.mediaEditable === false ? "View profile picture" : "Change profile pictures"} title={props.mediaEditable === false ? "View profile picture" : "Change profile pictures"} data-component="ProfileHeader" />
         ) : null}
+        {onEditPicture && badges ? <span className="edit-badge portrait-badge" aria-hidden="true" data-edit-badge="picture" data-component="ProfileHeader"><CameraIcon /></span> : null}
         {props.dummy ? <DummyLabel overlay /> : null}
       </div>
       <h1 id={contact ? "saved-contact-name" : undefined} data-component="ProfileHeader">
-        {name}
+        {onEditName ? (
+          <button type="button" className="name-edit" onClick={onEditName} aria-label={`${name}. Edit your name`} data-component="ProfileHeader">{name}</button>
+        ) : name}
         {!contact && person?.verified && person.verified.expires > Date.now() ? <VerifiedBadge at={person.verified.at} /> : null}
       </h1>
       {ownHandle && ownHandle !== name ? <p className="profile-handle" data-profile-handle data-component="ProfileHeader">@{ownHandle}</p> : null}
@@ -411,11 +434,7 @@ export default function ProfileHeader(props: Props) {
       ) : null}
       {readOnly && props.dummy ? <DummyHint>{FILLER_HINT.profile}</DummyHint> : null}
       {!readOnly ? <div className={["actions", own ? "own" : "", contact ? "contact-actions" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
-        {own ? (
-          onEdit ? <button type="button" onClick={onEdit} className="main-action" data-component="ProfileHeader">
-            Edit profile
-          </button> : null
-        ) : contact ? (
+        {own ? null : contact ? (
           <>
             <SideAction label="Invite to SocialHub" onClick={onInvite} title={`Invite ${first} to SocialHub`}>
               {icons.invite}

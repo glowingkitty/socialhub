@@ -801,6 +801,10 @@ export default function AppShell({
                       state.menuOpen = false;
                       void openOwn({ kind: "profile", id: "me" }, "profile");
                     }}>Edit profile</button>
+                    {/* The username lives here; the profile is edited in place (owner request, 5 Dec 2026). */}
+                    {signedIn && demo.me.handle ? <p className="sc-appshell menu-note" data-settings-username>
+                      Username <strong>{demo.me.handle.startsWith("@") ? demo.me.handle : `@${demo.me.handle}`}</strong>
+                      <small> · everyone can find you by it; it can’t be changed.</small></p> : null}
                     {signedIn ? <button type="button" className="sc-appshell menu-item" onClick={() => { state.menuOpen = false; openAccountSheet(); }}>
                       Account, sync and log out</button> : null}
                     {/* Strikes are private: only here, never on posts, the profile or the composer. */}

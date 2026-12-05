@@ -429,3 +429,48 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
 }
 
 .header-bg[data-background-placeholder] .contact-background { object-fit: fill; }
+/* Own profile: small camera badges on the picture and the background (owner request, 5 Dec 2026).
+   Decorative: the picture and background buttons carry the labels. */
+.edit-badge[data-component="ProfileHeader"] {
+  position: absolute;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--ink);
+  border: 2px solid var(--page, #fff);
+  box-shadow: 0 1px 4px #0003;
+  pointer-events: none;
+}
+.portrait-wrap[data-component="ProfileHeader"] .portrait-badge[data-component="ProfileHeader"] {
+  right: calc(14.6% - 16px);
+  bottom: calc(14.6% - 16px);
+}
+.profile-header[data-component="ProfileHeader"] > .bg-badge[data-component="ProfileHeader"] {
+  left: var(--bg-badge-x, calc(100% - 52px));
+  top: var(--bg-badge-y, 120px);
+}
+@media (max-width: 700px) {
+  .portrait-wrap[data-component="ProfileHeader"] .portrait-badge[data-component="ProfileHeader"] {
+    width: 28px;
+    height: 28px;
+    right: calc(14.6% - 14px);
+    bottom: calc(14.6% - 14px);
+  }
+}
+.name-edit[data-component="ProfileHeader"] {
+  padding: 0 4px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: text;
+}
+.name-edit[data-component="ProfileHeader"]:focus-visible { outline: 3px solid var(--ink); }
+@media (hover: hover) {
+  .name-edit[data-component="ProfileHeader"]:hover { background: #0000000f; }
+}

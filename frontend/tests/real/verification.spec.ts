@@ -111,12 +111,13 @@ test('only the signed result is sent; a connection sees the badge until the priv
     await other.screenshot({ path: info.outputPath('connection-sees-badge.png') });
 
     // A new private photo ends the badge, for the owner and the connection.
-    await page.getByRole('region', { name: 'Profile details' }).getByRole('button', { name: 'Edit profile' }).click();
-    const edit = page.getByRole('dialog', { name: 'Edit profile' });
+    // Tapping the own picture opens its sheet (no Edit profile button since 5 Dec 2026).
+    await page.getByRole('region', { name: 'Profile details' }).getByRole('button', { name: 'Change profile pictures' }).click();
+    const edit = page.getByRole('dialog').filter({ has: page.getByRole('group', { name: 'Picture audience' }) });
     await edit.getByLabel('Choose a private photo').setInputFiles(await picture(page, 60));
     await edit.getByRole('button', { name: 'Use this photo' }).click();
     await expect(edit.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
-    await edit.getByRole('button', { name: 'Close edit profile' }).click();
+    await edit.getByRole('button', { name: 'Close', exact: true }).click();
     await expect(page.getByRole('region', { name: 'Profile details' }).getByRole('img', { name: /^Verified profile/ })).toHaveCount(0, { timeout: 30_000 });
     await expect(page.getByRole('region', { name: 'Verify your profile' })).toBeVisible();
     await expect.poll(async () => {

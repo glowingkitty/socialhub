@@ -136,3 +136,27 @@
   color: var(--muted);
   font-size: 0.8125rem;
 }
+/* Own About me: a circle also on the public profile carries a small globe. */
+.public-badge[data-component="PrivateMessengers"] {
+  position: absolute;
+  top: 32px;
+  left: 42px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--accent);
+  pointer-events: none;
+}
+a.messenger-circle[data-component="PrivateMessengers"] { text-decoration: none; }
+.public-toggle[data-component="PrivateMessengers"] {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.875rem;
+}
+.public-toggle[data-component="PrivateMessengers"] input { width: 18px; height: 18px; margin: 0; }

@@ -34,19 +34,19 @@ test('long chat logs fade at their own scrolling edges while the composer stays 
 test('compact profile control retains the current section and opens your own pane',async({page},info)=>{
  test.skip(info.project.name!=='phone','Explicit compact viewport runs once.');await page.setViewportSize({width:162,height:613});await page.goto('/#chats');
  await page.getByRole('button',{name:'Switch section',exact:true}).click();await page.getByRole('navigation',{name:'Compact main navigation',exact:true}).getByRole('link',{name:'Profile',exact:true}).click();
- const pane=page.locator('#context-pane');await expect(pane.getByRole('button',{name:'Edit profile',exact:true})).toBeVisible();await expect(page.locator('.section-stack')).toHaveAttribute('data-section','chats');await expect(page).toHaveURL(/#chats$/);
+ const pane=page.locator('#context-pane');await expect(pane.getByRole('tab',{name:'About me',exact:true})).toBeVisible();await expect(page.locator('.section-stack')).toHaveAttribute('data-section','chats');await expect(page).toHaveURL(/#chats$/);
  await pane.getByRole('button',{name:'Back to chats',exact:true}).click();await expect(pane).toHaveCount(0);await expect(page.getByRole('button',{name:'Switch section',exact:true})).toBeVisible();
 });
 test('desktop pane leaves filtering and creation controls above the section navigation',async({page})=>{
  test.skip(page.viewportSize()!.width<900,'Desktop split geometry.');
  // Exercise controls independently of the optional portrait-media auto viewer.
  await page.addInitScript(()=>localStorage.setItem('socialhub-media-focus','false'));await page.goto('/#posts');
- await page.getByRole('button',{name:'Your profile',exact:true}).click();const pane=page.locator('#context-pane');await expect(pane.getByRole('button',{name:'Edit profile',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Your profile',exact:true}).click();const pane=page.locator('#context-pane');await expect(pane.getByRole('tab',{name:'About me',exact:true})).toBeVisible();
  const filter=page.locator('.app-shell > .filter-fab');await filter.click();await page.getByRole('combobox',{name:'Post visibility',exact:true}).selectOption('public');
  await expect.poll(()=>page.locator('#main-content .post-card').count()).toBeGreaterThan(0);await expect(page.locator('#main-content [data-post-action="audience"]:not([data-audience="public"])')).toHaveCount(0);await filter.click();
  const nav=(await page.getByRole('navigation',{name:'Main navigation',exact:true}).boundingBox())!;
  const plus=(await pane.getByRole('button',{name:'Create post',exact:true}).boundingBox())!;
  expect(plus.y+plus.height/2).toBeCloseTo(nav.y+nav.height/2,0);
  expect(plus.x).toBeGreaterThan(nav.x+nav.width);
- await page.getByRole('button',{name:'Create post',exact:true}).click();await expect(pane.getByRole('textbox',{name:'Your post',exact:true})).toBeFocused();await expect(pane.getByRole('button',{name:'Edit profile',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'Create post',exact:true}).click();await expect(pane.getByRole('textbox',{name:'Your post',exact:true})).toBeFocused();await expect(pane.getByRole('tab',{name:'About me',exact:true})).toBeVisible();
 });

@@ -1,5 +1,5 @@
 // Proof steps for Interests (used by proof-capture.mjs, start at --hash people): a profile you've
-// met with a shared interest highlighted, Edit profile with synonym search, an own tag that is
+// met with a shared interest highlighted, About me's interests editor with synonym search, an own tag that is
 // refused and one that is added, then the Interests filter with its count badge in People and
 // Events.
 const pause = (page, ms) => page.waitForTimeout(ms);
@@ -13,8 +13,9 @@ export default async function steps(page, { caption, checkpoint }) {
   await checkpoint?.("shared-highlight");
 
   await page.goto(new URL("/profile", page.url()).href);
-  await page.getByRole("button", { name: "Edit profile", exact: true }).click();
-  const dialog = page.getByRole("dialog", { name: "Edit profile" });
+  await page.getByRole("tab", { name: "About me", exact: true }).click();
+  await page.getByRole("button", { name: "Edit interests", exact: true }).click();
+  const dialog = page.getByRole("region", { name: "Interests", exact: true });
   const search = dialog.getByRole("searchbox", { name: "Search interests" });
   await search.scrollIntoViewIfNeeded();
   await search.pressSequentially("trekking", { delay: 60 });
@@ -34,8 +35,7 @@ export default async function steps(page, { caption, checkpoint }) {
   caption("Allowed: added as your own tag, private until you make it public");
   await pause(page, 1400);
   await checkpoint?.("tag-added");
-  await dialog.getByRole("button", { name: "Save profile", exact: true }).click();
-  await page.getByRole("tab", { name: "About me", exact: true }).click();
+  await dialog.getByRole("button", { name: "Save interests", exact: true }).click();
   caption("Your profile: public first, private ones with a lock");
   await pause(page, 1500);
   await checkpoint?.("own-chips");

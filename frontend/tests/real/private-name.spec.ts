@@ -3,7 +3,7 @@ import { acceptProfileSheet, account, fillPrivateName, guestName, opened, showTo
 
 // The private name (how someone introduces themselves) against the real server: asked at signup
 // together with the private photo, read by a scanner with the key from the QR code (contact
-// prefill), shown to connections instead of the username, editable in Edit profile, and never
+// prefill), shown to connections instead of the username, editable in place on the own profile, and never
 // on the wire in clear text (private profile and peer cards are end-to-end encrypted).
 
 /** Every request body and URL a page sends, and the private-profile and card responses it gets. */
@@ -122,26 +122,23 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
     await other.screenshot({ path: info.outputPath('connection-profile-rescan.png') });
     await page.goto('/#people');
 
-    // A changes it in Edit profile, next to the username; B's view follows.
+    // A changes it in place: tapping the name in the header opens it in About me, next to the
+    // username; B's view follows.
     await page.getByRole('button', { name: 'Your profile', exact: true }).click();
-    await page.getByRole('region', { name: 'Profile details' }).getByRole('button', { name: 'Edit profile' }).click();
-    const edit = page.getByRole('dialog', { name: 'Edit profile' });
-    const names = edit.getByRole('form', { name: 'Your names' });
-    await expect(names.getByRole('textbox', { name: 'Username' })).toHaveValue(a.username);
-    await expect(names.getByRole('textbox', { name: 'Private name' })).toHaveValue(privateName);
-    await expect(edit.getByRole('region', { name: 'Private photo' })).toBeVisible();
-    await expect(edit.getByRole('region', { name: 'Public photo' })).toBeVisible();
-    await names.getByRole('textbox', { name: 'Private name' }).fill(renamed);
-    await names.getByRole('button', { name: 'Save' }).click();
-    await expect(names.getByRole('status')).toHaveText('Saved.', { timeout: 30_000 });
+    await page.getByRole('region', { name: 'Profile details' }).getByRole('button', { name: /Edit your name$/ }).click();
+    const names = page.getByTestId('name-private');
+    await expect(names.getByRole('textbox')).toHaveValue(privateName);
+    await expect(page.getByText(`Username @${a.username}`)).toBeVisible();
+    await names.getByRole('textbox').fill(renamed);
+    await names.getByRole('button', { name: /^Save/ }).click();
+    await expect(names.getByRole('status')).toContainText('Saved', { timeout: 30_000 });
     await page.screenshot({ path: info.outputPath('edit-profile-private-name.png') });
-    await edit.getByRole('button', { name: 'Close edit profile' }).click();
     // Kept across a reload (read back from the encrypted private profile).
     await page.goto('/?panel=profile:me#people');
     await page.reload();
     await opened(page);
-    await page.getByRole('region', { name: 'Profile details' }).getByRole('button', { name: 'Edit profile' }).click();
-    await expect(page.getByRole('dialog', { name: 'Edit profile' }).getByRole('textbox', { name: 'Private name' })).toHaveValue(renamed);
+    await page.getByRole('tab', { name: 'About me', exact: true }).first().click();
+    await expect(page.getByTestId('name-private').getByRole('button')).toContainText(renamed, { timeout: 30_000 });
 
     await expect(async () => {
       await other.goto('/#people');

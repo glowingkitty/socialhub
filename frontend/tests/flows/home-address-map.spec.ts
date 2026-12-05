@@ -204,13 +204,14 @@ test('close friends: toggling the marker on a profile shows or hides their share
   await expect(map.getByRole('button', { name: 'Christopher', exact: true })).toBeVisible();
   // Your own profile: an optional home address, labelled for close friends only.
   await page.locator('header.app-header').getByRole('button', { name: 'Your profile', exact: true }).click();
-  await page.locator('.context-pane').getByRole('button', { name: /Edit/ }).first().click();
-  const dialog = page.getByRole('dialog', { name: 'Edit profile' });
+  await page.locator('.context-pane').getByRole('tab', { name: 'About me', exact: true }).click();
+  const dialog = page.locator('.context-pane').getByRole('region', { name: 'Home address' });
   await expect(dialog.getByRole('group', { name: /Home address/ })).toBeVisible();
   await expect(dialog.getByText('Visible to close friends only')).toBeVisible();
   await dialog.getByRole('textbox', { name: 'Home address' }).fill('Musterstr 12');
   await dialog.getByRole('list', { name: 'Address suggestions' }).getByRole('button', { name: ADDRESS }).click();
-  await dialog.getByRole('button', { name: 'Save profile' }).click();
+  await dialog.getByRole('button', { name: 'Save address' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('✓ Saved');
   expect((await stored(page)).me.homeAddress).toMatchObject({ label: ADDRESS, latitude: 52.5321, longitude: 13.3849 });
   expect(decodeURIComponent(page.url())).not.toMatch(sensitive);
 });

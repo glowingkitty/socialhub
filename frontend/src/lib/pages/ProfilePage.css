@@ -261,24 +261,10 @@
     width: calc(100% - 0.625rem);
   }
 }
-/* Edit profile (demo): the interests picker inside the form. */
-.sc-profilepage.own-interests { border: 0; padding: 0; margin: 0; display: grid; gap: 10px; min-width: 0; }
-.sc-profilepage.own-interests legend { font-size: .9rem; padding: 0; margin-bottom: 8px; }
 
-.profile-gathering-add {
-  position: fixed;
-  inset: auto 12px calc(var(--bottom-nav-bottom, 10px) + var(--bottom-nav-height, 64px) + 12px) auto;
-  width: 67px;
-  height: 67px;
-  font-size: 3.1rem;
-  font-weight: 400;
-  line-height: 1;
-  background: var(--accent);
-  color: var(--inverse);
-  border-radius: 50%;
-  box-shadow: 0 5px 18px color-mix(in srgb, var(--accent) 26%, transparent);
-  z-index: 20;
-}
+/* The profile Events and Projects "+" is the shared floating add button (.add-fab, PostComposer.css). */
 .public-profile-form { display: grid; gap: 10px; margin: 18px 0; }
 .public-profile-form h3 { font-size: .95rem; }
 .public-profile-form .button { justify-self: start; }
+/* About me text keeps the line breaks people typed. */
+.sc-profilepage.about-text { white-space: pre-wrap; overflow-wrap: anywhere; }

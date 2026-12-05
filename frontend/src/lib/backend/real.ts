@@ -209,6 +209,11 @@ async function refreshPeerInterests() {
       const { shared } = await core<{ shared: SharedProfile }>("private_profile_refresh", { peer_id: person.id.slice(AUTHOR_PREFIX.length) });
       const keys = fromWire(shared.interests);
       if (keys.join("\n") !== (person.privateInterests ?? []).join("\n")) person.privateInterests = keys;
+      // Their "about me" and home city for people they've met (About me).
+      const about = shared.note?.trim() || undefined;
+      if (person.privateAbout !== about) person.privateAbout = about;
+      const city = shared.home_city?.name?.trim() || undefined;
+      if (person.privateHomeCity !== city) person.privateHomeCity = city;
     } catch {
       // No key yet (no peer card) or nothing published: keep what is shown, retry soon.
       peerInterestsAt.set(person.id, now - PEER_INTERESTS_MS + PEER_INTERESTS_RETRY_MS);
@@ -222,6 +227,9 @@ async function refreshOwnInterests(account?: { interests?: CorePerson["interests
   try {
     const { shared } = await core<{ shared?: SharedProfile }>("profile");
     demo.me.privateInterests = fromWire(shared?.interests);
+    // About me: the text and home city for people you've met (end-to-end encrypted).
+    demo.me.privateAbout = shared?.note?.trim() || undefined;
+    demo.me.privateHomeCity = shared?.home_city?.name?.trim() || undefined;
   } catch {
     demo.me.privateInterests = [];
   }
@@ -1732,6 +1740,7 @@ const realBackend: Backend = {
   // The public People directory and message requests (docs/specs/message-requests.md).
   directory: {
     page: (near, offset) => core<DirectoryPage>("directory", { near, offset }),
+    person: (id) => core<import("../public-directory").DirectoryEntry>("directory_person", { id }),
   },
   publicProfile: {
     get: () => core<PublicProfileFields>("public_profile"),

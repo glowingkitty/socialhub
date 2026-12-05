@@ -18,7 +18,7 @@ try{for(const viewport of [{width:162,height:613},{width:390,height:844},{width:
   if(section==='events'){await expect(page.getByRole('region',{name:'Map of events',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'View Neurodivergent Crafting Night',exact:true})).toBeVisible();}
   if(section==='spaces'){await expect(page.getByRole('region',{name:'Map of community spaces',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'View xHain Hack & Makespace',exact:true})).toBeVisible();}
   if(section==='chats')await expect(page.getByRole('button',{name:/Open conversation with Christopher/})).toBeVisible();
-  if(section==='profile')await expect(page.getByRole('button',{name:'Edit profile',exact:true})).toBeVisible();
+  if(section==='profile')await expect(page.getByRole('tab',{name:'About me',exact:true})).toBeVisible();
   if(section==='add_contact'){await expect(page.getByRole('textbox',{name:'Search SocialHub username',exact:true})).toBeVisible();if(viewport.width>260){await expect(page.getByRole('heading',{name:'Tap via NFC or scan QR code',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Add a contact manually',exact:true})).toBeInViewport();}}
   else if(viewport.width<=260){await expect(page.getByRole('button',{name:section==='profile'?'Back to people':'Switch section',exact:true})).toBeVisible();}
   else{const nav=page.getByRole('navigation',{name:'Main navigation'});await expect(nav).toBeVisible();await expect(nav.getByRole('link')).toHaveCount(5);}

@@ -33,10 +33,11 @@ async function entitle(a: Account) {
 }
 
 async function editInterests(page: Page) {
+  // About me, edited in place (owner request, 5 Dec 2026).
   await page.getByRole('button', { name: 'Your profile', exact: true }).click();
-  const details = page.getByRole('region', { name: 'Profile details' });
-  await details.getByRole('button', { name: 'Edit profile' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Edit profile' });
+  await page.getByRole('tab', { name: 'About me', exact: true }).first().click();
+  await page.getByRole('button', { name: /^(Edit|Add) interests$/ }).click({ timeout: 30_000 });
+  const sheet = page.getByRole('region', { name: 'Interests', exact: true });
   await expect(sheet.getByRole('heading', { name: 'Interests' })).toBeVisible({ timeout: 30_000 });
   return sheet;
 }
@@ -66,7 +67,7 @@ test('public vs private interests between real accounts', async ({ page, browser
   await expect(sheet.getByRole('alert')).toContainText(/can.t be used on SocialHub/);
   await sheet.getByRole('button', { name: 'Save interests', exact: true }).click();
   await expect(sheet.getByRole('status').filter({ hasText: 'Interests saved.' })).toBeVisible({ timeout: 30_000 });
-  await sheet.getByRole('button', { name: 'Close edit profile' }).click();
+  await sheet.getByRole('button', { name: 'Done', exact: true }).click();
   await page.getByRole('region', { name: 'Profile details' }).getByRole('tab', { name: 'About me', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Profile details' }).locator('.interest-chip-row').first().locator('[data-interest="custom:Night swimming"]')).toHaveClass(/private/);
 
@@ -104,7 +105,7 @@ test('public vs private interests between real accounts', async ({ page, browser
   await sheet.getByRole('button', { name: 'Climbing: public. Make it private' }).click();
   await sheet.getByRole('button', { name: 'Save interests', exact: true }).click();
   await expect(sheet.getByRole('status').filter({ hasText: 'Interests saved.' })).toBeVisible({ timeout: 30_000 });
-  await sheet.getByRole('button', { name: 'Close edit profile' }).click();
+  await sheet.getByRole('button', { name: 'Done', exact: true }).click();
   await connect(page, bPage, a, b);
 
   // A's private profile key reaches B in A's peer card; the chips follow once it is opened.

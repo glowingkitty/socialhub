@@ -30,10 +30,35 @@ export interface DirectoryEntry {
   background_crop: WireCrop | null;
   message_requests: boolean;
   signing_public_key?: string;
+  /** Only when one person is fetched (`/public/people/{id}`): public "about me" and links. */
+  about?: string | null;
+  links?: import("./backend/types").PublicLink[];
 }
 export interface DirectoryPage { people: DirectoryEntry[]; next_offset: number | null }
 export type DirectoryFetch = (near: string | undefined, offset: number) => Promise<DirectoryPage>;
 export type DirectoryMode = "account" | "public";
+
+/** One person's public profile (signed-out visitors and guests: no session). */
+export async function publicPersonFetch(id: string): Promise<DirectoryEntry> {
+  const response = await fetch(`${API_URL}/public/people/${encodeURIComponent(id)}`);
+  if (!response.ok) throw new Error(`directory_${response.status}`);
+  return await response.json() as DirectoryEntry;
+}
+
+/**
+ * Fill in a listed person's public "about me" and public links (not in the directory pages).
+ * Accounts ask through the core; everyone else the public endpoint. Failures leave the profile.
+ */
+export async function loadPublicDetails(person: Person, fetchOne?: (id: string) => Promise<DirectoryEntry>) {
+  if (!person.id.startsWith(ACCOUNT_PREFIX)) return;
+  try {
+    const entry = await (fetchOne ?? publicPersonFetch)(person.id.slice(ACCOUNT_PREFIX.length));
+    person.publicAbout = entry.about ?? undefined;
+    person.publicLinks = entry.links ?? [];
+  } catch {
+    // Not listed (hidden, blocked) or offline: nothing more to show.
+  }
+}
 
 /** Signed-out visitors and guests: the public endpoint, no session. */
 export const publicDirectoryFetch: DirectoryFetch = async (near, offset) => {
@@ -51,10 +76,15 @@ export function nearOf(city: string | undefined | null, point?: GeoPoint | null)
 }
 
 /** The signed-in viewer's own public name and city (Edit profile); its centre sorts People. */
-export const ownPublic = observable({ name: null as string | null, city: null as string | null, point: null as GeoPoint | null, loaded: false });
-export function applyPublicProfile(fields: { name: string | null; city: string | null; city_point: [number, number] | null }) {
+export const ownPublic = observable({ name: null as string | null, city: null as string | null, point: null as GeoPoint | null,
+  about: null as string | null, links: [] as import("./backend/types").PublicLink[], loaded: false });
+export function applyPublicProfile(fields: { name: string | null; city: string | null; city_point: [number, number] | null; about?: string | null; links?: import("./backend/types").PublicLink[] }) {
   ownPublic.name = fields.name;
   ownPublic.city = fields.city;
+  if (fields.about !== undefined) ownPublic.about = fields.about;
+  if (fields.links !== undefined) ownPublic.links = fields.links;
+  demo.me.publicAbout = ownPublic.about ?? undefined;
+  demo.me.publicLinks = ownPublic.links;
   ownPublic.point = fields.city_point ? { latitude: fields.city_point[0], longitude: fields.city_point[1] } : null;
   ownPublic.loaded = true;
   // People orders around this city (lib/circles.ts circleContext).
@@ -161,6 +191,8 @@ export function directoryPerson(entry: DirectoryEntry, mode: DirectoryMode): Per
     distanceKm: entry.distance_km,
     publicDirectory: true,
     messageRequests: entry.message_requests,
+    ...(entry.about !== undefined ? { publicAbout: entry.about ?? undefined } : {}),
+    ...(entry.links !== undefined ? { publicLinks: entry.links } : {}),
   };
   const existing = demo.people.find((person) => person.id === id);
   if (existing) {

@@ -57,7 +57,10 @@ import EventsPage from "./EventsPage";
 import HomeAddressInput from "#lib/components/HomeAddressInput";
 import ProfileCards from "#lib/components/ProfileCards";
 import PrivateMessengers from "#lib/components/PrivateMessengers";
-import OwnSharedProfile from "#lib/components/OwnSharedProfile";
+import OwnAbout from "#lib/components/OwnAbout";
+import PublicLinks from "#lib/components/PublicLinks";
+import { applyPublicProfile, loadPublicDetails, ownPublic } from "#lib/public-directory";
+import { ownProfileApi } from "#lib/own-profile";
 import ProfileImagesEditor from "#lib/components/ProfileImagesEditor";
 import ProfileBackgroundsEditor from "#lib/components/ProfileBackgroundsEditor";
 import ProfileMediaSheet, { type ProfileMediaKind } from "#lib/components/ProfileMediaSheet";
@@ -123,20 +126,11 @@ export default function ProfilePage({
     signup: false,
     signupName: "",
     signupEmail: "",
-    editing: false,
-    draftName: "",
-    draftAbout: "",
-    draftAddress: null as HomeAddress | null,
-    draftInterests: [] as OwnInterest[],
     /** Demo signup: the optional interests step after the profile is created. */
     signupInterests: false,
     // Close-friend changes re-render (a preview's contact is a plain object).
     closeFriendTick: 0,
     closeFriendNote: "",
-    /** Guest: the username being edited (null when the rename sheet is closed). */
-    renaming: null as string | null,
-    /** Signed-up account: the Edit profile sheet with the private and public photo. */
-    editingImages: false,
     /** Own profile: the picture or background sheet opened by tapping it. */
     mediaSheet: null as ProfileMediaKind | null,
   }));
@@ -171,6 +165,26 @@ export default function ProfilePage({
     displayPerson = { ...displayPerson, background: person.publicBackground };
   // The verified badge belongs to the private photo: never on a public profile.
   if (publicProfile && displayPerson.verified) displayPerson = { ...displayPerson, verified: undefined };
+
+  // Your own About me is edited in place (owner request, 5 Dec 2026); the public view shows
+  // what everyone sees.
+  const ownEditable = own && !publicProfile && !contact && !guestSample;
+  const nameEditor = useRef<(() => void) | null>(null);
+  const aboutPerson = own && publicProfile ? { ...person, publicAbout: person.publicAbout ?? ownPublic.about ?? undefined, publicLinks: ownPublic.links } : person;
+  const connectedView = !publicProfile && !guestSample && relationOf(person) !== "other";
+  const aboutText = (connectedView ? person.privateAbout || person.publicAbout || person.about : aboutPerson.publicAbout || (person.publicDirectory || own ? "" : person.about)) ?? "";
+  const aboutCity = (connectedView ? person.privateHomeCity || person.homeCity || person.location : own && publicProfile ? ownPublic.city ?? "" : person.homeCity || person.location) ?? "";
+  // Your own public view: what everyone sees (public text and links).
+  useEffect(() => {
+    if (!own || !publicProfile || guestSample) return;
+    void ownProfileApi(!guestAccount)?.publicFields?.().then(applyPublicProfile, () => {});
+  }, [own, publicProfile, guestSample]);
+  // A listed person's public "about me" and links come with their single profile, not the list.
+  useEffect(() => {
+    if (own || guestSample || !person.id.startsWith("acct:")) return;
+    const one = REAL_BACKEND && !guestAccount ? backend().directory?.person : undefined;
+    void loadPublicDetails(person, one);
+  }, [person.id, own, guestSample]);
 
   // Real build: this person's projects as this account may see them (end-to-end encrypted
   // ones are opened by the core). The demo keeps its sample projects.
@@ -323,27 +337,6 @@ export default function ProfilePage({
     showChat(demo.selectedChat);
   }
 
-  function edit() {
-    state.draftName = person.name;
-    state.draftAbout = person.about;
-    state.draftAddress = person.homeAddress ? { ...person.homeAddress } : null;
-    state.draftInterests = ownInterests(person);
-    state.editing = true;
-  }
-
-  function saveProfile(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!state.draftName.trim()) return;
-    person.name = state.draftName.trim();
-    person.about = state.draftAbout.trim();
-    if (state.draftAddress) person.homeAddress = JSON.parse(JSON.stringify(state.draftAddress));
-    else delete person.homeAddress;
-    Object.assign(person, splitInterests(state.draftInterests));
-    state.editing = false;
-    saveDemo();
-    notify("Your demo profile has been updated.");
-  }
-
   /**
    * Met ↔ Close friend (the connection menu). Close friends are shown through the People
    * and Posts sections, not by highlighting. SocialHub close friends also see each
@@ -471,10 +464,11 @@ export default function ProfilePage({
           onRelation={setRelation}
           onRemoveConnection={removeConnection}
           onInvite={invite}
-          onEdit={REAL_BACKEND
-            ? guestAccount && own ? () => (state.renaming = localProfile.name)
-              : own && backend().profileImages?.available() ? () => (state.editingImages = true) : undefined
-            : edit}
+          onEditName={ownEditable ? () => {
+            // The name is edited in place in About me.
+            if (state.tab !== "About me") selectTab("About me");
+            requestAnimationFrame(() => requestAnimationFrame(() => nameEditor.current?.()));
+          } : undefined}
           onMetAt={showMetHere}
           onEditPicture={mediaContact || ownMediaEditable || displayPerson.avatar ? (origin) => {
             pictureOrigin.current = origin;
@@ -555,11 +549,15 @@ export default function ProfilePage({
             <>
               {state.tab === "About me" ? (
                 <>
-                  {own && !publicProfile && REAL_BACKEND ? <OwnSharedProfile /> : null}
+                  {ownEditable ? <OwnAbout account={!guestAccount} nameEditor={(start) => { nameEditor.current = start; }} /> : null}
                   {!own && !publicProfile && !guestSample && relationOf(person) !== "other" ? (
                     <PrivateMessengers person={person} shared={sharedEntries(person)} />
                   ) : null}
-                  <section
+                  {/* Public links: what everyone sees (strangers, and your own public view). */}
+                  {!ownEditable && (publicProfile || relationOf(person) === "other") && aboutPerson.publicLinks?.length ? (
+                    <PublicLinks links={aboutPerson.publicLinks} />
+                  ) : null}
+                  {ownEditable ? null : <section
                     className={["sc-profilepage", "panel stack"]
                       .filter(Boolean)
                       .join(" ")}
@@ -570,37 +568,31 @@ export default function ProfilePage({
                       {"A little about "}
                       {own ? "me" : person.name.split(" ")[0]}
                     </h2>
-                    <p className={["sc-profilepage"].filter(Boolean).join(" ")}>
-                      {person.about}
-                    </p>
+                    {aboutText ? (
+                      <p className="sc-profilepage about-text">{aboutText}</p>
+                    ) : (
+                      <p className="sc-profilepage muted">{own ? "Nothing here yet." : `${person.name.split(" ")[0]} hasn’t written anything yet.`}</p>
+                    )}
                     {/* Public first, then private ones for people they've met; shared ones are highlighted (compared on this device). */}
                     <InterestChips
                       items={visibleInterests(person, { own, publicView: publicProfile || guestSample, met: !guestSample && relationOf(person) !== "other" })}
                       mine={ownMatchKeys(demo.me)}
                       own={own}
                     />
-                    <div
-                      className={["sc-profilepage", "divider"]
-                        .filter(Boolean)
-                        .join(" ")}
-                    ></div>
-                    <p
-                      className={["sc-profilepage", "muted"]
-                        .filter(Boolean)
-                        .join(" ")}
-                    >
-                      {"From "}
-                      {person.homeCity ?? person.location}
-                      {person.country ? `, ${person.country}` : ""}
-                      {" · @"}
-                      {person.handle}
-                    </p>
+                    {aboutCity ? (
+                      <>
+                        <div className="sc-profilepage divider"></div>
+                        <p className="sc-profilepage muted about-city">
+                          {"From "}{aboutCity}{person.country && !aboutCity.includes(",") ? `, ${person.country}` : ""}
+                        </p>
+                      </>
+                    ) : null}
                     {!own && !publicProfile && !guestSample && relationOf(person) === "other" ? (
                       <p className={["sc-profilepage", "muted"].join(" ")}>
                         {"Personal contact details are shared after a meeting request is accepted."}
                       </p>
                     ) : null}
-                  </section>
+                  </section>}
                   {!own && !publicProfile && !guestSample && relationOf(person) !== "other" ? (
                     <ProfileCards ref={metHere} person={person} />
                   ) : null}
@@ -650,8 +642,9 @@ export default function ProfilePage({
                     <>
                       {state.tab === "Events" ? (
                         <>
-                          <EventsPage profile={{ personId: person.id, items: personEvents, nearby: own && realEvents && !publicProfile }} />
-                          {own && !guestSample && !publicProfile ? <button type="button" className="add-fab profile-gathering-add" aria-label="Create event" onClick={() => setComposingEvent(true)}>+</button> : null}
+                          <EventsPage profile={{ personId: person.id, items: personEvents, nearby: own && realEvents && !publicProfile,
+                            empty: ownEditable ? "You haven’t added any events yet. Tap + to create one." : "No events yet." }} />
+                          {own && !guestSample && !publicProfile ? <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label="Create event" onClick={() => setComposingEvent(true)}>+</button> : null}
                           {composingEvent ? <EventComposer onClose={() => setComposingEvent(false)}
                             onSaved={(id) => openPanel({ kind: "event", id }, { preserveParent: true })} /> : null}
                         </>
@@ -677,7 +670,7 @@ export default function ProfilePage({
                               </Fragment>
                             ))}
                             {own && !guestSample && !publicProfile ? (
-                              <button type="button" className="add-fab profile-gathering-add" aria-label="Create project" onClick={() => setComposingProject(true)}>+</button>
+                              <button type="button" className="add-fab sc-appshell profile-post-compose-fab profile-gathering-add" aria-label="Create project" onClick={() => setComposingProject(true)}>+</button>
                             ) : null}
                             {composingProject ? (
                               <ProjectComposer onClose={() => setComposingProject(false)} onSaved={() => setProjectsRevision((n) => n + 1)} />
@@ -689,7 +682,7 @@ export default function ProfilePage({
                                     .filter(Boolean)
                                     .join(" ")}
                                 >
-                                  {"No shared projects to show yet."}
+                                  {ownEditable ? "You haven’t added any projects yet. Tap + to create one." : "No projects yet."}
                                 </p>
                               </>
                             ) : null}
@@ -704,78 +697,6 @@ export default function ProfilePage({
           )}
         </div>
 
-        {state.editing ? (
-          <>
-            <Modal
-              aria-label={"Edit profile"}
-              onClose={() => (state.editing = false)}
-              className={["sc-profilepage", "modal"].filter(Boolean).join(" ")}
-            >
-              <button
-                aria-label={"Close edit profile"}
-                onClick={() => (state.editing = false)}
-                className={["sc-profilepage", "close"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                {"×"}
-              </button>
-              <h2 className={["sc-profilepage"].filter(Boolean).join(" ")}>
-                {"Edit your profile"}
-              </h2>
-              <form
-                onSubmit={saveProfile}
-                className={["sc-profilepage", "form-grid"]
-                  .filter(Boolean)
-                  .join(" ")}
-              >
-                <label className={["sc-profilepage"].filter(Boolean).join(" ")}>
-                  {"Name"}
-                  <input
-                    required
-                    maxLength={80}
-                    value={state.draftName}
-                    onChange={(event) => {
-                      state.draftName = event.currentTarget.value;
-                    }}
-                    className={["sc-profilepage"].filter(Boolean).join(" ")}
-                  />
-                </label>
-                <label className={["sc-profilepage"].filter(Boolean).join(" ")}>
-                  {"About me"}
-                  <textarea
-                    aria-label="About me"
-                    maxLength={1500}
-                    value={state.draftAbout}
-                    onChange={(event) => {
-                      state.draftAbout = event.currentTarget.value;
-                    }}
-                    className={["sc-profilepage"].filter(Boolean).join(" ")}
-                  ></textarea>
-                </label>
-                <div className="sc-profilepage own-address">
-                  <HomeAddressInput
-                    value={state.draftAddress}
-                    onChange={(address) => (state.draftAddress = address)}
-                    hint="Visible to close friends only"
-                  />
-                </div>
-                <fieldset className="sc-profilepage own-interests">
-                  <legend>Interests</legend>
-                  <InterestPicker value={state.draftInterests} onChange={(next) => (state.draftInterests = next)}
-                    checkTag={(tag, visibility) => backend().interests!.check(tag, visibility)} />
-                </fieldset>
-                <button
-                  className={["sc-profilepage", "button primary"]
-                    .filter(Boolean)
-                    .join(" ")}
-                >
-                  {"Save profile"}
-                </button>
-              </form>
-            </Modal>
-          </>
-        ) : null}
         {state.signup ? (
           <>
             <Modal
@@ -840,26 +761,6 @@ export default function ProfilePage({
             </Modal>
           </>
         ) : null}
-        {state.editingImages ? (
-          <Modal className="sc-profilepage modal profile-images-sheet" aria-labelledby="profile-images-title" onClose={() => (state.editingImages = false)}>
-            <button aria-label="Close edit profile" onClick={() => (state.editingImages = false)} className="sc-profilepage close">×</button>
-            <h2 id="profile-images-title" className="sc-profilepage">Edit profile</h2>
-            <p className="sc-profilepage muted">Your private name and photo are for people you meet; your username and public photo are what everyone sees.</p>
-            <OwnNamesEditor guest={false} />
-            <PublicProfileForm />
-            <ProfileImagesEditor />
-            <ProfileBackgroundsEditor />
-            <InterestsEditor />
-          </Modal>
-        ) : null}
-        {state.renaming !== null ? (
-          <Modal className="local-profile-sheet" aria-labelledby="rename-title" onClose={() => (state.renaming = null)}>
-            <h2 id="rename-title" className="local-profile-title">Edit profile</h2>
-            <OwnNamesEditor guest onDone={() => (state.renaming = null)} />
-            {/* A guest's interests are private only (no public profile without an account). */}
-            <InterestsEditor />
-          </Modal>
-        ) : null}
         {state.signupInterests ? (
           <Modal className="sc-profilepage modal" aria-labelledby="profile-interests-title" onClose={() => (state.signupInterests = false)}>
             <button aria-label="Close interests" onClick={() => (state.signupInterests = false)} className="sc-profilepage close">×</button>
@@ -871,32 +772,3 @@ export default function ProfilePage({
   );
 }
 
-/**
- * Edit profile (real build): the public username next to the private name. The private name
- * is read from and saved to the end-to-end encrypted private profile through the core. Guests
- * have no username (30 Nov 2026): their private name is their only, required name.
- */
-function OwnNamesEditor({ guest, onDone }: { guest: boolean; onDone?: () => void }) {
-  const api = backend().sharedProfile;
-  const [privateName, setPrivateName] = useState<string | null>(api ? null : "");
-  useEffect(() => {
-    let active = true;
-    const fallback = guest ? localProfile.name : "";
-    void api?.get().then((shared) => active && setPrivateName(shared.name || fallback), () => active && setPrivateName(fallback));
-    return () => { active = false; };
-  }, [api, guest]);
-  if (privateName === null) return <p className="local-profile-help" role="status">Loading your profile…</p>;
-  async function save(change: { privateName?: string }) {
-    try {
-      if (change.privateName !== undefined && api) setPrivateName((await api.setName(change.privateName)).name ?? "");
-    } catch (error) {
-      throw new Error(friendlyError(error as Error));
-    }
-    if (change.privateName !== undefined) notify("Saved. Your connections see it end-to-end encrypted.");
-    onDone?.();
-  }
-  return (
-    <ProfileNamesForm username={guest ? "" : localProfile.username} nameRequired={guest}
-      privateName={privateName} onSave={save} onCancel={onDone} />
-  );
-}

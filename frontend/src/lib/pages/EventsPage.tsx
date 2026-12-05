@@ -42,7 +42,8 @@ interface Props {
   panel?: boolean;
   onClose?: () => void;
   backLabel?: string;
-  profile?: { personId: string; items: EventItem[]; nearby?: boolean };
+  /** A profile's Events tab; `empty` is its text when there's nothing at all (no search). */
+  profile?: { personId: string; items: EventItem[]; nearby?: boolean; empty?: string };
 }
 
 export default function EventsPage({
@@ -539,7 +540,9 @@ export default function EventsPage({
                 groups={groups}
                 empty={
                   <p className={["sc-eventspage", "empty"].filter(Boolean).join(" ")}>
-                    {filters.filter === "going" ? "You haven’t joined any matching events yet." : "No events match your search."}
+                    {filters.filter === "going" ? "You haven’t joined any matching events yet."
+                      : profile?.empty && !query.trim() && filters.filter !== "interested" && !state.interests.length ? profile.empty
+                        : "No events match your search."}
                   </p>
                 }
               >

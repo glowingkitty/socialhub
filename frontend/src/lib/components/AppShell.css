@@ -980,3 +980,5 @@ html:has(.app-shell[data-chrome-hidden]) [data-scroll-edge] {
 .more-toggle.sc-appshell[hidden] {
   display: none !important;
 }
+.menu-note.sc-appshell { margin: 4px 12px 8px; color: var(--muted); font-size: 0.875rem; }
+.menu-note.sc-appshell strong { color: var(--ink); font-weight: 600; }

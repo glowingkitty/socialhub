@@ -1,9 +1,13 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { backend } from "#lib/backend";
-import { notify, type ContactDraft } from "#lib/demo";
+import { friendlyError } from "#lib/backend/errors";
+import type { ContactDraft } from "#lib/demo";
 import { MESSENGER_FIELDS, messengerCaption, messengerEntries, withMessenger, withoutMessenger, type MessengerEntry, type MessengerField } from "#lib/private-messengers";
-import type { CoreAccount, SharedProfile } from "#lib/backend/types";
+import type { CoreAccount, PublicLink, SharedProfile } from "#lib/backend/types";
 import type { LinkedAccount } from "#lib/types";
+import { isPublic, publicLinkOf, type OwnProfileApi } from "#lib/own-profile";
+import { ownPublic } from "#lib/public-directory";
+import { useStore } from "#lib/store";
+import { GlobeIcon } from "./AboutField";
 import PlatformIcon, { type IconPlatform } from "./PlatformIcon";
 import "./PrivateMessengers.css";
 
@@ -16,81 +20,127 @@ const toLinked = (accounts: CoreAccount[] = []): LinkedAccount[] => accounts.map
   href: account.href ?? null, label: account.label ?? account.raw, addedAt: "", via: "typed",
   ...(account.handle ? { handle: account.handle } : {}), ...(account.phone ? { phone: account.phone } : {}),
 }));
-// The private profile's account shape has no ids (the core refuses unknown keys).
 const toCore = (accounts: LinkedAccount[]): CoreAccount[] => accounts.map(({ platform, kind, raw, href, label, handle, phone }) =>
   Object.fromEntries(Object.entries({ platform, kind, raw, href: href ?? undefined, label, handle, phone }).filter(([, value]) => value !== undefined)) as unknown as CoreAccount);
 
+/** Links open in a new tab; tel:, mailto: and app links in place. */
+const external = (href: string) => /^https?:/i.test(href);
+
 /**
- * Your own About me (real build): the messengers people see after scanning your QR. They are
- * end-to-end encrypted in your private profile; the key is in your QR (docs/specs/private-profile.md).
+ * Your own ways to reach you, at the top of About me (owner request, 5 Dec 2026): the same
+ * circles as on a contact, each opening its link, and "+" to add one. They are end-to-end
+ * encrypted in your private profile for people you've met (docs/specs/private-profile.md); one
+ * marked "Show to everyone" is also on your public profile. Native: OwnMessengersView.swift.
  */
-export default function OwnSharedProfile() {
-  const api = backend().sharedProfile;
+export default function OwnSharedProfile({ api }: { api: OwnProfileApi }) {
+  useStore();
   const [shared, setShared] = useState<SharedProfile | null>(null);
-  const [form, setForm] = useState<{ field: MessengerField; value: string; replacing?: string } | null>(null);
+  const [form, setForm] = useState<{ field: MessengerField; value: string; replacing?: string; public: boolean } | null>(null);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState("");
+  const [status, setStatus] = useState("");
+  const publicAllowed = !!api.updatePublic;
 
   useEffect(() => {
-    void api?.get().then(setShared, () => setShared({}));
+    let live = true;
+    void api.shared().then((value) => live && setShared(value), () => live && setShared({}));
+    void api.publicFields?.().then((fields) => { if (live && fields.links) ownPublic.links = fields.links; }, () => {});
+    return () => { live = false; };
   }, [api]);
-  if (!api || !shared) return null;
+  if (!shared) return null;
 
-  const draft = (): ContactDraft => ({ name: "", phone: shared.phone ?? "", email: shared.email ?? "", homeCities: [], meetingPlace: null, homeAddress: null, homeCityPoints: {}, accounts: toLinked(shared.accounts) });
+  const draft = (from: SharedProfile): ContactDraft => ({ name: "", phone: from.phone ?? "", email: from.email ?? "", homeCities: [], meetingPlace: null, homeAddress: null, homeCityPoints: {}, accounts: toLinked(from.accounts) });
   const entries: MessengerEntry[] = messengerEntries({ accounts: toLinked(shared.accounts), phone: shared.phone ?? "", email: shared.email ?? "" });
-  async function store(next: ContactDraft) {
-    try {
-      setShared(await api!.set({ ...shared, accounts: toCore(next.accounts), phone: next.phone || null, email: next.email || null }));
-      return true;
-    } catch (failure) {
-      notify((failure as Error).message);
-      return false;
-    }
+
+  /** Saves the private list, then the public links that still exist (and the one added or changed). */
+  async function store(next: (current: ContactDraft) => ContactDraft | { error: string }, publish?: { replacing?: string; on: boolean }) {
+    const key = (entry: MessengerEntry) => entry.href || entry.value;
+    const before = new Set(entries.map(key));
+    const replaced = entries.find((entry) => entry.id === publish?.replacing);
+    let problem = "";
+    const saved = await api.updateShared((current) => {
+      const changed = next(draft(current));
+      if ("error" in changed) {
+        problem = changed.error;
+        return current;
+      }
+      return { ...current, accounts: toCore(changed.accounts), phone: changed.phone || null, email: changed.email || null };
+    });
+    if (problem) throw new Error(problem);
+    setShared(saved);
+    if (!publicAllowed) return;
+    const now = messengerEntries({ accounts: toLinked(saved.accounts), phone: saved.phone ?? "", email: saved.email ?? "" });
+    // The entry the form saved: new to the list, or the one it replaced (unchanged value).
+    const touched = (entry: MessengerEntry) => !!publish && (!before.has(key(entry)) || (!!replaced && key(replaced) === key(entry)));
+    const links: PublicLink[] = now.filter((entry) => touched(entry) ? publish!.on : isPublic(entry)).map(publicLinkOf);
+    if (JSON.stringify(links) !== JSON.stringify(ownPublic.links)) await api.updatePublic!({ links });
   }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!form) return;
-    const next = withMessenger(draft(), form.field, form.value, form.replacing);
-    if ("error" in next) return setError(next.error);
-    if (await store(next)) {
+    setStatus("");
+    try {
+      await store((current) => withMessenger(current, form.field, form.value, form.replacing), { replacing: form.replacing, on: form.public });
       setForm(null);
       setError("");
-      notify("Saved. People who scan your QR will see it.");
+      setStatus(form.public ? "Saved. Everyone can see it on your public profile." : "Saved. People you’ve met can see it, end-to-end encrypted.");
+    } catch (failure) {
+      setError(friendlyError(failure, (failure as Error).message));
+    }
+  }
+  async function remove(entry: MessengerEntry) {
+    try {
+      await store((current) => withoutMessenger(current, entry.id));
+      setStatus(`${fieldLabel(entry.field)} removed.`);
+    } catch (failure) {
+      setStatus(friendlyError(failure, (failure as Error).message));
     }
   }
 
   return (
-    <section className="about-messengers" aria-label="Shared with people who scan your QR" data-component="PrivateMessengers">
+    <section className="about-messengers own-messengers" aria-label="Shared with people who scan your QR" data-component="PrivateMessengers">
       <h2 className="messenger-heading" data-component="PrivateMessengers">Ways to reach me</h2>
-      <p className="row-hint" data-component="PrivateMessengers">People who scan your QR see these</p>
       <ul className="messenger-circles" data-component="PrivateMessengers">
-        {entries.map((entry) => (
-          <li key={entry.id} data-field={entry.field} data-component="PrivateMessengers">
-            {editing ? (
-              <>
-                <button type="button" className="messenger-circle" aria-label={`Edit ${fieldLabel(entry.field)} ${entry.value}`}
-                  onClick={() => { setError(""); setForm({ field: entry.field, value: entry.profilePlatform || entry.field === "signal" ? entry.href ?? entry.value : entry.value, replacing: entry.id }); }} data-component="PrivateMessengers">
+        {entries.map((entry) => {
+          const everyone = publicAllowed && isPublic(entry);
+          const name = `${fieldLabel(entry.field)} ${entry.value}${everyone ? ", public" : ""}`;
+          return (
+            <li key={entry.id} data-field={entry.field} data-public={everyone || undefined} data-component="PrivateMessengers">
+              {editing ? (
+                <>
+                  <button type="button" className="messenger-circle" aria-label={`Edit ${name}`}
+                    onClick={() => { setError(""); setForm({ field: entry.field, value: entry.profilePlatform || entry.field === "signal" ? entry.href ?? entry.value : entry.value, replacing: entry.id, public: everyone }); }} data-component="PrivateMessengers">
+                    <PlatformIcon platform={icon(entry.field)} />
+                  </button>
+                  <button type="button" className="remove-badge" aria-label={`Remove ${fieldLabel(entry.field)} ${entry.value}`}
+                    onClick={() => void remove(entry)} data-component="PrivateMessengers">×</button>
+                </>
+              ) : entry.href ? (
+                <a className="messenger-circle" href={entry.href} aria-label={`Open ${name}`} title={entry.value}
+                  {...(external(entry.href) ? { target: "_blank", rel: "noopener noreferrer" } : {})} data-component="PrivateMessengers">
                   <PlatformIcon platform={icon(entry.field)} />
-                </button>
-                <button type="button" className="remove-badge" aria-label={`Remove ${fieldLabel(entry.field)} ${entry.value}`}
-                  onClick={() => void store(withoutMessenger(draft(), entry.id))} data-component="PrivateMessengers">×</button>
-              </>
-            ) : (
-              <span className="messenger-circle" role="img" aria-label={`${fieldLabel(entry.field)} ${entry.value}`} data-component="PrivateMessengers">
-                <PlatformIcon platform={icon(entry.field)} />
-              </span>
-            )}
-            <small data-component="PrivateMessengers">{messengerCaption(entry)}</small>
-          </li>
-        ))}
+                </a>
+              ) : (
+                <span className="messenger-circle" role="img" aria-label={name} title={entry.value} data-component="PrivateMessengers">
+                  <PlatformIcon platform={icon(entry.field)} />
+                </span>
+              )}
+              {everyone && !editing ? <span className="public-badge" aria-hidden="true" title="Everyone can see this" data-component="PrivateMessengers"><GlobeIcon /></span> : null}
+              <small data-component="PrivateMessengers">{messengerCaption(entry)}</small>
+            </li>
+          );
+        })}
         <li data-component="PrivateMessengers">
           <button type="button" className="messenger-circle add-circle" aria-label="Add a way to reach you" aria-expanded={!!form && !form.replacing}
-            onClick={() => { setError(""); setEditing(false); setForm(form && !form.replacing ? null : { field: "signal", value: "" }); }} data-component="PrivateMessengers">
+            onClick={() => { setError(""); setStatus(""); setEditing(false); setForm(form && !form.replacing ? null : { field: "signal", value: "", public: false }); }} data-component="PrivateMessengers">
             <span aria-hidden="true">+</span>
           </button>
           <small data-component="PrivateMessengers">Add</small>
         </li>
       </ul>
+      <p className="row-hint" data-component="PrivateMessengers">
+        {publicAllowed ? "People you’ve met see these. The ones with a globe everyone sees." : "People you’ve met see these."}
+      </p>
       {entries.length ? (
         <button type="button" className="edit-toggle" aria-pressed={editing} onClick={() => { setEditing(!editing); setForm(null); }} data-component="PrivateMessengers">
           {editing ? "Done" : "Edit"}
@@ -109,6 +159,12 @@ export default function OwnSharedProfile() {
             <input value={form.value} autoFocus autoComplete="off" placeholder={MESSENGER_FIELDS.find(({ id }) => id === form.field)!.placeholder}
               aria-invalid={!!error || undefined} onChange={(event) => { setError(""); setForm({ ...form, value: event.target.value }); }} />
           </label>
+          {publicAllowed ? (
+            <label className="public-toggle" data-component="PrivateMessengers">
+              <input type="checkbox" checked={form.public} onChange={(event) => setForm({ ...form, public: event.target.checked })} />
+              <span>Show to everyone on my public profile</span>
+            </label>
+          ) : null}
           {error ? <p role="alert" className="private-error" data-component="PrivateMessengers">{error}</p> : null}
           <div className="private-form-actions" data-component="PrivateMessengers">
             <button type="button" className="button" onClick={() => { setForm(null); setError(""); }}>Cancel</button>
@@ -116,6 +172,7 @@ export default function OwnSharedProfile() {
           </div>
         </form>
       ) : null}
+      <p className="row-hint" role="status" data-component="PrivateMessengers">{status}</p>
     </section>
   );
 }

@@ -410,7 +410,13 @@ export interface RemindersBackend extends PushApi {
   wakes(): Record<string, string>;
 }
 /** The own public profile fields (docs/specs/message-requests.md); the city centre is city-level. */
-export interface PublicProfileFields { name: string | null; city: string | null; city_point: [number, number] | null; username?: string | null }
+/** A messenger link the owner marked public (shown to everyone on the public profile). */
+export interface PublicLink { platform: "signal" | "telegram" | "whatsapp" | "instagram" | "phone" | "email" | "link"; raw: string; href?: string | null; label?: string | null }
+/**
+ * The public profile. On save every field is optional: a field left out keeps its value, null or
+ * empty clears it. `about` is checked against the community guidelines before it is saved.
+ */
+export interface PublicProfileFields { name: string | null; city: string | null; city_point: [number, number] | null; username?: string | null; about?: string | null; links?: PublicLink[] }
 export interface DiscoverySettings { listed: boolean; message_requests: boolean }
 export interface MessageRequestsBackend {
   /** `personId`: "acct:<id>". Sending again returns the same request. */
@@ -425,8 +431,12 @@ export interface MessageRequestsBackend {
 export interface Backend {
   mode: BackendMode;
   /** The public People directory (accounts; guests and visitors use the public endpoint). */
-  directory?: { page(near: string | undefined, offset: number): Promise<import("../public-directory").DirectoryPage> };
-  publicProfile?: { get(): Promise<PublicProfileFields>; set(fields: PublicProfileFields): Promise<PublicProfileFields> };
+  directory?: {
+    page(near: string | undefined, offset: number): Promise<import("../public-directory").DirectoryPage>;
+    /** One listed person's public profile, with their public "about me" and public links. */
+    person?(id: string): Promise<import("../public-directory").DirectoryEntry>;
+  };
+  publicProfile?: { get(): Promise<PublicProfileFields>; set(fields: Partial<PublicProfileFields>): Promise<PublicProfileFields> };
   discovery?: { get(): Promise<DiscoverySettings>; set(settings: Partial<DiscoverySettings>): Promise<DiscoverySettings> };
   messageRequests?: MessageRequestsBackend;
   /** Server-side block (message requests and the directory), besides the synced list. */

@@ -17,24 +17,23 @@ async function scrollPage(page: Page, y: number) {
   return page.evaluate(() => scrollY);
 }
 
-test('Edit profile opened from far down the Posts page is in view; Back restores the Posts scroll', async ({ page }) => {
+test('own About me edited in place from far down the Posts page is in view; Back restores the Posts scroll', async ({ page }) => {
   await page.goto('/#posts');
   const before = await scrollPage(page, 4000);
   await page.getByRole('button', { name: 'Your profile', exact: true }).click();
   const profile = page.getByRole('region', { name: 'Profile details' });
   await expect(profile).toBeVisible();
-  await profile.getByRole('button', { name: 'Edit profile' }).click();
-  const sheet = page.getByRole('dialog', { name: 'Edit profile' });
-  await expect(sheet).toBeVisible();
-  await inView(page, sheet);
-  await inView(page, sheet.getByRole('button', { name: 'Close edit profile' }));
-  await inView(page, sheet.locator('input, textarea').first());
-  // The page behind does not scroll while the sheet is open, and keeps its position.
-  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overflow)).toBe('hidden');
-  // (Lazy media above may still settle while the sheet is open.)
-  expect(Math.abs(await page.evaluate(() => scrollY) - before)).toBeLessThanOrEqual(120);
-  await sheet.getByRole('button', { name: 'Close edit profile' }).click();
-  await expect(sheet).toHaveCount(0);
+  // No Edit profile button any more (owner request, 5 Dec 2026): About me is edited in place.
+  await expect(profile.getByRole('button', { name: 'Edit profile' })).toHaveCount(0);
+  await page.getByRole('tab', { name: 'About me', exact: true }).click();
+  const field = page.getByTestId('about-private');
+  await field.getByRole('button').click();
+  const box = field.getByRole('textbox');
+  await expect(box).toBeFocused();
+  await inView(page, box);
+  // Esc leaves the field first (nothing saved), then closes the profile.
+  await page.keyboard.press('Escape');
+  await expect(box).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(profile).toHaveCount(0);
   // Lazy media may shift the page a little; it is not thrown back to the top.
