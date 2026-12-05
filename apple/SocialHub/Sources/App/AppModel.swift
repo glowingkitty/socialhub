@@ -277,6 +277,9 @@ final class AppModel: DemoStateHolder {
         live?.onAccountDeleted = { [weak self] in self?.wipeDeletedElsewhere() }
         voice.notify = { [weak self] message in self?.notify(message) }
         if Self.stickerFixtureRequested { Task { await self.seedStickerFixture() } }
+        // On-device voice transcripts: the model (downloaded automatically) and the sender's
+        // transcription after Stop (Features/Chats/AppModel+Transcripts.swift).
+        startTranscription()
     }
 
     var contactPhotoRevision = 0

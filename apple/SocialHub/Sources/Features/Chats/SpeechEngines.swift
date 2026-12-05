@@ -1,0 +1,128 @@
+// The on-device speech engines behind the kit's `SpeechModel` (docs/specs/voice-transcription.md):
+// Voz by Desert Ant Labs (default; 25 languages, Core ML on the Neural Engine) and WhisperKit
+// (fallback for other languages and when Voz fails). Both run on this device only: no audio and no
+// text ever leaves it. Voz's only network use is its model download (when the Background Assets
+// extension hasn't fetched it) and its monthly licence check (`events.desertant.com`: a random
+// install id, the model name and version, the SDK version, the platform and the app's bundle id;
+// docs/reports/voz-evaluation-2026-12.md section 5).
+//
+// The language tag of a transcript is recognised from its text on this device (NaturalLanguage);
+// Voz itself has no language detection.
+import DesertAnt
+import Foundation
+import NaturalLanguage
+import SocialHubKit
+import Voz
+import WhisperKit
+
+/// Configured once, before the first Voz model loads.
+enum DesertAntSetup {
+    /// The production key comes from the build setting `DESERT_ANT_API_KEY` (Info.plist
+    /// `DesertAntAPIKey`; empty by default, never committed). Without it the SDK runs in
+    /// development mode, which its licence allows for internal testing.
+    static let configured: Void = {
+        // Avoid the private Core ML key the SDK sets on M6/A20 Pro chips (App Review risk).
+        DesertAnt.fasterNeuralEngineCompile = false
+        DesertAnt.logLevel = .error
+        let key = (Bundle.main.object(forInfoDictionaryKey: "DesertAntAPIKey") as? String ?? "")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        if !key.isEmpty, !key.hasPrefix("$(") { DesertAnt.configure(apiKey: key) }
+    }()
+}
+
+/// The Voz SDK's own model download (Hugging Face, the pinned revision), used when Background
+/// Assets can't deliver the model; and whether a folder holds it.
+enum VozFiles {
+    static func isDownloaded(_ folder: URL) -> Bool { Voz.isDownloaded(directory: folder.path) }
+
+    static func download(_ folder: URL, progress: @escaping @Sendable (Double) -> Void) async throws {
+        _ = DesertAntSetup.configured
+        try await Voz.download(directory: folder.path) { progress($0.fraction) }
+    }
+}
+
+/// One loaded Voz model for the whole app (loading specialises it for the Neural Engine: 10–30 s
+/// the first time after a download, about 0.2 s afterwards).
+actor VozEngine {
+    static let shared = VozEngine()
+    private var voz: Voz?
+    private var folder: URL?
+    private var loading: Task<Voz, Error>?
+
+    func load(_ folder: URL) async throws -> Voz {
+        if let voz, self.folder == folder { return voz }
+        if let loading, self.folder == folder { return try await loading.value }
+        self.folder = folder
+        voz = nil
+        let task = Task.detached(priority: .utility) { () throws -> Voz in
+            _ = DesertAntSetup.configured
+            return try Voz(modelDirectory: folder)
+        }
+        loading = task
+        do {
+            let loaded = try await task.value
+            voz = loaded
+            loading = nil
+            return loaded
+        } catch {
+            loading = nil
+            self.folder = nil
+            throw error
+        }
+    }
+
+    /// Memory pressure or the model removed: the next use loads it again.
+    func unload() {
+        voz = nil
+        folder = nil
+        loading?.cancel()
+        loading = nil
+    }
+}
+
+enum SpeechLanguage {
+    /// The dominant language of `text`, recognised on this device ("de", "en", …), or nil.
+    static func detect(_ text: String) -> String? {
+        guard text.count >= 12 else { return nil }
+        let recognizer = NLLanguageRecognizer()
+        recognizer.processString(text)
+        guard let language = recognizer.dominantLanguage,
+              (recognizer.languageHypotheses(withMaximum: 1)[language] ?? 0) >= 0.6 else { return nil }
+        return language.rawValue
+    }
+}
+
+/// Voz as the kit's `SpeechModel`, loaded from a folder of model files on this device.
+struct VozSpeech: SpeechModel {
+    let folder: URL
+    func transcribe(audio: URL) async throws -> (text: String, language: String?) {
+        let voz = try await VozEngine.shared.load(folder)
+        let result = try await voz.transcribe(audio)
+        return (result.text, SpeechLanguage.detect(result.text))
+    }
+}
+
+/// WhisperKit as the kit's `SpeechModel`, loaded from the downloaded folder only (no network).
+struct WhisperSpeech: SpeechModel {
+    let folder: URL
+    func transcribe(audio: URL) async throws -> (text: String, language: String?) {
+        let config = WhisperKitConfig(modelFolder: folder.path, tokenizerFolder: folder, verbose: false, logLevel: .none,
+                                      prewarm: false, load: true, download: false)
+        let pipe = try await WhisperKit(config)
+        let results = try await pipe.transcribe(audioPath: audio.path,
+                                                decodeOptions: DecodingOptions(task: .transcribe, language: nil, detectLanguage: true))
+        let text = results.map(\.text).joined(separator: " ")
+        return (text, results.first?.language)
+    }
+}
+
+/// UI tests (`-SHTestTranscriber`): a fixed transcript at once, no model and no download.
+struct TestSpeech: SpeechModel {
+    static let sentText = "Bring the drill to the workshop on Saturday."
+    static let receivedText = "See you at the workshop at ten."
+    func transcribe(audio: URL) async throws -> (text: String, language: String?) {
+        try? await Task.sleep(for: .milliseconds(200))
+        // The seeded received message (AppModel.seedTranscriptFixture) vs. a recording just sent.
+        return (audio.lastPathComponent.contains("fixture-received") ? Self.receivedText : Self.sentText, "en")
+    }
+}

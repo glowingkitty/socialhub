@@ -36,9 +36,16 @@ packages:
   Lottie:
     url: https://github.com/airbnb/lottie-spm
     exactVersion: 4.5.2
-  # On-device transcription of received voice messages (docs/specs/chat-files.md): Whisper on
-  # Core ML; MIT (its swift-transformers dependency: Apache-2.0). The model is downloaded only
-  # when someone asks for a transcript. Pinned exactly.
+  # On-device transcription of voice messages (docs/specs/voice-transcription.md): Voz by Desert
+  # Ant Labs, the default engine (source-available SDK, Desert Ant Labs Source-Available License
+  # 1.2; docs/reports/voz-evaluation-2026-12.md, licence-agpl.md). Products Voz + DesertAnt.
+  # Wanted "from 6.0.1"; pinned exactly because the telemetry review covers 6.0.1 only: bump it
+  # only after re-reading Sources/Usage. iOS and macOS only (Voz doesn't support watchOS).
+  DesertAntCore:
+    url: https://github.com/Desert-Ant-Labs/desert-ant-core.git
+    exactVersion: 6.0.1
+  # The fallback engine (languages Voz doesn't cover, Voz failures): Whisper on Core ML through
+  # WhisperKit; MIT (its swift-transformers dependency: Apache-2.0). Pinned exactly.
   WhisperKit:
     url: https://github.com/argmaxinc/WhisperKit
     exactVersion: 0.9.4
@@ -74,9 +81,16 @@ targets:
     dependencies:
       - target: SocialHubWatch
         embed: true
+      # Background Assets extension: downloads the Voz model right after install or update.
+      - target: SocialHubAssets
+        embed: true
       - package: SocialHubKit
       - package: Lottie
         product: Lottie
+      - package: DesertAntCore
+        product: Voz
+      - package: DesertAntCore
+        product: DesertAnt
       - package: WhisperKit
         product: WhisperKit
       - package: LiveKitWebRTC
@@ -129,6 +143,24 @@ targets:
         NSPhotoLibraryAddUsageDescription: SocialHub saves the photos and videos you choose to your library.
         # Live API host (build setting SOCIALHUB_API_URL, read by the app from Bundle.main).
         SocialHubAPIURL: $(SOCIALHUB_API_URL)
+        # On-device transcription (docs/specs/voice-transcription.md "B. Delivery"): Background
+        # Assets fetches the Voz model (18 files, 336,665,673 bytes, Hugging Face, pinned v0.5.0)
+        # right after install or update through the SocialHubAssets extension, non-essential (the
+        # app opens at once), with no prompt. The manifest is the model's small meta.json; the
+        # file list is pinned in SocialHubKit (VozAssets). Hugging Face redirects to *.hf.co.
+        BAManifestURL: https://huggingface.co/desert-ant-labs/voz/resolve/v0.5.0/meta.json
+        BAInitialDownloadRestrictions:
+          BADownloadAllowance: 360000000
+          BADownloadDomainAllowList:
+            - huggingface.co
+            - "*.huggingface.co"
+            - "*.hf.co"
+        BAMaxInstallSize: 340000000
+        # The app group shared with the extension (build setting SOCIALHUB_APP_GROUP).
+        SocialHubAppGroup: $(SOCIALHUB_APP_GROUP)
+        # Desert Ant Labs API key for Voz (build setting DESERT_ANT_API_KEY, empty by default and
+        # never committed; set from the Mac's environment for TestFlight). Empty: development mode.
+        DesertAntAPIKey: $(DESERT_ANT_API_KEY)
         # Current TestFlight classification, with France excluded (apple/README.md).
         ITSAppUsesNonExemptEncryption: &testflightEncryptionExempt false
     # Core NFC: the App ID dev.socialhub.app has "NFC Tag Reading" enabled (23 Nov 2026). The
@@ -143,11 +175,17 @@ targets:
         # Passkeys for the web app's relying party (server rp_id); the web build serves the
         # matching /.well-known/apple-app-site-association (infra/staging/Dockerfile).
         com.apple.developer.associated-domains: ["webcredentials:socialhub.glowingkitty.com", "applinks:socialhub.glowingkitty.com"]
+        # Shared with the Background Assets extension (the Voz model's folder).
+        com.apple.security.application-groups: [$(SOCIALHUB_APP_GROUP)]
     settings:
       base:
         # Live API for TestFlight builds; override with xcodebuild SOCIALHUB_API_URL=… .
         SOCIALHUB_API_URL: "https://socialhub-api.glowingkitty.com/api"
         PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app
+        SOCIALHUB_APP_GROUP: group.dev.socialhub.app
+        # Desert Ant Labs API key (Voz); empty = development mode. Never commit a key: pass it as
+        # xcodebuild DESERT_ANT_API_KEY=… (scripts/apple-testflight.sh does, from the Mac's env).
+        DESERT_ANT_API_KEY: ""
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         SUPPORTS_MACCATALYST: false
@@ -250,9 +288,16 @@ targets:
       - path: ../frontend/src/lib/signal-import/telegram-sample.json
         buildPhase: resources
     dependencies:
+      # Background Assets extension: downloads the Voz model right after install or update.
+      - target: SocialHubAssets_macOS
+        embed: true
       - package: SocialHubKit
       - package: Lottie
         product: Lottie
+      - package: DesertAntCore
+        product: Voz
+      - package: DesertAntCore
+        product: DesertAnt
       - package: WhisperKit
         product: WhisperKit
       - package: LiveKitWebRTC
@@ -282,6 +327,24 @@ targets:
         NSMicrophoneUsageDescription: SocialHub uses the microphone for voice calls and records voice messages for your chats. Recordings are encrypted on this Mac.
         # Live API host (build setting SOCIALHUB_API_URL, read by the app from Bundle.main).
         SocialHubAPIURL: $(SOCIALHUB_API_URL)
+        # On-device transcription (docs/specs/voice-transcription.md "B. Delivery"): Background
+        # Assets fetches the Voz model (18 files, 336,665,673 bytes, Hugging Face, pinned v0.5.0)
+        # right after install or update through the SocialHubAssets extension, non-essential (the
+        # app opens at once), with no prompt. The manifest is the model's small meta.json; the
+        # file list is pinned in SocialHubKit (VozAssets). Hugging Face redirects to *.hf.co.
+        BAManifestURL: https://huggingface.co/desert-ant-labs/voz/resolve/v0.5.0/meta.json
+        BAInitialDownloadRestrictions:
+          BADownloadAllowance: 360000000
+          BADownloadDomainAllowList:
+            - huggingface.co
+            - "*.huggingface.co"
+            - "*.hf.co"
+        BAMaxInstallSize: 340000000
+        # The app group shared with the extension (build setting SOCIALHUB_APP_GROUP).
+        SocialHubAppGroup: $(SOCIALHUB_APP_GROUP)
+        # Desert Ant Labs API key for Voz (build setting DESERT_ANT_API_KEY, empty by default and
+        # never committed; set from the Mac's environment for TestFlight). Empty: development mode.
+        DesertAntAPIKey: $(DESERT_ANT_API_KEY)
         ITSAppUsesNonExemptEncryption: *testflightEncryptionExempt
     entitlements:
       path: SocialHub/SocialHub-macOS.entitlements
@@ -296,14 +359,76 @@ targets:
         # which has Push Notifications enabled; Xcode switches it to production when it signs.
         com.apple.developer.aps-environment: development
         com.apple.developer.associated-domains: ["webcredentials:socialhub.glowingkitty.com", "applinks:socialhub.glowingkitty.com"]
+        # Shared with the Background Assets extension; team-prefixed on macOS (no access prompt;
+        # DEVELOPMENT_TEAM rather than TeamIdentifierPrefix so Info.plist expands it too).
+        com.apple.security.application-groups: [$(SOCIALHUB_APP_GROUP)]
     settings:
       base:
         # Live API for TestFlight builds; override with xcodebuild SOCIALHUB_API_URL=… .
         SOCIALHUB_API_URL: "https://socialhub-api.glowingkitty.com/api"
         PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app
+        SOCIALHUB_APP_GROUP: "$(DEVELOPMENT_TEAM).dev.socialhub.app"
+        # Desert Ant Labs API key (Voz); empty = development mode (see the iOS target).
+        DESERT_ANT_API_KEY: ""
         ENABLE_APP_SANDBOX: YES
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         COMBINE_HIDPI_IMAGES: YES
+
+  # Background Assets extension (self-hosted, unmanaged; docs/specs/voice-transcription.md "B"):
+  # the system runs it at install, update and periodically; it downloads the pinned Voz model
+  # files into the app group. iOS and macOS only (not the Watch). Info.plist and entitlements are
+  # generated by xcodegen.
+  SocialHubAssets:
+    type: extensionkit-extension
+    platform: iOS
+    sources:
+      - path: SocialHubAssets/Sources
+      - path: SocialHub/Sources/Features/Chats/VozAssetLocations.swift
+    dependencies:
+      - package: SocialHubKit
+    info:
+      path: SocialHubAssets/Info.plist
+      properties: &assetsInfo
+        CFBundleDisplayName: SocialHub model download
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        SocialHubAppGroup: $(SOCIALHUB_APP_GROUP)
+        EXAppExtensionAttributes:
+          EXExtensionPointIdentifier: com.apple.background-asset-downloader-extension
+    entitlements:
+      path: SocialHubAssets/SocialHubAssets.entitlements
+      properties:
+        com.apple.security.application-groups: [$(SOCIALHUB_APP_GROUP)]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app.assets
+        SOCIALHUB_APP_GROUP: group.dev.socialhub.app
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+
+  SocialHubAssets_macOS:
+    type: extensionkit-extension
+    platform: macOS
+    sources:
+      - path: SocialHubAssets/Sources
+      - path: SocialHub/Sources/Features/Chats/VozAssetLocations.swift
+    dependencies:
+      - package: SocialHubKit
+    info:
+      path: SocialHubAssets/Info-macOS.plist
+      properties: *assetsInfo
+    entitlements:
+      path: SocialHubAssets/SocialHubAssets-macOS.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.application-groups: [$(SOCIALHUB_APP_GROUP)]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.socialhub.app.assets
+        SOCIALHUB_APP_GROUP: "$(DEVELOPMENT_TEAM).dev.socialhub.app"
+        ENABLE_APP_SANDBOX: YES
+        SKIP_INSTALL: YES
 
   SocialHubUITests:
     type: bundle.ui-testing

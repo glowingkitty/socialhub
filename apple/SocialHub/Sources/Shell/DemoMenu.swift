@@ -330,6 +330,8 @@ struct DemoMenu: View {
                 Text("Demo posts and media stay on this device.")
                     .font(.lexend(10.4)).foregroundStyle(theme.muted)
             }
+            // Voz attribution (Desert Ant Labs licence §10) and the NVIDIA Parakeet CC BY 4.0 credit.
+            TranscriptionCreditsView()
         case .delete:
             EmptyView()
         }

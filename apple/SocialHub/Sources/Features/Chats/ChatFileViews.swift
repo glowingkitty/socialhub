@@ -1,10 +1,9 @@
 // Voice messages and files in chat bubbles (docs/specs/chat-files.md).
 //
 // Voice: play/pause, the sender's waveform filling as it plays (drag or tap to scrub; VoiceOver
-// adjustable), the time and the speed (1×, 1.5×, 2×). Under a received voice message,
-// "Transcribe" runs the on-device model (SpeechModelStore): the first time it offers the optional
-// download (size, Wi-Fi hint); the transcript is saved end-to-end encrypted for the account and
-// shown under the player. Your own voice messages are never transcribed.
+// adjustable), the time and the speed (1×, 1.5×, 2×). Under it the transcript made on device
+// (docs/specs/voice-transcription.md; the seam is described in SpeechModelStore.swift): the one the
+// sender sent, or for a received message without one, the receiver's automatic fallback.
 // Files: an icon for the type, the name and size, and Save or share (the system share sheet);
 // PDFs open in Quick Look (the system viewer); apps, scripts and archives warn first.
 //
@@ -95,7 +94,6 @@ struct VoiceMessageView: View {
     @State private var speed: Float = 1
     @State private var loading = false
     @State private var expired = false
-    @State private var offerDownload = false
     private let tick = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
 
     private var duration: Double { max(item.duration ?? player?.duration ?? 0, 0.1) }
@@ -137,7 +135,7 @@ struct VoiceMessageView: View {
                     .accessibilityLabel("Playback speed \(speed == 1.5 ? "1.5" : String(Int(speed)))×")
                     .accessibilityIdentifier("voice-speed")
                 }
-                if received { transcript }
+                transcript
             }
         }
         .onReceive(tick) { _ in
@@ -146,18 +144,8 @@ struct VoiceMessageView: View {
             if !player.isPlaying { playing = false; if time >= duration - 0.15 { time = 0 } }
         }
         .onDisappear { player?.stop(); playing = false }
-        .confirmationDialog("Download the speech model?", isPresented: $offerDownload, titleVisibility: .visible) {
-            Button("Download \(SpeechModelStore.shared.sizeText)") {
-                Task {
-                    await SpeechModelStore.shared.download()
-                    if SpeechModelStore.shared.phase == .ready { await transcribe() }
-                }
-            }
-            .accessibilityIdentifier("speech-model-download")
-            Button("Not now", role: .cancel) {}
-        } message: {
-            Text("Transcripts are made on this device, so your voice messages never leave it. The model is \(SpeechModelStore.shared.sizeText); use Wi-Fi if you can. You can remove it in Settings.")
-        }
+        // Received without a transcript: transcribed on this device automatically (no tap).
+        .onAppear { model.ensureTranscript(for: message, index: index) }
     }
 
     /// The sender's 64 bars resampled to what fits (3 pt bars, 2 pt gaps), like the web. Drawing
@@ -194,23 +182,17 @@ struct VoiceMessageView: View {
         .accessibilityIdentifier("voice-waveform")
     }
 
+    // TODO(parent): bubble. Minimal stand-in on the new seam (model.transcript(for:index:),
+    // model.transcriptionModelState); the real design (first lines, tap to expand) is yours.
     @ViewBuilder private var transcript: some View {
-        if let text = store.text(chat.id, message.id, index) {
+        if let text = model.transcript(for: message, index: index)?.text {
             Text(text).font(.lexend(13.6)).foregroundStyle(theme.ink).textSelection(.enabled)
                 .accessibilityIdentifier("voice-transcript")
+        } else if received, case .downloading(let share) = model.transcriptionModelState {
+            ProgressView(value: share) { Text("Transcription model downloading").font(.lexend(12)).foregroundStyle(theme.muted) }
+                .accessibilityIdentifier("speech-model-progress")
         } else if store.isBusy(chat.id, message.id, index) {
             HStack(spacing: 6) { ProgressView(); Text("Transcribing on this device…").font(.lexend(12)).foregroundStyle(theme.muted) }
-        } else if case .downloading(let share) = SpeechModelStore.shared.phase {
-            ProgressView(value: share) { Text("Downloading the speech model…").font(.lexend(12)).foregroundStyle(theme.muted) }
-                .accessibilityIdentifier("speech-model-progress")
-        } else {
-            Button {
-                if SpeechModelStore.shared.phase == .ready { Task { await transcribe() } } else { offerDownload = true }
-            } label: {
-                Text("Transcribe").font(.lexend(12, .bold)).foregroundStyle(theme.accent)
-            }
-            .buttonStyle(.pressableFlat)
-            .accessibilityIdentifier("voice-transcribe")
         }
     }
 
@@ -265,14 +247,6 @@ struct VoiceMessageView: View {
         player?.currentTime = time
     }
 
-    private func transcribe() async {
-        guard let speech = SpeechModelStore.shared.model else { offerDownload = true; return }
-        do {
-            try await store.transcribe(chat: chat, message: message, index: index, audio: try await audio(), model: speech, live: model.guest.live)
-        } catch {
-            model.notify((error as? LocalizedError)?.errorDescription ?? "The voice message couldn’t be transcribed.")
-        }
-    }
 }
 
 // MARK: - Files

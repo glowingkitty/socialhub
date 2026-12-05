@@ -1,0 +1,60 @@
+// The transcript seam for the voice bubble (described at the top of SpeechModelStore.swift;
+// docs/specs/voice-transcription.md "C. Voice messages"), and the UI-test fixture behind
+// `-SHTestTranscriber` (a fake engine: a fixed transcript at once, no model, no download).
+import Foundation
+import SocialHubKit
+
+extension AppModel {
+    /// The transcript under voice message `index` of `message`: the one sent inside the message,
+    /// else this account's saved one; nil when there is none (yet).
+    func transcript(for message: Message, index: Int) -> VoiceTranscript? {
+        TranscriptStore.shared.transcript(message, index)
+    }
+
+    /// `.downloading(share)` (show the note with a progress bar), `.ready` or `.unavailable(reason)`.
+    var transcriptionModelState: TranscriptionModelState { SpeechModelStore.shared.state }
+
+    /// Call when a voice message appears: a received one without a transcript is transcribed on
+    /// this device automatically (queued until the model is ready) and saved encrypted for the
+    /// account (a guest's stays on this device).
+    func ensureTranscript(for message: Message, index: Int) {
+        guard TranscriptLookup.needsFallback(message: message, index: index, saved: TranscriptStore.shared.saved),
+              let chat = state.conversations.first(where: { chat in chat.messages.contains { $0.id == message.id } }) else { return }
+        TranscriptStore.shared.ensure(chatId: chat.id, message: message, index: index, live: guest.live) { [weak self] in
+            guard let self else { throw CancellationError() }
+            let data = try await self.chatMediaData(chat, message, index: index, part: .full)
+            let url = FileManager.default.temporaryDirectory.appendingPathComponent("voice-\(message.id)-\(index)-\(UUID().uuidString).m4a")
+            try await Task.detached { try data.write(to: url) }.value
+            return url
+        }
+    }
+
+    /// Launch: the model check or automatic download, and the sender's transcription after Stop.
+    func startTranscription() {
+        SpeechModelStore.shared.prepare()
+        voice.onRecorded = { upload in TranscriptStore.shared.beginSender(upload) }
+        if Self.transcriptFixtureRequested { seedTranscriptFixture() }
+    }
+
+    static var transcriptFixtureRequested: Bool { ProcessInfo.processInfo.arguments.contains("-SHTestTranscriber") }
+
+    /// `-SHTestTranscriber`: a received voice message without a transcript in Christopher's chat,
+    /// so the receiver's automatic fallback can be seen (TranscriptionUITests).
+    func seedTranscriptFixture() {
+        guard let index = state.conversations.firstIndex(where: { $0.id == "christopher" }),
+              let author = state.conversations[index].personIds.first,
+              !state.conversations[index].messages.contains(where: { $0.id == "voice-fixture-received" }) else { return }
+        let folder = chatMediaFolder
+        let name = "voice-fixture-received.m4a"
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? Data(repeating: 1, count: 4000).write(to: folder.appendingPathComponent(name))
+        var item = ChatMedia(kind: .audio, width: 1, height: 1, duration: 3.2, filename: "Voice message.m4a", mime: "audio/mp4",
+                             stored: ["full": name])
+        item.waveform = (0..<64).map { ($0 * 53) % 256 }
+        item.size = 4000
+        let now = Date()
+        let message = Message(id: "voice-fixture-received", authorId: author, text: "", time: ChatMessages.clock(now), sentAt: now,
+                              media: [item])
+        state.conversations[index].messages.append(message)
+    }
+}

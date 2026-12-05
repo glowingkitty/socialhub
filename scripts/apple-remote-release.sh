@@ -15,7 +15,7 @@
 # 1. reads the local, uncommitted config (default ~/.config/socialhub/apple-remote.env, mode 600):
 #      SSH_TARGET, MAC_REPO, DEVELOPMENT_TEAM, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH (.p8 on the Mac),
 #      SOCIALHUB_BUILD_KEYCHAIN, SOCIALHUB_BUILD_KEYCHAIN_PASSWORD_FILE (file on the Mac),
-#      SOCIALHUB_MAC_XCODE_LOCK; optional DEVELOPER_DIR, SOCIALHUB_API_URL.
+#      SOCIALHUB_MAC_XCODE_LOCK; optional DEVELOPER_DIR, SOCIALHUB_API_URL, DESERT_ANT_API_KEY (Voz).
 #    Values are never printed; they reach the Mac only through the remote command's stdin/environment.
 # 2. refuses unless local HEAD is pushed to origin/main; checks that the Mac is reachable.
 # SOCIALHUB_APPLE_RESUME_BUILD can point to an existing, unuploaded build whose application source
@@ -76,7 +76,7 @@ remote_env() {
   for key in DEVELOPMENT_TEAM ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_PATH SOCIALHUB_BUILD_KEYCHAIN \
     SOCIALHUB_BUILD_KEYCHAIN_PASSWORD_FILE SOCIALHUB_MAC_XCODE_LOCK DEVELOPER_DIR SOCIALHUB_API_URL \
     SOCIALHUB_CLEANUP_REPOS SOCIALHUB_CLEANUP_BELOW_GB SOCIALHUB_CLEANUP_TARGET_GB SOCIALHUB_MIN_FREE_GB \
-    SOCIALHUB_APPLE_CORE_FROM_BUILD; do
+    SOCIALHUB_APPLE_CORE_FROM_BUILD DESERT_ANT_API_KEY; do
     [[ -n "${!key:-}" ]] && printf 'export %s=%q\n' "$key" "${!key}"
   done
   # A requested Simulator check of live flows: TEST_RUNNER_SH_* (e.g. SH_LIVE_UI_TESTS and the
