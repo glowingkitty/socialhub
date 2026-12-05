@@ -228,7 +228,8 @@ fn cli_accounts_contacts_connections_posts_chat_files_and_history() {
     );
     let verified = alice.authenticated(&["verify-connection", &bob_id]);
     let code = bob.run_raw(&["connection-code", "--once"], &[PASSWORD]);
-    let token = code.lines().last().unwrap();
+    let token = code_token(&code);
+    let token = token.as_str();
     assert!(token.starts_with(&format!("v1.{bob_id}.")));
     assert_eq!(
         token.split('.').nth(3).unwrap(),
@@ -488,10 +489,13 @@ fn cli_pair_renders_real_qr_and_keeps_fresh_device_state() {
     );
     let text = String::from_utf8(output.stdout).unwrap();
     assert!(text.lines().filter(|line| line.contains('█')).count() > 20);
-    let expected_digest = socialhub_client_core::digest(&json!({"purpose":"device-pair","pair_id":fields["pair_id"],"receiving_public_key":fields["receiving_public_key"]})).unwrap();
+    // The link carries a commitment to the X-Wing pairing key; the code covers the full key.
+    assert!(fields["receiving_public_key"].starts_with("sha256:"));
+    let expected = approving
+        .pairing_code(&fields["pair_id"], &fields["receiving_public_key"])
+        .unwrap();
     assert!(text.contains(&format!(
-        "Match this code in the approving browser: {}",
-        &expected_digest[..12]
+        "Match this code in the approving browser: {expected}"
     )));
     assert!(!text.contains(PASSWORD) && !text.contains(CHANGED_PASSWORD));
     let json_start = text.find("{\n").unwrap();
@@ -530,7 +534,8 @@ fn cli_account_free_start_scan_accept_and_upgrade() {
         &[PASSWORD, PASSWORD],
     );
     let code = b.run_raw(&["connection-code", "--once"], &[PASSWORD]);
-    let token = code.lines().last().unwrap();
+    let token = code_token(&code);
+    let token = token.as_str();
     let requested = a.authenticated(&["scan-connection-code", token]);
     assert_eq!(requested["state"], "pending");
     b.authenticated(&["accept", &id(&requested)]);
@@ -553,4 +558,15 @@ fn cli_account_free_start_scan_accept_and_upgrade() {
         a.authenticated(&["chat-history", &id(&chat)])[0]["body"]["text"],
         "CLI anonymous chat"
     );
+}
+
+/// The connection-code token from `connection-code --once` output, whose last line is the
+/// connect link (`…/connect#c=<token>&k=<profile key>`).
+fn code_token(output: &str) -> String {
+    let link = output.lines().last().unwrap();
+    let fragment = link.split_once('#').map(|(_, f)| f).unwrap_or(link);
+    url::form_urlencoded::parse(fragment.as_bytes())
+        .find(|(k, _)| k == "c")
+        .map(|(_, v)| v.into_owned())
+        .unwrap_or_else(|| link.to_owned())
 }
