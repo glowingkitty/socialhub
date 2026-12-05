@@ -6,7 +6,7 @@
 #   scripts/discord-notify.sh check     # which webhook key/source would be used (never the URL)
 #
 # Proof (owner rule, 23 Nov 2026; modelled on OpenMates scripts/push_proof.py): --attach FILE
-# (repeatable) sends screenshots (.png .jpg .jpeg .webp .gif) and videos (.mp4 .webm .mov) as real
+# (repeatable) sends screenshots (.png .jpg .jpeg .webp .gif), videos (.mp4 .webm .mov) and PDF reports as real
 # Discord files with the push, at most 10 files and ~9.5 MB in total (the webhook limit). A large
 # screenshot is re-encoded as JPEG and scaled down, a large video re-encoded with ffmpeg (H.264,
 # at most 1280 px, then 720 px); a file that still does not fit is refused. Every `done` push
@@ -127,6 +127,20 @@ case "$command" in
        if grep -qiE 'github ?actions|billing|spending limit|actions minutes|ci minutes|macos runner|ci (is )?(blocked|red|failing|queued)|enable (the )?ci' <<<"$question $recommendation"; then
          die "GitHub Actions is disabled by owner decision and will not be paid for; don't ask about it. Run the suite with scripts/e2b.sh and finish with a done push (AGENTS.md \"Testing and CI\")."
        fi
+       # Owner rule (4 Dec 2026): routine housekeeping (killing crashed, hung or stale processes, test
+       # runners, simulators, build or test sessions and dead terminal panes; freeing dead test accounts
+       # on staging; the safe Mac cache cleanup; go/continue after Marco said yes) is answered by the dev
+       # coordinator's question policy, never pushed. Its own escalations set OPENMATES_COORDINATOR_ESCALATION.
+       connector="${OPENMATES_DEV_CONNECTOR:-$root/../openmates-dev-mcp}"
+       if [[ -z "${OPENMATES_COORDINATOR_ESCALATION:-}" && -f "$connector/broker/question_policy.py" ]]; then
+         log_flag=(--log); (( dry_run )) && log_flag=()
+         decision="$(cd "$connector" && timeout 20 python3 -m broker.question_policy check --question "$question" \
+           --recommendation "$recommendation" --title "$title" --chat "${CLAUDE_CODE_SESSION_ID:-}" "${log_flag[@]}" \
+           2>/dev/null | tail -n 1)" || decision=""
+         if [[ "$(jq -r '.action // empty' <<<"$decision" 2>/dev/null)" == auto ]]; then
+           die "Not sent: routine housekeeping the coordinator answers itself (owner rule, 4 Dec). Answer: $(jq -r '.reply' <<<"$decision") It is logged in Marco's digest; mention it in your done push."
+         fi
+       fi
        if [[ -n "$recommendation" ]]; then
          [[ "$body" =~ [.?!…]$ ]] || body="$body."
          body="$body Recommendation: $(printf '%s' "$recommendation" | scrub | clean)"
@@ -141,7 +155,7 @@ length="$(visible_length "$body")"
 message="$icon $title: $body"
 
 # --- Proof attachments -------------------------------------------------------------------
-IMAGE_RE='\.(png|jpe?g|webp|gif)$' VIDEO_RE='\.(mp4|webm|mov)$'
+IMAGE_RE='\.(png|jpe?g|webp|gif)$' VIDEO_RE='\.(mp4|webm|mov)$' DOC_RE='\.pdf$'
 MAX_FILES=10 MESSAGE_BYTES=$((9 * 1024 * 1024 + 512 * 1024)) IMAGE_MAX_BYTES=$((4 * 1024 * 1024))
 visual=0
 (( ${#attach[@]} <= MAX_FILES )) || die "at most $MAX_FILES attachments per push (got ${#attach[@]})"
@@ -150,7 +164,8 @@ for file in "${attach[@]}"; do
   case "$file" in *"/.auth"*|*ci-private*|*/.env*|.env*) die "refusing to attach a private path: $file" ;; esac
   lower="$(printf '%s' "$file" | tr '[:upper:]' '[:lower:]')"
   if [[ "$lower" =~ $IMAGE_RE || "$lower" =~ $VIDEO_RE ]]; then visual=1
-  else die "unsupported attachment (screenshots and videos only): $file"; fi
+  elif [[ "$lower" =~ $DOC_RE ]]; then :  # documents (reports) ride along but are not proof
+  else die "unsupported attachment (screenshots, videos and PDF documents only): $file"; fi
 done
 if [[ "$command" == done ]] && (( ! visual )); then
   [[ -n "$no_proof" ]] || die "a done push needs proof: --attach a screenshot or video of the result (AGENTS.md \"Proof on Discord\"), or --no-proof \"<why>\" for work with nothing visual to show"
@@ -192,7 +207,9 @@ if (( ${#attach[@]} )); then
     name="$(basename "$file")"
     out="$work/$index-$name" left=$((MESSAGE_BYTES - used))
     cp -- "$file" "$out"
-    if [[ "$lower" =~ $IMAGE_RE ]]; then
+    if [[ "$lower" =~ $DOC_RE ]]; then
+      :  # PDFs are sent as they are
+    elif [[ "$lower" =~ $IMAGE_RE ]]; then
       for side in 2560 1920 1440 1080 720; do
         (( $(size_of "$out") <= IMAGE_MAX_BYTES && $(size_of "$out") <= left )) && break
         out="$work/$index-${name%.*}-$side.jpg"
@@ -221,7 +238,7 @@ for i in "${!prepared[@]}"; do
   file="${prepared[$i]}"
   case "$(printf '%s' "$file" | tr '[:upper:]' '[:lower:]')" in
     *.png) type=image/png ;; *.jpg|*.jpeg) type=image/jpeg ;; *.webp) type=image/webp ;; *.gif) type=image/gif ;;
-    *.mp4) type=video/mp4 ;; *.webm) type=video/webm ;; *.mov) type=video/quicktime ;; *) type=application/octet-stream ;;
+    *.mp4) type=video/mp4 ;; *.webm) type=video/webm ;; *.mov) type=video/quicktime ;; *.pdf) type=application/pdf ;; *) type=application/octet-stream ;;
   esac
   # The upload name drops the ordering prefix of the temporary copy.
   form+=(-F "files[$i]=@$file;type=$type;filename=$(basename "$file" | sed -E 's/^[0-9]+-//')")
