@@ -62,7 +62,8 @@ test('a panel opened from a scrolled profile starts at its top; Back restores th
   await pane.evaluate((element) => element.scrollTo(0, 700));
   const profileScroll = await pane.evaluate((element) => element.scrollTop);
   expect(profileScroll).toBeGreaterThan(100);
-  await pane.getByRole('button', { name: /^View / }).filter({ visible: true }).first().click();
+  // An event card's View button (not "View profile picture/background" in the header).
+  await pane.getByRole('button', { name: /^View (?!profile )/ }).filter({ visible: true }).first().click();
   await expect(page.getByRole('region', { name: 'Event details' })).toBeVisible();
   expect(await page.locator('#context-pane').evaluate((element) => element.scrollTop)).toBe(0);
   await page.goBack();

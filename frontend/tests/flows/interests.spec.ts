@@ -56,6 +56,8 @@ test('own profile: pick by synonym, add own tags (checked, at most five), save a
   await expect(dialog.locator('[data-interest="custom:Tram spotting"]')).toHaveAttribute('data-visibility', 'public');
   await dialog.getByRole('button', { name: 'Remove Design', exact: true }).click();
   await dialog.getByRole('button', { name: 'Save interests', exact: true }).click();
+  await expect(dialog.getByRole('status').filter({ hasText: 'Interests saved.' })).toBeVisible();
+  await dialog.getByRole('button', { name: 'Done', exact: true }).click();
 
   await expect(chips(page).locator('li')).toHaveText(['Community', 'Outdoors', 'Hiking', 'Tram spotting', /^Climbing,/, /^Sourdough baking,/, /^Night swimming,/, /^Mushroom foraging,/, /^Choir singing,/]);
   await page.reload();

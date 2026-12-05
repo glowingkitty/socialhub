@@ -408,7 +408,7 @@ export default function ProfileHeader(props: Props) {
         {onEditPicture && badges ? <span className="edit-badge portrait-badge" aria-hidden="true" data-edit-badge="picture" data-component="ProfileHeader"><CameraIcon /></span> : null}
         {props.dummy ? <DummyLabel overlay /> : null}
       </div>
-      <h1 id={contact ? "saved-contact-name" : undefined} data-component="ProfileHeader">
+      <h1 id={contact ? "saved-contact-name" : undefined} aria-label={onEditName ? name : undefined} data-component="ProfileHeader">
         {onEditName ? (
           <button type="button" className="name-edit" onClick={onEditName} aria-label={`${name}. Edit your name`} data-component="ProfileHeader">{name}</button>
         ) : name}
