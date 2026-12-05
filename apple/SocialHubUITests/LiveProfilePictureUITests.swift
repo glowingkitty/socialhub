@@ -52,9 +52,26 @@ final class LiveProfilePictureUITests: SocialHubUITestCase {
         tapMenuItem(app, "menu-log-in")
         let emailField = app.textFields["login-email"]
         waitFor(emailField)
-        typeText(into: emailField, email)
+        // On iPhone the sheet grows once the address has an "@" (password and code appear) and
+        // the rest of the typing can go astray: type the address up to the "@", wait for the
+        // form to settle, then finish it and check what the field holds.
+        let at = email.firstIndex(of: "@").map { email.index(after: $0) } ?? email.endIndex
+        typeText(into: emailField, String(email[..<at]))
         let passwordField = app.secureTextFields["login-password"]
-        waitFor(passwordField)
+        waitFor(passwordField, timeout: 15)
+        Thread.sleep(forTimeInterval: 0.8)
+        for _ in 0..<3 {
+            let now = (emailField.value as? String) ?? ""
+            if now == email { break }
+            emailField.tap()
+            Thread.sleep(forTimeInterval: 0.4)
+            if email.hasPrefix(now), !now.isEmpty {
+                emailField.typeText(String(email.dropFirst(now.count)))
+            } else {
+                emailField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: now.count) + email)
+            }
+        }
+        XCTAssertEqual(emailField.value as? String, email, "the email was typed completely")
         typeText(into: passwordField, password)
         // A fresh 30 s window so the code doesn't expire while it is typed.
         let left = 30 - Int(Date().timeIntervalSince1970) % 30
