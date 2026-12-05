@@ -1,21 +1,24 @@
 // Your own About me, edited in place (owner request, 5 Dec 2026; replaces the Edit profile
-// sheets): ways to reach you, a little about you, your home city, your names and your interests.
-// Each field has a "People you've met" variant (the end-to-end encrypted private profile) and,
-// for accounts (and the fixtures demo profile), an "Everyone" one (the public profile; the public
-// text is checked against the community guidelines). Guests have only the private variants.
-// Saves go through one queue (`OwnProfileStore`, SocialHubKit OwnAbout.swift), so two fields
-// saved at once never overwrite each other. The fixtures demo also keeps its optional home
-// address for close friends here.
+// sheets): ways to reach you, a little about you, your home city, your story, your names and
+// your interests. Accounts (and the fixtures demo profile) get ONE audience switch at the top
+// (owner correction, 5 Dec 2026): "People you’ve met" (the end-to-end encrypted private profile)
+// or "Everyone" (the public profile; the public text is checked against the community
+// guidelines), with one muted line saying who reads it. Everything below shows and edits only
+// the chosen version; fields have no per-field caption or hint. Guests have no switch, only the
+// private version. Saves go through one queue (`OwnProfileStore`, SocialHubKit OwnAbout.swift),
+// so two fields saved at once never overwrite each other. The fixtures demo also keeps its
+// optional home address for close friends here.
 //
 // Web counterparts: frontend/src/lib/components/OwnAbout.tsx, AboutField.tsx, AboutField.css,
-// OwnSharedProfile.tsx, InterestsEditor.tsx, InterestChips.tsx, frontend/src/lib/own-profile.ts,
-// frontend/src/lib/pages/ProfilePage.css (.own-about-group)
+// OwnSharedProfile.tsx, OwnStory.tsx, InterestsEditor.tsx, InterestChips.tsx,
+// frontend/src/lib/own-profile.ts, frontend/src/lib/pages/ProfilePage.css (.own-about-group)
 import SwiftUI
 import SocialHubKit
 
 struct OwnAboutView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
     /// Scroll target of "Your name" (the header's name tap).
     static let nameAnchor = "own-about-name"
 
@@ -23,20 +26,24 @@ struct OwnAboutView: View {
     @State private var publicFields: OwnPublicProfile?
     @State private var editingInterests = false
     @State private var nameRequest = 0
+    @State private var selected = OwnAboutAudience.met
 
     private var store: OwnProfileStore { model.ownProfileStore }
     private var account: Bool { store.account }
+    /// The tab in effect (guests: always people you've met).
+    private var audience: OwnAboutAudience { OwnAbout.audience(selected, account: account) }
 
     var body: some View {
         let me = model.ownPerson
         VStack(spacing: 18) {
-            OwnSharedMessengersView(store: store)
+            audienceSwitch
+            OwnSharedMessengersView(store: store, audience: audience)
                 .frame(maxWidth: 400)
                 .frame(maxWidth: .infinity)
             aboutGroup(me)
             cityGroup(me)
             // Story (StoryViews.swift): prompt cards, linked project, highlighted photos.
-            OwnStoryView(store: store)
+            OwnStoryView(store: store, audience: audience)
             nameGroup(me)
             if !model.guest.isLive { DemoHomeAddressView() }
             interestsGroup(me)
@@ -47,6 +54,65 @@ struct OwnAboutView: View {
         .task { await load() }
         .onAppear(perform: takeNameRequest)
         .onChange(of: model.ownNameEditPending) { _, _ in takeNameRequest() }
+    }
+
+    // MARK: Audience switch
+
+    /// Two tabs in one track (accounts), then one muted line saying who reads what's below.
+    private var audienceSwitch: some View {
+        VStack(spacing: 8) {
+            if account {
+                HStack(spacing: 4) {
+                    ForEach(OwnAboutAudience.allCases, id: \.self) { option in
+                        audienceTab(option)
+                    }
+                }
+                .padding(4)
+                .background(Capsule().fill(theme.surfaceSoft))
+                .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
+                .frame(maxWidth: 400)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Who sees it")
+                .accessibilityIdentifier("about-audience")
+            }
+            Text(OwnAbout.audienceNote(audience, account: account))
+                .font(.lexend(13))
+                .foregroundStyle(theme.muted)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("about-audience-note")
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func audienceTab(_ option: OwnAboutAudience) -> some View {
+        let on = selected == option
+        return Button {
+            guard selected != option else { return }
+            Haptics.tap()
+            editingInterests = false
+            animate(reduced, Motion.small(reduced:)) { selected = option }
+        } label: {
+            HStack(spacing: 5) {
+                if option == .everyone {
+                    GlobeGlyph().stroke(lineWidth: 1.2).frame(width: 12, height: 12)
+                } else {
+                    LockGlyph(size: 12)
+                }
+                Text(option.label).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .font(.lexend(13.6, on ? .semibold : .regular))
+            .foregroundStyle(on ? theme.inverse : theme.ink)
+            .padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, minHeight: 40)
+            .background(Capsule().fill(on ? theme.accent : Color.clear))
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(option.label)
+        .accessibilityAddTraits(on ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier(option.identifier)
     }
 
     // MARK: Groups
@@ -62,16 +128,17 @@ struct OwnAboutView: View {
 
     private func aboutGroup(_ me: Person) -> some View {
         group(OwnAbout.aboutHeading) {
-            AboutFieldView(label: OwnAbout.met, marker: .lock,
-                           value: shared.map(OwnAbout.note) ?? me.privateAbout ?? "",
-                           placeholder: OwnAbout.aboutPrivatePlaceholder, maxLength: OwnAbout.privateAboutMax,
-                           multiline: true, hint: OwnAbout.aboutPrivateHint(account: account), identifier: "about-private") { text, _ in
-                shared = try await store.updateShared { OwnAbout.withNote($0, text) }
-            }
-            if account {
-                AboutFieldView(label: OwnAbout.everyone, marker: .globe, value: publicValue(\.about),
+            if audience == .met {
+                AboutFieldView(label: OwnAbout.met,
+                               value: shared.map(OwnAbout.note) ?? me.privateAbout ?? "",
+                               placeholder: OwnAbout.aboutPrivatePlaceholder, maxLength: OwnAbout.privateAboutMax,
+                               multiline: true, identifier: "about-private") { text, _ in
+                    shared = try await store.updateShared { OwnAbout.withNote($0, text) }
+                }
+            } else {
+                AboutFieldView(label: OwnAbout.everyone, value: publicValue(\.about),
                                placeholder: OwnAbout.aboutPublicPlaceholder, maxLength: OwnAbout.publicAboutMax,
-                               multiline: true, hint: OwnAbout.aboutPublicHint, identifier: "about-public") { text, _ in
+                               multiline: true, identifier: "about-public") { text, _ in
                     try await savePublic(.about(text))
                 }
             }
@@ -80,17 +147,18 @@ struct OwnAboutView: View {
 
     private func cityGroup(_ me: Person) -> some View {
         group(OwnAbout.cityHeading) {
-            AboutFieldView(label: OwnAbout.met, marker: .lock,
-                           value: shared.map(OwnAbout.homeCity) ?? me.privateHomeCity ?? "",
-                           placeholder: OwnAbout.cityPrivatePlaceholder, maxLength: OwnAbout.cityMax,
-                           city: true, identifier: "city-private") { label, picked in
-                let point = await pointOf(label, picked: picked)
-                shared = try await store.updateShared { OwnAbout.withHomeCity($0, label, point: point) }
-            }
-            if account {
-                AboutFieldView(label: OwnAbout.everyone, marker: .globe, value: publicValue(\.city),
+            if audience == .met {
+                AboutFieldView(label: OwnAbout.met,
+                               value: shared.map(OwnAbout.homeCity) ?? me.privateHomeCity ?? "",
+                               placeholder: OwnAbout.cityPrivatePlaceholder, maxLength: OwnAbout.cityMax,
+                               city: true, identifier: "city-private") { label, picked in
+                    let point = await pointOf(label, picked: picked)
+                    shared = try await store.updateShared { OwnAbout.withHomeCity($0, label, point: point) }
+                }
+            } else {
+                AboutFieldView(label: OwnAbout.everyone, value: publicValue(\.city),
                                placeholder: OwnAbout.cityPublicPlaceholder, maxLength: OwnAbout.cityMax,
-                               city: true, hint: OwnAbout.cityPublicHint, identifier: "city-public") { label, picked in
+                               city: true, identifier: "city-public") { label, picked in
                     let point = await pointOf(label, picked: picked)
                     try await savePublic(.city(label, point: point))
                     // People re-sorts around the new city.
@@ -101,25 +169,27 @@ struct OwnAboutView: View {
     }
 
     private func nameGroup(_ me: Person) -> some View {
-        group(OwnAbout.nameHeading) {
-            AboutFieldView(label: OwnAbout.met, marker: .lock,
-                           value: shared?["name"].text ?? me.privateName ?? (model.guest.isLive ? "" : me.name),
-                           placeholder: OwnAbout.namePrivatePlaceholder, maxLength: OwnAbout.privateNameMax,
-                           identifier: "name-private", startRequest: nameRequest) { name, _ in
-                let problem = PrivateName.problem(name, required: !account)
-                if !problem.isEmpty { throw OwnAbout.Problem(problem) }
-                try await store.savePrivateName(name)
-                shared = try? await store.shared()
-            }
-            if account {
-                AboutFieldView(label: OwnAbout.everyone, marker: .globe, value: publicValue(\.name),
+        let username = model.guest.live?.isSignedIn == true ? model.guest.username : ""
+        return group(OwnAbout.nameHeading) {
+            if audience == .met {
+                AboutFieldView(label: OwnAbout.met,
+                               value: shared?["name"].text ?? me.privateName ?? (model.guest.isLive ? "" : me.name),
+                               placeholder: OwnAbout.namePrivatePlaceholder, maxLength: OwnAbout.privateNameMax,
+                               identifier: "name-private", startRequest: nameRequest) { name, _ in
+                    let problem = PrivateName.problem(name, required: !account)
+                    if !problem.isEmpty { throw OwnAbout.Problem(problem) }
+                    try await store.savePrivateName(name)
+                    shared = try? await store.shared()
+                }
+            } else {
+                AboutFieldView(label: OwnAbout.everyone, value: publicValue(\.name),
                                placeholder: OwnAbout.namePublicPlaceholder, maxLength: OwnAbout.publicNameMax,
                                identifier: "name-public") { name, _ in
                     try await savePublic(.name(name))
                 }
             }
-            if model.guest.live?.isSignedIn == true, !model.guest.username.isEmpty {
-                Text(OwnAbout.usernameLine(model.guest.username))
+            if !username.isEmpty {
+                Text(OwnAbout.usernameLine(username))
                     .font(.lexend(13))
                     .foregroundStyle(theme.muted)
                     .accessibilityIdentifier("own-about-username")
@@ -139,7 +209,10 @@ struct OwnAboutView: View {
             } else {
                 Text("Interests").font(.lexend(20, .bold)).accessibilityAddTraits(.isHeader)
                 // Public first, then private ones with a lock.
-                InterestChipsView(items: Interests.visible(me, own: true, met: true), mine: model.myInterestKeys, own: true)
+                // Everyone: only the public ones (web visibleInterests(me, {own, publicView})).
+                InterestChipsView(items: audience == .met ? Interests.visible(me, own: true, met: true)
+                                                          : Interests.visible(me, own: true, publicView: true),
+                                  mine: model.myInterestKeys, own: true)
                 let any = !me.interests.isEmpty || !(me.privateInterests ?? []).isEmpty
                 ProfileButton(title: any ? "Edit interests" : "Add interests", kind: .outline,
                               identifier: "own-about-edit-interests") { editingInterests = true }
@@ -176,9 +249,11 @@ struct OwnAboutView: View {
         return (try? await PlaceLookup.cities(label))?.first?.point
     }
 
+    /// The header's name tap edits the private name, so the switch goes to People you've met.
     private func takeNameRequest() {
         guard model.ownNameEditPending else { return }
         model.ownNameEditPending = false
+        selected = .met
         nameRequest += 1
     }
 }

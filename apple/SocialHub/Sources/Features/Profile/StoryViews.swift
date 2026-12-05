@@ -6,9 +6,12 @@
 //   viewer's normal access (their projects and posts as loaded for their profile), anything
 //   missing is skipped; an empty story shows nothing.
 // - `OwnStoryView`: your own, edited in place in About me (after the home city): + Prompt,
-//   + Project, + Photos; edit, delete, reorder by dragging the handle or with Move up / Move down;
-//   each item for People you've met (default, end-to-end encrypted) or Everyone (public,
-//   answers checked against the guidelines, only public projects and posts). Saves at once.
+//   + Project, + Photos; edit, delete, reorder by dragging the handle or with Move up / Move down.
+//   About me's audience switch picks what shows (owner correction, 5 Dec 2026): "People you’ve
+//   met" the whole story (public cards with a small globe), "Everyone" only the public cards
+//   (answers checked against the guidelines, only public projects and posts). A new card gets
+//   the tab's audience; editing keeps a card's audience; reordering on Everyone moves only the
+//   public cards (private ones keep their places). Saves at once.
 //
 // Web counterparts: frontend/src/lib/components/StoryView.tsx, OwnStory.tsx, StoryView.css,
 // frontend/src/lib/about-story.ts
@@ -228,6 +231,8 @@ struct OwnStoryView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let store: OwnProfileStore
+    /// The About me audience switch (guests: always people you've met).
+    var audience: OwnAboutAudience = .met
 
     private enum Status { case idle, saving, saved }
     private struct Form: Equatable { var kind: String; var item: StoryItem? }
@@ -250,10 +255,10 @@ struct OwnStoryView: View {
             Text(AboutStory.hint).font(.lexend(13)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             if let items {
-                list(items, sources: sources)
+                list(OwnAbout.story(items, audience: tab), sources: sources)
                 if let form, form.item == nil {
-                    StoryFormView(kind: form.kind, item: nil, account: store.account, sources: sources,
-                                  cancel: { self.form = nil }, save: save)
+                    StoryFormView(kind: form.kind, item: nil, account: store.account, newVisibility: tab.storyVisibility,
+                                  sources: sources, cancel: { self.form = nil }, save: save)
                 } else {
                     ChipFlow(spacing: 8, lineSpacing: 8) {
                         ForEach(Self.addButtons, id: \.kind) { entry in
@@ -275,7 +280,18 @@ struct OwnStoryView: View {
         .accessibilityIdentifier("own-story")
         .task { await load() }
         .modifier(StorySourcesLoader(personId: "me", wanted: true))
+        .onChange(of: audience) { _, _ in
+            form = nil
+            drag = nil
+            error = ""
+            status = .idle
+        }
     }
+
+    /// The tab in effect.
+    private var tab: OwnAboutAudience { OwnAbout.audience(audience, account: store.account) }
+    /// What this tab shows of the story.
+    private var shown: [StoryItem] { OwnAbout.story(items ?? [], audience: tab) }
 
     @ViewBuilder private func list(_ items: [StoryItem], sources: StorySources) -> some View {
         VStack(spacing: 12) {
@@ -294,8 +310,8 @@ struct OwnStoryView: View {
         let title = AboutStory.title(item, projectTitle: Self.projectTitle(item, sources: sources))
         VStack(alignment: .leading, spacing: 8) {
             if form?.item?.id == item.id {
-                StoryFormView(kind: item.content.kind, item: item, account: store.account, sources: sources,
-                              cancel: { form = nil }, save: save)
+                StoryFormView(kind: item.content.kind, item: item, account: store.account, newVisibility: item.visibility,
+                              sources: sources, cancel: { form = nil }, save: save)
             } else {
                 StoryItemView(item: item, sources: sources)
                 if !sources.shows(item) {
@@ -305,16 +321,14 @@ struct OwnStoryView: View {
                         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(theme.line, style: StrokeStyle(lineWidth: 1, dash: [4])))
                 }
                 ChipFlow(spacing: 6, lineSpacing: 6) {
-                    HStack(spacing: 5) {
-                        if item.visibility == .everyone {
-                            GlobeGlyph().stroke(lineWidth: 1.2).frame(width: 12, height: 12).accessibilityHidden(true)
-                        } else {
-                            LockGlyph(size: 12)
-                        }
-                        Text(item.visibility == .everyone ? OwnAbout.everyone : OwnAbout.met)
+                    if tab == .met && item.visibility == .everyone {
+                        // On the met tab a small globe marks the cards everyone sees.
+                        GlobeGlyph().stroke(theme.muted, lineWidth: 1.2).frame(width: 12, height: 12)
+                            .frame(minHeight: 32)
+                            .accessibilityElement(children: .ignore)
+                            .accessibilityLabel(OwnAbout.everyone)
+                            .accessibilityIdentifier("story-public-\(item.id)")
                     }
-                    .font(.lexend(12, .semibold)).foregroundStyle(theme.muted)
-                    .accessibilityElement(children: .combine)
                     HStack(spacing: 6) {
                         handle(item, index: index, title: title)
                         tool(.up, label: "Move up \(title)", id: "story-up-\(item.id)", disabled: index == 0) { move(index, index - 1) }
@@ -365,8 +379,7 @@ struct OwnStoryView: View {
             .contentShape(Circle())
             .gesture(DragGesture(minimumDistance: 4, coordinateSpace: .named("own-story"))
                 .onChanged { value in
-                    guard let items else { return }
-                    let mids = items.map { Double(frames[$0.id]?.midY ?? 0) }
+                    let mids = shown.map { Double(frames[$0.id]?.midY ?? 0) }
                     let over = AboutStory.dropIndex(mids: mids, from: index, offset: value.translation.height)
                     drag = (item.id, index, over, value.translation.height)
                 }
@@ -433,9 +446,10 @@ struct OwnStoryView: View {
         }
     }
 
+    /// `from`/`to` index what this tab shows.
     private func move(_ from: Int, _ to: Int) {
-        guard let items, items.indices.contains(to) else { return }
-        commitQuietly(AboutStory.move(items, from: from, to: to))
+        guard let items, shown.indices.contains(to) else { return }
+        commitQuietly(OwnAbout.moveStory(items, audience: tab, from: from, to: to))
     }
 
     private func remove(_ id: String) {
@@ -459,6 +473,8 @@ struct StoryFormView: View {
     let kind: String
     let item: StoryItem?
     let account: Bool
+    /// A new card's audience (the About me tab it was added on); editing passes the card's own.
+    var newVisibility = StoryVisibility.met
     let sources: StorySources
     let cancel: () -> Void
     let save: (StoryItem) async throws -> Void
@@ -498,7 +514,6 @@ struct StoryFormView: View {
             case "project": projectPart
             default: photosPart
             }
-            if account { visibilityPart }
             HStack(spacing: 8) {
                 if kind == "prompt" && !choosing {
                     Text("\(answer.count)/\(AboutStory.answerMax)").font(.lexend(12).monospacedDigit()).foregroundStyle(theme.muted)
@@ -533,7 +548,7 @@ struct StoryFormView: View {
     private func start() {
         guard !loaded else { return }
         loaded = true
-        visibility = item?.visibility ?? .met
+        visibility = item?.visibility ?? newVisibility
         switch item?.content {
         case let .prompt(p, a)?: prompt = p; answer = a
         case let .project(id)?: project = id
@@ -632,38 +647,6 @@ struct StoryFormView: View {
                 }
             }
         }
-    }
-
-    @ViewBuilder private var visibilityPart: some View {
-        Text(AboutStory.whoCanSee).font(.lexend(12, .semibold)).foregroundStyle(theme.muted)
-        HStack(spacing: 6) {
-            ForEach([StoryVisibility.met, .everyone], id: \.self) { value in
-                Button {
-                    visibility = value
-                    error = ""
-                } label: {
-                    HStack(spacing: 5) {
-                        if value == .everyone {
-                            GlobeGlyph().stroke(lineWidth: 1.2).frame(width: 12, height: 12).accessibilityHidden(true)
-                        } else {
-                            LockGlyph(size: 12)
-                        }
-                        Text(value == .everyone ? OwnAbout.everyone : OwnAbout.met)
-                    }
-                    .font(.lexend(13))
-                    .foregroundStyle(visibility == value ? theme.inverse : theme.ink)
-                    .padding(.horizontal, 10).frame(minHeight: 32)
-                    .background(Capsule().fill(visibility == value ? theme.accent : theme.surface))
-                    .overlay(Capsule().strokeBorder(visibility == value ? theme.accent : theme.line, lineWidth: 1))
-                }
-                .buttonStyle(.pressable)
-                .accessibilityAddTraits(visibility == value ? .isSelected : [])
-                .accessibilityIdentifier("story-visibility-\(value.rawValue)")
-            }
-        }
-        Text(AboutStory.visibilityHint(visibility, prompt: kind == "prompt"))
-            .font(.lexend(12)).foregroundStyle(theme.muted)
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     private func choice(_ title: String, selected: Bool, id: String, action: @escaping () -> Void) -> some View {

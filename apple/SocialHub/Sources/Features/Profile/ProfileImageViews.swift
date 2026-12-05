@@ -96,38 +96,6 @@ struct SizedProfileImageFill: View {
     }
 }
 
-/// Own profile only (web LegacyPicturePrompt.tsx): one gentle line when an own picture was saved
-/// before the three sizes, with Replace opening the picture sheet. Nothing otherwise.
-struct LegacyPicturePrompt: View {
-    @Environment(\.theme) private var theme
-    let live: LiveSession?
-    let onReplace: () -> Void
-
-    var body: some View {
-        if live?.ownPictureLegacy == true {
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 10) { line; replace }
-                VStack(spacing: 6) { line; replace }
-            }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .contain)
-            .accessibilityIdentifier("legacy-picture-prompt")
-        }
-    }
-
-    private var line: some View {
-        Text(ProfileImageCopy.legacyPrompt)
-            .font(.lexend(13.1))
-            .foregroundStyle(theme.ink)
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var replace: some View {
-        ProfileButton(title: ProfileImageCopy.legacyReplace, kind: .outline, identifier: "legacy-picture-replace", action: onReplace)
-    }
-}
-
 // MARK: Picker
 
 /// `.pip-actions .button`: 40pt tall, 9/16 padding; primary (accent) or outline.

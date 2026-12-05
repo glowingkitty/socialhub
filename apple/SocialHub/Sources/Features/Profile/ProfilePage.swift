@@ -16,7 +16,8 @@
 // Web counterparts: frontend/src/lib/pages/ProfilePage.tsx, ProfilePage.css,
 // frontend/src/lib/components/ProfileHeader.tsx, frontend/src/lib/circle-order.ts (relationOf),
 // frontend/src/lib/mutual.ts, frontend/src/lib/scroll-idle.ts (controls come back),
-// frontend/src/lib/request-chats.ts (requestChatFor), frontend/src/lib/components/LegacyPicturePrompt.tsx.
+// frontend/src/lib/request-chats.ts (requestChatFor). No re-upload prompt for pictures saved before
+// the three sizes (owner correction, 5 Dec 2026): the core fills in the sizes silently.
 // Guests use this same page for their own profile (private name, person glyph, Posts with the
 // composer). Your own profile has no Edit profile button (owner request, 5 Dec 2026): About me
 // is edited in place (OwnAboutView.swift), the name in the header jumps there, and the picture
@@ -165,13 +166,6 @@ struct ProfilePage: View {
                         .overlay(alignment: .topLeading) {
                             if own && model.topRoute?.isOwnProfile != true { ownBack.padding(.leading, 20).padding(.top, 19) }
                         }
-                    // A picture saved before the three sizes: one gentle line with Replace (web
-                    // LegacyPicturePrompt, own profile only).
-                    if own {
-                        LegacyPicturePrompt(live: model.guest.live) { openMediaSheet(.picture) }
-                            .frame(width: contentWidth)
-                            .padding(.bottom, 12)
-                    }
                     // Profile verification: a gentle recommendation on the own profile (web ProfilePage).
                     if own && model.showsVerifyCard {
                         VerifyProfileCardView(expired: model.verificationStatus?.state == .expired,

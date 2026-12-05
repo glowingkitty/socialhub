@@ -10,18 +10,15 @@ import SwiftUI
 import SocialHubKit
 
 struct AboutFieldView: View {
-    enum Marker { case lock, globe }
-
     @Environment(\.theme) private var theme
-    /// Who sees it: "People you’ve met" or "Everyone".
+    /// Who sees it: "People you’ve met" or "Everyone" (accessibility only: the audience switch
+    /// at the top of About me says it on screen).
     let label: String
-    let marker: Marker
     let value: String
     let placeholder: String
     let maxLength: Int
     var multiline = false
     var city = false
-    var hint: String? = nil
     let identifier: String
     /// Bumped from outside (the header's name tap) to start editing.
     var startRequest = 0
@@ -40,23 +37,7 @@ struct AboutFieldView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 5) {
-                switch marker {
-                case .lock: LockGlyph(size: 12)
-                case .globe: GlobeGlyph().stroke(lineWidth: 1.2).frame(width: 12, height: 12).accessibilityHidden(true)
-                }
-                Text(label)
-            }
-            .font(.lexend(12, .semibold))
-            .foregroundStyle(theme.muted)
-            .accessibilityElement(children: .combine)
             if editing { editor } else { shown }
-            if let hint, !editing {
-                Text(hint)
-                    .font(.lexend(12))
-                    .foregroundStyle(theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
             statusLine
         }
         .frame(maxWidth: .infinity, alignment: .leading)

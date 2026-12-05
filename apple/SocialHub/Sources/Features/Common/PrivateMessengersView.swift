@@ -9,9 +9,9 @@
 // Saved through the app's contact save path (AppModel.saveContact → backend.contacts).
 // `OwnSharedMessengersView`: your own About me, "Ways to reach me": each circle opens its link,
 // "+" adds one, stored end-to-end encrypted for people you've met (`profile_shared_set`, read via
-// `profile`; the fixtures demo keeps a copy on the device). Accounts may mark one "Show to everyone
-// on my public profile": it is also written to the public profile's `links` and carries a small
-// globe (owner request, 5 Dec 2026).
+// `profile`; the fixtures demo keeps a copy on the device). For accounts, About me's audience
+// switch decides what shows: on "Everyone" only the entries also written to the public profile's
+// `links`, which carry a small globe on "People you’ve met" (owner correction, 5 Dec 2026).
 // Validation and order: SocialHubKit PrivateMessengers.swift / PrivateProfile.swift. The type
 // choice uses custom chips, not a stock Picker.
 //
@@ -27,8 +27,6 @@ struct MessengerEditing: Equatable {
     var field: PrivateMessengers.Field
     var value: String
     var replacing: String?
-    /// Own About me (accounts): "Show to everyone on my public profile".
-    var isPublic = false
 }
 
 struct PrivateMessengersView: View {
@@ -104,62 +102,80 @@ struct PrivateMessengersView: View {
 }
 
 /// Your own About me (accounts, guests and the fixtures demo): "Ways to reach me", end-to-end
-/// encrypted in your private profile for people you've met; accounts can show one to everyone
-/// (web OwnSharedProfile.tsx).
+/// encrypted in your private profile for people you've met. The audience switch at the top of
+/// About me picks what shows: on "People you’ve met" every entry (the public ones with a small
+/// globe) and + adds a private one; on "Everyone" only the public ones, + adds one and makes it
+/// public, the add form offers the private ones as chips to show, and × only hides an entry from
+/// everyone (web OwnSharedProfile.tsx).
+///
+/// A plain VStack that always exists (a `Group` with no children never ran its `.task`, so the
+/// circles never appeared): before the load finishes and with no entries, the heading, the +
+/// (disabled until loaded, so nothing is saved over an empty base) and a hint show.
 struct OwnSharedMessengersView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let store: OwnProfileStore
+    var audience: OwnAboutAudience = .met
     @State private var shared: JSONValue?
     @State private var status = ""
 
     private var publicLinks: [PublicLink] { model.ownPublicProfile?.links ?? [] }
+    private var tab: OwnAboutAudience { OwnAbout.audience(audience, account: store.account) }
 
     var body: some View {
-        Group {
-            if let shared {
-                let entries = PrivateProfile.ownEntries(shared)
-                VStack(spacing: 10) {
-                    Text(OwnAbout.messengersHeading)
-                        .font(.lexend(18, .semibold)).foregroundStyle(theme.ink)
-                        .accessibilityAddTraits(.isHeader)
-                    MessengerCirclesView(entries: entries, locks: false,
-                                         addLabel: "Add a way to reach you",
-                                         onSave: { await save($0, base: shared) },
-                                         onRemove: { await remove($0, base: shared) },
-                                         opensLinks: true,
-                                         publicIds: store.account
-                                            ? Set(entries.filter { OwnAbout.isPublic($0, links: publicLinks) }.map(\.id)) : [],
-                                         allowsPublic: store.account)
-                    Text(OwnAbout.messengersHint(account: store.account))
-                        .font(.lexend(13))
-                        .foregroundStyle(theme.muted)
-                        .multilineTextAlignment(.center)
-                        .accessibilityIdentifier("own-shared-hint")
-                    if !status.isEmpty {
-                        Text(status)
-                            .font(.lexend(13))
-                            .foregroundStyle(theme.muted)
-                            .multilineTextAlignment(.center)
-                            .accessibilityIdentifier("own-shared-status")
-                    }
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel("Shared with people who scan your QR")
-                .accessibilityIdentifier("own-shared-messengers")
+        let all = shared.map(PrivateProfile.ownEntries) ?? []
+        let entries = OwnAbout.entries(all, links: publicLinks, audience: tab)
+        let hint = OwnAbout.messengersHint(tab, empty: entries.isEmpty)
+        let publicIds: Set<String> = store.account && tab == .met
+            ? Set(entries.filter { OwnAbout.isPublic($0, links: publicLinks) }.map(\.id)) : []
+        let existing: [PrivateMessengers.Entry] = tab == .everyone ? OwnAbout.publishable(all, links: publicLinks) : []
+        let showExisting: ((PrivateMessengers.Entry) async -> Void)? = tab == .everyone ? { entry in await show(entry) } : nil
+        let removeLabel: ((PrivateMessengers.Entry) -> String)? = tab == .everyone ? { entry in OwnAbout.hideFromEveryone(entry) } : nil
+        VStack(spacing: 10) {
+            Text(OwnAbout.messengersHeading)
+                .font(.lexend(18, .semibold)).foregroundStyle(theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            MessengerCirclesView(entries: entries, locks: false,
+                                 addLabel: "Add a way to reach you",
+                                 onSave: { await save($0) },
+                                 onRemove: { await remove($0) },
+                                 opensLinks: true,
+                                 publicIds: publicIds,
+                                 addEnabled: shared != nil,
+                                 existing: existing,
+                                 onShowExisting: showExisting,
+                                 removeLabel: removeLabel)
+            if !hint.isEmpty {
+                Text(hint)
+                    .font(.lexend(13))
+                    .foregroundStyle(theme.muted)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("own-shared-hint")
+            }
+            if !status.isEmpty {
+                Text(status)
+                    .font(.lexend(13))
+                    .foregroundStyle(theme.muted)
+                    .multilineTextAlignment(.center)
+                    .accessibilityIdentifier("own-shared-status")
             }
         }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Shared with people who scan your QR")
+        .accessibilityIdentifier("own-shared-messengers")
         .task {
             shared = (try? await store.shared()) ?? [:]
             if store.account, let fields = try? await store.publicFields?() { model.ownPublicProfile = fields }
         }
+        .onChange(of: audience) { _, _ in status = "" }
     }
 
     /// Saves the private list, then the public links that still exist (and the one added or
     /// changed; web OwnSharedProfile `store`).
-    private func persist(_ change: @escaping @MainActor (ContactDraft) -> ContactDraft?, base: JSONValue,
-                       replacing: String? = nil, publish: Bool? = nil) async throws {
-        let before = PrivateProfile.ownEntries(base)
+    private func persist(_ change: @escaping @MainActor (ContactDraft) -> ContactDraft?,
+                         replacing: String? = nil, publish: Bool? = nil) async throws {
+        let before = shared.map(PrivateProfile.ownEntries) ?? []
         let saved = try await store.updateShared { current in
             guard let next = change(PrivateProfile.ownDraft(current)) else { return current }
             return PrivateProfile.sharedObject(current, with: next)
@@ -171,7 +187,10 @@ struct OwnSharedMessengersView: View {
         if links != publicLinks { model.ownPublicProfile = try await store.updatePublic(.links(links)) }
     }
 
-    private func save(_ current: MessengerEditing, base: JSONValue) async -> String? {
+    private func save(_ current: MessengerEditing) async -> String? {
+        guard shared != nil else { return "" }
+        let replaced = current.replacing.flatMap { id in shared.map(PrivateProfile.ownEntries)?.first { $0.id == id } }
+        let publish = store.account && OwnAbout.publishOnSave(tab, replacing: replaced, links: publicLinks)
         var problem: String?
         status = ""
         do {
@@ -180,21 +199,39 @@ struct OwnSharedMessengersView: View {
                 case .error(let message): problem = message; return nil
                 case .draft(let next): return next
                 }
-            }, base: base, replacing: current.replacing, publish: current.isPublic)
+            }, replacing: current.replacing, publish: publish)
         } catch {
             if CoreErrors.code(error) == CoreError.profileRequired.code { return "" }
             return OwnAbout.errorText(error)
         }
         if let problem { return problem }
-        status = OwnAbout.messengerSaved(public: store.account && current.isPublic)
+        status = OwnAbout.messengerSaved(public: publish)
         AccessibilityNotification.Announcement(status).post()
         return nil
     }
 
-    private func remove(_ entry: PrivateMessengers.Entry, base: JSONValue) async {
+    /// The met tab removes the entry (and its public link); the Everyone tab only hides it from
+    /// everyone, it stays for people you've met.
+    private func remove(_ entry: PrivateMessengers.Entry) async {
         do {
-            try await persist({ PrivateMessengers.without($0, entry.id) }, base: base)
-            status = "\(entry.field.label) removed."
+            if tab == .everyone {
+                model.ownPublicProfile = try await store.updatePublic(.links(OwnAbout.linksHiding(entry, current: publicLinks)))
+                status = "\(entry.field.label) hidden from everyone."
+            } else {
+                try await persist({ PrivateMessengers.without($0, entry.id) })
+                status = "\(entry.field.label) removed."
+            }
+        } catch {
+            status = OwnAbout.errorText(error)
+        }
+    }
+
+    /// Everyone tab: makes one of your private entries public too.
+    private func show(_ entry: PrivateMessengers.Entry) async {
+        do {
+            model.ownPublicProfile = try await store.updatePublic(.links(OwnAbout.linksShowing(entry, current: publicLinks)))
+            status = OwnAbout.messengerSaved(public: true)
+            AccessibilityNotification.Announcement(status).post()
         } catch {
             status = OwnAbout.errorText(error)
         }
@@ -264,8 +301,13 @@ struct MessengerCirclesView: View {
     var opensLinks: Bool? = nil
     /// Your own About me: ids of the entries also on your public profile (a small globe).
     var publicIds: Set<String> = []
-    /// Your own About me (accounts): the "Show to everyone" choice in the form.
-    var allowsPublic = false
+    /// The + works (own About me: only once the private profile has loaded).
+    var addEnabled = true
+    /// Own About me, Everyone tab: private entries the add form offers to make public.
+    var existing: [PrivateMessengers.Entry] = []
+    var onShowExisting: ((PrivateMessengers.Entry) async -> Void)? = nil
+    /// The ×'s accessibility name (default "Remove <type> <value>").
+    var removeLabel: ((PrivateMessengers.Entry) -> String)? = nil
 
     @State private var editing: MessengerEditing?
     @State private var editMode = false
@@ -342,8 +384,7 @@ struct MessengerCirclesView: View {
                     if editMode && mine(entry) {
                         Button {
                             let value = entry.profilePlatform != nil || entry.field == .signal ? entry.href ?? entry.value : entry.value
-                            start(MessengerEditing(field: entry.field, value: value, replacing: entry.id,
-                                                   isPublic: publicIds.contains(entry.id)))
+                            start(MessengerEditing(field: entry.field, value: value, replacing: entry.id))
                         } label: {
                             icon(entry)
                         }
@@ -386,7 +427,7 @@ struct MessengerCirclesView: View {
                     .buttonStyle(.pressableFlat)
                     .disabled(busy)
                     .offset(x: 42, y: -4)
-                    .accessibilityLabel("Remove \(entry.field.label) \(entry.value)")
+                    .accessibilityLabel(removeLabel?(entry) ?? "Remove \(entry.field.label) \(entry.value)")
                     .accessibilityIdentifier("private-remove-\(entry.field.rawValue)")
                 }
                 if !editMode && publicIds.contains(entry.id) {
@@ -435,6 +476,8 @@ struct MessengerCirclesView: View {
                     .overlay(Circle().strokeBorder(theme.line, style: StrokeStyle(lineWidth: 1.5, dash: [4, 3])))
             }
             .buttonStyle(.pressableFlat)
+            .disabled(!addEnabled)
+            .opacity(addEnabled ? 1 : 0.5)
             .accessibilityLabel(addLabel)
             .accessibilityValue(editing != nil && editing?.replacing == nil ? "Expanded" : "Collapsed")
             .accessibilityIdentifier("private-add")
@@ -471,32 +514,41 @@ struct MessengerCirclesView: View {
                 .focused($focused)
                 .onSubmit(save)
                 .accessibilityIdentifier("private-input")
-            if allowsPublic {
-                // A custom check row, not a stock Toggle (web `.public-toggle` checkbox).
-                Button { editing?.isPublic.toggle() } label: {
-                    HStack(spacing: 8) {
-                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            .fill(current.isPublic ? theme.accent : theme.surface)
-                            .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                .strokeBorder(current.isPublic ? theme.accent : theme.line, lineWidth: 1.5))
-                            .overlay {
-                                if current.isPublic {
-                                    ProfileGlyph(kind: .check, size: 14).foregroundStyle(theme.inverse)
-                                }
+            if current.replacing == nil, !existing.isEmpty, let onShowExisting {
+                // Everyone tab: one of your private entries made public with a tap.
+                Text(OwnAbout.showExistingHeading).font(.lexend(13)).foregroundStyle(theme.muted)
+                ChipFlow(spacing: 6, lineSpacing: 6) {
+                    ForEach(existing) { entry in
+                        Button {
+                            guard !busy else { return }
+                            busy = true
+                            Task { @MainActor in
+                                await onShowExisting(entry)
+                                busy = false
+                                editing = nil
+                                error = ""
                             }
-                            .frame(width: 18, height: 18)
-                        Text(OwnAbout.showToEveryone).font(.lexend(14)).foregroundStyle(theme.ink)
-                        Spacer(minLength: 0)
+                        } label: {
+                            HStack(spacing: 5) {
+                                GlobeGlyph().stroke(lineWidth: 1.2).frame(width: 12, height: 12)
+                                Text("\(entry.field.label) \(entry.value)").lineLimit(1)
+                            }
+                            .font(.lexend(13))
+                            .foregroundStyle(theme.ink)
+                            .padding(.horizontal, 12).frame(minHeight: 36)
+                            .background(Capsule().fill(theme.surface))
+                            .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
+                        }
+                        .buttonStyle(.pressable)
+                        .disabled(busy)
+                        .accessibilityElement(children: .ignore)
+                        .accessibilityLabel(OwnAbout.showExistingLabel(entry))
+                        .accessibilityAddTraits(.isButton)
+                        .accessibilityIdentifier("private-show-\(entry.field.rawValue)")
                     }
-                    .frame(minHeight: 44)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.pressableFlat)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(OwnAbout.showToEveryone)
-                .accessibilityAddTraits(current.isPublic ? [.isButton, .isSelected] : .isButton)
-                .accessibilityValue(current.isPublic ? "On" : "Off")
-                .accessibilityIdentifier("private-public-toggle")
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("private-show-existing")
             }
             if !error.isEmpty {
                 Text(error)

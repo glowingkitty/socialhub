@@ -317,6 +317,37 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   Esc cancels with a hardware keyboard); "Show to everyone" is a custom check row instead of a
   browser checkbox. Not covered by a native test: the camera badges on an editable account
   (needs a signed-in live account; web `tests/real/own-about.spec.ts`).
+  Superseded on 5 Dec 2026 by the audience switch below: `testAWayToReachYouOpensItsLinkAndCanBePublic`
+  and the "Show to everyone" check row are gone.
+
+- About me: one audience switch, circles always shown, no re-upload prompt (5 Dec 2026, owner
+  corrections after TestFlight): own About me (accounts and the fixtures demo profile) has ONE
+  switch at the top, "People you’ve met" / "Everyone" (`about-audience`, segments
+  `about-audience-met` / `about-audience-public`, default met) with one muted note
+  (`about-audience-note`); guests get no switch and the guest note. Below it each field shows only
+  the chosen version (about-private/about-public, city-private/city-public,
+  name-private/name-public; no per-field caption or hint; `AboutFieldView` keeps the count,
+  Saved and errors). Ways to reach me: met = every entry (public ones with the globe), + adds a
+  private one; Everyone = only public ones, + adds and publishes, the add form lists the private
+  ones as "Or show one you already have" chips (`private-show-<type>`), × hides from everyone.
+  Story: met = whole story (public cards with a globe), Everyone = public cards only; new cards
+  get the tab's audience, the form's visibility segment is gone, reordering on Everyone moves only
+  public cards. Interests: Everyone shows only public ones. `OwnSharedMessengersView` is now a
+  VStack that always exists (the old `Group` had no children before the load, so its `.task`
+  never ran and the circles never appeared); the + is disabled until the private profile has
+  loaded. The legacy "Upload your picture again for a sharper full-screen view" line and its
+  Replace are removed from the own profile and the picture sheet (`LegacyPicturePrompt` deleted;
+  the kit's `ProfileImageCopy.legacyPrompt` constant stays for now, unused by the app). New/updated
+  `OwnAboutUITests`: `testOneAudienceSwitchShowsOneVersionOfEachField` (screenshots
+  `own-about-met`, `own-about-everyone`), `testWaysToReachYouShowTheHeadingAndPlusWithNoEntries`
+  (screenshot `own-about-messengers-empty`),
+  `testAWayToReachYouIsPrivateOnTheMetTabAndCanBeShownToEveryone`,
+  `testNoReUploadPromptOrStrayReplaceOnTheOwnProfile`, and
+  `testAboutCityAndPublicNameAreSavedInPlaceAndKept` switching tabs. Kit `OwnAboutTests`
+  (compiled locally with `swift build --build-tests`, not run): the switch copy and guest
+  fallback, entries per audience, publishable chips, show/hide links, publish on save, story per
+  audience and public-only reorder. Parity differences: allowed — the switch is a custom two-tab
+  track (no stock Picker); native keyboard behaviour as before.
 
 - "Your latest post" as a compact row (5 Dec 2026, owner decision; web `LatestOwnPost.tsx`):
   new `LatestOwnPostUITests` on iPhone and iPad in light and dark
@@ -2213,6 +2244,16 @@ The core paths are covered by `crates/socialhub-server/tests/post_quantum.rs` an
 `apple_core.rs` (E2B).
 
 ## Pending web changes
+
+- **About me audience switch, 5 Dec 2026 (owner correction).** Web `OwnAbout.tsx`,
+  `OwnSharedProfile.tsx`, `AboutField.tsx`, `OwnStory.tsx` and the Apple port (`OwnAboutView`,
+  `OwnSharedMessengersView`, `AboutFieldView`, `OwnStoryView`, kit `OwnAbout.swift`
+  `OwnAboutAudience`) were done in parallel from the same spec. To check in the parity pass: the
+  web reference states `own-about-met`, `own-about-everyone`, `own-about-messengers-empty` in
+  `frontend/scripts/apple-reference.mjs` (added by the web side) against the native screenshots of
+  the same names; the status line after hiding an entry on Everyone (Apple: "<Type> hidden from
+  everyone.") and after showing an existing one (Apple: "Saved. Everyone can see it on your public
+  profile.") must use the same wording on web.
 
 - Crop before upload (5 Dec 2026, web `2df6577`): (1) `ProfileCropEditor` on the Mac zooms with
   the trackpad pinch, the slider and +/− but not with a mouse wheel (web: wheel zooms); add a

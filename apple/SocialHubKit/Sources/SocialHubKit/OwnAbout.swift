@@ -195,25 +195,15 @@ public enum OwnAbout {
     public static let everyone = "Everyone"
     public static let aboutHeading = "A little about me"
     public static let aboutPrivatePlaceholder = "Write something about yourself"
-    public static func aboutPrivateHint(account: Bool) -> String {
-        account ? "End-to-end encrypted. Only people you’ve met can read it."
-                : "End-to-end encrypted. Only people you meet can read it."
-    }
     public static let aboutPublicPlaceholder = "Write something for everyone"
-    public static let aboutPublicHint = "Shown on your public profile. Checked against the community guidelines before it’s saved."
     public static let cityHeading = "Home city"
     public static let cityPrivatePlaceholder = "Add your home city"
     public static let cityPublicPlaceholder = "Add a public city"
-    public static let cityPublicHint = "Only the city, never your address. People sorts by it."
     public static let nameHeading = "Your name"
     public static let namePrivatePlaceholder = "How people you meet know you"
     public static let namePublicPlaceholder = "Public display name (else your username)"
     public static func usernameLine(_ username: String) -> String { "Username @\(username) · in Settings → Account and profile" }
     public static let messengersHeading = "Ways to reach me"
-    public static func messengersHint(account: Bool) -> String {
-        account ? "People you’ve met see these. The ones with a globe everyone sees." : "People you’ve met see these."
-    }
-    public static let showToEveryone = "Show to everyone on my public profile"
     public static func messengerSaved(public: Bool) -> String {
         `public` ? "Saved. Everyone can see it on your public profile."
                  : "Saved. People you’ve met can see it, end-to-end encrypted."
@@ -358,6 +348,113 @@ public enum OwnAbout {
     /// The empty text: "Nothing here yet." on your own, "<First> hasn’t written anything yet."
     public static func empty(firstName: String, own: Bool) -> String {
         own ? "Nothing here yet." : "\(firstName) hasn’t written anything yet."
+    }
+}
+
+/// Which version of your own About me is shown and edited (owner request, 5 Dec 2026): one
+/// switch at the top, "People you’ve met" (the end-to-end encrypted private profile) or
+/// "Everyone" (the public profile). Accounts only; guests always see the private version
+/// (web OwnAbout `audience`).
+public enum OwnAboutAudience: String, CaseIterable, Hashable, Sendable {
+    case met
+    case everyone = "public"
+
+    public var label: String { self == .met ? OwnAbout.met : OwnAbout.everyone }
+    /// "about-audience-met" / "about-audience-public".
+    public var identifier: String { "about-audience-\(rawValue)" }
+    /// The audience of a story card added on this tab.
+    public var storyVisibility: StoryVisibility { self == .met ? .met : .everyone }
+}
+
+extension OwnAbout {
+    // MARK: The audience switch (web OwnAbout.tsx)
+
+    public static let audienceMetNote = "End-to-end encrypted. Only people you’ve met can read it."
+    public static let audiencePublicNote = "Shown on your public profile. Checked against the community guidelines."
+    public static let audienceGuestNote = "End-to-end encrypted. Only people you meet can read it."
+
+    /// The tab in effect: guests have no switch, so always "People you’ve met".
+    public static func audience(_ selected: OwnAboutAudience, account: Bool) -> OwnAboutAudience {
+        account ? selected : .met
+    }
+
+    /// The one muted line under the switch (or alone, for guests).
+    public static func audienceNote(_ audience: OwnAboutAudience, account: Bool) -> String {
+        guard account else { return audienceGuestNote }
+        return audience == .met ? audienceMetNote : audiencePublicNote
+    }
+
+    // MARK: Ways to reach me per audience (web OwnSharedProfile.tsx)
+
+    /// The hint under the circles when the tab shows none ("" when there are some: the
+    /// explanation is the note at the top).
+    public static func messengersHint(_ audience: OwnAboutAudience, empty: Bool) -> String {
+        guard empty else { return "" }
+        return audience == .met ? "Add how people you’ve met can reach you."
+                                : "Add a link everyone can see on your public profile."
+    }
+
+    /// The add form's heading for private entries that can be made public (Everyone tab).
+    public static let showExistingHeading = "Or show one you already have"
+
+    /// A chip that makes an existing private entry public.
+    public static func showExistingLabel(_ entry: PrivateMessengers.Entry) -> String {
+        "Show \(entry.field.label) \(entry.value) to everyone"
+    }
+
+    /// The × on the Everyone tab: it only takes the entry off the public profile.
+    public static func hideFromEveryone(_ entry: PrivateMessengers.Entry) -> String {
+        "Hide \(entry.field.label) \(entry.value) from everyone"
+    }
+
+    /// The circles a tab shows: all your entries for people you've met, only the public ones
+    /// for everyone.
+    public static func entries(_ entries: [PrivateMessengers.Entry], links: [PublicLink],
+                               audience: OwnAboutAudience) -> [PrivateMessengers.Entry] {
+        audience == .met ? entries : entries.filter { isPublic($0, links: links) }
+    }
+
+    /// Private entries not public yet: the Everyone tab's "Or show one you already have" chips.
+    public static func publishable(_ entries: [PrivateMessengers.Entry], links: [PublicLink]) -> [PrivateMessengers.Entry] {
+        entries.filter { !isPublic($0, links: links) }
+    }
+
+    /// The public links with this entry added (unchanged when it is already public).
+    public static func linksShowing(_ entry: PrivateMessengers.Entry, current: [PublicLink]) -> [PublicLink] {
+        isPublic(entry, links: current) ? current : current + [publicLink(entry)]
+    }
+
+    /// The public links without this entry (it stays in the private profile).
+    public static func linksHiding(_ entry: PrivateMessengers.Entry, current: [PublicLink]) -> [PublicLink] {
+        current.filter { !isPublic(entry, links: [$0]) }
+    }
+
+    /// Whether a saved entry is public afterwards: always on the Everyone tab; on the met tab a
+    /// new entry stays private and a changed one keeps whether it was public.
+    public static func publishOnSave(_ audience: OwnAboutAudience, replacing: PrivateMessengers.Entry?,
+                                     links: [PublicLink]) -> Bool {
+        if audience == .everyone { return true }
+        return replacing.map { isPublic($0, links: links) } ?? false
+    }
+
+    // MARK: Story per audience (web OwnStory.tsx)
+
+    /// The cards a tab shows: the whole story (merged order) for people you've met, only the
+    /// public cards for everyone.
+    public static func story(_ items: [StoryItem], audience: OwnAboutAudience) -> [StoryItem] {
+        audience == .met ? items : items.filter { $0.visibility == .everyone }
+    }
+
+    /// Moves a card within what the tab shows (`from`/`to` index the shown list) and returns the
+    /// whole merged story. On the Everyone tab the public cards are reordered among the places
+    /// they hold, so the private cards keep their relative placement.
+    public static func moveStory(_ items: [StoryItem], audience: OwnAboutAudience, from: Int, to: Int) -> [StoryItem] {
+        guard audience == .everyone else { return AboutStory.move(items, from: from, to: to) }
+        let slots = items.indices.filter { items[$0].visibility == .everyone }
+        let moved = AboutStory.move(slots.map { items[$0] }, from: from, to: to)
+        var next = items
+        for (slot, item) in zip(slots, moved) { next[slot] = item }
+        return next
     }
 }
 

@@ -142,8 +142,7 @@ private struct ProfilePictureSlot: View {
                                onSave: { point in Task { await picker.save(point) } },
                                onRemove: { Task { await picker.remove() } },
                                onCancel: { picker.reset() },
-                               onReposition: { Task { await picker.reposition() } }, previewSize: previewSize, live: live,
-                               legacy: picker.state.isDone && live.ownProfileImages[picker.kind]?.legacy == true)
+                               onReposition: { Task { await picker.reposition() } }, previewSize: previewSize, live: live)
             .onChange(of: live.ownProfileImages[picker.kind]) { _, _ in
                 if picker.state == .empty || picker.state.isDone { picker.reset() }
             }
@@ -168,8 +167,6 @@ struct ProfilePictureSlotView: View {
     var previewSize: CGFloat = 120
     /// Loads the saved picture's large size for full screen (docs/specs/profile-images.md "Sizes").
     var live: LiveSession?
-    /// Saved before the three sizes: one line asks for a new upload (Replace is right below).
-    var legacy = false
     @State private var item: PhotosPickerItem?
     @State private var point: CropPoint = .center
 
@@ -212,13 +209,6 @@ struct ProfilePictureSlotView: View {
                         if state.showsAiLabel { AiLabel(compact: true) }
                         Text(ProfileBackgroundCopy.audience(kind)).font(.lexend(14, .semibold))
                         status
-                        if legacy {
-                            Text(ProfileImageCopy.legacyPrompt)
-                                .font(.lexend(12.8))
-                                .multilineTextAlignment(.center)
-                                .fixedSize(horizontal: false, vertical: true)
-                                .accessibilityIdentifier("profile-media-legacy-\(kind.rawValue)")
-                        }
                         actions
                     }
                 }

@@ -113,6 +113,62 @@ final class OwnAboutTests: XCTestCase {
         XCTAssertEqual(OwnAbout.publicLinks(before: [telegram, phone], after: [phone], replacing: nil, publish: nil, current: current), [])
     }
 
+    // MARK: The audience switch (one switch at the top of own About me)
+
+    func testTheSwitchSaysWhoReadsItAndGuestsHaveOnlyThePrivateVersion() {
+        XCTAssertEqual(OwnAboutAudience.met.label, "People you’ve met")
+        XCTAssertEqual(OwnAboutAudience.everyone.label, "Everyone")
+        XCTAssertEqual(OwnAboutAudience.met.identifier, "about-audience-met")
+        XCTAssertEqual(OwnAboutAudience.everyone.identifier, "about-audience-public")
+        XCTAssertEqual(OwnAbout.audienceNote(.met, account: true), "End-to-end encrypted. Only people you’ve met can read it.")
+        XCTAssertEqual(OwnAbout.audienceNote(.everyone, account: true),
+                       "Shown on your public profile. Checked against the community guidelines.")
+        XCTAssertEqual(OwnAbout.audienceNote(.everyone, account: false), "End-to-end encrypted. Only people you meet can read it.")
+        XCTAssertEqual(OwnAbout.audience(.everyone, account: false), .met)
+        XCTAssertEqual(OwnAbout.audience(.everyone, account: true), .everyone)
+    }
+
+    func testEachTabShowsItsWaysToReachYou() {
+        let telegram = entry("t", .telegram, "@ari", "https://t.me/ari")
+        let phone = entry("phone", .phone, "+49 170", "tel:+49170")
+        let links = [OwnAbout.publicLink(telegram)]
+        XCTAssertEqual(OwnAbout.entries([telegram, phone], links: links, audience: .met).map(\.id), ["t", "phone"])
+        XCTAssertEqual(OwnAbout.entries([telegram, phone], links: links, audience: .everyone).map(\.id), ["t"])
+        XCTAssertEqual(OwnAbout.publishable([telegram, phone], links: links).map(\.id), ["phone"])
+        XCTAssertEqual(OwnAbout.showExistingLabel(phone), "Show Phone +49 170 to everyone")
+        XCTAssertEqual(OwnAbout.hideFromEveryone(telegram), "Hide Telegram @ari from everyone")
+
+        // Showing an existing one adds its link once; hiding takes only that one off.
+        let shown = OwnAbout.linksShowing(phone, current: links)
+        XCTAssertEqual(shown.map(\.platform), [.telegram, .phone])
+        XCTAssertEqual(OwnAbout.linksShowing(telegram, current: links), links)
+        XCTAssertEqual(OwnAbout.linksHiding(telegram, current: shown).map(\.platform), [.phone])
+
+        // Saving: always public on Everyone; on the met tab new stays private, edits keep it.
+        XCTAssertTrue(OwnAbout.publishOnSave(.everyone, replacing: nil, links: links))
+        XCTAssertFalse(OwnAbout.publishOnSave(.met, replacing: nil, links: links))
+        XCTAssertTrue(OwnAbout.publishOnSave(.met, replacing: telegram, links: links))
+        XCTAssertFalse(OwnAbout.publishOnSave(.met, replacing: phone, links: links))
+
+        // Hints only when the tab has none.
+        XCTAssertEqual(OwnAbout.messengersHint(.met, empty: true), "Add how people you’ve met can reach you.")
+        XCTAssertEqual(OwnAbout.messengersHint(.everyone, empty: true), "Add a link everyone can see on your public profile.")
+        XCTAssertEqual(OwnAbout.messengersHint(.everyone, empty: false), "")
+    }
+
+    func testTheEveryoneTabReordersOnlyPublicCardsAndKeepsPrivateOnesInPlace() {
+        func card(_ id: String, _ visibility: StoryVisibility) -> StoryItem {
+            StoryItem(id: id, visibility: visibility, content: .prompt(prompt: "p", answer: id))
+        }
+        let items = [card("m1", .met), card("p1", .everyone), card("m2", .met), card("p2", .everyone), card("p3", .everyone)]
+        XCTAssertEqual(OwnAbout.story(items, audience: .met).map(\.id), ["m1", "p1", "m2", "p2", "p3"])
+        XCTAssertEqual(OwnAbout.story(items, audience: .everyone).map(\.id), ["p1", "p2", "p3"])
+        XCTAssertEqual(OwnAbout.moveStory(items, audience: .everyone, from: 2, to: 0).map(\.id), ["m1", "p3", "m2", "p1", "p2"])
+        XCTAssertEqual(OwnAbout.moveStory(items, audience: .met, from: 0, to: 1).map(\.id), ["p1", "m1", "m2", "p2", "p3"])
+        XCTAssertEqual(OwnAboutAudience.everyone.storyVisibility, .everyone)
+        XCTAssertEqual(OwnAboutAudience.met.storyVisibility, .met)
+    }
+
     // MARK: Other people's About me
 
     private func person(about: String = "Demo bio", publicAbout: String? = nil, privateAbout: String? = nil,
