@@ -681,11 +681,20 @@ core and a device-only Keychain, and mirrors the iOS data path through SocialHub
   (AES-GCM sealed cache) unless signed in. Login pairs with a signed-in device.
 
 Simulator check: `scripts/apple-watch-check.sh` (build Mac, Xcode lock, 41 mm and 49 mm
-simulators, named screenshots copied to `.local/apple-watch-check/<time>/`).
+simulators, named screenshots and a screen recording copied to `.local/apple-watch-check/<time>/`).
+All 9 `WatchNavigationTests` passed at `50f135ac` on "SocialHub Watch 41mm" (Series 9 41 mm,
+watchOS 26.5) and Apple Watch Ultra 3 (49 mm): switchers and lists, Crown + auto-open, frames
+02–06, QR size, full-screen media and video, like and comment, event and space detail, guest
+browsing and guest chat. QR size check (demo link, 37 modules at level L): 164 pt wide at 4 pt per
+module on 41 mm, 205 pt at 5 pt on 49 mm (about 25 and 31 mm). A live connection link (about 57
+modules) gets 2.5–3 pt modules. By the usual 10× rule that reads from about 25–30 cm, not 50 cm:
+no watch screen is wide enough for 50 cm, so hold the watch closer or use the iPhone's code.
 
 Differences to iOS (allowed: native platform limits; defects have follow-ups):
 - No camera QR scanning on the watch (no camera; allowed 1). No screen-brightness API on watchOS:
-  the QR can't raise brightness (allowed 6).
+  the QR can't raise brightness (allowed 6); it is black on white at full width instead.
+- The contact form's fields are the watch's system text fields, a little taller than in frame 03.
+- Dates in the sample data show their real dates ("Oct 23") where the frames show "2 min ago".
 - The watch QR uses error correction L (iOS M) for bigger modules on the small screen; same link.
 - No files or photos in chats from the watch (no picker); text, stickers and voice only.
 - Live guests can't send voice (accountRequired, as on iOS).
