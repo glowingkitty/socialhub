@@ -15,6 +15,13 @@ final class PerfHangUITests: SocialHubUITestCase {
 
     private func pause(_ seconds: TimeInterval) { Thread.sleep(forTimeInterval: seconds) }
 
+    /// The tab bar hides while a list is scrolled down; scroll back until the tab can be tapped.
+    private func tapTab(_ id: String, in app: XCUIApplication) {
+        let tab = app.buttons["tab-\(id)"]
+        for _ in 0..<12 where !(tab.isEnabled && tab.isHittable) { app.swipeDown(velocity: .fast); pause(1) }
+        tab.tap()
+    }
+
     func testEventsAndSpacesHangs() {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHAppearance", "light", "-SHSection", "posts"]
@@ -23,16 +30,16 @@ final class PerfHangUITests: SocialHubUITestCase {
         pause(10)
         for section in ["events", "spaces"] {
             mark("\(section)-open")
-            app.buttons["tab-\(section)"].tap()
+            tapTab(section, in: app)
             pause(10)
             mark("\(section)-scroll")
             for _ in 0..<6 { app.swipeUp(velocity: .fast) }
             for _ in 0..<6 { app.swipeDown(velocity: .fast) }
             pause(2)
             mark("\(section)-reopen")
-            app.buttons["tab-posts"].tap()
+            tapTab("posts", in: app)
             pause(2)
-            app.buttons["tab-\(section)"].tap()
+            tapTab(section, in: app)
             pause(5)
             mark("\(section)-filter")
             let filter = app.buttons["open-filter"].firstMatch
