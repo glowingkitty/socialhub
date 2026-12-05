@@ -90,13 +90,24 @@ checked, stored and (private) encrypted with its own key:
   where `thumb` is the small size. A card or record without `medium` is a legacy picture and still
   valid. The QR photo is cut from medium (a legacy picture: its thumb). Verification still compares
   against the `large` variant's hash.
-- **Backfill (decision of 5 Dec 2026): nothing is regenerated on the server** (the private picture
-  is end-to-end encrypted, and re-encoding the public one would mean a new check). A picture saved
-  before the three sizes has two variants and maps small → thumb (≈480), medium → large (≈1280),
-  large → large. On the own profile one gentle line asks the owner to upload it again ("Upload
-  your picture again for a sharper full-screen view.", with Replace opening the picture sheet;
-  web `LegacyPicturePrompt`, the line in the picture sheet; Apple `LegacyPicturePrompt`). Uploading
-  again also ends an existing profile verification, as any new private picture does.
+- **Backfill (owner decision of 5 Dec 2026, revised the same day): silent, no prompt.** A picture
+  saved before the three sizes has two variants and maps small → thumb (≈480), medium → large
+  (≈1280), large → large until it is backfilled. Small (160) and medium (640, short edge) are
+  derived from its ≈1280 picture, which stays the large one (never upscaled); no "upload again"
+  line anywhere.
+  - Public: the server's worker (`profile_image_backfill.rs`, 20 per tick, idempotent, safe to
+    interrupt) writes them in the upload layout, keeps the check (same picture, same outcome) with
+    the new variant hashes and bumps the version. No new provider check.
+  - Private (end-to-end encrypted): the owner's device, in the shared core
+    (`client-core/src/profile_image_backfill.rs`), when the own `profile_image_status` sees two
+    sizes: it decrypts the own large variant, derives the sizes and registers them through the
+    normal private upload (a new check). The status call never fails because of it; a failure
+    (checks paused, no network) is retried after 15 min, doubling up to 24 h; a picture the check
+    now refuses (422) keeps its two sizes and is not tried again. Web (WASM worker) and Apple get
+    it with no UI code.
+  - The profile verification stays: a new private check whose large hash equals the verified one
+    moves the verification to it (`verification_follows_picture`); any other new picture still
+    ends it.
 - Group photos keep their two sizes (`[thumb, large]`); the server accepts 1–3 variants for every
   kind.
 

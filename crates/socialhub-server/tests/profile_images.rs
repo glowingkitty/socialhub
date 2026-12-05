@@ -197,7 +197,7 @@ fn pictures_are_stored_in_three_sizes_and_legacy_pictures_keep_working() {
     // A legacy private picture still decrypts, and maps medium and large to its large one.
     let (pt, pl) = pair(SKY, SKIN, 0.2);
     alice.set_profile_image("private", &pt, &pl).unwrap();
-    assert_eq!(alice.profile_image_status("me").unwrap()["legacy"], true);
+    // (Alice's own status would backfill it silently: tests/profile_image_backfill.rs.)
     alice.sync_peer_cards().unwrap();
     bob.sync_peer_cards().unwrap();
     assert_eq!(bob.profile_image(&me, "private", "small").unwrap(), pt);

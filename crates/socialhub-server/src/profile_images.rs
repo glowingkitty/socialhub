@@ -464,8 +464,10 @@ async fn set_private(
     let v: (i64,) = sqlx::query_as("INSERT INTO profile_images(account_id,kind,check_id,objects,updated_at)VALUES($1,'private',$2,$3,$4) ON CONFLICT(account_id,kind) DO UPDATE SET check_id=excluded.check_id,objects=excluded.objects,version=profile_images.version+1,updated_at=excluded.updated_at RETURNING version")
         .bind(&a.id).bind(&d.check_id).bind(&d.object_ids).bind(s.now())
         .fetch_one(&s.pool).await?;
-    // A new private image: an earlier verification no longer describes it.
-    crate::verification::invalidate(&s, &a.id).await?;
+    // A new private image: an earlier verification no longer describes it, unless it carries the
+    // same large picture (a legacy picture re-registered in three sizes by the owner's device).
+    crate::profile_image_backfill::verification_follows_picture(&s, &a.id, &d.check_id, &hashes)
+        .await?;
     Ok(Json(json!({"kind":"private","version":v.0})))
 }
 

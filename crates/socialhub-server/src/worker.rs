@@ -174,7 +174,9 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     let reminders = crate::reminders::deliver(state, state.now()).await?;
     // Calls that rang out, old sealed signals and call records (docs/specs/calls.md).
     let calls = crate::calls::maintain(state).await?;
+    let picture_sizes =
+        crate::profile_image_backfill::run(state, crate::profile_image_backfill::BATCH).await?;
     Ok(
-        json!({"calls": calls, "reminders": reminders, "notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media, "erased_report_evidence": erased_evidence, "expired_rejected_posts": expired_rejected, "expired_interest_checks": expired_interest_checks, "moderated_posts": moderated, "retention": retention, "deleted_objects": deleted_objects, "expired_guests": expired_guests, "swept_test_accounts": swept_test_accounts}),
+        json!({"calls": calls, "picture_sizes": picture_sizes, "reminders": reminders, "notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media, "erased_report_evidence": erased_evidence, "expired_rejected_posts": expired_rejected, "expired_interest_checks": expired_interest_checks, "moderated_posts": moderated, "retention": retention, "deleted_objects": deleted_objects, "expired_guests": expired_guests, "swept_test_accounts": swept_test_accounts}),
     )
 }

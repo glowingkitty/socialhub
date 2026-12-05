@@ -27,6 +27,7 @@ pub mod pairing;
 pub mod passkeys;
 pub mod privacy;
 mod private_profile;
+pub mod profile_image_backfill;
 pub mod profile_images;
 pub mod provider_health;
 pub mod quota;

@@ -61,7 +61,8 @@ impl<T: Transport> Client<T> {
     }
 
     /// The older two-size upload (`thumb` ≈480 px, `large` ≈1280 px), still accepted so older
-    /// apps keep working; such a picture is shown with the "upload again" hint.
+    /// apps keep working; such a picture is backfilled to three sizes later (server for the
+    /// public one, the owner's device for the private one; profile_image_backfill.rs).
     pub fn set_profile_image(&mut self, kind: &str, thumb: &[u8], large: &[u8]) -> Result<Value> {
         self.set_profile_image_variants(kind, &[thumb, large])
     }
@@ -297,8 +298,8 @@ impl<T: Transport> Client<T> {
 
     /// Which images exist: own private image locally, public image metadata from the server.
     /// `sizes` says how many sizes each picture has (3, or 2 for one saved before the three
-    /// sizes; null without one) and `legacy` is true when any of them has only two, so the apps
-    /// can ask the owner to upload it again for a sharp full-screen view.
+    /// sizes; null without one) and `legacy` is true when any of them has only two (until it is
+    /// backfilled silently: the own private one here, public ones by the server's worker).
     pub fn profile_image_status(&mut self, person: &str) -> Result<Value> {
         let id = if person == "me" {
             self.account["id"].as_str().unwrap_or("").to_owned()
@@ -331,11 +332,17 @@ impl<T: Transport> Client<T> {
         } else {
             Value::Null
         };
-        let private_sizes = if private_local {
+        let mut private_sizes = if private_local {
             json!(private_image_sizes(&private_image))
         } else {
             Value::Null
         };
+        // An own private picture saved before the three sizes gets them silently, after the
+        // restore above and once everything else is known (profile_image_backfill.rs). It never
+        // fails this call and tries at most once per pause after a failure.
+        if own && private_sizes == 2 && self.backfill_private_image_sizes() == "done" {
+            private_sizes = json!(private_image_sizes(&self.card_image()));
+        }
         let legacy = [&public_sizes, &private_sizes]
             .iter()
             .any(|n| n.as_u64().is_some_and(|n| n < 3));
