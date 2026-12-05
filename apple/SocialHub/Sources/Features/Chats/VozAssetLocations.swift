@@ -20,8 +20,11 @@ enum VozAssetLocations {
     }
 
     /// The folder Background Assets fills (one file per download).
+    /// Nil while the Background Assets extension is parked (no `BAManifestURL` in Info.plist, see
+    /// apple/project.yml): then the app downloads the model itself with the SDK.
     static var backgroundFolder: URL? {
-        groupModels?.appendingPathComponent((VozAssets.folderName as NSString).lastPathComponent, isDirectory: true)
+        guard Bundle.main.object(forInfoDictionaryKey: "BAManifestURL") != nil else { return nil }
+        return groupModels?.appendingPathComponent((VozAssets.folderName as NSString).lastPathComponent, isDirectory: true)
     }
 
     /// The person removed the model in Settings: nothing downloads it again until they ask.

@@ -81,9 +81,11 @@ targets:
     dependencies:
       - target: SocialHubWatch
         embed: true
-      # Background Assets extension: downloads the Voz model right after install or update.
-      - target: SocialHubAssets
-        embed: true
+      # Background Assets extension (SocialHubAssets{,_macOS}): parked until the App Group
+      # group.dev.socialhub.app is on the App IDs dev.socialhub.app and dev.socialhub.app.assets
+      # (developer portal; automatic signing with the API key can't register an App Group, and the
+      # 5 Dec TestFlight archive failed on it). Until then the app downloads Voz itself with the
+      # SDK's own download from Hugging Face (SpeechModelStore.downloadWithSDK).
       - package: SocialHubKit
       - package: Lottie
         product: Lottie
@@ -143,19 +145,9 @@ targets:
         NSPhotoLibraryAddUsageDescription: SocialHub saves the photos and videos you choose to your library.
         # Live API host (build setting SOCIALHUB_API_URL, read by the app from Bundle.main).
         SocialHubAPIURL: $(SOCIALHUB_API_URL)
-        # On-device transcription (docs/specs/voice-transcription.md "B. Delivery"): Background
-        # Assets fetches the Voz model (18 files, 336,665,673 bytes, Hugging Face, pinned v0.5.0)
-        # right after install or update through the SocialHubAssets extension, non-essential (the
-        # app opens at once), with no prompt. The manifest is the model's small meta.json; the
-        # file list is pinned in SocialHubKit (VozAssets). Hugging Face redirects to *.hf.co.
-        BAManifestURL: https://huggingface.co/desert-ant-labs/voz/resolve/v0.5.0/meta.json
-        BAInitialDownloadRestrictions:
-          BADownloadAllowance: 360000000
-          BADownloadDomainAllowList:
-            - huggingface.co
-            - "*.huggingface.co"
-            - "*.hf.co"
-        BAMaxInstallSize: 340000000
+        # Background Assets keys (BAManifestURL = the model's meta.json on Hugging Face at v0.5.0,
+        # BAInitialDownloadRestrictions allowing huggingface.co / *.hf.co, 360 MB, BAMaxInstallSize
+        # 340 MB) are parked with the extension (dependencies above); restore them together.
         # The app group shared with the extension (build setting SOCIALHUB_APP_GROUP).
         SocialHubAppGroup: $(SOCIALHUB_APP_GROUP)
         # Desert Ant Labs API key for Voz (build setting DESERT_ANT_API_KEY, empty by default and
@@ -175,8 +167,7 @@ targets:
         # Passkeys for the web app's relying party (server rp_id); the web build serves the
         # matching /.well-known/apple-app-site-association (infra/staging/Dockerfile).
         com.apple.developer.associated-domains: ["webcredentials:socialhub.glowingkitty.com", "applinks:socialhub.glowingkitty.com"]
-        # Shared with the Background Assets extension (the Voz model's folder).
-        com.apple.security.application-groups: [$(SOCIALHUB_APP_GROUP)]
+        # App Group (shared with the Background Assets extension): parked with the extension.
     settings:
       base:
         # Live API for TestFlight builds; override with xcodebuild SOCIALHUB_API_URL=… .
@@ -288,9 +279,11 @@ targets:
       - path: ../frontend/src/lib/signal-import/telegram-sample.json
         buildPhase: resources
     dependencies:
-      # Background Assets extension: downloads the Voz model right after install or update.
-      - target: SocialHubAssets_macOS
-        embed: true
+      # Background Assets extension (SocialHubAssets{,_macOS}): parked until the App Group
+      # group.dev.socialhub.app is on the App IDs dev.socialhub.app and dev.socialhub.app.assets
+      # (developer portal; automatic signing with the API key can't register an App Group, and the
+      # 5 Dec TestFlight archive failed on it). Until then the app downloads Voz itself with the
+      # SDK's own download from Hugging Face (SpeechModelStore.downloadWithSDK).
       - package: SocialHubKit
       - package: Lottie
         product: Lottie
@@ -327,19 +320,9 @@ targets:
         NSMicrophoneUsageDescription: SocialHub uses the microphone for voice calls and records voice messages for your chats. Recordings are encrypted on this Mac.
         # Live API host (build setting SOCIALHUB_API_URL, read by the app from Bundle.main).
         SocialHubAPIURL: $(SOCIALHUB_API_URL)
-        # On-device transcription (docs/specs/voice-transcription.md "B. Delivery"): Background
-        # Assets fetches the Voz model (18 files, 336,665,673 bytes, Hugging Face, pinned v0.5.0)
-        # right after install or update through the SocialHubAssets extension, non-essential (the
-        # app opens at once), with no prompt. The manifest is the model's small meta.json; the
-        # file list is pinned in SocialHubKit (VozAssets). Hugging Face redirects to *.hf.co.
-        BAManifestURL: https://huggingface.co/desert-ant-labs/voz/resolve/v0.5.0/meta.json
-        BAInitialDownloadRestrictions:
-          BADownloadAllowance: 360000000
-          BADownloadDomainAllowList:
-            - huggingface.co
-            - "*.huggingface.co"
-            - "*.hf.co"
-        BAMaxInstallSize: 340000000
+        # Background Assets keys (BAManifestURL = the model's meta.json on Hugging Face at v0.5.0,
+        # BAInitialDownloadRestrictions allowing huggingface.co / *.hf.co, 360 MB, BAMaxInstallSize
+        # 340 MB) are parked with the extension (dependencies above); restore them together.
         # The app group shared with the extension (build setting SOCIALHUB_APP_GROUP).
         SocialHubAppGroup: $(SOCIALHUB_APP_GROUP)
         # Desert Ant Labs API key for Voz (build setting DESERT_ANT_API_KEY, empty by default and
@@ -359,9 +342,7 @@ targets:
         # which has Push Notifications enabled; Xcode switches it to production when it signs.
         com.apple.developer.aps-environment: development
         com.apple.developer.associated-domains: ["webcredentials:socialhub.glowingkitty.com", "applinks:socialhub.glowingkitty.com"]
-        # Shared with the Background Assets extension; team-prefixed on macOS (no access prompt;
-        # DEVELOPMENT_TEAM rather than TeamIdentifierPrefix so Info.plist expands it too).
-        com.apple.security.application-groups: [$(SOCIALHUB_APP_GROUP)]
+        # App Group (team-prefixed on macOS, shared with the extension): parked with the extension.
     settings:
       base:
         # Live API for TestFlight builds; override with xcodebuild SOCIALHUB_API_URL=… .
