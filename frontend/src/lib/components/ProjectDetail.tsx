@@ -1,4 +1,4 @@
-import { useReducer, useState } from "react";
+import { useEffect, useReducer, useState } from "react";
 import { demo, notify, personById, saveDemo } from "#lib/demo";
 import { backend } from "#lib/backend";
 import { postMedia } from "#lib/demo-post-store";
@@ -28,6 +28,22 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
   const [reporting, setReporting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const project = demo.projects.find(({ id }) => id === projectId) ?? itemProjects.get(projectId);
+  // Real build: a project page opened from a link or after a reload isn't in this session's
+  // lists yet, so it is fetched by id (opened by the core when it is end-to-end encrypted).
+  const [lookup, setLookup] = useState<"idle" | "loading" | "missing">("idle");
+  const known = !!project;
+  useEffect(() => {
+    const get = backend().projects?.get;
+    if (known || !get) return;
+    let live = true;
+    setLookup("loading");
+    get(projectId).then((found) => {
+      if (!live) return;
+      setLookup(found ? "idle" : "missing");
+      refresh();
+    }).catch(() => { if (live) setLookup("missing"); });
+    return () => { live = false; };
+  }, [projectId, known]);
   const media = project?.mediaCount ? postMedia({ id: project.id } as Post) : [];
   const real = !!project?.body;
   const posts = (project?.postIds ?? []).flatMap((id) => {
@@ -149,7 +165,8 @@ export default function ProjectDetail({ projectId, onBack, onOpen }: Props) {
             {!events.length && <p>No related events to show yet.</p>}
           </section></> : null}
         </div>
-      ) : <p className="project-detail-content">This project is no longer in the demo.</p>}
+      ) : lookup === "loading" ? <p className="project-detail-content" role="status">Loading the project…</p>
+        : <p className="project-detail-content">{backend().projects?.get ? "This project isn’t available. It may have been deleted, or it isn’t shared with you." : "This project is no longer in the demo."}</p>}
     </article>
   );
 }

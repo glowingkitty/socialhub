@@ -556,6 +556,8 @@ export interface EventsBackend {
 export interface ProjectsBackend {
   /** A person's projects as this account may see them ("me" for one's own). */
   of(personId: string): Promise<import("../types").Project[]>;
+  /** One project this account may see, by id (null when it isn't available). */
+  get?: (id: string) => Promise<import("../types").Project | null>;
   save(save: ItemSave<import("../types").ProjectBody>, progress?: (progress: PublishProgress) => void): Promise<PublishResult>;
   remove(id: string): Promise<void>;
   report?: (id: string, reason: ReportReason, note: string) => Promise<void>;

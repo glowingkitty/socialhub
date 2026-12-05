@@ -11,6 +11,7 @@ import AudienceIcon, { isAudienceKind } from "./AudienceIcon";
 import { useStore } from "#lib/store";
 import Modal from "#lib/Modal";
 import { useLocalValue } from "./component-state";
+import MediaBadges from "./MediaBadges";
 import "./ProjectCard.css";
 import { AUDIENCE_BADGE } from "#lib/gatherings";
 import type { Project } from "#lib/types";
@@ -35,6 +36,7 @@ export default function ProjectCard(props: Props) {
         data-component="ProjectCard"
       >
         {cover ? <img src={cover} alt={""} data-component="ProjectCard" /> : <span className="project-card-blank" aria-hidden="true" />}
+        {cover ? <MediaBadges ai={project.ai} /> : null}
         <span data-component="ProjectCard">
           <strong data-component="ProjectCard">{project.title}</strong>
           <small data-component="ProjectCard">

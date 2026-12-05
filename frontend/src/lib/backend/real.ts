@@ -500,6 +500,14 @@ function toEvent(view: CoreItemView): EventItem | null {
   // Connections going: the same person entries as everywhere else (names from their cards).
   return toEventItem(view, session.status?.account?.id, (id, username) => ({ id: rememberPerson({ id, username }), name: displayName(id, username) }), host);
 }
+/** A project view from the core → the card/page entry (kept for the project page). */
+function rememberProject(view: CoreItemView): Project | null {
+  if (!view?.author_id || (view.kind && view.kind !== "project")) return null;
+  registerItemMedia(view);
+  const project = toProject(view, session.status?.account?.id, personId(view.author_id));
+  if (project) itemProjects.set(project.id, project);
+  return project;
+}
 /** Create or edit an event or project: media upload first (usually done already), then the core. */
 async function saveItem(kind: "event" | "project", { body, audience, invitees, media, id }: ItemSave<object>, progress?: (progress: PublishProgress) => void): Promise<PublishResult> {
   const fresh = media.filter((m): m is PreparedPostMedia => !("keep" in m));
@@ -1447,13 +1455,12 @@ const realBackend: Backend = {
       const author = person === "me" ? "me" : person.startsWith(AUTHOR_PREFIX) ? person.slice(AUTHOR_PREFIX.length) : undefined;
       if (!author) return [];
       const { items } = await core<{ items: CoreItemView[] }>("author_items", { id: author, kind: "project" });
-      return items.map((view) => {
-        if (!view.author_id) return null;
-        registerItemMedia(view);
-        const project = toProject(view, session.status?.account?.id, personId(view.author_id));
-        if (project) itemProjects.set(project.id, project);
-        return project;
-      }).filter((p): p is Project => !!p);
+      return items.map(rememberProject).filter((p): p is Project => !!p);
+    },
+    // One project by id (a project page opened from a link or after a reload).
+    async get(id) {
+      if (session.phase !== "signed_in") return null;
+      return rememberProject(await core<CoreItemView>("item_get", { id }));
     },
     save: (save, progress) => saveItem("project", save, progress),
     async remove(id) {

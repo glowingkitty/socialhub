@@ -8,6 +8,8 @@
   overflow: hidden;
   padding: 0;
   box-shadow: var(--shadow);
+  /* The "AI generated" label sits over the cover's top-right corner. */
+  position: relative;
 }
 img[data-component="ProjectCard"] {
   width: 100%;
