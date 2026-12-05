@@ -77,7 +77,10 @@ final class FakeCallMedia: CallMedia {
 
 @MainActor
 final class CallsTests: XCTestCase {
-    let noSleep: LiveSleep = { _ in }
+    /// No waiting, but a suspension point: the engine's loops (video adaptation every 4 s while a
+    /// call is active) run on the main actor, and a sleep that never suspends spun one forever and
+    /// starved every later test (the kit run on the Mac hung at 100 % CPU, 5 Dec 2026).
+    let noSleep: LiveSleep = { _ in await Task.yield() }
 
     func testTexts() {
         XCTAssertEqual(CallText.duration(252), "4:12")
