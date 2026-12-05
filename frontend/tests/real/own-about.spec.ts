@@ -77,9 +77,9 @@ test('own About me is edited in place; met people see the private text, stranger
   // Ways to reach me: one private (Signal), one public (Instagram); each circle opens its link.
   const ways = page.getByRole('region', { name: 'Shared with people who scan your QR' });
   await ways.getByRole('button', { name: 'Add a way to reach you' }).click();
-  await ways.getByRole('textbox', { name: 'Signal' }).fill('about.a.42');
+  await ways.getByRole('textbox', { name: 'Signal' }).fill('aboutbikes.42');
   await ways.getByRole('button', { name: 'Save' }).click();
-  await expect(ways.getByRole('button', { name: 'Copy Signal username about.a.42' })).toBeVisible({ timeout: 30_000 });
+  await expect(ways.getByRole('button', { name: 'Copy Signal username aboutbikes.42' })).toBeVisible({ timeout: 30_000 });
   await ways.getByRole('button', { name: 'Add a way to reach you' }).click();
   await ways.getByRole('combobox', { name: 'Type' }).selectOption('instagram');
   await ways.getByRole('textbox', { name: 'Instagram' }).fill('@about_a_bikes');
