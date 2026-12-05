@@ -879,7 +879,8 @@ fn feed(r: &mut Report, authors: u64) {
     let s = "feed";
     let reader = system.user("bench_reader", false);
     let reader_id = id(&reader.account);
-    let lengths = [100usize, 2_000, 16_000];
+    // Short, medium and the longest allowed post text (MAX_POST_TEXT, 2,200 characters).
+    let lengths = [100usize, 1_000, socialhub_client_core::MAX_POST_TEXT];
     let mut writers: Vec<Sdk> = (0..authors).map(|_| synthetic(&system, "basic")).collect();
     for w in &writers {
         connect_all(
