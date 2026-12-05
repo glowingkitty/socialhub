@@ -89,11 +89,13 @@ final class PhysicalDevicePostUITests: SocialHubUITestCase {
         XCTAssertTrue(app.buttons["login-submit"].waitForNonExistence(timeout: 60), "login did not finish")
 
         // Compose: text, the generated photo, audience Met, Post.
-        let input = any(app, "post-text-input")
-        if !input.waitForExistence(timeout: 20) {
+        // The identifier is on the field and on its (zero-size) container; type into the field.
+        let field = app.textFields["post-text-input"], view = app.textViews["post-text-input"]
+        if !field.waitForExistence(timeout: 20) && !view.exists {
             // Back on the posts section after the account sheet closed.
             if app.buttons["section-posts"].exists { app.buttons["section-posts"].tap() }
         }
+        let input = view.exists ? view : field
         waitFor(input, timeout: 20)
         let token = "Device check " + String(UUID().uuidString.prefix(8)).lowercased()
         typeText(into: input, token)

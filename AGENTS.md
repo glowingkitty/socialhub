@@ -81,6 +81,15 @@ Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
   default. Don't pass `--with-tests` or `--tests-only` (the script refuses them unless
   `SOCIALHUB_APPLE_MAC_TESTS=1`, which is only for when Marco asks for a Mac test run in that chat),
   and never ask Marco about running or skipping tests.
+- **Simulator first, no real devices** (owner rule, 5 Dec 2026, standing): a requested Apple check
+  (a flow on iPhone or iPad, a crash repro) runs in the iOS/iPadOS **Simulator on the build Mac**,
+  always first and for now only there, under the Mac's Xcode lock (`xcodebuild test` against a
+  simulator UDID; record with `xcrun simctl io <udid> recordVideo`). No checks on Marco's cabled
+  iPad or iPhone until Marco asks for a real-device check. The TestFlight release still runs no
+  test suites (rule above).
+- **Busy is not broken** (owner rule, 5 Dec 2026, standing): if a simulator, device, the Xcode lock or
+  the TestFlight queue is busy or locked by another run, don't diagnose it as broken and don't
+  restart or reset it: check the shared queue and the lock first, back off, and retry later.
 - **Command** (start with Bash `run_in_background: true`; build, archive and upload take about 30–60 min):
   ```sh
   scripts/apple-remote-release.sh       # Rust, xcodegen, archive, sign, upload iOS + macOS to

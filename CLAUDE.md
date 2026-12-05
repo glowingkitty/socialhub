@@ -31,6 +31,9 @@
   the Mac (owner rule, 28 Nov 2026): the script skips them by default; never pass `--with-tests` or
   `--tests-only` and never ask Marco about tests. If the Mac is unreachable or needs a login, send an
   `ask` push.
+- Apple checks: in the iOS/iPadOS Simulator on the build Mac only (owner rule, 5 Dec 2026), never on
+  Marco's real iPad or iPhone unless he asks. A busy or locked simulator, device or Xcode lock is
+  not broken: check the queue/lock, back off and retry; never restart a device for it.
 - Proof: done pushes attach screenshots and a short recording (`--attach`, AGENTS.md "Proof on
   Discord"): `frontend/scripts/proof-capture.mjs` for web (also the proof for Apple parity work,
   since Apple tests and screenshots are not run on the Mac).
