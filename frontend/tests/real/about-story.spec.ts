@@ -89,13 +89,16 @@ async function openOwnAbout(page: Page, who: Account) {
   await expect(page.getByRole('region', { name: 'My story' })).toBeVisible({ timeout: 30_000 });
 }
 
-async function add(page: Page, kind: 'Prompt' | 'Project' | 'Photos', fill: (form: Locator) => Promise<void>, everyone: boolean) {
+/** Add an item through the form; unless `refused`, wait until it is saved and the form closed
+ *  (the new item shows at once, while the form stays open until both saves are done). */
+async function add(page: Page, kind: 'Prompt' | 'Project' | 'Photos', fill: (form: Locator) => Promise<void>, everyone: boolean, refused = false) {
   const story = page.getByRole('region', { name: 'My story' });
   await story.getByRole('button', { name: `+ ${kind}` }).click();
   const form = story.locator('[data-story-form]');
   await fill(form);
   if (everyone) await form.getByRole('radio', { name: 'Everyone' }).click();
   await form.getByRole('button', { name: 'Save', exact: true }).click();
+  if (!refused) await expect(form).toHaveCount(0, { timeout: 60_000 });
   return form;
 }
 
@@ -123,12 +126,12 @@ test('About me story: public and private items; a connection sees all, a strange
     await form.getByRole('button', { name: 'Ask me about…', exact: true }).click();
     await form.getByRole('textbox').fill(PUBLIC_ANSWER);
   }, true);
-  await expect(story.getByText(PUBLIC_ANSWER)).toBeVisible({ timeout: 30_000 });
+  await expect(story.locator('.story-answer', { hasText: PUBLIC_ANSWER })).toBeVisible();
   await add(page, 'Prompt', async (form) => {
     await form.getByRole('button', { name: 'I’m happiest when…', exact: true }).click();
     await form.getByRole('textbox').fill(PRIVATE_ANSWER);
   }, false);
-  await expect(story.getByText(PRIVATE_ANSWER)).toBeVisible({ timeout: 30_000 });
+  await expect(story.locator('.story-answer', { hasText: PRIVATE_ANSWER })).toBeVisible();
   await add(page, 'Project', async (form) => {
     await form.getByRole('button', { name: PROJECT }).click({ timeout: 30_000 });
   }, true);
@@ -149,7 +152,7 @@ test('About me story: public and private items; a connection sees all, a strange
   const refused = await add(page, 'Prompt', async (form) => {
     await form.getByRole('button', { name: 'Proud', exact: false }).first().click();
     await form.getByRole('textbox').fill('you are worthless');
-  }, true);
+  }, true, true);
   await expect(refused.getByRole('alert')).toContainText('community guidelines', { timeout: 30_000 });
   await refused.getByRole('button', { name: 'Cancel' }).click();
   const expected = [PUBLIC_ANSWER, PRIVATE_ANSWER, PROJECT, `Open photo post: ${MET_PHOTO}`, `Open photo post: ${PUBLIC_PHOTO}`];
