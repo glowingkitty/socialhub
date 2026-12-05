@@ -138,8 +138,8 @@ struct LoopingVideo: View {
     var muted: Bool
     var poster: String?
     var playing = true
-    @State private var player: AVQueuePlayer?
-    @State private var looper: AVPlayerLooper?
+    @State private var player: AVPlayer?
+    @State private var loop: NSObjectProtocol?
 
     var body: some View {
         ZStack {
@@ -151,13 +151,24 @@ struct LoopingVideo: View {
             }
         }
         .onAppear {
-            let queue = AVQueuePlayer()
-            looper = AVPlayerLooper(player: queue, templateItem: AVPlayerItem(url: url))
-            queue.isMuted = muted
-            player = queue
-            if playing { queue.play() }
+            // watchOS has no AVPlayerLooper: seek back to the start at the end.
+            let video = AVPlayer(url: url)
+            video.isMuted = muted
+            video.actionAtItemEnd = .none
+            loop = NotificationCenter.default.addObserver(forName: AVPlayerItem.didPlayToEndTimeNotification,
+                                                          object: video.currentItem, queue: .main) { _ in
+                video.seek(to: .zero)
+                video.play()
+            }
+            player = video
+            if playing { video.play() }
         }
-        .onDisappear { player?.pause(); player = nil; looper = nil }
+        .onDisappear {
+            player?.pause()
+            player = nil
+            if let loop { NotificationCenter.default.removeObserver(loop) }
+            loop = nil
+        }
         .onChange(of: playing) { _, on in if on { player?.play() } else { player?.pause() } }
     }
 }
