@@ -21,7 +21,7 @@ async function incoming(page: Page, asks: number) {
 test('Lena asks, this browser allows: the toggle glows; stopping keeps the section; asking again makes a second section', async ({ page }) => {
   await incoming(page, 2);
   // Before anyone asks: the toggle shows greyed out; a tap says why (the web can't start it).
-  await expect(toggle(page)).toHaveAttribute('aria-disabled', 'true');
+  await expect(toggle(page)).toHaveClass(/unavailable/);
   await toggle(page).click();
   await expect(screen(page).locator('#call-transcribe-note')).toContainText('Get the app to transcribe calls.');
 
@@ -88,14 +88,14 @@ test('declining: it never starts and the run is gone', async ({ page }) => {
   await expect(log(page).locator('.call-transcript')).toHaveCount(0);
 });
 
-test('the toggle declines while asked, and a call nobody transcribes shows only the disabled toggle', async ({ page }) => {
+test('the toggle declines while asked, and a call nobody transcribes shows only the greyed-out toggle', async ({ page }) => {
   await incoming(page, 1);
   await expect(prompt(page)).toBeVisible({ timeout: 8000 });
   await expect(screen(page).getByRole('button', { name: 'Decline transcription' })).toBeVisible();
   await screen(page).getByRole('button', { name: 'Decline transcription' }).click();
   await expect(status(page)).toHaveText('You declined transcription');
   // Nobody asks again: the web's toggle stays unavailable and says why.
-  await expect(toggle(page)).toHaveAttribute('aria-disabled', 'true');
+  await expect(toggle(page)).toHaveClass(/unavailable/);
   await toggle(page).click();
   await expect(prompt(page)).toHaveCount(0);
   await expect(screen(page).locator('#call-transcribe-note')).toContainText('Get the app to transcribe calls.');

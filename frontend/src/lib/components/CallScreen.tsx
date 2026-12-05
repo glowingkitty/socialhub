@@ -246,11 +246,10 @@ export default function CallScreen(props: CallScreenProps) {
               <button type="button" data-component="CallScreen"
                 className={["call-round", "call-transcribe", transcribeLive ? "live" : "", t.status === "asking" || t.status === "asked" ? "pending" : "", transcribeAction ? "" : "unavailable"].filter(Boolean).join(" ")}
                 aria-pressed={transcribeLive || t.status === "asking"}
-                aria-disabled={transcribeAction ? undefined : true}
                 aria-expanded={transcribeAction ? undefined : explain}
                 aria-controls={transcribeAction ? undefined : "call-transcribe-note"}
                 aria-label={transcribeLive ? "Stop transcription" : t.status === "asking" ? "Cancel the transcription request"
-                  : t.status === "asked" ? "Decline transcription" : transcribeAction ? "Transcribe this call" : TRANSCRIBE_TEXT.label}
+                  : t.status === "asked" ? "Decline transcription" : transcribeAction ? "Transcribe this call" : TRANSCRIBE_TEXT.unavailableLabel}
                 onClick={() => { if (transcribeAction) props.onTranscribe?.("toggle"); else setExplain((v) => !v); }}>
                 <CallIcon name="transcribe" size={26} />
                 <span>{transcribeLive ? "Transcribing" : TRANSCRIBE_TEXT.label}</span>

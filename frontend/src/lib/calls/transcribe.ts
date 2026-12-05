@@ -134,6 +134,8 @@ export const TRANSCRIBE_TEXT = {
   /** Tapping the greyed-out toggle on the web: "Get the app" is a link to `APP_URL`. */
   unavailableBefore: "Transcription runs offline in the SocialHub app.",
   getApp: "Get the app",
+  /** The greyed-out toggle's accessible name (it is not disabled: a tap explains). */
+  unavailableLabel: "Transcribe, not available here",
   unavailableAfter: "to transcribe calls.",
   canStillAllow: "You can still allow it when someone in the call starts it.",
 };

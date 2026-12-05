@@ -59,6 +59,7 @@ final class CallTranscribeTests: XCTestCase {
         XCTAssertNil(CallTranscribeText.status(t, me: "b", name: name))
         t = t.step(.request(by: "a", section: "s1"), me: "b").state
         XCTAssertEqual(t.toggleAction(canTranscribe: false), .decline)
+        XCTAssertEqual(CallTranscribeText.toggleLabel(CallTranscribe(participants: ["me", "peer"]), canTranscribe: false), "Transcribe, not available here")
         XCTAssertEqual(CallTranscribeText.toggleLabel(t, canTranscribe: false), "Decline transcription")
         XCTAssertTrue(CallTranscribeText.status(t, me: "b", name: name)?.hasPrefix("Lena wants to transcribe this call on their device.") == true)
         t = t.step(.allow(by: "b", section: "s1"), me: "b").state

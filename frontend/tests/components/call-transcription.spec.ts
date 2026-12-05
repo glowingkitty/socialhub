@@ -43,8 +43,10 @@ test('active: the toggle is on with a glow and says where it transcribes', async
 test('web: the toggle is greyed out, a tap explains and links to the app; the app can start and waits for everyone', async ({ page }) => {
   await preview(page, 'CallScreen', 'active');
   await expect(toggle(page)).toBeVisible();
-  await expect(toggle(page)).toHaveAttribute('aria-disabled', 'true');
+  // Greyed out but not disabled: a tap explains.
   await expect(toggle(page)).toHaveClass(/unavailable/);
+  await expect(toggle(page)).toHaveAccessibleName('Transcribe, not available here');
+  await expect(toggle(page)).toHaveAttribute('aria-expanded', 'false');
   const note = screen(page).locator('#call-transcribe-note');
   await expect(note).toHaveCount(0);
   await toggle(page).click();
@@ -55,7 +57,7 @@ test('web: the toggle is greyed out, a tap explains and links to the app; the ap
   await toggle(page).click();
   await expect(note).toHaveCount(0);
   await preview(page, 'CallScreen', 'transcribeAsking');
-  await expect(toggle(page)).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(toggle(page)).not.toHaveClass(/unavailable/);
   await expect(toggle(page)).toHaveAccessibleName('Cancel the transcription request');
   await expect(screen(page).locator('.call-transcribe-status')).toHaveText('Waiting for Lena to allow transcription…');
   await preview(page, 'CallScreen', 'transcribeOwn');

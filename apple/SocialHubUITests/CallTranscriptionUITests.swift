@@ -106,7 +106,7 @@ final class CallTranscriptionUITests: SocialHubUITestCase {
         let app = launch(section: "chats", extra: ["-SHTranscriberNotReady", "-SHTranscribeCall", "1"])
         startCall(app)
         let toggle = app.buttons["call-transcribe"]
-        XCTAssertEqual(toggle.label, "Transcribe")
+        XCTAssertEqual(toggle.label, "Transcribe, not available here")
         XCTAssertEqual(toggle.value as? String, "Unavailable")
         XCTAssertTrue(toggle.isEnabled)
         toggle.tap()

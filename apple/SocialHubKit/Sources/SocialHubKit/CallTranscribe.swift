@@ -184,6 +184,8 @@ public enum CallTranscribeText {
     /// Tapping the greyed-out toggle in the app while the speech model isn't on this device yet.
     public static let modelMissing = "Transcription runs offline on this device. The speech model is still downloading; try again once it’s ready."
     /// Either way the other person can still start it, and this device can allow it.
+    /// The greyed-out toggle's accessibility label (web `TRANSCRIBE_TEXT.unavailableLabel`).
+    public static let unavailableLabel = "Transcribe, not available here"
     public static let canStillAllow = "You can still allow it when someone in the call starts it."
 
     /// The toggle's accessibility label.
@@ -192,7 +194,7 @@ public enum CallTranscribeText {
         switch t.status {
         case .asking: return "Cancel the transcription request"
         case .asked: return "Decline transcription"
-        default: return canTranscribe ? "Transcribe this call" : label
+        default: return canTranscribe ? "Transcribe this call" : unavailableLabel
         }
     }
 
