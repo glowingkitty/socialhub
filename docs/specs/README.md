@@ -25,6 +25,7 @@ Status: ten-question interview completed. Last updated: 2026-10-20. Question 9 s
 | [Stickers](stickers.md) | Private sticker libraries: built-in packs, own packs from images, Telegram import (Bot API helper, all three formats), sending, limits, legal. |
 | [Group chats](group-chats.md) | Creating and managing end-to-end encrypted groups (MLS epochs on every add/removal, sealed name and photo, admins, leaving, multi-device, guests text-only, limits) and what the server sees |
 | [Photos and videos in chats](chat-media.md) | Thumbnails and sizes made on the sender's device, each encrypted with its own key; bubble grid without layout jumps, upload progress and retry, the full-screen viewer with download/share, expiry |
+| [Chat header, chat info, Block, profile Share](chat-info.md) | One call button (tap voice, hold video) and "…" opening a full-screen chat info (Media, Files, Voice messages, Links), Clear chat, Block with Settings → Blocked people, voice/video call lines, sharing a public profile, the chat viewer closing like the post viewer |
 | [Real posting](posting.md) | Public, met and close-friends posts, private close friends, deletion, public-post moderation (Jev), reports and limits (implemented 27 Nov 2026) |
 | [Staging hosting](staging-hosting.md) | Proposal for a separate staging server for the CLI and Apple app |
 | [Rust stack decision](../reports/rust-stack-evaluation.md) | Confirmed target, existing-code reuse, Watch requirements and proposed migration sequencing |
