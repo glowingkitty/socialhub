@@ -1,0 +1,52 @@
+// Proof steps for group invite links (used by proof-capture.mjs, docs/specs/group-invite-links.md):
+// an admin opens "Invite via link" (QR code, share, expiry, most joins), then someone opens a link:
+// the group's chat blurred behind the join sheet, name and terms, Join group, the joined line.
+const pause = (page, ms) => page.waitForTimeout(ms);
+const TOKEN = "Kq3v8TzR1nWm0YpXa5cHf7Ld2Sg9Bj4Ue6Ni1Oo3PrX";
+const KEY = "Zt5Gh8Jk2Lm4Nb6Vc1Xz3Qw7Er9Ty0Ui5Op8As2DfYZ";
+
+export default async function steps(page, { caption, checkpoint }) {
+  await page.getByRole("button", { name: "Start a new chat" }).click();
+  await page.getByRole("dialog", { name: "Say hello to someone" }).getByRole("button", { name: /New group/ }).click();
+  const dialog = page.getByRole("dialog", { name: "New group" });
+  await dialog.getByRole("checkbox", { name: /^Lena/ }).click();
+  await dialog.getByRole("button", { name: "Next" }).click();
+  const details = page.getByRole("dialog", { name: "Name your group" });
+  await details.getByLabel("Group name").pressSequentially("Board games", { delay: 40 });
+  await details.getByRole("button", { name: "Create group" }).click();
+  caption("An admin opens Group info → Invite via link");
+  await page.getByRole("link", { name: "Group info for Board games" }).click();
+  await pause(page, 700);
+  await page.getByRole("dialog", { name: "Group info" }).getByRole("button", { name: /Invite via link/ }).click();
+  const view = page.getByRole("dialog", { name: "Invite via link" });
+  await view.getByTestId("group-invite-url").waitFor();
+  caption("The link and its QR code: share or copy; it works for 7 days by default");
+  await pause(page, 2200);
+  await checkpoint?.("invite-link");
+  await view.getByLabel("People who can join").selectOption("25");
+  caption("Admins can limit how many may join, reset the link or turn it off");
+  await pause(page, 1800);
+  await view.getByRole("button", { name: "Reset link" }).click();
+  await pause(page, 1400);
+  await view.getByRole("button", { name: "Cancel" }).click();
+  await pause(page, 600);
+
+  caption("Someone opens a group's invite link: the chat, blurred, behind the join sheet");
+  await page.goto(new URL(`/g/${TOKEN}#k=${KEY}`, page.url()).href);
+  const sheet = page.getByRole("dialog", { name: "Climbing crew" });
+  await sheet.waitFor();
+  await pause(page, 1600);
+  await checkpoint?.("join-sheet");
+  const name = sheet.getByLabel("Your name");
+  if (await name.isVisible()) {
+    caption("No account needed: a name and the terms, right in the sheet");
+    await name.pressSequentially("Anna", { delay: 80 });
+    await sheet.getByRole("checkbox", { name: /I accept the Terms of Use/ }).check();
+    await pause(page, 900);
+  }
+  await sheet.getByRole("button", { name: "Join group" }).click();
+  caption("Joined: the sheet slides away and the group says “You joined via invite link”");
+  await page.getByRole("log", { name: "Messages" }).getByText(/joined via invite link/).waitFor();
+  await pause(page, 2600);
+  await checkpoint?.("joined");
+}
