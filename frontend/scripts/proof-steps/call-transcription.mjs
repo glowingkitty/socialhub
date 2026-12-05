@@ -1,7 +1,7 @@
 // Call transcription with everyone's consent (docs/specs/voice-transcription.md "D. Calls"):
 // Lena's (simulated) app asks, this browser allows, the toggle glows for everyone, a stop keeps
 // the section, asking again makes a second one, and after the call both sections are in the chat.
-// The web can't start it itself ("Open the app to transcribe calls").
+// The web cannot start it itself: the toggle is greyed out and a tap explains it, with a link to the app.
 //   node frontend/scripts/proof-capture.mjs --name call-transcription --hash chats \
 //     --steps frontend/scripts/proof-steps/call-transcription.mjs
 const pause = (page, ms) => page.waitForTimeout(ms);
@@ -12,9 +12,13 @@ export default async function steps(page, { caption, checkpoint }) {
   await page.getByRole("button", { name: "Accept call from Lena" }).click();
   const screen = page.getByRole("dialog", { name: "Call with Lena" });
   await screen.locator(".call-status").filter({ hasText: /^0:0\d$/ }).waitFor({ timeout: 10_000 });
-  caption("In a call the web shows Transcribe, but starting it needs the app");
-  await pause(page, 600);
+  caption("The web shows Transcribe greyed out: transcription runs only in the app");
+  await pause(page, 500);
   await checkpoint?.("web-start-disabled");
+  await screen.getByRole("button", { name: "Transcribe" }).click();
+  caption("A tap says why and links to the app; this browser can still allow");
+  await pause(page, 1400);
+  await checkpoint?.("web-explains");
   const prompt = screen.getByRole("alertdialog", { name: "Allow this call to be transcribed on device?" });
   await prompt.waitFor({ timeout: 8000 });
   caption("Lena turns it on in her app: everyone else is asked first");

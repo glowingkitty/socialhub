@@ -131,8 +131,19 @@ export const TRANSCRIBE_TEXT = {
   prompt: "Allow this call to be transcribed on device?",
   allow: "Allow",
   decline: "Decline",
-  webOnly: "Open the app to transcribe calls",
+  /** Tapping the greyed-out toggle on the web: "Get the app" is a link to `APP_URL`. */
+  unavailableBefore: "Transcription runs offline in the SocialHub app.",
+  getApp: "Get the app",
+  unavailableAfter: "to transcribe calls.",
+  canStillAllow: "You can still allow it when someone in the call starts it.",
 };
+
+/**
+ * Where "Get the app" leads. Set `VITE_SOCIALHUB_APP_URL` to the public TestFlight invite (later the
+ * App Store page); until then it opens Apple's TestFlight app, which beta testers install first.
+ */
+export const APP_URL: string =
+  (import.meta.env.VITE_SOCIALHUB_APP_URL as string | undefined) || "https://apps.apple.com/app/testflight/id899247664";
 
 /** The line under the controls. `name(p)` gives "You" or the person's name. */
 export function transcribeStatusText(t: Transcribe | undefined, me: string, name: (participant: string) => string): string | null {

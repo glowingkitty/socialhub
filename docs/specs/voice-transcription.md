@@ -154,8 +154,22 @@ is implemented on web and Apple (status in D below). How Voz is wired and why:
   (a capture post-processing hook on the factory's audio processing module) and one on the other
   side's decoded audio (an audio renderer on the remote track); the two streams give the speaker.
   Muting stops the microphone's stream. Words are merged into lines per speaker at pauses over
-  1.6 s (`CallTranscriptLines`). The web can't transcribe: starting is disabled with "Open the app
-  to transcribe calls"; it shows the prompt, the glow and the status, and can stop.
+  1.6 s (`CallTranscriptLines`). A device that can't transcribe (the web, or the app before its
+  speech model is downloaded) shows the toggle greyed out, not hidden (Marco, 5 Dec 2026). A tap
+  explains: on the web "Transcription runs offline in the SocialHub app. Get the app to transcribe
+  calls." with "Get the app" linking to `APP_URL` (`VITE_SOCIALHUB_APP_URL`, until set Apple's
+  TestFlight app); in the app "Transcription runs offline on this device. The speech model is still
+  downloading; try again once it's ready." (a popover; readiness is read again on every tap). Both
+  add "You can still allow it when someone in the call starts it.": such a device shows the
+  prompt, the glow and the status, can allow, decline and stop.
+- Speaker labels come from the audio source, not from telling voices apart: the transcribing
+  device runs one Voz session on its own microphone (after echo cancellation, so the other side
+  from the speaker isn't heard twice) and one on the call's remote audio track. Words from the
+  microphone are labelled with the transcribing person, words from the remote track with the
+  other person (calls are one-to-one). The other person needs no app or model: their voice reaches
+  the transcribing device as the call's remote audio. Two people talking into one phone get one
+  label; group calls (phase 3, SFU) will give one remote track per participant, so the same rule
+  labels each of them.
 - After the call: the transcribing device sends one end-to-end encrypted chat message per call
   (`call_transcript_record`, body `{text: "Call transcript · N sections", call_transcript: {call,
   media, sections[{started_at, seconds, lines[{speaker, at, text}]}], truncated?}}`); at most 20

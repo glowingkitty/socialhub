@@ -12,7 +12,7 @@
   border-color: var(--accent);
   border-style: dashed;
 }
-.call-round.call-transcribe.unavailable { cursor: not-allowed; }
+.call-round.call-transcribe.unavailable { cursor: help; }
 .call-round.call-transcribe.unavailable .call-icon { opacity: 0.45; box-shadow: none; }
 .call-round.call-transcribe.unavailable span { color: var(--muted); }
 @keyframes call-transcribe-glow {
@@ -90,3 +90,7 @@
   .call-screen.video .call-round.call-transcribe { width: 50px; }
   .call-screen.video .call-round.call-transcribe span { font-size: 0.75rem; white-space: nowrap; }
 }
+
+/* Tapping the greyed-out toggle: why it can't start here, with a link to the app. */
+.call-note.call-transcribe-unavailable { max-width: 22rem; margin-inline: auto; line-height: 1.45; }
+.call-note.call-transcribe-unavailable a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }

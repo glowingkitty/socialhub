@@ -256,8 +256,8 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   and toggle, merging both streams into speaker lines, the received transcript's speakers, the
   live engine with a fake transcriber — ask, allow, stop keeps the section, ask again, mute, the
   sections sent at the end — and declining the other side's request; the demo) compiled on Linux
-  with `swift build --build-tests`, not run. UI tests `CallTranscriptionUITests` (2; screenshots
-  `call-transcribe-active-*`, `call-transcribe-stopped-*`, `call-transcribe-asked-light`,
+  with `swift build --build-tests`, not run. UI tests `CallTranscriptionUITests` (3; screenshots
+  `call-transcribe-unavailable-light`, `call-transcribe-active-*`, `call-transcribe-stopped-*`, `call-transcribe-asked-light`,
   `call-transcript-*`, matching the web states `call-transcribe-*` in
   `frontend/scripts/apple-reference.mjs`). The app files were only `swiftc -parse`d on Linux; the
   first full compile is the next TestFlight build. Riskiest points: `VozCallTranscriber` and the

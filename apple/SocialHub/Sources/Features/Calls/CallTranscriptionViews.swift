@@ -17,13 +17,22 @@ struct CallTranscribeToggle: View {
     var size: CGFloat = 68
     var labelInk: Color? = nil
     @State private var breathe = false
+    /// The greyed-out toggle was tapped: why it can't start here (web: the note under the controls).
+    @State private var explain = false
 
     var body: some View {
         let t = call.transcribe ?? CallTranscribe(participants: [])
         let on = t.on
         let pending = t.status == .asking || t.status == .asked
         let action = t.toggleAction(canTranscribe: call.canTranscribe)
-        Button { Task { await calls.toggleTranscribe() } } label: {
+        Button {
+            calls.refreshTranscribeReady()
+            if (calls.current?.transcribe ?? t).toggleAction(canTranscribe: calls.current?.canTranscribe ?? false) == nil {
+                explain.toggle()
+            } else {
+                Task { await calls.toggleTranscribe() }
+            }
+        } label: {
             VStack(spacing: 8) {
                 Image(systemName: "text.bubble").font(.system(size: size * 0.36, weight: .semibold))
                     .foregroundStyle(on ? Color.white : theme.ink)
@@ -52,13 +61,26 @@ struct CallTranscribeToggle: View {
             }
         }
         .buttonStyle(.pressable)
-        .disabled(action == nil)
+        // Greyed out, not disabled: a tap explains why (the person can still allow when asked).
+        .popover(isPresented: $explain, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(CallTranscribeText.modelMissing).font(.lexend(15)).foregroundStyle(theme.ink)
+                Text(CallTranscribeText.canStillAllow).font(.lexend(13)).foregroundStyle(theme.muted)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: 300, alignment: .leading)
+            .padding(16)
+            .presentationCompactAdaptation(.popover)
+            .accessibilityIdentifier("call-transcribe-unavailable")
+        }
+        .onChange(of: action == nil) { _, unavailable in if !unavailable { explain = false } }
         .onAppear { animate(on) }
         .onChange(of: on) { _, value in animate(value) }
         .accessibilityLabel(CallTranscribeText.toggleLabel(t, canTranscribe: call.canTranscribe))
         .accessibilityAddTraits(on || t.status == .asking ? [.isToggle, .isSelected] : [.isToggle])
         .accessibilityIdentifier("call-transcribe")
-        .accessibilityValue(on ? "On" : "Off")
+        .accessibilityValue(on ? "On" : action == nil ? "Unavailable" : "Off")
+        .accessibilityHint(action == nil ? "Explains why transcription is off on this device" : "")
     }
     private func animate(_ on: Bool) {
         guard on, !reduced else { breathe = false; return }

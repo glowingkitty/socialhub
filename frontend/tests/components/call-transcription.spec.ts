@@ -40,17 +40,27 @@ test('active: the toggle is on with a glow and says where it transcribes', async
   }
 });
 
-test('web: starting is unavailable with a note; the app can start and waits for everyone', async ({ page }) => {
+test('web: the toggle is greyed out, a tap explains and links to the app; the app can start and waits for everyone', async ({ page }) => {
   await preview(page, 'CallScreen', 'active');
+  await expect(toggle(page)).toBeVisible();
   await expect(toggle(page)).toHaveAttribute('aria-disabled', 'true');
-  await expect(screen(page).getByText('Open the app to transcribe calls')).toBeVisible();
+  await expect(toggle(page)).toHaveClass(/unavailable/);
+  const note = screen(page).locator('#call-transcribe-note');
+  await expect(note).toHaveCount(0);
+  await toggle(page).click();
+  await expect(toggle(page)).toHaveAttribute('aria-expanded', 'true');
+  await expect(note).toContainText('Transcription runs offline in the SocialHub app. Get the app to transcribe calls.');
+  await expect(note).toContainText('You can still allow it when someone in the call starts it.');
+  await expect(note.getByRole('link', { name: 'Get the app' })).toHaveAttribute('href', /^https:\/\//);
+  await toggle(page).click();
+  await expect(note).toHaveCount(0);
   await preview(page, 'CallScreen', 'transcribeAsking');
   await expect(toggle(page)).not.toHaveAttribute('aria-disabled', 'true');
   await expect(toggle(page)).toHaveAccessibleName('Cancel the transcription request');
   await expect(screen(page).locator('.call-transcribe-status')).toHaveText('Waiting for Lena to allow transcription…');
   await preview(page, 'CallScreen', 'transcribeOwn');
   await expect(screen(page).locator('.call-transcribe-status')).toHaveText('Transcribing on your device');
-  await expect(screen(page).getByText('Open the app to transcribe calls')).toHaveCount(0);
+  await expect(screen(page).locator('#call-transcribe-note')).toHaveCount(0);
 });
 
 test('stopped and declined keep a short note', async ({ page }) => {

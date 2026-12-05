@@ -20,9 +20,10 @@ async function incoming(page: Page, asks: number) {
 
 test('Lena asks, this browser allows: the toggle glows; stopping keeps the section; asking again makes a second section', async ({ page }) => {
   await incoming(page, 2);
-  // Before anyone asks: the toggle shows, but the web can't start it.
+  // Before anyone asks: the toggle shows greyed out; a tap says why (the web can't start it).
   await expect(toggle(page)).toHaveAttribute('aria-disabled', 'true');
-  await expect(screen(page).getByText('Open the app to transcribe calls')).toBeVisible();
+  await toggle(page).click();
+  await expect(screen(page).locator('#call-transcribe-note')).toContainText('Get the app to transcribe calls.');
 
   // Lena's app asks: the inline prompt, nothing starts yet.
   await expect(prompt(page)).toBeVisible({ timeout: 8000 });
@@ -95,7 +96,7 @@ test('the toggle declines while asked, and a call nobody transcribes shows only 
   await expect(status(page)).toHaveText('You declined transcription');
   // Nobody asks again: the web's toggle stays unavailable and says why.
   await expect(toggle(page)).toHaveAttribute('aria-disabled', 'true');
-  await toggle(page).click({ force: true });
+  await toggle(page).click();
   await expect(prompt(page)).toHaveCount(0);
-  await expect(screen(page).getByText('Open the app to transcribe calls')).toBeVisible();
+  await expect(screen(page).locator('#call-transcribe-note')).toContainText('Get the app to transcribe calls.');
 });

@@ -179,8 +179,12 @@ public enum CallTranscribeText {
     public static let prompt = "Allow this call to be transcribed on device?"
     public static let allow = "Allow"
     public static let decline = "Decline"
-    public static let webOnly = "Open the app to transcribe calls"
-    public static let modelMissing = "The transcription model is still downloading. Try again in a moment."
+    /// Tapping the greyed-out toggle on the web (web `TRANSCRIBE_TEXT.unavailable`).
+    public static let webOnly = "Transcription runs offline in the SocialHub app. Get the app to transcribe calls."
+    /// Tapping the greyed-out toggle in the app while the speech model isn't on this device yet.
+    public static let modelMissing = "Transcription runs offline on this device. The speech model is still downloading; try again once it’s ready."
+    /// Either way the other person can still start it, and this device can allow it.
+    public static let canStillAllow = "You can still allow it when someone in the call starts it."
 
     /// The toggle's accessibility label.
     public static func toggleLabel(_ t: CallTranscribe, canTranscribe: Bool) -> String {
@@ -323,4 +327,11 @@ public protocol CallTranscriber: AnyObject {
     func stop() async -> [CallHeardSegment]
     /// While muted, the microphone's words are not transcribed.
     func setMuted(_ muted: Bool)
+    /// This device can transcribe now (the speech model is on it). Read again on every tap, so
+    /// the toggle turns on once a download finishes during the call.
+    var ready: Bool { get }
+}
+
+public extension CallTranscriber {
+    var ready: Bool { true }
 }

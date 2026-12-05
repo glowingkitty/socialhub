@@ -18,6 +18,6 @@ Update the text for every new version.
 - Groups: + > New group: name first, then Invite people (your 4 latest chats, search, or Skip). Max 20 members. In a group, Invite people at the top gives link, QR, Share; admins Accept or Decline requests there, or allow "Anyone with the link". Open a link elsewhere and join, also without an account.
 - Cross-posting through Buffer (needs an account): Settings > Connected accounts > Buffer, paste a Buffer API key. In the composer with Everyone, "Also post to…" shows your channels and each platform's limits; your post then shows sent, queued or failed with Retry.
 - Voice transcripts (on device): the model downloads by itself after install. A sent voice message shows its transcript below; received ones without one get it with no tap.
-- Call transcription: in a call tap Transcribe; the other person must Allow. While on, the button glows for both; either can stop it. After the call the chat shows "Call transcript" with its sections.
+- Call transcription: in a call tap Transcribe; the other person must Allow. While on, the button glows for both; either can stop it. After the call the chat shows "Call transcript" with its sections. Before the speech model has downloaded, Transcribe is greyed out; tap it for why (you can still Allow).
 
 <!-- what-to-test:end -->

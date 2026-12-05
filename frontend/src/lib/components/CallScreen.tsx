@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import CallIcon from "./CallIcons";
 import { CallVideo, ZoomableScreen } from "./CallVideo";
 import { callStatus, codeLabel, type CallView } from "#lib/calls/state";
-import { TRANSCRIBE_TEXT, toggleAction, transcribeOn, transcribeStatusText } from "#lib/calls/transcribe";
+import { APP_URL, TRANSCRIBE_TEXT, toggleAction, transcribeOn, transcribeStatusText } from "#lib/calls/transcribe";
 import "./CallScreen.css";
 import "./CallTranscribe.css";
 
@@ -69,6 +69,8 @@ export default function CallScreen(props: CallScreenProps) {
   /** The ••• menu and the "Verify encryption" panel (the security code, hidden by default). */
   const [menu, setMenu] = useState(false);
   const [verify, setVerify] = useState(false);
+  /** The greyed-out Transcribe toggle was tapped: the note says why and links to the app. */
+  const [explain, setExplain] = useState(false);
   useEffect(() => {
     (call.phase === "incoming" ? accept.current : hangup.current)?.focus();
   }, [call.phase === "incoming"]);
@@ -125,6 +127,8 @@ export default function CallScreen(props: CallScreenProps) {
   const transcribeText = t ? transcribeStatusText(t, call.me ?? "", (p) => (p === call.me ? "You" : call.title)) : null;
   const transcribeAction = t ? toggleAction(t, !!call.canTranscribe) : null;
   const transcribeLive = transcribeOn(t);
+  // The note belongs to the greyed-out toggle: it closes once the toggle does something here.
+  if (explain && transcribeAction) setExplain(false);
   return (
     <section className={["call-screen", ended ? "ended" : "", videoLayout ? "video" : ""].filter(Boolean).join(" ")} role="dialog" aria-modal="true"
       aria-label={`Call with ${call.title}`} data-component="CallScreen">
@@ -243,10 +247,11 @@ export default function CallScreen(props: CallScreenProps) {
                 className={["call-round", "call-transcribe", transcribeLive ? "live" : "", t.status === "asking" || t.status === "asked" ? "pending" : "", transcribeAction ? "" : "unavailable"].filter(Boolean).join(" ")}
                 aria-pressed={transcribeLive || t.status === "asking"}
                 aria-disabled={transcribeAction ? undefined : true}
-                aria-describedby={transcribeAction ? undefined : "call-transcribe-note"}
+                aria-expanded={transcribeAction ? undefined : explain}
+                aria-controls={transcribeAction ? undefined : "call-transcribe-note"}
                 aria-label={transcribeLive ? "Stop transcription" : t.status === "asking" ? "Cancel the transcription request"
                   : t.status === "asked" ? "Decline transcription" : transcribeAction ? "Transcribe this call" : TRANSCRIBE_TEXT.label}
-                onClick={() => { if (transcribeAction) props.onTranscribe?.("toggle"); }}>
+                onClick={() => { if (transcribeAction) props.onTranscribe?.("toggle"); else setExplain((v) => !v); }}>
                 <CallIcon name="transcribe" size={26} />
                 <span>{transcribeLive ? "Transcribing" : TRANSCRIBE_TEXT.label}</span>
               </button>
@@ -258,7 +263,15 @@ export default function CallScreen(props: CallScreenProps) {
       {!ended && call.videoAllowed && props.screenShare === "mobile" ? (
         <p className="call-note">Screen sharing works from a computer.</p>
       ) : null}
-      {t && !transcribeAction ? <p className="call-note" id="call-transcribe-note">{TRANSCRIBE_TEXT.webOnly}</p> : null}
+      {t && !transcribeAction && explain ? (
+        <p className="call-note call-transcribe-unavailable" id="call-transcribe-note" role="status" data-component="CallScreen">
+          {TRANSCRIBE_TEXT.unavailableBefore}{" "}
+          <a href={APP_URL} target="_blank" rel="noopener noreferrer">{TRANSCRIBE_TEXT.getApp}</a>{" "}
+          {TRANSCRIBE_TEXT.unavailableAfter}
+          <br />
+          {TRANSCRIBE_TEXT.canStillAllow}
+        </p>
+      ) : null}
 
     </section>
   );

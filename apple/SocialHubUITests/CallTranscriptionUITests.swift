@@ -98,4 +98,29 @@ final class CallTranscriptionUITests: SocialHubUITestCase {
         app.buttons["call-end"].tap()
         app.terminate()
     }
+
+    /// Before the speech model is on this device (`-SHTranscriberNotReady`): the toggle shows greyed
+    /// out, a tap explains why, and this device can still allow when the other side asks.
+    /// Web: components/call-transcription.spec.ts "the toggle is greyed out, a tap explains".
+    func testGreyedOutWithoutTheModelExplainsAndCanStillAllow() {
+        let app = launch(section: "chats", extra: ["-SHTranscriberNotReady", "-SHTranscribeCall", "1"])
+        startCall(app)
+        let toggle = app.buttons["call-transcribe"]
+        XCTAssertEqual(toggle.label, "Transcribe")
+        XCTAssertEqual(toggle.value as? String, "Unavailable")
+        XCTAssertTrue(toggle.isEnabled)
+        toggle.tap()
+        let note = app.descendants(matching: .any)["call-transcribe-unavailable"]
+        waitFor(note)
+        XCTAssertTrue(app.staticTexts["Transcription runs offline on this device. The speech model is still downloading; try again once it’s ready."].exists)
+        XCTAssertTrue(app.staticTexts["You can still allow it when someone in the call starts it."].exists)
+        snapshot(app, "call-transcribe-unavailable-light")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)).tap()
+        let prompt = app.descendants(matching: .any)["call-transcribe-prompt"]
+        waitFor(prompt, timeout: 10)
+        app.buttons["call-transcribe-allow"].tap()
+        let status = app.descendants(matching: .any)["call-transcribe-status"]
+        waitFor(status)
+        XCTAssertEqual(toggle.value as? String, "On")
+    }
 }

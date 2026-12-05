@@ -317,11 +317,14 @@ public protocol CallSurface: AnyObject {
     func setScreen(_ on: Bool) async
     /// Call transcription: start (`request`), answer the prompt (`allow`, `decline`) or `stop`.
     func transcribe(_ action: CallTranscribeAction) async
+    /// Reads again whether this device can transcribe (the speech model may have arrived).
+    func refreshTranscribeReady()
     func minimize()
     func restore()
     func dismiss()
 }
 public extension CallSurface {
+    func refreshTranscribeReady() {}
     /// A call is running or ringing in this chat (the chat list's indicator, the header control).
     func inChat(_ chatId: String) -> Bool {
         guard let c = current else { return false }
@@ -334,6 +337,7 @@ public extension CallSurface {
     }
     /// The Transcribe toggle: start, decline while asked, or stop (nothing when this device can't start it).
     func toggleTranscribe() async {
+        refreshTranscribeReady()
         guard let c = current, c.phase == .active, let action = c.transcribe?.toggleAction(canTranscribe: c.canTranscribe) else { return }
         await transcribe(action)
     }
@@ -484,6 +488,11 @@ public final class CallEngine: CallSurface {
         current = s.view
         minimized = false
     }
+    public func refreshTranscribeReady() {
+        guard let s = session, s.view.phase == .active else { return }
+        let ready = transcriber?.ready ?? false
+        if s.view.canTranscribe != ready { update(s) { $0.canTranscribe = ready } }
+    }
     private func update(_ s: Session, _ change: (inout CallView) -> Void) {
         change(&s.view)
         if current?.id == s.view.id || session === s { current = s.view }
@@ -529,7 +538,7 @@ public final class CallEngine: CallSurface {
         case .connected:
             if s.view.phase != .active {
                 let participants = [s.me] + (s.peer.map { [$0] } ?? [])
-                let canTranscribe = transcriber != nil
+                let canTranscribe = transcriber?.ready ?? false
                 update(s) {
                     $0.phase = .active; $0.startedAt = Date()
                     $0.me = s.me; $0.canTranscribe = canTranscribe; $0.transcribe = CallTranscribe(participants: participants)
@@ -1083,7 +1092,8 @@ public final class DemoCallEngine: CallSurface {
             if c.media == .video { c.remoteCamera = true; c.camera = camera }
             if self.remoteScreenOnConnect { c.remoteScreen = true }
             c.me = "me"
-            c.canTranscribe = true
+            // `-SHTranscriberNotReady`: the greyed-out toggle (speech model still downloading).
+            c.canTranscribe = !ProcessInfo.processInfo.arguments.contains("-SHTranscriberNotReady")
             c.transcribe = CallTranscribe(participants: ["me", "peer"])
             self.current = c
             self.record(c, CallRecord(media: c.media.rawValue, outcome: .started, seconds: 0, outgoing: !c.incoming))

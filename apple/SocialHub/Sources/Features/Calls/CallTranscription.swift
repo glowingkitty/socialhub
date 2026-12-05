@@ -88,6 +88,8 @@ final class VozCallTranscriber: CallTranscriber {
     }
 
     func setMuted(_ muted: Bool) { Self.mic.setMuted(muted) }
+    /// The Voz model is on this device (downloaded by Background Assets or bundled).
+    var ready: Bool { SpeechModelStore.shared.vozFolder != nil }
 }
 
 /// UI tests (`-SHTestTranscriber`): fixed words at once, no model and no audio.
@@ -100,4 +102,6 @@ final class TestCallTranscriber: CallTranscriber {
          CallHeardSegment(speaker: .local, text: "Yes, at the workshop at ten.", start: 2.4, end: 3.8)]
     }
     func setMuted(_ muted: Bool) {}
+    /// `-SHTranscriberNotReady`: as if the speech model were still downloading.
+    var ready: Bool { !ProcessInfo.processInfo.arguments.contains("-SHTranscriberNotReady") }
 }
