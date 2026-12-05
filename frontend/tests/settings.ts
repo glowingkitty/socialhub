@@ -1,7 +1,7 @@
 import { expect, type Page } from '@playwright/test';
 
 /** Settings groups (SettingsMenu.tsx): where each former menu item lives now. */
-export type SettingsGroup = 'Account and profile' | 'Privacy and security' | 'Notifications and reminders' | 'Appearance'
+export type SettingsGroup = 'Account and profile' | 'Privacy and security' | 'Notifications and reminders' | 'Connected accounts' | 'Appearance'
   | 'Data: export and import' | 'Legal' | 'About';
 
 /** Open Settings (••• top left) and, when given, one of its groups. Returns the menu. */

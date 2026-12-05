@@ -326,6 +326,9 @@ public enum LivePosts {
             post.moderationReason = json["moderation"]["reason"].text
         }
         if json["shared_by_link"].bool == true { post.sharedByLink = true }
+        // Own public posts: the Buffer cross-posts' results (only the author gets them).
+        let crossposts = CrosspostRow.list(json["crossposts"])
+        if !crossposts.isEmpty { post.crossposts = crossposts }
         // Edits, paid partnership, the statement of reasons and the appeal (posting.md "Editing", "Strikes").
         if let revision = json["revision"].int, revision > 0 { post.revision = revision }
         post.editedAt = json["edited_at"].string.flatMap(date)

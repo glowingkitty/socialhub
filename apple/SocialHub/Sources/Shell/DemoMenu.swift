@@ -261,6 +261,9 @@ struct DemoMenu: View {
             ReminderSettingsView()
             SpeechModelSettingsView()
             EmailNotificationSettingsView()
+        case .connected:
+            // Cross-posting public posts through the account's Buffer (docs/specs/crossposting.md).
+            BufferSettingsView()
         case .appearance:
             ChoiceRow(title: "Appearance", options: DemoSettings.Appearance.allCases.map { ($0, $0.label) },
                       selection: bound.settings.appearance, identifier: "appearance")

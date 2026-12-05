@@ -148,6 +148,12 @@ final class AppModel: DemoStateHolder {
     /// "Hide AI-generated media" in the Posts filters (feed and every profile's Posts tab):
     /// remembered on this device, synced for accounts (Features/Posts/AppModel+AiFilter.swift).
     var hideAiMedia = UserDefaults.standard.bool(forKey: AiMediaFilter.storageKey)
+    /// The account's Buffer connection for cross-posting, once loaded (nil: unknown or not
+    /// available; Features/Posts/AppModel+Crosspost.swift). Never holds the key.
+    var buffer: BufferConnection?
+    /// Cross-post results that arrived since a post was loaded (the composer's send, a retry), by post.
+    var crosspostResults: [String: [CrosspostRow]] = [:]
+    @ObservationIgnored var lastCrosspostResume = Date.distantPast
     /// Covers showing post cards (they host post menus, dialogs and legal pages themselves).
     var postActionCovers = 0
     /// People blocked from a report sheet: their posts and comments are left out on this device

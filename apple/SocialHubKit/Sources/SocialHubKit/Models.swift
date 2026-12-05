@@ -223,6 +223,9 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     /// Own posts: the statement of reasons for a removal or hold, and the appeal against it.
     public var statement: ModerationStatement? = nil
     public var appeal: PostAppeal? = nil
+    /// Own public posts: where they were cross-posted through Buffer and how it went (author only,
+    /// docs/specs/crossposting.md).
+    public var crossposts: [CrosspostRow]? = nil
 }
 
 /// A community listing's source; open-directory listings also name the licence and every

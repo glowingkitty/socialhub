@@ -18,4 +18,5 @@ Update the text for every new version.
 - Connections: accept a connection request and check the person appears with their shared details.
 - Voice messages: hold the mic to record, slide left to cancel, up to lock.
 - Group invite links: in a group you admin, open Group info > Invite via link. Share or copy the link (or show the QR code), set how long it works and how many may join, then Reset or Turn off. Open the link on another device or in a browser: the group shows behind a sheet; without an account give a name, accept the terms and tap Join group. Members see "… joined via invite link".
+- Cross-posting through Buffer (needs an account): Settings > Connected accounts > Buffer, paste a Buffer API key (Buffer > Settings > API, permissions posts, assets, account). Choose default channels. In the composer with Everyone, "Also post to…" shows the channels and warns about each platform's limits; after posting, your post shows sent, queued or failed with Retry. Met posts can't be cross-posted.
 <!-- what-to-test:end -->

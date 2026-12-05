@@ -1,0 +1,240 @@
+// Cross-posting through Buffer (docs/specs/crossposting.md): the original service badge (a letter,
+// no platform logos), the composer's "Also post to…" glyph, its compact channel picker with what
+// each platform would refuse and "Post now" / "Add to queue", and the author-only results on the
+// own post with Retry. Copy and rules: SocialHubKit Crosspost.swift; state: AppModel+Crosspost.swift.
+//
+// Web counterparts: frontend/src/lib/components/CrosspostPicker.tsx, CrosspostPicker.css,
+// CrosspostStatus.tsx, CrosspostStatus.css, BufferSettings.tsx (`ServiceBadge`).
+import SwiftUI
+import SocialHubKit
+
+/// The small original badge per service (web `.service-badge`, 28 pt).
+struct ServiceBadge: View {
+    @Environment(\.theme) private var theme
+    let service: String
+    var ringed = false
+    var body: some View {
+        Text(Crosspost.badge(service))
+            .font(.lexend(12, .bold))
+            .foregroundStyle(theme.ink)
+            .frame(width: 28, height: 28)
+            .background(Circle().fill(theme.surfaceStrong))
+            .overlay(Circle().strokeBorder(ringed ? theme.success : .clear, lineWidth: 2))
+            .accessibilityHidden(true)
+    }
+}
+
+/// "A post with an arrow leaving it" (web `CrosspostIcon`, same path).
+struct CrosspostGlyph: View {
+    var size: CGFloat = 20
+    var body: some View {
+        StrokeGlyph(path: "M13 4.5H6.5a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V11M15 3.5h5.5V9M20.5 3.5 11 13",
+                    size: size, lineWidth: 1.8)
+    }
+}
+
+/// A small outlined pill button with shadow and press feedback (web `.button.outline`).
+struct CrosspostPill: View {
+    @Environment(\.theme) private var theme
+    let title: String
+    var selected = false
+    var body: some View {
+        Text(title)
+            .font(.lexend(13.6, .medium))
+            .foregroundStyle(selected ? theme.inverse : theme.ink)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 40)
+            .background(Capsule().fill(selected ? theme.ink : theme.page))
+    }
+}
+
+/// A Buffer channel with its checkbox, badge, name and network (web `.crosspost-channel`,
+/// `.buffer-channel`).
+struct ChannelCheckRow: View {
+    @Environment(\.theme) private var theme
+    let channel: BufferChannel
+    let on: Bool
+    var detail: String?
+    var disabled = false
+    let identifier: String
+    let change: (Bool) -> Void
+
+    var body: some View {
+        Button { change(!on) } label: {
+            HStack(spacing: 10) {
+                RoundedRectangle(cornerRadius: 4, style: .continuous)
+                    .fill(on ? theme.accent : theme.page)
+                    .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .strokeBorder(on ? theme.accent : theme.muted, lineWidth: 1.5))
+                    .overlay {
+                        if on { StrokeGlyph(path: "M5 12.5l4.5 4.5L19 7.5", size: 16, lineWidth: 3).foregroundStyle(theme.inverse) }
+                    }
+                    .frame(width: 20, height: 20)
+                ServiceBadge(service: channel.service)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(channel.displayName).font(.lexend(14.4)).foregroundStyle(theme.ink).lineLimit(1)
+                    Text(detail ?? Crosspost.serviceName(channel.service)).font(.lexend(12)).foregroundStyle(theme.muted)
+                        .lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressableFlat)
+        .disabled(disabled)
+        .accessibilityLabel("\(channel.displayName), \(detail ?? Crosspost.serviceName(channel.service))")
+        .accessibilityValue(on ? "On" : "Off")
+        .accessibilityAddTraits(on ? [.isToggle, .isSelected] : [.isToggle])
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+/// The composer's picker (web `CrosspostPicker`): channels, problems, mode and Done.
+struct CrosspostPickerView: View {
+    @Environment(\.theme) private var theme
+    let channels: [BufferChannel]
+    let selected: [String]
+    let mode: CrosspostMode
+    let problems: [String: [CrosspostProblem]]
+    let toggle: (String, Bool) -> Void
+    let choose: (CrosspostMode) -> Void
+    let done: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(Crosspost.pickerTitle)
+                .font(.lexend(13.6, .semibold))
+                .foregroundStyle(theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            if channels.isEmpty {
+                Text(Crosspost.pickerEmpty).font(.lexend(12.5)).foregroundStyle(theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(channels) { channel in row(channel) }
+                }
+            }
+            HStack(spacing: 6) {
+                ForEach(CrosspostMode.allCases, id: \.self) { value in
+                    Button { choose(value) } label: {
+                        CrosspostPill(title: Crosspost.modeLabel(value, settings: false), selected: mode == value)
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityAddTraits(mode == value ? [.isSelected] : [])
+                    .accessibilityIdentifier("crosspost-mode-\(value.rawValue)")
+                }
+                Spacer(minLength: 0)
+                Button(action: done) { CrosspostPill(title: "Done") }
+                    .buttonStyle(.pressable)
+                    .accessibilityIdentifier("crosspost-done")
+            }
+            Text(Crosspost.pickerNote).font(.lexend(12.5)).foregroundStyle(theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 10).padding(.horizontal, 12)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.surfaceSoft))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Also post to")
+        .accessibilityIdentifier("crosspost-picker")
+    }
+
+    private func row(_ channel: BufferChannel) -> some View {
+        let on = selected.contains(channel.id)
+        let list = on ? problems[channel.id] ?? [] : []
+        return VStack(alignment: .leading, spacing: 2) {
+            ChannelCheckRow(channel: channel, on: on, identifier: "crosspost-channel-\(channel.id)") { toggle(channel.id, $0) }
+            ForEach(Array(list.enumerated()), id: \.offset) { _, problem in
+                (problem.blocks ? Text("Won’t be sent: ").bold() + Text(problem.text) : Text(problem.text))
+                    .font(.lexend(12.5))
+                    .foregroundStyle(problem.blocks ? Color.hex(theme.isDark ? 0xFF9C8F : 0xA52A2A)
+                                                    : Color.hex(theme.isDark ? 0xF2C46B : 0x8A5A00))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 30)
+                    .accessibilityIdentifier("crosspost-problem-\(channel.id)")
+            }
+        }
+    }
+}
+
+/// On the author's own public post (web `CrosspostStatus`): where it went and how, with Retry.
+struct CrosspostStatusView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let postId: String
+    let rows: [CrosspostRow]
+    @State private var busy: String?
+    @State private var error = ""
+
+    var body: some View {
+        let shown = model.crosspostResults[postId] ?? rows
+        let failed = shown.filter { $0.status == .failed }
+        if !shown.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                (Text(Crosspost.statusTitle).font(.lexend(13.6, .semibold))
+                 + Text(" · \(Crosspost.statusOnlyYou)").font(.lexend(12)).foregroundColor(theme.muted))
+                    .foregroundStyle(theme.ink)
+                ForEach(shown) { row in line(row) }
+                if failed.count > 1 {
+                    Button { retry(failed.map(\.channelId), key: "all") } label: {
+                        Text(busy == "all" ? "Retrying…" : "Retry all failed")
+                            .font(.lexend(13.6, .medium)).foregroundStyle(theme.accent).underline()
+                    }
+                    .buttonStyle(.pressableFlat)
+                    .disabled(busy != nil)
+                    .accessibilityIdentifier("crosspost-retry-all")
+                }
+                if !error.isEmpty {
+                    Text(error).font(.lexend(12.5)).foregroundStyle(Color.hex(theme.isDark ? 0xFF9C8F : 0xA52A2A))
+                }
+            }
+            .padding(.vertical, 10).padding(.horizontal, 12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.surfaceSoft))
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Also posted through Buffer (only you see this)")
+            .accessibilityIdentifier("crosspost-status")
+        }
+    }
+
+    private func line(_ row: CrosspostRow) -> some View {
+        HStack(spacing: 10) {
+            ServiceBadge(service: row.service, ringed: row.status == .sent || row.status == .queued)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(row.label).font(.lexend(13.6)).foregroundStyle(theme.ink).lineLimit(1)
+                HStack(spacing: 4) {
+                    Text(Crosspost.statusText(row))
+                        .foregroundStyle(row.status == .failed ? Color.hex(theme.isDark ? 0xFF9C8F : 0xA52A2A) : theme.muted)
+                    if let url = row.url.flatMap(URL.init(string:)) {
+                        Text("·").foregroundStyle(theme.muted)
+                        Link("Open", destination: url).underline().foregroundStyle(theme.ink)
+                    }
+                }
+                .font(.lexend(12.5))
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+            if row.status == .failed {
+                Button { retry([row.channelId], key: row.channelId) } label: {
+                    CrosspostPill(title: busy == row.channelId ? "Retrying…" : "Retry")
+                }
+                .buttonStyle(.pressable)
+                .disabled(busy != nil)
+                .accessibilityLabel("Retry \(row.label)")
+                .accessibilityIdentifier("crosspost-retry-\(row.channelId)")
+            }
+        }
+        .frame(minHeight: 40)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("crosspost-row-\(row.channelId)")
+    }
+
+    private func retry(_ channels: [String], key: String) {
+        busy = key
+        error = ""
+        Task {
+            error = await model.retryCrossposts(postId: postId, channels: channels) ?? ""
+            busy = nil
+        }
+    }
+}

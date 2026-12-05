@@ -228,6 +228,11 @@ struct PostCard: View {
                     .padding(.top, 6)
             }
             if !shared, model.isOwnPost(item) { ownStatus(item) }
+            // Only the author: where this public post was cross-posted through Buffer (web CrosspostStatus).
+            if !shared, model.isOwnPost(item), item.audience == "public",
+               !(model.crosspostResults[item.id] ?? item.crossposts ?? []).isEmpty {
+                CrosspostStatusView(postId: item.id, rows: item.crossposts ?? [])
+            }
             let postText = Text(SearchHighlight.text(item.text, query: query, theme: theme))
                 .font(.lexend(16, .medium))
                 .lineSpacing(metrics.wide ? 6 : 0)

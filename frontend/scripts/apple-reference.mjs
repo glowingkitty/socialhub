@@ -668,6 +668,14 @@ STATES.push(
     measure: [".post-composer", ".post-composer textarea", ".composer-restriction", ".composer-media-preview[data-flagged]",
       ".composer-tile-flag-remove", ".composer-flag-note", ".composer-paid", ".composer-paid button", ".composer-submit", ...statementMeasure],
   })),
+  // "Also post to…" through Buffer (CrosspostUITests; synthetic channels, crosspost-preview.ts).
+  ...["crosspostPicker", "crosspostPublic", "crosspostPrivate"].map((variant) => ({
+    id: `post-composer-${variant}`, path: "/dev/preview/PostComposer", query: { chrome: "0", variant },
+    devices: guestSocialDevices, explicit: true,
+    steps: variant === "crosspostPicker" ? [] : [{ click: ".post-composer textarea" }],
+    measure: [".post-composer", ".composer-crosspost", ".crosspost-count", ".crosspost-picker", ".crosspost-channel",
+      ".crosspost-problems", ".crosspost-mode button", ".composer-crosspost-summary", ".composer-crosspost-reason", ".composer-submit"],
+  })),
   // Post answers like the server and flags the attached image or the text (PostComposerUITests
   // `flagImageOnPost`, `flagTextOnPost`).
   { id: "post-composer-flagImageOnPost", path: "/dev/preview/PostComposer", query: { chrome: "0", variant: "flagImageOnPost" },

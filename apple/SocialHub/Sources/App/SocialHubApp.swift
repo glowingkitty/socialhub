@@ -196,6 +196,8 @@ struct RootView: View {
                 model.guest.live?.setAppActive(phase == .active)
                 (model.calls as? CallEngine)?.setAppActive(phase == .active)
                 if phase == .active { Task { await model.checkModerationNotices() } }
+                // Cross-posts whose post was published meanwhile (web `visibilitychange` → resumeSoon).
+                if phase == .active { model.resumeCrosspostsSoon() }
                 if phase == .background { Task { await model.checkModerationNotices(background: true) } }
             }
             // Own post links, `/p/<id>`, share links `/s/<token>#k=<key>` (they open the

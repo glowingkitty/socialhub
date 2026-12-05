@@ -13,9 +13,11 @@
 // Met and close-friends drafts never are. The location uses the shared place picker (the same
 // as "Where you met": nearby venues, search, the map, or just the city or country); the chip
 // changes it, × removes it. Tapping an attachment opens it in the post viewer (draft mode), where
-// photos can be edited (ComposerMediaPreview.swift). State and actions: PostComposerModel.swift.
+// photos can be edited (ComposerMediaPreview.swift). With Buffer connected, "Also post to…" sends
+// a public post to the chosen channels once it is published (CrosspostViews.swift; disabled with
+// the reason for met and close-friends posts). State and actions: PostComposerModel.swift.
 // Web counterparts: frontend/src/lib/components/PostComposer.tsx and PostComposer.css,
-// ComposerMediaPreview.tsx.
+// ComposerMediaPreview.tsx, CrosspostPicker.tsx.
 import SwiftUI
 import AVFoundation
 import PhotosUI
@@ -192,6 +194,7 @@ struct PostComposer: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Choose audience")
             }
+            if !composer.crossChannels.isEmpty { crosspostSection }
             if composer.pausedNote {
                 notice {
                     VStack(alignment: .leading, spacing: 8) {
@@ -274,6 +277,13 @@ struct PostComposer: View {
         }
         .onChange(of: composer.draftKey) { _, _ in composer.scheduleSave() }
         .onChange(of: composer.aiSyncKey, initial: true) { _, _ in composer.syncAiChecks() }
+        // What each chosen Buffer channel would refuse, checked as the draft changes (300 ms debounce).
+        .task(id: composer.crossCheckKey) {
+            guard !composer.crossCheckKey.isEmpty else { return }
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            await composer.checkCross()
+        }
         .onChange(of: model.livePostsActive) { _, _ in composer.activate() }
         .onChange(of: model.postDraftDiscarded) { _, _ in composer.reset() }
         // A strike or an appeal elsewhere (a blocked edit or comment): the standing again.
@@ -599,6 +609,7 @@ struct PostComposer: View {
             .accessibilityLabel("Audience: \(audienceLabel)")
             .audienceGlyphHook(AudienceKind(audience: composer.audience))
             .accessibilityIdentifier("post-audience")
+            if !composer.crossChannels.isEmpty { crosspostButton }
             Spacer(minLength: 0)
             // The main action (web `.composer-submit`): larger, filled accent, semibold, a soft
             // accent shadow; disabled it is plainly different (soft surface, muted text, no shadow).
@@ -616,6 +627,60 @@ struct PostComposer: View {
             .buttonStyle(.pressable)
             .disabled(!canPost)
             .accessibilityIdentifier("share-post")
+        }
+    }
+
+    /// "Also post to…" through Buffer (web `.composer-crosspost`): public posts only, with the count
+    /// of channels that would be sent as a small corner badge.
+    private var crosspostButton: some View {
+        let count = composer.crossPublic ? composer.crossTargets.count : 0
+        return Button { toggle(.crosspost) } label: {
+            CrosspostGlyph()
+                .foregroundStyle(composer.crossPublic ? (picker == .crosspost || count > 0 ? theme.accent : theme.ink) : theme.disabledInk)
+                .frame(width: 44, height: 44)
+                .background(Capsule().fill(theme.surfaceSoft))
+                .shadow(color: theme.shadow, radius: 4, x: 0, y: 3)
+                .overlay(alignment: .topTrailing) {
+                    if count > 0 {
+                        Text("\(count)")
+                            .font(.lexend(11, .bold))
+                            .foregroundStyle(theme.inverse)
+                            .frame(minWidth: 18, minHeight: 18)
+                            .padding(.horizontal, count > 9 ? 4 : 0)
+                            .background(Capsule().fill(theme.accent))
+                            .offset(x: 3, y: -3)
+                    }
+                }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.pressable)
+        .disabled(composer.locked || !composer.crossPublic)
+        .accessibilityLabel(Crosspost.buttonAccessibility(count))
+        .accessibilityHint(composer.crossPublic ? "" : Crosspost.privateReason)
+        .accessibilityIdentifier("post-crosspost")
+    }
+
+    /// The reason for met and close-friends posts, the picker, or the summary line (web PostComposer).
+    @ViewBuilder private var crosspostSection: some View {
+        if !composer.crossPublic {
+            if textFocused || composer.hasDraft {
+                Text(Crosspost.privateReason)
+                    .font(.lexend(12.8)).foregroundStyle(theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("post-crosspost-reason")
+            }
+        } else if picker == .crosspost {
+            CrosspostPickerView(channels: composer.crossChannels, selected: composer.crossSelected, mode: composer.crossModeValue,
+                                problems: composer.crossProblems,
+                                toggle: { id, on in composer.chooseCross(defaults: Crosspost.toggled(composer.crossSelected, id, on: on)) },
+                                choose: { composer.chooseCross(mode: $0) },
+                                done: { composer.picker = nil })
+        } else if !composer.crossSelected.isEmpty && (textFocused || composer.hasDraft) {
+            Text(Crosspost.summary(channels: composer.crossChannels, selected: composer.crossSelected,
+                                   problems: composer.crossProblems, mode: composer.crossModeValue))
+                .font(.lexend(12.8)).foregroundStyle(theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("post-crosspost-summary")
         }
     }
 

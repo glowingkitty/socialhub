@@ -73,7 +73,7 @@ private final class ProgressThrottle: @unchecked Sendable {
 @MainActor
 @Observable
 final class PostComposerModel {
-    enum Picker { case audience, location, camera }
+    enum Picker { case audience, location, camera, crosspost }
 
     /// A tile still being prepared (a video being transcoded).
     struct PreparingTile: Identifiable, Equatable {
@@ -137,7 +137,15 @@ final class PostComposerModel {
     var previewUploads: [String: MediaUploadState]?
     /// Upload-time AI checks of the preview states (web preview `ai`).
     var previewAi: [String: MediaAiCheck]?
+    /// Bare previews: a Buffer connection for "Also post to…" (no core calls).
+    var previewBuffer: BufferConnection?
     private(set) var isPreview = false
+    /// "Also post to…" through Buffer (docs/specs/crossposting.md): the channels for this public post
+    /// (nil: the account's defaults), the mode (nil: the account's), and what each platform would
+    /// refuse (the core's `crosspost_check`).
+    var cross: [String]?
+    var crossMode: CrosspostMode?
+    var crossProblems: [String: [CrosspostProblem]] = [:]
 
     @ObservationIgnored private weak var app: AppModel?
     @ObservationIgnored private var preparations: [String: Task<(PreparedPostMedia, Data?, [String]), Error>] = [:]
@@ -164,6 +172,26 @@ final class PostComposerModel {
     var locked: Bool { publishing || suspended }
     var offersPublic: Bool { previewPublic || (!isPreview && DataMode.live) }
     var restriction: String { ComposerCopy.restriction(standing) }
+    /// The account's Buffer connection when it can be used here (signed in, live; or a preview).
+    var crossConnection: BufferConnection? {
+        if let previewBuffer { return previewBuffer }
+        guard !isPreview, app?.bufferSession != nil, let buffer = app?.buffer, buffer.connected else { return nil }
+        return buffer
+    }
+    /// Channels "Also post to…" offers; empty hides the button (web `crossOn`).
+    var crossChannels: [BufferChannel] { crossConnection?.choosable ?? [] }
+    var crossPublic: Bool { audience == "public" }
+    var crossSelected: [String] {
+        (cross ?? crossConnection?.defaults ?? []).filter { id in crossChannels.contains { $0.id == id } }
+    }
+    var crossModeValue: CrosspostMode { crossMode ?? crossConnection?.mode ?? .now }
+    /// Chosen channels the platforms would accept (a blocking problem skips one).
+    var crossTargets: [String] { Crosspost.targets(crossSelected, problems: crossProblems) }
+    /// Changes when the check has to run again (debounced in the view).
+    var crossCheckKey: String {
+        guard crossPublic, !crossSelected.isEmpty else { return "" }
+        return crossSelected.joined(separator: ",") + "|" + trimmed + "|" + media.map { $0.isVideo ? "video" : "image" }.joined(separator: ",")
+    }
     var pausedNote: Bool { paused && blocked == nil && (picker == .audience || audience == "public") }
     /// The first quota this draft would go over (checked before sending, web `overQuota`).
     var overQuota: QuotaName? {
@@ -719,6 +747,8 @@ final class PostComposerModel {
                 if outcome.needsPaidAnswer {
                     // Looks like paid promotion: one quick question, then it is published as checked.
                     paidQuestion = outcome.id
+                    // Buffer waits for the answer (the cross-posts stay pending until it is published).
+                    startCross(outcome.id)
                     if live { background.finish(shared: false, notify: false) }
                     return
                 }
@@ -732,6 +762,7 @@ final class PostComposerModel {
                     return
                 }
                 held = outcome.held
+                startCross(outcome.id)
             } catch {
                 if ComposerCopy.reloadsStanding(error) { Task { await loadStanding() } }
                 if let name = QuotaCopy.quotaError(error) {
@@ -802,6 +833,60 @@ final class PostComposerModel {
         Task { await loadQuota() }
     }
 
+    /// The previews' Buffer connection (web crosspost-preview.ts `previewConnected`, example.org names).
+    static func previewBuffer(defaults: [String]) -> BufferConnection {
+        BufferConnection(connected: true, keyHint: "7f3a", channels: [
+            BufferChannel(id: "ch_mastodon", service: "mastodon", name: "Ada on Mastodon", handle: "ada@example.social"),
+            BufferChannel(id: "ch_bluesky", service: "bluesky", name: "ada.example.org", handle: "ada.example.org"),
+            BufferChannel(id: "ch_instagram", service: "instagram", type: "business", name: "ada.makes", handle: "ada.makes"),
+            BufferChannel(id: "ch_linkedin", service: "linkedin", name: "Ada Example", handle: "ada-example"),
+            BufferChannel(id: "ch_pinterest", service: "pinterest", name: "Ada’s boards", handle: "adaboards", supported: false),
+        ], defaults: defaults)
+    }
+
+    /// After publishing a public post: send it to the chosen Buffer channels in the background (or
+    /// leave it pending until it is published; web `startCross`).
+    private func startCross(_ postId: String) {
+        guard let app, crossPublic, !postId.isEmpty, crossConnection != nil, previewBuffer == nil else { return }
+        let targets = crossTargets
+        guard !targets.isEmpty else { return }
+        app.sendCrossposts(postId: postId, channels: targets, mode: crossModeValue)
+    }
+
+    /// Remember the picker's choice as the account's defaults (encrypted settings, every device).
+    func chooseCross(defaults: [String]? = nil, mode: CrosspostMode? = nil) {
+        if let defaults { cross = defaults }
+        if let mode { crossMode = mode }
+        guard previewBuffer == nil else { return }
+        app?.chooseBuffer(defaults: defaults, mode: mode)
+    }
+
+    /// What each chosen platform would refuse (the core's check; previews: a rough stand-in).
+    func checkCross() async {
+        guard crossPublic, !crossSelected.isEmpty else { return }
+        let kinds = media.map { $0.isVideo ? "video" : "image" }
+        if previewBuffer != nil {
+            var out: [String: [CrosspostProblem]] = [:]
+            for channel in crossChannels where crossSelected.contains(channel.id) {
+                let limit = ["bluesky": 300, "mastodon": 500, "instagram": 2196, "linkedin": 3000][channel.service] ?? .max
+                let count = trimmed.count
+                var list: [CrosspostProblem] = []
+                if count > limit {
+                    list.append(CrosspostProblem(blocks: true, text: "\(Crosspost.serviceName(channel.service)) allows \(limit) characters; this post has \(count)."))
+                }
+                if channel.service == "instagram" && kinds.isEmpty {
+                    list.append(CrosspostProblem(blocks: true, text: "Instagram needs a photo or video."))
+                }
+                out[channel.id] = list
+            }
+            crossProblems = out
+            return
+        }
+        guard let live = app?.bufferSession,
+              let problems = try? await live.checkCrosspost(channels: crossSelected, text: trimmed, media: kinds) else { return }
+        crossProblems = problems
+    }
+
     /// "Is this a paid partnership or ad?": yes adds the label, no posts it unlabelled (web `answerPaid`).
     func answerPaid(_ paid: Bool, onPublished: @escaping (Bool) -> Void) async {
         guard let question = paidQuestion, !answeringPaid, let app else { return }
@@ -815,6 +900,8 @@ final class PostComposerModel {
                 if let status, status != "published" { held = true }
                 app.markPostPublished(question)
                 if !held { app.notify(paid ? PaidPartnershipCopy.sharedLabelled : PaidPartnershipCopy.shared) }
+                // Published now: send the cross-posts that waited for the answer.
+                if !held { app.resumeCrosspostsNow() }
             } catch {
                 self.error = PaidPartnershipCopy.answerFailed
                 return
@@ -926,6 +1013,24 @@ final class PostComposerModel {
             audience = "public"
             previewPublic = true
             previewPublish = blockedAnswer("threat", threat, text: true, media: [])
+        // Buffer connected (synthetic channels, web crosspost-preview.ts): the picker on a long
+        // public draft with what Bluesky and Instagram would refuse; a public draft with the
+        // default channels (summary line); a Met draft with the button disabled and the reason.
+        case "crosspostPicker":
+            text = "Market day! " + String(repeating: "Fresh bread, cheese and the first oranges of the season. ", count: 6)
+            audience = "public"
+            previewPublic = true
+            previewBuffer = Self.previewBuffer(defaults: ["ch_mastodon", "ch_bluesky", "ch_instagram"])
+            picker = .crosspost
+        case "crosspostPublic":
+            text = "Lovely morning at the market."
+            audience = "public"
+            previewPublic = true
+            previewBuffer = Self.previewBuffer(defaults: ["ch_mastodon", "ch_bluesky"])
+        case "crosspostPrivate":
+            text = "Dinner with the climbing group."
+            previewPublic = true
+            previewBuffer = Self.previewBuffer(defaults: ["ch_mastodon", "ch_bluesky"])
         case "publicPaused":
             text = "Back at the market."
             previewPublic = true

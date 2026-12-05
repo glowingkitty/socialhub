@@ -1,0 +1,69 @@
+// Cross-posting through Buffer on the live core (docs/specs/crossposting.md). Every op is the
+// web's core op with the same arguments: the core keeps the key in the end-to-end encrypted
+// settings, checks the platforms' limits and sends through SocialHub's server (which passes the
+// key to Buffer for that one request and never stores it). Nothing of that is done in Swift.
+//
+// Web counterparts: frontend/src/lib/backend/real.ts (`crosspost`), frontend/src/lib/crosspost.ts.
+import Foundation
+
+extension LiveSession {
+    /// The account's Buffer connection (never the key, only its last four characters).
+    public func bufferConnection() async throws -> BufferConnection {
+        BufferConnection(try await call("buffer"))
+    }
+
+    /// Checks the key with Buffer, lists its channels and stores it in the encrypted settings.
+    public func connectBuffer(key: String) async throws -> BufferConnection {
+        BufferConnection(try await call("buffer_connect", ["key": .string(key)]))
+    }
+
+    /// Reads the channels again (after connecting one in Buffer).
+    public func refreshBuffer() async throws -> BufferConnection {
+        BufferConnection(try await call("buffer_refresh"))
+    }
+
+    /// The default channels and/or "post now" or "add to queue" (remembered for every device).
+    public func chooseBuffer(defaults: [String]? = nil, mode: CrosspostMode? = nil) async throws -> BufferConnection {
+        var args: [String: JSONValue] = [:]
+        if let defaults { args["defaults"] = .array(defaults.map(JSONValue.string)) }
+        if let mode { args["mode"] = .string(mode.rawValue) }
+        return BufferConnection(try await call("buffer_choose", .object(args)))
+    }
+
+    /// Removes the key from the settings (all devices).
+    public func disconnectBuffer() async throws -> BufferConnection {
+        BufferConnection(try await call("buffer_disconnect"))
+    }
+
+    /// What each chosen channel would refuse. `media`: "image" or "video" per attachment.
+    public func checkCrosspost(channels: [String], text: String, media: [String]) async throws -> [String: [CrosspostProblem]] {
+        CrosspostProblem.parse(try await call("crosspost_check", [
+            "channels": .array(channels.map(JSONValue.string)), "text": .string(text),
+            "media": .array(media.map(JSONValue.string)),
+        ]))
+    }
+
+    /// After a public post is published (or while it waits for review: then `waiting`).
+    public func crosspost(postId: String, channels: [String], mode: CrosspostMode) async throws -> CrosspostResult {
+        CrosspostResult(try await call("crosspost", [
+            "post_id": .string(postId), "channels": .array(channels.map(JSONValue.string)), "mode": .string(mode.rawValue),
+        ]))
+    }
+
+    public func retryCrosspost(postId: String, channels: [String]) async throws -> CrosspostResult {
+        CrosspostResult(try await call("crosspost_retry", [
+            "post_id": .string(postId), "channels": .array(channels.map(JSONValue.string)),
+        ]))
+    }
+
+    /// Sends cross-posts whose post was published since (held for review, app closed); the post ids.
+    @discardableResult
+    public func resumeCrossposts() async throws -> [String] {
+        (try await call("crosspost_resume")["sent"].array ?? []).compactMap(\.text)
+    }
+
+    /// A post's results (author only).
+    public func crossposts(postId: String) async throws -> [CrosspostRow] {
+        CrosspostRow.list(try await call("crossposts", ["post_id": .string(postId)])["crossposts"])
+    }
+}

@@ -204,6 +204,14 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Cross-posting through Buffer (5 Dec 2026, owner request; web/server/core `8e6b1ee8`): kit
+  `CrosspostTests` (5) and the updated `SettingsGroupsTests` (compiled on Linux with
+  `swift build --build-tests`; the Linux test runner crashes in test discovery at the existing
+  `ChatMetTests`, so not run) and UI tests `CrosspostUITests` (4; screenshots
+  `post-composer-crosspostPicker` in light and dark, `post-composer-crosspostPublic`,
+  `post-composer-crosspostPrivate`, `settings-connected-demo`, matching the web states of the
+  same ids in `frontend/scripts/apple-reference.mjs`) plus `SettingsMenuUITests` with the new
+  "Connected accounts" group.
 - Picture checks paused and the own private picture kept (5 Dec 2026, owner bug; `c6a6768a`,
   `ac56be61`): `ProfileImagesTests` asserts `503: image_check_paused` → `.paused`, its text
   ("Photo checks are paused on our side, …") and that it is not retryable (no Try again). The
@@ -2287,6 +2295,28 @@ Parity pass: no differences. Nothing UI-visible changed; the pairing link and co
 on both. Kit not rebuilt for this change: no Swift files changed. Written but unrun: none new.
 The core paths are covered by `crates/socialhub-server/tests/post_quantum.rs` and
 `apple_core.rs` (E2B).
+
+## Cross-posting through Buffer (5 Dec 2026)
+
+Spec: `docs/specs/crossposting.md`. Settings → Connected accounts → Buffer
+(`Features/Posts/BufferSettingsView.swift` = web `BufferSettings.tsx`): paste a personal Buffer
+API key, see the channels, default channels, "Post now" / "Add to my Buffer queue", refresh,
+disconnect (asked first), and the notice of what is sent. The composer's "Also post to…"
+(`PostComposer.swift` `crosspostButton`/`crosspostSection`, `CrosspostViews.swift`
+`CrosspostPickerView` = web `CrosspostPicker.tsx`) shows only with Buffer connected, is disabled
+with the reason for Met and Close friends, checks each platform's limits through the core
+(`crosspost_check`) and sends after the post is published (`AppModel+Crosspost.swift`; held posts
+and the paid-partnership answer resume later, also when the app becomes active). Own public posts
+show the per-channel result with Retry (`CrosspostStatusView` = web `CrosspostStatus.tsx`). Every
+action is the web's core op (`SocialHubKit/LiveCrosspost.swift`); the key never leaves the core.
+
+Parity pass (web `8e6b1ee8` vs this port): same copy (kit `Crosspost` = web `crosspost.ts`,
+`crosspostSummary`, `BufferSettings.tsx`), same channel rules, limits, counts and results.
+Allowed differences: the app resumes waiting cross-posts when it becomes active (scene phase)
+where the web uses `visibilitychange` (platform convention); the disabled button's reason is the
+VoiceOver hint and the line under the tools (web: `title` tooltip and the same line); the key
+link opens in the system browser. Defects: none known; the native screenshots are compared when
+`CrosspostUITests` first runs on the Mac.
 
 ## Pending web changes
 
