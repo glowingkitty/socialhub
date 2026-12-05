@@ -186,8 +186,18 @@ impl<T: Transport> Client<T> {
     /// this one, which re-creates the group) has a hybrid key package; the server records the
     /// one-way upgrade first, so the re-add claims hybrid packages. Otherwise the chat keeps its
     /// adapter, so a recovery never fails just because someone has not updated yet.
+    ///
+    /// A chat this device knows to be hybrid (it created, recovered or upgraded it) never goes
+    /// back: a server reporting `openmls` for it is corrected instead of followed.
     pub(crate) fn recovery_adapter(&mut self, chat_id: &str, info: &Value) -> Result<String> {
         let current = info["adapter"].as_str().unwrap_or("openmls").to_owned();
+        let known_hybrid = self.state["chat_suites"][chat_id] == "openmls-pq";
+        if current == "openmls-pq" || (known_hybrid && current == "openmls") {
+            if current != "openmls-pq" {
+                self.upgrade_chat(chat_id)?;
+            }
+            return Ok("openmls-pq".into());
+        }
         if current != "openmls" || self.adapter != "openmls-pq" {
             return Ok(current);
         }
@@ -215,13 +225,47 @@ impl<T: Transport> Client<T> {
                 return Ok(current);
             }
         }
-        self.call(
+        self.upgrade_chat(chat_id)?;
+        Ok("openmls-pq".into())
+    }
+
+    fn upgrade_chat(&mut self, chat_id: &str) -> Result<()> {
+        let r = self.call(
             "PUT",
             &format!("/chats/{chat_id}/adapter"),
             Some(json!({"adapter":"openmls-pq"})),
             BTreeMap::new(),
         )?;
-        Ok("openmls-pq".into())
+        ensure!(r["adapter"] == "openmls-pq", "invalid_adapter");
+        Ok(())
+    }
+
+    /// Remember that a chat uses the hybrid suite (recovery never moves it back).
+    pub(crate) fn remember_suite(&mut self, chat_id: &str, adapter: &str) {
+        if adapter == "openmls-pq" {
+            self.state["chat_suites"][chat_id] = json!(adapter);
+        }
+    }
+
+    /// The MLS adapter for a new chat with `people`: the hybrid suite when this client uses it
+    /// and every member has a PQ identity, otherwise the classical suite, so a person still on
+    /// an older client can be reached (they publish no hybrid key packages).
+    pub(crate) fn chat_adapter(&mut self, people: &[String]) -> Result<String> {
+        if self.adapter != "openmls-pq" {
+            return Ok(self.adapter.clone());
+        }
+        for id in people {
+            let pinned = self.state["peers"][id].clone();
+            let person = if pinned.is_object() {
+                pinned
+            } else {
+                self.person(id)?
+            };
+            if !self.peer_has_pq(&person) {
+                return Ok("openmls".into());
+            }
+        }
+        Ok(self.adapter.clone())
     }
 
     /// Does this connection have a PQ identity (pinned, or verified in the given object)?
@@ -251,13 +295,23 @@ impl<T: Transport> Client<T> {
                 .max_by_key(|e| e["version"].as_u64().unwrap_or(0));
             if let Some(e) = current {
                 let id = e["id"].as_str().unwrap_or_default();
-                // This device's own knowledge wins (a later X25519 grant it made sets `false`);
-                // otherwise the signed manifest's `pq` flag from whichever device created it.
+                // This device's own knowledge wins (a later X25519 grant it made sets `false`).
+                // Otherwise only a manifest signed by this account counts: a version without
+                // the signed `pq` flag is rotated; one whose signature doesn't verify (a server
+                // that edited it) is left alone, so a server can't make devices rotate forever.
                 let known = &self.state["audience_pq"][id];
                 let hybrid = if known.is_boolean() {
                     *known == true
                 } else {
-                    e["manifest"]["message"]["pq"] == true
+                    let manifest = &e["manifest"];
+                    let signed = crypto(
+                        json!({"public_key":self.bundle["signing_public_key"],
+                            "message":manifest["message"],"signature":manifest["signature"]}),
+                        "verify",
+                    )
+                    .is_ok()
+                        && manifest["message"]["epoch_id"] == e["id"];
+                    !signed || manifest["message"]["pq"] == true
                 };
                 if !hybrid {
                     out.push((kind, e["version"].as_u64().unwrap_or(0)));

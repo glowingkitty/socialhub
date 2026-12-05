@@ -663,12 +663,26 @@ async fn bundle(
         &json!({"purpose":"bundle-update","account_id":a.id,"expected_revision":d.expected_revision,"bundle":d.bundle}),
         &d.signature,
     )?;
+    let added_pq = a.pq_identity.is_none() && pq.is_some();
     sqlx::query("UPDATE accounts SET bundle=$1,revision=revision+1,pq_identity=coalesce(pq_identity,$3) WHERE id=$2")
         .bind(d.bundle)
-        .bind(a.id)
+        .bind(&a.id)
         .bind(pq)
         .execute(&mut *tx)
         .await?;
+    if added_pq {
+        // Connections cache peers by revision: bump the rows that show this account, so every
+        // connection re-pins it with its new PQ identity and seals hybrid grants from then on.
+        // Same lock order as other connection writers (owner rows first).
+        sqlx::query("SELECT id FROM accounts WHERE id IN (SELECT owner_id FROM connections WHERE peer_id=$1) ORDER BY id FOR UPDATE")
+            .bind(&a.id)
+            .execute(&mut *tx)
+            .await?;
+        sqlx::query("UPDATE connections SET revision=revision WHERE peer_id=$1")
+            .bind(&a.id)
+            .execute(&mut *tx)
+            .await?;
+    }
     tx.commit().await?;
     Ok(Json(json!({"revision":a.revision+1})))
 }

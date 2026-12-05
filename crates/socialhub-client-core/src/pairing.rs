@@ -135,6 +135,31 @@ impl<T: Transport> Client<T> {
         Ok(text(&key)?.to_owned())
     }
 
+    /// Find a pairing request by the match code typed from the new device's screen. The key
+    /// comes from the server here, so it is checked: it must be an X-Wing key (current devices;
+    /// a device from before PQ pairing must use its link) and the code must be the one computed
+    /// over it. Returns the link form (`pair_id` and the key's `sha256:` commitment).
+    pub fn lookup_pairing(&mut self, code: &str) -> Result<Value> {
+        let typed: String = code
+            .chars()
+            .filter(char::is_ascii_alphanumeric)
+            .collect::<String>()
+            .to_ascii_lowercase();
+        let found = self.post_json("/pairing/lookup", json!({"code":code}))?;
+        let pair_id = text(&found["pair_id"])?.to_owned();
+        let key = found["receiving_public_key"].clone();
+        let raw = base64::engine::general_purpose::STANDARD
+            .decode(text(&key)?)
+            .context("invalid_pairing")?;
+        ensure!(
+            raw.len() == socialhub_crypto::pq::XWING_PUBLIC,
+            "pairing_needs_link"
+        );
+        let fields = json!({"purpose":"device-pair","pair_id":pair_id,"receiving_public_key":key});
+        ensure!(digest(&fields)?[..12] == typed, "invalid_pairing");
+        Ok(json!({"pair_id":pair_id,"receiving_public_key":pair_key_commitment(&key)?}))
+    }
+
     /// The match code for a pairing link (`receiving_public_key` may be a commitment).
     pub fn pairing_code(&mut self, pair_id: &str, value: &str) -> Result<String> {
         let key = self.resolve_pair_key(pair_id, value)?;

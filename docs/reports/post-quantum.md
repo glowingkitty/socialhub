@@ -324,6 +324,39 @@ Tests:
 
 Results and benchmarks: see "Measurements" below.
 
+### Independent review (5 Dec 2026)
+
+A separate review agent read the full diff against the threat model (malicious server, recording
+attacker, malicious peer) without seeing this report's conclusions. It confirmed the following
+as correct:
+
+- the TLS group (share order, sizes, secret order, validation);
+- the grant v1/v2 dispatch and `require_pq`;
+- the pinning rules and the identity message;
+- the server-side immutability of `pq_identity`;
+- the pairing commitment;
+- the vault check and the additive migration.
+
+Its findings and what was done:
+
+| # | Finding | Outcome |
+|---|---|---|
+| 1 | Existing connections never re-fetched a peer that migrated, so they kept sealing X25519 grants to it | Fixed: adding a PQ identity bumps every connection row showing the account (same pattern as interests), so peers re-pin it at their next sync. Test `connections_learn_a_migrated_peers_pq_identity`. |
+| 2 | A server could report `openmls` for a hybrid chat and steer recovery back to classical | Fixed: the device remembers hybrid chats (`chat_suites`) and corrects such a report instead of following it. A device that never saw the chat (all devices lost) still trusts the server's suite; that is classical-strength only for an active attacker. |
+| 3 | Classical fallback packages could fill the 64-package pool and block hybrid ones | Fixed: the server keeps at most two unclaimed classical packages per device; extra ones are answered `stored:false` and dropped by the client. Tested. |
+| 4 | The catch-up rotation trusted an unsigned or stale `pq` flag; flag stripping could cause endless rotation | Fixed: only a manifest signed by the account counts (an edited one is ignored, so no churn). The server refuses an X25519 grant into the current version of a flagged kind (`409 pq_audience_version`), and the client rotates that kind instead. |
+| 5 | Older clients: fingerprints now cover `pq`; new chats required hybrid packages | Chats: fixed (a chat with someone without a PQ identity uses the classical suite; tested). Fingerprints: kept covering `pq` (a hash binding is stronger than the Ed25519 binding). New clients still accept old classical fingerprints. Only TestFlight builds from before this change fail to verify a migrated person's code, so updating the app is required. |
+| 6 | Pairing by typed code approved whatever key the server returned | Fixed: the core recomputes the match code over the returned key, requires an X-Wing key (older devices must use the link: `pairing_needs_link`, with a message on web and Apple) and returns the commitment. Tested. |
+| 7 | Possible endless recursion on repeated `409` | Not a bug: `unlock` does not call `ensure_pq_identity` (only sign-in does), and the retry is bounded to two attempts. |
+| 8 | The adapter upgrade is recorded before the group is rebuilt | Accepted: the chat was being recovered anyway, and a retry continues on the hybrid suite (item 2). |
+| 9 | Zeroization gaps in the TLS group | Fixed: the ML-KEM private key is moved out of the key pair and wiped on drop, and the server-side secret is wiped. The by-value seed arrays libcrux takes remain short-lived stack copies. |
+| 10 | Informational: first-sight pins bind PQ keys through Ed25519 only; `x-wing` names no draft; guests registered before PQ don't migrate while anonymous | Documented. X-Wing draft-06 and the final draft are wire-identical (verified with the -11 test vectors), and a later change would get a new `kem` value. Guests get PQ keys when they create an account. |
+
+The review also uncovered a functional gap that the first E2B run confirmed: the server's
+envelope checks accepted only v1 grants. They now accept exactly the v2 shape (`kem`
+`x-wing`, 1,120-byte `enc`), and audience creation allows 40 MiB (10,000 hybrid grants are
+about 24 MB).
+
 ### Measurements
 
 Pending the E2B runs on this commit.

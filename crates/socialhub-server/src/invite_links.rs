@@ -203,7 +203,8 @@ struct LinkRequest {
 pub fn valid_intro(v: &Value) -> bool {
     valid_sealed(v, INTRO_CHARS)
 }
-/// A `grant_wrap` ciphertext (`{v:1, enc, ciphertext}`) of at most `max` base64 characters.
+/// A `grant_wrap` ciphertext (`{v:1, enc, ciphertext}` or the hybrid `{v:2, kem, enc,
+/// ciphertext}`) of at most `max` base64 characters.
 pub fn valid_sealed(v: &Value, max: usize) -> bool {
     let Some(o) = v.as_object() else {
         return false;
@@ -212,11 +213,17 @@ pub fn valid_sealed(v: &Value, max: usize) -> bool {
         s.bytes()
             .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'+' | b'/' | b'='))
     };
-    o.len() == 3
-        && v["v"] == 1
+    // v1: X25519 HPKE (32-byte `enc`); v2: X-Wing HPKE (1,120-byte `enc`, `kem`).
+    let (fields, enc) = if v["v"] == 2 {
+        (4, 1494..=1496)
+    } else {
+        (3, 40..=64)
+    };
+    o.len() == fields
+        && (v["v"] == 1 || (v["v"] == 2 && v["kem"] == socialhub_crypto::pq::GRANT_KEM))
         && v["enc"]
             .as_str()
-            .is_some_and(|e| (40..=64).contains(&e.len()) && b64(e))
+            .is_some_and(|e| enc.contains(&e.len()) && b64(e))
         && v["ciphertext"]
             .as_str()
             .is_some_and(|c| (24..=max).contains(&c.len()) && b64(c))
@@ -753,6 +760,20 @@ mod tests {
         ));
         assert!(!valid_intro(
             &json!({"v":2,"enc":enc,"ciphertext":"b".repeat(100)})
+        ));
+        // Hybrid (X-Wing) intros: 1,120-byte `enc` and the KEM name.
+        let pq_enc = "a".repeat(1496);
+        assert!(valid_intro(
+            &json!({"v":2,"kem":"x-wing","enc":pq_enc,"ciphertext":"b".repeat(100)})
+        ));
+        assert!(!valid_intro(
+            &json!({"v":2,"kem":"x25519","enc":pq_enc,"ciphertext":"b".repeat(100)})
+        ));
+        assert!(!valid_intro(
+            &json!({"v":2,"kem":"x-wing","enc":enc,"ciphertext":"b".repeat(100)})
+        ));
+        assert!(!valid_intro(
+            &json!({"v":1,"kem":"x-wing","enc":pq_enc,"ciphertext":"b".repeat(100)})
         ));
         assert!(!valid_intro(
             &json!({"v":1,"enc":enc,"ciphertext":"b".repeat(INTRO_CHARS + 1)})

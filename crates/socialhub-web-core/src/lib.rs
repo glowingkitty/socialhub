@@ -571,7 +571,7 @@ impl<T: Transport + Clone> Session<T> {
             }
             "pairing_lookup" => {
                 let code = arg(args, "code")?.to_owned();
-                self.authed(|c| c.post_json("/pairing/lookup", json!({"code":code})))?
+                self.authed(|c| c.lookup_pairing(&code))?
             }
             "pairing_approve" => {
                 let (id, key) = (

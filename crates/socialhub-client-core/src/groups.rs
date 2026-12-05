@@ -348,26 +348,33 @@ impl<T: Transport> Client<T> {
             Some((thumb, large)) => Some(self.check_group_photo(thumb, large)?),
             None => None,
         };
+        // Hybrid unless a member has no PQ identity yet (an older client).
+        let adapter = self.chat_adapter(&people.iter().cloned().collect::<Vec<_>>())?;
         // Every member needs a device to join with before anything is created.
         for id in &people {
             ensure!(
-                !self
-                    .devices_of(id, &self.adapter.clone(), &BTreeSet::new())?
-                    .is_empty(),
+                !self.devices_of(id, &adapter, &BTreeSet::new())?.is_empty(),
                 "409: peer_key_package_pending"
             );
         }
         let chat = uid();
         self.post_json(
             "/chats",
-            json!({"id":chat,"adapter":self.adapter,"members":people,"kind":"group"}),
+            json!({"id":chat,"adapter":adapter,"members":people,"kind":"group"}),
         )?;
-        let own = self.mls(
+        self.remember_suite(&chat, &adapter);
+        let own = self.mls_with(
+            &adapter,
             "new",
             None,
             json!({"identity":format!("{me}:{}",self.device_id)}),
         )?;
-        let group = self.mls("create", Some(&own["state"]), json!({"group_id":chat}))?;
+        let group = self.mls_with(
+            &adapter,
+            "create",
+            Some(&own["state"]),
+            json!({"group_id":chat}),
+        )?;
         self.state["groups"][&chat] = group["state"].clone();
         self.state["cursor"][&chat] = json!(0);
         self.persist()?;

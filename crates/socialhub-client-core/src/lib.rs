@@ -870,7 +870,20 @@ impl<T: Transport> Client<T> {
             .iter()
             .filter_map(|e| Some((e["id"].as_str()?.to_owned(), e.clone())))
             .collect();
+        let current: std::collections::BTreeSet<String> = ["met", "close"]
+            .iter()
+            .filter_map(|kind| {
+                epochs
+                    .iter()
+                    .filter(|e| e["kind"] == *kind)
+                    .max_by_key(|e| e["version"].as_u64().unwrap_or(0))
+                    .and_then(|e| e["id"].as_str().map(str::to_owned))
+            })
+            .collect();
         let mut items = Vec::with_capacity(missing.len());
+        // Kinds whose current, all-hybrid version would need an X25519 grant (a connection on
+        // an older client): the server refuses that, so the version is rotated instead.
+        let mut demoted: Vec<(&'static str, u64)> = vec![];
         for (epoch_id, recipient) in &missing {
             let epoch = by_id.get(epoch_id).context("audience_epoch_unknown")?;
             let peer = self.state["peers"][recipient].clone();
@@ -878,12 +891,51 @@ impl<T: Transport> Client<T> {
             let key = self.grant_key_for(epoch, latest_close.as_deref(), recipient, &members)?;
             let packet = self.grant_packet(&key,&peer,purpose("audience-grant",json!({"author_id":self.account["id"],"recipient_id":recipient,"epoch_id":epoch_id})))?;
             if packet["message"]["grant"]["v"] != 2 {
+                if current.contains(epoch_id) && epoch["manifest"]["message"]["pq"] == true {
+                    let kind = if epoch["kind"] == "close" {
+                        "close"
+                    } else {
+                        "met"
+                    };
+                    let version = epoch["version"].as_u64().unwrap_or(0);
+                    if !demoted.contains(&(kind, version)) {
+                        demoted.push((kind, version));
+                    }
+                    continue;
+                }
                 self.state["audience_pq"][epoch_id] = json!(false);
             }
             items.push(json!({"epoch_id":epoch_id,"packet":packet}));
         }
+        let demoted_ids: std::collections::BTreeSet<String> = demoted
+            .iter()
+            .filter_map(|(kind, version)| {
+                epochs
+                    .iter()
+                    .find(|e| e["kind"] == *kind && e["version"].as_u64() == Some(*version))
+                    .and_then(|e| e["id"].as_str().map(str::to_owned))
+            })
+            .collect();
+        // Grants for a version that is about to be replaced are not needed.
+        items.retain(|i| !demoted_ids.contains(i["epoch_id"].as_str().unwrap_or_default()));
         for chunk in items.chunks(2000) {
             self.post_json("/audiences/grants/batch", json!({"grants":chunk}))?;
+        }
+        if rotate {
+            for (kind, old) in demoted {
+                let previous = epochs
+                    .iter()
+                    .find(|e| e["kind"] == kind && e["version"].as_u64() == Some(old))
+                    .cloned();
+                let created = self.create_epoch(
+                    kind,
+                    old,
+                    previous.as_ref().filter(|_| kind == "close"),
+                    &peers,
+                    &members,
+                )?;
+                epochs.push(created);
+            }
         }
         Ok(json!(epochs))
     }
@@ -1258,12 +1310,19 @@ impl<T: Transport> Client<T> {
             "mls-key-package",
             json!({"account_id":self.account["id"],"device_id":self.device_id,"package_id":id,"adapter":adapter,"key_package":result["key_package"]}),
         );
-        self.call(
+        let stored = self.call(
             "PUT",
             &format!("/devices/{}/key-package", self.device_id),
             Some(json!({"adapter":adapter,"packet":self.packet(message,false)?})),
             BTreeMap::new(),
         )?;
+        if stored["stored"] == false {
+            // Enough spare classical packages on the server: forget this one's private state.
+            if let Some(packages) = self.state["packages"].as_object_mut() {
+                packages.remove(&id);
+            }
+            self.persist()?;
+        }
         Ok(result)
     }
     // These fields mirror the versioned chat wire record and its optional delivery targets.
@@ -1461,16 +1520,25 @@ impl<T: Transport> Client<T> {
             "pending_outbox_requires_retry"
         );
         let id = uid();
+        // Hybrid unless someone in the chat has no PQ identity yet (an older client).
+        let adapter = self.chat_adapter(peer_ids)?;
         self.post_json(
             "/chats",
-            json!({"id":id,"adapter":self.adapter,"members":peer_ids}),
+            json!({"id":id,"adapter":adapter,"members":peer_ids}),
         )?;
-        let own = self.mls(
+        self.remember_suite(&id, &adapter);
+        let own = self.mls_with(
+            &adapter,
             "new",
             None,
             json!({"identity":format!("{}:{}",text(&self.account["id"])?,self.device_id)}),
         )?;
-        let mut group = self.mls("create", Some(&own["state"]), json!({"group_id":id}))?;
+        let mut group = self.mls_with(
+            &adapter,
+            "create",
+            Some(&own["state"]),
+            json!({"group_id":id}),
+        )?;
         self.state["groups"][&id] = group["state"].clone();
         let mut seq = 0;
         let mut previous = Value::Null;
@@ -1647,6 +1715,7 @@ impl<T: Transport> Client<T> {
         ensure!(info["owner_id"] == self.account["id"], "owner_required");
         // Re-establishing a chat is when it moves to the hybrid post-quantum suite.
         let adapter = self.recovery_adapter(chat_id, &info)?;
+        self.remember_suite(chat_id, &adapter);
         let group = self.mls_with(
             &adapter,
             "new",

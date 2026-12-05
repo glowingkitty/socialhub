@@ -194,6 +194,13 @@ fn pairing_links_carry_a_key_commitment_and_the_master_key_travels_hybrid() {
         a.pairing_code(&pairing.id, &commitment).unwrap(),
         pairing.code
     );
+    // Typing the code instead: the core checks the server's key against the typed code and
+    // hands back the same commitment; a wrong code is refused.
+    let typed = pairing.code.to_ascii_uppercase();
+    let looked_up = a
+        .lookup_pairing(&format!("{}-{}-{}", &typed[..4], &typed[4..8], &typed[8..]))
+        .unwrap();
+    assert_eq!(looked_up["receiving_public_key"], commitment);
     a.approve_pairing(&pairing.id, &commitment).unwrap();
     let packet = s.json(&format!(
         "SELECT approved_packet FROM device_pairs WHERE id='{}'",
@@ -285,4 +292,96 @@ fn new_chats_use_the_hybrid_suite_and_old_chats_move_to_it_on_recovery() {
         ),
         "",
     );
+}
+
+/// Remove an account's PQ keys as an older client would have made it (vault and bundle), so
+/// its next sign-in runs the migration.
+fn make_legacy(s: &System, c: &Sdk) {
+    let me = id(&c.account);
+    let mut vault = c.vault.clone();
+    let v = vault.as_object_mut().unwrap();
+    v.remove("receiving_pq");
+    v.remove("signing_pq");
+    let mut bundle = c.bundle.clone();
+    bundle.as_object_mut().unwrap().remove("pq");
+    bundle["encrypted_vault"] = crypto(
+        json!({"key":c.master,"plaintext":encoded(canonical(&vault).unwrap()),
+            "context":purpose("account-vault",json!({"account_id":me}))}),
+        "seal",
+    )
+    .unwrap();
+    s.sql(&format!(
+        "UPDATE accounts SET bundle='{bundle}'::json, pq_identity=NULL WHERE id='{me}'"
+    ));
+}
+
+#[test]
+fn connections_learn_a_migrated_peers_pq_identity() {
+    let s = System::new();
+    let mut a = s.user_adapter("pq_mig_a", true, "openmls-pq");
+    let mut b = s.user_adapter("pq_mig_b", true, "openmls-pq");
+    connect(&mut a, &mut b);
+    let aid = id(&a.account);
+    // b pinned a before a had a PQ identity; a then migrates on another device.
+    b.state["peers"][&aid].as_object_mut().unwrap().remove("pq");
+    make_legacy(&s, &a);
+    let mut fresh = s.client();
+    fresh.adapter = "openmls-pq".into();
+    sign_in(&mut fresh, a.email.as_str().unwrap(), PASSWORD).unwrap();
+    let identity = fresh.bundle["pq"].clone();
+    assert!(identity.is_object());
+    // b's next connection sync picks the new identity up (the server bumped the connection)…
+    b.connections_synced().unwrap();
+    assert_eq!(b.state["peers"][&aid]["pq"], identity);
+    // …and grants to a are hybrid from then on, to a's new key.
+    let grant = b
+        .wrap_for(
+            &pq::classical_fields(&b.state["peers"][&aid].clone()),
+            &json!(encoded([5u8; 32])),
+            &json!({"t":1}),
+        )
+        .unwrap();
+    assert_eq!(grant["v"], 2);
+    assert_eq!(
+        fresh.open_grant(&grant, &json!({"t":1})).unwrap(),
+        json!(encoded([5u8; 32]))
+    );
+}
+
+#[test]
+fn classical_fallback_packages_stay_few_and_chats_with_older_clients_stay_classical() {
+    let s = System::new();
+    let mut a = s.user_adapter("pq_pool_a", true, "openmls-pq");
+    for _ in 0..5 {
+        a.publish_device().unwrap();
+    }
+    let aid = id(&a.account);
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM device_packages WHERE account_id='{aid}' AND adapter='openmls' AND claimed_by IS NULL"
+        )),
+        2
+    );
+    assert!(
+        s.count(&format!(
+            "SELECT count(*) FROM device_packages WHERE account_id='{aid}' AND adapter='openmls-pq' AND claimed_by IS NULL"
+        )) >= 5
+    );
+    // Someone whose account has no PQ identity yet (an older client) gets a classical chat.
+    let mut old = s.user_adapter("pq_pool_old", true, "openmls");
+    old.publish_device().unwrap();
+    s.sql(&format!(
+        "UPDATE accounts SET pq_identity=NULL, bundle=(bundle::jsonb - 'pq')::json WHERE id='{}'",
+        id(&old.account)
+    ));
+    let chat = a.create_chat(&[id(&old.account)]).unwrap();
+    assert_eq!(
+        s.json(&format!(
+            "SELECT to_json(adapter) FROM conversations WHERE id='{chat}'"
+        )),
+        "openmls"
+    );
+    old.sync_chat(&chat).unwrap();
+    a.send_chat(&chat, "classical for an older client").unwrap();
+    assert_eq!(messages(&mut old, &chat), ["classical for an older client"]);
 }

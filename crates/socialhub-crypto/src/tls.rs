@@ -48,13 +48,13 @@ fn invalid() -> Error {
 impl SupportedKxGroup for X25519MlKem768 {
     fn start(&self) -> Result<Box<dyn ActiveKeyExchange>, Error> {
         let x25519 = ring::kx_group::X25519.start()?;
-        let pair = mlkem768::generate_key_pair(*random::<64>());
+        let (private, public) = mlkem768::generate_key_pair(*random::<64>()).into_parts();
         let mut share = Vec::with_capacity(MLKEM_PUBLIC + X25519_LEN);
-        share.extend_from_slice(pair.public_key().as_slice());
+        share.extend_from_slice(public.as_slice());
         share.extend_from_slice(x25519.pub_key());
         Ok(Box::new(Active {
             x25519,
-            private: Box::new(pair.private_key().clone()),
+            private: WipedKey(Box::new(private)),
             share,
         }))
     }
@@ -72,11 +72,12 @@ impl SupportedKxGroup for X25519MlKem768 {
         }
         let x25519 = ring::kx_group::X25519.start_and_complete(x25519_share)?;
         let (ciphertext, mlkem_secret) = mlkem768::encapsulate(&public, *random::<32>());
+        let mlkem_secret = Zeroizing::new(mlkem_secret);
         let mut share = Vec::with_capacity(MLKEM_CIPHERTEXT + X25519_LEN);
         share.extend_from_slice(ciphertext.as_slice());
         share.extend_from_slice(&x25519.pub_key);
         let mut secret = Zeroizing::new(Vec::with_capacity(64));
-        secret.extend_from_slice(&mlkem_secret);
+        secret.extend_from_slice(&mlkem_secret[..]);
         secret.extend_from_slice(x25519.secret.secret_bytes());
         Ok(CompletedKeyExchange {
             group: self.name(),
@@ -96,8 +97,17 @@ impl SupportedKxGroup for X25519MlKem768 {
 
 struct Active {
     x25519: Box<dyn ActiveKeyExchange>,
-    private: Box<mlkem768::MlKem768PrivateKey>,
+    private: WipedKey,
     share: Vec<u8>,
+}
+
+/// The ML-KEM private key, wiped on drop (libcrux's key type has no `Zeroize`).
+struct WipedKey(Box<mlkem768::MlKem768PrivateKey>);
+
+impl Drop for WipedKey {
+    fn drop(&mut self) {
+        zeroize::Zeroize::zeroize(&mut self.0[0..]);
+    }
 }
 
 impl ActiveKeyExchange for Active {
@@ -108,7 +118,7 @@ impl ActiveKeyExchange for Active {
         let (ciphertext, x25519_share) = server_share.split_at(MLKEM_CIPHERTEXT);
         let ciphertext =
             mlkem768::MlKem768Ciphertext::try_from(ciphertext).map_err(|_| invalid())?;
-        let mlkem_secret = Zeroizing::new(mlkem768::decapsulate(&self.private, &ciphertext));
+        let mlkem_secret = Zeroizing::new(mlkem768::decapsulate(&self.private.0, &ciphertext));
         let x25519 = self.x25519.complete(x25519_share)?;
         let mut secret = Zeroizing::new(Vec::with_capacity(64));
         secret.extend_from_slice(&mlkem_secret[..]);

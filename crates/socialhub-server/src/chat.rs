@@ -287,6 +287,22 @@ async fn package_write(
     verify(&a.signing_public_key, m, &d.packet.signature)?;
     let id = opaque_id(string(m, "package_id")?)?;
     let mut tx = s.pool.begin().await?;
+    // Hybrid devices also publish classical packages, only for chats from before the hybrid
+    // suite. Those are rarely claimed, so keep at most two per device: they must not fill the
+    // pool and block the hybrid packages new chats need.
+    if d.adapter == "openmls" {
+        let spare: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM device_packages WHERE account_id=$1 AND device_id=$2 AND adapter='openmls' AND claimed_by IS NULL AND id<>$3",
+        )
+        .bind(&a.id)
+        .bind(&device)
+        .bind(string(m, "package_id")?)
+        .fetch_one(&mut *tx)
+        .await?;
+        if spare >= 2 {
+            return Ok(Json(json!({"stored":false})));
+        }
+    }
     let count: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM device_packages WHERE account_id=$1 AND claimed_by IS NULL",
     )

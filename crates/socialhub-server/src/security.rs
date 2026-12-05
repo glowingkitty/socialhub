@@ -83,6 +83,20 @@ pub fn opaque_id(v: &str) -> Result<&str> {
     }
 }
 pub fn envelope(v: &Value, hpke: bool) -> Result<()> {
+    // A hybrid post-quantum grant (v2: HPKE with X-Wing, docs/reports/post-quantum.md).
+    if hpke && v.is_object() && v["v"] == 2 {
+        if !exact(v, &["v", "kem", "enc", "ciphertext"])
+            || v["kem"] != socialhub_crypto::pq::GRANT_KEM
+            || canonical(v).len() > 512_000
+        {
+            return Err(ApiError::invalid("invalid_envelope"));
+        }
+        binary(&v["enc"], Some(socialhub_crypto::pq::XWING_ENC))?;
+        if binary(&v["ciphertext"], None)?.len() < 16 {
+            return Err(ApiError::invalid("invalid_ciphertext"));
+        }
+        return Ok(());
+    }
     if !v.is_object() || v["v"] != 1 {
         return Err(ApiError::invalid("unsupported_envelope"));
     }
@@ -274,6 +288,21 @@ mod tests {
             json!({"v":1,"nonce":STANDARD.encode([0u8;24]),"ciphertext":STANDARD.encode([0u8;16])});
         envelope(&value, false).unwrap();
         assert!(envelope(&value, true).is_err());
+        // A real hybrid grant passes; a wrong KEM name, an X25519-sized `enc` or an extra field
+        // don't, and v2 is never a symmetric envelope.
+        let (_, public) = socialhub_crypto::pq::xwing_keypair().unwrap();
+        let grant = socialhub_crypto::pq::grant_seal(&public, &[7u8; 32], b"ctx").unwrap();
+        envelope(&grant, true).unwrap();
+        assert!(envelope(&grant, false).is_err());
+        let mut bad = grant.clone();
+        bad["kem"] = json!("x25519");
+        assert!(envelope(&bad, true).is_err());
+        let mut bad = grant.clone();
+        bad["enc"] = json!(STANDARD.encode([0u8; 32]));
+        assert!(envelope(&bad, true).is_err());
+        let mut bad = grant.clone();
+        bad["extra"] = json!(1);
+        assert!(envelope(&bad, true).is_err());
         let mut extra = value;
         extra["plaintext"] = json!("secret");
         assert_eq!(

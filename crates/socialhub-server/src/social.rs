@@ -275,7 +275,12 @@ pub fn router() -> Router<AppState> {
         .route("/connections/close", put(close_retired))
         .route("/audiences/own", get(own))
         .route("/audiences/current/{kind}", get(audience))
-        .route("/audiences", post(epoch_create))
+        // One audience version carries a hybrid grant (about 2.3 KB with its signed packet) per
+        // connection: 10,000 grants need more than the global 21 MiB body limit.
+        .route(
+            "/audiences",
+            post(epoch_create).layer(axum::extract::DefaultBodyLimit::max(40 * 1024 * 1024)),
+        )
         .route("/audiences/{id}/grants", post(grant_add))
         .route("/audiences/grants", get(grants))
         .route("/audiences/grants/batch", post(grants_batch))
@@ -1089,7 +1094,7 @@ async fn epoch_create(
     let a = current(&s, &h).await?;
     if !["met", "close"].contains(&d.kind.as_str())
         || d.expected_version < 0
-        // One audience version carries a grant per met contact; 10,000 ≈ 4.5 MB of packets.
+        // One audience version carries a grant per met contact; 10,000 ≈ 24 MB of hybrid packets.
         || d.grants.len() > 10_000
         || !d.owner_envelope.is_object()
     {
@@ -1266,10 +1271,25 @@ async fn grants_batch(
             .into_iter()
             .map(|c| (c.peer_id.clone(), c))
             .collect();
+    // The current version of each kind: its signed `pq` flag says every grant is hybrid, so an
+    // X25519-only grant may not be added to it (the author rotates instead). Older versions may
+    // still gain classical grants (history for a connection on an older client).
+    let mut current: HashMap<String, i32> = HashMap::new();
+    for kind in ["met", "close"] {
+        if let Some(e) = latest(&mut tx, &a.id, kind).await? {
+            current.insert(e.id.clone(), e.version);
+        }
+    }
     let mut pairs = HashSet::new();
     let mut items = Vec::with_capacity(d.grants.len());
     for g in &d.grants {
         let e = &epochs[&g.epoch_id];
+        if current.contains_key(&e.id)
+            && e.signed_manifest["message"]["pq"] == true
+            && g.packet.message["grant"]["v"] != 2
+        {
+            return Err(ApiError::new(409, "pq_audience_version"));
+        }
         let recipient = grant_recipient(&a, e, &g.packet)?;
         authorize_grant(&a, e, &g.packet, connections.get(&recipient))?;
         if !pairs.insert((g.epoch_id.clone(), recipient.clone())) {
