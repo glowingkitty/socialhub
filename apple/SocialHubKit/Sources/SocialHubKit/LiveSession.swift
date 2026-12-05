@@ -303,6 +303,9 @@ public final class LiveSession {
     @ObservationIgnored private var groupPhotos: [String: (version: Int, data: Data)] = [:]
     /// Groups this device just left: no "you're no longer in" notice for them.
     @ObservationIgnored private var leavingGroups: Set<String> = []
+    /// Chats deleted here a moment ago (id → when): a chat list fetched before the server took
+    /// the deletion must not bring them back (web real.ts `deleting`).
+    @ObservationIgnored private var deleting: [String: Date] = [:]
     /// Background uploads of chat photos and videos, one queue per chat (chat-scoped media).
     @ObservationIgnored private var chatUploads: [String: PostUploadQueue] = [:]
 
@@ -954,7 +957,12 @@ public final class LiveSession {
     @discardableResult
     public func refreshChats() async throws -> [(String, Int)] {
         guard online else { return [] }
-        let list = try await call("chats")["chats"].array ?? []
+        let fetched = try await call("chats")["chats"].array ?? []
+        // A list without the chat means the server took the deletion: from then on, the chat
+        // coming back is a new message.
+        let listed = Set(fetched.compactMap { $0["id"].text })
+        deleting = deleting.filter { listed.contains($0.key) && Date().timeIntervalSince($0.value) < 15 }
+        let list = fetched.filter { row in row["id"].text.map { deleting[$0] == nil } ?? true }
         let active = list.compactMap { row in row["id"].text.map { ($0, row["sequence"].int ?? 0) } }
         // People asking to join through a group's invite link: this device checks and adds them.
         handleJoinRequests(list)
@@ -992,6 +1000,26 @@ public final class LiveSession {
             chatMaintenance[id] = Date()
             _ = try? await call("group_maintain", ["id": .string(id)])
         }
+    }
+
+    /// Deletes a chat on all of this account's devices (docs/specs/chat-reminders.md "Deleting a
+    /// chat"): the server leaves it out of the list and stops its reply reminders, the core drops
+    /// its manual reminder and the messages. It comes back fresh when someone writes again.
+    /// Web real.ts `chats.remove`.
+    public func deleteChat(_ id: String) async throws {
+        deleting[id] = Date()
+        leavingGroups.insert(id)
+        do {
+            try await call("chat_delete", ["id": .string(id)])
+        } catch {
+            deleting[id] = nil
+            leavingGroups.remove(id)
+            throw error
+        }
+        chats.removeAll { $0.id == id }
+        loadedChats.remove(id)
+        if phase == .signedIn { try? await refreshReminders() }
+        onChange?()
     }
 
     /// `group_info` from the core (one-to-one chats: `kind: direct`, no name). Web real.ts `applyChat`.

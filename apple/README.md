@@ -205,6 +205,17 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Deleting a chat sticks (5 Dec 2026, mirrors web `bd0936b6`, docs/specs/chat-reminders.md
+  "Deleting a chat"; Marco: deleted chats came back with "Chat with … is waiting for your reply"
+  because `LiveMirror` rebuilt the list from the server's `/chats`, which knew nothing of the
+  deletion). `LiveSession.deleteChat` (core op `chat_delete`: server deletion marker, manual
+  reminder and messages dropped), a 15 s guard against a chat list fetched before the deletion,
+  `AppModel.deleteChat` for live chats (notifications withdrawn at once), dialog copy "removed
+  from all your devices" for live chats. New kit test:
+  `LiveRemindersTests.testADeletedChatStaysGoneWithoutRemindersUntilSomeoneWritesAgain`. Kit and
+  kit tests compiled on Linux (`swift build --build-tests`), not run; app files syntax-checked
+  (`swiftc -parse`). No Apple tests on the Mac (owner rule).
+
 - Profile verification, picture change and smaller models (5 Dec 2026, owner request): kit
   `PictureReplacedTests` (4; compiled with `swift build --build-tests`) and UI test
   `VerificationUITests.testTheCardAfterAReplacedPictureOffersVerifyAgainAndRestore` (screenshot
@@ -264,6 +275,7 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   preview variant `privateDoneAi`, screenshot `profile-image-picker-privateDoneAi`). The new web
   reference states `profile-header-ai-*`, `profile-card-ai-*` and `fullscreen-profile-picture-ai`
   in `frontend/scripts/apple-reference.mjs` have no native screenshot yet (no Mac test runs).
+
 - Cross-posting through Buffer (5 Dec 2026, owner request; web/server/core `8e6b1ee8`): kit
   `CrosspostTests` (5) and the updated `SettingsGroupsTests` (compiled on Linux with
   `swift build --build-tests`; the Linux test runner crashes in test discovery at the existing

@@ -284,7 +284,7 @@ struct ChatsScreen: View {
     private func dialogView(_ kind: ChatActionDialog.Kind, chat: Conversation, now: Date) -> some View {
         switch kind {
         case .delete:
-            DeleteChatDialog(chat: chat, close: closeDialog) {
+            DeleteChatDialog(chat: chat, everywhere: model.deletesEverywhere(chat.id), close: closeDialog) {
                 closeDialog()
                 animate(reduced, Motion.small(reduced:)) { model.deleteChat(chat.id) }
             }

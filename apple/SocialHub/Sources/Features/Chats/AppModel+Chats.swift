@@ -220,14 +220,33 @@ extension AppModel {
         notify(choice == .always ? "Chat muted" : "Chat muted for \(choice.label)")
     }
 
-    /// Deletes the conversation from this device (after the confirmation dialog).
+    /// Whether deleting this chat reaches all the account's devices (a live chat) or only this
+    /// device (demo chats).
+    func deletesEverywhere(_ id: String) -> Bool { guest.live?.chat(id) != nil }
+
+    /// Deletes the conversation (after the confirmation dialog). Live chats: on every device of
+    /// the account, with their reminders, until someone writes again (web ChatsPage
+    /// `remoteChats.remove`, docs/specs/chat-reminders.md "Deleting a chat"). Its pending and
+    /// delivered notifications go at once.
     func deleteChat(_ id: String) {
+        let live = guest.live.flatMap { $0.chat(id) != nil ? $0 : nil }
         guard state.deleteChat(id) != nil else { return }
         ChatReminders.shared.withdraw(id)
         for (section, stack) in routes where stack.contains(.chat(id)) {
             routes[section] = stack.filter { $0 != .chat(id) }
         }
-        notify("Chat deleted")
+        guard let live else {
+            notify("Chat deleted")
+            return
+        }
+        Task { [weak self] in
+            do {
+                try await live.deleteChat(id)
+                self?.notify("Chat deleted")
+            } catch {
+                self?.notify("The chat couldn\u{2019}t be deleted. Try again.")
+            }
+        }
     }
 
     /// Sets (or with nil cancels) a chat's reminder. Accounts: saved end-to-end encrypted for

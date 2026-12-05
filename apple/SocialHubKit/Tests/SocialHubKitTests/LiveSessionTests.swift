@@ -247,6 +247,12 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 // The core ends the chat's manual reminder after a reply.
                 reminderRecord[args["id"].string ?? ""] = nil
                 return ["ok": true]
+            case "chat_delete":
+                // The server leaves the chat out of the list; the core drops its reminder.
+                let id = args["id"].string ?? ""
+                chatList.removeAll { $0["id"].string == id }
+                reminderRecord[id] = nil
+                return ["deleted": true, "through": 1]
             case "chat_reminders": return .object(reminderRecord)
             case "chat_reminder_set":
                 let id = args["id"].string ?? ""

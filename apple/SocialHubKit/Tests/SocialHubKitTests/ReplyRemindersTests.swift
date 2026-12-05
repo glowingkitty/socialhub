@@ -132,6 +132,37 @@ final class LiveRemindersTests: XCTestCase {
         XCTAssertNil(session.reminders["c1"])
     }
 
+    /// Marco, 5 Dec: deleted chats came back on the next sync with "… is waiting for your reply".
+    func testADeletedChatStaysGoneWithoutRemindersUntilSomeoneWritesAgain() async throws {
+        let (session, bridge) = try await signedIn()
+        try await session.refreshChats()
+        try await session.setReminder("c1", at: try XCTUnwrap(ChatActions.date("2026-11-29T09:00:00Z")))
+        let row = bridge.chatList[0]
+        try await session.deleteChat("c1")
+        XCTAssertEqual(bridge.args(of: "chat_delete")?["id"], "c1")
+        XCTAssertNil(session.chat("c1"))
+        XCTAssertNil(session.reminders["c1"])
+
+        // A list the server sent before it took the deletion doesn't bring it back.
+        bridge.chatList = [row]
+        try await session.refreshChats()
+        XCTAssertNil(session.chat("c1"))
+        var state = DemoState(fixtures: try SocialHubKitTests.fixtures())
+        LiveMirror.apply(people: session.people, chats: session.chats, openChatId: nil,
+                         reminders: session.reminders.mapValues(\.at), to: &state)
+        XCTAssertFalse(state.conversations.contains { $0.id == "c1" })
+        let now = try XCTUnwrap(ChatActions.date("2026-12-10T09:00:00Z"))
+        XCTAssertFalse(ReplyReminders.plan(state.conversations, now: now, delayMinutes: 60).contains { $0.chatId == "c1" })
+
+        // The server confirms (no c1), then the friend writes again: back, waiting anew.
+        bridge.chatList = []
+        try await session.refreshChats()
+        bridge.chatList = [["id": "c1", "sequence": 3, "deleted_through": 2, "waiting_since": "2026-12-05T12:00:00.000Z"]]
+        try await session.refreshChats()
+        XCTAssertEqual(session.chat("c1")?.waitingSince, "2026-12-05T12:00:00.000Z")
+        XCTAssertNil(session.reminders["c1"])
+    }
+
     func testTheDelayIsAnAccountSetting() async throws {
         let (session, bridge) = try await signedIn()
         try await session.loadReplyDelay()

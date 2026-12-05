@@ -675,7 +675,13 @@ const leaving = new Set<string>();
 /** Chats deleted here a moment ago (id → when): a chat list fetched before the server took the
  * deletion must not bring them back. */
 const deleting = new Map<string, number>();
-const recentlyDeleted = (id: string) => Date.now() - (deleting.get(id) ?? 0) < 15_000;
+/** Drops the chats deleted a moment ago from a fetched list. A list without the chat means the
+ * server took the deletion: from then on, the chat coming back is a new message. */
+function withoutDeleting<T extends { id: string }>(chats: T[]): T[] {
+  const listed = new Set(chats.map(({ id }) => id));
+  for (const [id, when] of deleting) if (!listed.has(id) || Date.now() - when >= 15_000) deleting.delete(id);
+  return chats.filter(({ id }) => !deleting.has(id));
+}
 
 async function groupPhoto(chat: ChatRecord): Promise<string | undefined> {
   const known = groupPhotos.get(chat.id);
@@ -736,7 +742,7 @@ function refreshChats() {
   if (session.phase !== "signed_in" && !session.status?.guest_online) return Promise.resolve();
   chatRefresh ??= (async () => {
     const { chats } = await core<{ chats: { id: string; waiting_since?: string | null }[] }>("chats")
-      .then((list) => ({ chats: list.chats.filter(({ id }) => !recentlyDeleted(id)) }));
+      .then((list) => ({ chats: withoutDeleting(list.chats) }));
     const existing = new Set(demo.conversations.map((chat) => chat.id));
     const active = new Set(chats.map(({ id }) => id));
     for (const { id } of chats) {
@@ -1241,8 +1247,9 @@ const socialSource = {
   },
   async chats() {
     if (!demo.conversations.length) await refreshChats();
-    const chats = (await core<{ chats: { id: string; sequence?: number; waiting_since?: string | null; join_requests?: number }[] }>("chats"))
-      .chats.filter(({ id }) => !recentlyDeleted(id));
+    const listed = (await core<{ chats: { id: string; sequence?: number; waiting_since?: string | null; join_requests?: number }[] }>("chats"))
+      .chats;
+    const chats = withoutDeleting(listed);
     // People asking to join through a group's invite link: this device checks and adds them.
     for (const { id, join_requests } of chats) {
       const chat = demo.conversations.find((entry) => entry.id === id);

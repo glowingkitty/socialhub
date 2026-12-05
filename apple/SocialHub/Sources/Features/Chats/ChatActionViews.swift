@@ -172,13 +172,17 @@ struct ChatDialogTitle: View {
 struct DeleteChatDialog: View {
     @Environment(\.theme) private var theme
     let chat: Conversation
+    /// A live chat: deleted on all the account's devices (web ChatsPage dialog copy).
+    var everywhere = false
     let close: () -> Void
     let confirm: () -> Void
 
     var body: some View {
         ChatDialogCard(label: "Delete chat with \(chat.title)?", close: close) {
             ChatDialogTitle(text: "Delete chat with \(chat.title)?")
-            Text("The conversation is removed from this device. This can’t be undone.")
+            Text(everywhere
+                 ? "The conversation is removed from all your devices. It comes back only if someone writes to you again."
+                 : "The conversation is removed from this device. This can’t be undone.")
                 .font(.lexend(14)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
