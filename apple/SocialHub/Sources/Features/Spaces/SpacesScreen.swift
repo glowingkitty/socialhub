@@ -17,29 +17,55 @@ struct SpacesScreen: View {
     @State private var sort: ListSort = .nearby
     @State private var adding = false
 
-    private var items: [SpaceItem] {
-        Gatherings.filterSpaces(model.catalogSpaces, search: model.searches[.spaces] ?? "", savedOnly: savedOnly,
-                         interests: model.sectionInterests[.spaces] ?? [], hostName: { model.person($0)?.name })
-            // Demo filler is never saved by you: only under All spaces (web SpacesPage).
-            .filter { !savedOnly || !model.isFiller(space: $0) }
+    /// Everything the list is computed from.
+    private struct Inputs: Equatable {
+        let spaces: [SpaceItem]
+        let search: String
+        let savedOnly: Bool
+        let interests: [String]
+        let sort: ListSort
+        let here: String
+        let mine: Set<String>
+    }
+
+    private struct Derived {
+        let groups: [ListGroup<SpaceItem>]
+        let places: [MapPlace]
+        let interestOptions: [String]
+    }
+
+    @State private var cache = GatheringCache<Inputs, Derived>()
+
+    private var derived: Derived {
+        let inputs = Inputs(spaces: model.catalogSpaces, search: model.searches[.spaces] ?? "", savedOnly: savedOnly,
+                            interests: model.sectionInterests[.spaces] ?? [], sort: sort, here: model.here,
+                            mine: model.myInterestKeys)
+        return cache.value(for: inputs) {
+            let spaces = Gatherings.filterSpaces(inputs.spaces, search: inputs.search, savedOnly: savedOnly,
+                                                 interests: inputs.interests, hostName: { model.person($0)?.name })
+                // Demo filler is never saved by you: only under All spaces (web SpacesPage).
+                .filter { !savedOnly || !model.isFiller(space: $0) }
+            // Demo filler after every real group (web SpacesPage `fillerGroups`).
+            let groups = DemoFiller.trailing(spaces, isFiller: { model.isFiller(space: $0) }) { list, _ in
+                Gatherings.spaceGroups(list, sort: inputs.sort, grouper: model.grouper, here: inputs.here,
+                                       pointOf: { model.point(of: $0) })
+            }
+            return Derived(groups: groups, places: model.mapPlaces(spaces),
+                           interestOptions: Interests.options(inputs.spaces.map(\.interests), mine: inputs.mine))
+        }
     }
 
     var body: some View {
-        let spaces = items
-        // Demo filler after every real group (web SpacesPage `fillerGroups`).
-        let groups = DemoFiller.trailing(spaces, isFiller: { model.isFiller(space: $0) }) { list, _ in
-            Gatherings.spaceGroups(list, sort: sort, grouper: model.grouper, here: model.here,
-                                   pointOf: { model.point(of: $0) })
-        }
+        let list = derived
         ZStack {
-            GatheringOverview(section: .spaces, kind: .space, places: model.mapPlaces(spaces),
-                              groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
+            GatheringOverview(section: .spaces, kind: .space, places: list.places,
+                              groups: makeGatheringGroups(list.groups, card: { model.gatheringCard($0) }),
                               emptyText: GatheringEmpty.text(.space, search: model.searches[.spaces] ?? "",
                                                              filter: savedOnly ? .saved : .all,
                                                              interests: model.sectionInterests[.spaces] ?? []),
                               filterLabels: (all: "All spaces", mine: "Saved"),
                               onlyMine: model.onlyMineBinding(for: .spaces), sort: $sort,
-                              interestOptions: Interests.options(model.catalogSpaces.map(\.interests), mine: model.myInterestKeys),
+                              interestOptions: list.interestOptions,
                               interests: model.interestsBinding(for: .spaces))
             if adding {
                 AddGatheringModal(kind: .space, close: closeAdd)

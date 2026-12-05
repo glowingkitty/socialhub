@@ -45,3 +45,13 @@ final class SharedFormattersTests: XCTestCase {
         XCTAssertEqual(offenders, [], "use SharedFormatters")
     }
 }
+
+/// The full map keeps only markers in and around what it shows.
+final class VisibleMarkersTests: XCTestCase {
+    func testDropsMarkersFarOutsideTheViewport() {
+        let viewport = MapClustering.viewport(center: GeoPoint(latitude: 52.5, longitude: 13.4), zoom: 12, width: 400, height: 800)
+        let near = PointCluster(memberIds: ["near"], center: GeoPoint(latitude: 52.5, longitude: 13.41))
+        let far = PointCluster(memberIds: ["far"], center: GeoPoint(latitude: 48.1, longitude: 11.6))
+        XCTAssertEqual(MapClustering.visible([near, far], in: viewport), [near])
+    }
+}

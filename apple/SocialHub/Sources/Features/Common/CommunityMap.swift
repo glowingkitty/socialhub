@@ -42,9 +42,17 @@ struct CommunityMap: View {
     var onSelect: (String) -> Void = { _ in }
     var onExpand: (() -> Void)?
 
+    /// Clustering and titles, kept until the places, the viewport or the selection change.
+    private struct MarkerKey: Equatable {
+        let places: [MapPlace]
+        let viewport: ClusterViewport?
+        let selectedId: String
+    }
+
+    @State private var cache = GatheringCache<MarkerKey, (markers: [PointCluster], titles: [String: String])>()
     @State private var position: MapCameraPosition = .automatic
     @State private var viewport: ClusterViewport?
-    @State private var fittedKey: String?
+    @State private var fitted: (places: [MapPlace], center: GeoPoint?)?
     @State private var size: CGSize = .zero
 
     /// Mini-map height on phones (15.5625rem); 25.625rem on wide screens.
@@ -67,7 +75,8 @@ struct CommunityMap: View {
             if mode == .full { zoomControls }
         }
         .themedMapSurface()
-        .onChange(of: placesKey) { _, _ in fit() }
+        .onChange(of: places) { _, _ in fit() }
+        .onChange(of: center) { _, _ in fit() }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(kind == .event ? "Map of events" : "Map of community spaces")
         .accessibilityIdentifier(mode == .full ? "community-map-full" : (mode == .mini ? "community-map" : "place-map"))
@@ -76,13 +85,14 @@ struct CommunityMap: View {
     // MARK: Map
 
     private var map: some View {
-        let markers = currentMarkers
+        let (markers, titles) = currentMarkers
         let singles = markers.filter { !$0.isCluster }
         let bubbles = markers.filter { $0.isCluster }
         return Map(position: $position, interactionModes: interactionModes) {
             ForEach(singles) { marker in
-                Annotation(title(of: marker), coordinate: marker.center.mapCoordinate, anchor: PlacePinMarker.anchor) {
-                    pinButton(marker)
+                let name = titles[marker.memberIds[0]] ?? ""
+                Annotation(name, coordinate: marker.center.mapCoordinate, anchor: PlacePinMarker.anchor) {
+                    pinButton(marker, name: name)
                 }
                 .annotationTitles(.hidden)
             }
@@ -116,21 +126,21 @@ struct CommunityMap: View {
 
     private var clusterPoints: [ClusterPoint] { places.map { ClusterPoint(id: $0.id, point: $0.point) } }
 
-    private var currentMarkers: [PointCluster] {
-        guard let viewport else {
-            return places.map { PointCluster(memberIds: [$0.id], center: $0.point) }
+    /// Markers in and around the visible area only: hundreds of annotations off screen stall
+    /// the main thread.
+    private var currentMarkers: (markers: [PointCluster], titles: [String: String]) {
+        cache.value(for: MarkerKey(places: places, viewport: viewport, selectedId: selectedId)) {
+            let titles = Dictionary(places.map { ($0.id, $0.title) }, uniquingKeysWith: { first, _ in first })
+            // Before the first fit there is no area to show markers in.
+            guard let viewport else { return (places.count > 50 ? [] : places.map { PointCluster(memberIds: [$0.id], center: $0.point) }, titles) }
+            let excluded: Set<String> = selectedId.isEmpty ? [] : [selectedId]
+            let all = MapClustering.clusters(clusterPoints, viewport: viewport, excluded: excluded)
+            return (MapClustering.visible(all, in: viewport), titles)
         }
-        let excluded: Set<String> = selectedId.isEmpty ? [] : [selectedId]
-        return MapClustering.clusters(clusterPoints, viewport: viewport, excluded: excluded)
     }
 
-    private func title(of marker: PointCluster) -> String {
-        places.first { $0.id == marker.memberIds[0] }?.title ?? ""
-    }
-
-    private func pinButton(_ marker: PointCluster) -> some View {
+    private func pinButton(_ marker: PointCluster, name: String) -> some View {
         let id = marker.memberIds[0]
-        let name = title(of: marker)
         return Button {
             if mode == .still { openInMaps() } else { onSelect(id) }
         } label: {
@@ -151,10 +161,6 @@ struct CommunityMap: View {
 
     // MARK: Camera
 
-    private var placesKey: String {
-        places.map(\.id).joined(separator: "|") + "@\(center?.latitude ?? 0),\(center?.longitude ?? 0)"
-    }
-
     private var padding: ClusterPadding {
         switch mode {
         case .full: return ClusterPadding(top: 150, left: 60, bottom: 170, right: 130)
@@ -165,9 +171,9 @@ struct CommunityMap: View {
 
     /// Fit the places once per set of places (and once the map has a size).
     private func fit() {
-        guard size.width > 0, size.height > 0, fittedKey != placesKey else { return }
-        let animated = fittedKey != nil && !reduced
-        fittedKey = placesKey
+        guard size.width > 0, size.height > 0, fitted?.places != places || fitted?.center != center else { return }
+        let animated = fitted != nil && !reduced
+        fitted = (places, center)
         let focus = MapClustering.focus(places.map(\.point), around: center)
         let target = MapClustering.fit(focus, width: Double(size.width), height: Double(size.height), padding: padding)
         viewport = target

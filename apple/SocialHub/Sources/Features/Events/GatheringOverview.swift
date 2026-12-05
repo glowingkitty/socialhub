@@ -9,16 +9,26 @@
 import SwiftUI
 import SocialHubKit
 
+/// One card of a list. It is built only when its row comes on screen.
+struct GatheringEntry: Identifiable {
+    let id: String
+    let card: () -> GatheringCardModel
+}
+
 /// One list section: an optional two-line heading and its cards.
 struct GatheringGroup: Identifiable {
     let id: String
     let heading: ListHeading?
-    let cards: [GatheringCardModel]
+    let cards: [GatheringEntry]
 }
 
 /// Kit groups → view groups (cards built by the screen).
-func makeGatheringGroups<T>(_ groups: [ListGroup<T>], card: (T) -> GatheringCardModel) -> [GatheringGroup] {
-    groups.map { GatheringGroup(id: $0.key, heading: $0.heading, cards: $0.items.map(card)) }
+func makeGatheringGroups<T: Identifiable>(_ groups: [ListGroup<T>], card: @escaping (T) -> GatheringCardModel) -> [GatheringGroup]
+    where T.ID == String {
+    groups.map { group in
+        GatheringGroup(id: group.key, heading: group.heading,
+                       cards: group.items.map { item in GatheringEntry(id: item.id) { card(item) } })
+    }
 }
 
 struct GatheringOverview: View {
@@ -174,6 +184,32 @@ private struct GatheringGroupList: View {
     let columns: Int
     let onSelect: (String) -> Void
 
+    /// Headings and rows of cards are direct children of one lazy stack, so only what is on
+    /// screen is built (a grid per group built whole cities at once).
+    private enum Row: Identifiable {
+        case heading(String, ListHeading, index: Int)
+        case cards(String, [GatheringEntry], last: Bool)
+
+        var id: String {
+            switch self {
+            case .heading(let id, _, _), .cards(let id, _, _): id
+            }
+        }
+    }
+
+    private var rows: [Row] {
+        var rows: [Row] = []
+        let size = max(columns, 1)
+        for (index, group) in groups.enumerated() {
+            if let heading = group.heading { rows.append(.heading("heading:\(group.id)", heading, index: index)) }
+            for start in stride(from: 0, to: group.cards.count, by: size) {
+                let slice = Array(group.cards[start..<min(start + size, group.cards.count)])
+                rows.append(.cards("row:\(group.id):\(slice[0].id)", slice, last: start + size >= group.cards.count))
+            }
+        }
+        return rows
+    }
+
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
             if groups.isEmpty {
@@ -184,20 +220,16 @@ private struct GatheringGroupList: View {
                     .frame(maxWidth: .infinity)
                     .padding(.horizontal, 20).padding(.vertical, 44)
             }
-            ForEach(Array(groups.enumerated()), id: \.element.id) { entry in
-                groupView(entry.element, index: entry.offset)
+            ForEach(rows) { row in
+                switch row {
+                case .heading(_, let heading, let index):
+                    GroupHeadingView(heading: heading)
+                        .padding(.top, headingTop(index))
+                        .padding(.bottom, large ? 24 : 18)
+                case .cards(_, let entries, let last):
+                    cardRow(entries).padding(.bottom, last ? 0 : CollectionLayout.gap)
+                }
             }
-        }
-    }
-
-    private func groupView(_ group: GatheringGroup, index: Int) -> some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let heading = group.heading {
-                GroupHeadingView(heading: heading)
-                    .padding(.top, headingTop(index))
-                    .padding(.bottom, large ? 24 : 18)
-            }
-            cards(group.cards)
         }
     }
 
@@ -206,9 +238,9 @@ private struct GatheringGroupList: View {
         return index > 0 ? 34 : 22
     }
 
-    private func cards(_ cards: [GatheringCardModel]) -> some View {
+    private func cardRow(_ entries: [GatheringEntry]) -> some View {
         LazyVGrid(columns: CollectionLayout.tracks(columns), alignment: .leading, spacing: CollectionLayout.gap) {
-            ForEach(cards) { card in cardButton(card) }
+            ForEach(entries) { entry in cardButton(entry.card()) }
         }
     }
 

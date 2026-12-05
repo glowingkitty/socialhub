@@ -20,29 +20,56 @@ struct EventsScreen: View {
     @State private var interestedOnly = false
     @State private var sort: ListSort = .nearby
 
-    private var items: [EventItem] {
-        Gatherings.filterEvents(model.catalogEvents, search: model.searches[.events] ?? "", goingOnly: goingOnly,
-                         interests: model.sectionInterests[.events] ?? [], hostName: { model.person($0)?.name })
-            .filter { !interestedOnly || $0.rsvp?.mine == .interested }
-            // Demo filler has no answers of yours: only under All events (web EventsPage).
-            .filter { !(goingOnly || interestedOnly) || !model.isFiller(event: $0) }
+    /// Everything the list is computed from.
+    private struct Inputs: Equatable {
+        let events: [EventItem]
+        let search: String
+        let goingOnly: Bool
+        let interestedOnly: Bool
+        let interests: [String]
+        let sort: ListSort
+        let here: String
+        let mine: Set<String>
+    }
+
+    private struct Derived {
+        let groups: [ListGroup<EventItem>]
+        let places: [MapPlace]
+        let interestOptions: [String]
+    }
+
+    @State private var cache = GatheringCache<Inputs, Derived>()
+
+    private var derived: Derived {
+        let inputs = Inputs(events: model.catalogEvents, search: model.searches[.events] ?? "", goingOnly: goingOnly,
+                            interestedOnly: interestedOnly, interests: model.sectionInterests[.events] ?? [], sort: sort,
+                            here: model.here, mine: model.myInterestKeys)
+        return cache.value(for: inputs) {
+            let events = Gatherings.filterEvents(inputs.events, search: inputs.search, goingOnly: goingOnly,
+                                                 interests: inputs.interests, hostName: { model.person($0)?.name })
+                .filter { !interestedOnly || $0.rsvp?.mine == .interested }
+                // Demo filler has no answers of yours: only under All events (web EventsPage).
+                .filter { !(goingOnly || interestedOnly) || !model.isFiller(event: $0) }
+            // Demo filler after every real group (web EventsPage `fillerGroups`).
+            let groups = DemoFiller.trailing(events, isFiller: { model.isFiller(event: $0) }) { list, _ in
+                Gatherings.eventGroups(list, sort: inputs.sort, grouper: model.grouper, here: inputs.here,
+                                       pointOf: { model.point(of: $0) })
+            }
+            return Derived(groups: groups, places: model.mapPlaces(events),
+                           interestOptions: Interests.options(inputs.events.map(\.interests), mine: inputs.mine))
+        }
     }
 
     var body: some View {
-        let events = items
-        // Demo filler after every real group (web EventsPage `fillerGroups`).
-        let groups = DemoFiller.trailing(events, isFiller: { model.isFiller(event: $0) }) { list, _ in
-            Gatherings.eventGroups(list, sort: sort, grouper: model.grouper, here: model.here,
-                                   pointOf: { model.point(of: $0) })
-        }
-        GatheringOverview(section: .events, kind: .event, places: model.mapPlaces(events),
-                          groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
+        let list = derived
+        GatheringOverview(section: .events, kind: .event, places: list.places,
+                          groups: makeGatheringGroups(list.groups, card: { model.gatheringCard($0) }),
                           emptyText: GatheringEmpty.text(.event, search: model.searches[.events] ?? "",
                                                          filter: goingOnly ? .going : interestedOnly ? .interested : .all,
                                                          interests: model.sectionInterests[.events] ?? []),
                           filterLabels: (all: "All events", mine: "Going"),
                           onlyMine: model.onlyMineBinding(for: .events), sort: $sort,
-                          interestOptions: Interests.options(model.catalogEvents.map(\.interests), mine: model.myInterestKeys),
+                          interestOptions: list.interestOptions,
                           interests: model.interestsBinding(for: .events), interested: $interestedOnly,
                           banner: model.itemNotices.isEmpty ? nil : AnyView(ItemNoticesView()))
             .onAppear {

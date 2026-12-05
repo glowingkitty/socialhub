@@ -113,6 +113,17 @@ public enum MapClustering {
         return result
     }
 
+    /// The markers inside the viewport and a margin of `margin` viewports around it.
+    public static func visible(_ markers: [PointCluster], in viewport: ClusterViewport, margin: Double = 0.5) -> [PointCluster] {
+        let latitude = viewport.latitudeDelta * (0.5 + margin)
+        let longitude = viewport.longitudeDelta * (0.5 + margin)
+        return markers.filter { marker in
+            var east = abs(marker.center.longitude - viewport.center.longitude)
+            if east > 180 { east = 360 - east }
+            return abs(marker.center.latitude - viewport.center.latitude) <= latitude && east <= longitude
+        }
+    }
+
     /// The viewport of a given size centred on `center` at slippy-map `zoom`.
     public static func viewport(center: GeoPoint, zoom: Double, width: Double, height: Double) -> ClusterViewport {
         let world = 256 * pow(2, zoom)

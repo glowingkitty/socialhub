@@ -60,17 +60,21 @@ public enum Gatherings {
     /// Going only, any selected interest, and the search.
     public static func filterEvents(_ events: [EventItem], search: String, goingOnly: Bool, interests: [String] = [],
                                     hostName: (String) -> String? = { _ in nil }) -> [EventItem] {
-        events.filter { (!goingOnly || $0.going) && Interests.matches($0.interests, interests)
-            && SearchText.matches(search, $0.title, $0.venue, $0.address,
-            $0.category, $0.description, $0.host, $0.hostId.flatMap(hostName), $0.listingSource?.name, interestText($0.interests)) }
+        // Without a search, the searched fields are not even put together.
+        let searching = !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return events.filter { (!goingOnly || $0.going) && Interests.matches($0.interests, interests)
+            && (!searching || SearchText.matches(search, $0.title, $0.venue, $0.address,
+            $0.category, $0.description, $0.host, $0.hostId.flatMap(hostName), $0.listingSource?.name, interestText($0.interests))) }
     }
 
     /// Saved only, any selected interest, and the search.
     public static func filterSpaces(_ spaces: [SpaceItem], search: String, savedOnly: Bool, interests: [String] = [],
                                     hostName: (String) -> String? = { _ in nil }) -> [SpaceItem] {
-        spaces.filter { (!savedOnly || $0.saved) && Interests.matches($0.interests, interests)
-            && SearchText.matches(search, $0.title, $0.city, $0.address,
-            $0.category, $0.description, $0.host, $0.hostId.flatMap(hostName), $0.listingSource?.name, interestText($0.interests)) }
+        // Without a search, the searched fields are not even put together.
+        let searching = !search.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return spaces.filter { (!savedOnly || $0.saved) && Interests.matches($0.interests, interests)
+            && (!searching || SearchText.matches(search, $0.title, $0.city, $0.address,
+            $0.category, $0.description, $0.host, $0.hostId.flatMap(hostName), $0.listingSource?.name, interestText($0.interests))) }
     }
 
     // MARK: Groups

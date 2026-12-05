@@ -73,7 +73,7 @@ struct GatheringCard: View {
                     if let cover = card.cover {
                         LocalPostImage(attachment: cover, thumbnail: true)
                     } else if card.image.isEmpty, let point = card.mapPoint {
-                        MapPreviewView(point: point, small: true, span: 2_500)
+                        MapSnapshotImage(point: point)
                     } else {
                         WebPhoto(path: card.image, placeholderKey: "\(card.kind.rawValue)/\(card.id)")
                     }

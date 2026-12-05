@@ -66,7 +66,12 @@ public enum Geo {
 /// Grouping over the known fixture cities (web `KNOWN_CITIES`).
 public struct ListGrouper: Sendable {
     public let knownCities: [String: GeoPoint]
-    public init(knownCities: [String: GeoPoint]) { self.knownCities = knownCities }
+    /// By name, sorted once: `cityNear` runs for every listed item.
+    private let sortedCities: [(key: String, value: GeoPoint)]
+    public init(knownCities: [String: GeoPoint]) {
+        self.knownCities = knownCities
+        sortedCities = knownCities.sorted { $0.key < $1.key }
+    }
 
     static let noun: [ListSection: String] = [.people: "People", .posts: "Posts", .events: "Events", .spaces: "Spaces"]
 
@@ -96,7 +101,7 @@ public struct ListGrouper: Sendable {
     public func cityNear(_ point: GeoPoint?, maxKm: Double = 30) -> String? {
         guard let point else { return nil }
         var best: (String, Double)?
-        for (key, centre) in knownCities.sorted(by: { $0.key < $1.key }) {
+        for (key, centre) in sortedCities {
             let km = Geo.distanceKm(point, centre)
             if km <= maxKm, best == nil || km < best!.1 { best = (key, km) }
         }
