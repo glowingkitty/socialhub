@@ -22,7 +22,29 @@ final class PostsDiscoveryUITests: XCTestCase {
         return app
     }
 
-    func testWidePublishAndCommentLinks() {
+    /// The compact "Your latest post" row above the feed (owner, 5 Dec 2026) whose label has `text`.
+    private func latestRow(_ app: XCUIApplication, containing text: String) -> XCUIElement {
+        app.buttons.matching(NSPredicate(format: "identifier == 'latest-own-row' AND label CONTAINS %@", text)).firstMatch
+    }
+
+    /// Click the latest own post's row: a text-only post opens in the post dialog with comments.
+    @discardableResult
+    private func openLatestOwnPost(_ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line) -> XCUIElement {
+        let row = app.buttons["latest-own-row"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "Missing latest own row", file: file, line: line)
+        row.click()
+        let dialog = element(app, "post-dialog")
+        XCTAssertTrue(dialog.waitForExistence(timeout: 5), "The latest own post did not open", file: file, line: line)
+        return dialog
+    }
+
+    private func closeLatestOwnPost(_ app: XCUIApplication) {
+        let dialog = element(app, "post-dialog")
+        dialog.buttons["Close post"].firstMatch.click()
+        XCTAssertTrue(dialog.waitForNonExistence(timeout: 5))
+    }
+
+    func testWidePublishAndLatestOwnPost() {
         continueAfterFailure = false
         for appearance in ["light", "dark"] {
             let app = launch(appearance)
@@ -32,6 +54,10 @@ final class PostsDiscoveryUITests: XCTestCase {
             let field = element(app, "post-text-input")
             XCTAssertTrue(field.waitForExistence(timeout: 5))
             XCTAssertTrue(pin.waitForExistence(timeout: 5))
+            XCTAssertTrue(latestRow(app, containing: "labelled the spare tools").exists)
+            XCTAssertFalse(element(app, "post-my-workbench-update").exists)
+            XCTAssertFalse(element(app, "post-comment-notice").exists)
+            XCTAssertFalse(app.buttons["older-own-posts"].exists)
             XCTAssertFalse(app.staticTexts["Your posts"].exists)
             XCTAssertFalse(element(app, "post-demo-post-balcony-morning").exists)
             XCTAssertFalse(app.buttons["share-post"].isEnabled)
@@ -40,12 +66,20 @@ final class PostsDiscoveryUITests: XCTestCase {
             app.buttons["toggle-grid"].click()
             XCTAssertTrue(element(app, "posts-grid").waitForExistence(timeout: 5))
             XCTAssertFalse(pin.exists)
-            let ownTile = app.buttons["post-tile-my-workbench-update"]
+            // One row of own media above the grid; own posts never again among the others'.
+            let ownGrid = element(app, "latest-own-grid")
+            XCTAssertTrue(ownGrid.waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["post-tile-my-workbench-update"].exists)
+            let ownTiles = ownGrid.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'post-tile-'")).allElementsBoundByIndex
+            XCTAssertTrue((1...3).contains(ownTiles.count), "\(ownTiles.count) own tiles")
             let next = app.buttons["post-tile-craft-night"]
-            XCTAssertTrue(ownTile.waitForExistence(timeout: 5))
             XCTAssertTrue(next.waitForExistence(timeout: 5))
-            XCTAssertEqual(ownTile.frame.width, next.frame.width, accuracy: 1)
-            XCTAssertLessThan(ownTile.frame.minX, next.frame.minX)
+            for tile in ownTiles {
+                XCTAssertEqual(tile.frame.minY, ownTiles[0].frame.minY, accuracy: 1)
+                XCTAssertEqual(tile.frame.width, next.frame.width, accuracy: 1)
+                XCTAssertEqual(app.buttons.matching(identifier: tile.identifier).count, 1, tile.identifier)
+            }
+            XCTAssertGreaterThan(next.frame.minY, ownTiles[0].frame.maxY)
             snapshot(window, "mac-\(appearance)-posts-pinned-grid")
             app.buttons["toggle-grid"].click()
 
@@ -54,7 +88,7 @@ final class PostsDiscoveryUITests: XCTestCase {
             field.typeText(fromPosts)
             app.buttons["share-post"].click()
             let pane = element(app, "context-pane")
-            XCTAssertTrue(pin.staticTexts[fromPosts].waitForExistence(timeout: 5))
+            XCTAssertTrue(latestRow(app, containing: fromPosts).waitForExistence(timeout: 5))
             XCTAssertFalse(pane.exists)
             snapshot(window, "mac-\(appearance)-own-post-published")
 
@@ -73,15 +107,17 @@ final class PostsDiscoveryUITests: XCTestCase {
             XCTAssertTrue(pane.staticTexts[fromPosts].waitForExistence(timeout: 5))
             snapshot(window, "mac-\(appearance)-own-profile-post-published")
             pane.buttons["profile-back"].click()
-            XCTAssertTrue(pin.staticTexts[fromProfile].waitForExistence(timeout: 5))
+            let row = latestRow(app, containing: fromProfile)
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
 
-            let notice = element(app, "post-comment-notice")
-            XCTAssertTrue(notice.waitForExistence(timeout: 5))
-            notice.click()
-            let comment = pane.staticTexts.containing(NSPredicate(format: "label CONTAINS 'bring my lamp'")).firstMatch
-            XCTAssertTrue(comment.waitForExistence(timeout: 5))
-            XCTAssertTrue(comment.isHittable)
+            // The row opens the post in place, with its comments; closing keeps the feed where it was.
+            let before = row.frame
+            let dialog = openLatestOwnPost(app)
+            XCTAssertTrue(dialog.descendants(matching: .any)
+                .matching(NSPredicate(format: "identifier BEGINSWITH 'comment-input-'")).firstMatch.waitForExistence(timeout: 5))
             snapshot(window, "mac-\(appearance)-own-post-comments")
+            closeLatestOwnPost(app)
+            XCTAssertEqual(row.frame.minY, before.minY, accuracy: 1)
             app.terminate()
         }
     }
@@ -100,7 +136,16 @@ final class PostsDiscoveryUITests: XCTestCase {
             field.click()
             field.typeText(caption)
             app.buttons["share-post"].click()
-            XCTAssertTrue(element(app, "latest-own-post").staticTexts[caption].waitForExistence(timeout: 5))
+            let row = latestRow(app, containing: caption)
+            XCTAssertTrue(row.waitForExistence(timeout: 5))
+            XCTAssertTrue(element(row, "latest-own-thumb").exists)
+            // A media post opens in the viewer, with its like button.
+            row.click()
+            let latestViewer = element(app, "media-viewer")
+            XCTAssertTrue(latestViewer.waitForExistence(timeout: 5))
+            XCTAssertTrue(app.buttons["media-like"].waitForExistence(timeout: 5))
+            app.buttons["close-media"].click()
+            XCTAssertTrue(latestViewer.waitForNonExistence(timeout: 5))
 
             app.buttons["my-profile"].click()
             let profile = element(app, "context-pane")
@@ -126,6 +171,7 @@ final class PostsDiscoveryUITests: XCTestCase {
             let app = launch(appearance)
             let window = app.windows.firstMatch
             XCTAssertTrue(window.waitForExistence(timeout: 10))
+            openLatestOwnPost(app)
             let actions = element(app, "post-actions-\(post)")
             XCTAssertTrue(actions.waitForExistence(timeout: 5))
             XCTAssertEqual(actions.buttons.count, 3)
@@ -141,6 +187,7 @@ final class PostsDiscoveryUITests: XCTestCase {
             snapshot(window, "mac-\(appearance)-posts-share")
             app.buttons["share-\(post)"].click()
             XCTAssertTrue(element(app, "post-share-link").waitForNonExistence(timeout: 5))
+            closeLatestOwnPost(app)
             app.buttons["open-filter"].click()
             let search = app.textFields["search-posts"]
             XCTAssertTrue(search.waitForExistence(timeout: 5))
@@ -166,6 +213,7 @@ final class PostsDiscoveryUITests: XCTestCase {
             let app = launch(appearance, extra: ["-SHPostPersistence", persistence])
             let window = app.windows.firstMatch
             XCTAssertTrue(window.waitForExistence(timeout: 10))
+            openLatestOwnPost(app)
             app.buttons["post-options-\(post)"].click()
             XCTAssertTrue(app.buttons["post-menu-audience"].waitForExistence(timeout: 5))
             app.buttons["post-menu-audience"].click()
@@ -205,19 +253,17 @@ final class PostsDiscoveryUITests: XCTestCase {
         }
     }
 
-    /// Post places and older own posts on the Mac (web posts-place.spec.ts): the place opens the
-    /// Posts map close up with that post's pin highlighted; "Show my older posts" opens the own
-    /// profile at the post after the latest one, whose place opens the profile's own map.
-    func testWidePostPlaceMapFocusAndOlderOwnPosts() {
+    /// Post places on the Mac (web posts-place.spec.ts): the place opens the Posts map close up
+    /// with that post's pin highlighted; an own post's place (on the own profile) opens the
+    /// profile's own map. "Show my older posts" is gone (owner, 5 Dec 2026).
+    func testWidePostPlaceMapFocusAndOwnProfileMap() {
         continueAfterFailure = false
         for appearance in ["light", "dark"] {
             let app = launch(appearance)
             let window = app.windows.firstMatch
             XCTAssertTrue(window.waitForExistence(timeout: 10))
-            let older = app.buttons["older-own-posts"]
-            XCTAssertTrue(older.waitForExistence(timeout: 5))
-            XCTAssertEqual(older.label, "Show my older posts")
-            snapshot(window, "mac-\(appearance)-posts-older-own-link")
+            XCTAssertTrue(app.buttons["latest-own-row"].firstMatch.waitForExistence(timeout: 5))
+            XCTAssertFalse(app.buttons["older-own-posts"].exists)
 
             let place = app.buttons["post-location-craft-night"]
             for _ in 0..<8 where !(place.exists && place.isHittable) { window.scroll(byDeltaX: 0, deltaY: -300) }
@@ -232,25 +278,26 @@ final class PostsDiscoveryUITests: XCTestCase {
             snapshot(window, "mac-\(appearance)-post-place-map-focus")
             app.buttons["toggle-map"].click()
             XCTAssertTrue(map.waitForNonExistence(timeout: 5))
+            app.terminate()
 
-            older.click()
-            XCTAssertTrue(element(app, "post-demo-post-balcony-morning").waitForExistence(timeout: 5))
-            XCTAssertFalse(element(app, "comment-input-demo-post-balcony-morning").exists)
-
-            // The older post's place opens the own profile's map (not the Posts map), its pin
-            // highlighted with the excerpt; hiding the map brings the post back.
-            app.buttons["post-location-demo-post-balcony-morning"].click()
-            let profileMap = element(app, "profile-posts-map")
+            // An older own post on the own profile: its place opens the own profile's map (not the
+            // Posts map), its pin highlighted with the excerpt; hiding the map brings the post back.
+            let own = launch(appearance, extra: ["-SHOpenURL", "socialhub://profile/own/posts/demo-post-balcony-morning"])
+            let ownWindow = own.windows.firstMatch
+            XCTAssertTrue(element(own, "post-demo-post-balcony-morning").waitForExistence(timeout: 10))
+            XCTAssertFalse(element(own, "comment-input-demo-post-balcony-morning").exists)
+            own.buttons["post-location-demo-post-balcony-morning"].click()
+            let profileMap = element(own, "profile-posts-map")
             XCTAssertTrue(profileMap.waitForExistence(timeout: 5))
-            let ownPin = app.buttons["map-pin-demo-post-balcony-morning"]
+            let ownPin = own.buttons["map-pin-demo-post-balcony-morning"]
             XCTAssertTrue(ownPin.waitForExistence(timeout: 5))
             XCTAssertTrue(ownPin.isSelected)
-            XCTAssertTrue(element(app, "focused-post-tip").label.contains("balcony seedlings"))
-            snapshot(window, "mac-\(appearance)-post-place-profile-map")
-            app.buttons.matching(identifier: "toggle-map").firstMatch.click()
+            XCTAssertTrue(element(own, "focused-post-tip").label.contains("balcony seedlings"))
+            snapshot(ownWindow, "mac-\(appearance)-post-place-profile-map")
+            own.buttons.matching(identifier: "toggle-map").firstMatch.click()
             XCTAssertTrue(profileMap.waitForNonExistence(timeout: 5))
-            XCTAssertTrue(element(app, "post-demo-post-balcony-morning").waitForExistence(timeout: 5))
-            app.terminate()
+            XCTAssertTrue(element(own, "post-demo-post-balcony-morning").waitForExistence(timeout: 5))
+            own.terminate()
         }
     }
 

@@ -11,7 +11,8 @@
 import XCTest
 
 final class PostActionsUITests: SocialHubUITestCase {
-    /// First discovery card (someone else's post) and the latest own post (the pinned card).
+    /// First discovery card (someone else's post) and the latest own post (a compact row above
+    /// the feed that opens the full card in the post dialog: LatestOwnPostUITests).
     let otherPost = "craft-night"
     let ownPost = "my-workbench-update"
 
@@ -95,8 +96,10 @@ final class PostActionsUITests: SocialHubUITestCase {
     func testDeleteOwnPostAsksFirstThenRemovesIt() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "posts")
-            let options = app.buttons["post-options-\(ownPost)"]
-            reveal(app, options)
+            openLatestOwnPost(app)
+            let dialog = element(app, "post-dialog")
+            waitFor(dialog)
+            let options = dialog.buttons["post-options-\(ownPost)"]
             waitFor(options)
             options.tap()
             let delete = app.buttons["post-menu-delete"]
@@ -117,6 +120,8 @@ final class PostActionsUITests: SocialHubUITestCase {
             app.buttons["post-delete-confirm"].tap()
             waitFor(app.staticTexts["Post deleted."])
             XCTAssertTrue(element(app, "post-\(ownPost)").waitForNonExistence(timeout: 5))
+            if dialog.exists { dialog.buttons["Close post"].firstMatch.tap() }
+            XCTAssertTrue(latestRow(app, containing: "labelled the spare tools").waitForNonExistence(timeout: 5))
             app.terminate()
         }
     }
@@ -124,8 +129,11 @@ final class PostActionsUITests: SocialHubUITestCase {
     func testBlockedOwnPostShowsTheNoteAndTheGuidelines() {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "posts", extra: ["-SHTestBlockedPost"])
-            let note = element(app, "post-status-\(ownPost)")
-            reveal(app, note)
+            // The blocked post is the latest own post: its card (and note) opens from the row.
+            openLatestOwnPost(app)
+            let dialog = element(app, "post-dialog")
+            waitFor(dialog)
+            let note = dialog.descendants(matching: .any).matching(identifier: "post-status-\(ownPost)").firstMatch
             waitFor(note)
             XCTAssertEqual(note.label, "Not published. It looks like a threat of violence. Only you can see it. Community Guidelines")
             snapshot(app, "\(device)-\(appearance)-post-blocked-note")

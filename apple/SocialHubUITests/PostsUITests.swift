@@ -104,7 +104,8 @@ final class PostsUITests: SocialHubUITestCase {
         app.buttons["toggle-grid"].tap()
         waitFor(element(app, "posts-grid"))
 
-        let tiles = ["my-workbench-update", "craft-night", "drawing", "studio-motion", "quiet-sunday"].map {
+        // Own posts are never in the others' grid (their own row above: LatestOwnPostUITests).
+        let tiles = ["craft-night", "drawing", "studio-motion", "quiet-sunday"].map {
             app.buttons["post-tile-\($0)"]
         }
         tiles.forEach { waitFor($0) }
@@ -127,7 +128,8 @@ final class PostsUITests: SocialHubUITestCase {
             }
         }
         XCTAssertFalse(app.buttons["post-tile-demo-post-balcony-morning"].exists)
-        XCTAssertTrue(tiles[3].label.hasPrefix("Open video post:"))
+        XCTAssertTrue(tiles[2].label.hasPrefix("Open video post:"))
+        XCTAssertFalse(app.buttons["post-tile-my-workbench-update"].exists)
 
         app.buttons["toggle-map"].tap()
         waitFor(element(app, "posts-map"))
@@ -135,7 +137,7 @@ final class PostsUITests: SocialHubUITestCase {
         app.buttons["toggle-map"].tap()
         waitFor(element(app, "posts-grid"))
 
-        tiles[1].tap()
+        tiles[0].tap()
         waitFor(element(app, "media-viewer"))
         app.buttons["media-view-post"].tap()
         waitFor(element(app, "post-detail"))

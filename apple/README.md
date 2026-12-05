@@ -178,6 +178,27 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- "Your latest post" as a compact row (5 Dec 2026, owner decision; web `LatestOwnPost.tsx`):
+  new `LatestOwnPostUITests` on iPhone and iPad in light and dark
+  (`testTextRowHeadingAndOpenInPlace`: heading in the city heading style, row at most avatar
+  47 + 16 pt, no thumbnail for the text-only fixture post, no "Lena commented on your post", the
+  row opens the post dialog with comments and closing keeps the row's frame;
+  `testGridShowsOneRowOfOwnMediaAndNoOwnTilesBelow`: one own media tile per column on one line,
+  none again in the others' grid, no tile for the text-only post;
+  `testMediaRowShowsThumbnailAndOpensViewer`: a published photo shows `latest-own-thumb` and
+  opens `media-viewer` with its like button). Screenshots `posts-latest-row`,
+  `posts-latest-row-media`, `posts-latest-open`, `posts-latest-grid`. Shared helpers
+  `latestRow(_:containing:)`, `openLatestOwnPost(_:)` and `assertOwnGridRow(_:)` (extension of
+  `SocialHubUITestCase`). Updated for the row: `PostsDiscoveryUITests`, `PostPlaceUITests`,
+  `AiMediaFilterUITests`, `PostsUITests.testMediaGridGeometryAndPostDetail` (no own tile in the
+  others' grid), `PostActionsUITests` (delete and blocked note in the post dialog),
+  `PostAuthorTapUITests` and `PostSharingUITests` (the own post's icons, share, options and
+  name in the post dialog the row opens), and the Mac `PostsDiscoveryUITests`
+  (`testWidePublishAndLatestOwnPost` replaces `testWidePublishAndCommentLinks`; own grid row;
+  the media row's thumbnail and viewer; `testWidePostPlaceMapFocusAndOwnProfileMap` replaces
+  `testWidePostPlaceMapFocusAndOlderOwnPosts`, the own profile map now reached by the own post
+  link; `posts-older-own-link` dropped).
+
 - Profile picture sizes (5 Dec 2026; web 1b3eff7, server/core 635f655): pictures are prepared in
   three sizes (`ProfileImageProcessing.preparePicture`; kit `ProfileImageSize`,
   `ProfileImageLimits.pictureSize`, `PreparedProfilePicture`) and sent as `profile_image_set
@@ -1199,7 +1220,9 @@ The named UI captures are `watch-link-device` and `watch-offline-chat`.
   the system photo picker (allowed 5); everything else (copy, steps, rules, lines, filters) matches.
 
 - Post places, one-tap share links and "Show my older posts" (29 Nov 2026, mirrors web
-  `2cf8f38`). Kit: `PostPlaces.swift` (`PlaceCandidate`, `PostPlaces.placeName` "Venue, City"
+  `2cf8f38`; "Show my older posts" and the "Lena commented on your post" link were removed on
+  5 Dec 2026: the latest own post is now a compact row that opens the post in place, and older
+  own posts are on the own profile, see "Your latest post" as a compact row above). Kit: `PostPlaces.swift` (`PlaceCandidate`, `PostPlaces.placeName` "Venue, City"
   when a named place is within 60 m else the city, `nearestKnownCity` within 40 km,
   `name(for:candidates:)` with the "Pinned spot" fallback, `placeText` so older "Exact spot"
   posts read "Near <city>", `showOnMapLabel`, the `knownCities` table of web `KNOWN_CITIES`,
@@ -1217,9 +1240,8 @@ The named UI captures are `watch-link-device` and `watch-offline-chat`.
   `post-location-<id>` for VoiceOver and keyboards, like the web's visually hidden button),
   `PostsMap` (centred close up on the focus, the focused pin with an accent ring, a 6 pt halo,
   15 % larger and drawn last, `isSelected` for tests), `PostsScreen` (focus cleared when the map
-  closes, the map's post dialog closes on a place tap, the muted underlined right-aligned
-  "Show my older posts" under "Your latest post" opening `OwnPostDestination(id:comments: false)`
-  at the post after the latest one), `PostShare.swift` (the link and QR at once as Share opens,
+  closes, the map's post dialog closes on a place tap; since 5 Dec 2026 "Your latest post" is a
+  compact row, `LatestOwnPost.swift`, with no older-posts link under it), `PostShare.swift` (the link and QR at once as Share opens,
   the cached link on the next open, the one-time warning with "Got it" beside the link, Stop
   sharing right there, "Make a new link" after stopping, failure line with "Try again"),
   `AppModel+PostSharing.swift` (caches every link; Stop sharing from the panel or the post menu,
@@ -1227,7 +1249,7 @@ The named UI captures are `watch-link-device` and `watch-offline-chat`.
   `PostSharingTests.testOneTapShareWordingAndTheSessionLinkCache`. New UI tests
   `PostPlaceUITests` (6: named spot, offline city, place → map focus + clear on close, place on a
   profile, older own posts, link independent of search; screenshots `post-place-map-focus`,
-  `posts-older-own-link`), updated `PostSharingUITests` (one tap in
+  `posts-older-own-link`; the older-posts cases and screenshot were removed on 5 Dec 2026), updated `PostSharingUITests` (one tap in
   `testPostActionsShareAndMapTimeScreenshots`, `testOnlyTheAuthorSharesAnEncryptedPostByLinkAndStoppingEndsIt`
   now covers the warning beside the link, "Got it", "Make a new link" and the same link on
   reopening; screenshot `post-share-one-tap-warning` replaces `post-share-encrypted-warning`;

@@ -7,6 +7,8 @@
 import XCTest
 
 final class PostAuthorTapUITests: SocialHubUITestCase {
+    /// The latest own post: a compact row above the Posts feed that opens its full card in the
+    /// post dialog (LatestOwnPostUITests), where its icons and name are.
     private let own = "my-workbench-update"
 
     override func setUp() {
@@ -128,6 +130,8 @@ final class PostAuthorTapUITests: SocialHubUITestCase {
 
     func testTheAudienceAndLinkIconsOpenTheirPanelsNeverTheProfile() {
         let app = launch(section: "posts", extra: ["-SHShareLinkWarned"])
+        openLatestOwnPost(app)
+        waitFor(element(app, "post-dialog"))
         let audience = app.buttons["post-audience-icon-\(own)"]
         reveal(app, audience)
         waitFor(audience)
@@ -158,12 +162,15 @@ final class PostAuthorTapUITests: SocialHubUITestCase {
         let name = app.buttons["post-author-\(own)"]
         reveal(app, name)
         tap("name", of: name)
+        XCTAssertTrue(element(app, "post-dialog").waitForNonExistence(timeout: 3), "the dialog gives way to the profile")
         waitFor(element(app, "own-profile"))
     }
 
     func testASharedLinkPostsAuthorOpensTheAuthorsProfile() {
         let persistence = UUID().uuidString
         let author = launch(section: "posts", extra: ["-SHShareLinkWarned", "-SHPostPersistence", persistence])
+        openLatestOwnPost(author)
+        waitFor(element(author, "post-dialog"))
         let share = author.buttons["share-\(own)"]
         reveal(author, share)
         share.tap()

@@ -21,10 +21,28 @@ final class PostSharingUITests: SocialHubUITestCase {
         app.descendants(matching: .any).matching(identifier: id).firstMatch
     }
 
+    /// The latest own post is a compact row above the Posts feed (owner, 5 Dec 2026); its full
+    /// card (actions, icons, options) is in the post dialog the row opens (LatestOwnPostUITests).
+    @discardableResult
+    private func openOwn(_ app: XCUIApplication) -> XCUIElement {
+        openLatestOwnPost(app)
+        let dialog = element(app, "post-dialog")
+        waitFor(dialog)
+        waitFor(element(app, "post-\(id)"))
+        return dialog
+    }
+
+    private func closeOwn(_ app: XCUIApplication) {
+        let dialog = element(app, "post-dialog")
+        dialog.buttons["Close post"].firstMatch.tap()
+        XCTAssertTrue(dialog.waitForNonExistence(timeout: 3))
+    }
+
     func testPostActionsShareAndMapTimeScreenshots() {
         continueAfterFailure = false
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "posts")
+            openOwn(app)
             let actions = element(app, "post-actions-\(id)")
             waitFor(actions)
             XCTAssertEqual(actions.buttons.count, 3)
@@ -33,9 +51,13 @@ final class PostSharingUITests: SocialHubUITestCase {
             XCTAssertLessThan(app.buttons["like-\(id)"].frame.midX, comment.frame.midX)
             XCTAssertLessThan(comment.frame.midX, share.frame.midX)
             XCTAssertEqual(comment.label, "1 · Lena")
+            // Opened from the row, the post starts with its comments showing; close them for the shot.
+            let reply = element(app, "comment-input-\(id)")
+            waitFor(reply)
+            comment.tap()
+            XCTAssertTrue(reply.waitForNonExistence(timeout: 3))
             snapshot(app, "\(device)-\(appearance)-posts-actions")
             comment.tap()
-            let reply = element(app, "comment-input-\(id)")
             waitFor(reply)
             share.tap()
             XCTAssertTrue(reply.waitForNonExistence(timeout: 3))
@@ -56,6 +78,7 @@ final class PostSharingUITests: SocialHubUITestCase {
             XCTAssertFalse(send.isEnabled)
             share.tap()
             XCTAssertTrue(panel.waitForNonExistence(timeout: 3))
+            closeOwn(app)
 
             app.buttons["open-filter"].tap()
             let search = app.textFields["search-posts"]
@@ -94,6 +117,7 @@ final class PostSharingUITests: SocialHubUITestCase {
     }
 
     private func openAudienceDialog(_ app: XCUIApplication) -> XCUIElement {
+        if !element(app, "post-dialog").exists { openOwn(app) }
         let options = app.buttons["post-options-\(id)"]
         reveal(app, options)
         waitFor(options)
@@ -111,6 +135,7 @@ final class PostSharingUITests: SocialHubUITestCase {
         continueAfterFailure = false
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "posts")
+            openOwn(app)
             // The author sees the audience as an icon of its own beside the name (not part of it).
             let label = app.buttons["post-audience-icon-\(id)"]
             reveal(app, label)
@@ -179,6 +204,7 @@ final class PostSharingUITests: SocialHubUITestCase {
         continueAfterFailure = false
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance, section: "posts")
+            openOwn(app)
             let share = app.buttons["share-\(id)"]
             reveal(app, share)
             share.tap()
@@ -294,6 +320,7 @@ final class PostSharingUITests: SocialHubUITestCase {
             // The sample post and its link survive the relaunch (a test repository on disk).
             let persistence = UUID().uuidString
             let author = launch(appearance: appearance, section: "posts", extra: ["-SHShareLinkWarned", "-SHPostPersistence", persistence])
+            openOwn(author)
             let share = author.buttons["share-\(id)"]
             reveal(author, share)
             share.tap()
@@ -342,6 +369,7 @@ final class PostSharingUITests: SocialHubUITestCase {
             XCTAssertFalse(element(viewer, "shared-visit").exists)
 
             // The author stops sharing: the same link no longer works.
+            openOwn(viewer)
             let options = viewer.buttons["post-options-\(id)"]
             reveal(viewer, options)
             options.tap()
@@ -383,6 +411,7 @@ final class PostSharingUITests: SocialHubUITestCase {
 
     func testTheLinkIconOpensTheSharePanelWithStopSharing() {
         let app = launch(section: "posts", extra: ["-SHShareLinkWarned"])
+        openOwn(app)
         let share = app.buttons["share-\(id)"]
         reveal(app, share)
         share.tap()
@@ -407,6 +436,11 @@ final class PostSharingUITests: SocialHubUITestCase {
             for text in ["Close friends", "People you have met", "Public", "● Met", "◎ Public"] {
                 XCTAssertFalse(other.staticTexts[text].exists, text)
             }
+            for _ in 0..<12 where !app.buttons["latest-own-row"].firstMatch.isHittable { app.swipeDown() }
+            openOwn(app)
+            let ownIcon = app.buttons["post-audience-icon-\(id)"].value as? String
+            XCTAssertEqual(ownIcon, "glyph:people")
+            closeOwn(app)
             for _ in 0..<12 where !app.buttons["post-audience"].isHittable { app.swipeDown() }
             let trigger = app.buttons["post-audience"]
             waitFor(trigger)
@@ -419,9 +453,8 @@ final class PostSharingUITests: SocialHubUITestCase {
                 XCTAssertEqual(option.value as? String, "glyph:\(glyph)", value)
             }
             if app.buttons["audience-public"].exists { XCTAssertEqual(app.buttons["audience-public"].value as? String, "glyph:globe") }
-            let own = app.buttons["post-audience-icon-\(id)"]
-            reveal(app, own)
-            XCTAssertEqual(own.value as? String, app.buttons["audience-met"].value as? String)
+            // The own (met) post's icon, read in the post dialog it opens in from its row.
+            XCTAssertEqual(ownIcon, app.buttons["audience-met"].value as? String)
             snapshot(app, "\(device)-\(appearance)-post-own-icons")
             app.terminate()
         }
@@ -429,13 +462,15 @@ final class PostSharingUITests: SocialHubUITestCase {
 
     func testPostsShowTheNameTheirAudienceSees() {
         let app = launch(section: "posts")
-        // A met post: the private name; the pinned latest own post (met): the own private name.
+        // A met post: the private name; the latest own post (met, opened from its row): the own private name.
+        openOwn(app)
+        let mine = app.buttons["post-author-\(id)"]
+        waitFor(mine)
+        XCTAssertTrue(mine.label.hasPrefix("Alex,"), mine.label)
+        closeOwn(app)
         let marco = app.buttons["post-author-craft-night"]
         reveal(app, marco)
         XCTAssertTrue(marco.label.hasPrefix("Marco,"), marco.label)
-        let mine = app.buttons["post-author-\(id)"]
-        reveal(app, mine)
-        XCTAssertTrue(mine.label.hasPrefix("Alex,"), mine.label)
         // A public post by Lena: her username.
         let lena = app.buttons["post-author-drawing"]
         reveal(app, lena)
