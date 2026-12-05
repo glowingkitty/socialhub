@@ -8,6 +8,7 @@ import "#lib/styles.css";
 import "#lib/overlays.css";
 import "#lib/themes.css";
 import "#lib/compact.css";
+import "#lib/landscape.css";
 import "#lib/test-motion.css";
 import { initDemo } from "#lib/demo";
 import { captureShareLink } from "#lib/share-link";

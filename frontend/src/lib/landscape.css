@@ -1,0 +1,220 @@
+/*
+ * Landscape and side safe areas (owner request, 5 Dec 2026).
+ *
+ * index.html uses viewport-fit=cover, so in landscape the page runs under the notch / Dynamic
+ * Island. The shell keeps its content and controls clear of the left/right insets; full-bleed
+ * surfaces (page background, profile header circle, maps, viewers) still reach the edges.
+ * Short landscape phones (height ≤ 500px) get a compact profile header, shorter event/space
+ * covers and a two-column share screen, so no header eats the whole height. Widths keep the
+ * usual breakpoints: a 932px landscape phone gets the side-by-side layout like any ≥ 900px window.
+ *
+ * Every rule is a no-op without insets and above 500px height, so desktop and portrait phones are
+ * unchanged. Apple: AppShell.swift (LandscapeLayout in SocialHubKit), ProfileHeaderView,
+ * ShareProfileScreen, GatheringDetailParts.
+ *
+ * `html:root` raises these above the component rules they adjust (lazy CSS chunks may load later).
+ */
+:root {
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+}
+html:root {
+  --filter-control-left: calc(10px + var(--safe-left));
+}
+@media (min-width: 900px) {
+  html:root { --filter-control-left: calc(28px + var(--safe-left)); }
+  html:root .menu.sc-appshell { left: calc(28px + var(--safe-left)); }
+}
+
+/* The section column (top bar and list) sits inside the side insets. */
+html:root .app-shell.sc-appshell {
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+html:root .menu.sc-appshell {
+  max-width: calc(100vw - 30px - var(--safe-left) - var(--safe-right));
+}
+@media (min-width: 261px) and (max-width: 899px) {
+  html:root .menu.sc-appshell { left: calc(15px + var(--safe-left)); }
+  html:root .app-shell > .add-fab.sc-appshell { right: calc(12px + var(--safe-right)); }
+}
+
+/* Phones: a detail page covers the screen; its content stays inside the insets (Share keeps its
+   full-bleed circles and insets its own column). */
+@media (max-width: 899px) {
+  html:root .context-pane.sc-appshell:not(.share-dialog) {
+    padding-left: var(--safe-left);
+    padding-right: var(--safe-right);
+  }
+  /* The curved header still reaches both screen edges. */
+  html:root :is(.context-pane, .shell-stage) .profile-header[data-component="ProfileHeader"] {
+    margin-left: calc(-1 * var(--safe-left));
+    margin-right: calc(-1 * var(--safe-right));
+    width: calc(100% + var(--safe-left) + var(--safe-right));
+  }
+}
+html:root .share-column[data-component="ShareProfile"] {
+  padding-left: calc(16px + var(--safe-left));
+  padding-right: calc(16px + var(--safe-right));
+}
+html:root .back-link[data-component="ShareProfile"] {
+  left: calc(20px + var(--safe-left));
+}
+
+/* A profile's floating view controls (list/grid, map, filter) clear the left inset too. */
+html:root .profile-view-section {
+  --profile-controls-left: calc(10px + var(--safe-left));
+}
+@media (min-width: 900px) {
+  html:root .profile-view-section { --profile-controls-left: calc(28px + var(--safe-left)); }
+  html:root .context-pane .profile-view-section { --profile-controls-left: calc(440px + var(--safe-left)); }
+}
+
+/* Side by side (≥ 900px): the list column starts after the left inset, the pane ends before the
+   right one, and the controls follow. */
+@media (min-width: 900px) {
+  html:root .app-shell.sc-appshell {
+    --row-edge: calc(24px + max(var(--safe-left), var(--safe-right)));
+  }
+  html:root .context-pane.sc-appshell,
+  html:root .context-pane.share-dialog.sc-appshell {
+    right: calc(var(--pane-gap) + var(--safe-right));
+    width: calc(100% - 430px - var(--pane-gap) - var(--safe-left) - var(--safe-right));
+  }
+  html:root .share-dialog.sc-appshell:not(.context-pane) {
+    left: calc(430px + var(--safe-left));
+    width: calc(100vw - 430px - var(--pane-gap) - var(--safe-left) - var(--safe-right));
+  }
+  html:root .app-shell.context-open > .nav-position.sc-appshell,
+  html:root .detail-open.sc-appshell > .nav-position {
+    left: calc(215px + var(--safe-left));
+  }
+  html:root .app-shell.context-open > .add-fab.sc-appshell {
+    left: calc(var(--safe-left) + 430px - 24px - 67px);
+  }
+  html:root .share-column[data-component="ShareProfile"] {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+  html:root .back-link[data-component="ShareProfile"] {
+    left: 24px;
+  }
+}
+
+/* Full-screen viewers: the image already fills the screen fitted (object-fit: contain); the
+   controls keep clear of the insets. */
+html:root .avatar-viewer :is(.av-top, .av-bottom) {
+  padding-left: max(16px, var(--safe-left));
+  padding-right: max(16px, var(--safe-right));
+}
+html:root .chat-media-viewer .cmv-footer[data-component] {
+  padding-left: max(1rem, var(--safe-left));
+  padding-right: max(1rem, var(--safe-right));
+}
+
+/* Short landscape phones: nothing above the content takes the whole height. */
+@media (orientation: landscape) and (max-height: 500px) {
+  /* Profile header: a smaller photo under a wide, flat circle, its centre on the circle's edge
+     like the portrait layout (photo top 64px, 110px photo, circle edge at 119px). The pane and
+     page rules this replaces are more specific, hence !important. */
+  html:root .profile-header[data-component="ProfileHeader"] {
+    padding-top: 64px !important;
+    padding-bottom: 18px !important;
+  }
+  html:root .header-circle[data-component="ProfileHeader"] {
+    width: max(1400px, 160%) !important;
+    height: 760px !important;
+    top: -641px !important;
+  }
+  html:root .portrait-wrap[data-component="ProfileHeader"],
+  html:root .portrait-wrap[data-component="ProfileHeader"] .portrait[data-component="ProfileHeader"] {
+    width: 110px;
+    height: 110px;
+  }
+  html:root h1[data-component="ProfileHeader"] {
+    margin-top: 10px;
+  }
+  /* Event and space covers: at most 45% of the height. */
+  html:root :is(.hero.sc-eventspage, .hero.sc-spacespage) {
+    height: min(12.5rem, 45dvh);
+  }
+  html:root :is(.panel-only.has-selection.sc-eventspage .hero, .panel-only.has-selection.sc-spacespage .hero) {
+    height: min(16rem, 45dvh);
+  }
+}
+/* Share on a full-screen short landscape phone: the QR code on the left, photo, name and contact
+   methods on the right (the side pane keeps one column; the QR code scales with its height). */
+@media (orientation: landscape) and (max-height: 500px) and (max-width: 899px) {
+  html:root .share-profile[data-component="ShareProfile"] {
+    --top: 52px;
+    --qr: clamp(112px, calc(100cqh - var(--top) - 28px - var(--invite-h) - var(--bottom) - 8px), 236px);
+    --portrait: clamp(56px, 32cqh, 120px);
+  }
+  html:root .share-column[data-component="ShareProfile"] {
+    display: grid;
+    grid-template-columns: max-content minmax(0, max-content);
+    grid-auto-rows: min-content;
+    column-gap: clamp(24px, 6cqw, 64px);
+    justify-content: center;
+    align-content: center;
+    justify-items: center;
+  }
+  html:root .share-column[data-component="ShareProfile"] > * {
+    grid-column: 2;
+  }
+  html:root .share-column[data-component="ShareProfile"] > .qr-block {
+    grid-column: 1;
+    grid-row: 1 / span 6;
+    align-self: center;
+  }
+  html:root .share-column[data-component="ShareProfile"] > .invite-row {
+    grid-column: 1;
+    grid-row: 7;
+  }
+  html:root .share-column[data-component="ShareProfile"] > .portrait-wrap {
+    margin-top: 0;
+  }
+  /* The bottom strip (pending requests) stays a thin band. */
+  html:root .bottom-circle[data-component="ShareProfile"] {
+    top: calc(100% - 56px);
+  }
+}
+/* Share in the narrow side pane of a short landscape phone (≥ 900px wide): one column that
+   scrolls instead of cutting off the name and contact methods. */
+@media (orientation: landscape) and (max-height: 500px) and (min-width: 900px) {
+  html:root .share-profile[data-component="ShareProfile"] {
+    overflow-y: auto;
+    --top: 58px;
+    --qr: 160px;
+    --portrait: 96px;
+  }
+  html:root .bottom-circle[data-component="ShareProfile"] {
+    top: calc(100% - 56px);
+  }
+  html:root .share-column[data-component="ShareProfile"] {
+    height: auto;
+    min-height: 100%;
+  }
+}
+/* Short landscape: the add-contact camera keeps room for its message (the page scrolls to the
+   search below it), and the call view shrinks its photo so name, status and controls fit. */
+@media (orientation: landscape) and (max-height: 500px) {
+  html:root .scanner.sc-addcontactpage {
+    --scan-camera-min: 15rem;
+  }
+  html:root .call-screen {
+    gap: 8px;
+    padding-left: calc(20px + var(--safe-left));
+    padding-right: calc(20px + var(--safe-right));
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  }
+  html:root .call-screen .call-avatar { width: 84px; height: 84px; }
+  html:root .call-screen .call-stage-avatar { width: 96px; height: 96px; }
+  html:root .call-screen .call-person h2 { font-size: 1.375rem; margin-top: 0; }
+  html:root .call-screen :is(.call-preview, .call-remote-tile) {
+    top: calc(env(safe-area-inset-top, 0px) + 64px);
+    height: 110px;
+  }
+  html:root .call-screen .call-preview { right: calc(12px + var(--safe-right)); width: 160px; }
+  html:root .call-screen .call-remote-tile { left: calc(12px + var(--safe-left)); width: 160px; }
+}
