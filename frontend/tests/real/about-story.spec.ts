@@ -175,8 +175,11 @@ test('About me story: public and private items; a connection sees all, a strange
   await page.goto('/#people');
   await signedIn(page, a);
   await connect(page, bPage, a, b);
+  // Reloaded each round: A's earlier met posts reach B with the "share earlier posts" grants.
   await expect.poll(async () => {
     await bPage.goto('/#people');
+    await bPage.reload();
+    await signedIn(bPage, b);
     await bPage.getByRole('button', { name: new RegExp(`^View ${a.username}`) }).first().click({ timeout: 20_000 });
     const pane = bPage.getByRole('region', { name: 'Profile details' });
     await pane.getByRole('tab', { name: 'About me', exact: true }).click({ timeout: 10_000 });
