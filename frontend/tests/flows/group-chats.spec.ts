@@ -115,7 +115,7 @@ test('skipping invite people makes a group with only you, ready to share by link
   const top = await log(page).evaluate((el) => el.scrollHeight);
   expect(top).toBeGreaterThan(0);
   await page.getByRole('link', { name: 'Group info for Just me' }).click();
-  await expect(info(page).getByText('1 member · end-to-end encrypted').or(info(page).getByText('1 members · end-to-end encrypted'))).toBeVisible();
+  await expect(info(page).getByText('1 member · end-to-end encrypted')).toBeVisible();
 });
 
 test('group info: rename, add, make admin, remove and leave, each with a line in the chat', async ({ page }) => {

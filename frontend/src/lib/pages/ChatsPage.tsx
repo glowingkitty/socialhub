@@ -967,7 +967,7 @@ export default function ChatsPage({
                       className={["sc-chatspage"].filter(Boolean).join(" ")}
                     >
                       {isGroup(selected) ? (
-                        `${selected.personIds.length + 1} members · Group info`
+                        `${selected.personIds.length + 1} ${selected.personIds.length ? "members" : "member"} · Group info`
                       ) : selected.request?.state === "pending" ? (
                         <span className="sc-chatspage request-status" data-testid="request-chat-status">Request sent · waiting for {selected.title.trim().split(/\s+/)[0]}</span>
                       ) : chatMetAt(selected) ? (

@@ -464,7 +464,7 @@ struct GroupInfoView: View {
                     } else {
                         Text(chat.title).font(.lexend(18.4, .bold)).foregroundStyle(theme.ink).multilineTextAlignment(.center)
                             .accessibilityAddTraits(.isHeader).accessibilityIdentifier("group-info-name")
-                        Text("\(members.count) members · end-to-end encrypted").font(.lexend(12)).foregroundStyle(theme.muted)
+                        Text("\(members.count) \(members.count == 1 ? "member" : "members") · end-to-end encrypted").font(.lexend(12)).foregroundStyle(theme.muted)
                     }
                     if admin && !renaming {
                         HStack(spacing: 8) {
