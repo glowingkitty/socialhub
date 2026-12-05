@@ -1,6 +1,18 @@
 # Separate Vercel UI testing project
 
-## Current staging deployment, 4 December 2026 (profile and message request corrections)
+## Current staging deployment, 5 December 2026 (voice messages: hold to record)
+
+Browser bundle `index-ChFm8bb5.js` (`dpl_45kGL9oSefZJUMjwVDmtndsMpxBv`), web only; the Rust API stays
+at `4b48877`. Built from `821ae88`: the deployed revision `8a97ae2` plus only the voice web files of
+`5f993ac` (`chat-files.ts`, `voice-hold.ts`, `voice-session.ts`, `MessageComposer.*`, `ChatFiles.*`),
+so other chats' undeployed server and web changes stay out (worktree `.local/staging/wt-voice`,
+script `.local/staging/deploy-voice-hold.sh`, rollback image `socialhub-staging-web:before-voice-hold`).
+Hold the microphone to record, release sends, slide left cancels, slide up locks; a tap shows "Hold
+to record"; 5-minute soft limit; the waveform fits the bubble; a failed send shows its reason and
+code ([chat-files.md](../specs/chat-files.md)). `E2B frontend passed da53e82ff818 1m41s`,
+`E2B playwright passed da53e82ff818 1m38s` (the same seven web files).
+
+## Earlier staging deployment, 4 December 2026 (profile and message request corrections)
 
 Browser bundle `index-DVxbt7DW.js` (`dpl_DZBoqg3rMdc64jVLiPXjYCYn4ANu`) and the Rust API at
 `4b48877` (migration `0039_synthetic_accounts`) apply the owner's corrections to
