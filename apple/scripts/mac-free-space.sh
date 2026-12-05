@@ -199,6 +199,13 @@ while IFS= read -r tree; do
         remove "$dir" "ignored build output"
       fi
     done
+  # DerivedData of hang measurements (apple/scripts/perf-hangs.sh --out <repo>/.local/perf-*); the
+  # results and logs beside it stay.
+  for dir in "$tree"/.local/perf-*/dd; do
+    if [[ -d "$dir" ]] && git -C "$tree" check-ignore -q -- "${dir#"$tree"/}" 2>/dev/null; then
+      remove "$dir" "hang measurement build"
+    fi
+  done
   # The completed XCFramework is the only one Xcode links into the apps. The loose
   # libraries and their Cargo build cache can be regenerated independently.
   for core_output in device simulator macos watch watch-simulator rust slices; do

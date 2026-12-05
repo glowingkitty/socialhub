@@ -20,6 +20,7 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 mkdir -p "$out"
+trap 'rm -rf "$out/dd"' EXIT # several GB on a small disk; results and logs stay
 mac_ensure_xcodegen
 xcodegen generate --spec apple/project.yml >/dev/null
 if [[ -n "$device" ]]; then
@@ -44,7 +45,12 @@ if (( trace )); then
 fi
 TEST_RUNNER_SH_PERF_UI_TESTS=1 "${build[@]}" test-without-building -only-testing:SocialHubUITests/PerfHangUITests \
   >"$out/test.log" 2>&1 || echo "the UI test reported failures (see $out/test.log)"
-(( trace )) && { wait "$tracer" || echo "xctrace failed (see $out/xctrace.log)"; }
+if (( trace )); then
+  # xctrace can hang while saving an --all-processes trace; don't hold the Xcode lock for it.
+  for _ in $(seq 1 72); do kill -0 "$tracer" 2>/dev/null || break; sleep 5; done
+  kill -INT "$tracer" 2>/dev/null && { sleep 60; kill -9 "$tracer" 2>/dev/null || true; }
+  wait "$tracer" || echo "xctrace failed (see $out/xctrace.log)"
+fi
 if [[ -n "$device" ]]; then
   xcrun devicectl device copy from --device "$device" --domain-type appDataContainer --domain-identifier dev.socialhub.app \
     --source Documents/hangs.log --destination "$out/hangs.log" >/dev/null
