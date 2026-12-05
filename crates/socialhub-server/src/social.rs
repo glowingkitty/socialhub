@@ -928,40 +928,51 @@ async fn disconnect(
     let a = current_device(&s, &h).await?;
     opaque_id(&peer)?;
     let mut tx = s.pool.begin().await?;
-    let mut ids = [a.id.clone(), peer.clone()];
-    ids.sort();
-    for i in &ids {
-        account(&mut tx, i, true).await?;
+    if !end_connection(&mut tx, &a.id, &peer).await? {
+        return Err(ApiError::unavailable());
     }
-    for (owner, peer) in [(&a.id, &peer), (&peer, &a.id)] {
-        connection(&mut tx, owner, peer)
-            .await?
-            .filter(|c| c.active)
-            .ok_or_else(ApiError::unavailable)?;
-        let min = latest(&mut tx, owner, "met")
+    tx.commit().await?;
+    Ok(Json(
+        json!({"disconnected":true,"rotation_required":true,"old_copies_recalled":false}),
+    ))
+}
+/// Ends an active connection in both directions (disconnect, block): both rows become
+/// inactive and both people's minimum audience versions go up, so their next private posts use
+/// keys the other never receives. `false` (nothing changed) when they were not connected.
+/// Runs in the caller's transaction.
+pub(crate) async fn end_connection(c: &mut PgConnection, a: &str, b: &str) -> Result<bool> {
+    let mut ids = [a, b];
+    ids.sort();
+    for i in ids {
+        account(c, i, true).await?;
+    }
+    for (owner, peer) in [(a, b), (b, a)] {
+        if !connected(c, owner, peer).await? {
+            return Ok(false);
+        }
+    }
+    for (owner, peer) in [(a, b), (b, a)] {
+        let min = latest(c, owner, "met")
             .await?
             .map(|e| e.version)
             .unwrap_or(0)
             + 1;
         // Always rotate close friends too: rotating only for close friends would tell the
         // server who was one.
-        let close = latest(&mut tx, owner, "close")
+        let close = latest(c, owner, "close")
             .await?
             .map(|e| e.version + 1)
             .unwrap_or(1);
-        sqlx::query("UPDATE accounts SET met_min_version=greatest(met_min_version,$1),close_min_version=greatest(close_min_version,$2)WHERE id=$3").bind(min).bind(close).bind(owner).execute(&mut *tx).await?;
+        sqlx::query("UPDATE accounts SET met_min_version=greatest(met_min_version,$1),close_min_version=greatest(close_min_version,$2)WHERE id=$3").bind(min).bind(close).bind(owner).execute(&mut *c).await?;
         sqlx::query(
             "UPDATE connections SET active=false,close=false WHERE owner_id=$1 AND peer_id=$2",
         )
         .bind(owner)
         .bind(peer)
-        .execute(&mut *tx)
+        .execute(&mut *c)
         .await?;
     }
-    tx.commit().await?;
-    Ok(Json(
-        json!({"disconnected":true,"rotation_required":true,"old_copies_recalled":false}),
-    ))
+    Ok(true)
 }
 /// The server no longer stores who is a close friend: clients keep that list end-to-end
 /// encrypted and rotate the close-friends key themselves (docs/specs/posting.md).

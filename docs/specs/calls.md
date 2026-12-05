@@ -88,6 +88,10 @@ lines), `crates/socialhub-server/src/calls.rs` (rules, signal relay, TURN creden
 - **Connections only**: both people must have an active connection (QR in person, or an
   accepted request). Removing a connection (the app's block) ends the ability to call at once,
   and the server refuses calls from anyone who is not a connection (`403 not_connected`).
+- **Blocks** (docs/specs/message-requests.md "Block"): a block ends the connection. A call from
+  the blocked person still starts as usual for them but never rings the blocker (no push, no
+  VoIP push, no poll entry, no signals) and rings out unanswered; the blocker calling the person
+  they blocked gets `403 blocked`.
 - **Guests** (account-free devices) call their connections like accounts do: voice and video,
   either direction.
 - Suspended accounts cannot call (`403 account_suspended`, same as messages).

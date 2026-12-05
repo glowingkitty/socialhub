@@ -88,7 +88,7 @@ ops in `crates/socialhub-web-core/src/lib.rs` (also used by the Apple bridge). W
   marked as disclosed by the recipient; the server can't verify it). **Block** stores a
   server-side block (`account_blocks`): the blocked person's requests disappear, they can't send
   new ones, and neither sees the other in the directory. Blocks still also live in the encrypted
-  preferences.
+  preferences. What else a block does is in "Block" below.
 - **Settings → Privacy and security → "Allow message requests from people you haven't met"**
   (default on). Off: the Message button is hidden on your public profile for people you haven't
   met, and the server refuses new requests (`403 message_requests_off`, the same answer as for a
@@ -101,6 +101,33 @@ ops in `crates/socialhub-web-core/src/lib.rs` (also used by the Apple bridge). W
   app is registered and Settings → Notifications → Email → New message requests is on (default
   on), at most one per hour.
 
+## Block
+
+Owner decision, 5 Dec 2026. A block (from a request card, a profile or a 1:1 chat) is one-sided:
+the blocker knows, the blocked person is never told. When A blocks B:
+
+1. **The connection ends**, in both directions and in the same transaction as the block, exactly
+   like a disconnect (`DELETE /connections/{id}`): both rows become inactive and both people's
+   minimum met and close-friends audience versions go up. The answer then carries
+   `"rotation_required": true` and the core rotates A's audience keys at once (B's rotate before
+   B's next private post, as after any disconnect).
+2. **Message requests**: a pending request either way is silently declined (B keeps seeing
+   "pending"; sending again gives the same request), and B can't send A a new one
+   (`403 message_requests_off`, the same answer as requests turned off).
+3. **1:1 messages**: B's messages in a 1:1 chat with A get the normal success answer
+   (`{id, sequence, duplicate, created_at}`) but stay with B's own devices: the server stores them
+   with B as the only destination, so A's devices never list them and they count for no reply
+   reminder. A 1:1 chat B opens with A after the block is left out of A's chat list. A can't
+   message B: `403 blocked`. Only application messages are affected; MLS commits and welcomes
+   still flow so the chat keeps working after an unblock.
+4. **Calls**: B's call to A starts like any call (same answer, `ringing`) but never rings: no web
+   push, no VoIP push, no entry in A's call poll, no relayed signals, no missed-call push. It
+   rings out on B's side as a call nobody answered. A calling B: `403 blocked`.
+5. **Unblock** (`DELETE /blocks/{id}`) only removes the block. It never reconnects them; B's
+   messages sent during the block stay hidden; a declined request stays declined (Undo in
+   Declined message requests brings it back).
+6. **Group chats** are unaffected: both stay members and see each other's group messages and calls.
+
 ## API
 
 - `GET /public/people?near=lat,lon&offset=0&limit=24` → `{"people":[{id, username, name, city,
@@ -112,20 +139,28 @@ ops in `crates/socialhub-web-core/src/lib.rs` (also used by the Apple bridge). W
 - `GET /message-requests?declined=true` → `{"incoming":[…],"outgoing":[…]}`; incoming rows carry
   the sender's public fields and receiving key, outgoing rows show a decline as `pending`.
 - `POST /message-requests/{id}/accept|decline|restore`, `PUT /message-requests/{id}/chat {"chat_id"}`.
-- `POST /blocks {"account_id"}`, `DELETE /blocks/{id}`, `GET /blocks`.
+- `POST /blocks {"account_id"}` → `{"blocked", "disconnected", "rotation_required"}`
+  (`disconnected` and `rotation_required` are `true` when the block ended a connection);
+  `DELETE /blocks/{id}` → `{"unblocked"}` (never reconnects); `GET /blocks` → `{"blocked":[ids]}`.
+- `403 blocked`: the blocker sending into a 1:1 chat with, or calling, the person they blocked.
 - Reports: `target_kind: "message_request"`, `target_id` = request id, evidence `text`.
 - Core ops: `directory {near?, offset?}`, `directory_person {id}`, `public_profile`,
   `public_profile_set {name, city, city_point}`, `discovery_settings`, `discovery_settings_set`,
   `message_request_send {recipient_id, text}`, `message_requests {declined?}`,
   `message_request_accept {id}` (→ `{chat_id}`), `message_request_decline`,
-  `message_request_restore`, `block {id}`, `unblock {id}`.
+  `message_request_restore`, `block {id}` (→ the server answer, plus `audiences` when the core
+  rotated keys after `rotation_required`), `unblock {id}`.
 
 ## Tests
 
 - Server: `crates/socialhub-server/tests/message_requests.rs` (directory fields, order and
   exclusions, pagination, hide setting, ciphertext only, limits, decline/undo/re-send, setting
-  off, block, accept unlocks the chat without a connection, report).
-- Core unit tests in `message_requests.rs` (seal/open, padding, context binding).
+  off, block, accept unlocks the chat without a connection, report) and
+  `crates/socialhub-server/tests/blocks.rs` (block ends the connection both ways with rotation,
+  hidden 1:1 messages with a normal answer, silent calls, `403 blocked` for the blocker, requests
+  declined and refused, unblock never reconnects, groups unaffected).
+- Core unit tests in `message_requests.rs` (seal/open, padding, context binding, block rotates
+  keys when the server asks).
 - Web: `tests/unit/public-directory.spec.ts`, `tests/components/message-request-cards.spec.ts`,
   `tests/real/message-requests.spec.ts` (three browsers against the real server).
 - Apple: `apple/README.md` "Written but unrun".

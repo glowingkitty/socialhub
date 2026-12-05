@@ -292,8 +292,8 @@ async fn wake_delete(
 /// (`None` when the account wrote last). Only chat messages count, not membership changes.
 pub const WAITING_SQL: &str = "
 SELECT m.account_id, m.conversation_id, o.own_sequence,
-  (SELECT min(c.created_at) FROM chat_messages c WHERE c.conversation_id=m.conversation_id AND c.kind='application' AND c.sender_id<>m.account_id AND c.sequence>o.own_sequence AND c.expires_at>now()) AS waiting_since,
-  (SELECT max(c.sequence) FROM chat_messages c WHERE c.conversation_id=m.conversation_id AND c.kind='application' AND c.sender_id<>m.account_id AND c.sequence>o.own_sequence AND c.expires_at>now()) AS last_incoming
+  (SELECT min(c.created_at) FROM chat_messages c WHERE c.conversation_id=m.conversation_id AND c.kind='application' AND c.sender_id<>m.account_id AND (c.destination_id IS NULL OR c.destination_id=m.account_id) AND c.sequence>o.own_sequence AND c.expires_at>now()) AS waiting_since,
+  (SELECT max(c.sequence) FROM chat_messages c WHERE c.conversation_id=m.conversation_id AND c.kind='application' AND c.sender_id<>m.account_id AND (c.destination_id IS NULL OR c.destination_id=m.account_id) AND c.sequence>o.own_sequence AND c.expires_at>now()) AS last_incoming
 FROM conversation_members m
 CROSS JOIN LATERAL (SELECT coalesce(max(c.sequence),0) AS own_sequence FROM chat_messages c WHERE c.conversation_id=m.conversation_id AND c.kind='application' AND c.sender_id=m.account_id) o
 WHERE m.active";
