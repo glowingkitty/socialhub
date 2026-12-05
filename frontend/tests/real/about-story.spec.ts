@@ -115,6 +115,14 @@ test('About me story: public and private items; a connection sees all, a strange
   page.on('request', (request) => requests.push(request));
   await signUp(page, a);
   await entitle(a);
+  // B connects first, so A's met post is sealed for B when it is published.
+  const second = await browser.newContext();
+  const bPage = await second.newPage();
+  await signUp(bPage, b);
+  await entitle(b);
+  await connect(page, bPage, a, b);
+  await page.reload();
+  await signedIn(page, a);
 
   await publishPhoto(page, MET_PHOTO, 'met', await png(page, ['#2f6f8f', '#e0a23a']));
   await publishPhoto(page, PUBLIC_PHOTO, 'public', await png(page, ['#c45a3c', '#5a8f52']));
@@ -167,15 +175,6 @@ test('About me story: public and private items; a connection sees all, a strange
   await page.screenshot({ path: info.outputPath('own-story.png'), fullPage: true });
 
   // B, connected: everything, in A's order (the private items decrypted on B's device).
-  const second = await browser.newContext();
-  const bPage = await second.newPage();
-  await signUp(bPage, b);
-  await entitle(b);
-  // Back to the shell (the profile route's page covers the header buttons).
-  await page.goto('/#people');
-  await signedIn(page, a);
-  await connect(page, bPage, a, b);
-  // Reloaded each round: A's earlier met posts reach B with the "share earlier posts" grants.
   await expect.poll(async () => {
     await bPage.goto('/#people');
     await bPage.reload();
