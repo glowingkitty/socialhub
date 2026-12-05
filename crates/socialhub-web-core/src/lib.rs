@@ -722,7 +722,13 @@ impl<T: Transport + Clone> Session<T> {
             "directory_person" => self.authed(|c| c.directory_person(arg(args, "id")?))?,
             "public_profile" => self.authed(|c| c.public_profile())?,
             "public_profile_set" => {
-                let body = json!({"name":args["name"],"city":args["city"],"city_point":args["city_point"]});
+                // Only the fields sent change (name, city, its centre, "about me", public links).
+                let mut body = json!({});
+                for key in ["name", "city", "city_point", "about", "links"] {
+                    if let Some(v) = args.get(key) {
+                        body[key] = v.clone();
+                    }
+                }
                 self.authed(|c| c.set_public_profile(body.clone()))?
             }
             "discovery_settings" => self.authed(|c| c.discovery_settings())?,

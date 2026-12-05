@@ -32,6 +32,20 @@ pub const PAGE: i64 = 48;
 pub const MAX_OFFSET: i64 = 1000;
 pub const NAME_CHARS: usize = 40;
 pub const CITY_CHARS: usize = 80;
+/// The public "about me" text (moderated before it is saved).
+pub const ABOUT_CHARS: usize = 500;
+/// Messenger links marked public (the rest stay in the encrypted private profile).
+pub const MAX_PUBLIC_LINKS: usize = 8;
+const LINK_CHARS: usize = 300;
+const LINK_PLATFORMS: [&str; 7] = [
+    "signal",
+    "telegram",
+    "whatsapp",
+    "instagram",
+    "phone",
+    "email",
+    "link",
+];
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -95,6 +109,8 @@ struct Row {
     message_requests_open: bool,
     receiving_public_key: String,
     signing_public_key: String,
+    about: Option<String>,
+    links: Option<Value>,
 }
 impl Row {
     fn view(self, keys: bool) -> Value {
@@ -108,7 +124,13 @@ impl Row {
             "signing_public_key": self.signing_public_key,
         });
         if keys {
+            // One person's public profile: also the public "about me" and public links.
             v["receiving_public_key"] = json!(self.receiving_public_key);
+            v["about"] = json!(self.about);
+            v["links"] = self
+                .links
+                .filter(|l| l.is_array())
+                .unwrap_or_else(|| json!([]));
         }
         v
     }
@@ -130,7 +152,9 @@ SELECT * FROM (
          END AS distance,
          image.version AS photo_version, background.version AS background_version,
          background.crop::jsonb AS background_crop,
-         a.message_requests_open, a.receiving_public_key, a.signing_public_key, a.created_at
+         a.message_requests_open, a.receiving_public_key, a.signing_public_key, a.created_at,
+         nullif(left(a.public_profile::jsonb->>'about', 500), '') AS about,
+         a.public_profile::jsonb->'links' AS links
   FROM accounts a
   LEFT JOIN profile_images image ON image.account_id = a.id AND image.kind = 'public'
   LEFT JOIN profile_images background ON background.account_id = a.id AND background.kind = 'background'
@@ -241,6 +265,8 @@ fn own_view(a: &Account) -> Value {
         "city": p["city"].as_str().filter(|v| !v.is_empty()),
         "city_point": city_point(p).map(|(lat, lon)| json!([lat, lon])),
         "username": a.username,
+        "about": p["about"].as_str().filter(|v| !v.is_empty()),
+        "links": p["links"].as_array().cloned().unwrap_or_default(),
     })
 }
 async fn own(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
@@ -248,15 +274,71 @@ async fn own(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     Ok(Json(own_view(&a)))
 }
 
+/// A field that was sent (`Some(None)` for `null`) versus one left out (`None`).
+fn sent<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> std::result::Result<Option<Option<T>>, D::Error> {
+    Option::<T>::deserialize(d).map(Some)
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PublicProfile {
-    name: Option<String>,
-    city: Option<String>,
-    city_point: Option<[f64; 2]>,
+    #[serde(default, deserialize_with = "sent")]
+    name: Option<Option<String>>,
+    #[serde(default, deserialize_with = "sent")]
+    city: Option<Option<String>>,
+    #[serde(default, deserialize_with = "sent")]
+    city_point: Option<Option<[f64; 2]>>,
+    #[serde(default, deserialize_with = "sent")]
+    about: Option<Option<String>>,
+    #[serde(default, deserialize_with = "sent")]
+    links: Option<Option<Vec<PublicLink>>>,
 }
-/// Set the public display name and city (both optional; empty clears). Only these keys of
-/// `accounts.public_profile` change; interests and anything else stay.
+
+/// A messenger link the owner marked public: the contact model's shape, reduced.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PublicLink {
+    platform: String,
+    raw: String,
+    #[serde(default)]
+    href: Option<String>,
+    #[serde(default)]
+    label: Option<String>,
+}
+
+fn clean_link(l: PublicLink) -> Result<Value> {
+    let bad = || ApiError::invalid("invalid_public_link");
+    let short = |v: &str| {
+        !v.trim().is_empty() && v.chars().count() <= LINK_CHARS && !v.chars().any(char::is_control)
+    };
+    if !LINK_PLATFORMS.contains(&l.platform.as_str()) || !short(&l.raw) {
+        return Err(bad());
+    }
+    let href = match l.href.as_deref().map(str::trim).filter(|v| !v.is_empty()) {
+        Some(h) => {
+            let scheme_ok = ["https://", "http://", "tel:", "mailto:", "sms:", "sgnl://"]
+                .iter()
+                .any(|p| h.to_ascii_lowercase().starts_with(p));
+            if !scheme_ok || !short(h) {
+                return Err(bad());
+            }
+            Some(h.to_owned())
+        }
+        None => None,
+    };
+    let label = l.label.filter(|v| !v.trim().is_empty());
+    if label.as_deref().is_some_and(|v| !short(v)) {
+        return Err(bad());
+    }
+    Ok(json!({"platform": l.platform, "raw": l.raw.trim(), "href": href, "label": label}))
+}
+
+/// Set the public display name, city, "about me" and public links. Every field is optional:
+/// a field left out keeps its value, `null` or an empty value clears it. Only these keys of
+/// `accounts.public_profile` change; interests and anything else stay. A new "about me" text
+/// goes through the same text check as public posts and is only saved when it passes.
 async fn set_own(
     State(s): State<AppState>,
     h: HeaderMap,
@@ -272,14 +354,56 @@ async fn set_own(
         }
         Ok(v)
     };
-    let name = clean(d.name, NAME_CHARS)?;
-    let city = clean(d.city, CITY_CHARS)?;
-    let point = match (d.city_point, &city) {
-        (Some([lat, lon]), Some(_)) => {
-            Some(rounded(lat, lon, 2).ok_or_else(|| ApiError::invalid("invalid_public_profile"))?)
+    let name = d.name.map(|v| clean(v, NAME_CHARS)).transpose()?;
+    let city = d.city.map(|v| clean(v, CITY_CHARS)).transpose()?;
+    // A city without its centre (or a cleared city) clears the centre too.
+    let point = match (&city, d.city_point.flatten()) {
+        (Some(Some(_)), Some([lat, lon])) => {
+            Some(Some(rounded(lat, lon, 2).ok_or_else(|| {
+                ApiError::invalid("invalid_public_profile")
+            })?))
         }
-        _ => None,
+        (Some(_), _) => Some(None),
+        (None, Some([lat, lon])) => {
+            Some(Some(rounded(lat, lon, 2).ok_or_else(|| {
+                ApiError::invalid("invalid_public_profile")
+            })?))
+        }
+        (None, None) => d.city_point.map(|_| None),
     };
+    let about = match d.about {
+        None => None,
+        Some(v) => {
+            let v = v.map(|v| v.trim().to_owned()).filter(|v| !v.is_empty());
+            if v.as_deref().is_some_and(|v| {
+                v.chars().count() > ABOUT_CHARS || v.chars().any(|c| c.is_control() && c != '\n')
+            }) {
+                return Err(ApiError::invalid("invalid_public_about"));
+            }
+            Some(v)
+        }
+    };
+    let links = match d.links {
+        None => None,
+        Some(list) => {
+            let list = list.unwrap_or_default();
+            if list.len() > MAX_PUBLIC_LINKS {
+                return Err(ApiError::invalid("too_many_public_links"));
+            }
+            Some(
+                list.into_iter()
+                    .map(clean_link)
+                    .collect::<Result<Vec<_>>>()?,
+            )
+        }
+    };
+    // The public "about me" text: the same text check as public posts, only when it changed.
+    if let Some(Some(text)) = &about {
+        let current = a.public_profile["about"].as_str().unwrap_or("");
+        if current != text {
+            check_about(&s, text).await?;
+        }
+    }
     let mut tx = s.pool.begin().await?;
     let mut profile: Value =
         sqlx::query_scalar("SELECT public_profile::jsonb FROM accounts WHERE id=$1 FOR UPDATE")
@@ -290,15 +414,31 @@ async fn set_own(
         profile = json!({});
     }
     let o = profile.as_object_mut().expect("object");
-    for (key, value) in [
-        ("name", name.map(Value::from)),
-        ("city", city.map(Value::from)),
-        ("city_point", point.map(|(lat, lon)| json!([lat, lon]))),
-    ] {
-        match value {
-            Some(v) => o.insert(key.into(), v),
-            None => o.remove(key),
-        };
+    let changes: [(&str, Option<Option<Value>>); 5] = [
+        ("name", name.map(|v| v.map(Value::from))),
+        ("city", city.map(|v| v.map(Value::from))),
+        (
+            "city_point",
+            point.map(|v| v.map(|(lat, lon)| json!([lat, lon]))),
+        ),
+        ("about", about.map(|v| v.map(Value::from))),
+        (
+            "links",
+            links.map(|v| {
+                Some(Value::from(v)).filter(|l| l.as_array().is_some_and(|l| !l.is_empty()))
+            }),
+        ),
+    ];
+    for (key, change) in changes {
+        match change {
+            None => {}
+            Some(Some(v)) => {
+                o.insert(key.into(), v);
+            }
+            Some(None) => {
+                o.remove(key);
+            }
+        }
     }
     sqlx::query("UPDATE accounts SET public_profile=$2::json WHERE id=$1")
         .bind(&a.id)
@@ -311,6 +451,21 @@ async fn set_own(
         ..a
     };
     Ok(Json(own_view(&a)))
+}
+
+/// The public "about me" must pass the community guidelines check (no strike for a refusal;
+/// nothing is saved). Without a configured checker nothing public is saved unchecked.
+async fn check_about(s: &AppState, text: &str) -> Result<()> {
+    use crate::moderation::Outcome;
+    let unavailable = || ApiError::new(503, "about_check_unavailable");
+    let verdict = crate::moderation_flow::check(s, "public_about", text, vec![])
+        .await
+        .map_err(|_| unavailable())?;
+    match verdict.outcome {
+        Outcome::Allow => Ok(()),
+        Outcome::Review if verdict.provider == "none" => Err(unavailable()),
+        _ => Err(ApiError::new(422, "about_guidelines")),
+    }
 }
 
 async fn settings_view(s: &AppState, id: &str) -> Result<Value> {
