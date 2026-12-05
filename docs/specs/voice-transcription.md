@@ -70,9 +70,10 @@ Marco's correction of 5 Dec 2026 (verified owner message) replaces the first ver
 ## Status and implementation decisions (5 Dec 2026)
 
 Implemented in the Apple app (iOS, iPadOS, macOS; written, built only on the Mac for TestFlight,
-tests written but unrun per the owner rule). Not yet: the bubble design (the parent chat owns
-`ChatFileViews.swift` and renders it on the seam below), the web note, D. Calls (another chat; the
-reusable `VozLiveTranscriber` is ready for it). How Voz is wired and why:
+tests written but unrun per the owner rule). The bubble (web `351dc0c`, Apple `d63fb50`): the first
+line of the transcript with "Show more", on web and Apple alike; the web shows the sender's or a
+saved transcript and otherwise "Open the app to transcribe" (chat-files.md "Playback"). D. Calls
+is being built on the reusable `VozLiveTranscriber` (status in D below once it lands). How Voz is wired and why:
 [voz-evaluation-2026-12.md "How integrated"](../reports/voz-evaluation-2026-12.md#how-integrated).
 
 **A. Model**
