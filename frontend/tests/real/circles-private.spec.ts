@@ -71,7 +71,7 @@ test('mutual connections and private messengers between real accounts', async ({
     await shared.getByRole('combobox', { name: 'Type' }).selectOption('signal');
     await shared.getByRole('textbox', { name: 'Signal' }).fill('+49 151 5550177');
     await shared.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(shared.getByRole('img', { name: /Signal \+491515550177/ })).toBeVisible();
+    await expect(shared.locator('li[data-field="signal"]').getByLabel(/Signal.*\+491515550177/)).toBeVisible();
     await pageB.goto('/#people');
 
     // A scans B: the contact form is prefilled from B's decrypted private profile.

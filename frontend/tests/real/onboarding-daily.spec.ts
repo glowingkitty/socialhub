@@ -37,7 +37,7 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
     await shared.getByRole("button", { name: "Add a way to reach you" }).click();
     await shared.getByRole("textbox", { name: "Signal" }).fill("maker.42");
     await shared.getByRole("button", { name: "Save" }).click();
-    await expect(shared.getByText("maker.42")).toBeVisible();
+    await expect(shared.getByRole("button", { name: "Copy Signal username maker.42" })).toBeVisible();
 
     // Read the URL produced by the actual clipboard control without depending on OS permissions.
     await page.evaluate(() => {
