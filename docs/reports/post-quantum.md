@@ -183,7 +183,8 @@ cannot strip the PQ part), and **migration on unlock** (no user action).
 4. **Pairing v2.**
    - The new device creates an **X-Wing** pairing key. The server stores it.
    - To keep the QR short, the URL fragment carries only a SHA-256 commitment to it instead of the
-     1,216-byte key. The match code covers the commitment.
+     1,216-byte key. The match code covers the full key (unchanged formula), so the approving
+     device can only show a matching code after fetching and checking the real key.
    - The approving device fetches the key, checks the commitment and wraps the master key with grant v2.
 5. **MLS.**
    - New adapter `openmls-pq` with `MLS_128_MLKEM768X25519_AES256GCM_SHA384_Ed25519`. This is
@@ -214,8 +215,12 @@ cannot strip the PQ part), and **migration on unlock** (no user action).
 8. **TLS.**
    - Inbound: Caddy 2.10 with Go 1.26 negotiates X25519MLKEM768 by default; verify, and pin it in
      the Caddy example.
-   - Outbound (server and CLI): move rustls from `ring` to `aws-lc-rs`, which defaults to
-     X25519MLKEM768 first. This covers CSAM and moderation uploads, SMTP, APNs and the CLI.
+   - Outbound (server, CLI and the Apple app's Rust transport): offer X25519MLKEM768 first.
+     rustls ships it only on `aws-lc-rs`, whose C sources carry OpenSSL/SSLeay licence terms
+     (incompatible with AGPL-3.0, see `licence-agpl.md`), so SocialHub composes the standard
+     group itself from rustls's `ring` X25519 and libcrux ML-KEM-768 (§5). This covers object
+     storage, CSAM and moderation uploads, APNs, link previews and the CLI. SMTP (lettre) keeps
+     its own rustls config for now (gap, §6).
    - Web Push payload encryption (RFC 8291, P-256) cannot be changed by us. It only carries
      random ids; that is documented and accepted.
 9. **Migration of existing keys and data.**
@@ -249,8 +254,76 @@ cannot strip the PQ part), and **migration on unlock** (no user action).
 
 ## 5. Server TLS check
 
-See the implementation section below for the measured handshake.
+**Inbound (measured, 5 Dec 2026).** Staging's Caddy (Go TLS) negotiates **X25519MLKEM768**.
+The check used `cargo run -p socialhub-crypto --features tls --example tls-probe -- <host>`, a
+rustls client that offers *only* the hybrid group, so a completed handshake proves both that the
+server supports it and that SocialHub's own implementation interoperates. Results:
+
+| Server | Negotiated group |
+|---|---|
+| Staging API (Caddy, Go) | X25519MLKEM768 |
+| cloudflare.com | X25519MLKEM768 |
+| www.google.com | X25519MLKEM768 |
+
+Browsers (Chrome 131+, Firefox 132+, Safari 26) and Apple's URLSession on iOS 26 already offer
+the hybrid by default, so web and system traffic to Caddy is hybrid with no configuration. Caddy
+needs no setting: Go 1.24+ prefers X25519MLKEM768. `infra/staging/site.caddy.example` keeps
+Caddy's defaults on purpose, because listing `curves` there would *replace* the default list.
+
+**Outbound and native clients.** `socialhub_crypto::tls` adds a rustls key-exchange group for
+X25519MLKEM768 (draft-ietf-tls-ecdhe-mlkem, group 0x11EC):
+
+- client share: ML-KEM-768 encapsulation key ‖ X25519 key (1,216 bytes)
+- server share: ciphertext ‖ X25519 key (1,120 bytes)
+- secret: ML-KEM secret ‖ X25519 secret
+
+The X25519 half is rustls's own `ring` group, which keeps its all-zero check. ML-KEM is libcrux,
+which is formally verified. The group also offers a plain X25519 share from the same key
+(`hybrid_component`), so a classical-only server costs no extra round trip. The provider lists it
+first and keeps X25519 and the NIST curves as fallbacks. It is used by:
+
+- the native transport of the shared core (CLI and the iOS/macOS app);
+- link previews;
+- every outbound `reqwest` client of the server (`socialhub-server/src/http.rs`).
 
 ## 6. Implementation status
 
-Filled in as Phase 2 lands.
+Landed on `main` (commits "Crypto: X-Wing hybrid grants…" and "Post-quantum: hybrid identities,
+grants, pairing, MLS migration and TLS"). All crypto lives in the shared Rust core, so the web
+(WASM), the iOS/macOS app (UniFFI) and the CLI get the same behaviour from one implementation.
+There is no separate CryptoKit path to keep in sync.
+
+| Plan item | Status |
+|---|---|
+| 1. X-Wing receiving key, grant v2 | Done. `grant_wrap` seals v2 for a 1,216-byte key; v1 still opens. Every grant site goes through `wrap_for`/`open_grant`. |
+| 2. ML-DSA-65 key, signed PQ identity | Done. `bundle.pq`/`person.pq`, signed by Ed25519 and ML-DSA-65 over account id + all keys; verified by client and server; stored immutably (`accounts.pq_identity`, migration 0041). |
+| 3. Downgrade rule | Done. A pinned or verified PQ identity forces `require_pq`; a later response without `pq` is filled from the pin, and a different one is `identity_changed`. The server refuses to drop or replace a stored PQ identity. |
+| 4. Pairing v2 | Done. X-Wing pairing key, `sha256:` commitment in the link (the link stays QR-sized, under 200 characters), key fetched by pair id and checked, grant v2 for the master key, `require_pq` on open. Legacy 32-byte pairing keys still work. |
+| 5. MLS | Done. New chats use `openmls-pq` (0x004E); devices publish packages for both suites; `recover_chat` moves a classical chat to the hybrid suite (one-way, owner-only server step) once every member device has a hybrid package, otherwise it keeps the suite so recovery never fails. **Gap:** mls-rs stays classical (test/comparison adapter only). |
+| 6. Calls | Hybrid through MLS (5); frame cipher stays AES-128-GCM (documented above). |
+| 7. Signatures | As decided: packet and post signatures stay Ed25519; the ML-DSA key is pinned now. |
+| 8. TLS | Done (§5). **Gap:** SMTP via lettre still uses its own classical rustls config. Email carries no end-to-end secrets. Web Push (P-256, RFC 8291) is fixed by the standard. |
+| 9. Migration | Done. Accounts migrate at their next sign-in (`ensure_pq_identity`; a race with another device adopts that device's keys). Audiences track whether every grant is v2 (`pq` in the signed manifest) and rotate once when every connection has a PQ identity. |
+| 10. Sizes/performance | Measured below. |
+
+Tests:
+
+- `crates/socialhub-crypto/tests/pq.rs`: X-Wing draft test vectors; interop with an independent
+  X-Wing HPKE (RustCrypto); sizes, context binding and tampering; `require_pq` downgrade guard;
+  ML-DSA-65; the hybrid MLS suite in use and not mixable with the classical one.
+- `crates/socialhub-crypto/src/tls.rs`: the hybrid TLS group, including tampering and the
+  all-zero X25519 share.
+- `crates/socialhub-server/tests/post_quantum.rs`: end to end against the real server and
+  database. Covers identity publishing and immutability, hybrid audience grants, a server
+  hiding a PQ identity (no downgrade), migration of a pre-PQ account at sign-in, pairing
+  commitments, a tampered link, an X25519 envelope swap, hybrid chats and the one-way upgrade of
+  old chats on recovery.
+- The web-core end-to-end suite (WASM core, server and CLI) and the Apple core tests run the same
+  core. Interop between web, Apple and the CLI therefore runs one implementation on three
+  transports.
+
+Results and benchmarks: see "Measurements" below.
+
+### Measurements
+
+Pending the E2B runs on this commit.

@@ -1,3 +1,5 @@
+# TLS: keep Caddy's defaults. Go 1.24+ already prefers the hybrid post-quantum key exchange
+# X25519MLKEM768 (docs/reports/post-quantum.md §5); a `curves` list here would replace it.
 staging.example.test {
 	reverse_proxy 127.0.0.1:18017
 }

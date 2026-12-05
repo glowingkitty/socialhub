@@ -2167,6 +2167,24 @@ reminder cancelled on another device before this device syncs) will need:
 | Profile verification (camera, Vision, face match) | written but unrun (UI tests with a synthetic head; no Mac test runs) | compiled by TestFlight build only | **not yet verified** (Marco: manual steps in docs/specs/profile-verification.md) |
 | Visual parity with web | report-only comparison: chats/profile 2–6%, people/posts 3–13%; maps differ (Apple Maps vs OSM tiles) | — | — |
 
+## Post-quantum encryption (5 Dec 2026)
+
+Hybrid post-quantum encryption (docs/reports/post-quantum.md) lives entirely in the shared Rust
+core, which the app reaches through the UniFFI binding (`socialhub-apple-core` reuses the web
+core's command dispatcher). The app gets exactly what the web gets, with no Swift change:
+
+- X-Wing grants;
+- the signed PQ identity and its migration at sign-in;
+- pairing links with a key commitment (`LivePairing.swift` passes the link value to the core
+  unchanged);
+- hybrid MLS chats and their upgrade on recovery;
+- the X25519MLKEM768 TLS group in the core's native HTTPS transport.
+
+Parity pass: no differences. Nothing UI-visible changed; the pairing link and code look the same
+on both. Kit not rebuilt for this change: no Swift files changed. Written but unrun: none new.
+The core paths are covered by `crates/socialhub-server/tests/post_quantum.rs` and
+`apple_core.rs` (E2B).
+
 ## Pending web changes
 
 - Crop before upload (5 Dec 2026, web `2df6577`): (1) `ProfileCropEditor` on the Mac zooms with
