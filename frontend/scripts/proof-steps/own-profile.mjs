@@ -1,7 +1,7 @@
 // Proof steps for your own profile edited in place (owner request, 5 Dec 2026; used by
 // proof-capture.mjs, start at --hash people): no Edit profile button, About me fields edited in
-// place with "Saved", a way to reach you that opens its link, a story prompt card, then the
-// Events and Projects tabs with their empty texts and the shared +.
+// place with "Saved", the one audience switch (people you've met / everyone) with ways to reach
+// you on both, a story prompt card, then the Events and Projects tabs with the shared +.
 const pause = (page, ms) => page.waitForTimeout(ms);
 
 export default async function steps(page, { caption, checkpoint }) {
@@ -24,13 +24,28 @@ export default async function steps(page, { caption, checkpoint }) {
   const ways = page.getByRole("region", { name: "Shared with people who scan your QR" });
   await ways.scrollIntoViewIfNeeded();
   await ways.getByRole("button", { name: "Add a way to reach you" }).click();
-  await ways.getByRole("combobox", { name: "Type" }).selectOption("telegram");
-  await ways.getByRole("textbox", { name: "Telegram" }).pressSequentially("demo_me", { delay: 40 });
-  await ways.getByRole("checkbox", { name: "Show to everyone on my public profile" }).check();
+  await ways.getByRole("combobox", { name: "Type" }).selectOption("whatsapp");
+  await ways.getByRole("textbox", { name: "WhatsApp" }).pressSequentially("+49 151 2345678", { delay: 40 });
   await ways.getByRole("button", { name: "Save" }).click();
-  caption("Ways to reach me: each circle opens its link; the globe means everyone sees it");
+  caption("Ways to reach me: always at the top, + adds one for people you’ve met");
   await pause(page, 1600);
   await checkpoint?.("ways-to-reach");
+
+  await page.getByTestId("about-audience-public").click();
+  await page.getByTestId("about-audience").scrollIntoViewIfNeeded();
+  caption("One switch: the Everyone version shows only what everyone sees");
+  await pause(page, 1800);
+  await checkpoint?.("everyone");
+  await ways.getByRole("button", { name: "Add a way to reach you" }).click();
+  await ways.getByRole("combobox", { name: "Type" }).selectOption("telegram");
+  await ways.getByRole("textbox", { name: "Telegram" }).pressSequentially("demo_me", { delay: 40 });
+  await ways.getByRole("button", { name: "Save" }).click();
+  caption("+ on Everyone adds a public link (or shows one you already have)");
+  await pause(page, 1600);
+  await page.getByTestId("about-audience-met").click();
+  await page.getByTestId("about-audience").scrollIntoViewIfNeeded();
+  caption("Back to People you’ve met: everything, the public one marked with a globe");
+  await pause(page, 1800);
 
   const story = page.getByRole("region", { name: "My story" });
   await story.scrollIntoViewIfNeeded();
