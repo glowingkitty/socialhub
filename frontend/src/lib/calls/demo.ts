@@ -3,25 +3,51 @@
  * "answers" after a moment, the call runs with a security code, and the history gets the same
  * lines an account's call writes ("Voice call started", "Call ended · 4 min 12 s"). Video uses
  * generated canvas streams (demo-media.ts). `?call=incoming&caller=Lena` shows the incoming sheet
- * (`&video=1` a video call, `&screen=1` Lena shares her screen once connected).
+ * (`&video=1` a video call, `&screen=1` Lena shares her screen once connected, `&transcribe=2`
+ * Lena's app asks to transcribe the call, again after each stop, twice in all).
+ *
+ * Call transcription (transcribe.ts): the web can't transcribe, so in the demo the other person's
+ * simulated app asks; it "transcribes" a scripted conversation while everyone allows, keeps each
+ * stopped run as a section and puts the sections into the chat when the call ends.
  */
 import { demo, saveDemo } from "#lib/demo";
 import { callLabel, calls, type CallEnd, type CallEngine, type CallMedia, type CallView } from "./state";
-import type { CallRecord } from "#lib/types";
+import type { CallRecord, CallTranscriptLine, CallTranscriptSection } from "#lib/types";
 import { endTone, startTone, stopTone } from "./ringtone";
 import { demoCamera, demoScreen } from "./demo-media";
+import { newSectionId, toggleAction, transcribeIdle, transcribeStep, type TranscribeEvent } from "./transcribe";
 
 /** A fixed, plausible code for the demo (the real one comes from the call's keys). */
 const DEMO_CODE = { emoji: ["🐼", "🚲", "🌙", "🔑"], names: ["panda", "bicycle", "moon", "key"] };
 const ANSWER_MS = Number(import.meta.env.VITE_SOCIALHUB_DEMO_CALL_ANSWER_MS) || 2400;
 const RING_MS = 1000;
+/** The simulated app asks this long after the call connects (and after a stop); a line per tick. */
+const ASK_MS = 1200;
+const LINE_MS = 1500;
+/** The demo's scripted conversation (original text). */
+const SCRIPT: { peer: boolean; text: string }[] = [
+  { peer: true, text: "So, are we still on for Saturday morning?" },
+  { peer: false, text: "Yes, nine o’clock at the market works for me." },
+  { peer: true, text: "Great. I’ll bring the bikes if you bring coffee." },
+  { peer: false, text: "Deal. Should we ask Sam to join us?" },
+  { peer: true, text: "Good idea, I’ll message him tonight." },
+  { peer: false, text: "Perfect, see you then." },
+];
 
-export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, options?: { video?: boolean; screen?: boolean }): void } {
+export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, options?: { video?: boolean; screen?: boolean; transcribe?: number }): void } {
   let timers: ReturnType<typeof setTimeout>[] = [];
   let remoteScreenOnConnect = false;
+  /** How many more times the simulated app asks to transcribe this call. */
+  let asks = 0;
+  /** The simulated app's run and the sections it kept. */
+  let run: { id: string; startedAt: number; lines: CallTranscriptLine[]; next: number } | null = null;
+  let sections: CallTranscriptSection[] = [];
+  let lineTimer: ReturnType<typeof setInterval> | undefined;
   const clear = () => {
     timers.forEach(clearTimeout);
     timers = [];
+    if (lineTimer) clearInterval(lineTimer);
+    lineTimer = undefined;
   };
   const later = (ms: number, run: () => void) => timers.push(setTimeout(run, ms));
   const stop = (stream: MediaStream | null | undefined) => stream?.getTracks().forEach((t) => t.stop());
@@ -31,7 +57,7 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
     if (!chat || chat.group) return null;
     return {
       id: `demo-call-${Date.now()}`, chatId, personId: chat.personIds[0], title: chat.title, direction, media,
-      phase, startedAt: null, muted: false, relayed: null, code: null, ended: null, demo: true,
+      phase, startedAt: null, muted: false, relayed: null, code: null, ended: null, demo: true, me: "me", canTranscribe: false,
       camera: false, facing: "user", canSwitch: true, screen: false, remoteCamera: false, remoteScreen: false, remoteMuted: false,
       videoAllowed: true, streams: { local: null, camera: null, screen: null },
     };
@@ -50,9 +76,64 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
     });
     saveDemo();
   }
+  /** One transcription event as this browser sees it ("me"); the simulated app ("peer") follows. */
+  function apply(event: TranscribeEvent) {
+    const c = calls.current;
+    if (!c?.transcribe) return;
+    const before = c.transcribe;
+    const { state, ended } = transcribeStep(before, event, "me");
+    c.transcribe = state;
+    if (state.status === "asked" && before.status !== "asked") calls.minimized = false;
+    if (ended && run?.id === ended) {
+      sections.push({ startedAt: run.startedAt, seconds: Math.round((Date.now() - run.startedAt) / 1000), lines: run.lines });
+      run = null;
+    }
+    if (state.status === "active" && state.requester === "peer" && !run) {
+      run = { id: state.section!, startedAt: Date.now(), lines: [], next: 0 };
+      lineTimer = setInterval(() => {
+        const live = calls.current?.transcribe;
+        if (!run || live?.status !== "active") return;
+        const line = SCRIPT[run.next++ % SCRIPT.length];
+        run.lines.push({ speaker: line.peer ? c.personId : "me", at: Math.round((Date.now() - run.startedAt) / 1000), text: line.text });
+      }, LINE_MS);
+    }
+    if (state.status === "off") {
+      if (lineTimer) clearInterval(lineTimer);
+      lineTimer = undefined;
+      run = null;
+      askLater();
+    }
+  }
+  function askLater() {
+    if (asks <= 0) return;
+    asks -= 1;
+    later(ASK_MS, () => {
+      const c = calls.current;
+      if (c?.phase === "active" && c.transcribe?.status === "off") apply({ type: "request", by: "peer", section: newSectionId() });
+    });
+  }
+  /** The simulated app puts the kept sections into the chat (an encrypted message for accounts). */
+  function recordTranscript(call: CallView) {
+    const chat = demo.conversations.find((c) => c.id === call.chatId);
+    if (!chat || !sections.length) return;
+    const now = new Date();
+    chat.messages.push({
+      id: `transcript-${call.id}`,
+      authorId: call.personId,
+      text: sections.length === 1 ? "Call transcript · 1 section" : `Call transcript · ${sections.length} sections`,
+      time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+      sentAt: now.toISOString(),
+      callTranscript: { media: call.media, sections },
+    });
+    sections = [];
+    saveDemo();
+  }
   function finish(reason: CallEnd) {
     const call = calls.current;
     if (!call || call.phase === "ended") return;
+    // The transcribing app leaves the call: a running section ends and is kept.
+    if (call.transcribe?.section) apply({ type: "leave", participant: "peer" });
+    asks = 0;
     clear();
     const seconds = call.startedAt ? Math.round((Date.now() - call.startedAt) / 1000) : 0;
     const wasActive = call.phase === "active";
@@ -67,6 +148,7 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
     endTone();
     const outcome = (wasActive ? "completed" : ["declined", "missed", "cancelled", "busy"].includes(reason) ? reason : "failed") as CallRecord["outcome"];
     record(call, outcome, wasActive ? seconds : 0);
+    recordTranscript(call);
     later(2500, () => {
       if (calls.current?.id === call.id) calls.current = null;
       calls.minimized = false;
@@ -84,7 +166,9 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
       c.startedAt = Date.now();
       c.code = DEMO_CODE;
       c.relayed = calls.alwaysRelay;
+      c.transcribe = transcribeIdle(["me", "peer"]);
       record(c, "started", 0);
+      askLater();
       if (c.media === "video") {
         c.remoteCamera = true;
         c.streams = { ...c.streams, camera: demoCamera(c.title, 1) };
@@ -109,6 +193,8 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
       if (!call) return;
       clear();
       remoteScreenOnConnect = false;
+      asks = 0;
+      sections = [];
       calls.current = call;
       calls.minimized = false;
       if (media === "video") void setCamera(true);
@@ -127,6 +213,8 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
       if (!call) return;
       clear();
       remoteScreenOnConnect = !!options.screen;
+      asks = Math.max(0, Math.min(5, options.transcribe ?? 0));
+      sections = [];
       calls.current = call;
       calls.minimized = false;
       startTone("ring");
@@ -153,6 +241,14 @@ export function createDemoCallEngine(): CallEngine & { incoming(chatId: string, 
       /* Nothing is recorded in the demo. */
     },
     setCamera,
+    transcribe(action) {
+      const t = calls.current?.transcribe;
+      if (calls.current?.phase !== "active" || !t?.section) return;
+      const state = action === "toggle" ? toggleAction(t, false) : t.status === "asked" ? action : null;
+      if (!state || state === "request") return;
+      apply({ type: state, by: "me", section: t.section });
+    },
+
     async switchCamera() {
       const c = calls.current;
       if (!c?.camera) return;

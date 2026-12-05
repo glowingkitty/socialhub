@@ -29,6 +29,8 @@ import "./ChatsPage.css";
 import Icon from "#lib/components/Icon";
 import CallIcon from "#lib/components/CallIcons";
 import CallLine from "#lib/components/CallLine";
+import CallTranscript from "#lib/components/CallTranscript";
+
 import { callInChat, calls, startCall } from "#lib/calls/state";
 import { CallHeaderControl } from "#lib/components/CallPill";
 import { scrollEdges } from "#lib/scrollEdges";
@@ -1076,7 +1078,9 @@ export default function ChatsPage({
                         message={message}
                         own={message.authorId === "me"}
                         quote={message.replyTo && <Quote message={selected.messages.find(({ id }) => id === message.replyTo)} onClick={() => jump(message.replyTo!)} />}
-                        media={message.expiry && message.expiry.status !== "opened" && !message.upload ? (
+                        media={message.callTranscript ? (
+                          <CallTranscript message={message} otherName={groupChat ? undefined : selected.title} />
+                        ) : message.expiry && message.expiry.status !== "opened" && !message.upload ? (
                           <MediaExpiryTile message={message} onOpen={() => openMedia(message, 0)} />
                         ) : message.media?.length ? (
                           <>

@@ -10,7 +10,9 @@ import { useEffect, useRef, useState } from "react";
 import CallIcon from "./CallIcons";
 import { CallVideo, ZoomableScreen } from "./CallVideo";
 import { callStatus, codeLabel, type CallView } from "#lib/calls/state";
+import { TRANSCRIBE_TEXT, toggleAction, transcribeOn, transcribeStatusText } from "#lib/calls/transcribe";
 import "./CallScreen.css";
+import "./CallTranscribe.css";
 
 export interface CallScreenProps {
   call: CallView;
@@ -24,6 +26,8 @@ export interface CallScreenProps {
   onToggleCamera(): void;
   onSwitchCamera(): void;
   onToggleScreen(): void;
+  /** Call transcription: the toggle and the consent prompt (docs/specs/voice-transcription.md D). */
+  onTranscribe?(action: "toggle" | "allow" | "decline"): void;
   onMinimize(): void;
   onDismiss(): void;
   /** Fixed time for previews and screenshots (ms); live calls tick every second. */
@@ -117,6 +121,10 @@ export default function CallScreen(props: CallScreenProps) {
   const remoteCamera = call.remoteCamera && call.streams.camera && !ended;
   const videoLayout = !!(remoteScreen || remoteCamera || (call.camera && call.streams.local));
   const active = call.phase === "active";
+  const t = active ? call.transcribe : undefined;
+  const transcribeText = t ? transcribeStatusText(t, call.me ?? "", (p) => (p === call.me ? "You" : call.title)) : null;
+  const transcribeAction = t ? toggleAction(t, !!call.canTranscribe) : null;
+  const transcribeLive = transcribeOn(t);
   return (
     <section className={["call-screen", ended ? "ended" : "", videoLayout ? "video" : ""].filter(Boolean).join(" ")} role="dialog" aria-modal="true"
       aria-label={`Call with ${call.title}`} data-component="CallScreen">
@@ -189,6 +197,26 @@ export default function CallScreen(props: CallScreenProps) {
           </button>
         </div>
       ) : <div className="call-code-space" />}
+      {t?.status === "asked" ? (
+        <div className="call-transcribe-prompt" role="alertdialog" aria-modal="false" aria-labelledby="call-transcribe-title"
+          aria-describedby="call-transcribe-detail" data-component="CallScreen">
+          <p id="call-transcribe-title" className="call-transcribe-title">{TRANSCRIBE_TEXT.prompt}</p>
+          <p id="call-transcribe-detail" className="call-transcribe-detail">{transcribeText}</p>
+          <div className="call-transcribe-actions">
+            <button type="button" className="call-transcribe-answer" onClick={() => props.onTranscribe?.("decline")} data-component="CallScreen">
+              {TRANSCRIBE_TEXT.decline}
+            </button>
+            <button type="button" className="call-transcribe-answer allow" onClick={() => props.onTranscribe?.("allow")} data-component="CallScreen">
+              {TRANSCRIBE_TEXT.allow}
+            </button>
+          </div>
+        </div>
+      ) : transcribeText ? (
+        <p className={["call-transcribe-status", transcribeLive ? "live" : ""].filter(Boolean).join(" ")} role="status" data-component="CallScreen">
+          {transcribeLive ? <span className="call-transcribe-dot" aria-hidden="true" /> : null}
+          {transcribeText}
+        </p>
+      ) : null}
       <div className="call-controls">
         {ended ? (
           <button type="button" className="call-round neutral" onClick={props.onDismiss} aria-label="Close" data-component="CallScreen">
@@ -210,6 +238,19 @@ export default function CallScreen(props: CallScreenProps) {
               <RoundButton label={call.screen ? "Stop sharing your screen" : "Share your screen"} icon="screen" tone={call.screen ? "on" : undefined}
                 pressed={call.screen} text="Share" onClick={props.onToggleScreen} />
             ) : null}
+            {t ? (
+              <button type="button" data-component="CallScreen"
+                className={["call-round", "call-transcribe", transcribeLive ? "live" : "", t.status === "asking" || t.status === "asked" ? "pending" : "", transcribeAction ? "" : "unavailable"].filter(Boolean).join(" ")}
+                aria-pressed={transcribeLive || t.status === "asking"}
+                aria-disabled={transcribeAction ? undefined : true}
+                aria-describedby={transcribeAction ? undefined : "call-transcribe-note"}
+                aria-label={transcribeLive ? "Stop transcription" : t.status === "asking" ? "Cancel the transcription request"
+                  : t.status === "asked" ? "Decline transcription" : transcribeAction ? "Transcribe this call" : TRANSCRIBE_TEXT.label}
+                onClick={() => { if (transcribeAction) props.onTranscribe?.("toggle"); }}>
+                <CallIcon name="transcribe" size={26} />
+                <span>{transcribeLive ? "Transcribing" : TRANSCRIBE_TEXT.label}</span>
+              </button>
+            ) : null}
             <RoundButton buttonRef={hangup} label="End call" icon="hangup" tone="decline" text="End" onClick={props.onHangUp} />
           </>
         )}
@@ -217,6 +258,8 @@ export default function CallScreen(props: CallScreenProps) {
       {!ended && call.videoAllowed && props.screenShare === "mobile" ? (
         <p className="call-note">Screen sharing works from a computer.</p>
       ) : null}
+      {t && !transcribeAction ? <p className="call-note" id="call-transcribe-note">{TRANSCRIBE_TEXT.webOnly}</p> : null}
+
     </section>
   );
 }

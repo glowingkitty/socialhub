@@ -617,6 +617,8 @@ type ChatMessage = {
   link_preview?: import("../types").LinkPreview | null;
   can_edit?: boolean; can_delete?: boolean; reactions?: import("../types").MessageReaction[]; media_expiry?: import("../types").MessageExpiry;
   call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string } | null;
+  /** A call's transcript (core `call_transcript_ok`): speakers are account ids. */
+  call_transcript?: { media: "audio" | "video"; truncated?: boolean; sections: { started_at: number; seconds: number; lines: { speaker: string; at: number; text: string }[] }[] } | null;
   media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; transcript?: { text?: string; lang?: string | null } | null }[];
   sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;
 };
@@ -799,6 +801,17 @@ async function readChat(id: string) {
     ...(message.created_at ? { sentAt: message.created_at } : {}),
     ...(message.sticker && (ownSticker(message.sticker) ?? stickerById(message.sticker.id)) ? { sticker: ownSticker(message.sticker) ?? stickerById(message.sticker.id) } : {}),
     ...(message.call ? { call: { media: message.call.media, outcome: message.call.outcome, seconds: message.call.seconds ?? 0, outgoing: message.call.caller === session.status?.account?.id } } : {}),
+    ...(message.call_transcript ? {
+      callTranscript: {
+        media: message.call_transcript.media,
+        ...(message.call_transcript.truncated ? { truncated: true } : {}),
+        sections: message.call_transcript.sections.map((s) => ({
+          startedAt: s.started_at, seconds: s.seconds,
+          lines: s.lines.map((l) => ({ speaker: personId(l.speaker), at: l.at, text: l.text })),
+        })),
+      },
+    } : {}),
+
     // Group events name people by account id; the app uses its own person ids.
     ...(message.system ? { system: { ...message.system, ids: message.system.ids?.map(personId) } } : {}),
   }));

@@ -106,6 +106,14 @@ export interface VoiceTranscript { text: string; lang?: string }
 export interface MessageUpload { phase: "preparing" | "uploading" | "sending" | "failed"; done: number; total: number; error?: string }
 /** A call in the chat history (docs/specs/calls.md). `outgoing`: this account called. */
 export interface CallRecord { media: "audio" | "video"; outcome: "started" | "completed" | "declined" | "missed" | "cancelled" | "busy" | "failed"; seconds: number; outgoing: boolean }
+/**
+ * A call's transcript (docs/specs/voice-transcription.md "D. Calls"): sections made on the device
+ * of the person who turned transcription on, synced end-to-end encrypted after the call. `speaker`
+ * is an app person id ("me" for this account); `at` is seconds into the section.
+ */
+export interface CallTranscriptLine { speaker: string; at: number; text: string }
+export interface CallTranscriptSection { startedAt: number; seconds: number; lines: CallTranscriptLine[] }
+export interface CallTranscriptRecord { media: "audio" | "video"; sections: CallTranscriptSection[]; truncated?: boolean }
 export type ChatMediaPolicy = { kind: "once" } | { kind: "timed"; seconds: number };
 export interface MessageExpiry {
   policy: ChatMediaPolicy;
@@ -123,7 +131,7 @@ export type MessageAction =
   | { kind: "pin"; message: string; pinned: boolean }
   | { kind: "react"; message: string; emoji: string; active: boolean };
 
-export interface Message { id: string; /** The first message of an accepted message request (docs/specs/message-requests.md). */ messageRequest?: boolean; sequence?: number; replyTo?: string; linkPreview?: LinkPreview; edited?: boolean; editedAt?: number; deleted?: boolean; pinnedAt?: number; forwarded?: boolean; canEdit?: boolean; canDelete?: boolean; reactions?: MessageReaction[]; expiry?: MessageExpiry; authorId: string; text: string; time: string; sentAt?: string; sticker?: MessageSticker; attachment?: string; /** A call's history line. */ call?: CallRecord; /** Group events (joins, leaves, renames …): a system line, not a bubble. */ system?: GroupEvent; /** Photos and videos. */ media?: ChatMedia[]; /** Only on the sender's device while sending. */ upload?: MessageUpload; }
+export interface Message { id: string; /** The first message of an accepted message request (docs/specs/message-requests.md). */ messageRequest?: boolean; sequence?: number; replyTo?: string; linkPreview?: LinkPreview; edited?: boolean; editedAt?: number; deleted?: boolean; pinnedAt?: number; forwarded?: boolean; canEdit?: boolean; canDelete?: boolean; reactions?: MessageReaction[]; expiry?: MessageExpiry; authorId: string; text: string; time: string; sentAt?: string; sticker?: MessageSticker; attachment?: string; /** A call's history line. */ call?: CallRecord; /** A call's transcript sections (shown instead of the text). */ callTranscript?: CallTranscriptRecord; /** Group events (joins, leaves, renames …): a system line, not a bubble. */ system?: GroupEvent; /** Photos and videos. */ media?: ChatMedia[]; /** Only on the sender's device while sending. */ upload?: MessageUpload; }
 /**
  * A group chat's details (end-to-end encrypted name and photo; members and admins). Absent for
  * one-to-one chats. `photo` is an object URL (accounts) or a demo photo id; none: generated avatar.
