@@ -22,3 +22,11 @@ debug = 0
 [profile.release]
 lto = "thin"
 strip = true
+
+# The face engine's WASM (scripts/build-face.sh): part of the ≤ 10 MB verification download on
+# the web (docs/specs/profile-verification.md "Models").
+[profile.face-wasm]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
+panic = "abort"

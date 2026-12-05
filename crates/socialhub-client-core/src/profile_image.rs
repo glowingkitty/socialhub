@@ -57,17 +57,41 @@ impl<T: Transport> Client<T> {
         medium: &[u8],
         large: &[u8],
     ) -> Result<Value> {
-        self.set_profile_image_variants(kind, &[small, medium, large])
+        self.set_profile_image_variants(kind, &[small, medium, large], None)
+    }
+
+    /// A verified person's new private picture that this device found to clearly show the same
+    /// person as the verified one (`method`: the on-device engine that compared them). The upload
+    /// carries a signed "same person" result, so the badge moves to the new picture. Without it
+    /// (`set_profile_image_sizes`) the badge is removed and the verified picture is kept 30 days
+    /// for `restore_previous_profile_image`.
+    pub fn set_private_image_same_person(
+        &mut self,
+        small: &[u8],
+        medium: &[u8],
+        large: &[u8],
+        method: &str,
+    ) -> Result<Value> {
+        ensure!(
+            crate::verification::METHODS.contains(&method),
+            "invalid_verification"
+        );
+        self.set_profile_image_variants("private", &[small, medium, large], Some(method))
     }
 
     /// The older two-size upload (`thumb` ≈480 px, `large` ≈1280 px), still accepted so older
     /// apps keep working; such a picture is backfilled to three sizes later (server for the
     /// public one, the owner's device for the private one; profile_image_backfill.rs).
     pub fn set_profile_image(&mut self, kind: &str, thumb: &[u8], large: &[u8]) -> Result<Value> {
-        self.set_profile_image_variants(kind, &[thumb, large])
+        self.set_profile_image_variants(kind, &[thumb, large], None)
     }
 
-    fn set_profile_image_variants(&mut self, kind: &str, variants: &[&[u8]]) -> Result<Value> {
+    fn set_profile_image_variants(
+        &mut self,
+        kind: &str,
+        variants: &[&[u8]],
+        same_person: Option<&str>,
+    ) -> Result<Value> {
         ensure!(!self.is_anonymous(), "account_required");
         ensure!(matches!(kind, "public" | "private"), "invalid_image_kind");
         ensure!(matches!(variants.len(), 2 | 3), "invalid_image");
@@ -95,12 +119,33 @@ impl<T: Transport> Client<T> {
             manifests.push(m);
         }
         let ids: Vec<Value> = manifests.iter().map(|m| m["object_id"].clone()).collect();
-        self.call(
+        let mut body = json!({"check_id":check_id,"object_ids":ids});
+        if let (Some(method), Some(from)) = (same_person, self.own_private_image_sha()) {
+            use sha2::Digest;
+            let to = format!("{:x}", sha2::Sha256::digest(variants[variants.len() - 1]));
+            let message = json!({
+                "v": 1,
+                "purpose": "profile-verification-rebind",
+                "account_id": self.account["id"],
+                "from_image_sha256": from,
+                "to_image_sha256": to,
+                "compared_at": (self.wall_clock)(),
+                "method": method,
+            });
+            body["rebind"] = self.packet(message, false)?;
+        }
+        let replaced = self.card_image();
+        let r = self.call(
             "PUT",
             "/me/profile-image/private",
-            Some(json!({"check_id":check_id,"object_ids":ids})),
+            Some(body),
             BTreeMap::new(),
         )?;
+        // A verified picture the device couldn't confirm: the server keeps it 30 days, and its
+        // keys stay in the owner's record so "Restore previous picture" can show it again.
+        if r["previous"] == true && valid_private_image(&replaced) {
+            self.store_private_field("previous_image", replaced)?;
+        }
         let mut image = json!({"check_id":check_id,"thumb":manifests[0]});
         if manifests.len() == 3 {
             image["medium"] = manifests[1].clone();
@@ -110,7 +155,40 @@ impl<T: Transport> Client<T> {
         // The QR photo is cut from the medium size (larger than the QR photo; a legacy
         // picture's ≈480 px thumb is too).
         self.publish_qr_photo(Some(variants[variants.len() - 2]))?;
-        Ok(json!({"kind":"private","sizes":variants.len()}))
+        Ok(json!({
+            "kind": "private",
+            "sizes": variants.len(),
+            // kept | moved | removed | none (crate::verification docs on the server).
+            "verification": r["verification"].as_str().unwrap_or("none"),
+            "previous": r["previous"] == true,
+        }))
+    }
+
+    /// Bring back the replaced verified picture (kept 30 days) and, if it still counts, its
+    /// badge. `404: previous_image_gone` when there is none.
+    pub fn restore_previous_profile_image(&mut self) -> Result<Value> {
+        ensure!(!self.is_anonymous(), "account_required");
+        let previous = self.state["profile"]["previous_image"].clone();
+        ensure!(valid_private_image(&previous), "404: previous_image_gone");
+        let r = self.call(
+            "POST",
+            "/me/profile-image/private/restore",
+            Some(json!({})),
+            BTreeMap::new(),
+        )?;
+        self.store_private_field("previous_image", Value::Null)?;
+        self.store_private_image(previous)?;
+        self.sync_qr_photo()?;
+        Ok(json!({"kind":"private","version":r["version"],"verified":r["verified"] == true}))
+    }
+
+    /// Forget the local keys of a kept previous picture the server no longer has (restored
+    /// elsewhere, or older than 30 days).
+    pub(crate) fn forget_previous_image(&mut self) -> Result<()> {
+        if self.state["profile"]["previous_image"].is_null() {
+            return Ok(());
+        }
+        self.store_private_field("previous_image", Value::Null)
     }
 
     /// Remember the private image locally, in the owner's encrypted record (other devices) and
@@ -155,6 +233,7 @@ impl<T: Transport> Client<T> {
         )?;
         if kind == "private" {
             self.store_private_image(Value::Null)?;
+            self.forget_previous_image()?;
             self.publish_qr_photo(None)?;
         } else {
             self.state["profile"]["public_image"] = Value::Null;
@@ -175,7 +254,7 @@ impl<T: Transport> Client<T> {
             .map(|r| r["data"].clone())
         {
             let mut changed = false;
-            for field in ["image", "background"] {
+            for field in ["image", "background", "previous_image"] {
                 if self.state["profile"][field] != data[field] {
                     self.state["profile"][field] = data[field].clone();
                     changed = true;

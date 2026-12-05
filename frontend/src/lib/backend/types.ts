@@ -628,7 +628,11 @@ export interface ProfileImagesBackend {
    */
   current(kind: ProfileImageKind): { url: string; ai: boolean; sizes: number } | null;
   /** Check and save a picture cropped and prepared on this device (`prepareProfilePictureCrop`: small, medium, large squares). */
-  set(kind: ProfileImageKind, image: { small: Blob; medium: Blob; large: Blob }): Promise<{ ai: boolean }>;
+  /**
+   * `verification` (private pictures of a verified person): `kept`/`moved` the badge stays (same
+   * file, or this device confirmed the same person), `removed` it was removed, `none` there was none.
+   */
+  set(kind: ProfileImageKind, image: { small: Blob; medium: Blob; large: Blob }): Promise<{ ai: boolean; verification?: PictureVerification }>;
   remove(kind: ProfileImageKind): Promise<void>;
   /**
    * A larger size of a shown picture as an object URL, loaded once and cached: `person` is "me"
@@ -657,11 +661,17 @@ export interface PrivacyBackend {
   deleteAccount(reauth: DeleteReauth | null): Promise<void>;
 }
 
+export type PictureVerification = "kept" | "moved" | "removed" | "none";
 /** The own profile verification (docs/specs/profile-verification.md). Times in ms. */
 export interface VerificationStatus {
   state: "verified" | "expired" | "none";
   verifiedAt?: number;
   expiresAt?: number;
+  /**
+   * A verified private picture that was replaced and couldn't be confirmed as the same person:
+   * kept until `until` (30 days) for "Restore previous picture"; `verified`: its badge comes back.
+   */
+  previous?: { until: number; verified: boolean } | null;
 }
 export interface VerificationBackend {
   /** `live`: the face match runs against the real private photo. `demo`: liveness only, browser-local. */
@@ -674,6 +684,8 @@ export interface VerificationBackend {
   /** Send the signed result of a passed check (no images, no face data). */
   submit(result: { imageSha256: string; challenges: number }): Promise<VerificationStatus>;
   remove(): Promise<void>;
+  /** Bring back the previous private picture (and its badge, if it had one that still counts). */
+  restorePrevious?(): Promise<VerificationStatus>;
 }
 
 /** Invite links and request handling (docs/specs/invite-links.md). */

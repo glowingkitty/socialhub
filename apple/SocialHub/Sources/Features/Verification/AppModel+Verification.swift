@@ -46,6 +46,46 @@ extension AppModel {
     /// The settings entry: everyone except guests without an account (live).
     var showsVerificationMenu: Bool { verificationBlocker != "account_required" }
 
+    /// UI tests: `-SHUITest -SHVerifyCardReplaced` shows the card after a replaced picture in the
+    /// fixture demo (web preview `VerifyProfileCard?variant=replaced`).
+    private static var replacedPreview: Bool {
+        let args = ProcessInfo.processInfo.arguments
+        return args.contains("-SHUITest") && args.contains("-SHVerifyCardReplaced")
+    }
+
+    /// Web `replacedPicture`.
+    var verifyCardReplaced: Bool {
+        Self.replacedPreview || VerifyCard.replaced(status: verificationStatus, justReplaced: verificationPictureReplaced)
+    }
+
+    /// "Restore previous picture" is offered only when there is one (kept 30 days on the server).
+    var verifyCardCanRestore: Bool {
+        Self.replacedPreview || (verificationStatus?.previous != nil && guest.live != nil)
+    }
+
+    /// Web `pictureReplaced`: the badge was removed (or there was none): the card comes back.
+    func pictureReplaced(_ outcome: PictureVerification) {
+        if outcome == .removed { verificationPictureReplaced = true }
+        if VerifyCard.unhides(after: outcome) {
+            verifyCardHidden = false
+            UserDefaults.standard.set(false, forKey: VerifyCard.hiddenKey)
+        }
+    }
+
+    /// Web `restorePreviousPicture`: the previous picture and, if it had one, its badge.
+    func restorePreviousPicture() async {
+        guard let live = guest.live, !restoringPreviousPicture else { return }
+        restoringPreviousPicture = true
+        defer { restoringPreviousPicture = false }
+        do {
+            let status = try await live.restorePreviousPicture()
+            verificationPictureReplaced = false
+            notify(status.state == .verified ? "Your previous picture and its check mark are back." : "Your previous picture is back.")
+        } catch {
+            notify("Couldn’t restore your previous picture. Try again.")
+        }
+    }
+
     func hideVerifyCard() {
         verifyCardHidden = true
         UserDefaults.standard.set(true, forKey: VerifyCard.hiddenKey)

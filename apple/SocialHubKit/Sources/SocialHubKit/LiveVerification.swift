@@ -9,7 +9,8 @@ import Foundation
 
 public enum VerificationMethod {
     /// Must be one the core accepts (crates/socialhub-client-core/src/verification.rs `METHODS`).
-    public static let apple = "apple-vision-sface-v1"
+    /// v2: the packed SFace model and YuNet for picture-to-picture comparison.
+    public static let apple = "apple-vision-sface-v2"
 }
 
 extension LiveSession {
@@ -41,6 +42,14 @@ extension LiveSession {
         verification = status
         onChange?()
         return status
+    }
+
+    /// Bring back the previous private picture (kept 30 days) and its badge if it had one.
+    public func restorePreviousPicture() async throws -> VerificationStatus {
+        try await call("profile_image_restore_previous")
+        await refreshOwnProfileImages()
+        await refreshVerification()
+        return verification ?? VerificationStatus(state: .none)
     }
 
     public func removeVerification() async throws {

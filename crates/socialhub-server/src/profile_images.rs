@@ -51,6 +51,8 @@ pub fn router() -> Router<AppState> {
             "/me/profile-image/private",
             put(set_private).delete(remove_private),
         )
+        // A replaced verified picture, kept 30 days (docs/specs/profile-verification.md).
+        .route("/me/profile-image/private/restore", post(restore_private))
         .route("/people/{id}/profile-image", get(public_image))
         .route("/people/{id}/profile-image/meta", get(meta))
         // Profile backgrounds: the same check, no face required (see `BACKGROUND`).
@@ -438,6 +440,10 @@ struct PrivateUpload {
     /// The encrypted media objects (one per checked variant, smallest first) the client uploaded
     /// with purpose `profile`.
     object_ids: Vec<String>,
+    /// For a verified person: the device's signed result that the new picture clearly shows the
+    /// same person as the verified one (`crate::verification`). Without it the badge is removed.
+    #[serde(default)]
+    rebind: Option<crate::social::SignedPacket>,
 }
 
 async fn set_private(
@@ -461,14 +467,29 @@ async fn set_private(
     if owned != d.object_ids.len() as i64 {
         return Err(ApiError::new(409, "image_upload_incomplete"));
     }
+    // The picture being replaced (for keeping a verified one for "Restore previous picture").
+    let old: Option<(String, Vec<String>, Vec<String>)> = sqlx::query_as(
+        "SELECT p.check_id, p.objects, c.sha256s FROM profile_images p JOIN image_checks c ON c.id=p.check_id
+         WHERE p.account_id=$1 AND p.kind='private'",
+    )
+    .bind(&a.id)
+    .fetch_optional(&s.pool)
+    .await?;
     let v: (i64,) = sqlx::query_as("INSERT INTO profile_images(account_id,kind,check_id,objects,updated_at)VALUES($1,'private',$2,$3,$4) ON CONFLICT(account_id,kind) DO UPDATE SET check_id=excluded.check_id,objects=excluded.objects,version=profile_images.version+1,updated_at=excluded.updated_at RETURNING version")
         .bind(&a.id).bind(&d.check_id).bind(&d.object_ids).bind(s.now())
         .fetch_one(&s.pool).await?;
     // A new private image: an earlier verification no longer describes it, unless it carries the
-    // same large picture (a legacy picture re-registered in three sizes by the owner's device).
-    crate::profile_image_backfill::verification_follows_picture(&s, &a.id, &d.check_id, &hashes)
-        .await?;
-    Ok(Json(json!({"kind":"private","version":v.0})))
+    // same large picture (a legacy picture re-registered in three sizes by the owner's device) or
+    // the device signed that it clearly shows the same person.
+    let outcome =
+        crate::verification::picture_replaced(&s, &a, old, &d.check_id, &hashes, d.rebind.as_ref())
+            .await?;
+    Ok(Json(json!({
+        "kind": "private",
+        "version": v.0,
+        "verification": outcome["verification"],
+        "previous": outcome["previous"],
+    })))
 }
 
 async fn remove(s: &AppState, account: &str, kind: &str) -> Result<()> {
@@ -498,7 +519,18 @@ async fn remove_private(State(s): State<AppState>, h: HeaderMap) -> Result<Json<
     let a = current_device(&s, &h).await?;
     remove(&s, &a.id, "private").await?;
     crate::verification::invalidate(&s, &a.id).await?;
+    crate::verification::forget_previous(&s, &a.id).await?;
     Ok(Json(json!({"removed":"private"})))
+}
+/// Bring back the kept previous private picture (and its badge, if it had one that still counts).
+async fn restore_private(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+    let a = current_device(&s, &h).await?;
+    if a.anonymous() {
+        return Err(ApiError::new(403, "account_required"));
+    }
+    let mut out = crate::verification::restore_previous(&s, &a.id).await?;
+    out["kind"] = json!("private");
+    Ok(Json(out))
 }
 
 #[derive(Deserialize)]

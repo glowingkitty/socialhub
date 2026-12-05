@@ -63,7 +63,7 @@ targets:
         type: folder
         buildPhase: resources
       # Profile verification: the pinned SFace model, fetched by apple/scripts/fetch-face-model.sh
-      # (run by build-core.sh), bundled as FaceModels/face_recognition_sface_2021dec.onnx.
+      # (run by build-core.sh), bundled as FaceModels/ (packed SFace and YuNet).
       - path: SocialHub/Resources/FaceModels
         type: folder
         buildPhase: resources
@@ -241,7 +241,7 @@ targets:
         type: folder
         buildPhase: resources
       # Profile verification: the pinned SFace model, fetched by apple/scripts/fetch-face-model.sh
-      # (run by build-core.sh), bundled as FaceModels/face_recognition_sface_2021dec.onnx.
+      # (run by build-core.sh), bundled as FaceModels/ (packed SFace and YuNet).
       - path: SocialHub/Resources/FaceModels
         type: folder
         buildPhase: resources

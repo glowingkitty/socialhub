@@ -32,6 +32,8 @@ COPY --from=rust-build /src/frontend/src/lib/backend/generated/ ./src/lib/backen
 COPY --from=rust-build /src/frontend/src/lib/signal-import/generated/ ./src/lib/signal-import/generated/
 # Profile verification: the face-match WASM and the SHA-256 pinned models, served from this origin.
 COPY --from=rust-build /src/frontend/src/lib/verification/generated/ ./src/lib/verification/generated/
+# The packed SFace model (face-pack, scripts/build-face.sh); YuNet comes from fetch-face-models.
+COPY --from=rust-build /src/frontend/static/models/face/ ./static/models/face/
 COPY frontend/scripts/fetch-face-models.mjs scripts/
 RUN node scripts/fetch-face-models.mjs --real
 ARG SOCIALHUB_ORIGIN

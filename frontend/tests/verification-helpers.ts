@@ -1,7 +1,7 @@
 /**
  * Profile verification in browser tests: a synthetic person. `installSyntheticFace` replaces
  * the camera with a canvas stream showing a simple drawn head (for real video in proof
- * recordings) and the MediaPipe tracker with five landmarks projected from a synthetic 3D face
+ * recordings) and the YuNet tracker with five landmarks projected from a synthetic 3D face
  * at the pose the test sets. No real face is used anywhere.
  *
  * `followPrompts` plays the person: it moves the head around during the warm-up, then reads
@@ -11,8 +11,9 @@ import { expect, type Page } from '@playwright/test';
 
 export type Head = { yaw: number; pitch: number; faces: number; brightness: number };
 
-export async function installSyntheticFace(page: Page, options: { match?: 'match' | 'no_match' | 'inconsistent' | 'real'; camera?: 'ok' | 'denied'; photo?: { x: number; y: number; scale: number } } = {}) {
-  await page.addInitScript(({ match, camera, photo }) => {
+export type Swap = 'same' | 'different' | 'unsure' | 'real';
+export async function installSyntheticFace(page: Page, options: { match?: 'match' | 'no_match' | 'inconsistent' | 'real'; camera?: 'ok' | 'denied'; photo?: { x: number; y: number; scale: number }; swap?: Swap } = {}) {
+  await page.addInitScript(({ match, camera, photo, swap }) => {
     const head: Head = { yaw: 0, pitch: 0, faces: 1, brightness: 130 };
     const w = window as unknown as { __head: Head; __socialhubVerification: unknown };
     w.__head = head;
@@ -28,6 +29,8 @@ export async function installSyntheticFace(page: Page, options: { match?: 'match
     };
     w.__socialhubVerification = {
       match: match === 'real' ? undefined : match,
+      // A replaced private picture compared with the verified one (real: the WASM models).
+      photo: swap === 'real' ? undefined : swap,
       tracker: {
         video: () => ({
           faces: w.__head.faces,
@@ -69,7 +72,15 @@ export async function installSyntheticFace(page: Page, options: { match?: 'match
     };
     if (navigator.mediaDevices) navigator.mediaDevices.getUserMedia = fake;
     else Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia: fake } });
-  }, { match: options.match ?? 'match', camera: options.camera ?? 'ok', photo: options.photo ?? { x: 400, y: 400, scale: 160 } });
+  }, { match: options.match ?? 'match', camera: options.camera ?? 'ok', photo: options.photo ?? { x: 400, y: 400, scale: 160 }, swap: options.swap ?? 'real' });
+}
+
+/** What the next replaced private picture compares as (`installSyntheticFace` must have run). */
+export async function setSwap(page: Page, swap: Swap) {
+  await page.evaluate((s) => {
+    const hooks = (window as unknown as { __socialhubVerification: { photo?: string } }).__socialhubVerification;
+    hooks.photo = s === 'real' ? undefined : s;
+  }, swap);
 }
 
 export async function setHead(page: Page, head: Partial<Head>) {

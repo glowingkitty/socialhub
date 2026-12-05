@@ -16,7 +16,7 @@
 //!
 //! A picture the owner replaced meanwhile is left alone. The private picture is end-to-end
 //! encrypted, so its sizes are backfilled on the owner's device by the shared core
-//! (`socialhub-client-core/src/profile_image_backfill.rs`); [`verification_follows_picture`] keeps
+//! (`socialhub-client-core/src/profile_image_backfill.rs`); `crate::verification::picture_replaced` keeps
 //! a profile verification when that re-registration carries the same large picture.
 use crate::{error::Result, state::AppState};
 use image::{imageops::FilterType, DynamicImage};
@@ -198,33 +198,6 @@ async fn backfill_one(
         .map_err(db)?;
     tx.commit().await.map_err(db)?;
     Ok(true)
-}
-
-/// A new private picture normally ends the profile verification. When it carries the very same
-/// large picture (the device re-registered a legacy picture in three sizes), the verification
-/// moves to the new check instead; otherwise it is forgotten as before.
-pub async fn verification_follows_picture(
-    s: &AppState,
-    account: &str,
-    check_id: &str,
-    hashes: &[String],
-) -> Result<()> {
-    let kept = match hashes.last() {
-        Some(large) => sqlx::query(
-            "UPDATE profile_verifications SET check_id=$2 WHERE account_id=$1 AND image_sha256=$3",
-        )
-        .bind(account)
-        .bind(check_id)
-        .bind(large)
-        .execute(&s.pool)
-        .await?
-        .rows_affected(),
-        None => 0,
-    };
-    if kept == 0 {
-        crate::verification::invalidate(s, account).await?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]

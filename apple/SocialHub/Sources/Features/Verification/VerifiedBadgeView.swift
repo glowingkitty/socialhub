@@ -12,11 +12,7 @@ struct VerifiedBadgeView: View {
     var size: CGFloat = 20
 
     var body: some View {
-        ZStack {
-            SealShape().fill(theme.accent)
-            CheckShape().stroke(theme.inverse, style: StrokeStyle(lineWidth: size * 0.095, lineCap: .round, lineJoin: .round))
-        }
-        .frame(width: size, height: size)
+        VerifiedMarkView(size: size)
         .accessibilityElement()
         .accessibilityLabel(label)
         .accessibilityAddTraits(.isImage)
@@ -26,6 +22,20 @@ struct VerifiedBadgeView: View {
 
     private var label: String {
         at.map { "Verified profile: private photo confirmed on \(VerificationDates.format($0))" } ?? "Verified profile"
+    }
+}
+
+/// The check mark itself (also on the "Verify your profile" card; web `VerifiedMark`).
+struct VerifiedMarkView: View {
+    @Environment(\.theme) private var theme
+    var size: CGFloat = 20
+
+    var body: some View {
+        ZStack {
+            SealShape().fill(theme.accent)
+            CheckShape().stroke(theme.inverse, style: StrokeStyle(lineWidth: size * 0.095, lineCap: .round, lineJoin: .round))
+        }
+        .frame(width: size, height: size)
     }
 }
 

@@ -3,6 +3,8 @@
  * result. Everything biometric stays in this tab and is dropped at the end:
  *
  * - The camera stream is shown and read frame by frame; no frame is recorded or uploaded.
+ * - Each frame is scaled to at most 320 px and handed to the face worker for detection (YuNet);
+ *   the worker wipes it after use.
  * - For the match, only a handful of aligned 112×112 frontal faces are kept in memory, handed to
  *   the face worker (which wipes them) and cleared here as well.
  * - The server receives only `verification_submit`: the photo's SHA-256 and the prompt count.
@@ -17,9 +19,13 @@ import {
   makeChallenges, startLiveness, stepLiveness, type Failure, type Liveness, type Observation,
 } from "./challenge";
 import type { FivePoints } from "./pose";
-import { mediapipeTracker, type FaceReading, type FaceTracker } from "./tracker";
+import { faceWorker, workerCalls, yunetTracker, DETECTOR_MODEL, type FaceReading, type FaceTracker } from "./tracker";
 
-export const FACE_MODEL = "face_recognition_sface_2021dec.onnx";
+/** The packed SFace model (`face-pack`; docs/specs/profile-verification.md "Models"). */
+export const FACE_MODEL = "face_recognition_sface_2021dec.shface";
+/** Recorded with the result: YuNet landmarks and the packed SFace model, on the web. */
+export const METHOD = "web-yunet-sface-v2";
+export type PhotoOutcome = "same" | "different" | "unsure";
 export type MatchOutcome = "match" | "no_match" | "inconsistent";
 
 /** Why a verification could not finish (shown with a retry). */
@@ -34,6 +40,8 @@ export type VerifyError =
 interface TestHooks {
   tracker?: { video(at: number): FaceReading; image(): FaceReading };
   match?: MatchOutcome;
+  /** The outcome of comparing a replaced private picture with the verified one. */
+  photo?: PhotoOutcome;
 }
 function testHooks(): TestHooks | undefined {
   if (!import.meta.env.VITE_SOCIALHUB_TEST) return undefined;
@@ -59,10 +67,10 @@ export async function loadTracker(): Promise<FaceTracker> {
   const hooks = testHooks();
   if (hooks?.tracker) {
     const t = hooks.tracker;
-    return { video: (_, at) => t.video(at), image: () => t.image(), close() {} };
+    return { frame: async () => t.video(performance.now()), image: async () => t.image(), close() {} };
   }
   try {
-    return await mediapipeTracker();
+    return await yunetTracker();
   } catch {
     throw new Error("models_unavailable");
   }
@@ -76,7 +84,7 @@ export async function preparePhoto(tracker: FaceTracker): Promise<{ pixels: Floa
   if (!photo) throw new Error("no_private_photo");
   const bitmap = await createImageBitmap(photo.blob);
   try {
-    const r = tracker.image(bitmap);
+    const r = await tracker.image(bitmap);
     if (r.faces === 0 || !r.landmarks) throw new Error("photo_no_face");
     if (r.faces > 1) throw new Error("photo_many_faces");
     return { pixels: alignedPixels(bitmap, r.landmarks), sha256: photo.sha256 };
@@ -95,30 +103,44 @@ export function runLiveness(
   return new Promise((resolve, reject) => {
     let l = startLiveness(performance.now(), makeChallenges());
     const faces: Float32Array[] = [];
-    let last = -1;
+    // The frame being measured, copied so alignment uses exactly the frame that was detected.
+    const copy = new OffscreenCanvas(1, 1);
+    const copyCtx = copy.getContext("2d")!;
+    let busy = false;
+    let done = false;
+    const finish = (f: () => void) => { done = true; f(); };
+    const step = async () => {
+      const at = performance.now();
+      const w = video.videoWidth, h = video.videoHeight;
+      if (copy.width !== w || copy.height !== h) { copy.width = w; copy.height = h; }
+      copyCtx.drawImage(video, 0, 0, w, h);
+      const r = await tracker.frame(copy, w, h);
+      if (done) return;
+      const o: Observation = { at, faces: r.faces, landmarks: r.landmarks, brightness: r.brightness, width: r.width };
+      const before = l.captures.length;
+      l = stepLiveness(l, o);
+      // A frontal frame was kept: align it now, from this very frame.
+      if (l.captures.length > before && r.landmarks) {
+        try { faces.push(alignedPixels(copy, r.landmarks as FivePoints)); } catch { /* skipped frame */ }
+      }
+      onState(l);
+      if (l.state.phase === "passed") return finish(() => resolve({ liveness: l, faces }));
+      if (l.state.phase === "failed") {
+        for (const f of faces) f.fill(0);
+        return finish(() => resolve({ liveness: l, faces: [] }));
+      }
+    };
     const frame = () => {
+      if (done) return;
       if (signal.aborted) {
         for (const f of faces) f.fill(0);
-        reject(new DOMException("cancelled", "AbortError"));
+        finish(() => reject(new DOMException("cancelled", "AbortError")));
         return;
       }
-      const at = performance.now();
-      if (video.readyState >= 2 && at > last) {
-        last = at;
-        const r = tracker.video(video, at);
-        const o: Observation = { at, faces: r.faces, landmarks: r.landmarks, brightness: r.brightness, width: r.width };
-        const before = l.captures.length;
-        l = stepLiveness(l, o);
-        // A frontal frame was kept: align it now, from this very frame.
-        if (l.captures.length > before && r.landmarks) {
-          try { faces.push(alignedPixels(video, r.landmarks as FivePoints)); } catch { /* skipped frame */ }
-        }
-        onState(l);
-        if (l.state.phase === "passed") return resolve({ liveness: l, faces });
-        if (l.state.phase === "failed") {
-          for (const f of faces) f.fill(0);
-          return resolve({ liveness: l, faces: [] });
-        }
+      // One detection at a time; frames arriving meanwhile are skipped.
+      if (!busy && video.readyState >= 2 && video.videoWidth > 0) {
+        busy = true;
+        step().catch(() => { /* a failed frame counts as not seen */ }).finally(() => { busy = false; });
       }
       requestAnimationFrame(frame);
     };
@@ -134,31 +156,62 @@ export async function matchFaces(profile: Float32Array, live: Float32Array[]): P
     for (const f of live) f.fill(0);
     return hooks.match;
   }
-  const worker = new Worker(new URL("./face.worker.ts", import.meta.url), { type: "module" });
-  let next = 0;
-  const call = (message: object, transfer: Transferable[] = []) =>
-    new Promise<{ ok?: boolean; outcome?: MatchOutcome; error?: string }>((resolve) => {
-      const id = ++next;
-      const listener = (event: MessageEvent) => {
-        if (event.data?.id !== id) return;
-        worker.removeEventListener("message", listener);
-        resolve(event.data);
-      };
-      worker.addEventListener("message", listener);
-      worker.onerror = () => resolve({ error: "face_match_unavailable" });
-      worker.postMessage({ id, ...message }, transfer);
-    });
+  const worker = faceWorker();
+  const call = workerCalls(worker);
   try {
-    const loaded = await call({ type: "load", modelUrl: `${import.meta.env.BASE_URL}models/face/${FACE_MODEL}` });
+    const loaded = await call<{ ok?: boolean }>({ type: "load", modelUrl: `${import.meta.env.BASE_URL}models/face/${FACE_MODEL}` });
     if (!loaded.ok) throw new Error("models_unavailable");
     const all = new Float32Array(live.reduce((n, f) => n + f.length, 0));
     let offset = 0;
     for (const f of live) { all.set(f, offset); offset += f.length; f.fill(0); }
-    const r = await call({ type: "compare", profile, live: all }, [profile.buffer, all.buffer]);
+    const r = await call<{ outcome?: MatchOutcome }>({ type: "compare", profile, live: all }, [profile.buffer, all.buffer]);
     // A crop without enough detail (bad light, covered camera) is refused before matching.
     if (r.error === "face_unclear") throw new Error("face_unclear");
     if (!r.outcome) throw new Error("models_unavailable");
     return r.outcome;
+  } finally {
+    worker.terminate();
+  }
+}
+
+/** RGBA pixels of a picture, scaled down to at most `max` px (enough for detection and alignment). */
+async function picturePixels(blob: Blob, max = 1024) {
+  const bitmap = await createImageBitmap(blob);
+  try {
+    const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+    const width = Math.max(1, Math.round(bitmap.width * scale)), height = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = new OffscreenCanvas(width, height);
+    const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
+    ctx.drawImage(bitmap, 0, 0, width, height);
+    return { rgba: ctx.getImageData(0, 0, width, height).data, width, height };
+  } finally {
+    bitmap.close();
+  }
+}
+
+/**
+ * A verified person replaces their private picture: is the new one clearly the same person as
+ * the verified one? Runs on this device with the same models; any failure is `unsure` (the badge
+ * is then removed, the upload itself goes ahead).
+ */
+export async function comparePictures(verified: Blob, replacement: Blob): Promise<PhotoOutcome> {
+  const hooks = testHooks();
+  if (hooks?.photo) return hooks.photo;
+  const worker = faceWorker();
+  const call = workerCalls(worker);
+  try {
+    const base = `${import.meta.env.BASE_URL}models/face/`;
+    const d = await call<{ ok?: boolean }>({ type: "load-detector", detectorUrl: `${base}${DETECTOR_MODEL}` });
+    const m = await call<{ ok?: boolean }>({ type: "load", modelUrl: `${base}${FACE_MODEL}` });
+    if (!d.ok || !m.ok) return "unsure";
+    const [old, next] = await Promise.all([picturePixels(verified), picturePixels(replacement)]);
+    const r = await call<{ outcome?: PhotoOutcome }>(
+      { type: "compare-photos", old, new: next },
+      [old.rgba.buffer, next.rgba.buffer],
+    );
+    return r.outcome === "same" || r.outcome === "different" ? r.outcome : "unsure";
+  } catch {
+    return "unsure";
   } finally {
     worker.terminate();
   }

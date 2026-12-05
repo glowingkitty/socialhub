@@ -204,6 +204,13 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Profile verification, picture change and smaller models (5 Dec 2026, owner request): kit
+  `PictureReplacedTests` (4; compiled with `swift build --build-tests`) and UI test
+  `VerificationUITests.testTheCardAfterAReplacedPictureOffersVerifyAgainAndRestore` (screenshot
+  `verify-card-replaced`, the web reference state of the same id; launch flag
+  `-SHVerifyCardReplaced`). The picture comparison itself (`FaceMatch.comparePhotos` →
+  `sh_face_compare_photos`) is the shared Rust code tested on Linux and through the web; the
+  `-SHFakePhotoMatch same|different|unsure` flag stands in for it in UI tests.
 - Cross-posting through Buffer (5 Dec 2026, owner request; web/server/core `8e6b1ee8`): kit
   `CrosspostTests` (5) and the updated `SettingsGroupsTests` (compiled on Linux with
   `swift build --build-tests`; the Linux test runner crashes in test discovery at the existing
@@ -2317,6 +2324,30 @@ where the web uses `visibilitychange` (platform convention); the disabled button
 VoiceOver hint and the line under the tools (web: `title` tooltip and the same line); the key
 link opens in the system browser. Defects: none known; the native screenshots are compared when
 `CrosspostUITests` first runs on the Mac.
+
+## Profile verification: picture change and the packed models (5 Dec 2026)
+
+Spec: `docs/specs/profile-verification.md` "The answers" and "Changing the picture".
+- Models: `apple/scripts/fetch-face-model.sh` now bundles the packed SFace
+  (`face_recognition_sface_2021dec.shface`, 7.1 MB instead of 38.7 MB, made by
+  `scripts/pack-face-model.sh`, which needs the Rust toolchain the core build already uses) and
+  YuNet (`face_detection_yunet_2023mar.onnx`, 0.23 MB). Method name `apple-vision-sface-v2`.
+- Picture change: `LiveSession.setProfileImage(.private, …)` compares a verified person's new
+  picture with the verified one through `comparePictures` (set by `AppModel` to
+  `FaceMatch.comparePhotos`, the core's `sh_face_compare_photos`: YuNet + SFace, the same Rust
+  code as the web worker) and sends `same_person` only for a clear match. Otherwise the badge goes
+  and `VerifyProfileCardView` shows "Verify your new picture" with Verify again and Restore
+  previous picture (`restorePreviousPicture`, core op `profile_image_restore_previous`).
+- The card has the Verified check mark (`VerifiedMarkView`, shared with `VerifiedBadgeView`) and
+  the new copy from kit `VerifyCard.title/text` (= web `VerifyProfileCard.tsx`).
+
+Parity pass (web vs this port): same copy, same outcomes and server calls, same states (card,
+replaced card with and without Restore, restored badge). Allowed differences: the camera check's
+landmarks come from Vision on Apple and from YuNet on the web (both feed the same pose and match
+code; Vision is the OS's own face framework, list item "System frameworks" is not on the allowed
+list, so this is recorded here as an existing, accepted platform difference from 28 Nov 2026);
+toast vs native notice wording "this device" (platform convention). Defects: none known; the
+native screenshot `verify-card-replaced` is compared when the UI test first runs on the Mac.
 
 ## Pending web changes
 

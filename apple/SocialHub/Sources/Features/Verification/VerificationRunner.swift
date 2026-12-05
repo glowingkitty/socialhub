@@ -23,13 +23,69 @@ struct CameraFrame: @unchecked Sendable {
 }
 
 enum FaceMatch {
+    /// The packed SFace model and YuNet (apple/scripts/fetch-face-model.sh; the web's files).
     static let modelFile = "face_recognition_sface_2021dec"
+    static let modelExtension = "shface"
+    static let detectorFile = "face_detection_yunet_2023mar"
+
+    /// RGBA pixels of a picture, scaled to at most `max` px (web `picturePixels`).
+    static func rgba(_ data: Data, max: CGFloat = 1024) -> (pixels: [UInt8], width: Int, height: Int)? {
+        guard let image = CIImage(data: data, options: [.applyOrientationProperty: true]),
+              let cg = FaceVision.cgImage(image) else { return nil }
+        let scale = min(1, max / CGFloat(Swift.max(cg.width, cg.height)))
+        let w = Swift.max(1, Int((CGFloat(cg.width) * scale).rounded())), h = Swift.max(1, Int((CGFloat(cg.height) * scale).rounded()))
+        var pixels = [UInt8](repeating: 0, count: w * h * 4)
+        let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+            guard let context = CGContext(data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4,
+                                          space: CGColorSpaceCreateDeviceRGB(),
+                                          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+            context.interpolationQuality = .high
+            context.draw(cg, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        return drawn ? (pixels, w, h) : nil
+    }
+
+    /// A verified person replaces their private picture: "same", "different" or "unsure" (any
+    /// failure). YuNet + SFace in the shared Rust crate, exactly as on the web.
+    static func comparePhotos(old: Data, new: Data) async -> String {
+        if FakeHead.enabled { return FakeHead.photo }
+        guard let model = Bundle.main.url(forResource: modelFile, withExtension: modelExtension, subdirectory: "FaceModels"),
+              let detector = Bundle.main.url(forResource: detectorFile, withExtension: "onnx", subdirectory: "FaceModels") else {
+            return "unsure"
+        }
+        return await Task.detached(priority: .userInitiated) { () -> String in
+            #if canImport(SocialHubCore)
+            guard var a = rgba(old), var b = rgba(new) else { return "unsure" }
+            defer {
+                for i in a.pixels.indices { a.pixels[i] = 0 }
+                for i in b.pixels.indices { b.pixels[i] = 0 }
+            }
+            let text: String? = detector.path.withCString { d in
+                model.path.withCString { m in
+                    a.pixels.withUnsafeBufferPointer { p in
+                        b.pixels.withUnsafeBufferPointer { q in
+                            guard let pointer = sh_face_compare_photos(d, m, p.baseAddress, a.width, a.height,
+                                                                       q.baseAddress, b.width, b.height) else { return nil }
+                            defer { sh_string_free(pointer) }
+                            return String(cString: pointer)
+                        }
+                    }
+                }
+            }
+            guard let text, let json = try? JSONValue.parse(text), let outcome = json["outcome"].string else { return "unsure" }
+            return outcome
+            #else
+            return "unsure"
+            #endif
+        }.value
+    }
 
     /// "match" / "no_match" / "inconsistent"; throws `models_unavailable` when the model or the
     /// core is missing. Runs off the main thread.
     static func compare(profile: [Float], live: [[Float]]) async throws -> String {
         if FakeHead.enabled { return FakeHead.match }
-        guard let url = Bundle.main.url(forResource: modelFile, withExtension: "onnx", subdirectory: "FaceModels") else {
+        guard let url = Bundle.main.url(forResource: modelFile, withExtension: modelExtension, subdirectory: "FaceModels") else {
             throw CoreError("models_unavailable")
         }
         let all = live.flatMap { $0 }

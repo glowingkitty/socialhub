@@ -5,7 +5,7 @@ mod common;
 use common::*;
 use serde_json::{json, Value};
 
-const METHOD: &str = "web-mediapipe-sface-v1";
+const METHOD: &str = "web-yunet-sface-v2";
 
 fn system() -> System {
     System::configured(|s| {
@@ -193,6 +193,200 @@ fn the_badge_ends_when_the_private_image_changes_is_removed_or_expires() {
     alice.submit_verification(&sha, METHOD, 4).unwrap();
     alice.remove_verification().unwrap();
     assert_eq!(alice.verification_status().unwrap()["state"], "none");
+}
+
+/// A three-size private picture (small, medium, large) of the given shade.
+fn sizes(shade: u8) -> [Vec<u8>; 3] {
+    [
+        picture(160, 160, shade),
+        picture(640, 640, shade),
+        picture(2048, 2048, shade),
+    ]
+}
+fn objects_of(s: &System, me: &str, kind: &str) -> String {
+    s.json(&format!(
+        "SELECT to_jsonb(objects) FROM profile_images WHERE account_id='{me}' AND kind='{kind}'"
+    ))
+    .to_string()
+}
+
+/// docs/specs/profile-verification.md "Changing the picture": the device compares a verified
+/// person's new private picture with the verified one; only a signed "same person" result moves
+/// the badge. Otherwise the badge goes and the verified picture is kept 30 days to restore.
+#[test]
+fn changing_a_verified_picture_keeps_moves_or_removes_the_badge() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let mut bob = s.user("bob", true);
+    connect(&mut alice, &mut bob);
+    let me = id(&alice.account);
+    let [a, b, c] = sizes(210);
+    alice
+        .set_profile_image_sizes("private", &a, &b, &c)
+        .unwrap();
+    let first = alice.own_private_image_sha().unwrap();
+    alice.submit_verification(&first, METHOD, 4).unwrap();
+
+    // 1. Clearly the same person (signed by the device): the badge moves to the new picture.
+    let [a, b, c] = sizes(200);
+    let r = alice
+        .set_private_image_same_person(&a, &b, &c, METHOD)
+        .unwrap();
+    assert_eq!(r["verification"], "moved");
+    assert_eq!(r["previous"], false);
+    let second = alice.own_private_image_sha().unwrap();
+    assert_ne!(second, first);
+    let status = alice.verification_status().unwrap();
+    assert_eq!(status["state"], "verified");
+    assert_eq!(status["image_sha256"], second.as_str());
+    assert!(status["previous"].is_null());
+    alice.sync_peer_cards().unwrap();
+    bob.sync_peer_cards().unwrap();
+    assert!(verified(&bob.profile_image_status(&me).unwrap()));
+    // The rebind packet holds hashes only.
+    let packet = s.json(&format!(
+        "SELECT packet FROM profile_verifications WHERE account_id='{me}'"
+    ));
+    assert_eq!(
+        packet["message"]["purpose"], "profile-verification",
+        "the original result is kept"
+    );
+
+    // 2. Not confirmed (different person, unsure, no face): the badge goes for everyone and the
+    //    verified picture is kept for 30 days.
+    let kept_objects = objects_of(&s, &me, "private");
+    let [a, b, c] = sizes(40);
+    let r = alice
+        .set_profile_image_sizes("private", &a, &b, &c)
+        .unwrap();
+    assert_eq!(r["verification"], "removed");
+    assert_eq!(r["previous"], true);
+    let status = alice.verification_status().unwrap();
+    assert_eq!(status["state"], "none");
+    assert_eq!(status["previous"]["verified"], true);
+    let until = status["previous"]["until"].as_i64().unwrap();
+    let days = (until - alice_now() as i64) as f64 / 86_400_000.0;
+    assert!((29.9..=30.01).contains(&days), "{days}");
+    alice.sync_peer_cards().unwrap();
+    bob.sync_peer_cards().unwrap();
+    assert!(!verified(&bob.profile_image_status(&me).unwrap()));
+    assert_eq!(objects_of(&s, &me, "private_previous"), kept_objects);
+    // The kept objects are not expired as unreferenced media.
+    s.sql("UPDATE media_objects SET completed_at=now()-interval '2 days'");
+    s.maintain();
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM media_objects WHERE status='expired' AND id IN (SELECT unnest(objects) FROM profile_images WHERE account_id='{me}')"
+        )),
+        0
+    );
+    // A "same person" result for another picture than the verified one moves nothing.
+    let third = alice.own_private_image_sha().unwrap();
+    let [a, b, c] = sizes(60);
+    let r = alice
+        .set_private_image_same_person(&a, &b, &c, METHOD)
+        .unwrap();
+    assert_eq!(
+        r["verification"], "none",
+        "nothing to move: the badge is already gone"
+    );
+    assert_ne!(alice.own_private_image_sha().unwrap(), third);
+    assert_eq!(
+        alice.verification_status().unwrap()["previous"]["verified"],
+        true,
+        "the kept picture stays"
+    );
+
+    // 3. Restore: the previous picture and its badge come back, for connections too.
+    let r = alice.restore_previous_profile_image().unwrap();
+    assert_eq!(r["verified"], true);
+    assert_eq!(alice.own_private_image_sha().unwrap(), second);
+    let status = alice.verification_status().unwrap();
+    assert_eq!(status["state"], "verified");
+    assert!(status["previous"].is_null());
+    assert_eq!(objects_of(&s, &me, "private"), kept_objects);
+    assert!(!alice
+        .profile_image("me", "private", "large")
+        .unwrap()
+        .is_empty());
+    alice.sync_peer_cards().unwrap();
+    bob.sync_peer_cards().unwrap();
+    assert!(verified(&bob.profile_image_status(&me).unwrap()));
+    assert!(bob.profile_image(&me, "private", "small").is_ok());
+    // Nothing left to restore.
+    fail(
+        alice.restore_previous_profile_image(),
+        "previous_image_gone",
+    );
+
+    // 4. After 30 days the kept picture is deleted: its row goes, its objects expire.
+    let [a, b, c] = sizes(90);
+    alice
+        .set_profile_image_sizes("private", &a, &b, &c)
+        .unwrap();
+    assert!(alice.verification_status().unwrap()["previous"].is_object());
+    s.sql(&format!(
+        "UPDATE previous_private_images SET expires_at=now()-interval '1 minute' WHERE account_id='{me}';
+         UPDATE media_objects SET completed_at=now()-interval '31 days'"
+    ));
+    assert!(
+        alice.verification_status().unwrap()["previous"].is_null(),
+        "no longer offered"
+    );
+    s.maintain();
+    s.maintain();
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM previous_private_images WHERE account_id='{me}'"
+        )),
+        0
+    );
+    assert_eq!(
+        s.count(&format!("SELECT count(*) FROM profile_images WHERE account_id='{me}' AND kind='private_previous'")),
+        0
+    );
+    let gone: Vec<String> = serde_json::from_str(&kept_objects).unwrap();
+    for object in gone {
+        assert_eq!(
+            s.count(&format!(
+                "SELECT count(*) FROM media_objects WHERE id='{object}' AND status='expired'"
+            )),
+            1,
+            "{object}"
+        );
+    }
+    fail(
+        alice.restore_previous_profile_image(),
+        "previous_image_gone",
+    );
+}
+
+#[test]
+fn removing_the_private_picture_drops_the_kept_one() {
+    let s = system();
+    let mut alice = s.user("alice", true);
+    let me = id(&alice.account);
+    let [a, b, c] = sizes(210);
+    alice
+        .set_profile_image_sizes("private", &a, &b, &c)
+        .unwrap();
+    let sha = alice.own_private_image_sha().unwrap();
+    alice.submit_verification(&sha, METHOD, 4).unwrap();
+    let [a, b, c] = sizes(40);
+    assert_eq!(
+        alice
+            .set_profile_image_sizes("private", &a, &b, &c)
+            .unwrap()["previous"],
+        true
+    );
+    alice.remove_profile_image("private").unwrap();
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM previous_private_images WHERE account_id='{me}'"
+        )),
+        0
+    );
+    assert!(alice.verification_status().unwrap()["previous"].is_null());
 }
 
 #[test]

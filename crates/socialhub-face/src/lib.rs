@@ -8,6 +8,17 @@
 //! Model: OpenCV Zoo `face_recognition_sface_2021dec.onnx` (Apache-2.0, 36.9 MB, LFW 99.40 %),
 //! pinned by SHA-256. Web runs this crate as its own WASM module in a worker, loaded only when
 //! someone starts a verification; Apple links it into `socialhub-apple-core`.
+//! On-device face match for optional profile verification (docs/specs/profile-verification.md):
+//! YuNet finds a face and its five landmarks (`detect`), the face is aligned (`align`, and
+//! `align.ts` on the web for camera frames), and SFace turns it into an embedding compared by
+//! cosine similarity. The apps load SFace as the compact packed file (`pack`). Nothing here does
+//! any network or file access: callers hand in the model bytes and the pixels.
+pub mod align;
+pub mod detect;
+pub mod pack;
+
+pub use detect::{Detector, Face, DETECTOR_FILE, DETECTOR_SHA256};
+
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
@@ -17,9 +28,12 @@ use tract_onnx::prelude::*;
 pub const SIZE: usize = 112;
 pub const INPUT: usize = 3 * SIZE * SIZE;
 pub const DIM: usize = 128;
-/// SHA-256 of the only model file accepted.
+/// SHA-256 of the pinned original model (OpenCV Zoo, 36.9 MB): the input of `face-pack`.
 pub const MODEL_SHA256: &str = "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79";
 pub const MODEL_FILE: &str = "face_recognition_sface_2021dec.onnx";
+/// The packed model the apps load (`face-pack` output; deterministic, so its hash is pinned too).
+pub const PACKED_FILE: &str = "face_recognition_sface_2021dec.shface";
+pub const PACKED_SHA256: &str = "5c1411d36a59b7400cb5e819d2fe9e9665601e697b71475e809efe9efa820b96";
 
 /// Cosine similarity a single live frame needs (OpenCV's published SFace threshold).
 pub const FRAME_MATCH: f32 = 0.363;
@@ -106,23 +120,114 @@ pub fn decide(profile: &Embedding, live: &[Embedding]) -> Result<Outcome> {
     })
 }
 
+/// A replaced private picture counts as the same person only from this cosine similarity on:
+/// stricter than a live check (one photo against one photo, no liveness), so "unsure" removes the
+/// badge.
+pub const PHOTO_MATCH: f32 = 0.50;
+/// A picture must show one clear face: the best face needs this score, and no second face may
+/// come close (this score and half the best face's area).
+pub const PHOTO_FACE_SCORE: f32 = 0.8;
+
+/// Old verified picture against the new one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PhotoOutcome {
+    /// Clearly the same person: the badge moves to the new picture.
+    Same,
+    /// Clearly someone else.
+    Different,
+    /// No single clear face, or in between: treated like a different person.
+    Unsure,
+}
+impl PhotoOutcome {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PhotoOutcome::Same => "same",
+            PhotoOutcome::Different => "different",
+            PhotoOutcome::Unsure => "unsure",
+        }
+    }
+}
+
+/// The one clear face of a picture, if it has exactly one.
+pub fn main_face(faces: &[Face]) -> Option<&Face> {
+    let area = |f: &Face| f.bbox[2] * f.bbox[3];
+    let best = faces
+        .iter()
+        .filter(|f| f.score >= PHOTO_FACE_SCORE)
+        .max_by(|a, b| area(a).total_cmp(&area(b)))?;
+    let rivals = faces
+        .iter()
+        .filter(|f| {
+            !std::ptr::eq(*f, best) && f.score >= PHOTO_FACE_SCORE && area(f) >= area(best) * 0.5
+        })
+        .count();
+    (rivals == 0).then_some(best)
+}
+
+/// The photo decision from two embeddings.
+pub fn decide_photos(old: &Embedding, new: &Embedding) -> PhotoOutcome {
+    let c = cosine(old, new);
+    if c >= PHOTO_MATCH {
+        PhotoOutcome::Same
+    } else if c < FRAME_MATCH {
+        PhotoOutcome::Different
+    } else {
+        PhotoOutcome::Unsure
+    }
+}
+
+/// An RGBA picture: pixels, width, height.
+pub type Picture<'a> = (&'a [u8], usize, usize);
+
 /// The loaded model.
 pub struct Matcher {
     model: std::sync::Arc<TypedRunnableModel>,
 }
 
 impl Matcher {
-    /// Load the model from its bytes; anything but the pinned file is refused.
+    /// Load the model from its bytes: the packed file the apps ship, or the original it was made
+    /// from (tests, `face-pack`). Anything else is refused.
     pub fn load(bytes: &[u8]) -> Result<Self> {
         let digest = format!("{:x}", Sha256::digest(bytes));
-        ensure!(digest == MODEL_SHA256, "face_model_mismatch");
-        let model = tract_onnx::onnx()
-            .model_for_read(&mut std::io::Cursor::new(bytes))
-            .context("face_model_invalid")?
-            .with_input_fact(0, f32::fact([1, 3, SIZE, SIZE]).into())?
-            .into_optimized()?
-            .into_runnable()?;
+        let model = if digest == PACKED_SHA256 {
+            pack::load(bytes, [1, 3, SIZE, SIZE])?
+        } else if digest == MODEL_SHA256 {
+            tract_onnx::onnx()
+                .model_for_read(&mut std::io::Cursor::new(bytes))
+                .context("face_model_invalid")?
+                .with_input_fact(0, f32::fact([1, 3, SIZE, SIZE]).into())?
+                .into_optimized()?
+                .into_runnable()?
+        } else {
+            bail!("face_model_mismatch")
+        };
         Ok(Self { model })
+    }
+
+    /// The embedding of the one clear face of a picture, or why there is none.
+    pub fn picture_embedding(
+        &self,
+        detector: &Detector,
+        (rgba, w, h): Picture,
+    ) -> Result<Embedding> {
+        let faces = detector.detect(rgba, w, h)?;
+        if faces.iter().all(|f| f.score < PHOTO_FACE_SCORE) {
+            bail!("photo_no_face");
+        }
+        let face = main_face(&faces).context("photo_many_faces")?;
+        self.embed(&align::aligned_pixels(rgba, w, h, &face.points)?)
+    }
+
+    /// A verified person replaced their private picture: is the new one clearly the same person?
+    /// Any failure (no face, several faces, unclear) is `Unsure`.
+    pub fn compare_photos(&self, detector: &Detector, old: Picture, new: Picture) -> PhotoOutcome {
+        match (
+            self.picture_embedding(detector, old),
+            self.picture_embedding(detector, new),
+        ) {
+            (Ok(a), Ok(b)) => decide_photos(&a, &b),
+            _ => PhotoOutcome::Unsure,
+        }
     }
 
     /// The normalized embedding of one aligned face (planar RGB, 0–255).
@@ -163,6 +268,27 @@ mod wasm {
     use super::*;
     use wasm_bindgen::prelude::*;
 
+    /// YuNet for the face worker: camera frames during the check and pictures.
+    #[wasm_bindgen]
+    pub struct FaceDetector(Detector);
+
+    #[wasm_bindgen]
+    impl FaceDetector {
+        #[wasm_bindgen(constructor)]
+        pub fn new(model: &[u8]) -> Result<FaceDetector, JsError> {
+            Detector::load(model)
+                .map(FaceDetector)
+                .map_err(|e| JsError::new(&e.to_string()))
+        }
+        /// `{"faces":[{score, box, points}]}` or `{"error"}` as JSON text.
+        pub fn detect(&self, rgba: &[u8], width: usize, height: usize) -> String {
+            match self.0.detect(rgba, width, height) {
+                Ok(f) => json!({"faces": f.iter().map(Face::json).collect::<Vec<_>>()}).to_string(),
+                Err(e) => json!({"error": e.to_string()}).to_string(),
+            }
+        }
+    }
+
     #[wasm_bindgen]
     pub struct FaceMatcher(Matcher);
 
@@ -177,6 +303,25 @@ mod wasm {
         /// `{"outcome"}` or `{"error"}` as JSON text.
         pub fn compare(&self, profile: &[f32], live: &[f32]) -> String {
             result_json(self.0.compare(profile, live)).to_string()
+        }
+        /// `{"outcome": "same"|"different"|"unsure"}` as JSON text.
+        #[allow(clippy::too_many_arguments)]
+        pub fn compare_photos(
+            &self,
+            detector: &FaceDetector,
+            old: &[u8],
+            old_width: usize,
+            old_height: usize,
+            new: &[u8],
+            new_width: usize,
+            new_height: usize,
+        ) -> String {
+            let o = self.0.compare_photos(
+                &detector.0,
+                (old, old_width, old_height),
+                (new, new_width, new_height),
+            );
+            json!({"outcome": o.as_str()}).to_string()
         }
     }
 }

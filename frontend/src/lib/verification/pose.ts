@@ -2,7 +2,7 @@
  * Head pose from five face landmarks (both eyes, nose tip, both mouth corners), in the raw,
  * unmirrored camera image (x to the right, y down). The same formula runs in the Apple app
  * (`SocialHubKit/Verification.swift`), so both apps judge the head movement prompts alike:
- * the web gets the points from MediaPipe Face Landmarker, Apple from Vision.
+ * the web gets the points from YuNet (in the face worker), Apple from Vision.
  *
  * Conventions, from the person's own point of view: `yaw > 0` = turned to their left,
  * `pitch > 0` = looking up. Values are unitless ratios: with the nose tip ≈ 0.55 eye distances

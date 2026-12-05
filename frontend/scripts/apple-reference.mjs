@@ -600,7 +600,10 @@ STATES.push(
 // states as bare component previews. Native: VerificationUITests (same state names).
 STATES.push(
   { id: "verify-card", hash: "profile", devices: guestSocialDevices,
-    measure: [".verify-card", ".verify-card h2", ".verify-card p", ".verify-card-actions .button", ".verify-card-hide"] },
+    measure: [".verify-card", ".verify-card-icon", ".verify-card h2", ".verify-card p", ".verify-card-actions .button", ".verify-card-hide"] },
+  // 5 Dec 2026: after a replaced picture couldn't be confirmed as the same person.
+  { id: "verify-card-replaced", path: "/dev/preview/VerifyProfileCard", query: { chrome: "0", variant: "replaced" }, devices: guestSocialDevices,
+    measure: [".verify-card", ".verify-card-icon", ".verify-card h2", ".verify-card p", ".verify-card-actions .button", ".verify-card-hide"] },
   { id: "verify-consent", path: "/dev/preview/VerificationFlow", query: { chrome: "0" }, devices: guestSocialDevices,
     measure: [".verify-flow", ".verify-flow h2", ".verify-points li", ".verify-consent", ".verify-actions .button"] },
   { id: "verify-prompt", path: "/dev/preview/VerificationFlow", query: { chrome: "0", variant: "prompt" }, devices: guestSocialDevices,

@@ -1656,7 +1656,13 @@ impl<T: Transport + Clone> Session<T> {
                 let large = clean_media(bytes.context("missing_bytes")?, false)?;
                 let variant =
                     |field: &str| clean_media(&socialhub_client_core::decoded(&args[field])?, false);
-                let r = if args["medium"].is_string() {
+                // `same_person`: the on-device engine found the new private picture clearly shows
+                // the verified person (docs/specs/profile-verification.md "Changing the picture").
+                let same_person = args["same_person"].as_str().map(str::to_owned);
+                let r = if let (Some(method), true) = (&same_person, kind == "private" && args["medium"].is_string()) {
+                    let (small, medium) = (variant("small")?, variant("medium")?);
+                    self.authed(|c| c.set_private_image_same_person(&small, &medium, &large, method))?
+                } else if args["medium"].is_string() {
                     let (small, medium) = (variant("small")?, variant("medium")?);
                     self.authed(|c| c.set_profile_image_sizes(&kind, &small, &medium, &large))?
                 } else {
@@ -1666,6 +1672,12 @@ impl<T: Transport + Clone> Session<T> {
                 if kind == "private" {
                     let _ = self.authed(|c| c.sync_peer_cards());
                 }
+                self.client.persist()?;
+                r
+            }
+            "profile_image_restore_previous" => {
+                let r = self.authed(|c| c.restore_previous_profile_image())?;
+                let _ = self.authed(|c| c.sync_peer_cards());
                 self.client.persist()?;
                 r
             }

@@ -225,6 +225,12 @@ public final class LiveSession {
     public internal(set) var ownProfileImages: [ProfileImageKind: OwnProfileImage] = [:]
     /// The own profile verification (accounts only; LiveVerification.swift); nil until loaded.
     public internal(set) var verification: VerificationStatus?
+    /// Set by the app: compares a replaced private picture with the verified one on this device
+    /// (YuNet + SFace through the core); "same", "different" or "unsure". Nil: no comparison, so
+    /// a verified person's badge is removed when they change the picture.
+    @ObservationIgnored public var comparePictures: (@Sendable (Data, Data) async -> String)?
+    /// Called after a private picture upload with what happened to the badge.
+    @ObservationIgnored public var onPictureReplaced: ((PictureVerification) -> Void)?
     /// After a new signup: the optional private, then public, photo step (nil: none open).
     public var signupPhotoStep: ProfileImageKind?
     /// After the photo steps of a new signup: the optional backgrounds step (step 3 of 4).

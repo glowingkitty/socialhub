@@ -1,13 +1,16 @@
 #!/usr/bin/env node
-// Models for optional profile verification (docs/specs/profile-verification.md), fetched at build
-// time into frontend/static/models/face/ (git-ignored) and served from SocialHub's own origin, so
-// the browser never contacts a third party during a verification. Each file is SHA-256 pinned.
+// Models for optional profile verification (docs/specs/profile-verification.md "Models"), served
+// from SocialHub's own origin (frontend/static/models/face/, git-ignored), so the browser never
+// contacts a third party during a verification. Each file is SHA-256 pinned.
 //
-//   node scripts/fetch-face-models.mjs            # the liveness model (every build)
-//   node scripts/fetch-face-models.mjs --real     # also the face-match model (real-backend build)
+//   node scripts/fetch-face-models.mjs            # YuNet, the face detector (every build)
+//   node scripts/fetch-face-models.mjs --real     # also require the packed SFace model
 //   node scripts/fetch-face-models.mjs --optional # warn instead of failing (dev server)
 //
-// Licences: MediaPipe Face Landmarker, Apache-2.0 (Google); SFace, Apache-2.0 (OpenCV Zoo).
+// The packed SFace model is not downloaded here: `scripts/build-face.sh` makes it from the pinned
+// original with `face-pack` (Rust). This script only checks it.
+//
+// Licences: YuNet, MIT (OpenCV Zoo); SFace, Apache-2.0 (OpenCV Zoo).
 // See docs/reports/licence-agpl.md and docs/reports/media-inventory.md.
 import { createHash } from "node:crypto";
 import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
@@ -18,15 +21,15 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const dir = join(root, "static", "models", "face");
 const MODELS = [
   {
-    file: "face_landmarker.task",
-    url: "https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task",
-    sha256: "64184e229b263107bc2b804c6625db1341ff2bb731874b0bcc2fe6544e0bc9ff",
+    file: "face_detection_yunet_2023mar.onnx",
+    url: "https://huggingface.co/opencv/face_detection_yunet/resolve/main/face_detection_yunet_2023mar.onnx",
+    sha256: "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4",
     real: false,
   },
   {
-    file: "face_recognition_sface_2021dec.onnx",
-    url: "https://huggingface.co/opencv/face_recognition_sface/resolve/main/face_recognition_sface_2021dec.onnx",
-    sha256: "0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79",
+    // Made by scripts/build-face.sh (face-pack); checked here, never downloaded.
+    file: "face_recognition_sface_2021dec.shface",
+    sha256: "5c1411d36a59b7400cb5e819d2fe9e9665601e697b71475e809efe9efa820b96",
     real: true,
   },
 ];
@@ -43,6 +46,7 @@ for (const model of MODELS.filter((m) => real || !m.real)) {
   try {
     const existing = await readFile(path).catch(() => null);
     if (existing && sha(existing) === model.sha256) continue;
+    if (!model.url) throw new Error(existing ? "SHA-256 mismatch: run ../scripts/build-face.sh" : "missing: run ../scripts/build-face.sh");
     const response = await fetch(model.url);
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const bytes = Buffer.from(await response.arrayBuffer());

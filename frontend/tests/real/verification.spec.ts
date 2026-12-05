@@ -1,6 +1,7 @@
 import { expect, test, type Page, type Request } from '@playwright/test';
 import { account, cliDevice, signUp, startSignUp, type Account, openAccount } from './backend';
-import { followPrompts, installSyntheticFace } from '../verification-helpers';
+import { gzipSync } from 'node:zlib';
+import { followPrompts, installSyntheticFace, setSwap } from '../verification-helpers';
 
 // Profile verification against the real server (WASM core). The person is synthetic
 // (tests/verification-helpers.ts) and the matcher is fixed to "match": the real match is tested
@@ -97,7 +98,7 @@ test('only the signed result is sent; a connection sees the badge until the priv
     const body = JSON.parse(result[0].postData() ?? '{}');
     expect(Object.keys(body).sort()).toEqual(['message', 'signature']);
     expect(Object.keys(body.message).sort()).toEqual(['account_id', 'challenges', 'image_sha256', 'method', 'purpose', 'v', 'verified_at']);
-    expect(body.message.method).toBe('web-mediapipe-sface-v1');
+    expect(body.message.method).toBe('web-yunet-sface-v2');
     for (const r of sent) expect((r.postData() ?? '').length, r.url()).toBeLessThan(8_000);
     await flow.getByRole('button', { name: 'Done' }).click();
     await expect(page.getByRole('region', { name: 'Profile details' }).getByRole('img', { name: /^Verified profile/ })).toBeVisible();
@@ -130,8 +131,83 @@ test('only the signed result is sent; a connection sees the badge until the priv
   }
 });
 
+async function verifiedAccount(page: Page, prefix: string) {
+  const a = account(prefix);
+  await startSignUp(page, a);
+  const first = page.getByRole('dialog', { name: 'Introduce yourself' });
+  await first.getByRole('textbox', { name: 'Private name' }).fill(a.username);
+  await first.getByLabel('Choose a private photo').setInputFiles(await picture(page, 210));
+  await first.getByRole('button', { name: 'Use this photo' }).click();
+  await expect(first.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 30_000 });
+  await first.getByRole('button', { name: 'Continue' }).click();
+  await page.getByRole('dialog', { name: 'Add a public photo' }).getByRole('button', { name: /Skip/ }).click();
+  await page.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
+  await page.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
+  await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+  await page.getByRole('region', { name: 'Verify your profile' }).getByRole('button', { name: 'Verify' }).click();
+  const flow = page.locator('.verify-flow');
+  await flow.getByRole('checkbox').check();
+  await flow.getByRole('button', { name: 'Start camera' }).click();
+  await followPrompts(page);
+  await expect(flow.getByRole('heading', { name: 'Your profile is verified' })).toBeVisible({ timeout: 60_000 });
+  await flow.getByRole('button', { name: 'Done' }).click();
+  return a;
+}
+async function replacePrivatePicture(page: Page, shade: number) {
+  await page.getByRole('region', { name: 'Profile details' }).getByRole('button', { name: 'Change profile pictures' }).click();
+  const edit = page.getByRole('dialog').filter({ has: page.getByRole('group', { name: 'Picture audience' }) });
+  await edit.getByLabel('Choose a private photo').setInputFiles(await picture(page, shade));
+  await edit.getByRole('button', { name: 'Use this photo' }).click();
+  await expect(edit.getByRole('status').filter({ hasText: 'Saved.' })).toBeVisible({ timeout: 60_000 });
+  await edit.getByRole('button', { name: 'Close', exact: true }).click();
+}
+
+test('changing a verified picture: the same person keeps the badge, another removes it, restore brings both back', async ({ page }, info) => {
+  test.setTimeout(300_000);
+  await installSyntheticFace(page, { match: 'match', swap: 'same' });
+  await verifiedAccount(page, 'verifyswap');
+  const details = page.getByRole('region', { name: 'Profile details' });
+  const badge = details.getByRole('img', { name: /^Verified profile/ });
+  await expect(badge).toBeVisible();
+
+  // Clearly the same person (the device compared both pictures): nothing is shown, the badge stays.
+  const sent: Request[] = [];
+  page.on('request', (r) => { if (r.url().endsWith('/me/profile-image/private') && r.method() === 'PUT') sent.push(r); });
+  await replacePrivatePicture(page, 200);
+  await expect(badge).toBeVisible();
+  await expect(page.getByRole('region', { name: /Verify your/ })).toHaveCount(0);
+  // The upload carried a signed "same person" result with two hashes, nothing else.
+  const rebind = JSON.parse(sent.at(-1)!.postData() ?? '{}').rebind;
+  expect(Object.keys(rebind.message).sort()).toEqual(['account_id', 'compared_at', 'from_image_sha256', 'method', 'purpose', 'to_image_sha256', 'v']);
+
+  // Another person (or unsure): the badge goes and the card offers Verify again and Restore.
+  await setSwap(page, 'different');
+  await replacePrivatePicture(page, 40);
+  await expect(badge).toHaveCount(0, { timeout: 30_000 });
+  expect(JSON.parse(sent.at(-1)!.postData() ?? '{}').rebind).toBeUndefined();
+  const card = page.getByRole('region', { name: 'Verify your new picture' });
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  await expect(card.getByRole('button', { name: 'Verify again' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Restore previous picture' })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('swap-card.png') });
+
+  // Restore: the previous picture and its badge are back; the card goes.
+  await card.getByRole('button', { name: 'Restore previous picture' }).click();
+  await expect(page.getByText('Your previous picture and its check mark are back.')).toBeVisible({ timeout: 30_000 });
+  await expect(badge).toBeVisible();
+  await expect(page.getByRole('region', { name: /Verify your/ })).toHaveCount(0);
+  // A reload agrees (the server and the owner's record hold it, not just this tab).
+  await page.reload();
+  await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Profile details' }).getByRole('img', { name: /^Verified profile/ })).toBeVisible({ timeout: 30_000 });
+  await page.screenshot({ path: info.outputPath('restored.png') });
+});
+
 test('the real face match runs on this device: a drawn head does not match the photo', async ({ page }) => {
   test.setTimeout(240_000);
+  // Everything the page and its workers load, to check where it comes from and how much it is.
+  const loaded: Request[] = [];
+  page.on('request', (r) => loaded.push(r));
   // The real WASM matcher and model (fetched at build time) in the face worker; only the tracker is synthetic.
   await installSyntheticFace(page, { match: 'real', photo: { x: 110, y: 860, scale: 55 } });
   const a = account('verifyreal');
@@ -159,4 +235,31 @@ test('the real face match runs on this device: a drawn head does not match the p
   await expect(alert).toContainText(/didn’t match your private photo|saw more than one person|enough detail of your face/);
   // No result was sent.
   expect(sent).toHaveLength(0);
+
+  // Nothing went to a third party: the page, the models and the WASM come from this origin, the
+  // rest from SocialHub's own API (no telemetry, no CDN).
+  const origins = new Set(loaded.map((r) => new URL(r.url()).origin).filter((o) => o.startsWith('http')));
+  const own = new Set([new URL(page.url()).origin, 'http://localhost:5188']);
+  for (const origin of origins) expect(own.has(origin), origin).toBe(true);
+
+  // The verification download stays within about 10 MB (gzip): the face WASM, YuNet and packed SFace.
+  // (The synthetic tracker stands in for YuNet in this test, so its file is fetched here.)
+  const face = new Set(loaded.map((r) => r.url()).filter((u) => /models\/face\/|socialhub_face_bg[^/]*\.wasm/.test(u)));
+  face.add(new URL('/models/face/face_detection_yunet_2023mar.onnx', page.url()).href);
+  const names = [...face].map((u) => new URL(u).pathname.split('/').pop()!);
+  expect(names).toContain('face_recognition_sface_2021dec.shface');
+  expect(names.some((n) => /^socialhub_face_bg.*\.wasm$/.test(n))).toBe(true);
+  // The old 39 MB model and MediaPipe are gone.
+  expect(names.some((n) => n.endsWith('.task') || n === 'face_recognition_sface_2021dec.onnx')).toBe(false);
+  let total = 0;
+  for (const url of face) {
+    const response = await page.request.get(url);
+    expect(response.ok(), url).toBe(true);
+    const body = await response.body();
+    const gz = gzipSync(body, { level: 9 }).length;
+    console.log(`face download: ${new URL(url).pathname} ${(body.length / 1e6).toFixed(2)} MB raw, ${(gz / 1e6).toFixed(2)} MB gzip`);
+    total += gz;
+  }
+  console.log(`face download total: ${(total / 1e6).toFixed(2)} MB gzip`);
+  expect(total).toBeLessThanOrEqual(10_500_000);
 });

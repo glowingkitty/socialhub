@@ -604,6 +604,65 @@ pub unsafe extern "C" fn sh_face_compare(
     to_c(socialhub_face::result_json(result))
 }
 
+/// Loaded face detectors by model path.
+#[cfg(not(target_os = "watchos"))]
+static FACE_DETECTORS: std::sync::Mutex<Vec<(String, std::sync::Arc<socialhub_face::Detector>)>> =
+    std::sync::Mutex::new(Vec::new());
+
+#[cfg(not(target_os = "watchos"))]
+fn face_detector(path: &str) -> Result<std::sync::Arc<socialhub_face::Detector>> {
+    let mut cache = FACE_DETECTORS
+        .lock()
+        .map_err(|_| anyhow::anyhow!("face_model_unavailable"))?;
+    if let Some((_, d)) = cache.iter().find(|(p, _)| p == path) {
+        return Ok(d.clone());
+    }
+    let bytes = std::fs::read(path).context("face_model_unavailable")?;
+    let d = std::sync::Arc::new(socialhub_face::Detector::load(&bytes)?);
+    cache.push((path.to_owned(), d.clone()));
+    Ok(d)
+}
+
+/// A verified person replaces their private picture: does the new one (`new_rgba`, `nw`×`nh`
+/// RGBA) clearly show the same person as the verified one (`old_rgba`)? YuNet finds and aligns
+/// the face, SFace compares, both on this device, exactly as on the web. Returns
+/// `{"outcome":"same"|"different"|"unsure"}` (any failure is `unsure`; free with
+/// `sh_string_free`). No embedding or score leaves this call.
+///
+/// # Safety
+/// The paths must be NUL-terminated strings; `old_rgba`/`new_rgba` must point to
+/// `ow*oh*4`/`nw*nh*4` bytes.
+#[no_mangle]
+#[cfg(not(target_os = "watchos"))]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn sh_face_compare_photos(
+    detector_path: *const c_char,
+    model_path: *const c_char,
+    old_rgba: *const u8,
+    ow: usize,
+    oh: usize,
+    new_rgba: *const u8,
+    nw: usize,
+    nh: usize,
+) -> *mut c_char {
+    let result = catch_unwind(AssertUnwindSafe(
+        || -> Result<socialhub_face::PhotoOutcome> {
+            let detector = face_detector(text(detector_path, "detector_path")?)?;
+            let matcher = face_matcher(text(model_path, "model_path")?)?;
+            anyhow::ensure!(
+                !old_rgba.is_null() && !new_rgba.is_null(),
+                "invalid_picture"
+            );
+            let old = std::slice::from_raw_parts(old_rgba, ow * oh * 4);
+            let new = std::slice::from_raw_parts(new_rgba, nw * nh * 4);
+            Ok(matcher.compare_photos(&detector, (old, ow, oh), (new, nw, nh)))
+        },
+    ))
+    .unwrap_or_else(|_| Err(anyhow::anyhow!("face_match_panicked")));
+    let outcome = result.unwrap_or(socialhub_face::PhotoOutcome::Unsure);
+    to_c(serde_json::json!({"outcome": outcome.as_str()}))
+}
+
 /// Base64 helper for Swift tests and callers that move bytes inside JSON.
 pub fn b64(bytes: &[u8]) -> String {
     STANDARD.encode(bytes)

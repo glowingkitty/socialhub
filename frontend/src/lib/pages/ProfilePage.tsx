@@ -77,7 +77,7 @@ import ProfileInterestsStep from "#lib/components/ProfileInterestsStep";
 import { ownInterests, ownMatchKeys, splitInterests, visibleInterests, type OwnInterest } from "#lib/interests";
 import ProfileNamesForm from "#lib/components/ProfileNamesForm";
 import VerifyProfileCard from "#lib/components/VerifyProfileCard";
-import { hideVerifyCard, openVerification, refreshVerification, showVerifyCard, verification } from "#lib/verification/state";
+import { hideVerifyCard, openVerification, refreshVerification, replacedPicture, restorePreviousPicture, showVerifyCard, verification } from "#lib/verification/state";
 import { contactDisplayName } from "#lib/demo";
 import { reducedMotion } from "#lib/motion";
 import { browserInviteEnvironment, inviteTarget, sendInvite, messageTarget } from "#lib/invite";
@@ -511,6 +511,15 @@ export default function ProfilePage({
           <div className="sc-profilepage page-content narrow verify-card-wrap">
             <VerifyProfileCard
               expired={verification.status?.state === "expired"}
+              replaced={replacedPicture()}
+              canRestore={!!verification.status?.previous && !!backend().verification?.restorePrevious}
+              restoring={verification.restoring}
+              onRestore={() => {
+                void restorePreviousPicture().then(
+                  (s) => s && notify(s.state === "verified" ? "Your previous picture and its check mark are back." : "Your previous picture is back."),
+                  () => notify("Couldn’t restore your previous picture. Try again."),
+                );
+              }}
               onVerify={openVerification}
               onHide={() => {
                 hideVerifyCard();

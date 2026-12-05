@@ -27,6 +27,7 @@ import { API_URL } from "./mode";
 import { sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
 import type { GroupBackend, GroupPhoto } from "./types";
 import type { DiscoverySettings, PublicProfileFields } from "./types";
+import type { PictureVerification } from "./types";
 import type { BufferView, CrosspostProblem, CrosspostResult } from "../crosspost";
 import type { Backend, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, VerificationStatus } from "./types";
 import type { ItemNotice, ItemSave, PublishProgress, PublishResult, ReportAnswer, ReportCategory } from "./types";
@@ -425,17 +426,32 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
   current: (kind) => ownImages[kind],
   async set(kind, { small, medium, large }) {
     if (session.phase !== "signed_in") throw new Error("403: account_required");
-    const r = await core<{ kind: string; ai?: boolean; version?: number }>("profile_image_set",
-      { kind, small: await base64(small), medium: await base64(medium) }, await large.arrayBuffer());
+    // A verified person's new private picture: compare it with the verified one on this device
+    // first (docs/specs/profile-verification.md "Changing the picture"). Only a clear match keeps
+    // the badge; anything else removes it, and the upload goes ahead either way.
+    let samePerson: string | undefined;
+    if (kind === "private" && ownImages.private) {
+      const status = await verification.status().catch(() => null);
+      if (status?.state === "verified") {
+        const old = await verification.privatePhoto().catch(() => null);
+        if (old) {
+          const { comparePictures, METHOD } = await import("../verification/session");
+          if (await comparePictures(old.blob, large) === "same") samePerson = METHOD;
+        }
+      }
+    }
+    const r = await core<{ kind: string; ai?: boolean; version?: number; verification?: PictureVerification }>("profile_image_set",
+      { kind, small: await base64(small), medium: await base64(medium), ...(samePerson ? { same_person: samePerson } : {}) },
+      await large.arrayBuffer());
     const url = URL.createObjectURL(small);
     setOwnImage(kind, { url, ai: kind === "public" && !!r.ai, sizes: 3 });
     // The bigger sizes are on this device already: no download for the profile circle or full screen.
     sizedImages.set(`me|${url}|medium`, Promise.resolve(URL.createObjectURL(medium)));
     sizedImages.set(`me|${url}|large`, Promise.resolve(URL.createObjectURL(large)));
     applyOwnAvatar();
-    // A new private photo ends the profile verification (the server deletes it too).
+    // The badge follows the picture only when it was the same file or clearly the same person.
     if (kind === "private") void refreshVerification();
-    return { ai: kind === "public" && !!r.ai };
+    return { ai: kind === "public" && !!r.ai, verification: r.verification };
   },
   async remove(kind) {
     await core("profile_image_remove", { kind });
@@ -469,9 +485,12 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
 
 // ---- profile verification (accounts with a private photo) ------------------------------------
 
-type CoreVerification = { state: "verified" | "expired" | "none"; verified_at?: number; expires_at?: number };
+type CoreVerification = {
+  state: "verified" | "expired" | "none"; verified_at?: number; expires_at?: number;
+  previous?: { until: number; verified: boolean } | null;
+};
 const fromCoreVerification = (v: CoreVerification): VerificationStatus =>
-  ({ state: v.state, verifiedAt: v.verified_at, expiresAt: v.expires_at });
+  ({ state: v.state, verifiedAt: v.verified_at, expiresAt: v.expires_at, previous: v.previous ?? null });
 async function sha256Hex(bytes: ArrayBuffer) {
   const digest = await crypto.subtle.digest("SHA-256", bytes);
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -490,11 +509,18 @@ const verification: NonNullable<Backend["verification"]> = {
     return { blob: new Blob([bytes], { type: "image/jpeg" }), sha256: await sha256Hex(bytes) };
   },
   async submit({ imageSha256, challenges }) {
-    const r = await core<CoreVerification>("verification_submit", { image_sha256: imageSha256, method: "web-mediapipe-sface-v1", challenges });
+    const { METHOD } = await import("../verification/session");
+    const r = await core<CoreVerification>("verification_submit", { image_sha256: imageSha256, method: METHOD, challenges });
     return fromCoreVerification(r);
   },
   async remove() {
     await core("verification_remove");
+  },
+  async restorePrevious() {
+    await core("profile_image_restore_previous");
+    // The restored picture comes from the core (its keys are in the owner's record).
+    await refreshOwnImages();
+    return fromCoreVerification(await core<CoreVerification>("verification_status"));
   },
 };
 type FeedPage = { posts: CorePost[]; next_cursor: number | null };

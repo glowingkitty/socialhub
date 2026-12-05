@@ -29,6 +29,19 @@ final class VerificationUITests: SocialHubUITestCase {
         app.buttons["my-profile"].tap()
         waitFor(any(app, "profile-name"))
     }
+    /// After a replaced picture couldn't be confirmed: the card asks to verify again and offers
+    /// Restore (web tests/components/verification-previews.spec.ts; reference verify-card-replaced).
+    func testTheCardAfterAReplacedPictureOffersVerifyAgainAndRestore() {
+        let app = launch(extra: ["-SHVerifyCardReplaced"])
+        ownProfile(app)
+        waitFor(any(app, "verify-card"))
+        XCTAssertTrue(text(app, "Verify your new picture").exists)
+        XCTAssertTrue(app.buttons["verify-card-restore"].exists)
+        XCTAssertEqual(app.buttons["verify-card-verify"].label, "Verify again")
+        XCTAssertFalse(app.buttons["verify-card-hide"].exists, "no Not now after a replaced picture")
+        snapshot(app, "\(device)-light-verify-card-replaced")
+    }
+
     private func consentAndStart(_ app: XCUIApplication) {
         waitFor(any(app, "verify-flow"))
         let start = app.buttons["verify-start"]

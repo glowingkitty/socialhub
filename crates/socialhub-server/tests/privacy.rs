@@ -75,6 +75,7 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("image_checks", "account_id"),
     ("profile_images", "account_id"),
     ("profile_verifications", "account_id"),
+    ("previous_private_images", "account_id"),
     // Chat reminders.
     ("push_subscriptions", "account_id"),
     ("calls", "caller_id"),

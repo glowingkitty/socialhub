@@ -182,6 +182,7 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("launch_promo", "promo_grants", "SELECT granted_at, expires_at FROM promo_grants WHERE account_id=$1"),
         ("interest_checks", "interest_checks", "SELECT kind, tag_sha256, ok, category, tag, created_at FROM interest_checks WHERE account_id=$1"),
         ("profile_verification", "profile_verifications", "SELECT image_sha256, method, verified_at, expires_at FROM profile_verifications WHERE account_id=$1"),
+        ("previous_private_image", "previous_private_images", "SELECT image_sha256, verification->'verified_at' AS verified_at, saved_at, expires_at FROM previous_private_images WHERE account_id=$1"),
     ];
     for (name, table, sql) in optional {
         if exists(c, table).await? {
@@ -886,6 +887,7 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         "quota_usage",
         "promo_grants",
         "profile_verifications",
+        "previous_private_images",
     ] {
         if exists(c, table).await? {
             step(
@@ -1051,6 +1053,9 @@ pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
         ("rejected_attempts", "DELETE FROM rejected_attempts WHERE created_at < now() - interval '30 days'".into()),
         ("moderation_notices", "DELETE FROM moderation_notices WHERE created_at < now() - interval '90 days'".into()),
         ("account_restrictions", "DELETE FROM account_restrictions WHERE coalesce(suspended_until, now() - interval '91 days') < now() - interval '90 days' AND coalesce(public_posts_until, now() - interval '91 days') < now() - interval '90 days'".into()),
+        // Owner decision 5 Dec 2026: a replaced verified private picture is kept 30 days for
+        // "Restore previous picture"; then its row goes and its media objects expire.
+        ("previous_private_images", "WITH gone AS (DELETE FROM previous_private_images WHERE expires_at < now() RETURNING account_id) DELETE FROM profile_images i USING gone WHERE i.account_id=gone.account_id AND i.kind='private_previous'".into()),
         ("image_checks", "DELETE FROM image_checks c WHERE c.created_at < now() - interval '1 day' AND NOT EXISTS (SELECT 1 FROM profile_images p WHERE p.check_id=c.id)".into()),
         ("csam_reports", "DELETE FROM csam_reports WHERE status='reported' AND retain_until < now()".into()),
         // Unanswered connection requests (declined ones are deleted at once).

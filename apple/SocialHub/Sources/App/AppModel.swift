@@ -183,6 +183,10 @@ final class AppModel: DemoStateHolder {
     var verificationOpen = false
     var verifyCardHidden = UserDefaults.standard.bool(forKey: VerifyCard.hiddenKey)
     var demoVerification: VerificationStatus?
+    /// The badge was just removed because a new private picture couldn't be confirmed (web
+    /// `verification.replaced`); a restore is running (web `verification.restoring`).
+    var verificationPictureReplaced = false
+    var restoringPreviousPicture = false
     /// An invite link the app opened (docs/specs/invite-links.md): kept in memory only, never
     /// logged; the invite sheet shows while it is set (Features/Guest/InviteSheet.swift).
     var connectionScan: ConnectionQR.Code?
@@ -269,6 +273,9 @@ final class AppModel: DemoStateHolder {
         guest.onError = { [weak self] message in self?.notify(message) }
         live?.onChange = { [weak self] in self?.mirrorLive() }
         live?.onContactsChanged = { [weak self] in Task { await self?.loadLiveContacts() } }
+        // Profile verification: a replaced private picture is compared on this device first.
+        live?.comparePictures = { old, new in await FaceMatch.comparePhotos(old: old, new: new) }
+        live?.onPictureReplaced = { [weak self] outcome in self?.pictureReplaced(outcome) }
         live?.isChatMuted = { [weak self] id in
             guard let chat = self?.state.conversations.first(where: { $0.id == id }) else { return false }
             return ChatActions.isMuted(chat, now: Date())

@@ -325,8 +325,18 @@ public struct VerificationStatus: Equatable, Sendable {
     public var state: State
     public var verifiedAt: Date?
     public var expiresAt: Date?
-    public init(state: State, verifiedAt: Date? = nil, expiresAt: Date? = nil) {
-        self.state = state; self.verifiedAt = verifiedAt; self.expiresAt = expiresAt
+    /// A verified private picture that was replaced and couldn't be confirmed as the same person:
+    /// kept until `until` (30 days) for "Restore previous picture" (web `VerificationStatus.previous`).
+    public var previous: PreviousPicture?
+    public init(state: State, verifiedAt: Date? = nil, expiresAt: Date? = nil, previous: PreviousPicture? = nil) {
+        self.state = state; self.verifiedAt = verifiedAt; self.expiresAt = expiresAt; self.previous = previous
+    }
+
+    public struct PreviousPicture: Equatable, Sendable {
+        public var until: Date
+        /// Its badge comes back with it.
+        public var verified: Bool
+        public init(until: Date, verified: Bool) { self.until = until; self.verified = verified }
     }
 
     /// From the core's `verification_status` / `verification_submit` JSON.
@@ -334,7 +344,16 @@ public struct VerificationStatus: Equatable, Sendable {
         state = State(rawValue: json["state"].string ?? "none") ?? .none
         verifiedAt = json["verified_at"].double.map { Date(timeIntervalSince1970: $0 / 1000) }
         expiresAt = json["expires_at"].double.map { Date(timeIntervalSince1970: $0 / 1000) }
+        previous = json["previous"]["until"].double.map {
+            PreviousPicture(until: Date(timeIntervalSince1970: $0 / 1000), verified: json["previous"]["verified"].bool == true)
+        }
     }
+}
+
+/// What happened to the badge when the private picture was replaced (`profile_image_set`):
+/// kept (same file), moved (this device confirmed the same person), removed, or none.
+public enum PictureVerification: String, Sendable {
+    case kept, moved, removed, none
 }
 
 /// A person's badge, shown with their private photo (web `Person.verified`).
@@ -357,6 +376,32 @@ public enum VerifyCard {
     public static let hiddenKey = "socialhub.verifyCardHidden"
     public static func shown(available: Bool, accountRequired: Bool, hidden: Bool, status: VerificationStatus?) -> Bool {
         available && !accountRequired && !hidden && status?.state != .verified
+    }
+
+    /// Web `replacedPicture`: the "Verify again" state (just replaced here, or a kept previous
+    /// picture on the server) while not verified.
+    public static func replaced(status: VerificationStatus?, justReplaced: Bool) -> Bool {
+        guard status?.state != .verified else { return false }
+        return justReplaced || status?.previous != nil
+    }
+
+    /// Web `pictureReplaced`: whether a private upload brings the hidden card back.
+    public static func unhides(after outcome: PictureVerification) -> Bool {
+        outcome == .removed || outcome == .none
+    }
+
+    /// The card's copy (web VerifyProfileCard.tsx).
+    public static func title(expired: Bool, replaced: Bool) -> String {
+        replaced ? "Verify your new picture" : expired ? "Renew your verification" : "Verify your profile"
+    }
+    public static func text(expired: Bool, replaced: Bool) -> String {
+        if replaced {
+            return "Your check mark was removed because this device couldn’t confirm your new private picture shows you. Verify again with a short face check, or restore your previous picture."
+        }
+        if expired {
+            return "Your check mark ended after 12 months. A short face check shows people you’ve met that your private photo is still you."
+        }
+        return "This is how you get the check mark that shows people you’ve met it’s really you. A short face check runs on this device; no video or face data is saved."
     }
 }
 

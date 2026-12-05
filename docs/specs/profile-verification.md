@@ -4,7 +4,10 @@ Status: owner request of 28 Nov 2026 (voice call). Web implemented 28 Nov 2026; 
 same task (see "Apple"). Code: `frontend/src/lib/verification/`, `frontend/src/lib/components/
 VerificationFlow.tsx`, `VerifyProfileCard.tsx`, `VerifiedBadge.tsx`; shared face match
 `crates/socialhub-face`; core ops `crates/socialhub-client-core/src/verification.rs`; server
-`crates/socialhub-server/src/verification.rs`, migration `0021_profile_verification.sql`.
+`crates/socialhub-server/src/verification.rs`, migrations `0021_profile_verification.sql` and
+`0045_previous_private_image.sql`. Update of 5 Dec 2026 (owner request): a web download under
+10 MB (YuNet + packed SFace instead of MediaPipe + the 39 MB model), the card with the check mark,
+"Changing the picture" with an on-device face match, and the model facts below.
 
 ## Goal
 
@@ -14,7 +17,10 @@ uses ID documents, and no biometric data leaves the device.
 
 ## Flow (web and Apple alike)
 
-1. **Entry points.** On the own profile, a gentle card "Verify your profile" (Verify / Not now / ×).
+1. **Entry points.** On the own profile, a gentle card "Verify your profile" with the same check
+   mark as the Verified badge: "This is how you get the check mark that shows people you’ve met
+   it’s really you. A short face check runs on this device; no video or face data is saved."
+   (Verify / Not now / ×). Uploading a private picture without a badge brings it back if hidden.
    Hiding it is remembered on this device (web `localStorage`, Apple `UserDefaults`); the settings
    menu (top left) always has "Verify your profile" (or "Profile verified ✓" with the status, "Remove
    verification" and "Verify again"). Guests don't see either: profile photos need an account.
@@ -47,8 +53,8 @@ Constants (both apps): `frontend/src/lib/verification/challenge.ts` `LIVENESS`, 
 
 ## Pose from landmarks
 
-Both apps reduce each frame to five landmarks (eyes, nose tip, mouth corners; web: MediaPipe Face
-Landmarker mesh points 33/133, 362/263, 1, 61, 291; Apple: Vision face landmarks) and compute the
+Both apps reduce each frame to five landmarks (eyes, nose tip, mouth corners; web: YuNet's five
+points, the frame scaled to at most 320 px in the face worker; Apple: Vision face landmarks) and compute the
 same pose: roll from the eye line; `yaw` = nose offset from the eye midpoint in eye distances (after
 removing roll); `pitch` = change of the nose position between eye line and mouth line against the
 person's neutral pose. Thresholds: turn at yaw 0.18 (≈ 20°), nod at pitch 0.22 (≈ 15°), straight
@@ -56,17 +62,56 @@ below 0.08 / 0.10. Unit tests project a synthetic 3D face at known angles.
 
 ## Models, licences, accuracy
 
+### The answers (5 Dec 2026)
+
+- **Which model verifies a face?** **SFace** (`face_recognition_sface_2021dec`, OpenCV Zoo,
+  Yu et al. 2021), a 128-dimension face embedding. Licence: **Apache-2.0** (code and weights).
+  Original file 38.7 MB (fp32 ONNX). Both apps now load a **packed copy** made by our own tool
+  (`face-pack`, below): **7.1 MB** (6.2 MB gzip). Faces are found and aligned with **YuNet**
+  (`face_detection_yunet_2023mar`, OpenCV Zoo, **MIT**, 0.23 MB) on the web and for picture
+  comparison on both platforms; Apple's camera check uses Apple's Vision framework (part of the OS)
+  for landmarks. Both models run in our own Rust crate `socialhub-face` on **tract-onnx 0.23**
+  (pure Rust, MIT OR Apache-2.0): WASM on the web, linked into the app on iPhone, iPad and Mac.
+- **Fully offline?** **Yes.** After the files are loaded (web: from SocialHub's own origin, then
+  cached by the browser; Apple: bundled in the app) the check, the match and the picture comparison
+  need no network at all. The only request of a verification is the signed result
+  (`PUT /me/verification`), or the signed "same person" result with a picture upload.
+- **Telemetry or other network requests?** **None.** tract and our crate have no network code
+  (no HTTP client among their dependencies; the WASM imports only the wasm-bindgen glue); the
+  worker's only `fetch` calls load the two model files from our origin. MediaPipe (which had its own
+  Google-hosted model and CDN defaults, unused by us) is removed entirely. The real-backend test
+  `frontend/tests/real/verification.spec.ts` records every request of the page and its workers
+  during a verification and fails on any origin other than the app and its API. On Apple, Vision is
+  an on-device OS framework and the core makes no request for it.
+- **Web too, or only native?** **Both.** The web runs the same Rust code as WASM (SIMD, in a Web
+  Worker; WebGPU is not needed). Download for a verification, once per browser and then cached:
+  face WASM 2.5–3.8 MB + packed SFace 6.2 MB + YuNet 0.2 MB = **about 9–10 MB gzip** (was 47 MB:
+  MediaPipe WASM 4.2 + landmark model 3.3 + our WASM 3.7 + SFace 35.9). Nothing of it loads unless
+  someone starts a check or a verified person replaces their private picture. The size is checked by
+  the real-backend test (≤ 10.5 MB gzip including tolerance, logged per file).
+
 | Part | Web | Apple | Licence (code / weights) | Size |
 | --- | --- | --- | --- | --- |
-| Face detection, landmarks, pose | MediaPipe Face Landmarker 1.2.3 (`face_landmarker.task`, float16) | Vision (`VNDetectFaceLandmarksRequest`) | Apache-2.0 / Apache-2.0 (Google model card) — Vision is part of the OS | 3.8 MB model + 9–11 MB WASM |
-| Face embedding | SFace (`face_recognition_sface_2021dec.onnx`, OpenCV Zoo) | same file | Apache-2.0 / Apache-2.0 | 36.9 MB |
-| Inference engine | tract-onnx 0.23.11 (pure Rust) in `socialhub-face` WASM | the same crate linked into `socialhub-apple-core` | MIT OR Apache-2.0 | — |
+| Face detection, 5 landmarks (camera check) | YuNet `face_detection_yunet_2023mar.onnx` in `socialhub-face` (WASM) | Vision (`VNDetectFaceLandmarksRequest`) | MIT / MIT — Vision is part of the OS | 0.23 MB |
+| Face detection for picture comparison | YuNet (same file) | YuNet (same file, bundled) | MIT | 0.23 MB |
+| Face embedding | SFace, packed (`face_recognition_sface_2021dec.shface`) | the same file | Apache-2.0 / Apache-2.0 | 7.1 MB (original 38.7 MB) |
+| Inference engine | tract-onnx 0.23.11 (pure Rust) in `socialhub-face` WASM | the same crate linked into `socialhub-apple-core` | MIT OR Apache-2.0 | WASM 2.5–3.8 MB gzip |
 
-Accuracy (published, not re-measured here): SFace fp32 LFW **99.40 %** (OpenCV Zoo eval; int8
-99.32 %; no IJB-C figure published for this checkpoint). The decision is stricter than OpenCV's
-single-pair threshold (cosine 0.363): the **median of the five live frames must reach 0.40**, at most
-one frame may fall below 0.363, and every pair of live frames must reach 0.50 (same person
-throughout). Re-tuning for a target false-match rate needs a licensed benchmark set (below).
+**Packing** (`crates/socialhub-face/src/pack.rs`, `face-pack`): convolution weights become 8-bit
+per output channel, the large final layer 4-bit in groups of 32 with half-precision scales, the rest
+stays 32-bit; the graph is unchanged and the weights are expanded back to 32-bit when loaded, so the
+same engine runs it. The packed file is made at build time from the SHA-256 pinned original
+(`scripts/pack-face-model.sh`, run by `scripts/build-face.sh` and `apple/scripts/fetch-face-model.sh`)
+and pinned itself (`PACKED_SHA256`); it is not committed. **Measured on LFW** (the 2,200 test pairs
+of `logasja/lfw` on Hugging Face, kept outside the repository; YuNet alignment; 5 Dec 2026): the
+embeddings of original and packed model agree to cosine ≥ 0.998 (mean 0.9994) and both reach
+**99.45 %** accuracy; at the camera threshold 0.363 both accept 99.0 % of same-person pairs and
+0.18 % of different-person pairs, at 0.40 98.4–98.5 % and 0 %, at 0.50 92.4–92.5 % and 0 %.
+
+Accuracy (published): SFace fp32 LFW **99.40 %** (OpenCV Zoo eval). The camera decision is stricter
+than OpenCV's single-pair threshold (cosine 0.363): the **median of the five live frames must reach
+0.40**, at most one frame may fall below 0.363, and every pair of live frames must reach 0.50 (same
+person throughout).
 
 Why these: InsightFace weights (buffalo_l/s, antelopev2; best accuracy) are **non-commercial only**;
 EdgeFace weights are CC-BY-NC-SA; AdaFace, most MobileFaceNet ports and GhostFaceNets have unclear
@@ -76,8 +121,37 @@ Apache-2.0 weights. **Open point:** OpenCV Zoo doesn't document the training dat
 the weights; the dataset provenance is a residual legal risk for Marco to accept or decline.
 
 Apple has no public face-recognition API (Vision only detects faces and landmarks), and ONNX Runtime
-for Apple is not reachable from the build server today, so both apps run the same ONNX file through
+for Apple is not reachable from the build server today, so both apps run the same model files through
 tract: identical numbers on web and Apple, no extra binary dependency.
+
+## Changing the picture (owner request, 5 Dec 2026)
+
+When a **verified** person replaces their private picture, the device compares the new picture
+with the verified one **before the upload**, with the same models (YuNet finds the one clear face in
+each, Rust aligns it, SFace compares; `socialhub_face::Matcher::compare_photos`). Strict: the same
+person needs cosine **≥ 0.50** (`PHOTO_MATCH`; 0 % false accepts on LFW, 92 % of genuine pairs
+pass), and each picture must show exactly one clear face (score ≥ 0.8, no second face at least half
+its size). The app learns only `same`, `different` or `unsure`.
+
+- **Clearly the same person:** nothing is shown. The upload carries a signed result
+  `{v, purpose:"profile-verification-rebind", account_id, from_image_sha256, to_image_sha256,
+  compared_at, method}` (hashes only, exact shape, 10 minutes fresh); the server moves the badge to
+  the new picture (same verified date and expiry).
+- **Anything else** (different, unsure, no face, a failure, or an app that didn't compare): the
+  upload still goes ahead, the badge is removed for everyone, and the "Verify your profile" card
+  comes back (even if hidden) as **"Verify your new picture"** with **Verify again** and **Restore
+  previous picture**. Restore is hidden when there is no previous picture.
+- **Keeping the previous picture:** the server keeps the replaced verified picture's encrypted
+  objects for **30 days** (`profile_images` row of kind `private_previous`, referenced so media
+  expiry skips them; `previous_private_images` holds the time and the verification it had). Its
+  keys stay only in the owner's encrypted private-profile record (`previous_image`); peer cards
+  never carry them. The maintenance worker deletes both after 30 days, then the objects expire like
+  any unreferenced profile media. Removing the private picture drops it at once.
+- **Restore** (`POST /me/profile-image/private/restore`) brings the picture back as the private
+  picture and, if its verification still counts (12 months), the badge; connections get it with the
+  next peer cards.
+- A legacy picture re-registered in three sizes by the owner's device (same large file) keeps the
+  badge without any comparison and without keeping a copy.
 
 Spoof resistance: random prompts with random timing and a warm-up stop printed photos, photos or
 videos on a screen and replays of recorded video. They do **not** stop a live deepfake that follows
@@ -116,8 +190,10 @@ done notice of 28 Nov 2026 if a stronger level is wanted later.
 | Endpoint | Who | Result |
 | --- | --- | --- |
 | `PUT /me/verification` (signed packet) | account with a private photo | `{state:"verified", verified_at, expires_at, image_sha256, method}`; 409 `verification_no_private_image`, `verification_picture_changed`, `verification_stale` (more than 10 min old or 2 min ahead); 403 `invalid_signature`, `account_required` |
-| `GET /me/verification` | owner | `{state:"verified"…}`, `{state:"expired", expires_at}` or `{state:"none"}` |
+| `GET /me/verification` | owner | `{state:"verified"…}`, `{state:"expired", expires_at}` or `{state:"none"}`, plus `previous: {until, verified}` or null |
 | `DELETE /me/verification` | owner | `{state:"none"}` |
+| `PUT /me/profile-image/private` (`rebind`: signed "same person" result, optional) | account | adds `verification: kept / moved / removed / none` and `previous: true` when the replaced verified picture was kept |
+| `POST /me/profile-image/private/restore` | owner | `{version, verified}`; 404 `previous_image_gone` |
 | `GET /people/{id}/profile-image/meta` | any signed-in device | adds `verified: {verified_at, expires_at, image_sha256, method}` for the owner and active connections only |
 
 Table `profile_verifications` (one row per account): image hash, check id, method, verified_at,
@@ -134,12 +210,20 @@ expires_at, packet.
   embeddings stable and normalized (generated non-face pictures).
 - Server (`crates/socialhub-server/tests/profile_verification.rs`): only the exact signed result is
   stored, extra fields and foreign signatures refused, owner and connection see it, strangers don't,
-  stale results refused, a new or removed private photo ends it, expiry after 12 months, guests can't.
+  stale results refused, a new or removed private photo ends it, expiry after 12 months, guests can't;
+  changing a verified picture: a signed same-person result moves the badge, anything else removes it
+  and keeps the picture, restore brings back the picture and badge (and to a connection), kept
+  objects aren't expired, everything goes after 30 days; removing the picture drops the kept one.
+- Face engine (`crates/socialhub-face`): YuNet decoding, NMS and scaling; alignment; packing
+  (round trip, bounded rounding, refuses foreign files); photo decision (`same`/`different`/`unsure`).
 - Web flows (`frontend/tests/flows/verification.spec.ts`, demo): card, hide (survives reload),
   settings entry, consent, prompts with a synthetic person, badge, never on the public view, removal,
   wrong direction, hints, second face, blocked camera. Real backend
   (`frontend/tests/real/verification.spec.ts`): exactly one write with only the signed result, the
-  connection sees the badge, a new private photo removes it for both.
+  connection sees the badge, a new private photo removes it for both; changing a verified picture
+  (same person keeps the badge and sends only hashes, another removes it and shows Verify again and
+  Restore, restore brings both back after a reload); every request goes to the app or its API only;
+  the face download stays within about 10 MB gzip. Apple kit: `PictureReplacedTests`.
 - Benchmark data: no real faces are committed. To re-tune thresholds, run the matcher over a
   licensed public set kept outside the repository (for example LFW pairs, "for research", or a
   commercially licensed set) — see "Open points".
@@ -148,8 +232,7 @@ expires_at, packet.
 
 - Accept SFace's undocumented training data, or ask for a different model / commercial SDK.
 - Threshold tuning on a licensed benchmark (FAR target, for example 1e-4).
-- Web model download: 36.9 MB once per browser (cached), plus 3.8 MB. A float16 copy would halve it
-  (needs a conversion step).
+- Web model download: solved on 5 Dec 2026 (about 9–10 MB gzip, see "The answers").
 
 ## Manual test with a real camera (Marco)
 
@@ -164,7 +247,7 @@ Use your own face only. Nothing is recorded; you can watch the network panel to 
    still hidden. Go to People → settings menu (top left) → **Verify your profile**.
 4. Consent screen: read it; **Start camera** stays disabled until you tick the box. Tick, start.
    Allow the camera when the browser asks. (DevTools → Network: keep it open.)
-5. "Getting ready…" (first time: about 40 MB of models download once from our own origin; later
+5. "Getting ready…" (first time: about 10 MB of models download once from our own origin; later
    cached). Then the camera with the oval:
    - Move your head slowly in a circle until the bar passes the first fifth.
    - Look straight ahead; after a short random pause an arrow and a prompt appear. Follow it
@@ -188,8 +271,11 @@ Use your own face only. Nothing is recorded; you can watch the network panel to 
    - Someone else verifies on your account (or use an old/different person's photo as private
      photo) → **"No match"**.
    - Block the camera in the site settings → "Camera access is blocked…".
-10. Change your private photo (Edit profile) → the badge disappears for you and your connection;
-    the card comes back. Settings → **Profile verified** → **Remove verification** also removes it.
+10. Change your private photo to **another recent photo of yourself** → nothing is shown, the
+    badge stays. Change it to a photo of **someone else** (or a landscape) → the badge disappears for
+    you and your connection; the card "Verify your new picture" offers **Verify again** and
+    **Restore previous picture**. Restore → your previous photo and the badge are back. Settings →
+    **Profile verified** → **Remove verification** also removes it.
 11. Screen reader (VoiceOver): the prompt text is announced as it changes; buttons have labels.
 
 ### Apple app (TestFlight build, iPhone and Mac)

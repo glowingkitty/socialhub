@@ -1,7 +1,7 @@
 //! Optional profile verification (docs/specs/profile-verification.md).
 //!
-//! The liveness check and the face match run in the app on this device (web: MediaPipe and ONNX
-//! Runtime Web; Apple: Vision and ONNX Runtime). The core only signs and sends the result. It
+//! The liveness check and the face match run in the app on this device (web: YuNet and SFace in
+//! the `socialhub-face` WASM; Apple: Vision and the same crate). The core only signs and sends the result. It
 //! takes no image, frame or embedding at all, so nothing biometric can reach the server through
 //! it: only the account, the SHA-256 of the private image the app compared against, the time,
 //! the method name and the number of completed prompts.
@@ -11,7 +11,14 @@ use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
 /// Method names the apps may report (`<engine>-<version>`).
-pub const METHODS: &[&str] = &["web-mediapipe-sface-v1", "apple-vision-sface-v1"];
+/// `v2`: YuNet landmarks on the web and the packed SFace model (docs/specs/profile-verification.md
+/// "Models"); `v1` stays accepted for older apps.
+pub const METHODS: &[&str] = &[
+    "web-yunet-sface-v2",
+    "apple-vision-sface-v2",
+    "web-mediapipe-sface-v1",
+    "apple-vision-sface-v1",
+];
 
 impl<T: Transport> Client<T> {
     /// SHA-256 (hex) of the own private image's large variant, as the server checked it.
@@ -56,7 +63,16 @@ impl<T: Transport> Client<T> {
         if self.is_anonymous() {
             return Ok(json!({"state":"none"}));
         }
-        self.get("/me/verification")
+        let mut out = self.get("/me/verification")?;
+        // "Restore previous picture" needs the server's kept copy and this account's keys for it.
+        let kept =
+            crate::profile_image::valid_private_image(&self.state["profile"]["previous_image"]);
+        if out["previous"].is_object() && !kept {
+            out["previous"] = Value::Null;
+        } else if out["previous"].is_null() && kept {
+            self.forget_previous_image()?;
+        }
+        Ok(out)
     }
 
     /// Withdraw the own verification.

@@ -124,6 +124,16 @@ None is incompatible with AGPL-3.0. These need attention:
   AGPL-3.0 (MPL-2.0 §3.3). Changes to its own files would stay MPL-2.0. Loaded on demand.
 - `image` 0.25 (server, decoding and re-encoding images for moderation): MIT OR Apache-2.0.
 
+## Changed 5 Dec 2026 (profile verification, web download under 10 MB)
+
+- Removed: `@mediapipe/tasks-vision` and its `face_landmarker.task` model (no longer used).
+- YuNet `face_detection_yunet_2023mar.onnx` (OpenCV Zoo, 0.23 MB): **MIT**; fetched at build time
+  (SHA-256 pinned), not committed.
+- SFace is now served as a packed copy made by our own `face-pack` (`socialhub-face`, AGPL with
+  the rest of the code) from the pinned Apache-2.0 original: a derivative of Apache-2.0 weights,
+  allowed; keep the Apache-2.0 notice and state the change (docs/specs/profile-verification.md).
+- `prost` 0.14 (crate `socialhub-face`, reading the ONNX file when packing): **Apache-2.0**.
+
 ## Added 28 Nov 2026 (profile verification)
 
 - `@mediapipe/tasks-vision` 1.2.3 (frontend, face landmarks for the liveness check): **Apache-2.0**.

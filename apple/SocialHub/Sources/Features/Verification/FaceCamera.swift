@@ -180,6 +180,8 @@ struct FakeHead: Sendable, Equatable {
     static var wrongFirst: Bool { ProcessInfo.processInfo.arguments.contains("-SHFakeFaceWrong") }
     static var cameraDenied: Bool { argument("-SHFakeFaceCamera") == "denied" }
     static var match: String { argument("-SHFakeFaceMatch") ?? "match" }
+    /// A replaced private picture compared with the verified one: same / different / unsure.
+    static var photo: String { argument("-SHFakePhotoMatch") ?? "same" }
     private static func argument(_ name: String) -> String? {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: name), args.indices.contains(i + 1) else { return nil }

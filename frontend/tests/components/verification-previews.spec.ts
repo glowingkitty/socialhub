@@ -16,7 +16,10 @@ async function noOverflow(page: Page, selector: string) {
 test('the recommendation card and its expired variant', async ({ page }, info) => {
   await open(page, 'VerifyProfileCard');
   const card = page.getByRole('region', { name: 'Verify your profile' });
-  await expect(card.getByText('It runs on this device; no video or face data is saved.', { exact: false })).toBeVisible();
+  await expect(card.getByText('This is how you get the check mark that shows people you’ve met it’s really you.', { exact: false })).toBeVisible();
+  await expect(card.getByText('runs on this device; no video or face data is saved.', { exact: false })).toBeVisible();
+  // The same check mark as the Verified badge.
+  await expect(card.locator('.verify-card-icon svg.verified-mark')).toBeVisible();
   await expect(card.getByRole('button', { name: 'Verify' })).toBeVisible();
   await expect(card.getByRole('button', { name: 'Not now' })).toBeVisible();
   await expect(card.getByRole('button', { name: 'Hide verification suggestion' })).toBeVisible();
@@ -26,6 +29,21 @@ test('the recommendation card and its expired variant', async ({ page }, info) =
   await page.screenshot({ path: info.outputPath('card.png') });
   await open(page, 'VerifyProfileCard', 'expired');
   await expect(page.getByRole('region', { name: 'Renew your verification' })).toBeVisible();
+});
+
+test('after a replaced picture: Verify again and Restore, Restore hidden without a previous picture', async ({ page }, info) => {
+  await open(page, 'VerifyProfileCard', 'replaced');
+  const card = page.getByRole('region', { name: 'Verify your new picture' });
+  await expect(card.getByText('couldn’t confirm your new private picture shows you', { exact: false })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Verify again' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Restore previous picture' })).toBeVisible();
+  await expect(card.getByRole('button', { name: 'Not now' })).toHaveCount(0);
+  await noOverflow(page, '.verify-card');
+  await page.screenshot({ path: info.outputPath('card-replaced.png') });
+  await open(page, 'VerifyProfileCard', 'replaced-no-previous');
+  const bare = page.getByRole('region', { name: 'Verify your new picture' });
+  await expect(bare.getByRole('button', { name: 'Verify again' })).toBeVisible();
+  await expect(bare.getByRole('button', { name: 'Restore previous picture' })).toHaveCount(0);
 });
 
 test('consent: the start button waits for the checkbox', async ({ page }, info) => {

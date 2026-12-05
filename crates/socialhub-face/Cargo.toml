@@ -3,13 +3,19 @@ name = "socialhub-face"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "On-device face match for optional profile verification: SFace embeddings (tract, pure Rust) and the match decision. Web (WASM, lazily loaded) and Apple (linked into socialhub-apple-core)."
+description = "On-device face detection (YuNet) and face match (SFace, packed) for optional profile verification, run by tract (pure Rust). Web (WASM, lazily loaded) and Apple (linked into socialhub-apple-core)."
 
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[[bin]]
+name = "face-pack"
+path = "src/bin/face-pack.rs"
+
 [dependencies]
 anyhow = "1"
+# Reads and writes the ONNX graph of the packed model (the version tract-onnx uses).
+prost = "0.14"
 serde_json = "1"
 sha2 = "0.10"
 # Pure-Rust ONNX inference (MIT OR Apache-2.0). The same engine and model file on web and Apple.

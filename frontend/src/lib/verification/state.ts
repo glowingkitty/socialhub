@@ -20,6 +20,9 @@ function readHidden() {
 export const verification = observable({
   status: null as VerificationStatus | null,
   cardHidden: readHidden(),
+  /** The badge was just removed because a new private picture couldn't be confirmed as you. */
+  replaced: false,
+  restoring: false,
   /** The flow dialog is open. */
   open: false,
 });
@@ -44,7 +47,39 @@ export async function refreshVerification() {
 
 export function setVerified(status: VerificationStatus) {
   verification.status = status;
+  if (status.state === "verified") verification.replaced = false;
   applyOwnBadge(status);
+}
+
+/**
+ * After a private picture upload: a verified person's badge was removed (not clearly the same
+ * person, unsure, no face or a failure). The card comes back even if it was hidden.
+ */
+export function pictureReplaced(outcome: string | undefined) {
+  if (outcome === "removed") verification.replaced = true;
+  // A new private picture without a badge: the card is how to get one.
+  if (outcome === "removed" || outcome === "none") hideVerifyCard(false);
+}
+
+/** The card's "Verify again" state: just replaced here, or a kept previous picture on the server. */
+export function replacedPicture(): boolean {
+  const s = verification.status;
+  if (s?.state === "verified") return false;
+  return verification.replaced || !!s?.previous;
+}
+
+export async function restorePreviousPicture() {
+  const b = backend().verification;
+  if (!b?.restorePrevious || verification.restoring) return null;
+  verification.restoring = true;
+  try {
+    const status = await b.restorePrevious();
+    verification.replaced = false;
+    setVerified(status);
+    return status;
+  } finally {
+    verification.restoring = false;
+  }
 }
 
 export function hideVerifyCard(hidden = true) {

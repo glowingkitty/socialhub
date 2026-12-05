@@ -30,12 +30,11 @@ export default defineConfig(({ mode }) => {
   const real = loadEnv(mode, process.cwd(), "VITE_").VITE_BACKEND_MODE === "real";
   const generated = (file: string) => fileURLToPath(new URL(`./src/lib/backend/generated/${file}`, import.meta.url));
   const stub = fileURLToPath(new URL("./src/lib/backend/web-core-stub.ts", import.meta.url));
-  // Profile verification face match (scripts/build-face.sh): only in the real build, when built.
+  // Profile verification face engine (scripts/build-face.sh): YuNet for the liveness check (the
+  // demo runs it too) and the SFace match. Builds without it get a stub that fails clearly.
   const faceDir = fileURLToPath(new URL("./src/lib/verification/generated/", import.meta.url));
-  const face = real && existsSync(`${faceDir}socialhub_face.js`);
+  const face = existsSync(`${faceDir}socialhub_face.js`);
   const faceStub = fileURLToPath(new URL("./src/lib/verification/face-stub.ts", import.meta.url));
-  // MediaPipe's package exports don't list its WASM files: point at them directly (served from this origin).
-  const mediapipeWasm = fileURLToPath(new URL("./node_modules/@mediapipe/tasks-vision/wasm/", import.meta.url));
   return {
   plugins: [optionalMediabunny(), react()],
   resolve: {
@@ -47,8 +46,6 @@ export default defineConfig(({ mode }) => {
         replacement: fileURLToPath(new URL(`./src/lib/backend/${real ? "real-entry" : "real-entry-stub"}.ts`, import.meta.url)),
       },
       { find: /^socialhub-web-core$/, replacement: real ? generated("socialhub_web_core.js") : stub },
-      { find: /^mediapipe-vision-loader\?url$/, replacement: `${mediapipeWasm}vision_wasm_internal.js?url` },
-      { find: /^mediapipe-vision-binary\?url$/, replacement: `${mediapipeWasm}vision_wasm_internal.wasm?url` },
       { find: /^socialhub-face-wasm$/, replacement: face ? `${faceDir}socialhub_face.js` : faceStub },
       { find: /^socialhub-face-wasm-binary\?url$/, replacement: face ? `${faceDir}socialhub_face_bg.wasm?url` : `${faceStub}?url` },
     ],

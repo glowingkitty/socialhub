@@ -40,17 +40,31 @@ extension LiveSession: ProfileImageBackend {
     /// (large) come from `profileImagePath`, seeded here with the sizes this device just made.
     public func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePicture) async throws -> Bool {
         guard phase == .signedIn else { throw CoreError("403: account_required") }
-        let result = try await call("profile_image_set", ["kind": .string(kind.rawValue),
-                                                          "small": .string(photo.small.base64EncodedString()),
-                                                          "medium": .string(photo.medium.base64EncodedString())],
-                                    bytes: photo.large)
+        var args: [String: JSONValue] = ["kind": .string(kind.rawValue),
+                                         "small": .string(photo.small.base64EncodedString()),
+                                         "medium": .string(photo.medium.base64EncodedString())]
+        // A verified person's new private picture: compared with the verified one on this device
+        // first (docs/specs/profile-verification.md "Changing the picture"); only a clear match
+        // keeps the badge. The upload goes ahead either way.
+        if kind == .private, ownProfileImages[.private] != nil, let compare = comparePictures {
+            if verification == nil { await refreshVerification() }
+            if verification?.state == .verified, let old = try? await verificationPhoto(),
+               await compare(old, photo.large) == "same" {
+                args["same_person"] = .string(VerificationMethod.apple)
+            }
+        }
+        let result = try await call("profile_image_set", .object(args), bytes: photo.large)
         let ai = kind == .public && result["ai"].bool == true
         let path = profileImageStore.add(photo.small, name: "me-\(kind.rawValue)")
         setOwnImage(kind, OwnProfileImage(path: path, ai: ai, sizes: 3))
         sizedProfileImages[Self.sizedKey("me", path, .medium)] = profileImageStore.add(photo.medium, name: "me-\(kind.rawValue)-medium")
         sizedProfileImages[Self.sizedKey("me", path, .large)] = profileImageStore.add(photo.large, name: "me-\(kind.rawValue)-large")
-        // A new private photo ends the profile verification (the server deletes it too).
-        if kind == .private { await refreshVerification() }
+        // The badge follows the picture only when it was the same file or clearly the same person.
+        if kind == .private {
+            let outcome = PictureVerification(rawValue: result["verification"].string ?? "none") ?? .none
+            await refreshVerification()
+            onPictureReplaced?(outcome)
+        }
         return ai
     }
 

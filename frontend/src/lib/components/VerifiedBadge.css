@@ -6,5 +6,5 @@
   font-size: 0.95em;
   line-height: 1;
 }
-.verified-badge-seal { fill: var(--accent); }
-.verified-badge-check { stroke: var(--inverse, #fff); }
+.verified-badge-seal, .verified-mark .verified-badge-seal { fill: var(--accent); }
+.verified-badge-check, .verified-mark .verified-badge-check { stroke: var(--inverse, #fff); }

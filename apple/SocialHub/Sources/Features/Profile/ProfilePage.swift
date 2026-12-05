@@ -169,6 +169,10 @@ struct ProfilePage: View {
                     // Profile verification: a gentle recommendation on the own profile (web ProfilePage).
                     if own && model.showsVerifyCard {
                         VerifyProfileCardView(expired: model.verificationStatus?.state == .expired,
+                                              replaced: model.verifyCardReplaced,
+                                              canRestore: model.verifyCardCanRestore,
+                                              restoring: model.restoringPreviousPicture,
+                                              restore: { Task { await model.restorePreviousPicture() } },
                                               verify: { model.openVerification() },
                                               hide: { model.hideVerifyCard() })
                             .frame(width: contentWidth)
