@@ -76,6 +76,8 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("profile_images", "account_id"),
     ("profile_verifications", "account_id"),
     ("previous_private_images", "account_id"),
+    // Cross-posts through the author's Buffer account (crossposting.md): cascade with the account.
+    ("crossposts", "author_id"),
     // Chat reminders.
     ("push_subscriptions", "account_id"),
     ("calls", "caller_id"),
