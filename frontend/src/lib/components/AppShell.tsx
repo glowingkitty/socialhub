@@ -72,6 +72,7 @@ import ReminderSettings from "./ReminderSettings";
 import { EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
 import MessageRequestSettings from "./MessageRequestSettings";
 import InviteSheet from "./InviteSheet";
+import GroupJoinSheet from "./GroupJoinSheet";
 import SettingsMenu, { SettingsSubpage } from "./SettingsMenu";
 import ModerationStatus from "./ModerationStatus";
 import { startModerationNotices } from "#lib/moderation-notices";
@@ -1168,6 +1169,7 @@ export default function AppShell({
         </button>
         <NotificationBanners />
         <InviteSheet />
+        <GroupJoinSheet />
         <CallLayer />
         <VoiceRecordingPill />
         <ConnectionScanSheet />

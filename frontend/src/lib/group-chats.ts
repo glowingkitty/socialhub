@@ -17,6 +17,7 @@ import { avatarPlaceholder, avatarSrc } from "./media";
 import { photoUrl, putPhoto } from "./photo-store";
 import { isDemoFiller } from "./demo-filler";
 import type { Conversation, GroupEvent, Message, Person } from "./types";
+import type { GroupInvite, GroupInviteLink } from "./group-invite";
 
 export const GROUP_NAME_MAX = 60;
 /** Members of one group, you included (server: `limits.group_members`). */
@@ -68,6 +69,11 @@ export function systemText(event: GroupEvent, authorId: string): string {
     case "photo": return `${who} changed the group photo`;
     case "photo_removed": return `${who} removed the group photo`;
     case "admin": return event.admin ? `${who} made ${names(event.ids)} an admin` : `${who} made ${names(event.ids)} a member`;
+    // The joiner's own line: members who don't know them see the name they gave.
+    case "joined": {
+      const known = authorId === "me" ? "You" : personById(authorId).connected ? personById(authorId).name : event.name?.trim() || personById(authorId).name;
+      return `${known} joined via invite link`;
+    }
   }
 }
 /** Chat list excerpt and banner text of a message. */
@@ -194,4 +200,81 @@ export const demoGroups: GroupBackend = {
     stamp(chat, { type: "admin", ids: [personId], admin });
     saveDemo();
   },
+  // Invite links in the demo: kept with the group in this browser. A link from elsewhere opens
+  // the sample group below (the demo has no server to ask).
+  async inviteLink(chatId) {
+    const link = demoChat(chatId).group!.inviteLink;
+    return link ? { ...link, active: demoLinkActive(link) } : null;
+  },
+  async createInviteLink(chatId, options = {}) {
+    const chat = demoChat(chatId);
+    demoAdmin(chat);
+    const old = chat.group!.inviteLink;
+    if (old && !options.reset) return demoGroups.updateInviteLink(chatId, options);
+    const days = options.expiresInDays ?? (old ? daysLeft(old) : 7);
+    const link: GroupInviteLink = {
+      token: randomToken(), key: randomToken(), version: (old?.version ?? 0) + 1,
+      expiresAt: days ? new Date(Date.now() + days * 86_400_000).toISOString() : null,
+      maxJoins: options.maxJoins ?? old?.maxJoins ?? null, joins: 0, active: true,
+    };
+    if (link.maxJoins === 0) link.maxJoins = null;
+    chat.group!.inviteLink = link;
+    saveDemo();
+    return { ...link };
+  },
+  async updateInviteLink(chatId, options) {
+    const chat = demoChat(chatId);
+    demoAdmin(chat);
+    const link = chat.group!.inviteLink;
+    if (!link) throw new Error("404: group_link_unavailable");
+    if (options.expiresInDays !== undefined) link.expiresAt = options.expiresInDays ? new Date(Date.now() + options.expiresInDays * 86_400_000).toISOString() : null;
+    if (options.maxJoins !== undefined) link.maxJoins = options.maxJoins || null;
+    link.active = demoLinkActive(link);
+    saveDemo();
+    return { ...link };
+  },
+  async revokeInviteLink(chatId) {
+    const chat = demoChat(chatId);
+    demoAdmin(chat);
+    delete chat.group!.inviteLink;
+    saveDemo();
+  },
+  async inspectInvite(invite) {
+    const own = demo.conversations.find((chat) => chat.group?.inviteLink?.token === invite.token);
+    if (own) {
+      if (!demoLinkActive(own.group!.inviteLink!)) throw new Error(own.group!.inviteLink!.expiresAt && new Date(own.group!.inviteLink!.expiresAt) <= new Date() ? "410: group_link_expired" : "409: group_link_full");
+      return { chatId: own.id, name: own.title, photo: groupAvatar(own), members: own.personIds.length + 1, member: true, full: false };
+    }
+    const joined = demo.conversations.find((chat) => chat.id === sampleId(invite));
+    return { chatId: sampleId(invite), name: SAMPLE_GROUP, photo: "", members: (joined?.personIds.length ?? sampleMembers().length) + (joined ? 1 : 0), member: !!joined, full: false };
+  },
+  async joinInvite(invite, onWaiting) {
+    const preview = await demoGroups.inspectInvite(invite);
+    if (preview.member) return preview.chatId;
+    onWaiting?.();
+    const people = sampleMembers();
+    const chat: Conversation = {
+      id: preview.chatId, personIds: people, title: SAMPLE_GROUP, unread: 0, messages: [],
+      group: { name: SAMPLE_GROUP, admins: people.slice(0, 1), creatorId: people[0] ?? "" },
+    };
+    stamp(chat, { type: "created", name: SAMPLE_GROUP }, people[0]);
+    stamp(chat, { type: "joined", via: "link" }, "me");
+    demo.conversations.unshift(chat);
+    saveDemo();
+    return chat.id;
+  },
 };
+
+const SAMPLE_GROUP = "Climbing crew";
+const sampleId = (invite: GroupInvite) => `group-link-${invite.token.slice(0, 12)}`;
+const sampleMembers = () => demo.people.filter((person) => !isDemoFiller(person)).slice(0, 4).map((person) => person.id);
+function randomToken() {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+function daysLeft(link: GroupInviteLink) {
+  return link.expiresAt ? Math.max(1, Math.round((new Date(link.expiresAt).getTime() - Date.now()) / 86_400_000)) : 0;
+}
+function demoLinkActive(link: GroupInviteLink) {
+  return (!link.expiresAt || new Date(link.expiresAt) > new Date()) && (link.maxJoins === null || link.joins < link.maxJoins);
+}

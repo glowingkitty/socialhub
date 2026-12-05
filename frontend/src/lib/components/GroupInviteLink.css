@@ -1,0 +1,102 @@
+/* "Invite via link" inside Group info (GroupInviteLink.tsx). */
+.gl[data-component] {
+  display: grid;
+  gap: 0.75rem;
+  justify-items: center;
+  text-align: center;
+}
+.gl-lead[data-component],
+.gl-privacy[data-component],
+.gl-meta[data-component],
+.gl-status[data-component] {
+  font-size: 0.85rem;
+  color: var(--muted);
+  margin: 0;
+}
+.gl-lead[data-component] {
+  color: inherit;
+}
+.gl-privacy[data-component] {
+  font-size: 0.75rem;
+  text-align: left;
+}
+.gl-qr[data-component] {
+  display: grid;
+  place-items: center;
+  width: min(13rem, 60vw);
+  aspect-ratio: 1;
+  padding: 0.5rem;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: var(--shadow);
+}
+.gl-qr[data-component] img {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.gl-qr[data-component] span {
+  color: #555;
+  font-size: 0.8rem;
+}
+.gl-url[data-component] {
+  max-width: 100%;
+  margin: 0;
+  padding: 0.45rem 0.7rem;
+  border-radius: 0.6rem;
+  background: var(--surface-soft);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.gl-actions[data-component] {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.5rem;
+}
+.gl-actions[data-component] .button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 40px;
+  padding: 8px 16px;
+  font-size: 0.85rem;
+}
+.gl-actions[data-component] .danger-text {
+  color: #a52a2a;
+}
+.gl-settings[data-component] {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.6rem;
+  width: 100%;
+  text-align: left;
+}
+.gl-settings[data-component] label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  color: var(--muted);
+}
+.gl-settings[data-component] select {
+  min-height: 40px;
+  padding: 0 0.6rem;
+  border-radius: 0.6rem;
+  border: 1px solid var(--line);
+  background: var(--page);
+  color: var(--ink);
+  font-size: 1rem;
+}
+.gl-confirm[data-component] {
+  display: grid;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: 1rem;
+  background: var(--surface-soft);
+  font-size: 0.85rem;
+}
+.gl-confirm[data-component] p {
+  margin: 0;
+}

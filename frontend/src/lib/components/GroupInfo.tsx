@@ -12,6 +12,8 @@ import { friendlyError } from "#lib/backend/errors";
 import { REJECTION_TEXT, profileImageRejection } from "#lib/profile-images";
 import { GROUP_MEMBER_MAX, GROUP_NAME_MAX, groupAvatar } from "#lib/group-chats";
 import { GroupMemberPicker } from "./NewGroupDialog";
+import GroupInviteLink, { type InviteLinkActions } from "./GroupInviteLink";
+import type { GroupInviteLink as InviteLinkValue } from "#lib/group-invite";
 import { MUTE_CHOICES, type MuteChoice } from "#lib/chat-actions";
 import type { GroupPhoto } from "#lib/backend/types";
 import type { Conversation, Person } from "#lib/types";
@@ -35,8 +37,11 @@ interface Props {
   onLeave: () => Promise<void>;
   onOpenProfile: (id: string) => void;
   onClose: () => void;
-  /** Initial view, for previews. */
-  initial?: { view?: "info" | "add" | "leave" | "mute" };
+  /** Admins: the invite link (docs/specs/group-invite-links.md). */
+  inviteLink: InviteLinkActions;
+  onNotice?: (text: string) => void;
+  /** Initial view, for previews (`link` with `link`: that invite link). */
+  initial?: { view?: "info" | "add" | "leave" | "mute" | "link"; link?: InviteLinkValue | null };
 }
 
 export default function GroupInfo(props: Props) {
@@ -44,7 +49,7 @@ export default function GroupInfo(props: Props) {
   const meta = chat.group ?? { name: chat.title, admins: [], creatorId: chat.personIds[0] ?? "" };
   const admin = meta.admins.includes("me");
   const members = ["me", ...chat.personIds];
-  const [view, setView] = useState<"info" | "add" | "leave" | "mute">(props.initial?.view ?? "info");
+  const [view, setView] = useState<"info" | "add" | "leave" | "mute" | "link">(props.initial?.view ?? "info");
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(meta.name || chat.title);
   const [picked, setPicked] = useState<string[]>([]);
@@ -88,7 +93,7 @@ export default function GroupInfo(props: Props) {
         {view !== "info" ? (
           <button type="button" className="ng-back" aria-label="Back to group info" onClick={() => setView("info")} disabled={!!busy} data-component="GroupInfo">‹</button>
         ) : null}
-        <h2 id="group-info-title" data-component="GroupInfo">{view === "add" ? "Add people" : view === "leave" ? "Leave group?" : view === "mute" ? "Mute notifications" : "Group info"}</h2>
+        <h2 id="group-info-title" data-component="GroupInfo">{view === "add" ? "Add people" : view === "leave" ? "Leave group?" : view === "mute" ? "Mute notifications" : view === "link" ? "Invite via link" : "Group info"}</h2>
         <button type="button" className="ng-close" aria-label="Close group info" onClick={onClose} data-component="GroupInfo">×</button>
       </div>
 
@@ -134,6 +139,12 @@ export default function GroupInfo(props: Props) {
             </svg>
             <span>{muted ? "Unmute" : "Mute notifications"}</span>
           </button>
+          {admin ? (
+            <button type="button" className="gi-option" onClick={() => setView("link")} disabled={!!busy} data-component="GroupInfo">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
+              <span>Invite via link</span>
+            </button>
+          ) : null}
           <div className="gi-members-head" data-component="GroupInfo">
             <h3 data-component="GroupInfo">{members.length} members</h3>
             {admin ? (
@@ -200,6 +211,11 @@ export default function GroupInfo(props: Props) {
             </button>
           </div>
         </>
+      ) : null}
+
+      {view === "link" ? (
+        <GroupInviteLink groupName={chat.title} actions={props.inviteLink} onNotice={props.onNotice}
+          {...(props.initial?.view === "link" && props.initial.link !== undefined ? { initial: props.initial.link } : {})} />
       ) : null}
 
       {view === "mute" ? (

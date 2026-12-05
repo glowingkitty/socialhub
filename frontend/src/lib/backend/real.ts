@@ -112,7 +112,7 @@ const publicName = (id: string) => {
   return demo.people.find((p) => p.id === key && p.publicDirectory && !p.connected)?.name || requestNames.get(key);
 };
 const peerName = (person: CorePerson) =>
-  person.private_name || displayName(person.id, person.card_name || publicName(person.id) || person.username);
+  person.private_name || displayName(person.id, person.card_name || publicName(person.id) || person.username || person.group_name);
 
 function displayPerson(person: CorePerson) {
   rememberIdentityKey(personId(person.id), person.signing_public_key);
@@ -635,6 +635,8 @@ const chatUploadsFor = (chat: string) => {
 let chatRefresh: Promise<void> | undefined;
 const loadedChats = new Set<string>();
 const lastChatMaintenance = new Map<string, number>();
+/** When this device last looked at a group's invite-link join requests. */
+const lastJoinPass = new Map<string, number>();
 /** Group photos (object URLs) by chat, with the record version they belong to. */
 const groupPhotos = new Map<string, { version: number; url: string }>();
 /** Groups this browser just left: no "you're no longer in" notice for them. */
@@ -822,12 +824,86 @@ const realGroups: GroupBackend = {
     const { args, bytes } = await photoArgs(photo);
     await core("group_photo_set", { id, ...args }, bytes);
     await refreshGroup(id);
+    // The invite link's preview shows the new photo (a small copy; the core skips large ones).
+    if (photo) {
+      const small = await smallGroupPhoto(id);
+      if (small) await core("group_link_preview", { id }, small).catch(() => {});
+    }
   },
   async setAdmin(id, person, admin) {
     await core("group_role", { id, member: accountId(person), admin });
     await refreshGroup(id);
   },
+  // Invite links (docs/specs/group-invite-links.md): the core keeps the token and secret in the
+  // group's sealed record; the server gets the token's hash and a sealed preview only.
+  async inviteLink(id) {
+    const link = await core<CoreGroupLink | null>("group_link", { id });
+    return link ? toInviteLink(link) : null;
+  },
+  async createInviteLink(id, options = {}) {
+    const photo = await smallGroupPhoto(id);
+    const link = await core<CoreGroupLink>("group_link_create", { id, reset: !!options.reset, expires_in_days: options.expiresInDays, max_joins: options.maxJoins }, photo);
+    return toInviteLink(link);
+  },
+  async updateInviteLink(id, options) {
+    return toInviteLink(await core<CoreGroupLink>("group_link_settings", { id, expires_in_days: options.expiresInDays, max_joins: options.maxJoins }));
+  },
+  async revokeInviteLink(id) {
+    await core("group_link_revoke", { id });
+  },
+  async inspectInvite(link) {
+    const r = await core<{ chat_id: string; name: string; photo?: string | null; members: number; member?: boolean; full?: boolean }>("group_link_inspect", { token: link.token, key: link.key });
+    return { chatId: r.chat_id, name: r.name, photo: r.photo ? `data:image/jpeg;base64,${r.photo}` : "", members: r.members, member: !!r.member, full: !!r.full };
+  },
+  async joinInvite(link, onWaiting) {
+    // A guest's device registers now (after the name and terms in the join sheet).
+    await connectDevice("chat");
+    const asked = await core<{ id: string | null; state: string; chat_id: string }>("group_link_join", { token: link.token, key: link.key });
+    const chatId = asked.chat_id;
+    if (asked.state === "pending" && asked.id) {
+      onWaiting?.();
+      // A member's device adds this one when it is online (usually within seconds).
+      for (let state = asked.state; state !== "member";) {
+        await new Promise((resolve) => setTimeout(resolve, JOIN_POLL_MS));
+        state = (await core<{ state: string }>("group_link_request", { id: asked.id })).state;
+        if (state === "refused" || state === "gone") throw new Error(`409: ${state}`);
+      }
+    }
+    await refreshChats();
+    // The welcome is processed when the chat is read; then say "… joined via invite link" once.
+    for (let tries = 0; tries < 40; tries++) {
+      await readChat(chatId).catch(() => {});
+      const info = await chatInfo(chatId);
+      await applyChat(info);
+      if (info.live_state === "ready") break;
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+    await core("group_link_announce", { id: chatId }).catch(() => {});
+    await refreshGroup(chatId).catch(() => {});
+    return chatId;
+  },
 };
+const JOIN_POLL_MS = Number(import.meta.env.VITE_SOCIALHUB_JOIN_POLL_MS) || 1500;
+type CoreGroupLink = { token: string; key: string; version: number; expires_at?: string | null; max_joins?: number | null; joins?: number; active?: boolean };
+const toInviteLink = (link: CoreGroupLink) => ({
+  token: link.token, key: link.key, version: link.version, expiresAt: link.expires_at ?? null,
+  maxJoins: link.max_joins ?? null, joins: link.joins ?? 0, active: !!link.active,
+});
+/** The group photo as a small JPEG for the link preview (at most 160 px, well under 48 KiB). */
+async function smallGroupPhoto(id: string): Promise<ArrayBuffer | undefined> {
+  const url = groupPhotos.get(id)?.url;
+  if (!url) return undefined;
+  try {
+    const bitmap = await createImageBitmap(await (await fetch(url)).blob());
+    const scale = Math.min(1, 160 / Math.max(bitmap.width, bitmap.height));
+    const canvas = new OffscreenCanvas(Math.round(bitmap.width * scale), Math.round(bitmap.height * scale));
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.8 });
+    return blob.size <= 48 * 1024 ? await blob.arrayBuffer() : undefined;
+  } catch {
+    return undefined;
+  }
+}
 
 /** The own public key draws the own generated avatar (what connections see without a photo). */
 function rememberOwnKey(status: CoreStatus | null) {
@@ -1061,7 +1137,14 @@ const socialSource = {
   },
   async chats() {
     if (!demo.conversations.length) await refreshChats();
-    const { chats } = await core<{ chats: { id: string; sequence?: number; waiting_since?: string | null }[] }>("chats");
+    const { chats } = await core<{ chats: { id: string; sequence?: number; waiting_since?: string | null; join_requests?: number }[] }>("chats");
+    // People asking to join through a group's invite link: this device checks and adds them.
+    for (const { id, join_requests } of chats) {
+      if (join_requests && Date.now() - (lastJoinPass.get(id) ?? 0) >= 4000) {
+        lastJoinPass.set(id, Date.now());
+        void core("group_maintain", { id }).then(() => refreshGroup(id)).catch(() => {});
+      }
+    }
     if (chats.some(({ id }) => !demo.conversations.some((chat) => chat.id === id))) await refreshChats();
     applyWaiting(chats);
     return chats.map(({ id, sequence }) => ({ id, sequence: sequence ?? 0 }));

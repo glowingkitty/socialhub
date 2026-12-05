@@ -13,6 +13,7 @@ import "#lib/test-motion.css";
 import { initDemo } from "#lib/demo";
 import { captureShareLink } from "#lib/share-link";
 import { captureInviteLink } from "#lib/invite-link";
+import { captureGroupInvite } from "#lib/group-invite";
 import App from "./App";
 import { installPinchNavigation } from "#lib/pinch-navigation";
 import RenderBoundary from "./RenderBoundary";
@@ -25,6 +26,7 @@ if (import.meta.env.VITE_SOCIALHUB_TEST) document.documentElement.dataset.testMo
 // First: a share link's key leaves the address bar before anything else reads the URL.
 captureShareLink();
 captureInviteLink();
+captureGroupInvite();
 if (REAL_BACKEND) captureConnectionScan();
 
 // Restore fictional browser-local data before the first frame. This is not a

@@ -1333,6 +1333,13 @@ export default function ChatsPage({
           onSetAdmin={(id, admin) => groups().setAdmin(selected!.id, id, admin)}
           onRename={(name) => groups().rename(selected!.id, name)}
           onSetPhoto={(photo) => groups().setPhoto(selected!.id, photo)}
+          inviteLink={{
+            load: () => groups().inviteLink(selected!.id),
+            create: (options) => groups().createInviteLink(selected!.id, options),
+            update: (options) => groups().updateInviteLink(selected!.id, options),
+            revoke: () => groups().revokeInviteLink(selected!.id),
+          }}
+          onNotice={notify}
           onLeave={async () => {
             const title = selected!.title;
             await groups().leave(selected!.id);

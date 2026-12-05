@@ -77,7 +77,8 @@ export interface OwnMessageSticker {
   libraryId?: string;
 }
 /** A group event shown as a centred line in the chat (docs/specs/group-chats.md). */
-export interface GroupEvent { type: "created" | "added" | "removed" | "left" | "renamed" | "photo" | "photo_removed" | "admin"; ids?: string[]; name?: string; admin?: boolean }
+/** `joined`: someone joined through the invite link; `name` is the name they gave. */
+export interface GroupEvent { type: "created" | "added" | "removed" | "left" | "renamed" | "photo" | "photo_removed" | "admin" | "joined"; ids?: string[]; name?: string; admin?: boolean; via?: "link" }
 /**
  * A photo or video in a chat message (docs/specs/chat-media.md). The shape is known at once
  * (width/height, the tiny `blur` preview), so the bubble never jumps. Sizes come from `local`
@@ -121,7 +122,7 @@ export interface Message { id: string; /** The first message of an accepted mess
  * A group chat's details (end-to-end encrypted name and photo; members and admins). Absent for
  * one-to-one chats. `photo` is an object URL (accounts) or a demo photo id; none: generated avatar.
  */
-export interface GroupMeta { name: string; photo?: string; photoAi?: boolean; admins: string[]; creatorId: string; /** This device waits for another device or an admin to add it. */ pending?: boolean }
+export interface GroupMeta { name: string; photo?: string; photoAi?: boolean; admins: string[]; creatorId: string; /** This device waits for another device or an admin to add it. */ pending?: boolean; /** Demo only: the group's invite link (accounts: from the core). */ inviteLink?: import("./group-invite").GroupInviteLink }
 export interface Conversation {
   id: string; personIds: string[]; title: string; unread: number; messages: Message[];
   /** Group chats only. */

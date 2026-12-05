@@ -1,0 +1,98 @@
+/* Opening a group invite link (GroupJoinSheet.tsx): the chat, blurred, behind a sheet that slides up. */
+.group-join-sheet {
+  margin: auto auto calc(env(safe-area-inset-bottom, 0px) + 12px);
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  animation: group-join-in 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.group-join-sheet:focus,
+.group-join-sheet:focus-visible {
+  outline: none;
+}
+@media (min-width: 700px) {
+  .group-join-sheet { margin: auto; }
+}
+.group-join-sheet::backdrop {
+  background: rgb(0 0 0 / 0.25);
+}
+.group-join-sheet[data-closing] {
+  animation: group-join-out 220ms ease-in both;
+}
+@keyframes group-join-in {
+  from { opacity: 0; transform: translateY(48px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes group-join-out {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(48px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .group-join-sheet, .group-join-sheet[data-closing] { animation-duration: 1ms; }
+}
+.gj-head {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+}
+.gj-photo {
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: var(--shadow);
+}
+.gj-head h2 {
+  overflow-wrap: anywhere;
+}
+.gj-problem {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+.gj-waiting {
+  text-align: center;
+}
+/* The group chat behind the sheet, blurred (shapes only: nothing is readable before joining). */
+.gj-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  background: var(--page);
+  filter: blur(9px);
+  pointer-events: none;
+}
+.gj-backdrop-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 18px max(16px, calc((100% - 760px) / 2));
+  border-bottom: 1px solid var(--line);
+  font-size: 1.05rem;
+}
+.gj-backdrop-head img,
+.gj-dot {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: var(--surface-strong);
+}
+.gj-backdrop-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 24px max(16px, calc((100% - 760px) / 2)) 120px;
+}
+.gj-backdrop-body span {
+  height: 44px;
+  border-radius: 18px;
+  background: color-mix(in srgb, var(--ink) 14%, var(--page));
+}
+.gj-backdrop-body span.own {
+  align-self: flex-end;
+  background: color-mix(in srgb, var(--accent) 30%, var(--page));
+}

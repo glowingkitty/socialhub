@@ -162,6 +162,8 @@ export interface CorePerson {
   signing_public_key?: string;
   /** Username received end-to-end encrypted from this person (peer card), if any. */
   card_name?: string | null;
+  /** Groups: the name they gave when joining through the invite link (end-to-end encrypted). */
+  group_name?: string | null;
   /** Public interests from the person's public profile (docs/specs/interests.md). */
   interests?: { ids?: string[]; custom?: string[] } | null;
   /** How a connection introduces themselves (their private name, end-to-end encrypted card). */
@@ -188,6 +190,21 @@ export interface GroupBackend {
   rename(chatId: string, name: string): Promise<void>;
   setPhoto(chatId: string, photo: GroupPhoto | null): Promise<void>;
   setAdmin(chatId: string, personId: string, admin: boolean): Promise<void>;
+  /** The group's invite link for its admins (docs/specs/group-invite-links.md), or null. */
+  inviteLink(chatId: string): Promise<import("../group-invite").GroupInviteLink | null>;
+  /** Create the link or, with `reset`, replace it (the old one stops working at once). Admins. */
+  createInviteLink(chatId: string, options?: { reset?: boolean; expiresInDays?: number; maxJoins?: number }): Promise<import("../group-invite").GroupInviteLink>;
+  /** Change the expiry (days, 0 = never) or the most joins (0 = no limit). Admins. */
+  updateInviteLink(chatId: string, options: { expiresInDays?: number; maxJoins?: number }): Promise<import("../group-invite").GroupInviteLink>;
+  /** Turn the link off at once. Admins. */
+  revokeInviteLink(chatId: string): Promise<void>;
+  /** What an invite link shows before joining (no identity needed). */
+  inspectInvite(link: import("../group-invite").GroupInvite): Promise<import("../group-invite").GroupInvitePreview>;
+  /**
+   * Join through a link: asks, waits until a member's device adds this device to the encrypted
+   * group, announces the join, and resolves to the chat id. `onWaiting` fires while it waits.
+   */
+  joinInvite(link: import("../group-invite").GroupInvite, onWaiting?: () => void): Promise<string>;
 }
 export interface ChatBackend {
   refresh(): Promise<void>;
