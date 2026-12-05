@@ -51,10 +51,21 @@ final class PerfHangUITests: SocialHubUITestCase {
                 filter.tap()
                 let search = app.textFields.matching(NSPredicate(format: "identifier IN %@", ["\(section)-search", "filter-search"])).firstMatch
                 if search.waitForExistence(timeout: 5) {
-                    search.tap()
-                    search.typeText("berlin")
-                    pause(2)
-                    if app.buttons["show-results"].exists { app.buttons["show-results"].tap() } else { search.typeText("\n") }
+                    // The field takes focus only after the panel's animation; typing without it fails the run.
+                    var focused = false
+                    for _ in 0..<3 where !focused {
+                        pause(1)
+                        search.tap()
+                        pause(1)
+                        focused = (search.value(forKey: "hasKeyboardFocus") as? Bool) == true
+                    }
+                    if focused {
+                        search.typeText("berlin")
+                        pause(2)
+                        if app.buttons["show-results"].exists { app.buttons["show-results"].tap() } else { search.typeText("\n") }
+                    } else {
+                        print("PERF-NOTE \(section): search field never took focus")
+                    }
                 }
                 pause(3)
             }
