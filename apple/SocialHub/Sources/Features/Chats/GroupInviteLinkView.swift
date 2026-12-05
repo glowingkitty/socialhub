@@ -129,7 +129,7 @@ struct GroupInviteLinkView: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// "Link works for" and "People who can join" (web selects; custom chips here).
+    /// "Link works for" and "People who can join" (the same chips as web `GroupInviteLink.tsx`).
     @ViewBuilder private func choices(_ link: GroupInviteLink) -> some View {
         let expiry = GroupInvites.expiryChoice(link)
         VStack(alignment: .leading, spacing: 8) {

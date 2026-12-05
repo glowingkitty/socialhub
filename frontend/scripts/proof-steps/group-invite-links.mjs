@@ -23,7 +23,7 @@ export default async function steps(page, { caption, checkpoint }) {
   caption("The link and its QR code: share or copy; it works for 7 days by default");
   await pause(page, 2200);
   await checkpoint?.("invite-link");
-  await view.getByLabel("People who can join").selectOption("25");
+  await view.getByRole("radiogroup", { name: "People who can join" }).getByRole("radio", { name: "Up to 25", exact: true }).click();
   caption("Admins can limit how many may join, reset the link or turn it off");
   await pause(page, 1800);
   await view.getByRole("button", { name: "Reset link" }).click();

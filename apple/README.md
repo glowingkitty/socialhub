@@ -1414,8 +1414,8 @@ The named UI captures are `watch-link-device` and `watch-offline-chat`.
   on a Mac window and from 700 pt the sheet is centred like the web from 700 px (macOS sheet
   convention, allowed 6); links arrive as universal links instead of the web's URL capture
   (`captureGroupInvite`; URL routing details, web-only); the haptic on joining (allowed 2).
-  Defect to follow up: the two choices are rows of chips where the web uses `<select>` elements
-  (the Apple product rule avoids stock `Picker`); same values and labels, see "Pending web changes".
+  The two choices ("Link works for", "People who can join") are chip rows on both (web radio
+  chips in `GroupInviteLink.tsx` since 5 Dec 2026).
 
 - Group chats (29 Nov 2026, mirrors web group chats, docs/specs/group-chats.md). Kit:
   `GroupChats.swift` (`isGroup`, `systemText`, `preview`, `candidates`, the demo's group actions
@@ -2289,10 +2289,6 @@ The core paths are covered by `crates/socialhub-server/tests/post_quantum.rs` an
 `apple_core.rs` (E2B).
 
 ## Pending web changes
-
-- **Group invite links, 5 Dec 2026.** "Link works for" and "People who can join" are chip rows
-  in `GroupInviteLinkView` and `<select>` elements in web `GroupInviteLink.tsx`. Pick one look for
-  both (chips on the web too, or a custom drop-down on Apple) in the next parity pass.
 
 - **About me audience switch, 5 Dec 2026 (owner correction).** Web `OwnAbout.tsx`,
   `OwnSharedProfile.tsx`, `AboutField.tsx`, `OwnStory.tsx` and the Apple port (`OwnAboutView`,

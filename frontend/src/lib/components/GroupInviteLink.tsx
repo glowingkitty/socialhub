@@ -24,6 +24,23 @@ interface Props {
   onNotice?: (text: string) => void;
 }
 
+/** A row of chips, one chosen (Apple: the same chips in `GroupInviteLinkView.swift`). */
+function Choices({ title, items, selected, disabled, pick }: {
+  title: string; items: readonly (readonly [number, string])[]; selected: number; disabled: boolean; pick: (value: number) => void;
+}) {
+  return (
+    <div className="gl-choice" data-component="GroupInviteLink">
+      <span className="gl-choice-title" data-component="GroupInviteLink">{title}</span>
+      <div className="gl-chips" role="radiogroup" aria-label={title} data-component="GroupInviteLink">
+        {items.map(([value, label]) => (
+          <button key={value} type="button" role="radio" aria-checked={value === selected} disabled={disabled}
+            onClick={() => value !== selected && pick(value)} data-component="GroupInviteLink">{label}</button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 /** The expiry choice closest to a link's remaining time (7 days for a fresh link). */
 function expiryChoice(link: GroupInviteLink | null): number {
   if (!link?.expiresAt) return link ? 0 : 7;
@@ -119,18 +136,10 @@ export default function GroupInviteLink({ groupName, actions, initial, onNotice 
         {link.active ? expiryText(link.expiresAt) : "This link has stopped working"} · {link.joins === 1 ? "1 person joined" : `${link.joins} people joined`}{link.maxJoins ? ` of ${link.maxJoins}` : ""}
       </p>
       <div className="gl-settings" data-component="GroupInviteLink">
-        <label data-component="GroupInviteLink">
-          Link works for
-          <select value={expiryChoice(link)} disabled={!!busy} onChange={(event) => void run("expiry", () => actions.update({ expiresInDays: Number(event.currentTarget.value) }), "That didn’t work. Try again.")} data-component="GroupInviteLink">
-            {EXPIRY_CHOICES.map((c) => <option key={c.days} value={c.days}>{c.label}</option>)}
-          </select>
-        </label>
-        <label data-component="GroupInviteLink">
-          People who can join
-          <select value={link.maxJoins ?? 0} disabled={!!busy} onChange={(event) => void run("max", () => actions.update({ maxJoins: Number(event.currentTarget.value) }), "That didn’t work. Try again.")} data-component="GroupInviteLink">
-            {MAX_JOIN_CHOICES.map((n) => <option key={n} value={n}>{n ? `Up to ${n}` : "No limit"}</option>)}
-          </select>
-        </label>
+        <Choices title="Link works for" items={EXPIRY_CHOICES.map((c) => [c.days, c.label] as const)} selected={expiryChoice(link)} disabled={!!busy}
+          pick={(days) => void run("expiry", () => actions.update({ expiresInDays: days }), "That didn’t work. Try again.")} />
+        <Choices title="People who can join" items={MAX_JOIN_CHOICES.map((n) => [n, n ? `Up to ${n}` : "No limit"] as const)} selected={link.maxJoins ?? 0} disabled={!!busy}
+          pick={(most) => void run("max", () => actions.update({ maxJoins: most }), "That didn’t work. Try again.")} />
       </div>
       {error ? <p className="error" role="alert" data-component="GroupInviteLink">{error}</p> : null}
       {confirm ? (

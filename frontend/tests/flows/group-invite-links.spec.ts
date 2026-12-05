@@ -34,9 +34,9 @@ test('an admin makes, limits, resets and turns off the invite link', async ({ pa
   await expect(view.getByText(/Expires in 6 days|Expires in 7 days/)).toBeVisible();
   const first = await url.textContent();
 
-  await view.getByLabel('People who can join').selectOption('10');
+  await view.getByRole('radiogroup', { name: 'People who can join' }).getByRole('radio', { name: 'Up to 10', exact: true }).click();
   await expect(view.getByText(/0 people joined of 10/)).toBeVisible();
-  await view.getByLabel('Link works for').selectOption('0');
+  await view.getByRole('radiogroup', { name: 'Link works for' }).getByRole('radio', { name: 'Never', exact: true }).click();
   await expect(view.getByText(/Never expires/)).toBeVisible();
 
   await view.getByRole('button', { name: 'Reset link' }).click();
@@ -76,7 +76,7 @@ test('a turned-off link shows a clear message', async ({ page }) => {
   await createGroup(page, 'Book club');
   await info(page).getByRole('button', { name: /Invite via link/ }).click();
   const url = (await linkView(page).getByTestId('group-invite-url').textContent())!;
-  await linkView(page).getByLabel('Link works for').selectOption('1');
+  await linkView(page).getByRole('radiogroup', { name: 'Link works for' }).getByRole('radio', { name: '1 day', exact: true }).click();
   // Make it expire: the demo keeps links in this browser.
   await page.evaluate(() => {
     for (const [name, value] of Object.entries(localStorage)) {
