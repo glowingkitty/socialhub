@@ -94,7 +94,7 @@ test('private name: signup, QR prefill, shown to the connection, edited, never i
     await shared.getByRole('button', { name: 'Add a way to reach you' }).click();
     await shared.getByRole('textbox', { name: 'Signal' }).fill('friend.42');
     await shared.getByRole('button', { name: 'Save' }).click();
-    await expect(shared.getByText('friend.42')).toBeVisible();
+    await expect(shared.getByRole('button', { name: 'Copy Signal username friend.42' })).toBeVisible();
     await page.getByRole('button', { name: 'Share your profile' }).first().click();
     // A guest consumes the entire slot. Keep showing the QR until its token rotates.
     let link = '';

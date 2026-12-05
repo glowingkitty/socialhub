@@ -79,7 +79,7 @@ test('own About me is edited in place; met people see the private text, stranger
   await ways.getByRole('button', { name: 'Add a way to reach you' }).click();
   await ways.getByRole('textbox', { name: 'Signal' }).fill('about.a.42');
   await ways.getByRole('button', { name: 'Save' }).click();
-  await expect(ways.getByRole('link', { name: /^Open Signal/ })).toHaveAttribute('href', /signal/);
+  await expect(ways.getByRole('button', { name: 'Copy Signal username about.a.42' })).toBeVisible({ timeout: 30_000 });
   await ways.getByRole('button', { name: 'Add a way to reach you' }).click();
   await ways.getByRole('combobox', { name: 'Type' }).selectOption('instagram');
   await ways.getByRole('textbox', { name: 'Instagram' }).fill('@about_a_bikes');
@@ -133,7 +133,7 @@ test('own About me is edited in place; met people see the private text, stranger
   await expect(cPane.locator('.about-text')).toHaveText(PUBLIC_ABOUT, { timeout: 30_000 });
   await expect(cPane.getByText(PRIVATE_ABOUT)).toHaveCount(0);
   await expect(cPane.getByRole('link', { name: /^Open Instagram/ })).toHaveAttribute('href', /instagram\.com\/about_a_bikes/);
-  await expect(cPane.getByRole('link', { name: /^Open Signal/ })).toHaveCount(0);
+  await expect(cPane.getByRole('button', { name: /Signal username/ })).toHaveCount(0);
   await expect(cPane.locator('[data-edit-badge]')).toHaveCount(0);
   await cPane.getByRole('tab', { name: 'Projects', exact: true }).click();
   await expect(cPage.getByText('No projects yet.')).toBeVisible();

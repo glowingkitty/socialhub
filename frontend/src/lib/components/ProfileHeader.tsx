@@ -16,7 +16,7 @@ import { initials } from "#lib/contact-cards";
 import { messageTarget } from "#lib/invite";
 import { photoUrl } from "#lib/photo-store";
 import type { Person, SavedContact } from "#lib/types";
-import { avatarSrc } from "#lib/media";
+import { useAvatarSrc } from "#lib/use-avatar-src";
 import { relationOf } from "#lib/circle-order";
 import { displayProfileBackground } from "#lib/profile-backgrounds";
 import { backend } from "#lib/backend";
@@ -355,7 +355,9 @@ export default function ProfileHeader(props: Props) {
   const ownHandle = own && person ? usernameOf(person) : "";
   // People without a photo show the generated avatar of their identity; an own profile before
   // this device has an identity the generic person glyph (never a fixture picture).
-  const photo = contact ? photoUrl(contact.photoId) : person ? avatarSrc(person) || undefined : undefined;
+  // The profile circle loads the medium size (≈640 px; docs/specs/profile-images.md "Sizes").
+  const medium = useAvatarSrc(person, "medium");
+  const photo = contact ? photoUrl(contact.photoId) : person ? medium || undefined : undefined;
   const first = name.split(" ")[0];
   // Saved contacts: Message opens their preferred messenger (shown in the tooltip).
   const messenger = contact ? messageTarget(contact) : null;

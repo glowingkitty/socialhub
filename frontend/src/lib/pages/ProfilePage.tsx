@@ -58,6 +58,8 @@ import HomeAddressInput from "#lib/components/HomeAddressInput";
 import ProfileCards from "#lib/components/ProfileCards";
 import PrivateMessengers from "#lib/components/PrivateMessengers";
 import OwnAbout from "#lib/components/OwnAbout";
+import LegacyPicturePrompt from "#lib/components/LegacyPicturePrompt";
+import { useAvatarSrc } from "#lib/use-avatar-src";
 import PublicLinks from "#lib/components/PublicLinks";
 import { applyPublicProfile, loadPublicDetails, ownPublic } from "#lib/public-directory";
 import { ownProfileApi } from "#lib/own-profile";
@@ -205,7 +207,9 @@ export default function ProfilePage({
   const mediaContact = contact ? demo.contacts.find(({ id }) => id === contact.id) ?? contact : undefined;
   const ownMediaEditable = REAL_BACKEND && own && !publicProfile && !contact && backend().profileImages?.available();
   const shownBackground = backgroundOf(displayPerson);
-  const readOnlyMedia = state.mediaSheet === "background" ? shownBackground?.header : displayPerson.avatar ? avatarSrc(displayPerson) : undefined;
+  // Full screen shows the large size (≈2048 px) of someone else's picture.
+  const largeAvatar = useAvatarSrc(displayPerson, "large");
+  const readOnlyMedia = state.mediaSheet === "background" ? shownBackground?.header : displayPerson.avatar ? largeAvatar || undefined : undefined;
   const tabKey = contact ? `contact:${contact.id}` : personId;
   // Only real shared connections; the tab is left out when there are none.
   const mutuals = contact || own ? [] : mutualConnections(person, demo.people);
@@ -493,6 +497,11 @@ export default function ProfilePage({
         <p role="status" className="sc-profilepage sr-only">
           {state.closeFriendNote}
         </p>
+        {ownMediaEditable ? (
+          <div className="sc-profilepage page-content narrow">
+            <LegacyPicturePrompt onReplace={() => { pictureOrigin.current = null; state.mediaSheet = "picture"; }} />
+          </div>
+        ) : null}
         {own && !publicProfile && !contact && !guestSample && showVerifyCard() ? (
           <div className="sc-profilepage page-content narrow verify-card-wrap">
             <VerifyProfileCard

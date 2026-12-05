@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { friendlyError } from "#lib/backend/errors";
-import type { ContactDraft } from "#lib/demo";
+import { notify, type ContactDraft } from "#lib/demo";
 import { MESSENGER_FIELDS, messengerCaption, messengerEntries, withMessenger, withoutMessenger, type MessengerEntry, type MessengerField } from "#lib/private-messengers";
 import type { CoreAccount, PublicLink, SharedProfile } from "#lib/backend/types";
 import type { LinkedAccount } from "#lib/types";
@@ -120,6 +120,13 @@ export default function OwnSharedProfile({ api }: { api: OwnProfileApi }) {
                   {...(external(entry.href) ? { target: "_blank", rel: "noopener noreferrer" } : {})} data-component="PrivateMessengers">
                   <PlatformIcon platform={icon(entry.field)} />
                 </a>
+              ) : entry.field === "signal" ? (
+                // A Signal username has no link that opens it: copy it, as on other people's profiles.
+                <button type="button" className="messenger-circle" aria-label={`Copy Signal username ${entry.value}`} title={entry.value}
+                  onClick={() => void navigator.clipboard.writeText(entry.value).then(() => notify("Signal username copied."), () => notify("Couldn’t copy the Signal username."))}
+                  data-component="PrivateMessengers">
+                  <PlatformIcon platform={icon(entry.field)} />
+                </button>
               ) : (
                 <span className="messenger-circle" role="img" aria-label={name} title={entry.value} data-component="PrivateMessengers">
                   <PlatformIcon platform={icon(entry.field)} />
