@@ -12,6 +12,8 @@ async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
   await sending.getByLabel('Find by username').fill(b.username);
   await sending.getByRole('button', { name: 'Find people' }).click();
   await sending.getByRole('button', { name: `Connect with ${b.username}` }).click();
+  // Wait for the request: its result removes the button, which moves Close up.
+  await expect(sender.getByText(`Connection request sent to ${b.username}.`)).toBeVisible();
   await sending.getByRole('button', { name: 'Close', exact: true }).click();
   const receiving = await openAccount(recipient);
   await receiving.getByText('Connections and sharing', { exact: true }).click();

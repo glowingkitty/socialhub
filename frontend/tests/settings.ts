@@ -14,8 +14,12 @@ export async function openSettings(page: Page, group?: SettingsGroup) {
       await page.keyboard.press('Escape');
       await page.waitForTimeout(150);
     }
-    await opener.first().click();
-    await expect(menu).toBeVisible();
+    // Right after a reload the shell can still re-render while the core opens and drop the
+    // click; click again (only while the menu is closed) until it shows.
+    await expect(async () => {
+      if (!(await menu.isVisible())) await opener.first().click();
+      await expect(menu).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 15_000 });
   }
   const back = menu.getByRole('button', { name: 'Back to Settings' });
   if (await back.isVisible()) {
