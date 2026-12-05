@@ -226,6 +226,11 @@ export interface ChatBackend {
   sendSticker?(chatId: string, sticker: import("../types").MessageSticker): Promise<void>;
   /** One size of a received photo or video, decrypted (`410` once expired). */
   media?(chatId: string, messageId: string, index: number, part: import("../chat-media").ChatMediaPart): Promise<Blob>;
+  /**
+   * Transcripts this account's app made on a device for received voice messages that came
+   * without one (end-to-end encrypted owner records), keyed `messageId/index`. Accounts only.
+   */
+  voiceTranscripts?(chatId: string): Promise<Record<string, import("../types").VoiceTranscript>>;
 }
 /** What a person can report and why (matches the server's reasons). */
 export type ReportReason = "harassment" | "hate" | "threat" | "violence" | "sexual" | "child_safety" | "self_harm" | "disinformation" | "toxic" | "spam" | "other";

@@ -81,9 +81,9 @@ test('voice messages and 50 / 100 MB files between two accounts, one-to-one and 
     await expect(voice).toBeVisible({ timeout: 60_000 });
     // The sender's waveform came inside the encrypted message.
     // The sender's waveform, resampled to the bubble's width (every bar visible, none cut off).
-    await expect.poll(() => voice.locator('.cf-wave > span').count()).toBeGreaterThanOrEqual(16);
-    // Received on the web: transcripts are made on the device in the native app.
-    await expect(voice.getByText(/Transcripts are made on your device in the SocialHub app/)).toBeVisible();
+    await expect.poll(() => voice.locator('.cf-bars[data-layer="base"] > span').count()).toBeGreaterThanOrEqual(16);
+    // Received on the web without a transcript: the native app makes them (the web never transcribes).
+    await expect(voice.getByText('Open the app to transcribe')).toBeVisible();
     await expect(bobPage.getByRole('button', { name: /Transcribe/ })).toHaveCount(0);
     await voice.getByRole('button', { name: 'Play voice message' }).click();
     await expect.poll(() => voice.getByRole('slider').getAttribute('aria-valuenow').then(Number), { timeout: 30_000 }).toBeGreaterThan(0);

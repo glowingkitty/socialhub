@@ -95,9 +95,13 @@ export interface GroupEvent { type: "created" | "added" | "removed" | "left" | "
 export interface ChatMedia {
   kind: "image" | "video" | "audio" | "file"; width: number; height: number; duration?: number; blur?: string; filename?: string; mime?: string;
   waveform?: number[]; size?: number;
+  /** Voice messages: the sender's on-device transcript, sent encrypted with the audio (native apps). */
+  transcript?: VoiceTranscript;
   local?: { thumb?: string; feed?: string; full: string; poster?: string };
   stored?: { thumb?: string; feed?: string; full: string; poster?: string };
 }
+/** Made on a device with the app (docs/specs/voice-transcription.md); `lang` is a BCP 47 tag. */
+export interface VoiceTranscript { text: string; lang?: string }
 /** The sender's own message while its media uploads: progress, or failed with a retry. */
 export interface MessageUpload { phase: "preparing" | "uploading" | "sending" | "failed"; done: number; total: number; error?: string }
 /** A call in the chat history (docs/specs/calls.md). `outgoing`: this account called. */

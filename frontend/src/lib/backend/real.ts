@@ -617,7 +617,7 @@ type ChatMessage = {
   link_preview?: import("../types").LinkPreview | null;
   can_edit?: boolean; can_delete?: boolean; reactions?: import("../types").MessageReaction[]; media_expiry?: import("../types").MessageExpiry;
   call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string } | null;
-  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null }[];
+  media?: { kind: "image" | "video" | "audio" | "file"; width?: number | null; height?: number | null; duration?: number | null; blur?: string | null; filename?: string | null; mime?: string | null; waveform?: number[] | null; size?: number | null; transcript?: { text?: string; lang?: string | null } | null }[];
   sticker?: { id: string; alt: string; media?: boolean; format?: OwnMessageSticker["format"] | null; emoji?: string | null; still?: boolean; anim?: boolean; pack?: { title: string; link: string } | null } | null;
 };
 /** A received own-pack sticker: its artwork comes with the message (decrypted on demand). */
@@ -763,6 +763,7 @@ async function readChat(id: string) {
         ...(m.blur ? { blur: m.blur } : {}), ...(m.filename ? { filename: m.filename } : {}), ...(m.mime ? { mime: m.mime } : {}),
         // Voice messages: the sender's waveform; files: their size (docs/specs/chat-files.md).
         ...(m.waveform?.length ? { waveform: m.waveform } : {}), ...(m.size ? { size: m.size } : {}),
+        ...(m.transcript?.text ? { transcript: { text: m.transcript.text, ...(m.transcript.lang ? { lang: m.transcript.lang } : {}) } } : {}),
       })),
     } : {}),
     ...(message.created_at ? { sentAt: message.created_at } : {}),
@@ -1953,6 +1954,12 @@ const realBackend: Backend = {
       await core("chat_send", { id, text: "", sticker: { id: sticker.id, alt: sticker.alt } });
       const chat = demo.conversations.find((entry) => entry.id === id);
       if (chat) chat.waitingSince = null;
+    },
+    async voiceTranscripts(chat) {
+      if (session.phase !== "signed_in") return {};
+      const saved = await core<Record<string, { text?: string; language?: string | null }>>("chat_transcripts", { id: chat });
+      return Object.fromEntries(Object.entries(saved ?? {}).filter(([, t]) => t?.text)
+        .map(([key, t]) => [key, { text: t.text!, ...(t.language ? { lang: t.language } : {}) }]));
     },
     async media(chat, message, index, part) {
       const bytes = await core<ArrayBuffer>("chat_media", { chat, message, index, part });

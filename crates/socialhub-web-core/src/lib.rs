@@ -860,7 +860,7 @@ impl<T: Transport + Clone> Session<T> {
                         .into_iter()
                         .flatten()
                         // Voice messages add their waveform; files their name, type and size.
-                        .map(|m| json!({"kind":m["kind"],"width":m["width"],"height":m["height"],"duration":m["duration_ms"].as_u64().map(|ms| ms as f64 / 1000.0),"blur":m["blur"],"filename":m["filename"],"mime":m["mime"].as_str().map(|_| m["mime"].clone()).unwrap_or_else(|| m["file"]["mime"].clone()),"size":m["file"]["size"],"waveform":m["waveform"]}))
+                        .map(|m| json!({"kind":m["kind"],"width":m["width"],"height":m["height"],"duration":m["duration_ms"].as_u64().map(|ms| ms as f64 / 1000.0),"blur":m["blur"],"filename":m["filename"],"mime":m["mime"].as_str().map(|_| m["mime"].clone()).unwrap_or_else(|| m["file"]["mime"].clone()),"size":m["file"]["size"],"waveform":m["waveform"],"transcript":m["transcript"]}))
                         .collect();
                     message["media"] = json!(media);
                     message["attachment"] = message["body"]["attachment"]["filename"].clone();
@@ -1106,7 +1106,12 @@ impl<T: Transport + Clone> Session<T> {
                                 .filter_map(|v| v.as_f64())
                                 .map(|v| v.round().clamp(0.0, 255.0) as u64)
                                 .collect();
-                            json!({"kind":"audio","duration_ms":duration_ms,"waveform":bars,"mime":m["mime"],"filename":m["filename"],"file":file})
+                            let mut item = json!({"kind":"audio","duration_ms":duration_ms,"waveform":bars,"mime":m["mime"],"filename":m["filename"],"file":file});
+                            // The sender's on-device transcript, sent encrypted with the audio.
+                            if let Some(text) = m["transcript"]["text"].as_str().filter(|t| !t.trim().is_empty()) {
+                                item["transcript"] = json!({"text": text, "lang": m["transcript"]["lang"]});
+                            }
+                            item
                         }
                         Some("file") => {
                             json!({"kind":"file","filename":m["filename"],"mime":m["mime"],"size":file["size"],"file":file})
