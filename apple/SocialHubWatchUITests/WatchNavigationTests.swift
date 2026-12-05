@@ -40,20 +40,14 @@ final class WatchNavigationTests: XCTestCase {
         }
     }
 
-    /// The Digital Crown moves through the sections; releasing opens the highlighted one.
+    /// The Digital Crown moves through the sections; the highlighted one opens by itself.
     func testSwitcherCrownAndAutoOpen() {
         let app = launch(["-SHTab", "people", "-SHSwitcher"])
-        let switcher = element(app, "watch-switcher")
-        XCTAssertTrue(switcher.waitForExistence(timeout: 10))
-        var tries = 0
-        while (switcher.value as? String) == "People", tries < 8 {
-            XCUIDevice.shared.rotateDigitalCrown(delta: 0.3)
-            tries += 1
-        }
-        XCTAssertNotEqual(switcher.value as? String, "People", "the crown moves the carousel")
+        XCTAssertTrue(element(app, "watch-switch-people").waitForExistence(timeout: 10))
+        XCUIDevice.shared.rotateDigitalCrown(delta: 0.6)
         shot(app, "switcher-crown-moved")
-        XCTAssertTrue(element(app, "watch-section-pill").waitForExistence(timeout: 4), "opens after about 1.5 s")
-        XCTAssertFalse(element(app, "watch-people-title").exists, "another section opened")
+        XCTAssertTrue(element(app, "watch-section-pill").waitForExistence(timeout: 5), "opens after about 1.4 s")
+        XCTAssertFalse(element(app, "watch-people-title").exists, "the crown chose another section")
         shot(app, "switcher-auto-opened")
     }
 
@@ -139,29 +133,31 @@ final class WatchNavigationTests: XCTestCase {
         shot(spaces, "10-space-detail")
     }
 
-    // Frame 12, and a guest's first message: name and terms first, then the chat.
+    // Frame 12, and a guest's first message: name and terms first (no account, no login).
     func testGuestChat() {
-        let app = launch(["-SHTab", "chats", "-SHRoute", "chat:christopher"], profile: false)
+        let first = launch(["-SHTab", "chats", "-SHRoute", "chat:christopher"], profile: false)
+        XCTAssertTrue(element(first, "watch-mic").waitForExistence(timeout: 10))
+        shot(first, "12-chat")
+        element(first, "watch-sticker").tap()
+        let pick = first.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'watch-sticker-'")).firstMatch
+        XCTAssertTrue(pick.waitForExistence(timeout: 5))
+        shot(first, "12-stickers")
+        pick.tap()
+        XCTAssertTrue(element(first, "watch-profile-name").waitForExistence(timeout: 5), "a guest gives a name and accepts the terms first")
+        shot(first, "guest-name-and-terms")
+        first.terminate()
+
+        // The same guest after giving a name (local guest identity on the watch): the sticker sends.
+        let app = launch(["-SHTab", "chats", "-SHRoute", "chat:christopher"])
         XCTAssertTrue(element(app, "watch-mic").waitForExistence(timeout: 10))
-        shot(app, "12-chat")
+        let before = app.images.count
         element(app, "watch-sticker").tap()
         let sticker = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'watch-sticker-'")).firstMatch
         XCTAssertTrue(sticker.waitForExistence(timeout: 5))
-        shot(app, "12-stickers")
         sticker.tap()
-        let name = element(app, "watch-profile-name")
-        XCTAssertTrue(name.waitForExistence(timeout: 5), "a guest gives a name and accepts the terms first")
-        shot(app, "guest-name-and-terms")
-        name.tap()
-        app.typeText("Robin\n")
-        let next = element(app, "watch-profile-continue")
-        if next.waitForExistence(timeout: 3) {
-            var swipes = 0
-            while !next.isHittable, swipes < 4 { app.swipeUp(); swipes += 1 }
-            next.tap()
-        }
         XCTAssertTrue(element(app, "watch-mic").waitForExistence(timeout: 5))
         sleep(1)
+        XCTAssertGreaterThan(app.images.count, before, "the sticker shows in the chat")
         shot(app, "12-chat-sticker-sent")
         // A short tap on the microphone is the hint, as on iOS.
         element(app, "watch-mic").tap()

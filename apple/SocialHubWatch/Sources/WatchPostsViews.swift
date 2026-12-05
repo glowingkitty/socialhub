@@ -296,7 +296,9 @@ private struct ViewerPage: View {
                 .accessibilityIdentifier("watch-viewer-actions")
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
+        .ignoresSafeArea()
         .contentShape(Rectangle())
         .onTapGesture {
             if showActions { showActions = false } else { showText.toggle() }
