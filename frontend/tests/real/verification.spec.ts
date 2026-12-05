@@ -200,7 +200,7 @@ test('changing a verified picture: the same person keeps the badge, another remo
   await expect(page.getByRole('region', { name: /Verify your/ })).toHaveCount(0);
   // A reload agrees (the server and the owner's record hold it, not just this tab).
   await page.reload();
-  await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+  // The reload stays on the own profile.
   await expect(page.getByRole('region', { name: 'Profile details' }).getByRole('img', { name: /^Verified profile/ })).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: info.outputPath('restored.png') });
 });
