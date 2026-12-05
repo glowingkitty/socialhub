@@ -154,7 +154,12 @@ final class WatchNavigationTests: XCTestCase {
         shot(app, "guest-name-and-terms")
         name.tap()
         app.typeText("Robin\n")
-        if element(app, "watch-profile-continue").waitForExistence(timeout: 3) { element(app, "watch-profile-continue").tap() }
+        let next = element(app, "watch-profile-continue")
+        if next.waitForExistence(timeout: 3) {
+            var swipes = 0
+            while !next.isHittable, swipes < 4 { app.swipeUp(); swipes += 1 }
+            next.tap()
+        }
         XCTAssertTrue(element(app, "watch-mic").waitForExistence(timeout: 5))
         sleep(1)
         shot(app, "12-chat-sticker-sent")

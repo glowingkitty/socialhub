@@ -107,7 +107,7 @@ struct ContactScreen: View {
                 Text(person.map(DisplayName.privateName) ?? contact.map(ContactBook.displayName) ?? "")
                     .font(WatchFont.lexend(20, .bold)).foregroundStyle(WatchColor.ink)
                     .multilineTextAlignment(.center)
-                let methods = MessengerLink.all(person: person, contact: contact)
+                let methods = MessengerLink.all(person: person, contact: contact, model: model)
                 if !methods.isEmpty {
                     Text("You can contact me via").font(WatchFont.lexend(14, .medium)).foregroundStyle(WatchColor.muted)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -155,35 +155,34 @@ struct MessengerLink: Identifiable, Hashable {
     var value: String
     var url: URL?
 
-    static func all(person: Person?, contact: SavedContact?) -> [MessengerLink] {
-        var links: [MessengerLink] = []
-        let c = person?.contacts
-        if let phone = c?.phone ?? (contact?.phone.isEmpty == false ? contact?.phone : nil) {
-            links.append(MessengerLink(name: "Phone", symbol: "phone.fill", value: phone,
-                                       url: URL(string: "tel:\(phone.filter { $0.isNumber || $0 == "+" })")))
+    /// The iOS About me circles (`PrivateMessengersView`): what a person shared plus what you
+    /// added in your own record linked to them; a saved contact's own fields.
+    @MainActor
+    static func all(person: Person?, contact: SavedContact?, model: WatchModel) -> [MessengerLink] {
+        let entries: [PrivateMessengers.Entry]
+        if let contact {
+            entries = PrivateMessengers.entries(contact)
+        } else if let person {
+            let shared = model.live == nil ? PrivateMessengers.fixtureSharedEntries(person) : []
+            let own = PrivateMessengers.entries(PrivateMessengers.record(for: person.id, in: model.state.contacts))
+            entries = PrivateMessengers.merged(shared: shared, own: own)
+        } else {
+            entries = []
         }
-        if let signal = c?.signal {
-            links.append(MessengerLink(name: "Signal", symbol: "message.fill", value: signal, url: URL(string: "https://signal.me/#u/\(signal)")))
-        }
-        if let instagram = c?.instagram {
-            let handle = instagram.trimmingCharacters(in: CharacterSet(charactersIn: "@"))
-            links.append(MessengerLink(name: "Instagram", symbol: "camera.fill", value: "@\(handle)", url: URL(string: "https://www.instagram.com/\(handle)/")))
-        }
-        if let email = c?.email {
-            links.append(MessengerLink(name: "Email", symbol: "envelope.fill", value: email, url: URL(string: "mailto:\(email)")))
-        }
-        for account in contact?.accounts ?? [] where !links.contains(where: { $0.name.lowercased() == account.platform.rawValue }) {
-            let symbol = switch account.platform {
+        return entries.map { entry in
+            let symbol = switch entry.field {
             case .signal: "message.fill"
             case .whatsapp: "phone.bubble.fill"
-            case .instagram: "camera.fill"
             case .telegram: "paperplane.fill"
+            case .instagram: "camera.fill"
+            case .phone: "phone.fill"
+            case .email: "envelope.fill"
             default: "link"
             }
-            links.append(MessengerLink(name: account.platform.rawValue.capitalized, symbol: symbol, value: account.label,
-                                       url: account.href.flatMap(URL.init(string:))))
+            let handle = entry.value.trimmingCharacters(in: CharacterSet(charactersIn: "@"))
+            let href = entry.href ?? (entry.field == .signal ? "https://signal.me/#u/\(handle)" : nil)
+            return MessengerLink(name: entry.field.label, symbol: symbol, value: entry.value, url: href.flatMap(URL.init(string:)))
         }
-        return links
     }
 }
 

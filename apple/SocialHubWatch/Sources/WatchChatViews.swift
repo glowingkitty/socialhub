@@ -395,6 +395,7 @@ struct RecordingBar: View {
         .padding(.horizontal, 10)
         .frame(height: 40)
         .background(Capsule().fill(WatchColor.surfaceStrong))
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("watch-recording")
     }
 }

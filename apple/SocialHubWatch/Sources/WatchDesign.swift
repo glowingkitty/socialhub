@@ -105,6 +105,13 @@ struct WatchPhoto: View {
     var initials = true
 
     var body: some View {
+        // Fill exactly the frame the caller gives (a fill-scaled image must not widen its card).
+        Color.clear.overlay { content }
+            .clipped()
+            .task(id: path) { if let path { await model.loadImage(path) } }
+    }
+
+    @ViewBuilder private var content: some View {
         Group {
             if let path, let data = model.imageData[path], let image = WatchImage.decode(data) {
                 Image(decorative: image, scale: 1).resizable().scaledToFill()
@@ -118,8 +125,6 @@ struct WatchPhoto: View {
                 placeholder
             }
         }
-        .clipped()
-        .task(id: path) { if let path { await model.loadImage(path) } }
     }
 
     private var placeholder: some View {

@@ -154,6 +154,7 @@ struct SectionSwitcher: View {
             guard !Task.isCancelled else { return }
             model.open(tabs[selection])
         }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("watch-switcher")
         .accessibilityValue(tabs[selection].title)
     }

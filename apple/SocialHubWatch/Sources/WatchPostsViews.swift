@@ -110,6 +110,7 @@ struct PostCard: View {
         .foregroundStyle(WatchColor.ink)
         .frame(maxWidth: .infinity, alignment: .leading)
         .watchCard(radius: 18)
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("watch-post-\(post.id)")
         .alert("AI generated", isPresented: $aiInfo) {
             Button("OK", role: .cancel) {}
@@ -248,6 +249,7 @@ struct PostViewer: View {
             .accessibilityIdentifier("watch-viewer-back")
         }
         .onAppear { selection = start }
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("watch-viewer")
     }
 }
@@ -276,6 +278,7 @@ private struct ViewerPage: View {
                     .padding(.horizontal, 10).padding(.top, 30)
                 }
                 .background(Color.black.opacity(0.62))
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("watch-viewer-text")
             }
             if showActions {
@@ -289,6 +292,7 @@ private struct ViewerPage: View {
                         model.path.append(.comments(post.id))
                     }
                 }
+                .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("watch-viewer-actions")
             }
         }

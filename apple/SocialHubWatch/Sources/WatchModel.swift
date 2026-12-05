@@ -739,6 +739,8 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     // MARK: Location (where you met, nearby)
 
     func requestLocation() {
+        // UI tests use the sample city; a permission alert would cover the screens.
+        guard !testing else { return }
         let manager = location ?? CLLocationManager()
         location = manager
         manager.delegate = self
