@@ -831,6 +831,9 @@ pub fn similar_words(q: &str) -> Vec<String> {
     out
 }
 
+/// id, title, start and map point of a candidate.
+type SimilarCandidate = (String, String, DateTime<Utc>, Option<i32>, Option<i32>);
+
 /// Great-circle distance in metres between two `e6` points.
 fn metres(a: (i64, i64), b: (i64, i64)) -> f64 {
     let rad = |x: i64| (x as f64 / 1e6).to_radians();
@@ -890,8 +893,8 @@ async fn similar_ids(
         let cos = (lat as f64 / 1e6).to_radians().cos().max(0.05);
         (d.ceil() as i64, (d / cos).ceil() as i64)
     });
-    let rows: Vec<(String, String, DateTime<Utc>, bool, Option<i32>, Option<i32>)> = sqlx::query_as(
-        "SELECT p.id,p.payload->>'title',i.starts_at,i.online,i.lat_e6,i.lon_e6 FROM posts p
+    let rows: Vec<SimilarCandidate> = sqlx::query_as(
+        "SELECT p.id,p.payload->>'title',i.starts_at,i.lat_e6,i.lon_e6 FROM posts p
          JOIN event_index i ON i.post_id=p.id JOIN accounts a ON a.id=p.author_id
          WHERE p.kind='event' AND p.parent_id IS NULL AND p.visibility='public'
            AND (p.status='published' OR ($1::text IS NOT NULL AND p.status='development_fixture'))
@@ -918,7 +921,7 @@ async fn similar_ids(
     .await?;
     let mut ranked: Vec<(usize, i64, f64, String)> = rows
         .into_iter()
-        .filter_map(|(id, title, starts, _online, lat, lon)| {
+        .filter_map(|(id, title, starts, lat, lon)| {
             let title = title.to_lowercase();
             let shared = words.iter().filter(|w| title.contains(w.as_str())).count();
             let distance = match (point, lat, lon) {
