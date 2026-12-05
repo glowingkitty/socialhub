@@ -109,7 +109,8 @@ never printed; `--config FILE` or `SOCIALHUB_APPLE_REMOTE_ENV` for another file)
 `SSH_TARGET`, `MAC_REPO` (checkout on the Mac), `DEVELOPMENT_TEAM`, `ASC_KEY_ID`, `ASC_ISSUER_ID`,
 `ASC_KEY_PATH` (the `.p8` on the Mac), `SOCIALHUB_BUILD_KEYCHAIN`, `SOCIALHUB_BUILD_KEYCHAIN_PASSWORD_FILE`
 (a file on the Mac), `SOCIALHUB_MAC_XCODE_LOCK` (the Mac's shared Xcode lock); optional
-`DEVELOPER_DIR`, `SOCIALHUB_API_URL`. Then it:
+`DEVELOPER_DIR`, `SOCIALHUB_API_URL`, `DESERT_ANT_API_KEY` (the Voz production key, baked into
+Info.plist and redacted from the logs; unset: Voz runs in development mode). Then it:
 1. refuses unless local `HEAD` is on `origin/main` (push first), and checks the Mac answers over
    SSH ("offline or asleep": wake the Mac, check Tailscale);
 2. moves the Mac checkout to exactly that commit (`git checkout --detach`); local Mac commits or
@@ -297,6 +298,20 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   web's `tests/real/profile-images.spec.ts` / `profile-backgrounds.spec.ts` against the same core
   ops, and by the kit's prepare-call tests).
 
+- On-device transcription with Voz (5 Dec 2026, docs/specs/voice-transcription.md Phase 2): the
+  sender's device transcribes right after Stop and sends the transcript inside the message (waits
+  at most 10 s after Stop, never for a model that isn't ready); received voice messages without one
+  are transcribed automatically and saved encrypted; the model arrives by Background Assets
+  (`SocialHubAssets` extension) or the app's own download, no prompt. Kit:
+  `OnDeviceTranscriptionTests` (`VozAssetsTests`, `TranscriptionLanguageTests`,
+  `SenderTranscriptRuleTests`, `TranscriptLookupTests`, `RoutedSpeechTests`); the kit compiled on
+  Linux with `swift build --build-tests`, tests not run. UI: `TranscriptionUITests` (fake engine
+  `-SHTestTranscriber`: hold-and-release sends with the transcript under the sent voice message;
+  a seeded received voice message gets its transcript without a tap; `-SHTestTranscriberDownloading`
+  shows `speech-model-progress`). On a device: the Background Assets download after a TestFlight
+  install (Settings → the note shows the percentage), the first transcription after install
+  (Neural Engine specialisation 10–30 s), German and English quality, a Mac build without the app
+  group capability (falls back to the SDK download).
 - About me story (5 Dec 2026, owner request; web `1945ae5`, server/core `d3599ad`): new
   `AboutStoryUITests` (`testPromptCardsAreAddedReorderedEditedAndDeleted`: add three prompt cards,
   Move up / Move down, drag the handle above the first card, edit with the n/250 count, delete,

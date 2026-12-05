@@ -88,30 +88,36 @@ Owner request: Marco, 30 Nov 2026. Web (`frontend/src/lib/voice-session.ts`,
   PDFs open in the full-screen viewer (web: the browser's PDF viewer in the media viewer; Apple:
   Quick Look, the system viewer); images and videos are sent as photos and videos.
 
-## Transcripts (native apps only, on demand, on the receiver's device)
-Hard rules (Marco): no external transcription API, no audio leaves the device unencrypted,
-transcription only when the **receiver** taps "Transcribe", on their own device; nothing is
-transcribed on the sender's side or sent with the audio.
+## Transcripts (native apps only, made on device: sender first, receiver as fallback)
+Replaced on 5 Dec 2026 by Phase 2 of [voice-transcription.md](voice-transcription.md) (Marco's
+verified decisions); the earlier "receiver taps Transcribe, optional Whisper download" flow is gone.
+Hard rule: no external transcription API; audio and transcripts never leave the device
+unencrypted.
 
-- Model choice: **Whisper through WhisperKit** (Argmax, MIT licence; Core ML on the Neural
-  Engine), model `openai_whisper-small` in its 216 MB compressed form (multilingual, about 99
-  languages, language detected per message).
-  - Desert Ant Labs **Voz** (NVIDIA Parakeet TDT 0.6B v3, 337 MB, 25 European languages, very
-    fast) was evaluated and **not used**: its licence (Desert Ant Labs Source-Available License
-    1.2) is not open source and is incompatible with the planned AGPL-3.0; production needs an API
-    key; every model load runs a mandatory licence check over the network (install id, app id, no
-    opt-out); fully offline use needs a separate custom licence.
-- The model is an **optional download**, offered the first time someone taps Transcribe (size,
-  a Wi-Fi hint); it comes from Hugging Face (`argmaxinc/whisperkit-coreml`) and can be removed in
-  Settings. Downloading sends no audio. After that, transcription makes no network request
-  (WhisperKit is loaded from the downloaded folder with downloads turned off).
-- The transcript is saved for the account as an end-to-end encrypted owner record (`transcript`
-  purpose, padded; `limits.transcripts` per account) so it is there next time and on the
-  account's other devices; guests keep theirs on the device. Core:
-  `save_transcript`/`transcripts`, web-core ops `chat_transcript_save`/`chat_transcripts`.
-- The web never transcribes: browsers' speech recognition sends audio to Google or Apple. Received
-  voice messages say "Transcripts are made on your device in the SocialHub app for iPhone, iPad
-  and Mac."
+- **Engine: Voz by Desert Ant Labs** (NVIDIA Parakeet TDT 0.6B v3 underneath, 25 languages, Core
+  ML on the Neural Engine; SwiftPM `desert-ant-core` 6.0.1, products `Voz` + `DesertAnt`; model
+  Hugging Face `desert-ant-labs/voz` at `v0.5.0`, 337 MB). WhisperKit (`openai_whisper-small`,
+  216 MB, MIT) stays compiled behind the kit's `SpeechModel` as the fallback: devices whose
+  preferred language Voz doesn't cover use it instead, and Voz results that fail or are
+  recognised (on device, NaturalLanguage) as a language Voz doesn't cover are redone with it when
+  it is present. Licence, telemetry and network: [voz-evaluation-2026-12.md](../reports/voz-evaluation-2026-12.md).
+- **Delivery**: the model is not in the app. A Background Assets extension downloads it right
+  after install or update into the app group, with no prompt, on Wi-Fi or mobile data; if the app
+  opens first, it takes those downloads over (or downloads with the SDK). Only while downloading,
+  a received voice message without a transcript shows "Transcription model downloading" with a
+  progress bar. Settings can remove the model; it then stays removed until "Download again".
+- **Sender**: the sender's device transcribes right after Stop or hold-to-record release, and the
+  transcript (`{text, lang}`) travels end-to-end encrypted inside the same message as the audio
+  (`chat_send_media` item `transcript`, carried by the core and web-core). Sending never waits for
+  a model that isn't ready and waits at most until 10 s after Stop; no editing step.
+- **Receiver**: a received voice message without a transcript is transcribed automatically on the
+  receiver's device when it is shown (no tap), and saved for the account as an end-to-end
+  encrypted owner record (`transcript` purpose, padded; `limits.transcripts` per account) so it is
+  there next time and on the account's other devices and the web; guests keep theirs on the
+  device. Core: `save_transcript`/`transcripts`, web-core ops `chat_transcript_save`/`chat_transcripts`.
+- **Your own** voice messages show the transcript you sent.
+- The web never transcribes: browsers' speech recognition sends audio to Google or Apple. It shows
+  the sender's or a saved transcript; without one, "Open the app to transcribe".
 
 ## Tests
 - Server/core: `crates/socialhub-server/tests/chat_files.rs` (voice and files decrypt identically
@@ -128,5 +134,7 @@ transcribed on the sender's side or sent with the audio.
   pill; one recording at a time; a call waits; a draft after a reload, gone once sent). Apple:
   `VoiceSessionLogicTests` (kit) and `VoiceBackgroundUITests` (written, not run on the Mac).
 - Apple: kit tests `ChatFilesLogicTests`, `TranscriptionTests` (the model mocked; no network
-  request; the transcript saved through the core) and `ChatFilesUITests` (written, not run on the
-  Mac: owner rule).
+  request; the transcript saved through the core), `OnDeviceTranscriptionTests` (Voz files, engine
+  per language, the send rule, which transcript shows, Voz → WhisperKit routing), and UI tests
+  `ChatFilesUITests` and `TranscriptionUITests` (fake engine `-SHTestTranscriber`; written, not run
+  on the Mac: owner rule).

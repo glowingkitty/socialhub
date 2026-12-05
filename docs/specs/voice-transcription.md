@@ -1,4 +1,4 @@
-# On-device transcription (Phase 2, queued)
+# On-device transcription (Phase 2: voice messages implemented on Apple, 5 Dec 2026)
 
 Owner decision: Marco, 5 Dec 2026 (verified owner message). Starts **after** the Apple voice-message
 fix and hold-to-record are shipped. Native Apple apps only; the web never transcribes. This replaces
@@ -66,3 +66,76 @@ Marco's correction of 5 Dec 2026 (verified owner message) replaces the first ver
   participants, and they can be deleted.
 - No AI summaries yet.
 - Consent texts go into the legal docs, flagged for a lawyer's review (German §201 StGB, GDPR).
+
+## Status and implementation decisions (5 Dec 2026)
+
+Implemented in the Apple app (iOS, iPadOS, macOS; written, built only on the Mac for TestFlight,
+tests written but unrun per the owner rule). Not yet: the bubble design (the parent chat owns
+`ChatFileViews.swift` and renders it on the seam below), the web note, D. Calls (another chat; the
+reusable `VozLiveTranscriber` is ready for it). How Voz is wired and why:
+[voz-evaluation-2026-12.md "How integrated"](../reports/voz-evaluation-2026-12.md#how-integrated).
+
+**A. Model**
+- Voz through SwiftPM `desert-ant-core` (products `Voz`, `DesertAnt`), **pinned exactly at 6.0.1**
+  (asked for "from 6.0.1"; the telemetry review covers 6.0.1 only, so a bump needs a re-read of
+  `Sources/Usage`). Model `desert-ant-labs/voz` at `v0.5.0`. Not in the Watch app (its target
+  compiles no transcription source and links no Desert Ant product).
+- `DesertAnt.fasterNeuralEngineCompile = false` before the first load; `DesertAnt.configure(apiKey:)`
+  from Info.plist `DesertAntAPIKey` = build setting `DESERT_ANT_API_KEY` (empty by default; empty
+  means development mode, which the licence allows for internal testing). The TestFlight script
+  passes it from the Mac's environment or `~/.config/socialhub/apple-remote.env` when set
+  (redacted from logs). **A key is needed before testers outside the company use TestFlight.**
+- Engine per device: Voz has no language detection and no language parameter. The app picks the
+  engine from the device's first preferred language: Voz when Voz covers it (25 languages), else
+  WhisperKit (≈ 99 languages, detects the language itself). The transcript's `lang` is recognised
+  from the text on device (NaturalLanguage, ≥ 60 % confidence; else none), never guessed from the
+  device language. A Voz result recognised as a language Voz doesn't cover (Voz then produces
+  "confident nonsense"), or a Voz failure, is redone with WhisperKit when its model is present.
+- The model is loaded once and kept (first load after a download specialises it for the Neural
+  Engine, 10–30 s; pre-loaded right after the download), and dropped on a memory warning.
+
+**B. Delivery**
+- A Background Assets extension (`apple/SocialHubAssets`, ExtensionKit, self-hosted/unmanaged,
+  embedded in the iOS and macOS apps) runs at install, update and periodically. It returns one
+  non-essential `BAURLDownload` per missing model file (18 files, 336,665,673 bytes, Hugging Face
+  resolve URLs at `v0.5.0`), into the app group `group.dev.socialhub.app` (macOS:
+  `<team id>.dev.socialhub.app`). Info.plist: `BAManifestURL` (the model's 584-byte `meta.json`;
+  the file list itself is pinned in SocialHubKit `VozAssets`), `BAInitialDownloadRestrictions`
+  (`BADownloadAllowance` 360,000,000; domains `huggingface.co`, `*.huggingface.co`, `*.hf.co`
+  for the CDN redirects), `BAMaxInstallSize` 340,000,000. Non-essential: the app opens at once.
+- When the app opens without the full model, it takes over without asking: it promotes the
+  extension's downloads to the foreground (or schedules the missing files itself) and reports
+  progress; when Background Assets isn't available (no extension or app group, e.g. development
+  builds) or a download fails, it downloads with `Voz.download(directory:)` into Application
+  Support instead. Devices on the WhisperKit engine download its model the same way. A failed
+  download retries after a minute and at the next launch.
+- The only visible state is `TranscriptionModelState.downloading(share)`: "Transcription model
+  downloading" with a progress bar, under received voice messages that have no transcript yet.
+- Settings → "Remove the transcription model" deletes it and it **stays removed** (also for the
+  extension's periodic runs) until "Download again" in the same place: someone who removed it to
+  free space shouldn't see it come back by itself.
+
+**C. Voice messages**
+- Sender rule (`SenderTranscriptRule`): when Stop or hold-to-record release ends a recording, the
+  app transcribes it at once off the main thread, if the model is ready (else: no transcript).
+  Sending shows the bubble at once ("Preparing…"); the upload waits for the transcription only
+  while it runs and at most until **10 s after Stop**, then sends with or without it. An empty
+  result is no transcript. No editing step. A recovered draft is transcribed when it comes back.
+- Receiver: `ensureTranscript` on appear of a received voice message without a transcript queues
+  it (one at a time, waiting for the model if needed), transcribes, and saves through the existing
+  encrypted owner record (`save_transcript`; guests on the device). Failures (expired audio,
+  silence) are not retried in the same launch.
+- Seam for the bubble (on `AppModel`, see `SpeechModelStore.swift`): `transcript(for:index:)`,
+  `transcriptionModelState`, `ensureTranscript(for:index:)`.
+- UI tests use a fake engine behind `-SHTestTranscriber` (plus `-SHTestTranscriberDownloading`).
+- Legal: the privacy policy draft describes on-device processing, the Hugging Face download and the
+  Voz licence check (exact fields), flagged "Draft — for lawyer review (§201 StGB, GDPR)". The
+  About screen of the Apple app carries "Voz by Desert Ant Labs" (link to desertant.com) and the
+  NVIDIA Parakeet CC BY 4.0 credit. Licence audit: [licence-agpl.md](../reports/licence-agpl.md).
+
+**Open points**
+- Desert Ant Labs API key (Marco, platform.desertant.com) before external testers.
+- Ask licensing@desertant.com: macOS reports `platform: "server"`; downloading the weights from
+  Hugging Face with Background Assets (not Apple-hosted) is the SDK's own source, so no hosting
+  question arises; Apple-hosted asset packs would need their confirmation.
+- AGPL §7 additional permission for the SDK before going public (licence-agpl.md).
