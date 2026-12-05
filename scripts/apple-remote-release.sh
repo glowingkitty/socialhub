@@ -79,6 +79,12 @@ remote_env() {
     SOCIALHUB_APPLE_CORE_FROM_BUILD; do
     [[ -n "${!key:-}" ]] && printf 'export %s=%q\n' "$key" "${!key}"
   done
+  # A requested Simulator check of live flows: TEST_RUNNER_SH_* (e.g. SH_LIVE_UI_TESTS and the
+  # permanent test account's SH_DEVICE_*) reach the test runner the same way, never argv.
+  local name
+  while IFS= read -r name; do
+    printf 'export %s=%q\n' "$name" "${!name}"
+  done < <(compgen -e | grep '^TEST_RUNNER_SH_' || true)
   printf 'export PATH="$HOME/.cargo/bin:$HOME/.local/bin:/opt/homebrew/bin:/usr/local/bin:$PATH"\n'
   printf '[[ -n "${DEVELOPER_DIR:-}" ]] || export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer\n'
   printf 'cd %q\n' "$MAC_REPO"

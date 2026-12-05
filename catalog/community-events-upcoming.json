@@ -1,0 +1,3085 @@
+{
+  "spaces": [],
+  "events": [
+    {
+      "id": "db6d7564-6b56-5eff-8c6b-89218cf19c7c",
+      "source": {
+        "name": "Chaosdorf",
+        "url": "https://wiki.chaosdorf.de/KidsSpace"
+      },
+      "item": {
+        "title": "Kids Space",
+        "text": "Community event at Chaosdorf.",
+        "starts_at": "2026-12-05T09:00:00+01:00",
+        "ends_at": "2026-12-05T15:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Chaosdorf",
+          "address": "Sonnenstraße 58, 40227 Düsseldorf",
+          "lat_e6": 51212610,
+          "lon_e6": 6799690
+        }
+      }
+    },
+    {
+      "id": "6dbcf071-4257-5045-88b4-468e5eba4224",
+      "source": {
+        "name": "Chaos Computer Club Berlin",
+        "url": "https://www.berlin.ccc.de/post/2026/11/30/linux-l%C3%B6ten-im-cccb/"
+      },
+      "item": {
+        "title": "Linux & Löten im CCCB",
+        "text": "A workshop with help trying Linux and hands-on soldering projects.",
+        "starts_at": "2026-12-05T13:00:00+01:00",
+        "ends_at": "2026-12-05T17:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Chaos Computer Club Berlin",
+          "address": "Marienstraße 11 (courtyard), 10117 Berlin",
+          "lat_e6": 52521940,
+          "lon_e6": 13382610
+        }
+      }
+    },
+    {
+      "id": "f208c6d1-54e6-5104-b416-25894e4442f1",
+      "source": {
+        "name": "CCC Hamburg",
+        "url": "https://hamburg.ccc.de/"
+      },
+      "item": {
+        "title": "gw-archaeologie - freifunk",
+        "text": "Community event at CCC Hamburg (Z9).",
+        "starts_at": "2026-12-05T13:00:00+01:00",
+        "ends_at": "2026-12-05T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "CCC Hamburg (Z9)",
+          "address": "Zeiseweg 9, 22765 Hamburg",
+          "lat_e6": 53558360,
+          "lon_e6": 9944590
+        }
+      }
+    },
+    {
+      "id": "00a8f3b5-e6e3-51ea-a7f8-dffc1d61c2ca",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Trans Girl Indoor Picnic",
+        "text": "Community event at xHain hack+makespace.",
+        "starts_at": "2026-12-05T14:00:00+01:00",
+        "ends_at": "2026-12-05T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "a6e32b0a-56ad-5c9a-acfd-bf2c2ab5f7bd",
+      "source": {
+        "name": "Chaosdorf",
+        "url": "https://wiki.chaosdorf.de/Digital_Independence_Day"
+      },
+      "item": {
+        "title": "Digital Independence Day @ Chaosdorf",
+        "text": "Community event at Chaosdorf.",
+        "starts_at": "2026-12-06T13:00:00+01:00",
+        "ends_at": "2026-12-06T17:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Chaosdorf",
+          "address": "Sonnenstraße 58, 40227 Düsseldorf",
+          "lat_e6": 51212610,
+          "lon_e6": 6799690
+        }
+      }
+    },
+    {
+      "id": "0f4de860-a5f2-537d-bdff-dda2193e0fa7",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Rechenwerk Meeting",
+        "text": "Community event at xHain hack+makespace.",
+        "starts_at": "2026-12-06T14:00:00+01:00",
+        "ends_at": "2026-12-06T16:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "1d0ae31b-6138-5b4d-bbd1-a11ad87485ee",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Digital Independence Day",
+        "text": "Community event at c-base.",
+        "starts_at": "2026-12-06T14:00:00+01:00",
+        "ends_at": "2026-12-06T18:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "47059780-00b8-5cad-8bb0-f6cbfbe4cad0",
+      "source": {
+        "name": "CCC Hamburg",
+        "url": "https://hamburg.ccc.de/"
+      },
+      "item": {
+        "title": "Digital Independence Day",
+        "text": "Community event at CCC Hamburg (Z9).",
+        "starts_at": "2026-12-06T14:00:00+01:00",
+        "ends_at": "2026-12-06T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "CCC Hamburg (Z9)",
+          "address": "Zeiseweg 9, 22765 Hamburg",
+          "lat_e6": 53558360,
+          "lon_e6": 9944590
+        }
+      }
+    },
+    {
+      "id": "939d1f4f-d368-5122-8cc7-f9f666542e4f",
+      "source": {
+        "name": "Netz39",
+        "url": "https://www.netz39.de/"
+      },
+      "item": {
+        "title": "DiDay",
+        "text": "Community event at Netz39.",
+        "starts_at": "2026-12-06T14:00:00+01:00",
+        "ends_at": "2026-12-06T18:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Netz39",
+          "address": "Leibnizstraße 32, 39104 Magdeburg",
+          "lat_e6": 52119561,
+          "lon_e6": 11629398
+        }
+      }
+    },
+    {
+      "id": "a363b63f-68b7-536c-9f21-bc58284e22f9",
+      "source": {
+        "name": "C3D2",
+        "url": "https://c3d2.de/news/event-20261206-di-day.html"
+      },
+      "item": {
+        "title": "Di­gi­tal In­de­pend­ence Day",
+        "text": "Community event at C3D2 (Zentralwerk).",
+        "starts_at": "2026-12-06T14:00:00+01:00",
+        "ends_at": "2026-12-06T16:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "C3D2 (Zentralwerk)",
+          "address": "Riesaer Straße 32, 01127 Dresden",
+          "lat_e6": 51081020,
+          "lon_e6": 13728580
+        }
+      }
+    },
+    {
+      "id": "e6a6accf-a332-59b0-a62a-59197f978ddd",
+      "source": {
+        "name": "Chaos Computer Club Wien",
+        "url": "https://c3w.at/"
+      },
+      "item": {
+        "title": "Weg von Big Tech Workshop",
+        "text": "Workshop at Metalab / C3W.",
+        "starts_at": "2026-12-06T15:00:00+01:00",
+        "ends_at": "2026-12-06T18:00:00+01:00",
+        "timezone": "Europe/Vienna",
+        "place": {
+          "label": "Metalab / C3W",
+          "address": "Rathausstraße 6, 1010 Wien",
+          "lat_e6": 48209372,
+          "lon_e6": 16356099
+        }
+      }
+    },
+    {
+      "id": "6a412cba-7d40-5a17-acee-c36fdbe19a50",
+      "source": {
+        "name": "realraum",
+        "url": "https://laut.realraum.at/event/0174d465-ef16-4d54-a117-9427efdb88fb"
+      },
+      "item": {
+        "title": "Queer Filmabend + Politdiskussion",
+        "text": "Open evening at realraum.",
+        "starts_at": "2026-12-06T17:00:00+01:00",
+        "ends_at": "2026-12-06T23:59:00+01:00",
+        "timezone": "Europe/Vienna",
+        "place": {
+          "label": "realraum",
+          "address": "Brockmanngasse 15, 8010 Graz",
+          "lat_e6": 47065554,
+          "lon_e6": 15450435
+        }
+      }
+    },
+    {
+      "id": "26c86324-50b0-5b3d-a7db-0fe7c212289e",
+      "source": {
+        "name": "xHain",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "xHain Robotics Night",
+        "text": "Bring a robotics project to work on or share with other makers at xHain.",
+        "starts_at": "2026-12-06T19:00:00+01:00",
+        "ends_at": "2026-12-06T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "c694b0bc-9d5e-5bc6-9c83-c0ed9e1c4245",
+      "source": {
+        "name": "Netz39",
+        "url": "https://www.netz39.de/"
+      },
+      "item": {
+        "title": "Linux-Stammtisch",
+        "text": "Meetup at Netz39.",
+        "starts_at": "2026-12-06T19:30:00+01:00",
+        "ends_at": "2026-12-06T21:30:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Netz39",
+          "address": "Leibnizstraße 32, 39104 Magdeburg",
+          "lat_e6": 52119561,
+          "lon_e6": 11629398
+        }
+      }
+    },
+    {
+      "id": "66e11c1a-1878-53b2-abe5-6e9528b57374",
+      "source": {
+        "name": "Stratum 0",
+        "url": "https://stratum0.org/wiki/Termine"
+      },
+      "item": {
+        "title": "Handarbeitstreffen (Nähzimmer, Space3)",
+        "text": "Meetup at Stratum 0.",
+        "starts_at": "2026-12-07T18:00:00+01:00",
+        "ends_at": "2026-12-07T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Stratum 0",
+          "address": "Hamburger Straße 273a, 38114 Braunschweig",
+          "lat_e6": 52278566,
+          "lon_e6": 10521125
+        }
+      }
+    },
+    {
+      "id": "db5c965f-7eac-5ac7-9673-9ae807e52062",
+      "source": {
+        "name": "Stratum 0",
+        "url": "https://stratum0.org/wiki/Malkr%C3%A4nzchen"
+      },
+      "item": {
+        "title": "Malkränzchen, offener Kreativabend (Space 3)",
+        "text": "Open evening at Stratum 0.",
+        "starts_at": "2026-12-07T18:00:00+01:00",
+        "ends_at": "2026-12-07T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Stratum 0",
+          "address": "Hamburger Straße 273a, 38114 Braunschweig",
+          "lat_e6": 52278566,
+          "lon_e6": 10521125
+        }
+      }
+    },
+    {
+      "id": "25cd5126-e988-5853-88a1-a0a1c25da02b",
+      "source": {
+        "name": "Das Labor",
+        "url": "https://wiki.das-labor.org/w/Veranstaltungsreihe/Software_Development_UserGroup#_b31a28fda9f091a3386797abba38ede6"
+      },
+      "item": {
+        "title": "Veranstaltungsreihe/Software Development UserGroup",
+        "text": "Meetup at Das Labor.",
+        "starts_at": "2026-12-07T19:00:00+01:00",
+        "ends_at": "2026-12-07T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Das Labor",
+          "address": "Alleestraße 50, 44793 Bochum",
+          "lat_e6": 51480625,
+          "lon_e6": 7206578
+        }
+      }
+    },
+    {
+      "id": "84341f7e-cf1d-562b-91df-b8c4abce434e",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Open Monday",
+        "text": "Open evening at xHain hack+makespace.",
+        "starts_at": "2026-12-07T19:00:00+01:00",
+        "ends_at": "2026-12-07T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "551aacb6-69cc-5d40-8539-7abcf39acfe2",
+      "source": {
+        "name": "Chaosdorf",
+        "url": "https://wiki.chaosdorf.de/Stammtisch_Selfhosting"
+      },
+      "item": {
+        "title": "SSH – Stammtisch Selfhosting und Linuxfoo",
+        "text": "Meetup at Chaosdorf.",
+        "starts_at": "2026-12-07T19:30:00+01:00",
+        "ends_at": "2026-12-07T23:30:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Chaosdorf",
+          "address": "Sonnenstraße 58, 40227 Düsseldorf",
+          "lat_e6": 51212610,
+          "lon_e6": 6799690
+        }
+      }
+    },
+    {
+      "id": "ea2d4616-b42e-5de4-89a3-77f472e43768",
+      "source": {
+        "name": "realraum",
+        "url": "https://laut.realraum.at/event/0e6a4d9a-8385-458a-ac5e-0f36835f6b32"
+      },
+      "item": {
+        "title": "Funkfeuertreffen Tech/Core",
+        "text": "Meetup at realraum.",
+        "starts_at": "2026-12-07T20:30:00+01:00",
+        "ends_at": "2026-12-07T22:30:00+01:00",
+        "timezone": "Europe/Vienna",
+        "place": {
+          "label": "realraum",
+          "address": "Brockmanngasse 15, 8010 Graz",
+          "lat_e6": 47065554,
+          "lon_e6": 15450435
+        }
+      }
+    },
+    {
+      "id": "f617181e-54cd-52a3-ab34-e3047b3e00b5",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Jugend Hackt - Lab",
+        "text": "Community event at xHain hack+makespace.",
+        "starts_at": "2026-12-08T17:00:00+01:00",
+        "ends_at": "2026-12-08T20:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "04e01efd-1eba-5ede-9ef2-03de64a414f3",
+      "source": {
+        "name": "Stratum 0",
+        "url": "https://ctf0.de/"
+      },
+      "item": {
+        "title": "CyberTaskForce Zero (CTF0) Meetup",
+        "text": "Meetup at Stratum 0.",
+        "starts_at": "2026-12-08T18:00:00+01:00",
+        "ends_at": "2026-12-08T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Stratum 0",
+          "address": "Hamburger Straße 273a, 38114 Braunschweig",
+          "lat_e6": 52278566,
+          "lon_e6": 10521125
+        }
+      }
+    },
+    {
+      "id": "1e5c4b64-23a7-5e7c-af25-f25a3d177ee9",
+      "source": {
+        "name": "ApplyData Berlin",
+        "url": "https://www.meetup.com/de-de/applydata-berlin/events/317495954/"
+      },
+      "item": {
+        "title": "Computers that Plan + Pub Quiz",
+        "text": "A data engineering talk followed by a community quiz.",
+        "starts_at": "2026-12-08T18:30:00+01:00",
+        "ends_at": "2026-12-08T21:30:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "diconium Berlin",
+          "address": "Skalitzer Straße 126, 10999 Berlin",
+          "lat_e6": 52499296,
+          "lon_e6": 13421560
+        }
+      }
+    },
+    {
+      "id": "90a0f748-c7bc-5e6e-9837-2c093bcfab1b",
+      "source": {
+        "name": "CCC Basel",
+        "url": "https://ccc-basel.ch/pages/termine.html"
+      },
+      "item": {
+        "title": "Chaostreff Basel",
+        "text": "Open evening at CCC Basel.",
+        "starts_at": "2026-12-08T18:30:00+01:00",
+        "ends_at": "2026-12-08T23:59:00+01:00",
+        "timezone": "Europe/Zurich",
+        "place": {
+          "label": "CCC Basel",
+          "address": "Birsfelderstrasse 6, 4132 Muttenz",
+          "lat_e6": 47532327,
+          "lon_e6": 7634231
+        }
+      }
+    },
+    {
+      "id": "7ddeeca3-39ad-5e1e-9c8c-d117b6bcf227",
+      "source": {
+        "name": "CCC Hamburg",
+        "url": "https://hamburg.ccc.de/"
+      },
+      "item": {
+        "title": "Digitale Selbstverteidigung",
+        "text": "Community event at CCC Hamburg (Z9).",
+        "starts_at": "2026-12-08T19:00:00+01:00",
+        "ends_at": "2026-12-08T20:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "CCC Hamburg (Z9)",
+          "address": "Zeiseweg 9, 22765 Hamburg",
+          "lat_e6": 53558360,
+          "lon_e6": 9944590
+        }
+      }
+    },
+    {
+      "id": "8d705bc6-68b8-5718-8b4a-e66aa09302f7",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Emacs Stammtisch",
+        "text": "Meetup at c-base.",
+        "starts_at": "2026-12-08T19:00:00+01:00",
+        "ends_at": "2026-12-08T23:55:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "d34c663e-89e4-5b4b-ad17-d4c8a8d13b62",
+      "source": {
+        "name": "Munich Maker Lab",
+        "url": "https://munichmakerlab.de/"
+      },
+      "item": {
+        "title": "Robot and Drones-Meetup",
+        "text": "Meetup at Munich Maker Lab.",
+        "starts_at": "2026-12-08T19:00:00+01:00",
+        "ends_at": "2026-12-08T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Munich Maker Lab",
+          "address": "Dachauer Straße 112h, 80636 München",
+          "lat_e6": 48158737,
+          "lon_e6": 11550381
+        }
+      }
+    },
+    {
+      "id": "e4b334c3-2945-5b87-b0fa-e6780d072399",
+      "source": {
+        "name": "Chaos Computer Club Darmstadt",
+        "url": "https://www.chaos-darmstadt.de/"
+      },
+      "item": {
+        "title": "Offenes Chaos",
+        "text": "Open evening at CCC Darmstadt.",
+        "starts_at": "2026-12-08T19:00:00+01:00",
+        "ends_at": "2026-12-08T23:45:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "CCC Darmstadt",
+          "address": "Wilhelminenstraße 17, 64283 Darmstadt",
+          "lat_e6": 49870889,
+          "lon_e6": 8651222
+        }
+      }
+    },
+    {
+      "id": "f5ccde71-d241-56d3-9089-7b520a7e13c6",
+      "source": {
+        "name": "MuCCC",
+        "url": "https://wiki.muc.ccc.de/public:treffen#947"
+      },
+      "item": {
+        "title": "Public Tuesday",
+        "text": "Community event at MuCCC.",
+        "starts_at": "2026-12-08T19:00:00+01:00",
+        "ends_at": "2026-12-08T23:42:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "MuCCC",
+          "address": "Heßstraße 90, 80797 München",
+          "lat_e6": 48153670,
+          "lon_e6": 11560780
+        }
+      }
+    },
+    {
+      "id": "f62f62c1-89c9-5adb-80de-c89cd6ec6ff7",
+      "source": {
+        "name": "Stratum 0",
+        "url": "https://stratum0.org/wiki/BSmesh"
+      },
+      "item": {
+        "title": "BSmesh-Treffen (Space-2 Chill- und Frickelraum)",
+        "text": "Meetup at Stratum 0.",
+        "starts_at": "2026-12-08T19:00:00+01:00",
+        "ends_at": "2026-12-08T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Stratum 0",
+          "address": "Hamburger Straße 273a, 38114 Braunschweig",
+          "lat_e6": 52278566,
+          "lon_e6": 10521125
+        }
+      }
+    },
+    {
+      "id": "b7597f4b-59d0-520a-95f5-9507e57b978f",
+      "source": {
+        "name": "xHain",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Neurodivergent Crafting Night",
+        "text": "An open crafting evening for neurodivergent makers. Bring a project or use the shared supplies.",
+        "starts_at": "2026-12-08T20:00:00+01:00",
+        "ends_at": "2026-12-08T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "86d5a677-7d58-5102-acc5-9246a75f8465",
+      "source": {
+        "name": "Stadtbibliothek Berlin-Mitte",
+        "url": "https://www.berlin.de/stadtbibliothek-mitte/angebote-fuer-jugendliche-und-erwachsene/kreatives-diy-und-making/artikel.1690361.php"
+      },
+      "item": {
+        "title": "Sashiko and Boro",
+        "text": "Learn Japanese stitching and patchwork techniques in the library makerspace.",
+        "starts_at": "2026-12-09T16:00:00+01:00",
+        "ends_at": "2026-12-09T18:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Schiller-Bibliothek Makerspace",
+          "address": "Müllerstraße 149, 13353 Berlin",
+          "lat_e6": 52546450,
+          "lon_e6": 13357276
+        }
+      }
+    },
+    {
+      "id": "a308d3cc-975c-5564-89f2-d1bfb403f3e9",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Get help with wood projects",
+        "text": "Community event at xHain hack+makespace.",
+        "starts_at": "2026-12-09T17:00:00+01:00",
+        "ends_at": "2026-12-09T19:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "537c9221-0e9c-59a6-866b-a4f9fa807dec",
+      "source": {
+        "name": "Stratum 0",
+        "url": "https://stratum0.org/wiki/Termine"
+      },
+      "item": {
+        "title": "Handarbeitstreffen (Nähzimmer, Space3)",
+        "text": "Meetup at Stratum 0.",
+        "starts_at": "2026-12-09T18:00:00+01:00",
+        "ends_at": "2026-12-09T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Stratum 0",
+          "address": "Hamburger Straße 273a, 38114 Braunschweig",
+          "lat_e6": 52278566,
+          "lon_e6": 10521125
+        }
+      }
+    },
+    {
+      "id": "ddab1c2d-a7d1-5dc7-9967-3c89758a0298",
+      "source": {
+        "name": "AI NATION",
+        "url": "https://luma.com/aination-if41"
+      },
+      "item": {
+        "title": "Port of Entry: Building AI in Hamburg",
+        "text": "AI NATION brings together Hamburg founders for a discussion about building local companies.",
+        "starts_at": "2026-12-09T18:00:00+01:00",
+        "ends_at": "2026-12-09T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "House of AI",
+          "address": "Hongkongstraße 2, 20457 Hamburg",
+          "lat_e6": 53542888,
+          "lon_e6": 10000975
+        }
+      }
+    },
+    {
+      "id": "2eb93358-6918-546c-8bd3-d4aba5300bfd",
+      "source": {
+        "name": "Das Labor",
+        "url": "https://wiki.das-labor.org/w/Adminathon#_c9ae453649394fc4abc6bf6866898b33"
+      },
+      "item": {
+        "title": "Adminathon",
+        "text": "Community event at Das Labor.",
+        "starts_at": "2026-12-09T19:00:00+01:00",
+        "ends_at": "2026-12-09T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Das Labor",
+          "address": "Alleestraße 50, 44793 Bochum",
+          "lat_e6": 51480625,
+          "lon_e6": 7206578
+        }
+      }
+    },
+    {
+      "id": "43e92b84-185e-5a7b-ad99-389a0483b064",
+      "source": {
+        "name": "Stratum 0",
+        "url": "https://stratum0.org/wiki/Freifunk"
+      },
+      "item": {
+        "title": "Freifunk-Treffen (online + im Space)",
+        "text": "Meetup at Stratum 0.",
+        "starts_at": "2026-12-09T19:00:00+01:00",
+        "ends_at": "2026-12-09T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Stratum 0",
+          "address": "Hamburger Straße 273a, 38114 Braunschweig",
+          "lat_e6": 52278566,
+          "lon_e6": 10521125
+        }
+      }
+    },
+    {
+      "id": "9508865f-4a40-5b9b-8892-24334eece634",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "BitDevs meetup",
+        "text": "Meetup at c-base.",
+        "starts_at": "2026-12-09T19:00:00+01:00",
+        "ends_at": "2026-12-09T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "37bd457b-91d7-579f-8241-05557bfc08b6",
+      "source": {
+        "name": "Netz39",
+        "url": "https://www.netz39.de/"
+      },
+      "item": {
+        "title": "Freies Hacken",
+        "text": "Community event at Netz39.",
+        "starts_at": "2026-12-09T19:30:00+01:00",
+        "ends_at": "2026-12-09T23:59:59+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Netz39",
+          "address": "Leibnizstraße 32, 39104 Magdeburg",
+          "lat_e6": 52119561,
+          "lon_e6": 11629398
+        }
+      }
+    },
+    {
+      "id": "e8f443f4-8468-5eb9-80a5-e1b3784f26dc",
+      "source": {
+        "name": "Das Labor",
+        "url": "https://wiki.das-labor.org/w/HamShack#_8f3a0ad6d10290ef26defcd83d691758"
+      },
+      "item": {
+        "title": "HamShack",
+        "text": "Community event at Das Labor.",
+        "starts_at": "2026-12-09T20:00:00+01:00",
+        "ends_at": "2026-12-09T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Das Labor",
+          "address": "Alleestraße 50, 44793 Bochum",
+          "lat_e6": 51480625,
+          "lon_e6": 7206578
+        }
+      }
+    },
+    {
+      "id": "e63a4f85-ce9a-5b86-a60e-7eba5ce57b93",
+      "source": {
+        "name": "MuCCC",
+        "url": "https://wiki.muc.ccc.de/rettungskapsel#978"
+      },
+      "item": {
+        "title": "Rettungskapsel",
+        "text": "Community event at MuCCC.",
+        "starts_at": "2026-12-10T17:23:00+01:00",
+        "ends_at": "2026-12-10T23:42:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "MuCCC",
+          "address": "Heßstraße 90, 80797 München",
+          "lat_e6": 48153670,
+          "lon_e6": 11560780
+        }
+      }
+    },
+    {
+      "id": "4dda6a9c-506e-5c69-8b51-592683b1348b",
+      "source": {
+        "name": "STARTPLATZ",
+        "url": "https://www.startplatz.de/event/startplatz-product-night-2-2026-12-10/"
+      },
+      "item": {
+        "title": "STARTPLATZ Product Night #2",
+        "text": "Try software and prototypes and share feedback with the teams. Registration is through the organizer.",
+        "starts_at": "2026-12-10T18:00:00+01:00",
+        "ends_at": "2026-12-10T20:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "STARTPLATZ Köln",
+          "address": "Im Mediapark 5, 50670 Köln",
+          "lat_e6": 50948584,
+          "lon_e6": 6945094
+        }
+      }
+    },
+    {
+      "id": "3476d000-235b-594f-9a75-f16d3767690a",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Godot Meetup",
+        "text": "A meetup for people using the open-source Godot game engine.",
+        "starts_at": "2026-12-10T19:00:00+01:00",
+        "ends_at": "2026-12-10T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "72811ff5-1c55-5824-a99c-4ad7fe0ed14e",
+      "source": {
+        "name": "Das Labor",
+        "url": "https://wiki.das-labor.org/w/OpenStreetMap#_557839fd1b5f431a48b5cb26066d7a8d"
+      },
+      "item": {
+        "title": "OpenStreetMap",
+        "text": "Open evening at Das Labor.",
+        "starts_at": "2026-12-10T19:00:00+01:00",
+        "ends_at": "2026-12-10T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Das Labor",
+          "address": "Alleestraße 50, 44793 Bochum",
+          "lat_e6": 51480625,
+          "lon_e6": 7206578
+        }
+      }
+    },
+    {
+      "id": "84a1ed29-9543-57e8-88f4-7076541ef7e4",
+      "source": {
+        "name": "CCC Hamburg",
+        "url": "https://hamburg.ccc.de/"
+      },
+      "item": {
+        "title": "Selfhosting Usergroup",
+        "text": "Meetup at CCC Hamburg (Z9).",
+        "starts_at": "2026-12-10T19:42:00+01:00",
+        "ends_at": "2026-12-10T23:42:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "CCC Hamburg (Z9)",
+          "address": "Zeiseweg 9, 22765 Hamburg",
+          "lat_e6": 53558360,
+          "lon_e6": 9944590
+        }
+      }
+    },
+    {
+      "id": "70fbf4f2-0ed7-525f-bc70-c746379c448a",
+      "source": {
+        "name": "Stratum 0",
+        "url": "https://stratum0.org/wiki/Kleindatenverein"
+      },
+      "item": {
+        "title": "Kleindatenverein, Offenes Treffen (online und im Space (Chillraum))",
+        "text": "Meetup at Stratum 0.",
+        "starts_at": "2026-12-10T20:00:00+01:00",
+        "ends_at": "2026-12-10T23:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Stratum 0",
+          "address": "Hamburger Straße 273a, 38114 Braunschweig",
+          "lat_e6": 52278566,
+          "lon_e6": 10521125
+        }
+      }
+    },
+    {
+      "id": "f6a10ad0-012c-5506-95dd-c04df0e96aeb",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Jugend Chillt",
+        "text": "Community event at xHain hack+makespace.",
+        "starts_at": "2026-12-11T16:00:00+01:00",
+        "ends_at": "2026-12-11T18:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "71749b23-94f4-52a2-beb6-4cf1ca4ee0be",
+      "source": {
+        "name": "realraum",
+        "url": "https://laut.realraum.at/event/0cd48b43-387a-4e5b-af31-739fc2eb7512"
+      },
+      "item": {
+        "title": "Gut besuchter Freitag",
+        "text": "Open evening at realraum.",
+        "starts_at": "2026-12-11T17:00:00+01:00",
+        "ends_at": "2026-12-11T23:59:00+01:00",
+        "timezone": "Europe/Vienna",
+        "place": {
+          "label": "realraum",
+          "address": "Brockmanngasse 15, 8010 Graz",
+          "lat_e6": 47065554,
+          "lon_e6": 15450435
+        }
+      }
+    },
+    {
+      "id": "17011c3c-7943-53dd-85c5-3df7d50dbef0",
+      "source": {
+        "name": "Chaosdorf",
+        "url": "https://wiki.chaosdorf.de/Freitagsfoo%2F2026-12-11"
+      },
+      "item": {
+        "title": "Freitagsfoo",
+        "text": "Open evening at Chaosdorf.",
+        "starts_at": "2026-12-11T18:00:00+01:00",
+        "ends_at": "2026-12-12T00:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Chaosdorf",
+          "address": "Sonnenstraße 58, 40227 Düsseldorf",
+          "lat_e6": 51212610,
+          "lon_e6": 6799690
+        }
+      }
+    },
+    {
+      "id": "cf36394d-d66a-5335-be5e-a2f84e5e6d73",
+      "source": {
+        "name": "MuCCC",
+        "url": "https://wiki.muc.ccc.de/nixos#986"
+      },
+      "item": {
+        "title": "NixOS Meetup",
+        "text": "Meetup at MuCCC.",
+        "starts_at": "2026-12-11T18:00:00+01:00",
+        "ends_at": "2026-12-11T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "MuCCC",
+          "address": "Heßstraße 90, 80797 München",
+          "lat_e6": 48153670,
+          "lon_e6": 11560780
+        }
+      }
+    },
+    {
+      "id": "8d6e6d99-c4c1-594d-a192-84da45c0699d",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "GAEMZ Meetup",
+        "text": "Meetup at c-base.",
+        "starts_at": "2026-12-11T19:00:00+01:00",
+        "ends_at": "2026-12-11T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "adbb6b5e-8006-5c4b-9bcb-867c414c6146",
+      "source": {
+        "name": "Das Labor",
+        "url": "https://wiki.das-labor.org/w/Chillout_Friday#_f9d77330156252b765d25804b2a508cb"
+      },
+      "item": {
+        "title": "Chillout Friday",
+        "text": "Open evening at Das Labor.",
+        "starts_at": "2026-12-11T19:00:00+01:00",
+        "ends_at": "2026-12-11T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Das Labor",
+          "address": "Alleestraße 50, 44793 Bochum",
+          "lat_e6": 51480625,
+          "lon_e6": 7206578
+        }
+      }
+    },
+    {
+      "id": "664a8e38-4927-56b3-b14e-02284a4856fc",
+      "source": {
+        "name": "Netz39",
+        "url": "https://www.netz39.de/"
+      },
+      "item": {
+        "title": "Softwerke-Stammtisch",
+        "text": "Meetup at Netz39.",
+        "starts_at": "2026-12-11T19:30:00+01:00",
+        "ends_at": "2026-12-11T21:30:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Netz39",
+          "address": "Leibnizstraße 32, 39104 Magdeburg",
+          "lat_e6": 52119561,
+          "lon_e6": 11629398
+        }
+      }
+    },
+    {
+      "id": "a0761899-7b8b-599d-89a2-d70d45039d16",
+      "source": {
+        "name": "CCC Hamburg",
+        "url": "https://hamburg.ccc.de/"
+      },
+      "item": {
+        "title": "Open Chaos (Maskenpflicht)",
+        "text": "Open evening at CCC Hamburg (Z9).",
+        "starts_at": "2026-12-11T19:42:00+01:00",
+        "ends_at": "2026-12-11T23:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "CCC Hamburg (Z9)",
+          "address": "Zeiseweg 9, 22765 Hamburg",
+          "lat_e6": 53558360,
+          "lon_e6": 9944590
+        }
+      }
+    },
+    {
+      "id": "ccd0d7fb-db55-5836-8f8e-75b1658c9a9c",
+      "source": {
+        "name": "Attraktor",
+        "url": "https://wiki.attraktor.org/Attraktor_Wiki"
+      },
+      "item": {
+        "title": "Textil Craft Samstag",
+        "text": "An open sewing and textile craft session at the Attraktor makerspace.",
+        "starts_at": "2026-12-12T11:00:00+01:00",
+        "ends_at": "2026-12-12T16:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Attraktor",
+          "address": "Eschelsweg 4, 22767 Hamburg",
+          "lat_e6": 53549844,
+          "lon_e6": 9946661
+        }
+      }
+    },
+    {
+      "id": "8bace921-fefa-58d7-b794-d044813cbbf0",
+      "source": {
+        "name": "C3D2",
+        "url": "https://info.queerfem.jetzt"
+      },
+      "item": {
+        "title": "QueerFem-Tag",
+        "text": "Community event at C3D2 (Zentralwerk).",
+        "starts_at": "2026-12-13T14:00:00+01:00",
+        "ends_at": "2026-12-13T18:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "C3D2 (Zentralwerk)",
+          "address": "Riesaer Straße 32, 01127 Dresden",
+          "lat_e6": 51081020,
+          "lon_e6": 13728580
+        }
+      }
+    },
+    {
+      "id": "c6a5b0b7-ddd7-5055-9a94-bbf6d7fe5ac4",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Fiber Arts Club - Neurodivergent Creative Club",
+        "text": "Community event at xHain hack+makespace.",
+        "starts_at": "2026-12-13T15:00:00+01:00",
+        "ends_at": "2026-12-13T17:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "d0f3378d-43c5-50af-bc16-23a5113583b5",
+      "source": {
+        "name": "MuCCC",
+        "url": "https://wiki.muc.ccc.de/ctf:start#1061"
+      },
+      "item": {
+        "title": "CTF - Advent of PWN",
+        "text": "Community event at MuCCC.",
+        "starts_at": "2026-12-14T18:23:00+01:00",
+        "ends_at": "2026-12-14T21:42:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "MuCCC",
+          "address": "Heßstraße 90, 80797 München",
+          "lat_e6": 48153670,
+          "lon_e6": 11560780
+        }
+      }
+    },
+    {
+      "id": "080e12a9-8c3e-5696-aaa1-ba3b6abf6e8d",
+      "source": {
+        "name": "Stratum 0",
+        "url": "https://stratum0.org/wiki/Vortr%C3%A4ge"
+      },
+      "item": {
+        "title": "Vorträge (Aufzeichnungen)",
+        "text": "Community event at Stratum 0.",
+        "starts_at": "2026-12-14T19:00:00+01:00",
+        "ends_at": "2026-12-14T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Stratum 0",
+          "address": "Hamburger Straße 273a, 38114 Braunschweig",
+          "lat_e6": 52278566,
+          "lon_e6": 10521125
+        }
+      }
+    },
+    {
+      "id": "4a0e483f-636f-5d47-bd31-8f69abd5f194",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "BEAT",
+        "text": "Community event at c-base.",
+        "starts_at": "2026-12-14T19:00:00+01:00",
+        "ends_at": "2026-12-14T23:55:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "a5216ea7-0efe-58ec-b812-e31dd22c06ec",
+      "source": {
+        "name": "Das Labor",
+        "url": "https://wiki.das-labor.org/w/Veranstaltungsreihe/Open_Meeting#_fd565f0b678ecc070c09698eb62c0ab3"
+      },
+      "item": {
+        "title": "Open Meeting - Offenes Treffen im Labor",
+        "text": "Meetup at Das Labor.",
+        "starts_at": "2026-12-14T19:00:00+01:00",
+        "ends_at": "2026-12-14T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Das Labor",
+          "address": "Alleestraße 50, 44793 Bochum",
+          "lat_e6": 51480625,
+          "lon_e6": 7206578
+        }
+      }
+    },
+    {
+      "id": "c833e4d0-1d0e-56bc-b99f-4e7635d97de8",
+      "source": {
+        "name": "Chaos Computer Club Darmstadt",
+        "url": "https://www.chaos-darmstadt.de/"
+      },
+      "item": {
+        "title": "cccda.el (Emacs Meetup)",
+        "text": "Meetup at CCC Darmstadt.",
+        "starts_at": "2026-12-14T19:00:00+01:00",
+        "ends_at": "2026-12-14T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "CCC Darmstadt",
+          "address": "Wilhelminenstraße 17, 64283 Darmstadt",
+          "lat_e6": 49870889,
+          "lon_e6": 8651222
+        }
+      }
+    },
+    {
+      "id": "d7d617dd-ce3f-5f22-ae29-494e2aa80012",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Open Monday",
+        "text": "Open evening at xHain hack+makespace.",
+        "starts_at": "2026-12-14T19:00:00+01:00",
+        "ends_at": "2026-12-14T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "cb606739-77ca-57b6-8884-9410d3b12d1e",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Kotlin Meetup",
+        "text": "Meetup at c-base.",
+        "starts_at": "2026-12-15T18:00:00+01:00",
+        "ends_at": "2026-12-15T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "febca570-d72f-54f9-9c18-8212162f55bd",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Reticulum Berlin Meetup",
+        "text": "Meetup at xHain hack+makespace.",
+        "starts_at": "2026-12-15T18:30:00+01:00",
+        "ends_at": "2026-12-15T21:30:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "ff7a03a7-843a-5944-b20f-f5b3eda26e84",
+      "source": {
+        "name": "CCC Basel",
+        "url": "https://ccc-basel.ch/pages/termine.html"
+      },
+      "item": {
+        "title": "Chaostreff Basel",
+        "text": "Open evening at CCC Basel.",
+        "starts_at": "2026-12-15T18:30:00+01:00",
+        "ends_at": "2026-12-15T23:59:00+01:00",
+        "timezone": "Europe/Zurich",
+        "place": {
+          "label": "CCC Basel",
+          "address": "Birsfelderstrasse 6, 4132 Muttenz",
+          "lat_e6": 47532327,
+          "lon_e6": 7634231
+        }
+      }
+    },
+    {
+      "id": "0e2d61a4-5920-505b-b6c3-ed7881c7841a",
+      "source": {
+        "name": "C3D2",
+        "url": "https://c3d2.de/news/event-reticulum_meetup_1226.html"
+      },
+      "item": {
+        "title": "Meetup: Reticulum",
+        "text": "Meetup at C3D2 (Zentralwerk).",
+        "starts_at": "2026-12-15T19:00:00+01:00",
+        "ends_at": "2026-12-15T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "C3D2 (Zentralwerk)",
+          "address": "Riesaer Straße 32, 01127 Dresden",
+          "lat_e6": 51081020,
+          "lon_e6": 13728580
+        }
+      }
+    },
+    {
+      "id": "2891f813-f563-51fe-898f-0d8d7a29639d",
+      "source": {
+        "name": "Munich Maker Lab",
+        "url": "https://munichmakerlab.de/"
+      },
+      "item": {
+        "title": "AI Architecture & Exploration Roundtable",
+        "text": "Community event at Munich Maker Lab.",
+        "starts_at": "2026-12-15T19:00:00+01:00",
+        "ends_at": "2026-12-15T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Munich Maker Lab",
+          "address": "Dachauer Straße 112h, 80636 München",
+          "lat_e6": 48158737,
+          "lon_e6": 11550381
+        }
+      }
+    },
+    {
+      "id": "4bd3f90a-917d-586b-baa4-8691482717a4",
+      "source": {
+        "name": "Das Labor",
+        "url": "https://wiki.das-labor.org/w/Veranstaltungsreihe/Arduino_Gruppe_Ruhrgebiet#_8eea0ccc690a0115bab3f6f8a1461e8a"
+      },
+      "item": {
+        "title": "Arduino Gruppe Ruhrgebiet",
+        "text": "Meetup at Das Labor.",
+        "starts_at": "2026-12-15T19:00:00+01:00",
+        "ends_at": "2026-12-15T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Das Labor",
+          "address": "Alleestraße 50, 44793 Bochum",
+          "lat_e6": 51480625,
+          "lon_e6": 7206578
+        }
+      }
+    },
+    {
+      "id": "ea289263-b29f-5a51-b2f5-8a2b69139de3",
+      "source": {
+        "name": "Chaos Computer Club Darmstadt",
+        "url": "https://www.chaos-darmstadt.de/"
+      },
+      "item": {
+        "title": "Offenes Chaos",
+        "text": "Open evening at CCC Darmstadt.",
+        "starts_at": "2026-12-15T19:00:00+01:00",
+        "ends_at": "2026-12-15T23:45:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "CCC Darmstadt",
+          "address": "Wilhelminenstraße 17, 64283 Darmstadt",
+          "lat_e6": 49870889,
+          "lon_e6": 8651222
+        }
+      }
+    },
+    {
+      "id": "e8b5c10b-a190-58f2-bffa-e4806e2b7195",
+      "source": {
+        "name": "MuCCC",
+        "url": "https://wiki.muc.ccc.de/rust#960"
+      },
+      "item": {
+        "title": "Rust-Gruppe",
+        "text": "Meetup at MuCCC.",
+        "starts_at": "2026-12-15T19:30:00+01:00",
+        "ends_at": "2026-12-15T23:42:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "MuCCC",
+          "address": "Heßstraße 90, 80797 München",
+          "lat_e6": 48153670,
+          "lon_e6": 11560780
+        }
+      }
+    },
+    {
+      "id": "04da563d-527c-5b40-ae6f-7c9754aae00e",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Neurodivergent Crafting Night",
+        "text": "Open evening at xHain hack+makespace.",
+        "starts_at": "2026-12-15T20:00:00+01:00",
+        "ends_at": "2026-12-15T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "6b2361d2-51ab-5518-9e63-ce953cda05ec",
+      "source": {
+        "name": "CCC Hamburg",
+        "url": "https://hamburg.ccc.de/"
+      },
+      "item": {
+        "title": "Bildungsklönschnack",
+        "text": "Community event at CCC Hamburg (Z9).",
+        "starts_at": "2026-12-15T20:00:00+01:00",
+        "ends_at": "2026-12-15T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "CCC Hamburg (Z9)",
+          "address": "Zeiseweg 9, 22765 Hamburg",
+          "lat_e6": 53558360,
+          "lon_e6": 9944590
+        }
+      }
+    },
+    {
+      "id": "38a1f8f0-185b-5672-9a84-6c2a0e27c434",
+      "source": {
+        "name": "CCC Basel",
+        "url": "https://ccc-basel.ch/pages/termine.html"
+      },
+      "item": {
+        "title": "Gesellschaftsspielrunde",
+        "text": "Meetup at CCC Basel.",
+        "starts_at": "2026-12-16T18:30:00+01:00",
+        "ends_at": "2026-12-16T22:00:00+01:00",
+        "timezone": "Europe/Zurich",
+        "place": {
+          "label": "CCC Basel",
+          "address": "Birsfelderstrasse 6, 4132 Muttenz",
+          "lat_e6": 47532327,
+          "lon_e6": 7634231
+        }
+      }
+    },
+    {
+      "id": "2c030f04-0cc9-5d89-95b9-7f7fc3f892eb",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Berlin Chaos Mesh",
+        "text": "Community event at c-base.",
+        "starts_at": "2026-12-16T19:00:00+01:00",
+        "ends_at": "2026-12-16T23:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "6669a834-88ef-5ad2-94b9-4f0c381664ed",
+      "source": {
+        "name": "Das Labor",
+        "url": "https://wiki.das-labor.org/w/Veranstaltungsreihe/Nix(OS)_Learning_Group_Meetup#_96e8b488797232e7d45e1bf7dbcfa32e"
+      },
+      "item": {
+        "title": "Veranstaltungsreihe/Nix(OS) Learning Group Meetup",
+        "text": "Meetup at Das Labor.",
+        "starts_at": "2026-12-16T19:00:00+01:00",
+        "ends_at": "2026-12-16T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Das Labor",
+          "address": "Alleestraße 50, 44793 Bochum",
+          "lat_e6": 51480625,
+          "lon_e6": 7206578
+        }
+      }
+    },
+    {
+      "id": "efb12c78-6f3d-590e-a597-eabefb4ddf8e",
+      "source": {
+        "name": "Netz39",
+        "url": "https://www.netz39.de/"
+      },
+      "item": {
+        "title": "Netz39-Stammtisch",
+        "text": "Meetup at Netz39.",
+        "starts_at": "2026-12-16T19:30:00+01:00",
+        "ends_at": "2026-12-16T21:30:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Netz39",
+          "address": "Leibnizstraße 32, 39104 Magdeburg",
+          "lat_e6": 52119561,
+          "lon_e6": 11629398
+        }
+      }
+    },
+    {
+      "id": "c07e586d-9485-5288-81a9-a9d612752e7d",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "xHain Round Table",
+        "text": "Community event at xHain hack+makespace.",
+        "starts_at": "2026-12-16T20:00:00+01:00",
+        "ends_at": "2026-12-16T21:30:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "03379ce2-0154-535f-97c9-e2dcf1431b1c",
+      "source": {
+        "name": "Kotlin User Group Munich",
+        "url": "https://www.meetup.com/de-de/kotlin-munich/events/317625912/"
+      },
+      "item": {
+        "title": "Kotlin User Group December Meetup",
+        "text": "Talks on structured concurrency, annotation processing and Android at the Kotlin user group.",
+        "starts_at": "2026-12-17T18:00:00+01:00",
+        "ends_at": "2026-12-17T20:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "JetBrains",
+          "address": "Christoph-Rapparini-Bogen 23, 80639 München",
+          "lat_e6": 48145842,
+          "lon_e6": 11505325
+        }
+      }
+    },
+    {
+      "id": "0757b256-fee2-5dd9-8586-4eea118b3f09",
+      "source": {
+        "name": "Chaos Computer Club Wien",
+        "url": "https://metalab.at/wiki/Show_and_Tell"
+      },
+      "item": {
+        "title": "Show and Tell",
+        "text": "Community event at Metalab / C3W.",
+        "starts_at": "2026-12-17T19:00:00+01:00",
+        "ends_at": "2026-12-17T22:00:00+01:00",
+        "timezone": "Europe/Vienna",
+        "place": {
+          "label": "Metalab / C3W",
+          "address": "Rathausstraße 6, 1010 Wien",
+          "lat_e6": 48209372,
+          "lon_e6": 16356099
+        }
+      }
+    },
+    {
+      "id": "988666d7-6d41-51d8-b31e-c63e07cae4cf",
+      "source": {
+        "name": "CCC Hamburg",
+        "url": "https://hamburg.ccc.de/"
+      },
+      "item": {
+        "title": "Geekfem (FLINTA* only)",
+        "text": "Community event at CCC Hamburg (Z9).",
+        "starts_at": "2026-12-17T19:00:00+01:00",
+        "ends_at": "2026-12-17T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "CCC Hamburg (Z9)",
+          "address": "Zeiseweg 9, 22765 Hamburg",
+          "lat_e6": 53558360,
+          "lon_e6": 9944590
+        }
+      }
+    },
+    {
+      "id": "fd34039a-6127-528e-9fd5-31a464e11f3e",
+      "source": {
+        "name": "Attraktor",
+        "url": "https://wiki.attraktor.org/Termin:Konvent26"
+      },
+      "item": {
+        "title": "Konvent 26",
+        "text": "Community event at Attraktor.",
+        "starts_at": "2026-12-17T19:30:00+01:00",
+        "ends_at": "2026-12-17T21:30:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Attraktor",
+          "address": "Eschelsweg 4, 22767 Hamburg",
+          "lat_e6": 53549844,
+          "lon_e6": 9946661
+        }
+      }
+    },
+    {
+      "id": "3c17c248-89c5-574c-b995-82337c6b7534",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Berlin cyberdelic",
+        "text": "Community event at c-base.",
+        "starts_at": "2026-12-17T20:00:00+01:00",
+        "ends_at": "2026-12-17T23:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "76998ffe-c3f9-5913-8d1f-1d57c510efa2",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Jugend Chillt",
+        "text": "Community event at xHain hack+makespace.",
+        "starts_at": "2026-12-18T16:00:00+01:00",
+        "ends_at": "2026-12-18T18:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "a488a898-a95d-5556-ad1d-b519d36af52b",
+      "source": {
+        "name": "realraum",
+        "url": "https://laut.realraum.at/event/34f20f53-cc9b-4005-b61a-b4444b1c5c80"
+      },
+      "item": {
+        "title": "Gut besuchter Freitag",
+        "text": "Open evening at realraum.",
+        "starts_at": "2026-12-18T17:00:00+01:00",
+        "ends_at": "2026-12-18T23:59:00+01:00",
+        "timezone": "Europe/Vienna",
+        "place": {
+          "label": "realraum",
+          "address": "Brockmanngasse 15, 8010 Graz",
+          "lat_e6": 47065554,
+          "lon_e6": 15450435
+        }
+      }
+    },
+    {
+      "id": "0eb7a285-9ae0-5547-8c3c-30abd9ac41d2",
+      "source": {
+        "name": "Chaosdorf",
+        "url": "https://wiki.chaosdorf.de/Freitagsfoo%2F2026-12-18"
+      },
+      "item": {
+        "title": "Freitagsfoo",
+        "text": "Open evening at Chaosdorf.",
+        "starts_at": "2026-12-18T18:00:00+01:00",
+        "ends_at": "2026-12-19T00:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Chaosdorf",
+          "address": "Sonnenstraße 58, 40227 Düsseldorf",
+          "lat_e6": 51212610,
+          "lon_e6": 6799690
+        }
+      }
+    },
+    {
+      "id": "50668997-9f10-534a-a625-1f82f379679d",
+      "source": {
+        "name": "CCC Hamburg",
+        "url": "https://hamburg.ccc.de/"
+      },
+      "item": {
+        "title": "Netzpolitischer Abend",
+        "text": "Open evening at CCC Hamburg (Z9).",
+        "starts_at": "2026-12-18T19:42:00+01:00",
+        "ends_at": "2026-12-18T23:42:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "CCC Hamburg (Z9)",
+          "address": "Zeiseweg 9, 22765 Hamburg",
+          "lat_e6": 53558360,
+          "lon_e6": 9944590
+        }
+      }
+    },
+    {
+      "id": "9dfd41de-ed83-5d4b-b89b-d0e54e09f731",
+      "source": {
+        "name": "MuCCC",
+        "url": "https://wiki.muc.ccc.de/hack_friday#949"
+      },
+      "item": {
+        "title": "Hack!Friday",
+        "text": "Open evening at MuCCC.",
+        "starts_at": "2026-12-18T19:42:00+01:00",
+        "ends_at": "2026-12-18T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "MuCCC",
+          "address": "Heßstraße 90, 80797 München",
+          "lat_e6": 48153670,
+          "lon_e6": 11560780
+        }
+      }
+    },
+    {
+      "id": "46483e58-158a-5a9e-af51-fe797faba9cf",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Spieleabend - Game Night",
+        "text": "Open evening at xHain hack+makespace.",
+        "starts_at": "2026-12-18T20:00:00+01:00",
+        "ends_at": "2026-12-18T23:55:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "2f65303d-fd84-5e10-a00c-f12603a9474b",
+      "source": {
+        "name": "Munich Maker Lab",
+        "url": "https://tickets.munichmakerlab.de/mumalab/courses/80/"
+      },
+      "item": {
+        "title": "3D Printing Introduction",
+        "text": "A beginner class from slicing to making a small print. Check registration with the lab.",
+        "starts_at": "2026-12-19T14:00:00+01:00",
+        "ends_at": "2026-12-19T16:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Munich Maker Lab",
+          "address": "Dachauer Straße 112h, 80636 München",
+          "lat_e6": 48158737,
+          "lon_e6": 11550381
+        }
+      }
+    },
+    {
+      "id": "0d9fd8eb-90c1-5257-9e58-247042ab80dd",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Dream network",
+        "text": "Community event at xHain hack+makespace.",
+        "starts_at": "2026-12-20T14:00:00+01:00",
+        "ends_at": "2026-12-20T18:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "fe56a1cc-aef5-533f-814e-ddc7af4f27bf",
+      "source": {
+        "name": "DingFabrik",
+        "url": "https://dingfabrik.de/veranstaltungen/"
+      },
+      "item": {
+        "title": "Kreativgesellschaft",
+        "text": "An open session for quiet crafting such as knitting, painting, origami and paper work.",
+        "starts_at": "2026-12-20T14:00:00+01:00",
+        "ends_at": "2026-12-20T18:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "DingFabrik",
+          "address": "Fritz-Voigt-Straße 1, 50823 Köln",
+          "lat_e6": 50953793,
+          "lon_e6": 6930546
+        }
+      }
+    },
+    {
+      "id": "8e9b80f5-1863-5ef7-ac80-c7810ee39cba",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "AI Enthusiasts",
+        "text": "Community event at c-base.",
+        "starts_at": "2026-12-21T19:00:00+01:00",
+        "ends_at": "2026-12-21T23:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "e8bf87ef-b5a3-57f3-9c27-d896715078c1",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Open Monday",
+        "text": "Open evening at xHain hack+makespace.",
+        "starts_at": "2026-12-21T19:00:00+01:00",
+        "ends_at": "2026-12-21T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "52e15e6c-4c20-56c3-91ab-e027c704ec12",
+      "source": {
+        "name": "CCC Basel",
+        "url": "https://ccc-basel.ch/pages/termine.html"
+      },
+      "item": {
+        "title": "Chaostreff Basel",
+        "text": "Open evening at CCC Basel.",
+        "starts_at": "2026-12-22T18:30:00+01:00",
+        "ends_at": "2026-12-22T23:59:00+01:00",
+        "timezone": "Europe/Zurich",
+        "place": {
+          "label": "CCC Basel",
+          "address": "Birsfelderstrasse 6, 4132 Muttenz",
+          "lat_e6": 47532327,
+          "lon_e6": 7634231
+        }
+      }
+    },
+    {
+      "id": "627931aa-9fc1-5134-9a7e-968164d10886",
+      "source": {
+        "name": "Chaos Computer Club Darmstadt",
+        "url": "https://www.chaos-darmstadt.de/"
+      },
+      "item": {
+        "title": "Offenes Chaos",
+        "text": "Open evening at CCC Darmstadt.",
+        "starts_at": "2026-12-22T19:00:00+01:00",
+        "ends_at": "2026-12-22T23:45:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "CCC Darmstadt",
+          "address": "Wilhelminenstraße 17, 64283 Darmstadt",
+          "lat_e6": 49870889,
+          "lon_e6": 8651222
+        }
+      }
+    },
+    {
+      "id": "67feb04c-147b-50d6-9bd7-7923b096e087",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Neurodivergent Crafting Night",
+        "text": "Open evening at xHain hack+makespace.",
+        "starts_at": "2026-12-22T20:00:00+01:00",
+        "ends_at": "2026-12-22T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "44e05b15-36d9-51b8-aef0-93f3918d0af9",
+      "source": {
+        "name": "Netz39",
+        "url": "https://www.netz39.de/"
+      },
+      "item": {
+        "title": "Freies Hacken",
+        "text": "Community event at Netz39.",
+        "starts_at": "2026-12-23T19:30:00+01:00",
+        "ends_at": "2026-12-23T23:59:59+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Netz39",
+          "address": "Leibnizstraße 32, 39104 Magdeburg",
+          "lat_e6": 52119561,
+          "lon_e6": 11629398
+        }
+      }
+    },
+    {
+      "id": "6e166ebf-0c34-58c0-a5f2-6f142e32f5e5",
+      "source": {
+        "name": "Chaosdorf",
+        "url": "https://wiki.chaosdorf.de/Heiligabnerd_Zwei"
+      },
+      "item": {
+        "title": "Heiligabnerd Zwei",
+        "text": "Community event at Chaosdorf.",
+        "starts_at": "2026-12-24T13:00:00+01:00",
+        "ends_at": "2026-12-24T17:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Chaosdorf",
+          "address": "Sonnenstraße 58, 40227 Düsseldorf",
+          "lat_e6": 51212610,
+          "lon_e6": 6799690
+        }
+      }
+    },
+    {
+      "id": "4a5a67a3-6626-5e6a-b400-da7feeee80fe",
+      "source": {
+        "name": "MuCCC",
+        "url": "https://wiki.muc.ccc.de/rettungskapsel#980"
+      },
+      "item": {
+        "title": "Rettungskapsel Weihnachts-Edition",
+        "text": "Community event at MuCCC.",
+        "starts_at": "2026-12-24T17:23:00+01:00",
+        "ends_at": "2026-12-24T23:42:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "MuCCC",
+          "address": "Heßstraße 90, 80797 München",
+          "lat_e6": 48153670,
+          "lon_e6": 11560780
+        }
+      }
+    },
+    {
+      "id": "6780ac52-6160-5e43-9e81-d81eb9bcc9d0",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "xMas at xHain",
+        "text": "Community event at xHain hack+makespace.",
+        "starts_at": "2026-12-24T18:00:00+01:00",
+        "ends_at": "2026-12-24T23:59:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "b4c03b4b-97f7-5b3a-9502-b56870287787",
+      "source": {
+        "name": "Chaos Computer Club Darmstadt",
+        "url": "https://www.chaos-darmstadt.de/"
+      },
+      "item": {
+        "title": "Queere Lounge",
+        "text": "Community event at CCC Darmstadt.",
+        "starts_at": "2026-12-24T19:00:00+01:00",
+        "ends_at": "2026-12-24T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "CCC Darmstadt",
+          "address": "Wilhelminenstraße 17, 64283 Darmstadt",
+          "lat_e6": 49870889,
+          "lon_e6": 8651222
+        }
+      }
+    },
+    {
+      "id": "7e89c46c-e69b-5ab1-8d50-e80644d8e7bd",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Jugend Chillt",
+        "text": "Community event at xHain hack+makespace.",
+        "starts_at": "2026-12-25T16:00:00+01:00",
+        "ends_at": "2026-12-25T18:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "bf630581-7e54-5a35-9a80-ed782f14fa82",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "QubesOS Meetup",
+        "text": "Meetup at xHain hack+makespace.",
+        "starts_at": "2026-12-25T18:00:00+01:00",
+        "ends_at": "2026-12-25T20:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "41b32084-31d7-5f1e-8f82-c4b43ed75af4",
+      "source": {
+        "name": "Chaosdorf",
+        "url": "https://wiki.chaosdorf.de/Brunch"
+      },
+      "item": {
+        "title": "Brunch",
+        "text": "Community event at Chaosdorf.",
+        "starts_at": "2026-12-26T12:00:00+01:00",
+        "ends_at": "2026-12-26T15:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Chaosdorf",
+          "address": "Sonnenstraße 58, 40227 Düsseldorf",
+          "lat_e6": 51212610,
+          "lon_e6": 6799690
+        }
+      }
+    },
+    {
+      "id": "3ca86662-a147-5927-a8f2-721210a44c19",
+      "source": {
+        "name": "Attraktor",
+        "url": "https://wiki.attraktor.org/Termin:US-Amateurfunkpr%C3%BCfung"
+      },
+      "item": {
+        "title": "US-Amateurfunkprüfung",
+        "text": "Community event at Attraktor.",
+        "starts_at": "2026-12-27T19:00:00+01:00",
+        "ends_at": "2026-12-27T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Attraktor",
+          "address": "Eschelsweg 4, 22767 Hamburg",
+          "lat_e6": 53549844,
+          "lon_e6": 9946661
+        }
+      }
+    },
+    {
+      "id": "5e412080-df00-5470-94c3-f44e8d30fbb2",
+      "source": {
+        "name": "Chaos Computer Club Darmstadt",
+        "url": "https://www.chaos-darmstadt.de/"
+      },
+      "item": {
+        "title": "Offenes Chaos",
+        "text": "Open evening at CCC Darmstadt.",
+        "starts_at": "2026-12-29T19:00:00+01:00",
+        "ends_at": "2026-12-29T23:45:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "CCC Darmstadt",
+          "address": "Wilhelminenstraße 17, 64283 Darmstadt",
+          "lat_e6": 49870889,
+          "lon_e6": 8651222
+        }
+      }
+    },
+    {
+      "id": "dc6311c0-80e8-5394-ab8a-aea4c0fb3d4e",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Neurodivergent Crafting Night",
+        "text": "Open evening at xHain hack+makespace.",
+        "starts_at": "2026-12-29T20:00:00+01:00",
+        "ends_at": "2026-12-29T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "43ec0da2-4bbe-51b8-bc23-8b513ee47cdc",
+      "source": {
+        "name": "Netz39",
+        "url": "https://www.netz39.de/"
+      },
+      "item": {
+        "title": "Freies Hacken",
+        "text": "Community event at Netz39.",
+        "starts_at": "2026-12-30T19:30:00+01:00",
+        "ends_at": "2026-12-30T23:59:59+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Netz39",
+          "address": "Leibnizstraße 32, 39104 Magdeburg",
+          "lat_e6": 52119561,
+          "lon_e6": 11629398
+        }
+      }
+    },
+    {
+      "id": "43658f06-da9b-5aaf-8e7f-27ad3749b2ff",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "New year's eve",
+        "text": "Community event at xHain hack+makespace.",
+        "starts_at": "2026-12-31T20:00:00+01:00",
+        "ends_at": "2026-12-31T23:59:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "1081808d-c51c-5854-99cc-5c53635f6134",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Open Coms",
+        "text": "Open evening at xHain hack+makespace.",
+        "starts_at": "2027-01-01T18:00:00+01:00",
+        "ends_at": "2027-01-01T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "c4535ad5-56c7-54bb-9186-31d7ed981abc",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Trans Girl Indoor Picnic",
+        "text": "Community event at xHain hack+makespace.",
+        "starts_at": "2027-01-02T14:00:00+01:00",
+        "ends_at": "2027-01-02T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "5d61208f-6efb-5a9d-b322-9e45dff615e6",
+      "source": {
+        "name": "Netz39",
+        "url": "https://www.netz39.de/"
+      },
+      "item": {
+        "title": "DiDay",
+        "text": "Community event at Netz39.",
+        "starts_at": "2027-01-03T14:00:00+01:00",
+        "ends_at": "2027-01-03T18:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Netz39",
+          "address": "Leibnizstraße 32, 39104 Magdeburg",
+          "lat_e6": 52119561,
+          "lon_e6": 11629398
+        }
+      }
+    },
+    {
+      "id": "7fc53a7d-1bb0-5c5c-9e72-ecb9ee0740cb",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Rechenwerk Meeting",
+        "text": "Community event at xHain hack+makespace.",
+        "starts_at": "2027-01-03T14:00:00+01:00",
+        "ends_at": "2027-01-03T16:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "0015b51d-c20f-5b10-8cdd-d60ecf7c6f81",
+      "source": {
+        "name": "Chaos Computer Club Wien",
+        "url": "https://c3w.at/"
+      },
+      "item": {
+        "title": "Weg von Big Tech Workshop",
+        "text": "Workshop at Metalab / C3W.",
+        "starts_at": "2027-01-03T15:00:00+01:00",
+        "ends_at": "2027-01-03T18:00:00+01:00",
+        "timezone": "Europe/Vienna",
+        "place": {
+          "label": "Metalab / C3W",
+          "address": "Rathausstraße 6, 1010 Wien",
+          "lat_e6": 48209372,
+          "lon_e6": 16356099
+        }
+      }
+    },
+    {
+      "id": "7e3ce4b8-60a4-5f7d-aecb-c2b4b0f43ef0",
+      "source": {
+        "name": "realraum",
+        "url": "https://laut.realraum.at/event/55a0f785-f388-4662-aa97-49f1ee3c19aa"
+      },
+      "item": {
+        "title": "Funkfeuertreffen Tech/Core",
+        "text": "Meetup at realraum.",
+        "starts_at": "2027-01-04T20:30:00+01:00",
+        "ends_at": "2027-01-04T22:30:00+01:00",
+        "timezone": "Europe/Vienna",
+        "place": {
+          "label": "realraum",
+          "address": "Brockmanngasse 15, 8010 Graz",
+          "lat_e6": 47065554,
+          "lon_e6": 15450435
+        }
+      }
+    },
+    {
+      "id": "aee68121-fc73-5794-b340-f59967cc4dda",
+      "source": {
+        "name": "MuCCC",
+        "url": "https://wiki.muc.ccc.de/elektronikfreunde:start#1004"
+      },
+      "item": {
+        "title": "Basteltag NICHT NUR für die Elektronikfreund_innen",
+        "text": "Community event at MuCCC.",
+        "starts_at": "2027-01-05T12:00:00+01:00",
+        "ends_at": "2027-01-05T23:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "MuCCC",
+          "address": "Heßstraße 90, 80797 München",
+          "lat_e6": 48153670,
+          "lon_e6": 11560780
+        }
+      }
+    },
+    {
+      "id": "af4d3d17-7029-5f1c-8e1e-8bc0476c4e49",
+      "source": {
+        "name": "CCC Basel",
+        "url": "https://ccc-basel.ch/pages/termine.html"
+      },
+      "item": {
+        "title": "Chaostreff Basel",
+        "text": "Open evening at CCC Basel.",
+        "starts_at": "2027-01-05T18:30:00+01:00",
+        "ends_at": "2027-01-05T23:59:00+01:00",
+        "timezone": "Europe/Zurich",
+        "place": {
+          "label": "CCC Basel",
+          "address": "Birsfelderstrasse 6, 4132 Muttenz",
+          "lat_e6": 47532327,
+          "lon_e6": 7634231
+        }
+      }
+    },
+    {
+      "id": "69f78e91-c488-52aa-94ee-2ea59ad189ec",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Netzpolitischer Abend",
+        "text": "Open evening at c-base.",
+        "starts_at": "2027-01-05T20:00:00+01:00",
+        "ends_at": "2027-01-05T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "363fff55-b56e-55ba-9ea0-aa6ca1b47881",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Get help with wood projects",
+        "text": "Community event at xHain hack+makespace.",
+        "starts_at": "2027-01-06T17:00:00+01:00",
+        "ends_at": "2027-01-06T19:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "52d92176-78c6-53e1-ad92-889c7d0afef1",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "xHain Round Table",
+        "text": "Community event at xHain hack+makespace.",
+        "starts_at": "2027-01-06T20:00:00+01:00",
+        "ends_at": "2027-01-06T21:30:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "fae7907d-8a0f-52d6-89e1-2ff42e378346",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "BEAT",
+        "text": "Community event at c-base.",
+        "starts_at": "2027-01-11T19:00:00+01:00",
+        "ends_at": "2027-01-11T23:55:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "0a39e41a-2e27-5f72-972f-b8d1a04d9e00",
+      "source": {
+        "name": "Munich Maker Lab",
+        "url": "https://munichmakerlab.de/"
+      },
+      "item": {
+        "title": "Robot and Drones-Meetup",
+        "text": "Meetup at Munich Maker Lab.",
+        "starts_at": "2027-01-12T19:00:00+01:00",
+        "ends_at": "2027-01-12T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Munich Maker Lab",
+          "address": "Dachauer Straße 112h, 80636 München",
+          "lat_e6": 48158737,
+          "lon_e6": 11550381
+        }
+      }
+    },
+    {
+      "id": "d4fb7dd6-2178-50de-82f4-95c9815ab09c",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Emacs Stammtisch",
+        "text": "Meetup at c-base.",
+        "starts_at": "2027-01-12T19:00:00+01:00",
+        "ends_at": "2027-01-12T23:55:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "5c0cb8da-6901-53f4-9363-f990dfc63249",
+      "source": {
+        "name": "CCC Basel",
+        "url": "https://ccc-basel.ch/pages/termine.html"
+      },
+      "item": {
+        "title": "Gesellschaftsspielrunde",
+        "text": "Meetup at CCC Basel.",
+        "starts_at": "2027-01-13T18:30:00+01:00",
+        "ends_at": "2027-01-13T22:00:00+01:00",
+        "timezone": "Europe/Zurich",
+        "place": {
+          "label": "CCC Basel",
+          "address": "Birsfelderstrasse 6, 4132 Muttenz",
+          "lat_e6": 47532327,
+          "lon_e6": 7634231
+        }
+      }
+    },
+    {
+      "id": "61dc7e5c-dab9-5ab9-a501-2f375d1bb8a3",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "BitDevs meetup",
+        "text": "Meetup at c-base.",
+        "starts_at": "2027-01-13T19:00:00+01:00",
+        "ends_at": "2027-01-13T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "5393efcf-1ab2-5662-8529-6210a8938ef8",
+      "source": {
+        "name": "realraum",
+        "url": "https://laut.realraum.at/event/9a77f8c8-2909-4c43-9dc3-e49f34111c56"
+      },
+      "item": {
+        "title": "Gut besuchter Freitag",
+        "text": "Open evening at realraum.",
+        "starts_at": "2027-01-15T17:00:00+01:00",
+        "ends_at": "2027-01-15T23:59:00+01:00",
+        "timezone": "Europe/Vienna",
+        "place": {
+          "label": "realraum",
+          "address": "Brockmanngasse 15, 8010 Graz",
+          "lat_e6": 47065554,
+          "lon_e6": 15450435
+        }
+      }
+    },
+    {
+      "id": "e3c2d62b-5c1c-5d57-9072-8efff7a060d3",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Spieleabend - Game Night",
+        "text": "Open evening at xHain hack+makespace.",
+        "starts_at": "2027-01-15T20:00:00+01:00",
+        "ends_at": "2027-01-15T23:55:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "a312d7cc-3899-5ad9-b020-0d0fb53fc473",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "AI Enthusiasts",
+        "text": "Community event at c-base.",
+        "starts_at": "2027-01-18T19:00:00+01:00",
+        "ends_at": "2027-01-18T23:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "13039972-000e-5c8a-a09b-dcda08e9ca57",
+      "source": {
+        "name": "Munich Maker Lab",
+        "url": "https://munichmakerlab.de/"
+      },
+      "item": {
+        "title": "AI Architecture & Exploration Roundtable",
+        "text": "Community event at Munich Maker Lab.",
+        "starts_at": "2027-01-19T19:00:00+01:00",
+        "ends_at": "2027-01-19T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Munich Maker Lab",
+          "address": "Dachauer Straße 112h, 80636 München",
+          "lat_e6": 48158737,
+          "lon_e6": 11550381
+        }
+      }
+    },
+    {
+      "id": "3c088d04-2932-5257-b13e-a56c90ee7b54",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Get help with wood projects",
+        "text": "Community event at xHain hack+makespace.",
+        "starts_at": "2027-01-20T17:00:00+01:00",
+        "ends_at": "2027-01-20T19:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "795bc986-92e4-5bb2-99aa-27adeee8bc62",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Berlin Chaos Mesh",
+        "text": "Community event at c-base.",
+        "starts_at": "2027-01-20T19:00:00+01:00",
+        "ends_at": "2027-01-20T23:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "115f2df4-0852-5c05-be62-97838cce2087",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Penguin Padlock Party",
+        "text": "Community party at c-base.",
+        "starts_at": "2027-01-21T19:00:00+01:00",
+        "ends_at": "2027-01-21T23:59:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "d0d3d99b-49b2-5d55-a9f5-f78219d9974d",
+      "source": {
+        "name": "Chaos Computer Club Wien",
+        "url": "https://metalab.at/wiki/Show_and_Tell"
+      },
+      "item": {
+        "title": "Show and Tell",
+        "text": "Community event at Metalab / C3W.",
+        "starts_at": "2027-01-21T19:00:00+01:00",
+        "ends_at": "2027-01-21T22:00:00+01:00",
+        "timezone": "Europe/Vienna",
+        "place": {
+          "label": "Metalab / C3W",
+          "address": "Rathausstraße 6, 1010 Wien",
+          "lat_e6": 48209372,
+          "lon_e6": 16356099
+        }
+      }
+    },
+    {
+      "id": "045a454a-b841-5747-834c-ba55c4679b1b",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Berlin cyberdelic",
+        "text": "Community event at c-base.",
+        "starts_at": "2027-01-21T20:00:00+01:00",
+        "ends_at": "2027-01-21T23:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "ac32b2cd-f8e4-5e5b-90c7-2bcf9de308a1",
+      "source": {
+        "name": "realraum",
+        "url": "https://laut.realraum.at/event/9438b90e-01df-4608-8a2c-986451484604"
+      },
+      "item": {
+        "title": "Gut besuchter Freitag",
+        "text": "Open evening at realraum.",
+        "starts_at": "2027-01-22T17:00:00+01:00",
+        "ends_at": "2027-01-22T23:59:00+01:00",
+        "timezone": "Europe/Vienna",
+        "place": {
+          "label": "realraum",
+          "address": "Brockmanngasse 15, 8010 Graz",
+          "lat_e6": 47065554,
+          "lon_e6": 15450435
+        }
+      }
+    },
+    {
+      "id": "fb0bfeca-1b61-5e95-8bb7-214181e682ca",
+      "source": {
+        "name": "Chaos Computer Club Darmstadt",
+        "url": "https://www.chaos-darmstadt.de/"
+      },
+      "item": {
+        "title": "cccda.el (Emacs Meetup)",
+        "text": "Meetup at CCC Darmstadt.",
+        "starts_at": "2027-01-25T19:00:00+01:00",
+        "ends_at": "2027-01-25T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "CCC Darmstadt",
+          "address": "Wilhelminenstraße 17, 64283 Darmstadt",
+          "lat_e6": 49870889,
+          "lon_e6": 8651222
+        }
+      }
+    },
+    {
+      "id": "8ea9dbe4-1651-5356-9754-3d6c809b9409",
+      "source": {
+        "name": "CCC Basel",
+        "url": "https://ccc-basel.ch/pages/termine.html"
+      },
+      "item": {
+        "title": "Gesellschaftsspielrunde",
+        "text": "Meetup at CCC Basel.",
+        "starts_at": "2027-01-27T18:30:00+01:00",
+        "ends_at": "2027-01-27T22:00:00+01:00",
+        "timezone": "Europe/Zurich",
+        "place": {
+          "label": "CCC Basel",
+          "address": "Birsfelderstrasse 6, 4132 Muttenz",
+          "lat_e6": 47532327,
+          "lon_e6": 7634231
+        }
+      }
+    },
+    {
+      "id": "f544d969-08c4-5edd-a627-4574fd5da9fd",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Berlindroid",
+        "text": "Community event at c-base.",
+        "starts_at": "2027-01-27T19:00:00+01:00",
+        "ends_at": "2027-01-27T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "00ba4eb7-1f6a-5530-8950-015fdcefdb85",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "QubesOS Meetup",
+        "text": "Meetup at xHain hack+makespace.",
+        "starts_at": "2027-01-29T18:00:00+01:00",
+        "ends_at": "2027-01-29T20:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "ca72fd27-34a6-5ddd-83a9-ebc74f561ddc",
+      "source": {
+        "name": "Chaosdorf",
+        "url": "https://wiki.chaosdorf.de/ABBUC-Treffen"
+      },
+      "item": {
+        "title": "ABBUC-Treffen Januar 27",
+        "text": "Meetup at Chaosdorf.",
+        "starts_at": "2027-01-31T10:00:00+01:00",
+        "ends_at": "2027-01-31T14:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Chaosdorf",
+          "address": "Sonnenstraße 58, 40227 Düsseldorf",
+          "lat_e6": 51212610,
+          "lon_e6": 6799690
+        }
+      }
+    },
+    {
+      "id": "daa3f2a0-2cfa-52c2-930c-76cd33524063",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Netzpolitischer Abend",
+        "text": "Open evening at c-base.",
+        "starts_at": "2027-02-02T20:00:00+01:00",
+        "ends_at": "2027-02-02T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "60835338-3836-525d-83a6-0537b2910311",
+      "source": {
+        "name": "xHain hack+makespace",
+        "url": "https://x-hain.de/en/calendar/"
+      },
+      "item": {
+        "title": "Open Coms",
+        "text": "Open evening at xHain hack+makespace.",
+        "starts_at": "2027-02-05T18:00:00+01:00",
+        "ends_at": "2027-02-05T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "xHain hack+makespace",
+          "address": "Grünberger Straße 16, 10243 Berlin",
+          "lat_e6": 52512781,
+          "lon_e6": 13449798
+        }
+      }
+    },
+    {
+      "id": "05e0ec61-534e-57b9-b352-a8bf1a685e6e",
+      "source": {
+        "name": "Chaos Computer Club Wien",
+        "url": "https://c3w.at/"
+      },
+      "item": {
+        "title": "Weg von Big Tech Workshop",
+        "text": "Workshop at Metalab / C3W.",
+        "starts_at": "2027-02-07T15:00:00+01:00",
+        "ends_at": "2027-02-07T18:00:00+01:00",
+        "timezone": "Europe/Vienna",
+        "place": {
+          "label": "Metalab / C3W",
+          "address": "Rathausstraße 6, 1010 Wien",
+          "lat_e6": 48209372,
+          "lon_e6": 16356099
+        }
+      }
+    },
+    {
+      "id": "ca374d91-537d-568b-9259-289ed8c0d0a1",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Emacs Stammtisch",
+        "text": "Meetup at c-base.",
+        "starts_at": "2027-02-09T19:00:00+01:00",
+        "ends_at": "2027-02-09T23:55:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "cdc034b0-ba19-5251-bc4d-b5208aca32b4",
+      "source": {
+        "name": "Munich Maker Lab",
+        "url": "https://munichmakerlab.de/"
+      },
+      "item": {
+        "title": "Robot and Drones-Meetup",
+        "text": "Meetup at Munich Maker Lab.",
+        "starts_at": "2027-02-09T19:00:00+01:00",
+        "ends_at": "2027-02-09T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Munich Maker Lab",
+          "address": "Dachauer Straße 112h, 80636 München",
+          "lat_e6": 48158737,
+          "lon_e6": 11550381
+        }
+      }
+    },
+    {
+      "id": "7a9668c5-fbf4-5595-822b-09fa3504c47d",
+      "source": {
+        "name": "CCC Basel",
+        "url": "https://ccc-basel.ch/pages/termine.html"
+      },
+      "item": {
+        "title": "Gesellschaftsspielrunde",
+        "text": "Meetup at CCC Basel.",
+        "starts_at": "2027-02-10T18:30:00+01:00",
+        "ends_at": "2027-02-10T22:00:00+01:00",
+        "timezone": "Europe/Zurich",
+        "place": {
+          "label": "CCC Basel",
+          "address": "Birsfelderstrasse 6, 4132 Muttenz",
+          "lat_e6": 47532327,
+          "lon_e6": 7634231
+        }
+      }
+    },
+    {
+      "id": "3f82bc06-959a-5d7a-92b0-628182b6248f",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "BitDevs meetup",
+        "text": "Meetup at c-base.",
+        "starts_at": "2027-02-10T19:00:00+01:00",
+        "ends_at": "2027-02-10T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "870f3b95-aaea-5ce2-bf47-796d64bdaf16",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "AI Enthusiasts",
+        "text": "Community event at c-base.",
+        "starts_at": "2027-02-15T19:00:00+01:00",
+        "ends_at": "2027-02-15T23:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "f32a2cd5-5efe-516f-8c0f-3b8fc0ddbe80",
+      "source": {
+        "name": "Munich Maker Lab",
+        "url": "https://munichmakerlab.de/"
+      },
+      "item": {
+        "title": "AI Architecture & Exploration Roundtable",
+        "text": "Community event at Munich Maker Lab.",
+        "starts_at": "2027-02-16T19:00:00+01:00",
+        "ends_at": "2027-02-16T21:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "Munich Maker Lab",
+          "address": "Dachauer Straße 112h, 80636 München",
+          "lat_e6": 48158737,
+          "lon_e6": 11550381
+        }
+      }
+    },
+    {
+      "id": "7cb35698-9e2a-54aa-a77a-7e333df13975",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Berlin Chaos Mesh",
+        "text": "Community event at c-base.",
+        "starts_at": "2027-02-17T19:00:00+01:00",
+        "ends_at": "2027-02-17T23:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "6f6cfd78-acc4-5515-a61c-42361a2dd4da",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Penguin Padlock Party",
+        "text": "Community party at c-base.",
+        "starts_at": "2027-02-18T19:00:00+01:00",
+        "ends_at": "2027-02-18T23:59:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "c84b1cd5-634d-58ad-8d78-34530f7ae1d4",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Berlin cyberdelic",
+        "text": "Community event at c-base.",
+        "starts_at": "2027-02-18T20:00:00+01:00",
+        "ends_at": "2027-02-18T23:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    },
+    {
+      "id": "8a8502b8-4c5e-53c6-bcc6-f0b600ddfa30",
+      "source": {
+        "name": "c-base",
+        "url": "https://gallery.c-base.org/calendar/"
+      },
+      "item": {
+        "title": "Berlindroid",
+        "text": "Community event at c-base.",
+        "starts_at": "2027-02-24T19:00:00+01:00",
+        "ends_at": "2027-02-24T22:00:00+01:00",
+        "timezone": "Europe/Berlin",
+        "place": {
+          "label": "c-base",
+          "address": "Rungestraße 20, 10179 Berlin",
+          "lat_e6": 52512362,
+          "lon_e6": 13419821
+        }
+      }
+    }
+  ]
+}
