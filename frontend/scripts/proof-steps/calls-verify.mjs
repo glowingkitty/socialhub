@@ -6,7 +6,7 @@ const screen = (page) => page.getByRole("dialog", { name: "Call with Lena" });
 export default async function steps(page, { caption, checkpoint }) {
   await page.getByRole("button", { name: /^Open conversation with Lena(,|$)/ }).first().click();
   await page.getByRole("log", { name: "Messages" }).waitFor();
-  await page.getByRole("button", { name: "Video call with Lena" }).click();
+  await page.getByRole("button", { name: "Call Lena" }).click({ button: "right" });
   await screen(page).getByRole("status").filter({ hasText: /^0:0\d$/ }).waitFor({ timeout: 10_000 });
   caption("A call no longer shows the security code by default");
   await pause(page, 2000);

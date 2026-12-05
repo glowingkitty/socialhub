@@ -23,8 +23,8 @@ async function connected(page: Page) {
 
 test('voice call from the header: code, mute, minimise to the header control and the top pill, history lines', async ({ page }) => {
   await openLena(page);
-  await expect(page.getByRole('button', { name: 'Video call with Lena' })).toBeVisible();
-  await page.getByRole('button', { name: 'Voice call with Lena' }).click();
+  await expect(page.getByRole('button', { name: 'Call Lena' })).toBeVisible();
+  await page.getByRole('button', { name: 'Call Lena' }).click();
   await expect(screen(page)).toBeVisible();
   await expect(screen(page).getByRole('status')).toHaveText(/Calling…|Ringing…/);
   // The bottom tab bar hides while the call view is open.
@@ -57,7 +57,7 @@ test('voice call from the header: code, mute, minimise to the header control and
   await screen(page).getByRole('button', { name: 'Minimise call' }).click();
   await expect(headerControl(page)).toBeVisible();
   await expect(headerControl(page).getByRole('timer')).toHaveText(/^0:\d\d$/);
-  await expect(page.getByRole('button', { name: 'Voice call with Lena' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Call Lena' })).toHaveCount(0);
   await expect(pill(page)).toHaveCount(0);
   await expect(page.locator('html.call-open')).toHaveCount(0);
   // Messages still send during the call.
@@ -87,13 +87,38 @@ test('voice call from the header: code, mute, minimise to the header control and
   await openLena(page);
   // Two system lines: started, then ended with its length; not buttons.
   await expect(callLines(page).nth(-2)).toContainText('Voice call started');
-  await expect(callLines(page).last()).toContainText(/^Call ended · \d+ s/);
+  await expect(callLines(page).last()).toContainText(/^(Voice|Video) call · (Outgoing|Incoming) · \d+ s/);
   await expect(log(page).getByRole('button', { name: /call/i })).toHaveCount(0);
+});
+
+test('header: only "…" and one call button; press and hold starts a video call', async ({ page }) => {
+  // Owner, 5 Dec 2026: rightmost the call button (tap voice, hold video), "…" next to it.
+  await openLena(page);
+  const header = page.locator('.chat-header');
+  const call = header.getByRole('button', { name: 'Call Lena' });
+  const more = header.getByRole('button', { name: 'Chat info' });
+  await expect(call).toBeVisible();
+  await expect(more).toBeVisible();
+  await expect(header.getByRole('button', { name: /video call/i })).toHaveCount(0);
+  const [moreBox, callBox] = [await more.boundingBox(), await call.boundingBox()];
+  expect(callBox!.x).toBeGreaterThan(moreBox!.x);
+  // Press and hold: a video call (the preview shows the own camera at once).
+  await call.hover();
+  await page.mouse.down();
+  await expect(call).toHaveClass(/held/);
+  await expect(screen(page).getByLabel('Your camera')).toBeVisible({ timeout: 3000 });
+  await page.mouse.up();
+  await screen(page).getByRole('button', { name: 'End call' }).click();
+  await expect(screen(page)).toHaveCount(0, { timeout: 5000 });
+  // A short tap: a voice call (no own camera).
+  await call.click();
+  await expect(screen(page)).toBeVisible();
+  await expect(screen(page).getByLabel('Your camera')).toHaveCount(0);
 });
 
 test('video call: preview, camera off and on, flip, share screen button, history', async ({ page }) => {
   await openLena(page);
-  await page.getByRole('button', { name: 'Video call with Lena' }).click();
+  await page.getByRole('button', { name: 'Call Lena' }).click({ button: "right" });
   await expect(screen(page).getByLabel('Your camera')).toBeVisible();
   await connected(page);
   await expect(screen(page).getByLabel('Lena’s camera')).toBeVisible();
@@ -112,12 +137,12 @@ test('video call: preview, camera off and on, flip, share screen button, history
   await expect(screen(page)).toHaveCount(0, { timeout: 5000 });
   await openLena(page);
   await expect(callLines(page).nth(-2)).toContainText('Video call started');
-  await expect(callLines(page).last()).toContainText(/^Call ended · /);
+  await expect(callLines(page).last()).toContainText(/^(Voice|Video) call · (Outgoing|Incoming) · /);
 });
 
 test('a voice call becomes a video call with the camera button', async ({ page }) => {
   await openLena(page);
-  await page.getByRole('button', { name: 'Voice call with Lena' }).click();
+  await page.getByRole('button', { name: 'Call Lena' }).click();
   await connected(page);
   await expect(screen(page).getByLabel('Your camera')).toHaveCount(0);
   await screen(page).getByRole('button', { name: 'Turn camera on' }).click();
@@ -169,7 +194,7 @@ test('call bubbles are chronological and align by call direction', async ({ page
   await openLena(page);
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill('Before the calls');
   await page.getByRole('button', { name: 'Send', exact: true }).click();
-  const call = page.getByRole('button', { name: 'Voice call with Lena' });
+  const call = page.getByRole('button', { name: 'Call Lena' });
   // 1. Answered, then hung up: "started" and "ended".
   await call.click();
   await connected(page);
@@ -191,8 +216,9 @@ test('call bubbles are chronological and align by call direction', async ({ page
   const lines = callLines(page);
   await expect(lines).toHaveCount(4);
   await expect(lines.nth(0)).toContainText('Voice call started');
-  await expect(lines.nth(1)).toContainText(/^Call ended · \d+ s/);
-  await expect(lines.nth(2)).toContainText('Call cancelled');
+  await expect(lines.nth(1)).toContainText(/^Voice call · Outgoing · \d+ s/);
+  await expect(lines.nth(1)).toHaveAttribute('data-media', 'audio');
+  await expect(lines.nth(2)).toContainText('Voice call cancelled');
   await expect(lines.nth(3)).toContainText('Declined voice call');
   // Chronological, between the messages.
   const order = await log(page).locator('[data-system="call"], [data-component="MessageBubble"].message-row').evaluateAll((nodes) =>
@@ -220,7 +246,7 @@ test('no call buttons in group chats; the relay setting is remembered', async ({
   if (await group.count()) {
     await group.click();
     await log(page).waitFor();
-    await expect(page.getByRole('button', { name: /^(Voice|Video) call with/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^Call / })).toHaveCount(0);
   }
   await page.goto('/#people');
   await openSettings(page, 'Privacy and security');

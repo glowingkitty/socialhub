@@ -11,7 +11,7 @@ test.use({
 test('iPhone: no screen sharing button, a short note instead', async ({ page }) => {
   await page.goto('/#chats');
   await page.getByRole('button', { name: /^Open conversation with Lena(,|$)/ }).first().click();
-  await page.getByRole('button', { name: 'Video call with Lena' }).click();
+  await page.getByRole('button', { name: 'Call Lena' }).click({ button: "right" });
   const screen = page.getByRole('dialog', { name: 'Call with Lena' });
   await expect(screen.getByRole('status')).toHaveText(/^0:0\d$/, { timeout: 10_000 });
   await expect(screen.getByRole('button', { name: 'Turn camera off' })).toBeVisible();

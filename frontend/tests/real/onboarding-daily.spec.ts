@@ -98,7 +98,7 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
     await page.goto("/#chats");
     await page.getByRole("button", { name: `Open conversation with ${guestNameText}` }).click();
     await expect(page.getByRole("log", { name: "Messages" }).getByText("Hello from the daily onboarding check")).toBeVisible();
-    const callButton = guest.getByRole("button", { name: `Voice call with ${owner.username}` });
+    const callButton = guest.getByRole("button", { name: `Call ${owner.username}` });
     const calling = guest.waitForResponse((response) =>
       response.url().endsWith("/calls") && response.request().method() === "POST" && response.ok());
     await callButton.click();

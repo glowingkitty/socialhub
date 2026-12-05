@@ -67,6 +67,7 @@ import ChatMediaViewer from "#lib/components/ChatMediaViewer";
 import { adoptLocalChatMedia, isChatMediaFile, localChatMedia, prepareChatMedia, storeDemoChatMedia, type ChatItem, type PreparedChatMedia } from "#lib/chat-media";
 import { prepareChatFile, type PreparedChatFile } from "#lib/chat-files";
 import ChatFiles from "#lib/components/ChatFiles";
+import ChatCallButton from "#lib/components/ChatCallButton";
 import type { ChatMediaPolicy, LinkPreview, Message, MessageAction } from "#lib/types";
 import { applyFixtureMessageAction } from "#lib/fixture-messages";
 import { ChatMessageActions, ChatMessageDialog, MediaExpiryTile, Quote } from "#lib/components/ChatMessageActions";
@@ -96,7 +97,6 @@ export default function ChatsPage({
   onClose,
 }: Props) {
   useStore();
-  const chatOptionsId = useId();
   const pinDescriptionId = useId();
   const [showLatest, setShowLatest] = useState(false);
 
@@ -106,6 +106,8 @@ export default function ChatsPage({
     // Group chats: the "New group" dialog (from the chooser) and the open chat's group info.
     newGroup: false,
     groupInfo: false,
+    /** The full-screen chat info page ("…" in the header). */
+    chatInfo: false,
     // The full-screen viewer of a chat photo or video.
     viewer: null as null | { messageId: string; index: number; once?: boolean },
     reply: null as Message | null,
@@ -931,41 +933,23 @@ export default function ChatsPage({
                     </small>
                   </span>
                 </a>
+                {/* Top right (owner, 5 Dec 2026, like Telegram): "…" opens the chat info page,
+                    then the one call button, rightmost (tap: voice, hold: video). */}
+                {isRequestChat(selected) ? null : (
+                  <button type="button" className="sc-chatspage chat-call chat-more" aria-label="Chat info" title="Chat info"
+                    data-testid="chat-info-open" onClick={() => (state.chatInfo = true)}>
+                    <CallIcon name="more" size={22} />
+                  </button>
+                )}
                 {!isGroup(selected) && !isRequestChat(selected) ? (
                   calls.minimized && callInChat(selected.id) ? (
                     <CallHeaderControl call={calls.current!} />
                   ) : (
-                    <span className="sc-chatspage chat-calls">
-                      <button
-                        type="button"
-                        className="sc-chatspage chat-call"
-                        aria-label={`Voice call with ${selected.title}`}
-                        title="Voice call"
-                        disabled={!!calls.current && calls.current.phase !== "ended"}
-                        onClick={() => void startCall(selected!.id, "audio")}
-                      >
-                        <CallIcon name="phone" size={22} />
-                      </button>
-                      <button
-                        type="button"
-                        className="sc-chatspage chat-call"
-                        aria-label={`Video call with ${selected.title}`}
-                        title="Video call"
-                        disabled={!!calls.current && calls.current.phase !== "ended"}
-                        onClick={() => void startCall(selected!.id, "video")}
-                      >
-                        <CallIcon name="video" size={22} />
-                      </button>
-                    </span>
+                    <ChatCallButton name={selected.title}
+                      disabled={!!calls.current && calls.current.phase !== "ended"}
+                      onCall={(media) => void startCall(selected!.id, media)} />
                   )
                 ) : null}
-                {isRequestChat(selected) ? null : <button type="button" className="chat-call" aria-label="Chat options" popoverTarget={chatOptionsId}>•••</button>}
-                <div id={chatOptionsId} popover="auto" className="chat-message-options">
-                  <button type="button" className="button outline" disabled={!selected.messages.length} onClick={(event) => {
-                    event.currentTarget.closest<HTMLElement>("[popover]")?.hidePopover();
-                    state.messageDialog = { kind: "clear", messages: [] };
-                  }}>Clear chat</button>
-                </div>
               </header>
               {state.checked && <div className="chat-message-toolbar" aria-label="Message selection">
                 <button type="button" className="button outline" onClick={() => (state.checked = null)}>Cancel</button>

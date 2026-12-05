@@ -134,7 +134,7 @@ test('remote connections: ring on two devices, answered elsewhere, relay only, e
     await openChat(callee, alice.username);
     await calleePhone.goto('/#chats');
     await opened(calleePhone);
-    await caller.getByRole('button', { name: `Voice call with ${bob.username}` }).click();
+    await caller.getByRole('button', { name: `Call ${bob.username}` }).click();
     await expect(callScreen(caller)).toBeVisible();
     // Both of Bob's devices ring; Alice hears "Ringing…" once one of them has the call.
     await expect(incoming(callee)).toBeVisible(LONG);
@@ -202,9 +202,9 @@ test('remote connections: ring on two devices, answered elsewhere, relay only, e
     await callScreen(caller).getByRole('button', { name: 'End call' }).click();
     await expect(callScreen(callee).getByRole('status')).toHaveText('Call ended', LONG);
     await expect(messages(callee).locator('[data-system="call"]').filter({ hasText: 'Voice call started' })).toBeVisible(LONG);
-    await expect(messages(callee).locator('[data-system="call"]').filter({ hasText: /^Call ended · \d+ s/ })).toBeVisible(LONG);
+    await expect(messages(callee).locator('[data-system="call"]').filter({ hasText: /^(Voice|Video) call · (Outgoing|Incoming) · \d+ s/ })).toBeVisible(LONG);
     await openChat(caller, bob.username);
-    await expect(messages(caller).locator('[data-system="call"]').filter({ hasText: /^Call ended · \d+ s/ })).toBeVisible(LONG);
+    await expect(messages(caller).locator('[data-system="call"]').filter({ hasText: /^(Voice|Video) call · (Outgoing|Incoming) · \d+ s/ })).toBeVisible(LONG);
     // A system line in the history, not a button (owner correction, 30 Nov 2026).
     await expect(messages(caller).getByRole('button', { name: /voice call/i })).toHaveCount(0);
     captions.endStep('Hang up: both chats show “Voice call” with its length.');
@@ -242,7 +242,7 @@ test('met in person: direct voice and video keep flowing without the signaling A
     await connectByQr(owner, friend, friendName);
     await startChat(friend, accountOwner.username);
     await openChat(owner, friendName);
-    await owner.getByRole('button', { name: `Voice call with ${friendName}` }).click();
+    await owner.getByRole('button', { name: `Call ${friendName}` }).click();
     await friend.getByRole('button', { name: `Accept call from ${accountOwner.username}` }).click(LONG);
     const direct = (type: unknown) => type === 'host' || type === 'srflx' || type === 'prflx';
     for (const page of [owner, friend]) {
@@ -292,7 +292,7 @@ test('met in person: decline, missed, and "Always relay" hides the address', asy
     captions.endStep('An account and a guest who met in person (QR).');
 
     // Decline.
-    await owner.getByRole('button', { name: `Voice call with ${friendName}` }).click();
+    await owner.getByRole('button', { name: `Call ${friendName}` }).click();
     await friend.getByRole('button', { name: `Decline call from ${a.username}` }).click(LONG);
     await expect(callScreen(owner).getByRole('status')).toHaveText('Declined', LONG);
     await expect(messages(owner).locator('[data-system="call"]').filter({ hasText: 'Declined voice call' })).toBeVisible(LONG);
@@ -300,7 +300,7 @@ test('met in person: decline, missed, and "Always relay" hides the address', asy
 
     // Missed: nobody answers within the ring time (12 s in the test stack).
     await expect(callScreen(owner)).toHaveCount(0, LONG);
-    await owner.getByRole('button', { name: `Voice call with ${friendName}` }).click();
+    await owner.getByRole('button', { name: `Call ${friendName}` }).click();
     await expect(incoming(friend)).toBeVisible(LONG);
     await expect(callScreen(owner).getByRole('status')).toHaveText('No answer', { timeout: 60_000 });
     await expect(incoming(friend)).toHaveCount(0, LONG);
@@ -314,7 +314,7 @@ test('met in person: decline, missed, and "Always relay" hides the address', asy
     await owner.getByRole('switch', { name: 'Always relay calls to hide my IP address' }).check();
     await owner.keyboard.press('Escape');
     await openChat(owner, friendName);
-    await owner.getByRole('button', { name: `Voice call with ${friendName}` }).click();
+    await owner.getByRole('button', { name: `Call ${friendName}` }).click();
     await friend.getByRole('button', { name: `Accept call from ${a.username}` }).click(LONG);
     await expect(callScreen(owner).getByRole('status')).toHaveText(/^0:\d\d$/, LONG);
     const c = await candidates(owner);
@@ -330,7 +330,7 @@ test('met in person: decline, missed, and "Always relay" hides the address', asy
       await expect(callScreen(owner)).toHaveCount(0, LONG);
       await expect(callScreen(friend)).toHaveCount(0, LONG);
       await openChat(caller, calleeName);
-      await caller.getByRole('button', { name: `Video call with ${calleeName}` }).click();
+      await caller.getByRole('button', { name: `Call ${calleeName}` }).click({ button: "right" });
       await callee.getByRole('button', { name: `Accept video call from ${callerName}` }).click(LONG);
       await expect(callScreen(caller).getByRole('status')).toHaveText(/^0:\d\d$/, LONG);
       await expect(callScreen(callee).getByRole('status')).toHaveText(/^0:\d\d$/, LONG);
@@ -369,7 +369,7 @@ test('video: encrypted camera and screen frames, camera off and on, a shared scr
     await openChat(callee, alice.username);
     captions.endStep('Two accounts, connected remotely (relay only).');
 
-    await caller.getByRole('button', { name: `Video call with ${bob.username}` }).click();
+    await caller.getByRole('button', { name: `Call ${bob.username}` }).click({ button: "right" });
     await expect(callScreen(caller).getByLabel('Your camera')).toBeVisible(LONG);
     await hook(callee, (h) => h.tap(160));
     await callee.getByRole('button', { name: `Accept video call from ${alice.username}` }).click(LONG);
@@ -451,7 +451,7 @@ test('video: encrypted camera and screen frames, camera off and on, a shared scr
     }
     for (const page of [callee, caller]) {
       await expect(messages(page).locator('[data-system="call"]').filter({ hasText: 'Video call started' })).toBeVisible(LONG);
-      await expect(messages(page).locator('[data-system="call"]').filter({ hasText: /^Call ended · \d+ s/ })).toBeVisible(LONG);
+      await expect(messages(page).locator('[data-system="call"]').filter({ hasText: /^(Voice|Video) call · (Outgoing|Incoming) · \d+ s/ })).toBeVisible(LONG);
     }
     captions.endStep('The history: “Video call started” and “Call ended” with its length.');
   } finally {

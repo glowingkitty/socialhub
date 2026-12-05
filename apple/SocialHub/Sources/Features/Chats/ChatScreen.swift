@@ -469,11 +469,23 @@ struct ChatHeader: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityLabel(GroupChats.isGroup(conversation) ? "Group info for \(conversation.title)" : "\(conversation.title), \(headerLine)")
             .accessibilityIdentifier(GroupChats.isGroup(conversation) ? "group-info-open" : "view-profile")
+            // Top right (owner, 5 Dec 2026, like Telegram; web ChatsPage): "…" opens the chat
+            // info page, then the one call button, rightmost (tap: voice, hold: video).
+            if let showOptions, conversation.request == nil {
+                Button(action: showOptions) {
+                    Image(systemName: "ellipsis").font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(theme.ink)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(theme.surface))
+                        .overlay(Circle().strokeBorder(theme.line))
+                        .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("Chat info")
+                .accessibilityIdentifier("chat-info-open")
+            }
             if !GroupChats.isGroup(conversation) && conversation.request == nil {
                 ChatCallButton(conversation: conversation)
-            }
-            if let showOptions {
-                ChatControlButton(title: "•••", action: showOptions).accessibilityLabel("Chat options")
             }
         }
         .padding(20)

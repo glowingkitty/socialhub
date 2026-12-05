@@ -207,17 +207,23 @@ export function callDuration(seconds: number) {
   const m = Math.floor((s % 3600) / 60);
   return m ? `${Math.floor(s / 3600)} h ${m} min` : `${Math.floor(s / 3600)} h`;
 }
-/** The history line of a call, from its record (core `call_line`, same wording). */
-export function callLabel(call: { media: "audio" | "video"; outcome: string; seconds: number }) {
+/**
+ * The history line of a call, from its record (core `call_line`, same wording). Every line says
+ * whether it was a voice or a video call (owner, 5 Dec 2026): "Voice call · Outgoing · 3 min",
+ * "Video call cancelled". With `outgoing`, a finished call also names its direction.
+ */
+export function callLabel(call: { media: "audio" | "video"; outcome: string; seconds: number; outgoing?: boolean }) {
   const kind = call.media === "video" ? "video call" : "voice call";
   const title = call.media === "video" ? "Video call" : "Voice call";
   switch (call.outcome) {
     case "started": return `${title} started`;
-    case "completed": return `Call ended · ${callDuration(call.seconds)}`;
+    case "completed": return call.outgoing === undefined
+      ? `${title} · ${callDuration(call.seconds)}`
+      : `${title} · ${call.outgoing ? "Outgoing" : "Incoming"} · ${callDuration(call.seconds)}`;
     case "declined": return `Declined ${kind}`;
-    case "cancelled": return "Call cancelled";
+    case "cancelled": return `${title} cancelled`;
     case "busy": return `${title} · busy`;
-    case "failed": return "Call failed";
+    case "failed": return `${title} failed`;
     default: return `Missed ${kind}`;
   }
 }

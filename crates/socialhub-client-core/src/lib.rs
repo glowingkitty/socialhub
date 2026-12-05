@@ -2505,7 +2505,9 @@ mod tests {
         assert!(transcript_ok(&Value::Null));
         assert!(transcript_ok(&json!({"text": "Bis gleich!", "lang": "de"})));
         assert!(transcript_ok(&json!({"text": "Hi"})));
-        assert!(!transcript_ok(&json!({"text": "x".repeat(MAX_TRANSCRIPT_CHARS + 1)})));
+        assert!(!transcript_ok(
+            &json!({"text": "x".repeat(MAX_TRANSCRIPT_CHARS + 1)})
+        ));
         assert!(!transcript_ok(&json!({"text": "Hi", "lang": "de; drop"})));
         assert!(!transcript_ok(&json!({"text": "Hi", "audio": "…"})));
         assert!(!transcript_ok(&json!({"lang": "de"})));

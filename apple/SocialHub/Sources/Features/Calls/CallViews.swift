@@ -516,31 +516,46 @@ struct ChatCallButton: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let conversation: Conversation
+    /// While a press is held: the button fills and shows the camera (web `.chat-call.held`).
+    @State private var held = false
     var body: some View {
         if let calls = model.calls, let call = calls.minimizedCall, call.chatId == conversation.id {
             CallHeaderControl(call: call, calls: calls)
         } else {
+            // One button (owner, 5 Dec 2026, like Telegram; web `ChatCallButton`): a tap starts a
+            // voice call, press and hold starts a video call at once with a haptic tick. The camera
+            // can still be switched on inside a voice call. On the Mac a right-click offers it too.
             let busy = model.calls?.current.map { $0.phase != .ended } ?? false
-            HStack(spacing: 8) {
-                button("phone.fill", "Voice call with \(conversation.title)", busy: busy, id: "chat-call") { model.startCall(conversation.id, media: .audio) }
-                button("video.fill", "Video call with \(conversation.title)", busy: busy, id: "chat-video-call") { model.startCall(conversation.id, media: .video) }
-            }
-        }
-    }
-    private func button(_ symbol: String, _ label: String, busy: Bool, id: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: symbol).font(.system(size: 17))
-                .foregroundStyle(theme.accent)
+            Image(systemName: held ? "video.fill" : "phone.fill").font(.system(size: 17))
+                .foregroundStyle(held ? theme.inverse : theme.accent)
                 .frame(width: 44, height: 44)
-                .background(Circle().fill(theme.surface))
+                .background(Circle().fill(held ? theme.accent : theme.surface))
                 .overlay(Circle().strokeBorder(theme.line))
                 .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+                .scaleEffect(held ? 1.08 : 1)
+                .animation(.easeOut(duration: 0.14), value: held)
+                .contentShape(Circle())
+                .onTapGesture { if !busy { model.startCall(conversation.id, media: .audio) } }
+                .onLongPressGesture(minimumDuration: ChatCallHold.seconds, maximumDistance: 12) {
+                    guard !busy else { return }
+                    held = false
+                    Haptics.like()
+                    model.startCall(conversation.id, media: .video)
+                } onPressingChanged: { pressing in held = pressing && !busy }
+                #if os(macOS)
+                .contextMenu {
+                    Button("Video call") { model.startCall(conversation.id, media: .video) }.disabled(busy)
+                }
+                #endif
+                .opacity(busy ? 0.45 : 1)
+                .accessibilityElement()
+                .accessibilityAddTraits(.isButton)
+                .accessibilityLabel("Call \(conversation.title)")
+                .accessibilityHint("Tap for a voice call. Press and hold for a video call.")
+                .accessibilityAction { if !busy { model.startCall(conversation.id, media: .audio) } }
+                .accessibilityAction(named: "Video call") { if !busy { model.startCall(conversation.id, media: .video) } }
+                .accessibilityIdentifier("chat-call")
         }
-        .buttonStyle(.pressable)
-        .disabled(busy)
-        .opacity(busy ? 0.45 : 1)
-        .accessibilityLabel(label)
-        .accessibilityIdentifier(id)
     }
 }
 
@@ -666,7 +681,7 @@ struct CallLineView: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(text).font(.lexend(14, .semibold)).foregroundStyle(theme.ink)
-                Text("\(outgoing ? "Outgoing" : "Incoming") · \(message.time)")
+                Text(record.map { CallText.detail($0, time: message.time) } ?? "\(outgoing ? "Outgoing" : "Incoming") · \(message.time)")
                     .font(.lexend(11.5)).foregroundStyle(theme.muted)
             }
         }
