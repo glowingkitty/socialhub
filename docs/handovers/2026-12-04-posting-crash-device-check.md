@@ -93,3 +93,24 @@ Continues the Codex chat ed8bcdb7 (Apple fixes). Everything is on `main`.
   are fine. A restart of the iPad (`xcrun devicectl device reboot`) was refused by this chat's
   permission check; it needs the owner's go or a restart on the iPad, then the same run script.
 - Failed result bundles on the Mac (their session logs hold the test account's env) are deleted.
+
+### Status (5 Dec, 01:15 CET): real-device check dropped, Simulator check passed
+
+- Marco (5 Dec): the iPad was not hung; another run was most likely using it at the same time.
+  Two new standing rules, now in `AGENTS.md` ("Apple builds on Marco's Mac") and `CLAUDE.md`:
+  1. Apple checks run in the iOS/iPadOS **Simulator on the build Mac**, always first and for now
+     only there; no real-device checks until Marco asks for one.
+  2. A busy or locked device, simulator, Xcode lock or queue is not broken: check the queue and the
+     lock, back off and retry later; never restart or reset it for that.
+- The real-iPad check is dropped. The same check ran in the iPad Air 11-inch (M3) Simulator
+  (iOS 26.5) on the build Mac under the Xcode lock, with the app at `e5363ee` (TestFlight
+  `202612041746` sources) and staging (`SOCIALHUB_API_URL=https://socialhub-api.glowingkitty.com/api`):
+  log in with the device-check account, post a generated photo to Met, the post and its photo
+  render ("Post shared.", no crash), delete it, "Post deleted." and it is gone.
+  `PhysicalDevicePostUITests` passed (2 tests, 0 failures, 57 s). `afd05e6` fixes the test
+  itself: in the Simulator the `post-text-input` identifier also matched the field's zero-size
+  container, so it now types into the text field.
+- Run: one-off script over SSH under the lock (`xcodebuild build-for-testing` +
+  `test-without-building` against the simulator UDID, `TEST_RUNNER_SH_DEVICE_*` from the private
+  env file, `simctl io recordVideo`). Result bundles on the Mac are deleted (they hold the
+  account env). Proof (screenshots and recording) went to Discord only.
