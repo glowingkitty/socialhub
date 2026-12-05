@@ -5,8 +5,13 @@
 // never opened. Who sees it: everyone (default), people you've met, close friends or invited
 // connections; private events are end-to-end encrypted by the core.
 //
+// "Is it one of these?" (creating only): 300 ms after typing a title of 3+ characters (with the
+// start once changed and the map point once found) it suggests at most five public events of
+// other people; picking one opens that event instead (SocialHubKit SimilarEvents).
+//
 // Web counterparts: frontend/src/lib/components/EventComposer.tsx, ItemComposer.css,
-// ItemMediaField.tsx, frontend/src/lib/gatherings.ts (wording, itemError)
+// ItemMediaField.tsx, frontend/src/lib/gatherings.ts (wording, itemError),
+// frontend/src/lib/similar-events.ts
 import SwiftUI
 import SocialHubKit
 
@@ -37,6 +42,10 @@ struct EventComposer: View {
     @State private var error = ""
     @State private var loaded = false
     @State private var interests: [OwnInterest] = []
+    /// The start as the composer opened: the date counts for suggestions once it changed.
+    @State private var initialStart: Date?
+    @State private var similar: [EventItem] = []
+    @State private var dismissed = false
 
     private var editing: Bool { event != nil }
     private var zone: String { (editing ? event?.body?.timezone : nil) ?? TimeZone.current.identifier }
@@ -45,6 +54,7 @@ struct EventComposer: View {
         ItemComposerCard(label: editing ? "Edit event" : "Create event", identifier: "event-composer", close: close) {
             ItemHeading(text: editing ? "Edit event" : ItemCopy.createHeading)
             ItemTextField(label: "Event name", identifier: "event-title", text: $title)
+            if !editing && !dismissed && !similar.isEmpty { similarField }
             ItemTextField(label: "Description", identifier: "event-description", text: $text, limit: 4000, multiline: true)
             when
             ItemMediaField(label: "Add a cover photo or video", max: 1, entries: $media, busy: $busy)
@@ -64,6 +74,83 @@ struct EventComposer: View {
             footer
         }
         .onAppear(perform: load)
+        .task(id: similarQuery) {
+            guard let query = similarQuery else { similar = []; return }
+            try? await Task.sleep(nanoseconds: UInt64(SimilarEvents.debounceMs) * 1_000_000)
+            guard !Task.isCancelled else { return }
+            let found = await model.similarEvents(query)
+            if !Task.isCancelled { similar = found }
+        }
+    }
+
+    /// What the suggestions search for (nil: no search). Web `EventComposer` similar effect.
+    private var similarQuery: SimilarEvents.Query? {
+        guard loaded, !editing, !dismissed, SimilarEvents.shouldSearch(title) else { return nil }
+        let tz = TimeZone(identifier: zone) ?? .current
+        let dated = initialStart.map { $0 != start } ?? false
+        let place = online ? nil : point
+        return SimilarEvents.Query(title: title.trimmingCharacters(in: .whitespacesAndNewlines),
+                                   startsAt: dated ? ItemDates.rfc3339(start, timeZone: tz) : nil,
+                                   latE6: place?.latE6, lonE6: place?.lonE6)
+    }
+
+    // MARK: Is it one of these?
+
+    private var similarField: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(SimilarEvents.heading).font(.lexend(15.2, .bold)).foregroundStyle(theme.ink)
+            Text(SimilarEvents.hint).font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(similar) { item in
+                    Button { pick(item) } label: { similarRow(item) }
+                        .buttonStyle(.pressableFlat)
+                        .accessibilityLabel("Open \(item.title)")
+                        .accessibilityIdentifier("event-similar-\(item.id)")
+                }
+            }
+            ItemButton(title: SimilarEvents.dismiss, kind: .outline, identifier: "event-similar-dismiss") { dismissed = true; similar = [] }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.accentSoft))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(SimilarEvents.heading)
+        .accessibilityIdentifier("event-similar")
+    }
+
+    private func similarRow(_ item: EventItem) -> some View {
+        let card = model.gatheringCard(item)
+        let place = item.body?.online != nil ? "Online" : [item.venue, item.address].filter { !$0.isEmpty }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: ", ")
+        return HStack(spacing: 10) {
+            Group {
+                if let cover = card.cover {
+                    LocalPostImage(attachment: cover, thumbnail: true)
+                } else if !item.image.isEmpty {
+                    WebPhoto(path: item.image, placeholderKey: "event/\(item.id)")
+                } else {
+                    theme.surfaceSoft
+                }
+            }
+            .frame(width: 44, height: 44)
+            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(item.title).font(.lexend(14.4, .bold)).foregroundStyle(theme.ink).lineLimit(1)
+                Text([item.date, item.time].filter { !$0.isEmpty }.joined(separator: " · ")).font(.lexend(12.8)).foregroundStyle(theme.muted).lineLimit(1)
+                if !place.isEmpty { Text(place).font(.lexend(12.8)).foregroundStyle(theme.muted).lineLimit(1) }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(theme.line, lineWidth: 1))
+    }
+
+    /// Opens the existing event instead of creating a duplicate (web `openExisting`).
+    private func pick(_ item: EventItem) {
+        close()
+        model.openSimilarEvent(item)
     }
 
     // MARK: Sections
@@ -233,13 +320,14 @@ struct EventComposer: View {
         guard !loaded else { return }
         loaded = true
         let body = event?.body
-        title = body?.title ?? event?.title ?? ""
+        title = body?.title ?? event?.title ?? (PreviewFlag.similar ? "Crafting night" : "")
         text = body?.text ?? event?.description ?? ""
         interests = (body?.interests ?? event?.interests ?? []).map { OwnInterest(key: $0, visibility: .public) }
         let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Date()) ?? Date()
         let defaultStart = Calendar.current.date(bySettingHour: 18, minute: 0, second: 0, of: tomorrow) ?? tomorrow
         start = ItemDates.date(body?.startsAt ?? event?.startsAt) ?? defaultStart
         end = ItemDates.date(body?.endsAt ?? event?.endsAt) ?? start.addingTimeInterval(7200)
+        initialStart = start
         online = body?.online != nil || PreviewFlag.online
         address = body?.place?.address ?? event?.address ?? ""
         point = body?.place.flatMap { $0.latE6 == nil ? nil : $0 }
@@ -308,8 +396,8 @@ struct EventComposer: View {
     }
 }
 
-/// Bare composer states for the screenshot comparison (`-SHEventComposer online|external|invited`),
-/// matching the web reference states event-composer-online/-external/-invited.
+/// Bare composer states for the screenshot comparison (`-SHEventComposer online|external|invited|similar`),
+/// matching the web reference states event-composer-online/-external/-invited/-similar.
 enum PreviewFlag {
     static var variant: String? {
         let args = ProcessInfo.processInfo.arguments
@@ -319,4 +407,6 @@ enum PreviewFlag {
     static var online: Bool { variant == "online" }
     static var external: Bool { variant == "external" }
     static var invited: Bool { variant == "invited" }
+    /// A typed title that the demo's events match ("Is it one of these?"), web state event-composer-similar.
+    static var similar: Bool { variant == "similar" }
 }

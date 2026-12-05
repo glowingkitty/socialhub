@@ -34,6 +34,36 @@ extension AppModel {
         return try JSONDecoder().decode(JSONValue.self, from: data)
     }
 
+    /// "Is it one of these?" while creating an event (web EventComposer, `events.similar`):
+    /// accounts ask the server, signed-out visitors the public endpoint, the demo its own events.
+    func similarEvents(_ query: SimilarEvents.Query) async -> [EventItem] {
+        if let live = liveItems { return (try? await live.similarEvents(query)) ?? [] }
+        if guest.isLive {
+            guard guest.active, let url = publicAPI.flatMap(query.publicURL) else { return [] }
+            guard let (data, response) = try? await URLSession.shared.data(from: url),
+                  (response as? HTTPURLResponse)?.statusCode == 200,
+                  let value = try? JSONDecoder().decode(JSONValue.self, from: data) else { return [] }
+            return (value["events"].array ?? []).compactMap { view in
+                ItemViews.event(view, ownId: nil, hostPerson: view["author"].text.map { PublicPreviewAPI.authorPrefix + $0 }) { id, name in
+                    ItemPerson(id: id, name: name)
+                }
+            }
+        }
+        return SimilarEvents.matches(catalogEvents, query, meId: state.me.id)
+    }
+
+    /// Opens a picked suggestion's page instead of creating a duplicate (it joins the list first).
+    func openSimilarEvent(_ event: EventItem) {
+        if let live = liveItems {
+            live.rememberEvent(event)
+            mirrorLive()
+            loadLiveMedia()
+        } else if guest.isLive && guest.active && !publicEvents.contains(where: { $0.id == event.id }) {
+            publicEvents.append(event)
+        }
+        openEvent(event.id)
+    }
+
     func profileEvents(of person: Person, own: Bool, origin: GeoPoint? = nil) -> [EventItem] {
         let items = catalogEvents
         guard guest.isLive && !DemoFiller.isDemoFiller(person) else {

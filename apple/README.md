@@ -178,6 +178,23 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Event duplicate check, "Is it one of these?" (5 Dec 2026; web `EventComposer.tsx`,
+  `lib/similar-events.ts`, 8ff04a9; server `GET /events/similar`, e20e3a7): creating an event
+  waits 300 ms after a title of 3+ characters (with the start once it changed and the map point
+  once found) and shows at most five public events of other people with cover, date, time and
+  place; picking one closes the composer and opens that event (`AppModel.openSimilarEvent`, the
+  live event joins the list first), "None of these, create mine" hides them. Live: core
+  `events_similar` (`LiveSession.similarEvents`); signed out `/public/events/similar`; demo: kit
+  `SimilarEvents.matches` (the server's rules). Kit: `SimilarEventsTests` (words, title/date/place
+  rules, own/private/over excluded, at most five, online vs a chosen place, core args and the
+  public URL with `+` escaped). UI: `EventsProjectsUITests.testSimilarEventsSuggestOpenAndCreateAnyway`
+  and the named state `event-composer-similar` (`-SHEventComposer similar`, web reference state of
+  the same name). Kit compiled on Linux (`swift build --build-tests`; `swift test` crashes in test
+  discovery on this Linux toolchain, so not run); app files `swiftc -parse` only. Parity: same
+  copy, rules, limits and flow; allowed difference: none. Possible small difference to check
+  on a device: a live suggestion's cover appears once `loadLiveMedia` fetched it (a plain tile
+  until then); the web registers the cover with the result.
+
 - Projects by link (5 Dec 2026; web `ProjectDetail.tsx` `projects.get`, 3c03d0d): a project page
   opened from a link or a notice is fetched by id (`LiveSession.project(_:)` → core `item_get`,
   decrypted for met/close audiences; kept under `LiveSession.openedKey`; `AppModel.loadProject`);

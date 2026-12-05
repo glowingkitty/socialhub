@@ -4,7 +4,7 @@
 // the host's list and delete; the invited audience lists connections; projects are created
 // with a link, shown on the own Projects tab, edited and deleted. Named screenshots match the
 // web reference states in frontend/scripts/apple-reference.mjs: events-add,
-// event-composer-online, event-composer-external, event-composer-invited, event-detail-rsvp,
+// event-composer-online, event-composer-external, event-composer-invited, event-composer-similar, event-detail-rsvp,
 // event-created-detail, project-composer, project-created.
 import XCTest
 
@@ -26,6 +26,39 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         let scroller = container ?? app.scrollViews.firstMatch
         for _ in 0..<8 where !(element.exists && element.isHittable) { scroller.swipeUp(velocity: .slow) }
         waitFor(element)
+    }
+
+    /// "Is it one of these?" (web events-projects.spec.ts "creating an event suggests existing ones"):
+    /// typing a title like a demo event suggests it; picking opens it to join; "None of these"
+    /// hides them and creating still works.
+    func testSimilarEventsSuggestOpenAndCreateAnyway() {
+        let app = launch(section: "events")
+        openComposer(app)
+        typeText(into: app.textFields["event-title"], "Cr")
+        XCTAssertFalse(any(app, "event-similar").waitForExistence(timeout: 1))
+        typeText(into: app.textFields["event-title"], "afting night")
+        let suggestion = app.buttons["event-similar-crafting"]
+        waitFor(suggestion)
+        XCTAssertEqual(suggestion.label, "Open Neurodivergent Crafting Night")
+        suggestion.tap()
+        XCTAssertTrue(any(app, "event-composer").waitForNonExistence(timeout: 3))
+        waitFor(app.staticTexts["Neurodivergent Crafting Night"])
+
+        let fresh = launch(section: "events")
+        openComposer(fresh)
+        typeText(into: fresh.textFields["event-title"], "Crafting night")
+        waitFor(fresh.buttons["event-similar-crafting"])
+        fresh.buttons["event-similar-dismiss"].tap()
+        XCTAssertTrue(any(fresh, "event-similar").waitForNonExistence(timeout: 2))
+        let address = fresh.textFields["event-address"]
+        reveal(fresh, address)
+        typeText(into: address, "Grünberger Straße 16, Berlin")
+        let save = fresh.buttons["event-save"]
+        reveal(fresh, save)
+        save.tap()
+        XCTAssertTrue(any(fresh, "event-composer").waitForNonExistence(timeout: 3))
+        // The new event opens (one's own events are never suggested: SimilarEventsTests).
+        waitFor(fresh.staticTexts["Crafting night"])
     }
 
     func testAddressIsRequiredAndOnlineNudgesToMeetInPerson() {
@@ -181,7 +214,8 @@ final class EventsProjectsUITests: SocialHubUITestCase {
     func testEventComposerScreenshots() {
         for appearance in ["light", "dark"] {
             for (variant, state) in [(nil, "events-add"), ("online", "event-composer-online"),
-                                     ("external", "event-composer-external"), ("invited", "event-composer-invited")] as [(String?, String)] {
+                                     ("external", "event-composer-external"), ("invited", "event-composer-invited"),
+                                     ("similar", "event-composer-similar")] as [(String?, String)] {
                 let app = launch(appearance: appearance, section: "events", extra: variant.map { ["-SHEventComposer", $0] } ?? [])
                 openComposer(app)
                 switch variant {
@@ -194,6 +228,7 @@ final class EventsProjectsUITests: SocialHubUITestCase {
                     XCTAssertEqual(app.buttons["audience-close"].value as? String, "glyph:star")
                     XCTAssertFalse((app.buttons["audience-invited"].value as? String ?? "").hasPrefix("glyph:"))
                 case "invited": reveal(app, any(app, "event-invitees"))
+                case "similar": waitFor(any(app, "event-similar"))
                 default: break
                 }
                 Thread.sleep(forTimeInterval: 0.6)
