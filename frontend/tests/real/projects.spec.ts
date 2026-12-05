@@ -110,7 +110,7 @@ test('own profile: a public project with an AI-labelled photo and a video, on th
   await expect(card).toBeVisible();
   await expect(card).toContainText('Public');
   await expect(card.locator('[data-media-badge="ai"]')).toBeVisible();
-  await expect(card.locator('img')).toHaveAttribute('src', /^blob:/);
+  await expect(card.locator('img[data-component="ProjectCard"]')).toHaveAttribute('src', /^blob:/);
   await settled(page);
   await page.screenshot({ path: info.outputPath('project-card.png'), scale: 'css' });
   captions.endStep('The project is on the tab with its cover and the AI generated label.');
@@ -174,7 +174,7 @@ test('a met-only project: a connection sees it on the profile and its page, a st
     await pane.getByRole('tab', { name: 'Projects', exact: true }).click();
     const bobCard = pane.getByRole('button', { name: `View project ${title}`, exact: true });
     await expect(bobCard).toBeVisible({ timeout: 30_000 });
-    await expect(bobCard.locator('img')).toHaveAttribute('src', /^blob:/);
+    await expect(bobCard.locator('img[data-component="ProjectCard"]')).toHaveAttribute('src', /^blob:/);
     await expect(pane.locator('.add-fab.profile-gathering-add')).toHaveCount(0);
     await bobCard.click();
     const detail = b.locator('.project-detail');
