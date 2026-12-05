@@ -443,7 +443,7 @@ export default function ProfileHeader(props: Props) {
         </p>
       ) : null}
       {readOnly && props.dummy ? <DummyHint>{FILLER_HINT.profile}</DummyHint> : null}
-      {!readOnly ? <div className={["actions", own ? "own" : "", contact ? "contact-actions" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
+      {!readOnly ? <div className={["actions", own ? "own" : "", contact ? "contact-actions" : "", onShare && !contact && !own ? "with-share" : ""].filter(Boolean).join(" ")} data-component="ProfileHeader">
         {own ? null : contact ? (
           <>
             <SideAction label="Invite to SocialHub" onClick={onInvite} title={`Invite ${first} to SocialHub`}>

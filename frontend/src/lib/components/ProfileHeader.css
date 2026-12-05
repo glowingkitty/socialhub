@@ -93,16 +93,16 @@ h1[data-component="ProfileHeader"] {
 .actions.own[data-component="ProfileHeader"] {
   width: 168px;
 }
-/* Four actions (Follow, Share, Message, We've met): narrower side buttons so Message keeps room. */
-.actions[data-component="ProfileHeader"]:has(> :nth-child(4)) {
+/* With Share (Follow, Share, Message, We've met): narrower side buttons so Message keeps room. */
+.actions.with-share[data-component="ProfileHeader"] {
   width: min(100%, 400px);
   gap: 8px;
 }
-.actions[data-component="ProfileHeader"]:has(> :nth-child(4)) > .side-action {
+.actions.with-share[data-component="ProfileHeader"] > .side-action {
   min-width: 60px;
   padding-inline: 4px;
 }
-.actions[data-component="ProfileHeader"]:has(> :nth-child(4)) > .primary-action {
+.actions.with-share[data-component="ProfileHeader"] > .primary-action {
   min-width: 0;
   padding-inline: 12px;
 }
