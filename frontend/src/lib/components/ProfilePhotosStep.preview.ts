@@ -3,7 +3,7 @@ import { landscapePicture, portraitPicture } from "./profile-image-preview";
 const fire = (detail: string) => () => document.dispatchEvent(new CustomEvent("preview-action", { detail }));
 const callbacks = {
   onChoose: (file: File) => document.dispatchEvent(new CustomEvent("preview-action", { detail: `choose:${file.name}` })),
-  onSave: fire("save"), onRemove: fire("remove"), onContinue: fire("continue"),
+  onSave: fire("save"), onRemove: fire("remove"), onCancel: fire("cancel"), onContinue: fire("continue"),
 };
 const name = {
   name: "", nameError: "", saving: false,
