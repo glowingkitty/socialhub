@@ -91,11 +91,15 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   await expect(pin).toContainText(caption);
   await expect(pin.locator('[data-latest-thumb] img')).toHaveAttribute('src', /^blob:/);
   const id = (await pin.getAttribute('data-post-id'))!;
-  // The row opens media in the viewer; the full card (media count, full-size picture) is on the
-  // own profile's Posts tab.
-  const card = await ownPostOnProfile(page, id);
+  // The row opens media in the viewer, which has no media count; the post's full card (count,
+  // feed-size picture) opens from the grid's own row: viewer, then View post.
+  await page.locator('.app-shell > .grid-fab').click();
+  await page.locator(`#main-content [data-latest-own="grid"] .post-grid-tile[data-post-id="${id}"]`).click();
+  await page.getByRole('dialog', { name: 'Fullscreen post media' }).getByRole('button', { name: 'View post' }).click();
+  const card = page.getByRole('region', { name: 'Post details' });
   await expect(card.getByText('2 photos')).toBeVisible();
-  const asset = await card.locator('.post-media').first().evaluate(async (img: HTMLImageElement) => {
+  const feedImage = card.locator('.post-media').first();
+  const asset = await feedImage.evaluate(async (img: HTMLImageElement) => {
     await img.decode();
     const bytes = new Uint8Array(await (await fetch(img.src)).arrayBuffer());
     const exif = bytes.some((byte, index) => byte === 0xff && bytes[index + 1] === 0xe1);
@@ -104,7 +108,7 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   expect(asset).toEqual({ width: 819, height: 2048, exif: false });
 
   await page.reload();
-  await expect(card.locator('.post-media').first()).toHaveAttribute('src', /^blob:/);
+  await expect((await ownPostOnProfile(page, id)).locator('.post-media').first()).toHaveAttribute('src', /^blob:/);
   await page.goto('/?panel=profile:me#people');
   const profile = page.getByRole('region', { name: 'Profile details' });
   await profile.getByRole('group', { name: 'Profile post views' }).getByRole('button', { name: /grid/i }).click();
@@ -127,10 +131,10 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   await page.getByRole('textbox', { name: 'Search posts' }).fill('two images');
   await expect(pin).toContainText('two images');
   // The opened post (the viewer) highlights the match in its caption.
-  const opened = await openLatestOwnPost(page);
-  await expect(opened.locator('.viewer-caption-preview mark')).toHaveText('two images');
-  await opened.getByRole('button', { name: 'Close fullscreen media' }).click();
-  await expect(opened).toHaveCount(0);
+  const found = await openLatestOwnPost(page);
+  await expect(found.locator('.viewer-caption-preview mark')).toHaveText('two images');
+  await found.getByRole('button', { name: 'Close fullscreen media' }).click();
+  await expect(found).toHaveCount(0);
   await page.getByRole('textbox', { name: 'Search posts' }).press('Escape');
   await openSettings(page, 'About');
   await expect(page.getByText('Demo posts and media stay on this device.')).toBeVisible();

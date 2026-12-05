@@ -52,7 +52,7 @@ test('Posts share circle hierarchy with real audience filters and independent au
  const discover=await postOrder(page);expect(discover.length).toBeGreaterThan(0);
  await page.getByRole('tab',{name:'Nearby',exact:true}).click();expect(await postOrder(page)).toEqual(initial);
  await page.getByRole('button',{name:'Show results',exact:true}).click();
- const first=feedPosts(page).first();await first.locator('button.author').click();
+ const first=page.locator('#main-content .post-entry').first();await first.locator('button.author').click();
  await expect(page.getByRole('region',{name:'Profile details',exact:true})).toBeVisible();expect(new URL(page.url()).hash).toBe('#posts');
  await page.getByRole('region',{name:'Profile details',exact:true}).getByRole('button',{name:'Back to posts',exact:true}).click();
  await page.reload();await expect(page.locator('.section-group')).toHaveCount(groupCount);expect(await postOrder(page)).toEqual(initial);
