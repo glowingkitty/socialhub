@@ -268,13 +268,14 @@ fn stored_plaintext(s: &System, from: &Sdk, to: &Sdk) -> Value {
                 .fetch_one(&s.state.pool),
         )
         .unwrap();
-    let opened = crypto(
-        json!({"private_key":to.vault["receiving"]["private_key"],"grant":packet["message"]["grant"],
-            "context":{"purpose":"peer-card","from":f,"to":t}}),
-        "grant_open",
-    )
-    .unwrap();
-    socialhub_client_core::decode_json(&opened["key"]).unwrap()
+    // Cards to a peer with a PQ identity are hybrid (v2) grants, opened with the X-Wing key.
+    let opened = to
+        .open_grant(
+            &packet["message"]["grant"],
+            &json!({"purpose":"peer-card","from":f,"to":t}),
+        )
+        .unwrap();
+    socialhub_client_core::decode_json(&opened).unwrap()
 }
 
 fn connect_pair(a: &mut Sdk, b: &mut Sdk) {

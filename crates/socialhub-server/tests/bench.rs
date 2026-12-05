@@ -265,6 +265,95 @@ fn crypto_micro(r: &mut Report) {
         None,
         "",
     );
+    // Post-quantum: the hybrid X-Wing grant (v2) every PQ recipient gets, and the ML-DSA-65
+    // identity signature (docs/reports/post-quantum.md §6).
+    let hybrid = crypto(json!({"kem":"x-wing"}), "receiving_keypair").unwrap();
+    let start = Instant::now();
+    let mut grant_v2 = Value::Null;
+    for _ in 0..n {
+        grant_v2 = crypto(
+            json!({"public_key":hybrid["public_key"],"key":key,"context":ctx,"require_pq":true}),
+            "grant_wrap",
+        )
+        .unwrap();
+    }
+    r.add(
+        "crypto (native)",
+        n,
+        "hybrid grant wrap (X-Wing) per recipient",
+        ms(start.elapsed()) * 1000.0 / n as f64,
+        "µs",
+        None,
+        "",
+    );
+    let start = Instant::now();
+    for _ in 0..n {
+        crypto(
+            json!({"pq_private_key":hybrid["private_key"],"grant":grant_v2,"context":ctx,"require_pq":true}),
+            "grant_open",
+        )
+        .unwrap();
+    }
+    r.add(
+        "crypto (native)",
+        n,
+        "hybrid grant open (X-Wing)",
+        ms(start.elapsed()) * 1000.0 / n as f64,
+        "µs",
+        None,
+        "",
+    );
+    for (label, g) in [
+        ("grant v1 (X25519) size", &grant),
+        ("grant v2 (X-Wing) size", &grant_v2),
+    ] {
+        r.add(
+            "crypto (native)",
+            1,
+            label,
+            serde_json::to_vec(g).unwrap().len() as f64,
+            "B",
+            None,
+            "JSON as stored",
+        );
+    }
+    let pq_signing = crypto(json!({}), "pq_signing_keypair").unwrap();
+    let pq_message = json!({"context":ctx});
+    let start = Instant::now();
+    let mut pq_sig = Value::Null;
+    for _ in 0..n / 10 {
+        pq_sig = crypto(
+            json!({"private_key":pq_signing["private_key"],"message":pq_message}),
+            "pq_sign",
+        )
+        .unwrap();
+    }
+    r.add(
+        "crypto (native)",
+        n / 10,
+        "ML-DSA-65 sign",
+        ms(start.elapsed()) * 1000.0 / (n / 10) as f64,
+        "µs",
+        None,
+        "",
+    );
+    let start = Instant::now();
+    for _ in 0..n / 10 {
+        crypto(
+            json!({"public_key":pq_signing["public_key"],"message":pq_message,"signature":pq_sig["signature"]}),
+            "pq_verify",
+        )
+        .unwrap();
+    }
+    r.add(
+        "crypto (native)",
+        n / 10,
+        "ML-DSA-65 verify",
+        ms(start.elapsed()) * 1000.0 / (n / 10) as f64,
+        "µs",
+        None,
+        "",
+    );
     let message = json!({"context":ctx,"grant":grant});
     let start = Instant::now();
     let mut sig = Value::Null;
