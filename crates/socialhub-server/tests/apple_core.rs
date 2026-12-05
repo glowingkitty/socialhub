@@ -415,3 +415,99 @@ fn apple_name_only_guests_connect_by_private_name() {
         assert_eq!(found, 0, "{name}");
     }
 }
+
+/// An account on the Apple bridge, signed up with the same ops the app sends.
+fn account(s: &System, name: &str) -> AppleCore {
+    let mut core = AppleCore::new(&s.base).unwrap();
+    let address = email(s, name);
+    let sent = ok(&mut core, "email_code", json!({"email":address}));
+    let id = sent["verification_id"].as_str().unwrap().to_owned();
+    let code = mailbox_code(&id);
+    ok(
+        &mut core,
+        "signup",
+        json!({"email":address,"username":name,"password":PASSWORD,"verification_id":id,"code":code}),
+    );
+    core
+}
+
+/// A voice message exactly as the iOS app sends it (`LiveSession.sendFiles`): `media_begin` with
+/// `file: true`, `media_upload_part` two chunks at a time, then `chat_send_media` with the
+/// duration in seconds (a fraction) and the 64-bar waveform as numbers. The receiver gets the
+/// waveform and the same bytes (Marco, 5 Dec 2026: a 7 s voice message from the app showed no
+/// waveform and "Not sent").
+#[test]
+fn apple_voice_message_reaches_the_receiver_with_its_waveform() {
+    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    let mut ari = account(&s, "ari_voice");
+    let mut bo = account(&s, "bo_voice");
+    let code = ok(&mut ari, "connection_code", json!({}));
+    ok(&mut bo, "connection_scan", json!({"token":code["token"]}));
+    let requests = ok(&mut ari, "connection_requests", json!({}));
+    let request = requests
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["direction"] == "incoming")
+        .unwrap()
+        .clone();
+    ok(&mut ari, "connection_accept", json!({"id":request["id"]}));
+    let bo_id = ok(&mut bo, "status", json!({}))["device_id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let chat = ok(&mut ari, "chat_create", json!({"peer_id":bo_id}))["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    ok(&mut ari, "chat_send", json!({"id":chat,"text":"hi"}));
+
+    let mut audio = b"\x00\x00\x00\x1cftypM4A \x00\x00\x00\x00M4A mp42isom".to_vec();
+    audio.extend((0..105_000u32).map(|i| (i.wrapping_mul(2_654_435_761) >> 13) as u8));
+    let begun = ari
+        .call(
+            "media_begin",
+            &json!({"chat":chat,"file":true}),
+            Some(&audio),
+        )
+        .unwrap_or_else(|e| panic!("media_begin: {e:#}"));
+    let handle = begun["handle"].as_str().unwrap().to_owned();
+    let mut done = 0;
+    loop {
+        let part = ok(
+            &mut ari,
+            "media_upload_part",
+            json!({"handle":handle,"first":done,"count":2}),
+        );
+        done = part["done"].as_u64().unwrap();
+        if part["complete"] == true {
+            break;
+        }
+    }
+    let waveform: Vec<Value> = (0..64).map(|i| json!((i * 37) % 256)).collect();
+    let sent = ok(
+        &mut ari,
+        "chat_send_media",
+        json!({"id":chat,"text":"","reply_to":null,"media":[{
+            "handle":handle,"kind":"audio","duration":7.034_013_605_442_177,
+            "waveform":waveform,"mime":"audio/mp4","filename":"Voice message.m4a"}]}),
+    );
+    let message = sent["id"].as_str().unwrap().to_owned();
+
+    let messages = ok(&mut bo, "chat_messages", json!({"id":chat}));
+    let got = messages
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|m| m["id"] == message.as_str())
+        .unwrap_or_else(|| panic!("{messages}"))
+        .clone();
+    let item = &got["media"][0];
+    assert_eq!(item["kind"], "audio", "{got}");
+    assert_eq!(item["waveform"].as_array().unwrap().len(), 64, "{got}");
+    assert_eq!(item["duration"], 7.034, "{got}");
+    let bytes = bo
+        .chat_media(&chat, &message, 0, "full")
+        .unwrap_or_else(|e| panic!("chat_media: {e:#}"));
+    assert_eq!(bytes, audio);
+}
