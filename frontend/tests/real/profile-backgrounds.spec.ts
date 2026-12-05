@@ -105,7 +105,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
   await expect(pictures.getByText('Private · seen by people you’ve met')).toBeVisible();
   await expect(pictures.getByLabel('Choose a private photo')).toBeAttached();
   await pictures.getByRole('button', { name: 'Public', exact: true }).click();
-  await expect(pictures.getByRole('heading', { name: 'Public · seen by everyone' })).toBeVisible();
+  await expect(pictures.getByText('Public · seen by everyone')).toBeVisible();
   await expect(pictures.getByLabel('Choose a public photo')).toBeAttached();
   await page.keyboard.press('Escape');
   await expect(pictures).toHaveCount(0);
