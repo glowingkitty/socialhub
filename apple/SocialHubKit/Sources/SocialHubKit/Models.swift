@@ -384,6 +384,9 @@ public struct ChatMedia: Codable, Hashable, Sendable {
     public var mime: String?
     /// Voice messages: 0…255 bars computed on the sender's device.
     public var waveform: [Int]? = nil
+    /// Voice messages: the transcript made on the sender's device and sent encrypted with the
+    /// audio (docs/specs/voice-transcription.md); nil when the sender had none.
+    public var transcript: VoiceTranscript? = nil
     /// Files: bytes.
     public var size: Int? = nil
     /// Files on this device by size (`thumb`, `feed`, `full`, `poster`): absolute paths of a just

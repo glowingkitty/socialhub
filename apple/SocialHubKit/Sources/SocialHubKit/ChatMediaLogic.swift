@@ -150,6 +150,7 @@ public extension DemoState {
             var entry = ChatMedia(kind: item.kind == .audio ? .audio : .file, width: 1, height: 1, duration: item.duration,
                                   filename: item.filename, mime: item.mime, stored: ["full": name])
             entry.waveform = item.waveform
+            entry.transcript = item.transcript
             entry.size = item.data.count
             media.append(entry)
         }
