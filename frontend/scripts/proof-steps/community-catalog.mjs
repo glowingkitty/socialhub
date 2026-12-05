@@ -14,7 +14,7 @@ export default async function steps(page, { caption, checkpoint }) {
   caption("Events: upcoming community events from the spaces' own calendars");
   await pause(page, 1600);
   await checkpoint?.("events");
-  await page.getByRole("button", { name: /^View / }).filter({ visible: true }).first().click();
+  await page.locator(".gathering").filter({ visible: true }).first().click();
   caption("A community listing: no creator, a link to its source");
   await pause(page, 1800);
   await checkpoint?.("event-detail");
@@ -22,7 +22,7 @@ export default async function steps(page, { caption, checkpoint }) {
   caption("Spaces: hackerspaces, makerspaces, fab labs and queer centres nearby");
   await pause(page, 1600);
   await checkpoint?.("spaces");
-  await page.getByRole("button", { name: /^View / }).filter({ visible: true }).first().click();
+  await page.locator(".gathering").filter({ visible: true }).first().click();
   caption("Each space names its sources and their licences");
   await pause(page, 1800);
   await checkpoint?.("space-detail");
