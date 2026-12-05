@@ -50,8 +50,9 @@ fn every_account_publishes_a_verified_immutable_pq_identity() {
         )),
         identity
     );
-    // Everyone else sees it with the public identity.
-    let mut b = s.user_adapter("pq_viewer", false, "openmls-pq");
+    // Everyone else sees it with the public identity (strangers' profiles need a validated
+    // paid profile to view).
+    let mut b = s.user_adapter("pq_viewer", true, "openmls-pq");
     assert_eq!(b.person(&me).unwrap()["pq"], identity);
 
     // Once set it can't be dropped (a downgrade) or replaced, even by the account itself.
@@ -100,8 +101,10 @@ fn grants_are_hybrid_and_a_server_that_hides_the_pq_identity_cannot_downgrade_th
         .wrap_for(&classical, &json!(encoded([7u8; 32])), &json!({"t":1}))
         .unwrap();
     assert_eq!(grant["v"], 2);
+    // A different receiving key for b (not a's own: that one only ever seals to a).
     let mut swapped = classical.clone();
-    swapped["receiving_public_key"] = a.bundle["receiving_public_key"].clone();
+    swapped["receiving_public_key"] =
+        crypto(json!({}), "receiving_keypair").unwrap()["public_key"].clone();
     fail(
         a.wrap_for(&swapped, &json!(encoded([7u8; 32])), &json!({"t":1})),
         "identity_changed",
