@@ -102,7 +102,7 @@ test('backgrounds: signup step, own-profile sheets, rejections, who sees which b
   // Tapping the own picture opens the fullscreen viewer; Escape closes it.
   await header(page).getByRole('button', { name: 'Change profile pictures' }).click();
   const pictures = page.getByRole('dialog', { name: 'Profile pictures' });
-  await expect(pictures.getByRole('heading', { name: 'Private · seen by people you’ve met' })).toBeVisible();
+  await expect(pictures.getByText('Private · seen by people you’ve met')).toBeVisible();
   await expect(pictures.getByLabel('Choose a private photo')).toBeAttached();
   await pictures.getByRole('button', { name: 'Public', exact: true }).click();
   await expect(pictures.getByRole('heading', { name: 'Public · seen by everyone' })).toBeVisible();

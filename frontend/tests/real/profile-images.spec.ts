@@ -113,21 +113,26 @@ test('signup photos: rejections, a private and a public photo, edit profile and 
   const own = page.getByRole('button', { name: 'Your profile', exact: true });
   await expect(own.locator('img')).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
 
-  // Edit profile: both photos are there; the public one can be removed and added again.
+  // The picture sheet (no Edit profile button since 5 Dec 2026): both photos are there; the
+  // public one can be removed and added again.
   await own.click();
   const details = page.getByRole('region', { name: 'Profile details' });
   await expect(details.getByRole('img', { name: a.username })).toHaveAttribute('src', /^blob:/);
-  await details.getByRole('button', { name: 'Edit profile' }).click();
-  const edit = page.getByRole('dialog', { name: 'Edit profile' });
-  await expect(edit.getByRole('img', { name: 'Your private photo' })).toBeVisible();
-  await expect(edit.getByRole('img', { name: 'Your public photo' })).toBeVisible();
+  await expect(details.getByRole('button', { name: 'Edit profile' })).toHaveCount(0);
+  await details.getByRole('button', { name: 'Change profile pictures' }).click();
+  const edit = page.getByRole('dialog').filter({ has: page.getByRole('group', { name: 'Picture audience' }) });
+  const audience = edit.getByRole('group', { name: 'Picture audience' });
+  await audience.getByRole('button', { name: 'Private', exact: true }).click();
+  await expect(edit.getByRole('img', { name: 'Your private photo' })).toBeVisible({ timeout: 30_000 });
+  await audience.getByRole('button', { name: 'Public', exact: true }).click();
+  await expect(edit.getByRole('img', { name: 'Your public photo' })).toBeVisible({ timeout: 30_000 });
   await edit.getByRole('button', { name: 'Remove public photo' }).click();
   await expect(edit.getByRole('img', { name: 'Your public photo' })).toHaveCount(0, { timeout: 30_000 });
   await choose(page, edit, 'Choose a public photo', 'landscape');
   await expect(edit.getByRole('img', { name: 'Your public photo' })).toBeVisible();
   await expect(edit.getByRole('button', { name: 'Remove public photo' })).toBeVisible({ timeout: 30_000 });
   await page.screenshot({ path: info.outputPath('edit-profile-photos.png') });
-  await edit.getByRole('button', { name: 'Close edit profile' }).click();
+  await edit.getByRole('button', { name: 'Close', exact: true }).first().click();
 
   // A connection sees the private photo (decrypted and verified against the check on their device).
   const b = account('viewer');
@@ -161,11 +166,13 @@ test('a guest has no profile photo controls', async ({ page }) => {
   // No photo: the generated avatar of the guest's public key (docs/specs/generated-avatars.md).
   await expect(details.locator('img.portrait')).toHaveAttribute('src', GENERATED);
   await expect(details.locator('.person-glyph')).toHaveCount(0);
-  await details.getByRole('button', { name: 'Edit profile' }).click();
-  const edit = page.getByRole('dialog', { name: 'Edit profile' });
-  // Guests have only their private name (no username until signup).
-  await expect(edit.getByRole('textbox', { name: 'Private name' })).toBeVisible();
-  await expect(edit.getByRole('textbox', { name: 'Username' })).toHaveCount(0);
+  // No Edit profile button and no picture controls; the private name is edited in About me.
+  await expect(details.getByRole('button', { name: 'Edit profile' })).toHaveCount(0);
+  await expect(details.getByRole('button', { name: 'Change profile pictures' })).toHaveCount(0);
+  await expect(details.locator('[data-edit-badge]')).toHaveCount(0);
+  await details.getByRole('tab', { name: 'About me', exact: true }).click();
+  await expect(page.getByTestId('name-private')).toBeVisible();
+  await expect(page.getByTestId('name-public')).toHaveCount(0);
   await expect(page.getByLabel(/Choose a (private|public) photo/)).toHaveCount(0);
   await expect(page.locator('.profile-image-picker')).toHaveCount(0);
 });
@@ -207,11 +214,12 @@ test('without a photo a connection sees the generated avatar, then the private p
     await page.goto('/#people');
     await page.getByRole('button', { name: 'Your profile', exact: true }).click();
     const details = page.getByRole('region', { name: 'Profile details' });
-    await details.getByRole('button', { name: 'Edit profile' }).click();
-    const edit = page.getByRole('dialog', { name: 'Edit profile' });
+    await details.getByRole('button', { name: 'Change profile pictures' }).click();
+    const edit = page.getByRole('dialog').filter({ has: page.getByRole('group', { name: 'Picture audience' }) });
+    await edit.getByRole('group', { name: 'Picture audience' }).getByRole('button', { name: 'Private', exact: true }).click();
     await choose(page, edit, 'Choose a private photo', 'face');
     await expect(edit.getByRole('button', { name: 'Remove private photo' })).toBeVisible({ timeout: 30_000 });
-    await edit.getByRole('button', { name: 'Close edit profile' }).click();
+    await edit.getByRole('button', { name: 'Close', exact: true }).first().click();
     await expect(details.getByRole('img', { name: a.username })).toHaveAttribute('src', /^blob:/, { timeout: 30_000 });
     // The top-bar button is hidden while the own profile is open; back on People it shows the photo.
     await page.goto('/#people');
