@@ -231,7 +231,6 @@ pub fn call_duration(seconds: u64) -> String {
 
 impl<T: Transport> Client<T> {
     fn call_archive_key(&mut self, chat: &str, epoch: &str) -> Result<Value> {
-        ensure!(self.hybrid_chat(chat), "call_needs_update");
         let index = (chat.to_owned(), epoch.to_owned());
         if let Some(key) = ARCHIVE_KEYS
             .lock()
@@ -240,6 +239,7 @@ impl<T: Transport> Client<T> {
         {
             return Ok(key);
         }
+        ensure!(self.hybrid_call_chat(chat)?, "call_needs_update");
         let key = self.archive_key(chat, epoch)?;
         if let Ok(mut keys) = ARCHIVE_KEYS.lock() {
             if keys.len() > 64 {
@@ -248,6 +248,16 @@ impl<T: Transport> Client<T> {
             keys.insert(index, key.clone());
         }
         Ok(key)
+    }
+    /// Call keys only come from chats on the hybrid MLS suite. A device with the chat's group
+    /// checks the group itself; one without it (a second device that only holds archive grants)
+    /// relies on the chat's suite as the server reports it, which only ever moves up
+    /// (`PUT /chats/{id}/adapter` is one-way), while the caller's device checked its own group.
+    fn hybrid_call_chat(&mut self, chat: &str) -> Result<bool> {
+        if self.state["groups"][chat].is_object() {
+            return Ok(self.hybrid_chat(chat));
+        }
+        Ok(self.get(&format!("/chats/{chat}"))?["adapter"] == "openmls-pq")
     }
     fn signal_key(&mut self, chat: &str, call: &str, epoch: &str) -> Result<Value> {
         let key = self.call_archive_key(chat, epoch)?;
@@ -282,17 +292,18 @@ impl<T: Transport> Client<T> {
     /// owns, whose members all have hybrid key packages, is re-established on it now (the same
     /// one-way step as a recovery; earlier messages stay readable). Anything else can't call yet.
     fn hybrid_for_call(&mut self, chat_id: &str) -> Result<()> {
-        if self.hybrid_chat(chat_id) {
+        if self.hybrid_call_chat(chat_id)? {
             return Ok(());
         }
         let info = self.get(&format!("/chats/{chat_id}"))?;
-        if info["owner_id"] == self.account["id"]
+        if self.state["groups"][chat_id].is_object()
+            && info["owner_id"] == self.account["id"]
             && self.adapter == "openmls-pq"
             && self.can_upgrade(&info)?
         {
             self.recover_chat(chat_id)?;
         }
-        ensure!(self.hybrid_chat(chat_id), "call_needs_update");
+        ensure!(self.hybrid_call_chat(chat_id)?, "call_needs_update");
         Ok(())
     }
 
