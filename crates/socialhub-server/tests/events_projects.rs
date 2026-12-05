@@ -896,7 +896,7 @@ fn similar_events_suggest_public_events_by_title_date_and_place() {
     );
     fail(
         reader.get(&format!("/events/similar?q={tok}&lat_e6=52000000")),
-        "400",
+        "422: invalid_event_place",
     );
 
     // Signed out: the same rules in the public catalog shape, without media manifests.
