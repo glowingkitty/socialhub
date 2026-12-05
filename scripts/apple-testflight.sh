@@ -149,6 +149,17 @@ else
 fi
 api_url="${SOCIALHUB_API_URL:-https://socialhub-api.glowingkitty.com/api}"
 [[ "$api_url" == https://* ]] || die "SOCIALHUB_API_URL must be https"
+# xcodegen rewrites these from apple/project.yml on every run (a Simulator check that ran before
+# this one leaves them changed); they are regenerated below, so put them back first. Any other
+# change still stops the release.
+for generated in apple/SocialHub/SocialHub.entitlements apple/SocialHub/SocialHub-macOS.entitlements apple/SocialHub/Info.plist; do
+  git ls-files --error-unmatch "$generated" >/dev/null 2>&1 && ! git diff --quiet -- "$generated" \
+    && { git checkout -- "$generated"; say "restored generated $generated"; }
+done
+for generated in apple/SocialHubWatch/Info.plist; do
+  git ls-files --error-unmatch "$generated" >/dev/null 2>&1 || [[ ! -f "$generated" ]] \
+    || { rm -f -- "$generated"; say "removed generated $generated"; }
+done
 [[ -z "$(git status --porcelain)" ]] || { git status --short | head -20; die "working tree is not clean"; }
 # Reuse the current framework only if a completed core build produced all its slices
 # from the same Rust sources and SDK headers as this release.
