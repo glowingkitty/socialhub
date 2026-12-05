@@ -452,9 +452,11 @@ fn apple_voice_message_reaches_the_receiver_with_its_waveform() {
         .unwrap()
         .clone();
     ok(&mut ari, "connection_accept", json!({"id":request["id"]}));
-    let bo_id = ok(&mut bo, "status", json!({}))["device_id"]
+    ok(&mut bo, "peer_cards_sync", json!({}));
+    let rows = ok(&mut ari, "connections", json!({}));
+    let bo_id = rows[0]["peer"]["id"]
         .as_str()
-        .unwrap()
+        .unwrap_or_else(|| panic!("{rows}"))
         .to_owned();
     let chat = ok(&mut ari, "chat_create", json!({"peer_id":bo_id}))["id"]
         .as_str()
