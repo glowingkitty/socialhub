@@ -72,6 +72,7 @@ serve an older version of the same owner (rollback); readers cannot tell.
 | `home_address` | the contact `home_address` place (`label`, optional `street`, `housenumber`, `postcode`, `city`, `country`, coordinates) |
 | `note` | text, ≤ 2,000 characters |
 | `interests` | private interests `{"ids":[…],"custom":[…]}`: ≤ 30 unique ids `[a-z0-9_]{2,40}`, ≤ 5 custom tags by the tag rule (docs/specs/interests.md), unique by folded text; empty sets are dropped |
+| `story` | the About me story's private items (below): ≤ 12, each `{"id", "kind", …, "after"?}`; an empty list is dropped |
 
 ## Ops (web worker and Apple bridge)
 
@@ -184,6 +185,64 @@ The token travels in the query string; it is valid for at most 30 seconds and do
 | --- | --- | --- | --- | --- |
 | Profile fetches (code or peer id; counted before the code is checked) | 10/min, 100/h, 500/day | 20/min, 200/h, 1,000/day | 60/min, 600/h, 3,000/day | `profile_rate_limited` |
 | Profile versions published | 5/min, 60/h, 200/day | 10/min, 120/h, 500/day | — | `profile_rate_limited` |
+
+## About me story (owner request, 5 Dec 2026)
+
+About me on your profile tells a little story about you, below the description and home city
+(own view: before your names and interests; others: after the about text). It is inspired by
+prompt cards in dating apps, but aimed at meeting in person and real friendships. Up to **12
+items** in **one free order**, mixed:
+
+- **Prompt card**: a starting phrase from the curated catalog `frontend/src/lib/story-prompts.json`
+  (36 original prompts such as "I'm happiest when…", "Ask me about…", "You'll find me at…"; ids
+  never change; a retired prompt keeps working on old cards) and an answer of 1–250 characters.
+- **Linked project**: one of your own projects, shown as a small card that opens the project.
+- **Highlighted photos**: 1–6 of your own image posts, shown as squares; a tap opens the post.
+
+Items are added with **+ Prompt / + Project / + Photos**, edited, deleted, and reordered by
+dragging the handle, with **Move up / Move down**, or with ↑/↓ on the handle. Every change saves
+at once.
+
+**Visibility per item** (decision): each item is either for **People you've met** (the default)
+or for **Everyone**.
+
+- *People you've met* items are the private profile's shared field `story`, end-to-end
+  encrypted with the rest of it (above). Connections, and anyone who scanned your QR code, open it
+  on their device; the server never sees the answers.
+- *Everyone* items are `accounts.public_profile.story`, saved with `PUT /me/public-profile`
+  (`story`; like the other fields, a request without `story` keeps it, `[]` clears it). Every new or
+  changed answer goes through the same guideline check as the public about text, with the prompt
+  as context, and the same friendly errors (`about_guidelines`, `about_check_unavailable`); a
+  refusal saves nothing and gives no strike. A public item may only link your **own public
+  project** or **own public posts** (`story_item_not_public`), so a public profile never names
+  something private. Guests have no public profile, so all their items are private.
+
+**One order, two lists.** The public list is stored in order. A private item carries `after`, the
+id of the public item it follows (none: at the start); the owner's apps split the single order into
+both lists on save and merge them on load. Anchors instead of positions keep the public list free
+of gaps, so strangers can't tell how many private items exist. A private item whose anchor is gone
+goes to the end.
+
+**Who sees what.** The owner and connections see the public and private items merged; strangers,
+the public People profile and your own public view see the public items in order. Projects and
+photos are stored as ids only: each viewer resolves them through the normal access path (the
+person's projects and posts as that viewer may see them), so a met-only post never appears to a
+stranger, and anything missing or no longer visible is skipped silently. An empty story shows
+nothing on someone else's profile.
+
+**Item shape** (public and private): `{"id": "[a-z0-9]{4,32}", "kind": "prompt", "prompt": "<catalog
+id>", "answer": "…"}`, `{"id", "kind": "project", "project": "<uuid>"}` or `{"id", "kind": "photos",
+"posts": ["<uuid>", …]}`; private items may add `"after": "<item id>"`. Ids are unique per list,
+post ids unique per item. The server validates public items (`invalid_story`, `too_many_story_items`,
+`unknown_story_prompt`, `invalid_story_answer`); the core validates private items with the same
+rules on input and on every decrypted profile. A full private story of the longest answers fits the
+plaintext cap next to the largest photo and note; beyond that, `private_profile_too_large`.
+
+Code: `crates/socialhub-server/src/about_story.rs`, `crates/socialhub-client-core/src/about_story.rs`,
+web `lib/about-story.ts`, `components/OwnStory.tsx`, `components/StoryView.tsx`, Apple
+`SocialHubKit/AboutStory.swift`, `Features/Profile/StoryViews.swift`. Tests:
+`crates/socialhub-server/tests/about_story.rs`, `frontend/tests/flows/about-story.spec.ts`,
+`frontend/tests/real/about-story.spec.ts`, `AboutStoryTests.swift`, `AboutStoryUITests.swift`.
 
 ## Revocation
 

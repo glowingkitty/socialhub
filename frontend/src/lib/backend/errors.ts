@@ -28,6 +28,12 @@ const FRIENDLY: Record<string, string> = {
   invalid_public_about: "Keep the public text to 500 characters.",
   invalid_public_link: "That link can’t be shown publicly. Use an https:// link.",
   too_many_public_links: "You can show up to 8 ways to reach you publicly.",
+  // About me story (lib/about-story.ts).
+  story_item_not_public: "Only your public projects and public posts can be shown to everyone. Choose People you’ve met for this one.",
+  too_many_story_items: "Your story can have up to 12 items.",
+  invalid_story_answer: "Write an answer of up to 250 characters.",
+  unknown_story_prompt: "That prompt isn’t available any more. Pick another one.",
+  invalid_story: "That story item can’t be saved. Remove it and add it again.",
   private_profile_too_large: "That’s too much text for your profile. Shorten it a little.",
   message_rate_limited: "You’re sending messages very fast. Try again in a moment.",
   connection_rate_limited: "You’ve sent a lot of connection requests today. Try again tomorrow.",

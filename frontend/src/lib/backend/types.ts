@@ -30,6 +30,8 @@ export interface SharedProfile {
   note?: string | null;
   /** Private interests (end-to-end encrypted with the rest of the private profile). */
   interests?: { ids?: string[]; custom?: string[] } | null;
+  /** About me story: the private items, anchored to the public item they follow (lib/about-story.ts). */
+  story?: import("../about-story").WireStoryItem[] | null;
 }
 
 /** `status` from the core: who is signed in on this device. */
@@ -416,7 +418,7 @@ export interface PublicLink { platform: "signal" | "telegram" | "whatsapp" | "in
  * The public profile. On save every field is optional: a field left out keeps its value, null or
  * empty clears it. `about` is checked against the community guidelines before it is saved.
  */
-export interface PublicProfileFields { name: string | null; city: string | null; city_point: [number, number] | null; username?: string | null; about?: string | null; links?: PublicLink[] }
+export interface PublicProfileFields { name: string | null; city: string | null; city_point: [number, number] | null; username?: string | null; about?: string | null; links?: PublicLink[]; /** About me story: the public items in order (each answer checked before it is saved). */ story?: import("../about-story").WireStoryItem[] }
 export interface DiscoverySettings { listed: boolean; message_requests: boolean }
 export interface MessageRequestsBackend {
   /** `personId`: "acct:<id>". Sending again returns the same request. */

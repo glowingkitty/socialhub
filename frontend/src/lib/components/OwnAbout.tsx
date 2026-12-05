@@ -18,6 +18,7 @@ import { useStore } from "#lib/store";
 import type { CorePlace, PublicProfileFields } from "#lib/backend/types";
 import AboutField, { GlobeIcon, LockIcon } from "./AboutField";
 import OwnSharedProfile from "./OwnSharedProfile";
+import OwnStory from "./OwnStory";
 import InterestsEditor from "./InterestsEditor";
 import InterestChips from "./InterestChips";
 import { ownMatchKeys, visibleInterests } from "#lib/interests";
@@ -103,6 +104,9 @@ export default function OwnAbout({ account, nameEditor }: Props) {
             }} />
         ) : null}
       </section>
+
+      {/* The About me story: prompt cards, a project and photos in one order (OwnStory.tsx). */}
+      <OwnStory api={api} />
 
       <section className="own-about-group sc-profilepage panel stack" aria-label="Your name" data-component="OwnAbout">
         <h2>Your name</h2>

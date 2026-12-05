@@ -61,6 +61,8 @@ import HomeAddressInput from "#lib/components/HomeAddressInput";
 import ProfileCards from "#lib/components/ProfileCards";
 import PrivateMessengers from "#lib/components/PrivateMessengers";
 import OwnAbout from "#lib/components/OwnAbout";
+import StoryView from "#lib/components/StoryView";
+import { mergeStory } from "#lib/about-story";
 import LegacyPicturePrompt from "#lib/components/LegacyPicturePrompt";
 import { useAvatarSrc } from "#lib/use-avatar-src";
 import PublicLinks from "#lib/components/PublicLinks";
@@ -611,6 +613,11 @@ export default function ProfilePage({
                       </p>
                     ) : null}
                   </section>}
+                  {/* The About me story after the about text: public items for everyone, private ones for connections (lib/about-story.ts). */}
+                  {ownEditable || guestSample ? null : (
+                    <StoryView personId={person.id} label={own ? "My story" : `${person.name.split(" ")[0]}’s story`}
+                      items={mergeStory(person.publicStory, connectedView && !own ? person.privateStory : [])} />
+                  )}
                   {!own && !publicProfile && !guestSample && relationOf(person) !== "other" ? (
                     <ProfileCards ref={metHere} person={person} />
                   ) : null}

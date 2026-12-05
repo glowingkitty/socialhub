@@ -1,0 +1,353 @@
+/* About me story (StoryView.tsx, OwnStory.tsx). Native: StoryViews.swift. */
+.about-story[data-component="StoryView"] {
+  display: grid;
+  gap: 12px;
+}
+.story-list[data-component="StoryView"],
+.story-list[data-component="OwnStory"] {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.story-card[data-component="StoryView"] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  box-shadow: var(--shadow);
+}
+.story-prompt-text[data-component="StoryView"] {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.story-answer[data-component="StoryView"] {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* The linked project: a small card that opens the project. */
+.story-project[data-component="StoryView"] {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 10px;
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease, background-color 160ms ease;
+}
+.story-project[data-component="StoryView"] img,
+.story-project-blank[data-component="StoryView"] {
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 14px;
+  object-fit: cover;
+}
+.story-project-blank[data-component="StoryView"] {
+  background: linear-gradient(135deg, var(--accent), var(--accent-soft, var(--accent)));
+  opacity: 0.75;
+}
+.story-project-text[data-component="StoryView"] {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+.story-project-text[data-component="StoryView"] small {
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+.story-project-text[data-component="StoryView"] strong {
+  font-size: 1rem;
+}
+.story-project-description[data-component="StoryView"] {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Highlighted photos: squares, up to three per row. */
+.story-photos[data-component="StoryView"] {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.story-photos.count-1[data-component="StoryView"] { grid-template-columns: minmax(0, 1fr); max-width: 260px; }
+.story-photos.count-2[data-component="StoryView"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.story-photo[data-component="StoryView"] {
+  display: block;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 16px;
+  background: var(--surface-soft, #0000000a);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+.story-photo[data-component="StoryView"] img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@media (hover: hover) {
+  .story-project[data-component="StoryView"]:hover,
+  .story-photo[data-component="StoryView"]:hover { transform: translateY(-1px); }
+}
+.story-project[data-component="StoryView"]:active,
+.story-photo[data-component="StoryView"]:active { transform: scale(0.98); }
+.story-project[data-component="StoryView"]:focus-visible,
+.story-photo[data-component="StoryView"]:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-project[data-component="StoryView"],
+  .story-photo[data-component="StoryView"] { transition: none; }
+}
+
+/* ----- Editor (OwnStory.tsx) ----- */
+.story-hint[data-component="OwnStory"] {
+  margin: -6px 0 0;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+.story-row[data-component="OwnStory"] {
+  display: grid;
+  gap: 8px;
+  position: relative;
+  transition: transform 200ms ease;
+}
+.story-row.dragging[data-component="OwnStory"] {
+  z-index: 2;
+  transition: none;
+}
+.story-row.dragging[data-component="OwnStory"] .story-card {
+  box-shadow: 0 12px 28px #0003;
+}
+.story-row-bar[data-component="OwnStory"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.story-tools[data-component="OwnStory"] {
+  display: inline-flex;
+  flex: none;
+  gap: 6px;
+  margin-left: auto;
+}
+.story-visibility[data-component="OwnStory"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.story-tool[data-component="OwnStory"],
+.story-choice[data-component="OwnStory"],
+.story-segment[data-component="OwnStory"] button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 0.8125rem;
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: transform 140ms ease, background-color 140ms ease, border-color 140ms ease;
+}
+.story-tool[data-component="OwnStory"]:disabled { opacity: 0.4; cursor: default; box-shadow: none; }
+.story-tool.handle[data-component="OwnStory"] {
+  cursor: grab;
+  touch-action: none;
+}
+.story-row.dragging .story-tool.handle[data-component="OwnStory"] { cursor: grabbing; }
+.story-tool.danger[data-component="OwnStory"] { color: var(--danger, #b3261e); }
+@media (hover: hover) {
+  .story-tool[data-component="OwnStory"]:not(:disabled):hover,
+  .story-choice[data-component="OwnStory"]:hover,
+  .story-segment[data-component="OwnStory"] button:hover { background: var(--surface-soft, #0000000a); }
+}
+.story-tool[data-component="OwnStory"]:not(:disabled):active,
+.story-choice[data-component="OwnStory"]:active,
+.story-segment[data-component="OwnStory"] button:active { transform: scale(0.96); }
+.story-tool[data-component="OwnStory"]:focus-visible,
+.story-choice[data-component="OwnStory"]:focus-visible,
+.story-segment[data-component="OwnStory"] button:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: 1px;
+}
+.story-add[data-component="OwnStory"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.story-missing[data-component="OwnStory"] {
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px dashed var(--line);
+  border-radius: 16px;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+/* The add / edit form. */
+.story-form[data-component="OwnStory"] {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border: 1.5px solid var(--accent);
+  border-radius: 20px;
+  background: var(--surface);
+}
+.story-form[data-component="OwnStory"] h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+.story-form[data-component="OwnStory"] textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px 10px;
+  border: 1.5px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  font-size: 1rem;
+  resize: vertical;
+}
+.story-form[data-component="OwnStory"] textarea:focus-visible { border-color: var(--accent); outline: none; }
+.story-prompts[data-component="OwnStory"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  padding: 2px;
+}
+.story-choice[aria-pressed="true"][data-component="OwnStory"],
+.story-segment[data-component="OwnStory"] button[aria-checked="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--inverse, #fff);
+}
+.story-picked[data-component="OwnStory"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+.story-segment[data-component="OwnStory"] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.story-form-row[data-component="OwnStory"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.story-count[data-component="OwnStory"] {
+  margin-right: auto;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+.story-label[data-component="OwnStory"] {
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.story-pick-projects[data-component="OwnStory"] {
+  display: grid;
+  gap: 8px;
+}
+.story-pick-projects[data-component="OwnStory"] .story-choice {
+  justify-content: flex-start;
+  border-radius: 14px;
+  padding: 8px 12px;
+  text-align: left;
+}
+.story-pick-photos[data-component="OwnStory"] {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  gap: 6px;
+}
+.story-pick-photo[data-component="OwnStory"] {
+  position: relative;
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 3px solid transparent;
+  border-radius: 14px;
+  background: var(--surface-soft, #0000000a);
+  box-shadow: var(--shadow);
+  cursor: pointer;
+  transition: transform 140ms ease, border-color 140ms ease;
+}
+.story-pick-photo[data-component="OwnStory"] img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.story-pick-photo[aria-pressed="true"][data-component="OwnStory"] { border-color: var(--accent); }
+.story-pick-photo[data-component="OwnStory"]:disabled { opacity: 0.35; cursor: default; }
+.story-pick-photo[data-component="OwnStory"]:active { transform: scale(0.97); }
+.story-pick-photo[data-component="OwnStory"]:focus-visible { outline: 3px solid var(--ink); outline-offset: 1px; }
+.story-pick-mark[data-component="OwnStory"] {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--inverse, #fff);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+.story-status[data-component="OwnStory"] {
+  min-height: 1em;
+  margin: 0;
+  color: var(--success, var(--muted));
+  font-size: 0.75rem;
+}
+.story-status[role="alert"][data-component="OwnStory"] { color: var(--danger, #b3261e); }
+.story-status[data-component="OwnStory"]:empty { min-height: 0; }
+@media (prefers-reduced-motion: reduce) {
+  .story-row[data-component="OwnStory"],
+  .story-tool[data-component="OwnStory"],
+  .story-choice[data-component="OwnStory"],
+  .story-pick-photo[data-component="OwnStory"] { transition: none; }
+}

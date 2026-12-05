@@ -216,6 +216,8 @@ async function refreshPeerInterests() {
       if (person.privateAbout !== about) person.privateAbout = about;
       const city = shared.home_city?.name?.trim() || undefined;
       if (person.privateHomeCity !== city) person.privateHomeCity = city;
+      // Their About me story's private items (lib/about-story.ts).
+      if (JSON.stringify(person.privateStory ?? []) !== JSON.stringify(shared.story ?? [])) person.privateStory = shared.story ?? [];
     } catch {
       // No key yet (no peer card) or nothing published: keep what is shown, retry soon.
       peerInterestsAt.set(person.id, now - PEER_INTERESTS_MS + PEER_INTERESTS_RETRY_MS);
