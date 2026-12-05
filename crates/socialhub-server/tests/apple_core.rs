@@ -561,7 +561,11 @@ fn upload_photo(core: &mut AppleCore, rgb: [u8; 3]) -> String {
 /// show yet" after creating one).
 #[test]
 fn apple_projects_reach_the_own_tab_connections_and_not_strangers() {
-    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    let s = System::configured(|settings| {
+        settings.anonymous_pow_bits = 0;
+        settings.moderation.provider = "mock".into();
+        settings.ai_detection.provider = "mock".into();
+    });
     let mut ari = account(&s, "ari_projects");
     let mut bo = account(&s, "bo_projects");
     let mut cem = account(&s, "cem_projects");
