@@ -7,18 +7,25 @@
 const pause = (page, ms) => page.waitForTimeout(ms);
 
 export default async function steps(page, { caption, checkpoint }) {
-  await page.goto(page.url().replace(/[?#].*$/, "") + "?call=incoming&caller=Lena&transcribe=2#chats");
+  const base = page.url().replace(/[?#].*$/, "");
+  // A call where nobody has asked yet (the component preview): the greyed-out toggle explains.
+  await page.goto(base.replace(/\/$/, "") + "/dev/preview/CallScreen?chrome=0&variant=active");
+  const call = page.getByRole("dialog", { name: "Call with Lena" });
+  await call.locator(".call-transcribe").waitFor();
+  caption("The web shows Transcribe greyed out: transcription runs only in the app");
+  await pause(page, 900);
+  await checkpoint?.("web-start-disabled");
+  await call.locator(".call-transcribe").click();
+  await call.locator("#call-transcribe-note").waitFor();
+  caption("A tap says why and links to the app; this browser can still allow");
+  await pause(page, 1800);
+  await checkpoint?.("web-explains");
+  await page.goto(base + "?call=incoming&caller=Lena&transcribe=2#chats");
   await page.getByRole("alertdialog").waitFor();
   await page.getByRole("button", { name: "Accept call from Lena" }).click();
   const screen = page.getByRole("dialog", { name: "Call with Lena" });
   await screen.locator(".call-status").filter({ hasText: /^0:0\d$/ }).waitFor({ timeout: 10_000 });
-  caption("The web shows Transcribe greyed out: transcription runs only in the app");
-  await pause(page, 500);
-  await checkpoint?.("web-start-disabled");
-  await screen.getByRole("button", { name: "Transcribe" }).click();
-  caption("A tap says why and links to the app; this browser can still allow");
-  await pause(page, 1400);
-  await checkpoint?.("web-explains");
+  caption("In a call, Lena's app asks to transcribe");
   const prompt = screen.getByRole("alertdialog", { name: "Allow this call to be transcribed on device?" });
   await prompt.waitFor({ timeout: 8000 });
   caption("Lena turns it on in her app: everyone else is asked first");
