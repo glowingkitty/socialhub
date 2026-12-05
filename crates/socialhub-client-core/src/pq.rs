@@ -256,10 +256,15 @@ impl<T: Transport> Client<T> {
         }
         for id in people {
             let pinned = self.state["peers"][id].clone();
+            // Someone not pinned and not visible (e.g. a guest account asking) can't be in a
+            // chat with us anyway: keep the hybrid suite and let the server give its answer.
             let person = if pinned.is_object() {
                 pinned
             } else {
-                self.person(id)?
+                match self.person(id) {
+                    Ok(p) => p,
+                    Err(_) => continue,
+                }
             };
             if !self.peer_has_pq(&person) {
                 return Ok("openmls".into());
