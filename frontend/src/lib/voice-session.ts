@@ -16,6 +16,8 @@ import { MAX_VOICE_SECONDS, prepareVoice, startVoice, type PreparedChatFile, typ
 import { openPanel } from "./panels";
 import { notify } from "./demo";
 
+export const VOICE_LIMIT_NOTE = `Voice messages can be up to ${MAX_VOICE_SECONDS / 60} minutes. Yours is ready to send.`;
+
 export type VoicePhase = "starting" | "recording" | "paused" | "finishing";
 export interface VoiceLive {
   chatId: string;
@@ -131,7 +133,11 @@ function tick() {
   const live = state.live;
   if (!live || !recording || (live.phase !== "recording" && live.phase !== "paused")) return;
   const elapsed = recording.elapsed();
-  if (elapsed >= MAX_VOICE_SECONDS) { void stopRecording(); return; }
+  if (elapsed >= MAX_VOICE_SECONDS) {
+    // The soft limit: what was recorded stays as the preview, ready to send.
+    void stopRecording().then((preview) => { if (preview) notify(VOICE_LIMIT_NOTE); });
+    return;
+  }
   const paused = recording.paused();
   set({ live: { ...live, elapsed, phase: paused ? "paused" : "recording", levels: paused ? live.levels : [...live.levels.slice(-39), recording.level()] } });
 }
@@ -192,23 +198,26 @@ function endLive() {
   set({ live: null });
 }
 
-/** Stop: the recording becomes that chat's preview (play, delete or send). */
-export async function stopRecording(): Promise<void> {
+/** Stop: the recording becomes that chat's preview (play, delete or send); null if it failed. */
+export async function stopRecording(): Promise<VoicePreview | null> {
   const live = state.live;
   const current = recording;
-  if (!live || !current || live.phase === "finishing" || live.phase === "starting") return;
+  if (!live || !current || live.phase === "finishing" || live.phase === "starting") return null;
   const chunks = current.chunks();
   set({ live: { ...live, phase: "finishing" } });
   try {
     const prepared = await current.stop();
     endLive();
-    setPreview(live.chatId, { prepared, url: URL.createObjectURL(prepared.file) });
+    const preview = { prepared, url: URL.createObjectURL(prepared.file) };
+    setPreview(live.chatId, preview);
     void saveDraft({ chatId: live.chatId, title: live.title, mime: prepared.mime ?? current.mime, elapsed: prepared.duration ?? 0, chunks: [prepared.file], complete: true });
+    return preview;
   } catch (error) {
     endLive();
     // Keep what we have as a draft rather than losing it.
     void saveDraft({ chatId: live.chatId, title: live.title, mime: current.mime, elapsed: live.elapsed, chunks, complete: false });
     notify((error as Error).message || "The recording couldn’t be prepared.");
+    return null;
   }
 }
 

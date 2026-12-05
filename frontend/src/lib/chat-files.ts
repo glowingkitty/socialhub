@@ -13,8 +13,13 @@
 export const MAX_CHAT_FILE_BYTES = 100 * 1024 * 1024;
 /** Bars in a voice message's waveform. */
 export const WAVEFORM_BARS = 64;
-/** Longest voice message (the core accepts up to four hours; a chat note stays short). */
-export const MAX_VOICE_SECONDS = 15 * 60;
+/**
+ * Soft limit of a voice message: at 5:00 the recording stops by itself and stays as a preview,
+ * ready to send (nothing is lost). The core accepts up to four hours; a chat note stays short.
+ */
+export const MAX_VOICE_SECONDS = 5 * 60;
+/** The timer counts down ("0:30 left") for the last seconds before the soft limit. */
+export const VOICE_WARN_SECONDS = 30;
 
 export interface PreparedChatFile {
   id: string;
@@ -88,6 +93,22 @@ export function waveformOf(samples: Float32Array, bars = WAVEFORM_BARS): number[
   }
   const max = Math.max(...out, 1e-6);
   return out.map((v) => Math.round(Math.min(1, v / max) * 255));
+}
+
+/**
+ * The waveform resampled to `count` bars (the loudest of each slice), so it fits the space it has
+ * instead of being cut off or squeezed to nothing. Apple: `ChatFilesLogic.fit`.
+ */
+export function fitBars(bars: readonly number[], count: number): number[] {
+  if (!bars.length || count <= 0) return [];
+  if (count >= bars.length) return [...bars];
+  const out: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const start = Math.floor((i * bars.length) / count);
+    const end = Math.max(start + 1, Math.floor(((i + 1) * bars.length) / count));
+    out.push(Math.max(...bars.slice(start, end)));
+  }
+  return out;
 }
 
 /** Decode a recording on this device: its length and waveform. */

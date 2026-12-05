@@ -13,7 +13,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import Modal from "#lib/Modal";
 import { useStore } from "#lib/store";
 import { CHAT_MEDIA_DAYS, chatMediaBlob, chatMediaFilename, chatMediaUrl, mediaClock } from "#lib/chat-media";
-import { fileKind, formatBytes, isPdf, riskyFile, riskyWarning } from "#lib/chat-files";
+import { fileKind, fitBars, formatBytes, isPdf, riskyFile, riskyWarning } from "#lib/chat-files";
 import { notify } from "#lib/demo";
 import type { ChatMedia, Conversation, Message } from "#lib/types";
 import "./ChatFiles.css";
@@ -38,7 +38,21 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
   const duration = item.duration ?? 0;
   // The audio is decrypted when you first press play (the waveform is already in the message).
   const source = wanted ? chatMediaUrl(chat, message, index, "full") : null;
-  const bars = item.waveform?.length ? item.waveform : Array.from({ length: 48 }, () => 40);
+  // The sender's 64 bars, resampled to what fits (3 px bars, 2 px gaps), so the whole message
+  // shows on a phone instead of its end being cut off.
+  const wave = useRef<HTMLDivElement>(null);
+  const [fit, setFit] = useState(0);
+  useEffect(() => {
+    const element = wave.current;
+    if (!element || typeof ResizeObserver === "undefined") return;
+    const measure = () => setFit(Math.max(8, Math.floor((element.clientWidth + 2) / 5)));
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  const raw = item.waveform?.length ? item.waveform : Array.from({ length: 48 }, () => 40);
+  const bars = fit ? fitBars(raw, fit) : raw;
   const share = duration ? Math.min(1, time / duration) : 0;
   const mine = message.authorId === "me";
 
@@ -81,7 +95,7 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
           : playing ? <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 5h4v14H7zm6 0h4v14h-4z" /></svg>
           : <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z" /></svg>}
       </button>
-      <div className="cf-wave" role="slider" tabIndex={0} aria-label="Voice message position" aria-valuemin={0} aria-valuemax={Math.round(duration)}
+      <div ref={wave} className="cf-wave" role="slider" tabIndex={0} aria-label="Voice message position" aria-valuemin={0} aria-valuemax={Math.round(duration)}
         aria-valuenow={Math.round(time)} aria-valuetext={`${mediaClock(time)} of ${mediaClock(duration)}`}
         onPointerDown={(event) => { event.currentTarget.setPointerCapture(event.pointerId); scrub(event); }} onPointerMove={scrub} onKeyDown={keys}
         style={{ ["--played" as string]: `${share * 100}%` }} data-component="ChatFiles">

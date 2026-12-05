@@ -37,8 +37,13 @@ async function bigFile(path: string, size: number, head: string) {
   return path;
 }
 
+/** Hands-free recording, as keyboards and screen readers start it (a tap only shows "Hold to record"). */
+async function handsFree(page: Page) {
+  await page.getByRole('button', { name: 'Record a voice message' }).focus();
+  await page.keyboard.press('Enter');
+}
 async function record(page: Page, seconds: number) {
-  await page.getByRole('button', { name: 'Record a voice message' }).click();
+  await handsFree(page);
   await expect(page.getByRole('timer', { name: 'Recording time' })).toBeVisible({ timeout: 15_000 });
   await page.waitForTimeout(seconds * 1000);
   await page.getByRole('button', { name: 'Stop recording' }).click();
@@ -75,7 +80,8 @@ test('voice messages and 50 / 100 MB files between two accounts, one-to-one and 
     const voice = messages(bobPage).locator('.cf-voice').last();
     await expect(voice).toBeVisible({ timeout: 60_000 });
     // The sender's waveform came inside the encrypted message.
-    await expect(voice.locator('.cf-wave > span')).toHaveCount(64);
+    // The sender's waveform, resampled to the bubble's width (every bar visible, none cut off).
+    await expect.poll(() => voice.locator('.cf-wave > span').count()).toBeGreaterThanOrEqual(16);
     // Received on the web: transcripts are made on the device in the native app.
     await expect(voice.getByText(/Transcripts are made on your device in the SocialHub app/)).toBeVisible();
     await expect(bobPage.getByRole('button', { name: /Transcribe/ })).toHaveCount(0);

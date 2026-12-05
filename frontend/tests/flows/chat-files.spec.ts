@@ -25,6 +25,11 @@ async function fakeMicrophone(page: Page) {
     };
   });
 }
+/** Hands-free recording, as keyboards and screen readers start it (a tap only shows "Hold to record"). */
+async function handsFree(page: Page) {
+  await page.getByRole('button', { name: 'Record a voice message' }).focus();
+  await page.keyboard.press('Enter');
+}
 const log = (page: Page) => page.getByRole('log', { name: 'Messages' });
 async function open(page: Page, chat: RegExp) {
   await page.goto('/#chats');
@@ -32,7 +37,7 @@ async function open(page: Page, chat: RegExp) {
   await log(page).waitFor();
 }
 async function recordAndSend(page: Page, seconds = 2) {
-  await page.getByRole('button', { name: 'Record a voice message' }).click();
+  await handsFree(page);
   await expect(page.getByRole('timer', { name: 'Recording time' })).toBeVisible();
   await page.waitForTimeout(seconds * 1000);
   await page.getByRole('button', { name: 'Stop recording' }).click();
@@ -50,15 +55,22 @@ test('voice message: record, preview, send, and play with waveform, scrubbing an
   const mic = (await page.getByRole('button', { name: 'Record a voice message' }).boundingBox())!;
   expect(mic.x).toBeGreaterThan(sticker.x);
   // Cancel discards a recording.
-  await page.getByRole('button', { name: 'Record a voice message' }).click();
+  await handsFree(page);
   await page.getByRole('button', { name: 'Cancel recording' }).click();
   await expect(page.getByRole('textbox', { name: 'Message', exact: true })).toBeVisible();
 
   const player = await recordAndSend(page);
   await expect(player).toBeVisible();
-  // The waveform from the sender's device: 64 bars of different heights.
+  // The waveform from the sender's device (64 bars), resampled to fit the bubble: every bar is
+  // visible inside the waveform, none cut off, and they differ in height.
   const heights = await player.locator('.cf-wave > span').evaluateAll((bars) => bars.map((b) => (b as HTMLElement).style.height));
-  expect(heights).toHaveLength(64);
+  expect(heights.length).toBeGreaterThanOrEqual(16);
+  expect(heights.length).toBeLessThanOrEqual(64);
+  const fits = await player.locator('.cf-wave').evaluate((wave) => {
+    const box = wave.getBoundingClientRect();
+    return [...wave.children].every((bar) => { const r = bar.getBoundingClientRect(); return r.width >= 1.5 && r.left >= box.left - 0.5 && r.right <= box.right + 0.5; });
+  });
+  expect(fits).toBe(true);
   expect(new Set(heights).size).toBeGreaterThan(3);
   const slider = player.getByRole('slider', { name: 'Voice message position' });
   await expect(slider).toHaveAttribute('aria-valuemax', /^[1-3]$/);

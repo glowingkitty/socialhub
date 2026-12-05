@@ -35,8 +35,13 @@ async function openChat(page: Page, chat: RegExp) {
   // Only that chat's header (the closing chat's panel goes away).
   await expect(page.locator('.chat-header .partner strong')).toHaveText([new RegExp(name)]);
 }
+/** Hands-free recording, as keyboards and screen readers start it (a tap only shows "Hold to record"). */
+async function handsFree(page: Page) {
+  await page.getByRole('button', { name: 'Record a voice message' }).focus();
+  await page.keyboard.press('Enter');
+}
 async function startRecording(page: Page) {
-  await page.getByRole('button', { name: 'Record a voice message' }).click();
+  await handsFree(page);
   await expect(page.getByRole('timer', { name: 'Recording time' })).toBeVisible();
 }
 

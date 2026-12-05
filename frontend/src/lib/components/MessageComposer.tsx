@@ -8,11 +8,12 @@ import { easeInOut, reducedMotion } from "#lib/motion";
 import type { ChatMediaPolicy, LinkPreview, MessageSticker } from "#lib/types";
 import { canFetchLinkPreview, fetchLinkPreview, standaloneChatLink } from "#lib/link-preview";
 import { ownMessageSticker } from "#lib/sticker-library";
-import { formatBytes, MAX_CHAT_FILE_BYTES, type PreparedChatFile } from "#lib/chat-files";
+import { formatBytes, MAX_CHAT_FILE_BYTES, MAX_VOICE_SECONDS, VOICE_WARN_SECONDS, type PreparedChatFile } from "#lib/chat-files";
 import {
   cancelRecording, clearPreview, pauseRecording, restoreVoiceDraft, resumeRecording, showingChat, startRecording, stopRecording, useVoice,
-  type VoiceLive, type VoicePreview,
+  voiceState, type VoiceLive, type VoicePreview,
 } from "#lib/voice-session";
+import { holdOffset, holdOutcome, isTap, HOLD_CANCEL_PX, HOLD_LOCK_PX } from "#lib/voice-hold";
 import { notify } from "#lib/demo";
 import ChatMediaComposer from "./ChatMediaComposer";
 import ChatLinkCard from "./ChatLinkCard";
@@ -49,6 +50,17 @@ interface Props {
 
 type VoiceView = VoiceLive | ({ phase: "preview" } & VoicePreview);
 
+/** The recording time, or the time left once the soft limit is close ("0:30 left"). */
+function VoiceTimer({ elapsed }: { elapsed: number }) {
+  const left = MAX_VOICE_SECONDS - elapsed;
+  const warn = left <= VOICE_WARN_SECONDS;
+  return (
+    <span className="voice-time" role="timer" aria-label="Recording time" data-warn={warn || undefined} data-component="MessageComposer">
+      {warn ? `${mediaClock(Math.max(0, left))} left` : mediaClock(elapsed)}
+    </span>
+  );
+}
+
 /** Send button entrance: a quick ease-out with a slight spring. */
 const SPRING = "cubic-bezier(0.34, 1.4, 0.64, 1)";
 const touchFirst = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
@@ -77,6 +89,8 @@ export default function MessageComposer(props: Props) {
   const livePreview = voiceChatId ? voices.previews[voiceChatId] : undefined;
   const voice: VoiceView | null = voices.live && voices.live.chatId === voiceChatId ? voices.live
     : livePreview ? { phase: "preview", ...livePreview } : null;
+  // Press and hold: the finger's slide (dx left, dy up) while held; null when not holding.
+  const [hold, setHold] = useState<{ dx: number; dy: number; x: number; y: number } | null>(null);
   const [previewPlaying, setPreviewPlaying] = useState(false);
   const previewAudio = useRef<HTMLAudioElement>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -132,14 +146,96 @@ export default function MessageComposer(props: Props) {
   const sendRef = useRef<HTMLButtonElement>(null);
   const caret = useRef<number | null>(null);
   const panelId = useId();
-  const hasContent = !!draftRef.current.trim() || !!attachmentRef.current || attachments.length > 0 || voice?.phase === "preview";
+  const holding = !!hold && voices.live?.chatId === voiceChatId;
+  const hasContent = !!draftRef.current.trim() || !!attachmentRef.current || attachments.length > 0 || voice?.phase === "preview"
+    || (!hold && (voice?.phase === "recording" || voice?.phase === "paused"));
 
-  // ---- voice messages (recorded at app level: voice-session.ts) ----
+  // ---- voice messages (recorded at app level: voice-session.ts; the gesture: voice-hold.ts) ----
+  /** Keyboard and assistive technology: the microphone starts a hands-free (locked) recording. */
   function record() {
     if (attachLockedReason) { showHint(); return; }
     if (voice || !voiceChat) return;
     if (panelRef.current) closePanel(false);
     void startRecording(voiceChat.id, voiceChat.title);
+  }
+  const holdGesture = useRef<{ id: number; x: number; y: number; at: number; stop: () => void } | null>(null);
+  const [micHint, setMicHint] = useState(false);
+  const micHintTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  function showMicHint() {
+    setMicHint(true);
+    if (micHintTimer.current) clearTimeout(micHintTimer.current);
+    micHintTimer.current = setTimeout(() => setMicHint(false), 2500);
+  }
+  function endHold() {
+    holdGesture.current?.stop();
+    holdGesture.current = null;
+    setHold(null);
+  }
+  // Leaving the chat mid-hold keeps the recording (as if locked); the pill shows it.
+  useEffect(() => () => { holdGesture.current?.stop(); if (micHintTimer.current) clearTimeout(micHintTimer.current); }, []);
+  function holdStart(event: React.PointerEvent<HTMLButtonElement>) {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (attachLockedReason) { showHint(); return; }
+    if (disabled || sendingRef.current || voice || !voiceChat || holdGesture.current) return;
+    event.preventDefault();
+    if (panelRef.current) closePanel(false);
+    setMicHint(false);
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x0 = event.clientX, y0 = event.clientY, id = event.pointerId, chatId = voiceChat.id;
+    // Only ever this chat's recording (another chat's keeps running: "Finish your voice message first").
+    const cancelMine = () => { if (voiceState().live?.chatId === chatId) cancelRecording(); };
+    const move = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      const { dx, dy } = holdOffset(x0, y0, e.clientX, e.clientY);
+      const outcome = holdOutcome(dx, dy);
+      if (outcome === "cancel") { endHold(); cancelMine(); return; }
+      if (outcome === "lock") { endHold(); return; }
+      setHold((current) => (current ? { ...current, dx, dy } : current));
+    };
+    const up = (e: PointerEvent) => {
+      if (e.pointerId !== id) return;
+      const at = holdGesture.current?.at ?? 0;
+      endHold();
+      const live = voiceState().live;
+      if (live?.chatId !== chatId) return; // Blocked by another chat's recording, or already over.
+      if (isTap(performance.now() - at) || live.phase === "starting") {
+        cancelMine();
+        showMicHint();
+        return;
+      }
+      void (async () => {
+        const preview = await stopRecording();
+        if (preview) await sendVoice(preview);
+      })();
+    };
+    // The browser took the pointer (a system gesture): keep recording, hands-free.
+    const lost = (e: PointerEvent) => { if (e.pointerId === id) endHold(); };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", lost);
+    holdGesture.current = {
+      id, x: x0, y: y0, at: performance.now(),
+      stop: () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", lost);
+      },
+    };
+    setHold({ dx: 0, dy: 0, x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 });
+    void startRecording(voiceChat.id, voiceChat.title).then((started) => { if (!started && holdGesture.current?.id === id) endHold(); });
+  }
+  async function sendVoice(preview: VoicePreview) {
+    if (!onSendVoice) return;
+    sendingRef.current = true;
+    try {
+      await onSendVoice(preview.prepared);
+      if (voiceChatId) await clearPreview(voiceChatId);
+    } catch {
+      return; // The preview stays, ready to try again.
+    } finally {
+      sendingRef.current = false;
+    }
+    setPreviewPlaying(false);
   }
   function discardVoice() {
     if (voice?.phase === "preview") { if (voiceChatId) clearPreview(voiceChatId); }
@@ -165,16 +261,13 @@ export default function MessageComposer(props: Props) {
   async function send() {
     if (disabled || sendingRef.current) return;
     if (voice?.phase === "preview" && onSendVoice) {
-      sendingRef.current = true;
-      try {
-        await onSendVoice(voice.prepared);
-        if (voiceChatId) await clearPreview(voiceChatId);
-      } catch {
-        return;
-      } finally {
-        sendingRef.current = false;
-      }
-      setPreviewPlaying(false);
+      await sendVoice(voice);
+      return;
+    }
+    // Locked (hands-free): Send stops and sends in one step.
+    if (voice && (voice.phase === "recording" || voice.phase === "paused") && onSendVoice) {
+      const preview = await stopRecording();
+      if (preview) await sendVoice(preview);
       return;
     }
     const text = [
@@ -468,7 +561,39 @@ export default function MessageComposer(props: Props) {
             {attachLockedReason}
           </span>
         ) : null}
-        {voice ? (
+        {micHint ? (
+          <span id="composer-mic-hint" role="status" className="attach-hint shown mic-hint" data-component="MessageComposer">Hold to record</span>
+        ) : null}
+        {holding ? (
+          // Under the finger: the lock above (slide up), the enlarged microphone following the slide.
+          <div className="voice-hold-float" aria-hidden="true" style={{ left: hold.x, top: hold.y }} data-component="MessageComposer">
+            <span className="voice-lock" data-near={-hold.dy > HOLD_LOCK_PX * 0.6 || undefined}
+              style={{ translate: `-50% calc(-100% - 2.4rem + ${Math.max(hold.dy, -HOLD_LOCK_PX) * 0.5}px)` }} data-component="MessageComposer">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="5" y="11" width="14" height="9" rx="2" />
+                <path d={-hold.dy > HOLD_LOCK_PX * 0.6 ? "M8 11V8a4 4 0 0 1 8 0v3" : "M8 11V8a4 4 0 0 1 7.5-2"} />
+              </svg>
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m6 15 6-6 6 6" /></svg>
+            </span>
+            <span className="voice-hold-mic" style={{ translate: `calc(-50% + ${hold.dx}px) calc(-50% + ${hold.dy}px)` }} data-component="MessageComposer">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <rect x="9" y="3" width="6" height="11" rx="3" />
+                <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21" />
+              </svg>
+            </span>
+          </div>
+        ) : null}
+        {holding && voice && voice.phase !== "preview" ? (
+          <div className="voice-strip voice-holding" data-phase={voice.phase} data-component="MessageComposer">
+            <span className="voice-dot" aria-hidden="true" data-component="MessageComposer" />
+            <VoiceTimer elapsed={voice.elapsed} />
+            <span className="voice-slide" aria-hidden="true" data-component="MessageComposer"
+              style={{ translate: `${Math.max(hold.dx, -HOLD_CANCEL_PX) * 0.6}px 0`, opacity: 1 - Math.min(1, -hold.dx / HOLD_CANCEL_PX) * 0.8 }}>
+              ‹ Slide to cancel
+            </span>
+            <span className="sr-only" role="status">Recording. Release to send, slide left to cancel, slide up to lock.</span>
+          </div>
+        ) : voice ? (
           <div className="voice-strip" data-phase={voice.phase} data-component="MessageComposer">
             <button type="button" className="voice-cancel" aria-label={voice.phase === "preview" ? "Delete recording" : "Cancel recording"}
               onClick={discardVoice} data-component="MessageComposer">
@@ -497,9 +622,7 @@ export default function MessageComposer(props: Props) {
                     {voice.levels.map((level, i) => <span key={i} style={{ height: `${12 + level * 88}%` }} />)}
                   </span>
                 )}
-                <span className="voice-time" role="timer" aria-label="Recording time" data-component="MessageComposer">
-                  {mediaClock(voice.elapsed)}
-                </span>
+                <VoiceTimer elapsed={voice.elapsed} />
                 {voice.phase === "recording" || voice.phase === "paused" ? (
                   <button type="button" className="voice-pause" aria-label={voice.phase === "paused" ? "Resume recording" : "Pause recording"}
                     onClick={voice.phase === "paused" ? resumeRecording : pauseRecording} data-component="MessageComposer">
@@ -560,9 +683,13 @@ export default function MessageComposer(props: Props) {
           {onSendVoice ? (
             <button type="button" className="mic" aria-label="Record a voice message"
               aria-disabled={attachLockedReason ? true : undefined}
-              aria-describedby={attachLockedReason ? "composer-attach-hint" : undefined}
+              aria-describedby={attachLockedReason ? "composer-attach-hint" : micHint ? "composer-mic-hint" : undefined}
               {...hintHover}
-              onClick={() => void record()} disabled={disabled || sendingRef.current}
+              onPointerDown={holdStart}
+              onContextMenu={(event) => event.preventDefault()}
+              // Keyboard and screen readers (a click without a pointer press) record hands-free.
+              onClick={(event) => { if (event.detail === 0) record(); }}
+              disabled={disabled || sendingRef.current}
               data-component="MessageComposer">
               <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
                 <rect x="9" y="3" width="6" height="11" rx="3" />
