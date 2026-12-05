@@ -513,3 +513,145 @@ fn apple_voice_message_reaches_the_receiver_with_its_waveform() {
         .unwrap_or_else(|e| panic!("chat_media: {e:#}"));
     assert_eq!(bytes, audio);
 }
+
+/// A generated image (never external media): solid colour, `w`×`h`.
+fn png(w: u32, h: u32, rgb: [u8; 3]) -> Vec<u8> {
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::RgbImage::from_pixel(w, h, image::Rgb(rgb))
+        .write_to(&mut out, image::ImageFormat::Png)
+        .unwrap();
+    out.into_inner()
+}
+
+/// A photo as the iOS app's post upload queue sends it (`PostUploads.upload`): `media_begin`
+/// with the full picture, `media_preview` and `media_feed`, then the parts. Returns the handle.
+fn upload_photo(core: &mut AppleCore, rgb: [u8; 3]) -> String {
+    let full = png(1600, 1200, rgb);
+    let begun = core
+        .call("media_begin", &json!({}), Some(&full))
+        .unwrap_or_else(|e| panic!("media_begin: {e:#}"));
+    let handle = begun["handle"].as_str().unwrap().to_owned();
+    for (op, bytes) in [
+        ("media_preview", png(480, 360, rgb)),
+        ("media_feed", png(1280, 960, rgb)),
+    ] {
+        core.call(op, &json!({"handle":handle}), Some(&bytes))
+            .unwrap_or_else(|e| panic!("{op}: {e:#}"));
+    }
+    let mut done = 0;
+    loop {
+        let part = ok(
+            core,
+            "media_upload_part",
+            json!({"handle":handle,"first":done,"count":2}),
+        );
+        done = part["done"].as_u64().unwrap();
+        if part["complete"] == true {
+            break;
+        }
+    }
+    handle
+}
+
+/// Projects from the own profile exactly as the iOS app makes them (`LiveSession.saveProject`,
+/// `projects(of: "me")`, `project(_:)`): a met-only project with a photo is on the author's own
+/// Projects tab (decrypted, with its media and audience), a connection sees it on the author's
+/// tab and opens it by id, a stranger sees nothing and can't open it; a public project with a
+/// likely AI-generated photo carries the AI label (Marco, 5 Dec 2026: "No shared projects to
+/// show yet" after creating one).
+#[test]
+fn apple_projects_reach_the_own_tab_connections_and_not_strangers() {
+    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    let mut ari = account(&s, "ari_projects");
+    let mut bo = account(&s, "bo_projects");
+    let mut cem = account(&s, "cem_projects");
+    let code = ok(&mut ari, "connection_code", json!({}));
+    ok(&mut bo, "connection_scan", json!({"token":code["token"]}));
+    let requests = ok(&mut ari, "connection_requests", json!({}));
+    let request = requests
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["direction"] == "incoming")
+        .unwrap()
+        .clone();
+    ok(&mut ari, "connection_accept", json!({"id":request["id"]}));
+    ok(&mut bo, "peer_cards_sync", json!({}));
+    let ari_id = ok(&mut ari, "status", json!({}))["account"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+
+    // Met only, with a photo: end-to-end encrypted.
+    let photo = upload_photo(&mut ari, [90, 140, 80]);
+    let saved = ok(
+        &mut ari,
+        "item_create",
+        json!({"kind":"project","item":{"title":"Repair corner","text":"Bring broken lamps."},
+            "audience":"met","invitees":[],"media":[photo]}),
+    );
+    assert_eq!(saved["status"], "published", "{saved}");
+    let id = saved["id"].as_str().unwrap().to_owned();
+
+    let mine = ok(
+        &mut ari,
+        "author_items",
+        json!({"id":"me","kind":"project"}),
+    );
+    let items = mine["items"].as_array().unwrap();
+    assert_eq!(items.len(), 1, "{mine}");
+    assert_eq!(items[0]["id"], id.as_str());
+    assert_eq!(items[0]["body_access"], "available");
+    assert_eq!(items[0]["item"]["title"], "Repair corner");
+    assert_eq!(items[0]["audience_kind"], "met");
+    assert_eq!(items[0]["media"].as_array().unwrap().len(), 1, "{mine}");
+
+    let theirs = ok(
+        &mut bo,
+        "author_items",
+        json!({"id":ari_id,"kind":"project"}),
+    );
+    assert_eq!(
+        theirs["items"][0]["item"]["title"], "Repair corner",
+        "{theirs}"
+    );
+    let opened = ok(&mut bo, "item_get", json!({"id":id}));
+    assert_eq!(opened["item"]["text"], "Bring broken lamps.");
+    assert_eq!(opened["media"].as_array().unwrap().len(), 1);
+
+    let strangers = ok(
+        &mut cem,
+        "author_items",
+        json!({"id":ari_id,"kind":"project"}),
+    );
+    assert!(
+        strangers["items"].as_array().unwrap().is_empty(),
+        "{strangers}"
+    );
+    assert!(cem.call("item_get", &json!({"id":id}), None).is_err());
+
+    // Public, with a likely AI-generated photo (the mock's cyan marker): labelled.
+    let ai = upload_photo(&mut ari, [0, 255, 255]);
+    let saved = ok(
+        &mut ari,
+        "item_create",
+        json!({"kind":"project","item":{"title":"Mural idea","text":""},
+            "audience":"public","invitees":[],"media":[ai]}),
+    );
+    assert_eq!(saved["status"], "published", "{saved}");
+    let mine = ok(
+        &mut ari,
+        "author_items",
+        json!({"id":"me","kind":"project"}),
+    );
+    let titles: Vec<&str> = mine["items"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v["item"]["title"].as_str().unwrap())
+        .collect();
+    assert_eq!(titles, ["Mural idea", "Repair corner"]);
+    assert_eq!(mine["items"][0]["labels"][0]["ai"], true, "{mine}");
+    let public = ok(&mut cem, "item_get", json!({"id":saved["id"]}));
+    assert_eq!(public["item"]["title"], "Mural idea");
+}

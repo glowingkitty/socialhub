@@ -290,4 +290,37 @@ final class ItemsLiveTests: XCTestCase {
         try await live.deleteItem("pr1")
         XCTAssertEqual(live.projects["me"], [])
     }
+
+    /// Own projects: a met-only project with a photo is created, the own list reloads with it
+    /// (audience, AI label), and a project page opened by its link is fetched by id; one that
+    /// isn't shared with this account is not available (web tests/real/projects.spec.ts).
+    func testProjectsSaveReloadTheOwnListAndOpenByLink() async throws {
+        let bridge = FakeBridge()
+        let live = try await signedIn(bridge)
+        bridge.itemResult = ["id": "pr2", "status": "published"]
+        bridge.projectItems = [["id": "pr2", "kind": "project", "author": "ari", "author_id": "me1", "body_access": "available",
+                                "visibility": "private", "audience_kind": "met", "labels": [["index": 0, "ai": true]],
+                                "item": ["title": "Repair corner", "text": "Lamps"]]]
+        let outcome = try await live.saveProject(ProjectBody(title: "Repair corner", text: "Lamps"), audience: .met, media: [.keep(0)], id: nil)
+        XCTAssertEqual(outcome.id, "pr2")
+        let args = try XCTUnwrap(bridge.args(of: "item_create"))
+        XCTAssertEqual(args["kind"], "project")
+        XCTAssertEqual(args["audience"], "met")
+        XCTAssertEqual(bridge.args(of: "author_items")?["id"], "me", "the own Projects tab reloads after saving")
+        let mine = try XCTUnwrap(live.projects["me"]?.first)
+        XCTAssertEqual(mine.title, "Repair corner")
+        XCTAssertEqual(mine.audience, .met)
+        XCTAssertEqual(mine.own, true)
+        XCTAssertEqual(mine.ai, true)
+
+        bridge.items = [["id": "pr9", "kind": "project", "author": "mika_42", "author_id": "p2", "body_access": "available",
+                         "visibility": "public", "item": ["title": "Seed library", "text": ""]]]
+        let opened = try await live.project("pr9")
+        XCTAssertEqual(opened?.title, "Seed library")
+        XCTAssertEqual(opened?.own, false)
+        XCTAssertEqual(bridge.args(of: "item_get")?["id"], "pr9")
+        XCTAssertEqual(live.projects[LiveSession.openedKey]?.map(\.id), ["pr9"])
+        let missing = try await live.project("pr404")
+        XCTAssertNil(missing, "not shared with this account: not available")
+    }
 }

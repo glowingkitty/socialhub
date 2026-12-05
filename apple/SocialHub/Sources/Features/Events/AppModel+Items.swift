@@ -185,6 +185,18 @@ extension AppModel {
         }
     }
 
+    /// A project page opened from a link or a notice: fetched by id when no list has it yet
+    /// (web ProjectDetail `projects.get`). False when it isn't available to this account.
+    @discardableResult
+    func loadProject(_ id: String) async -> Bool {
+        guard let live = liveItems else { return false }
+        guard let found = try? await live.project(id) else { return false }
+        itemProjects[LiveSession.openedKey, default: []].removeAll { $0.id == found.id }
+        itemProjects[LiveSession.openedKey, default: []].append(found)
+        loadLiveMedia()
+        return true
+    }
+
     func saveProject(_ body: ProjectBody, audience: ItemAudience, media: [ItemMediaRef], id: String?,
                      progress: @escaping @MainActor (PostingStage) -> Void) async throws -> ItemSaveOutcome {
         try ItemValidation.check(body)

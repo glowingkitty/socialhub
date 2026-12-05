@@ -168,16 +168,36 @@ extension LiveSession {
             : personId.hasPrefix(LiveMirror.personPrefix) ? String(personId.dropFirst(LiveMirror.personPrefix.count)) : nil
         guard let author else { return [] }
         let result = try await call("author_items", ["id": .string(author), "kind": "project"])
-        let found: [Project] = (result["items"].array ?? []).compactMap { row in
-            guard let owner = row["author_id"].text else { return nil }
-            let member = remember(["id": .string(owner), "username": row["author"], "signing_public_key": row["author_key"]])
-            guard let project = ItemViews.project(row, ownId: status?.accountId, memberId: member) else { return nil }
-            let media = LivePosts.media(row)
-            postMediaItems[project.id] = media.isEmpty ? nil : media
-            return project
-        }
+        let found: [Project] = (result["items"].array ?? []).compactMap(liveProject)
         projects[personId] = found
         onChange?()
         return found
+    }
+
+    /// One project by id as this account may see it (a project page opened from a link or a
+    /// notice; end-to-end encrypted ones are opened by the core). nil when it isn't available
+    /// (deleted, or not shared with this account). Web: real.ts `projects.get`.
+    public func project(_ id: String) async throws -> Project? {
+        guard phase == .signedIn else { return nil }
+        let row: JSONValue
+        do { row = try await call("item_get", ["id": .string(id)]) } catch { return nil }
+        guard let project = liveProject(row) else { return nil }
+        projects[Self.openedKey, default: []].removeAll { $0.id == project.id }
+        projects[Self.openedKey, default: []].append(project)
+        onChange?()
+        return project
+    }
+
+    /// Where projects opened by id are kept (not a person's list).
+    public static let openedKey = "opened"
+
+    /// A project view from the core → the card/page entry; its media go to the media store.
+    private func liveProject(_ row: JSONValue) -> Project? {
+        guard let owner = row["author_id"].text, row["kind"].string.map({ $0 == "project" }) ?? true else { return nil }
+        let member = remember(["id": .string(owner), "username": row["author"], "signing_public_key": row["author_key"]])
+        guard let project = ItemViews.project(row, ownId: status?.accountId, memberId: member) else { return nil }
+        let media = LivePosts.media(row)
+        postMediaItems[project.id] = media.isEmpty ? nil : media
+        return project
     }
 }

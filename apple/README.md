@@ -178,6 +178,21 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Projects by link (5 Dec 2026; web `ProjectDetail.tsx` `projects.get`, 3c03d0d): a project page
+  opened from a link or a notice is fetched by id (`LiveSession.project(_:)` → core `item_get`,
+  decrypted for met/close audiences; kept under `LiveSession.openedKey`; `AppModel.loadProject`);
+  `ProjectDetailScreen` shows "Loading the project…" and, when it isn't shared with this account,
+  "This project isn’t available. It may have been deleted, or it isn’t shared with you." Kit:
+  `ItemsTests.testProjectsSaveReloadTheOwnListAndOpenByLink` (a met project saved with a photo
+  reloads the own list with audience and AI label; open by id; not shared → nil). Bridge: the
+  exact Apple op sequence (photo upload, `item_create`, `author_items` "me", a connection's tab
+  and `item_get`, a stranger refused, the AI label on a public project) in
+  `crates/socialhub-server/tests/apple_core.rs`
+  `apple_projects_reach_the_own_tab_connections_and_not_strangers` (E2B). The + on the own
+  Projects tab and the composer were already covered by
+  `EventsProjectsUITests.testProjectCreateEditAndDelete`. Kit compiled on Linux
+  (`swift build --build-tests`); app files `swiftc -parse` only.
+
 - Voice messages, hold to record (5 Dec 2026; web `frontend/src/lib/voice-hold.ts`, 9fc7175):
   the microphone is a press-and-hold gesture (`MessageComposer.micButton`, `DragGesture` with
   `minimumDistance: 0`, kit `VoiceHold`: cancel 110 pt left, lock 80 pt up, tap < 0.4 s shows

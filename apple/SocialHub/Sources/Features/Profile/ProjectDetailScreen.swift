@@ -13,15 +13,29 @@ struct ProjectDetailScreen: View {
     @Environment(\.reducedMotion) private var reduced
     let projectId: String
     @State private var confirming = false
+    /// Live accounts: a project opened from a link or a notice is fetched by id (web
+    /// ProjectDetail `lookup`).
+    @State private var lookup: Lookup = .idle
+
+    enum Lookup { case idle, loading, missing }
 
     var body: some View {
         GatheringDetailPage(identifier: "project-detail", breadcrumb: "Projects") {
             if let project = model.project(projectId) {
                 detail(project)
                     .frame(maxWidth: 700)
+            } else if lookup == .loading {
+                GatheringMissing(text: "Loading the project…")
             } else {
-                GatheringMissing(text: "This project is no longer in the demo.")
+                GatheringMissing(text: model.liveItems != nil
+                    ? "This project isn’t available. It may have been deleted, or it isn’t shared with you."
+                    : "This project is no longer in the demo.")
             }
+        }
+        .task(id: projectId) {
+            guard model.project(projectId) == nil, model.liveItems != nil else { return }
+            lookup = .loading
+            lookup = await model.loadProject(projectId) ? .idle : .missing
         }
     }
 
