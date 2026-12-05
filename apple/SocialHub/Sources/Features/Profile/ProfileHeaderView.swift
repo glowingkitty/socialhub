@@ -421,8 +421,22 @@ struct ProfileHeaderView<Actions: View>: View {
 // MARK: Actions row pieces
 
 /// A smaller secondary action: icon above a short label (Follow, We've met, Invite…).
+/// With Share in the row (Follow, Share, Message, We've met): narrower side buttons so Message
+/// keeps room (web ProfileHeader `.actions.with-share`).
+private struct ProfileActionsCompactKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var profileActionsCompact: Bool {
+        get { self[ProfileActionsCompactKey.self] }
+        set { self[ProfileActionsCompactKey.self] = newValue }
+    }
+}
+
 struct ProfileSideAction: View {
     @Environment(\.theme) private var theme
+    @Environment(\.profileActionsCompact) private var compact
     let label: String
     let glyph: ProfileGlyphKind
     var pressed = false
@@ -437,8 +451,8 @@ struct ProfileSideAction: View {
                 Text(label).font(.lexendFixed(12, .bold)).lineLimit(1).fixedSize()
             }
             .foregroundStyle(theme.ink)
-            .padding(.vertical, 6).padding(.horizontal, 8)
-            .frame(minWidth: 72, minHeight: 56)
+            .padding(.vertical, 6).padding(.horizontal, compact ? 4 : 8)
+            .frame(minWidth: compact ? 60 : 72, minHeight: 56)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(pressed ? theme.surfaceStrong : theme.accentSoft))
             .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         }
@@ -453,6 +467,7 @@ struct ProfileSideAction: View {
 /// The wide accent "Message" button in the middle of the actions row.
 struct ProfilePrimaryAction: View {
     @Environment(\.theme) private var theme
+    @Environment(\.profileActionsCompact) private var compact
     var title = "Message"
     var identifier = "profile-message"
     var accessibility: String?
@@ -465,7 +480,7 @@ struct ProfilePrimaryAction: View {
                 Text(title).font(.lexendFixed(16, .bold)).lineLimit(1)
             }
             .foregroundStyle(theme.inverse)
-            .padding(.vertical, 10).padding(.horizontal, 18)
+            .padding(.vertical, 10).padding(.horizontal, compact ? 12 : 18)
             .frame(maxWidth: 210, minHeight: 56)
             .background(Capsule().fill(theme.accent))
             .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
@@ -524,6 +539,7 @@ struct ProfileRelationAnchorKey: PreferenceKey {
 /// "Met ▾" / "Close ▾": opens the connection menu (drawn by the page, over everything).
 struct ProfileRelationTrigger: View {
     @Environment(\.theme) private var theme
+    @Environment(\.profileActionsCompact) private var compact
     let relation: ProfileRelation
     let open: Bool
     let toggle: () -> Void
@@ -541,8 +557,8 @@ struct ProfileRelationTrigger: View {
                 .fixedSize()
             }
             .foregroundStyle(theme.ink)
-            .padding(.vertical, 6).padding(.horizontal, 8)
-            .frame(minWidth: 72, minHeight: 56)
+            .padding(.vertical, 6).padding(.horizontal, compact ? 4 : 8)
+            .frame(minWidth: compact ? 60 : 72, minHeight: 56)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(theme.accentSoft))
             .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         }

@@ -477,7 +477,7 @@ struct ProfilePage: View {
             // Demo filler: no follow, connection or message (web ProfileHeader `readOnly` + DummyHint).
             DummyHint(DemoFiller.Hint.profile)
         } else {
-            HStack(alignment: .center, spacing: 10) {
+            HStack(alignment: .center, spacing: canShare(person) ? 8 : 10) {
                 // Follow only for people you haven't met: met people's and close friends' posts are already yours to see.
                 if !CircleOrder.isMet(person) {
                     ProfileSideAction(label: person.following ? "Following" : "Follow",
@@ -502,7 +502,9 @@ struct ProfilePage: View {
                 }
                 connection(person)
             }
-            .frame(maxWidth: canShare(person) ? 440 : 360)
+            // With Share: narrower side buttons and 400pt (web ProfileHeader `.actions.with-share`).
+            .environment(\.profileActionsCompact, canShare(person))
+            .frame(maxWidth: canShare(person) ? 400 : 360)
         }
     }
 
