@@ -274,3 +274,9 @@ Added 28 Nov 2026 (all made by this project's code, no external media):
   blocks, a checkerboard test pattern for the CSAM mock); nothing is committed.
 - `apple/SocialHub/Sources/Features/Profile/ProfileImageViews.swift`: the Apple previews draw the
   same original portrait and landscape at run time with CoreGraphics; no file is committed.
+
+## Added 5 Dec 2026: Apple Watch wireframes (not counted in the totals above)
+
+| Files | Count | Kind | Where used | Class | Action |
+| --- | ---: | --- | --- | --- | --- |
+| `docs/design/watch-wireframes/01.png` … `12.png` | 12 | Marco's Figma wireframe screenshots (some contain the same icon glyphs and platform logos as the other Figma assets) | design reference only (`docs/handovers/apple-watch-wireframes.md`) | original-by-Marco | remove before public |
