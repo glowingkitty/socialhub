@@ -1,9 +1,12 @@
 // Voice messages and files in chat bubbles (docs/specs/chat-files.md).
 //
-// Voice: play/pause, the sender's waveform filling as it plays (drag or tap to scrub; VoiceOver
-// adjustable), the time and the speed (1×, 1.5×, 2×). Under it the transcript made on device
-// (docs/specs/voice-transcription.md; the seam is described in SpeechModelStore.swift): the one the
-// sender sent, or for a received message without one, the receiver's automatic fallback.
+// Voice: play/pause, the sender's waveform with the played part bright and growing every frame
+// (drag or tap to seek; VoiceOver adjustable), the time and the speed (1×, 1.5×, 2×). One voice
+// message plays at a time; when one ends, the next voice message from the same sender starts by
+// itself (VoicePlayback in the kit; Marco, 5 Dec 2026, like Telegram). Under it the first line of
+// the transcript made on device with Show more (docs/specs/voice-transcription.md; the seam is
+// described in SpeechModelStore.swift): the one the sender sent, or for a received message
+// without one, the receiver's automatic fallback.
 // Files: an icon for the type, the name and size, and Save or share (the system share sheet);
 // PDFs open in Quick Look (the system viewer); apps, scripts and archives warn first.
 //
@@ -79,6 +82,24 @@ private struct ChatFilesUploadRow: View {
 
 // MARK: - Voice
 
+/// The kit's `VoicePlayback` (one voice message at a time, autoplay of the next one) as an
+/// observable for the bubbles and the chat's scroll position.
+@MainActor @Observable final class VoicePlaybackModel {
+    static let shared = VoicePlaybackModel()
+    private(set) var current: VoiceSlot?
+    private(set) var auto = false
+    private let rule = VoicePlayback.shared
+    private init() {
+        rule.onChange = { [weak self] in
+            guard let self else { return }
+            self.current = self.rule.current; self.auto = self.rule.auto
+        }
+    }
+    func playing(_ slot: VoiceSlot) { rule.playing(slot) }
+    func paused(_ slot: VoiceSlot) { rule.paused(slot) }
+    func ended(_ slot: VoiceSlot, messages: [Message]) { rule.ended(slot, messages: messages) }
+}
+
 struct VoiceMessageView: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
@@ -94,7 +115,11 @@ struct VoiceMessageView: View {
     @State private var speed: Float = 1
     @State private var loading = false
     @State private var expired = false
+    @State private var showAll = false
+    @State private var finish = VoicePlayerFinish()
     private let tick = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
+    private var playback: VoicePlaybackModel { VoicePlaybackModel.shared }
+    private var slot: VoiceSlot { VoiceSlot(chatId: chat.id, messageId: message.id, index: index) }
 
     private var duration: Double { max(item.duration ?? player?.duration ?? 0, 0.1) }
     private var bars: [Int] { (item.waveform?.isEmpty == false ? item.waveform : nil) ?? Array(repeating: 40, count: 48) }
@@ -138,12 +163,23 @@ struct VoiceMessageView: View {
                 transcript
             }
         }
+        // The time label (the waveform reads the player every frame itself). The end comes from
+        // the player's delegate: AVAudioPlayer puts currentTime back to 0 when it finishes.
         .onReceive(tick) { _ in
-            guard let player, playing else { return }
+            guard let player, playing, player.isPlaying else { return }
             time = player.currentTime
-            if !player.isPlaying { playing = false; if time >= duration - 0.15 { time = 0 } }
         }
-        .onDisappear { player?.stop(); playing = false }
+        // One at a time: another voice message started, so this one pauses; or this one is next
+        // after the previous one ended, so it starts by itself.
+        .onChange(of: playback.current) { _, current in
+            if current != slot {
+                if playing { player?.pause(); playing = false }
+            } else if playback.auto, !playing {
+                time = 0
+                start()
+            }
+        }
+        .onDisappear { player?.stop(); playing = false; playback.paused(slot) }
         // Received without a transcript: transcribed on this device automatically (no tap).
         .onAppear { model.ensureTranscript(for: message, index: index) }
     }
@@ -151,19 +187,28 @@ struct VoiceMessageView: View {
     /// The sender's 64 bars resampled to what fits (3 pt bars, 2 pt gaps), like the web. Drawing
     /// all 64 in an HStack squeezed them to ~0.3 pt each in the bubble: the waveform was invisible
     /// (Marco, 5 Dec 2026).
+    /// Drawn twice: every bar darker, then the bright copy clipped at the position. The position
+    /// is read from the player every frame while playing (TimelineView), so the bright part moves
+    /// smoothly instead of in 0.1 s steps (Marco, 5 Dec 2026, like Telegram; web `.cf-bars`).
     private var waveform: some View {
         GeometryReader { proxy in
-            let share = min(1, time / duration)
             let shown = ChatFilesLogic.fit(bars, count: max(8, Int((proxy.size.width + 2) / 5)))
-            Canvas { context, size in
-                guard !shown.isEmpty else { return }
-                let step = size.width / CGFloat(shown.count)
-                let width = min(3, max(2, step - 2))
-                for (i, bar) in shown.enumerated() {
-                    let height = max(3, size.height * (0.12 + 0.88 * Double(bar) / 255))
-                    let rect = CGRect(x: CGFloat(i) * step + (step - width) / 2, y: (size.height - height) / 2, width: width, height: height)
-                    let played = Double(i) / Double(shown.count) < share
-                    context.fill(Path(roundedRect: rect, cornerRadius: width / 2), with: .color(played ? theme.accent : theme.ink.opacity(0.28)))
+            TimelineView(.animation(paused: !playing)) { _ in
+                let now = playing && !loading ? (player?.currentTime ?? time) : time
+                let share = min(1, max(0, now / duration))
+                Canvas { context, size in
+                    guard !shown.isEmpty else { return }
+                    let step = size.width / CGFloat(shown.count)
+                    let width = min(3, max(2, step - 2))
+                    var path = Path()
+                    for (i, bar) in shown.enumerated() {
+                        let height = max(3, size.height * (0.12 + 0.88 * Double(bar) / 255))
+                        let rect = CGRect(x: CGFloat(i) * step + (step - width) / 2, y: (size.height - height) / 2, width: width, height: height)
+                        path.addRoundedRect(in: rect, cornerSize: CGSize(width: width / 2, height: width / 2))
+                    }
+                    context.fill(path, with: .color(theme.ink.opacity(0.28)))
+                    context.clip(to: Path(CGRect(x: 0, y: 0, width: size.width * share, height: size.height)))
+                    context.fill(path, with: .color(theme.accent))
                 }
             }
             .frame(maxHeight: .infinity)
@@ -182,12 +227,30 @@ struct VoiceMessageView: View {
         .accessibilityIdentifier("voice-waveform")
     }
 
-    // TODO(parent): bubble. Minimal stand-in on the new seam (model.transcript(for:index:),
-    // model.transcriptionModelState); the real design (first lines, tap to expand) is yours.
+    /// The first line of the transcript; Show more opens all of it (web `Transcript` in
+    /// ChatFiles.tsx). Show more only when there is more than one line.
     @ViewBuilder private var transcript: some View {
         if let text = model.transcript(for: message, index: index)?.text {
-            Text(text).font(.lexend(13.6)).foregroundStyle(theme.ink).textSelection(.enabled)
-                .accessibilityIdentifier("voice-transcript")
+            ViewThatFits(in: .horizontal) {
+                // Fits on one line: no button.
+                if !text.contains(where: \.isNewline) {
+                    Text(text).font(.lexend(13.6)).foregroundStyle(theme.ink).lineLimit(1).fixedSize()
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("voice-transcript")
+                }
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(showAll ? text : VoiceTranscript(text: text).firstLine).font(.lexend(13.6)).foregroundStyle(theme.ink)
+                        .lineLimit(showAll ? nil : 1).truncationMode(.tail)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .textSelection(.enabled)
+                        .accessibilityIdentifier("voice-transcript")
+                    Button(showAll ? "Show less" : "Show more") { withAnimation(.easeInOut(duration: 0.2)) { showAll.toggle() } }
+                        .font(.lexend(12.8, .bold)).foregroundStyle(theme.accent)
+                        .buttonStyle(.pressableFlat)
+                        .accessibilityValue(showAll ? "Expanded" : "Collapsed")
+                        .accessibilityIdentifier("voice-transcript-more")
+                }
+            }
         } else if received, case .downloading(let share) = model.transcriptionModelState {
             ProgressView(value: share) { Text("Transcription model downloading").font(.lexend(12)).foregroundStyle(theme.muted) }
                 .accessibilityIdentifier("speech-model-progress")
@@ -206,9 +269,23 @@ struct VoiceMessageView: View {
     }
 
     private func toggle() {
+        if let player, player.isPlaying { player.pause(); playing = false; playback.paused(slot); return }
+        start()
+    }
+
+    private func start() {
+        playback.playing(slot)
+        finish.done = { [slot, model, chat] in
+            playing = false
+            time = 0
+            // Played to the end: the next voice message from the same sender starts (read from
+            // the chat as it is now: a message may have arrived while this one played).
+            let messages = model.state.conversations.first(where: { $0.id == chat.id })?.messages ?? chat.messages
+            VoicePlaybackModel.shared.ended(slot, messages: messages)
+        }
         if let player {
-            if player.isPlaying { player.pause(); playing = false; return }
             playing = true
+            player.currentTime = time
             Task { @MainActor in
                 // The recorder or a video may have released the session meanwhile.
                 await AudioSessionGate.prepare(.voice)
@@ -231,12 +308,14 @@ struct VoiceMessageView: View {
                 player.enableRate = true
                 player.rate = speed
                 player.currentTime = time
+                player.delegate = finish
                 player.prepareToPlay()
                 self.player = player
                 guard playing else { return }
                 player.play()
             } catch {
                 playing = false
+                playback.paused(slot)
                 if ChatMediaLogic.isExpired(error) { expired = true } else { model.notify("The voice message couldn’t be played. Try again.") }
             }
         }
@@ -247,6 +326,14 @@ struct VoiceMessageView: View {
         player?.currentTime = time
     }
 
+}
+
+/// Tells the bubble its voice message played to the end (on the main thread).
+final class VoicePlayerFinish: NSObject, AVAudioPlayerDelegate {
+    @MainActor var done: (() -> Void)?
+    nonisolated func audioPlayerDidFinishPlaying(_ player: AVAudioPlayer, successfully flag: Bool) {
+        Task { @MainActor in self.done?() }
+    }
 }
 
 // MARK: - Files

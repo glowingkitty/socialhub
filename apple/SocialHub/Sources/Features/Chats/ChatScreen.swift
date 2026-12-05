@@ -619,6 +619,12 @@ struct ChatMessageLog: View {
                     if highlighted == jumpId { withAnimation { highlighted = nil } }
                 }
             }
+            // The next voice message from the same sender started by itself: bring it into view
+            // (web ChatFiles `scrollIntoView`).
+            .onChange(of: VoicePlaybackModel.shared.current) { _, slot in
+                guard let slot, VoicePlaybackModel.shared.auto, slot.chatId == conversation.id else { return }
+                withAnimation(reduced ? nil : .easeInOut(duration: 0.25)) { reader.scrollTo(slot.messageId, anchor: .center) }
+            }
             .scrollDisabled(focusedMessage != nil)
             .scrollDismissesKeyboard(.interactively)
             .scrollIndicators(.hidden)

@@ -312,6 +312,15 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   install (Settings → the note shows the percentage), the first transcription after install
   (Neural Engine specialisation 10–30 s), German and English quality, a Mac build without the app
   group capability (falls back to the SDK download).
+- Voice message playback (5 Dec 2026, Marco, like Telegram; web `351dc0c`): the bright played part
+  of the waveform moves every frame (TimelineView reading the player), tap or drag seeks; one voice
+  message plays at a time and the next voice message from the same sender starts by itself and
+  scrolls into view (kit `VoicePlayback`, same rule as web `voice-playback.ts`); the transcript's
+  first line with Show more (`voice-transcript-more`). Kit: `VoicePlaybackTests`. UI:
+  `VoicePlaybackUITests` (autoplay of two consecutive own voice messages; starting one pauses the
+  other; a text in between stops the chain). Parity: the web shows "Open the app to transcribe"
+  under received messages without a transcript; Apple transcribes them instead (allowed: the web
+  never transcribes).
 - About me story (5 Dec 2026, owner request; web `1945ae5`, server/core `d3599ad`): new
   `AboutStoryUITests` (`testPromptCardsAreAddedReorderedEditedAndDeleted`: add three prompt cards,
   Move up / Move down, drag the handle above the first card, edit with the n/250 count, delete,

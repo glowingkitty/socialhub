@@ -1,0 +1,67 @@
+// Voice message playback (docs/specs/chat-files.md "Playback"; Marco, 5 Dec 2026, like Telegram):
+// one voice message plays at a time, and when one ends the next voice message from the same
+// sender starts by itself; the bright played part of the waveform moves while it plays.
+// A synthetic recording (`-SHTestVoice`).
+//
+// Web counterparts: frontend/tests/flows/chat-voice-autoplay.spec.ts,
+// frontend/tests/components/chat-voice-playback.spec.ts.
+// Written but unrun: Apple tests are not run on the Mac (owner rule, 28 Nov 2026); listed in
+// apple/README.md "Written but unrun".
+import XCTest
+
+final class VoicePlaybackUITests: SocialHubUITestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
+    private func sendVoice(_ app: XCUIApplication) {
+        let before = app.buttons.matching(identifier: "voice-play").count
+        let mic = app.buttons["voice-record"].coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        mic.press(forDuration: 1.6, thenDragTo: mic)
+        waitFor(app.buttons.matching(identifier: "voice-play").element(boundBy: before), timeout: 30)
+    }
+
+    func testConsecutiveVoiceMessagesFromTheSameSenderPlayOneAfterAnother() {
+        let app = launch(section: "chats", extra: ["-SHTestVoice"])
+        app.buttons["chat-christopher"].tap()
+        waitFor(app.buttons["voice-record"])
+        let before = app.buttons.matching(identifier: "voice-play").count
+        sendVoice(app)
+        sendVoice(app)
+        let first = app.buttons.matching(identifier: "voice-play").element(boundBy: before)
+        let second = app.buttons.matching(identifier: "voice-play").element(boundBy: before + 1)
+        first.tap()
+        XCTAssertTrue(first.wait(for: \.label, toEqual: "Pause voice message", timeout: 5))
+        // The first ends; the second starts without a tap, and the first shows Play again.
+        XCTAssertTrue(second.wait(for: \.label, toEqual: "Pause voice message", timeout: 10))
+        XCTAssertEqual(first.label, "Play voice message")
+        // The last one ends: nothing else plays.
+        XCTAssertTrue(second.wait(for: \.label, toEqual: "Play voice message", timeout: 10))
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "label == %@", "Pause voice message")).count, 0)
+    }
+
+    func testStartingOneVoiceMessagePausesTheOther() {
+        let app = launch(section: "chats", extra: ["-SHTestVoice"])
+        app.buttons["chat-christopher"].tap()
+        waitFor(app.buttons["voice-record"])
+        let before = app.buttons.matching(identifier: "voice-play").count
+        sendVoice(app)
+        let field = app.textViews["message-field"].exists ? app.textViews["message-field"] : app.textFields["message-field"]
+        field.tap(); field.typeText("A text in between\n")
+        sendVoice(app)
+        let first = app.buttons.matching(identifier: "voice-play").element(boundBy: before)
+        let second = app.buttons.matching(identifier: "voice-play").element(boundBy: before + 1)
+        first.tap()
+        XCTAssertTrue(first.wait(for: \.label, toEqual: "Pause voice message", timeout: 5))
+        second.tap()
+        XCTAssertTrue(second.wait(for: \.label, toEqual: "Pause voice message", timeout: 5))
+        XCTAssertTrue(first.wait(for: \.label, toEqual: "Play voice message", timeout: 3))
+        // A text message sits between: when the second ends, the first doesn't start again.
+        XCTAssertTrue(second.wait(for: \.label, toEqual: "Play voice message", timeout: 10))
+        XCTAssertEqual(first.label, "Play voice message")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "voice-playback-one-at-a-time"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+}
