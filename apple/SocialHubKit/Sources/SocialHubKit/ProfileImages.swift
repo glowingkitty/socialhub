@@ -108,6 +108,8 @@ public enum ProfileImageRejection: String, CaseIterable, Sendable {
     case invalid
     case notAllowed = "not_allowed"
     case unavailable
+    /// A check provider needs the owner (used-up plan, refused key); the server alerted them.
+    case paused
     case suspended
     case accountRequired = "account_required"
     case failed
@@ -121,6 +123,7 @@ public enum ProfileImageRejection: String, CaseIterable, Sendable {
         case .invalid: "This picture couldn’t be prepared. Try another one."
         case .notAllowed: "This picture can’t be used."
         case .unavailable: "Pictures can’t be checked right now. Try again in a few minutes."
+        case .paused: "Photo checks are paused on our side, so this picture wasn’t saved. We’ve been alerted and are fixing it; you don’t need to keep trying."
         case .suspended: "Your account is suspended and will be reviewed."
         case .accountRequired: "Create an account to add profile photos."
         case .failed: "This picture couldn’t be saved. Try again."
@@ -141,6 +144,7 @@ public enum ProfileImageRejection: String, CaseIterable, Sendable {
         ("image_variants_mismatch", .invalid),
         ("image_not_allowed", .notAllowed),
         ("image_check_unavailable", .unavailable),
+        ("image_check_paused", .paused),
         ("account_suspended", .suspended),
         ("account_required", .accountRequired),
         ("invalid", .invalid),

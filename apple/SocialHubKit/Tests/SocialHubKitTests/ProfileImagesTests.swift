@@ -86,6 +86,7 @@ final class ProfileImagesTests: XCTestCase {
             ("422: image_variants_mismatch", .invalid),
             ("422: image_not_allowed", .notAllowed),
             ("503: image_check_unavailable", .unavailable),
+            ("503: image_check_paused", .paused),
             ("503: upstream", .unavailable),
             ("403: account_required", .accountRequired),
             ("403: account_suspended", .suspended),
@@ -106,6 +107,9 @@ final class ProfileImagesTests: XCTestCase {
         XCTAssertEqual(ProfileImageRejection.invalid.text, "This picture couldn’t be prepared. Try another one.")
         XCTAssertEqual(ProfileImageRejection.notAllowed.text, "This picture can’t be used.")
         XCTAssertEqual(ProfileImageRejection.unavailable.text, "Pictures can’t be checked right now. Try again in a few minutes.")
+        XCTAssertEqual(ProfileImageRejection.paused.text,
+                       "Photo checks are paused on our side, so this picture wasn’t saved. We’ve been alerted and are fixing it; you don’t need to keep trying.")
+        XCTAssertFalse(ProfileImageRejection.paused.retryable, "no endless try again")
         XCTAssertEqual(ProfileImageRejection.suspended.text, "Your account is suspended and will be reviewed.")
         XCTAssertEqual(ProfileImageRejection.accountRequired.text, "Create an account to add profile photos.")
         XCTAssertEqual(ProfileImageRejection.failed.text, "This picture couldn’t be saved. Try again.")

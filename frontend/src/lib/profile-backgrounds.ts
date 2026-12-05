@@ -114,6 +114,7 @@ export const BACKGROUND_REJECTION_TEXT: Record<BackgroundRejection, string> = {
   invalid: "This picture couldn’t be prepared. Try another one.",
   not_allowed: "This picture can’t be used.",
   unavailable: "Pictures can’t be checked right now. Try again in a few minutes.",
+  paused: "Photo checks are paused on our side, so this picture wasn’t saved. We’ve been alerted and are fixing it; you don’t need to keep trying.",
   suspended: "Your account is suspended and will be reviewed.",
   account_required: "Create an account to add a background.",
   failed: "This picture couldn’t be saved. Try again.",

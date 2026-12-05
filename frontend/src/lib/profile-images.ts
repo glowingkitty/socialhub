@@ -28,7 +28,7 @@ export type ProfileImagePickerState =
 
 export type ProfileImageRejection =
   | "no_face" | "ai_generated" | "explicit" | "guidelines" | "invalid" | "not_allowed"
-  | "unavailable" | "suspended" | "account_required" | "failed";
+  | "unavailable" | "paused" | "suspended" | "account_required" | "failed";
 
 export const REJECTION_TEXT: Record<ProfileImageRejection, string> = {
   no_face: "We couldn’t clearly see a face. Your private photo should show you, so people you’ve met can recognise you.",
@@ -38,6 +38,7 @@ export const REJECTION_TEXT: Record<ProfileImageRejection, string> = {
   invalid: "This picture couldn’t be prepared. Try another one.",
   not_allowed: "This picture can’t be used.",
   unavailable: "Pictures can’t be checked right now. Try again in a few minutes.",
+  paused: "Photo checks are paused on our side, so this picture wasn’t saved. We’ve been alerted and are fixing it; you don’t need to keep trying.",
   suspended: "Your account is suspended and will be reviewed.",
   account_required: "Create an account to add profile photos.",
   failed: "This picture couldn’t be saved. Try again.",
@@ -54,6 +55,8 @@ export function profileImageRejection(error: unknown): ProfileImageRejection {
     ["image_variants_mismatch", "invalid"],
     ["image_not_allowed", "not_allowed"],
     ["image_check_unavailable", "unavailable"],
+    // A provider needs the owner (used-up plan, refused key): no "try again" (server alerts).
+    ["image_check_paused", "paused"],
     ["account_suspended", "suspended"],
     ["account_required", "account_required"],
     ["invalid", "invalid"],

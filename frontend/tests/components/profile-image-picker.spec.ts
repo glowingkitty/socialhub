@@ -9,6 +9,7 @@ const REJECTIONS: [string, string][] = [
   ['invalid', 'This picture couldn’t be prepared. Try another one.'],
   ['notAllowed', 'This picture can’t be used.'],
   ['unavailable', 'Pictures can’t be checked right now. Try again in a few minutes.'],
+  ['paused', 'Photo checks are paused on our side, so this picture wasn’t saved. We’ve been alerted and are fixing it; you don’t need to keep trying.'],
   ['suspended', 'Your account is suspended and will be reviewed.'],
 ];
 
@@ -67,6 +68,13 @@ for (const [variant, text] of REJECTIONS) {
     await healthy(page);
   });
 }
+
+test('paused checks offer no endless "Try again"', async ({ page }) => {
+  await preview(page, 'ProfileImagePicker', 'paused');
+  await expect(page.getByRole('alert')).toContainText('paused on our side');
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  await healthy(page);
+});
 
 test('an unavailable check can be retried with the same photo', async ({ page }) => {
   await preview(page, 'ProfileImagePicker', 'unavailable');

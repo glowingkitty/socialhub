@@ -23,6 +23,7 @@ export const variants = {
   invalid: { kind: "private", state: { step: "rejected", reason: "invalid" }, ...callbacks },
   notAllowed: rejected("not_allowed", "public"),
   unavailable: rejected("unavailable"),
+  paused: rejected("paused"),
   suspended: rejected("suspended"),
   done: { state: { step: "done", preview: portraitPicture } },
   publicDone: { kind: "public", state: { step: "done", preview: landscapePicture }, ...callbacks },

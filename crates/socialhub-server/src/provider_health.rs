@@ -16,6 +16,12 @@
 use crate::{ai_detect, error::Result, moderation, state::AppState};
 use serde_json::{json, Value};
 
+type Time = chrono::DateTime<chrono::Utc>;
+/// The previous problem and alert time of a provider that was failing.
+type WasFailing = Option<(Option<String>, Option<Time>)>;
+/// One `provider_status` row: provider, ok, problem, detail, since, checked_at.
+type StatusRow = (String, bool, Option<String>, Option<String>, Time, Time);
+
 /// Alert again while a provider keeps failing with the same problem.
 pub const REALERT_HOURS: i64 = 6;
 /// Probe a provider when nothing (traffic or probe) checked it for this long.
@@ -110,7 +116,7 @@ pub async fn failed(s: &AppState, provider: &str, problem: &str, detail: &str) {
 
 /// A provider answered: mark it healthy (and tell the owner when it had been failing).
 pub async fn worked(s: &AppState, provider: &str) {
-    let was: std::result::Result<Option<(Option<String>, Option<chrono::DateTime<chrono::Utc>>)>, _> =
+    let was: std::result::Result<WasFailing, _> =
         sqlx::query_as(
             "WITH old AS (SELECT provider,problem,alerted_at FROM provider_status WHERE provider=$1 AND NOT ok)
              INSERT INTO provider_status(provider,ok,since,checked_at)VALUES($1,true,now(),now())
@@ -166,14 +172,7 @@ async fn alert(s: &AppState, subject: &str, body: &str, meta: Value) {
 
 /// Every provider's last state, without the provider's messages (public health endpoint).
 pub async fn status(s: &AppState, details: bool) -> Result<Value> {
-    let rows: Vec<(
-        String,
-        bool,
-        Option<String>,
-        Option<String>,
-        chrono::DateTime<chrono::Utc>,
-        chrono::DateTime<chrono::Utc>,
-    )> = sqlx::query_as(
+    let rows: Vec<StatusRow> = sqlx::query_as(
         "SELECT provider,ok,problem,detail,since,checked_at FROM provider_status ORDER BY provider",
     )
     .fetch_all(&s.pool)
