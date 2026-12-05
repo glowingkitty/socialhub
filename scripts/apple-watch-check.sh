@@ -108,10 +108,11 @@ if ! xcodebuild build-for-testing -project apple/SocialHub.xcodeproj -scheme Soc
     -IDEBuildingContinueBuildingAfterErrors=YES SWIFT_COMPILATION_MODE=wholemodule \
     > "$out/build.log" 2>&1; then
   grep -E 'error:|\*\* BUILD FAILED' "$out/build.log" | sort -u | head -150
+  rm -rf "$dd"
   exit 2
 fi
 echo "[mac] build succeeded"
-(( build_only )) && exit 0
+(( build_only )) && { rm -rf "$dd"; exit 0; }
 # --- simulators ---
 udid_for() {
   local size="$1" id=""
@@ -155,6 +156,8 @@ for size in $sizes; do
   echo "[mac] ${size} mm: tests $( ((result == 0)) && echo passed || echo failed)"
   xcrun simctl shutdown "$udid" 2>/dev/null || true
 done
+# The build products and result bundles are several GB; screens and logs stay for the copy-back.
+rm -rf "$dd" "$out"/*/Watch.xcresult
 exit "$status"
 MAC
 } | timeout --kill-after=60 180m ssh "${ssh_opts[@]}" "$SSH_TARGET" "lockf -k -t 7200 $(printf %q "$SOCIALHUB_MAC_XCODE_LOCK") /bin/bash -s" 2>&1 | tee "$local_out/run.log"
