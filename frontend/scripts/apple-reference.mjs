@@ -110,7 +110,17 @@ export const STATES = [
     explicit: true, measure: [".profile-card", ".profile-card .portrait", ".profile-card .portrait-ai", ".profile-card > .background-ai", ".profile-card .identity strong"] })),
   { id: "fullscreen-profile-picture-ai", path: "/dev/preview/AvatarViewer", query: { chrome: "0", variant: "ai" }, explicit: true,
     devices: composerDevices, measure: ["dialog.avatar-viewer", ".av-heading", ".av-heading .viewer-ai", ".av-heading .button"] },
+  // Call transcription (docs/specs/voice-transcription.md "D. Calls"): the consent prompt, the
+  // glowing toggle while it runs, the stopped note, and the transcript item in the chat. Apple:
+  // CallTranscriptionViews.swift (`call-transcribe`, `call-transcribe-prompt`,
+  // `call-transcribe-status`, `call-transcript`); UI test CallTranscriptionUITests.
+  ...[["asked", "transcribeAsked"], ["active", "transcribeActive"], ["stopped", "transcribeStopped"]].map(([name, variant]) => ({
+    id: `call-transcribe-${name}`, path: "/dev/preview/CallScreen", query: { chrome: "0", variant }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".call-controls", ".call-transcribe", ".call-transcribe-prompt", ".call-transcribe-status"] })),
+  { id: "call-transcript", path: "/dev/preview/CallTranscript", query: { chrome: "0", variant: "twoSections" }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".call-transcript", ".call-transcript-head", ".call-transcript-section"] },
   { id: "viewer-liked", hash: "posts", fresh: true, devices: composerDevices,
+
     steps: [{ click: 'role=button[name="Open photo fullscreen"]', waitFor: viewerStage }, { click: 'button.viewer-like[aria-pressed="false"]' }],
     measure: [...viewerMeasure, ".viewer-like"] },
   { id: "post-composer-focused", hash: "posts", fresh: true, steps: [composerFocusDraft], measure: composerMeasure, devices: composerDevices },

@@ -76,6 +76,11 @@ public struct CallView: Equatable, Sendable, Identifiable {
     /// Camera and screen sharing are allowed (no guest in the call; the server says).
     public var videoAllowed = false
     public var demo = false
+    /// Call transcription (CallTranscribe.swift) once the call runs, this device's participant id
+    /// in it, and whether this device can transcribe (the app with its on-device transcriber).
+    public var transcribe: CallTranscribe?
+    public var me = ""
+    public var canTranscribe = false
     public init(id: String, chatId: String, personId: String, title: String, incoming: Bool, phase: CallPhase, media: CallMediaKind = .audio) {
         self.id = id; self.chatId = chatId; self.personId = personId; self.title = title; self.incoming = incoming; self.phase = phase
         self.media = media
@@ -310,6 +315,8 @@ public protocol CallSurface: AnyObject {
     func setCamera(_ on: Bool) async
     func switchCamera() async
     func setScreen(_ on: Bool) async
+    /// Call transcription: start (`request`), answer the prompt (`allow`, `decline`) or `stop`.
+    func transcribe(_ action: CallTranscribeAction) async
     func minimize()
     func restore()
     func dismiss()
@@ -325,6 +332,13 @@ public extension CallSurface {
         guard minimized, let c = current, c.phase != .ended, c.phase != .incoming else { return nil }
         return c
     }
+    /// The Transcribe toggle: start, decline while asked, or stop (nothing when this device can't start it).
+    func toggleTranscribe() async {
+        guard let c = current, c.phase == .active, let action = c.transcribe?.toggleAction(canTranscribe: c.canTranscribe) else { return }
+        await transcribe(action)
+    }
+    /// The call is being transcribed (the toggle glows for everyone; also on the pill).
+    var transcribing: Bool { current?.phase == .active && current?.transcribe?.on == true }
 }
 
 @MainActor
@@ -341,6 +355,8 @@ public final class CallEngine: CallSurface {
     @ObservationIgnored public var onRinging: (() -> Void)?
     @ObservationIgnored public var onConnected: ((CallView) -> Void)?
     @ObservationIgnored public var onEnded: ((CallView) -> Void)?
+    /// The app's on-device transcriber (nil: this device can't transcribe calls).
+    @ObservationIgnored public var transcriber: CallTranscriber?
 
     @ObservationIgnored let core: CallCore
     @ObservationIgnored let makeMedia: () -> CallMedia
@@ -375,6 +391,13 @@ public final class CallEngine: CallSurface {
         var level = 0
         var ringTask: Task<Void, Never>?
         var adaptTask: Task<Void, Never>?
+        /// Call transcription on this device: the transcriber runs; what it heard in the current
+        /// section (times from the section's start); the sections kept for the chat.
+        var transcribingNow = false
+        var sectionStart: Date?
+        var resumedAt: TimeInterval = 0
+        var heard: [CallHeardSegment] = []
+        var transcript: [CallTranscriptSection] = []
         init(view: CallView, caller: Bool, epoch: String, me: String, callerId: String, answerSent: Bool, recorded: Bool) {
             self.view = view; self.caller = caller; self.epoch = epoch; self.me = me; self.callerId = callerId
             self.answerSent = answerSent; self.recorded = recorded
@@ -505,7 +528,12 @@ public final class CallEngine: CallSurface {
             await send(s, signal)
         case .connected:
             if s.view.phase != .active {
-                update(s) { $0.phase = .active; $0.startedAt = Date() }
+                let participants = [s.me] + (s.peer.map { [$0] } ?? [])
+                let canTranscribe = transcriber != nil
+                update(s) {
+                    $0.phase = .active; $0.startedAt = Date()
+                    $0.me = s.me; $0.canTranscribe = canTranscribe; $0.transcribe = CallTranscribe(participants: participants)
+                }
                 onConnected?(s.view)
                 sendMedia(s)
                 startAdapting(s)
@@ -583,6 +611,10 @@ public final class CallEngine: CallSurface {
         let seconds = s.view.startedAt.map { Int(Date().timeIntervalSince($0).rounded()) } ?? 0
         s.ringTask?.cancel()
         s.adaptTask?.cancel()
+        // Transcribing here: the running section ends with the call (before the audio goes).
+        if s.transcribingNow || s.sectionStart != nil, let section = s.view.transcribe?.section, s.view.transcribe?.recorded == true {
+            await endSection(s, section)
+        }
         update(s) { $0.phase = .ended; $0.ended = reason; $0.camera = false; $0.screen = false }
         s.media?.close()
         handled.insert(s.view.id)
@@ -604,6 +636,8 @@ public final class CallEngine: CallSurface {
             await s.startedLine?.value
             await record(s, outcome: wasActive ? "completed" : server, seconds: wasActive ? seconds : 0)
         }
+        // The kept sections go into the chat, end-to-end encrypted, for everyone in the call.
+        if !s.transcript.isEmpty { await recordTranscript(s) }
         Task { [weak self] in
             try? await self?.sleep(.milliseconds(2500))
             guard let self else { return }
@@ -666,6 +700,14 @@ public final class CallEngine: CallSurface {
         if s.epoch.isEmpty { s.epoch = o["epoch_id"].string ?? "" }
         let own = o["sender_id"].string == core.callSelfId
         let kind = sig["kind"].string ?? ""
+        // Call transcription: the other side asks, answers, pauses or stops (CallTranscribe).
+        if kind == "transcribe" {
+            if !own, let peer = s.peer, from == peer, let state = sig["state"].string, let section = sig["section"].string,
+               let event = CallTranscribeEvent(state: state, by: from, section: section) {
+                await applyTranscribe(s, event)
+            }
+            return
+        }
         // The other side's microphone, camera and screen.
         if kind == "media", !own, s.peer == nil || from == s.peer {
             update(s) {
@@ -829,6 +871,7 @@ public final class CallEngine: CallSurface {
         guard let s = session, s.view.phase != .ended else { return }
         update(s) { $0.muted.toggle() }
         s.media?.setMuted(s.view.muted)
+        transcriber?.setMuted(s.view.muted)
         sendMedia(s)
     }
     public func setCamera(_ on: Bool) async {
@@ -856,6 +899,104 @@ public final class CallEngine: CallSurface {
         mediaRevision += 1
         sendMedia(s)
     }
+    // MARK: transcription (docs/specs/voice-transcription.md "D. Calls")
+
+    public func transcribe(_ action: CallTranscribeAction) async {
+        guard let s = session, s.view.phase == .active, let t = s.view.transcribe else { return }
+        let section: String
+        switch action {
+        case .request:
+            guard t.status == .off, transcriber != nil else { return }
+            section = CallTranscribe.newSection()
+        case .allow, .decline:
+            guard t.status == .asked, let current = t.section else { return }
+            section = current
+        case .stop:
+            guard let current = t.section else { return }
+            section = current
+        }
+        let requester = action == .request ? s.me : t.requester
+        var signal: [String: JSONValue] = ["kind": "transcribe", "state": .string(action.rawValue), "section": .string(section)]
+        if let requester { signal["requester"] = .string(requester) }
+        let event: CallTranscribeEvent = switch action {
+        case .request: .request(by: s.me, section: section)
+        case .allow: .allow(by: s.me, section: section)
+        case .decline: .decline(by: s.me, section: section)
+        case .stop: .stop(by: s.me, section: section)
+        }
+        // Apply first: a stop takes effect at that moment on this device.
+        await applyTranscribe(s, event)
+        await send(s, signal)
+    }
+
+    /// One transcription event on this device; starts, pauses or ends this device's transcriber.
+    private func applyTranscribe(_ s: Session, _ event: CallTranscribeEvent) async {
+        let before = s.view.transcribe ?? CallTranscribe(participants: [s.me] + (s.peer.map { [$0] } ?? []))
+        let step = before.step(event, me: s.me)
+        update(s) { $0.transcribe = step.state }
+        // Asked while minimised: the call screen comes back so the prompt can be answered.
+        if step.state.status == .asked, before.status != .asked { minimized = false }
+        let shouldRun = step.state.transcribing(me: s.me)
+        if shouldRun, !s.transcribingNow, let transcriber {
+            if s.sectionStart == nil { s.sectionStart = Date(); s.heard = [] }
+            s.resumedAt = Date().timeIntervalSince(s.sectionStart ?? Date())
+            s.transcribingNow = true
+            transcriber.setMuted(s.view.muted)
+            if !(await transcriber.start(media: s.media)) {
+                // No model yet: nothing was transcribed; everyone sees it stop.
+                s.transcribingNow = false
+                s.sectionStart = nil
+                if let section = step.state.section {
+                    await applyTranscribe(s, .stop(by: s.me, section: section))
+                    await send(s, ["kind": "transcribe", "state": "stop", "section": .string(section), "requester": .string(s.me)])
+                }
+                return
+            }
+        } else if !shouldRun, s.transcribingNow {
+            await pauseTranscriber(s)
+        }
+        if let ended = step.ended, s.sectionStart != nil, before.requester == s.me {
+            await endSection(s, ended)
+        }
+    }
+    private func pauseTranscriber(_ s: Session) async {
+        guard s.transcribingNow, let transcriber else { return }
+        s.transcribingNow = false
+        let offset = s.resumedAt
+        s.heard += await transcriber.stop().map {
+            CallHeardSegment(speaker: $0.speaker, text: $0.text, start: $0.start + offset, end: $0.end + offset)
+        }
+    }
+    /// A section ended: what was heard becomes its lines, kept for the chat.
+    private func endSection(_ s: Session, _ section: String) async {
+        await pauseTranscriber(s)
+        guard let start = s.sectionStart else { return }
+        let me = core.callSelfId ?? s.me
+        let peer = s.peer.map { String($0.split(separator: ":").first ?? "") } ?? ""
+        s.transcript.append(CallTranscriptSection(startedAt: (start.timeIntervalSince1970 * 1000).rounded(),
+                                                  seconds: Int(Date().timeIntervalSince(start).rounded()),
+                                                  lines: CallTranscriptLines.lines(s.heard, local: me, remote: peer)))
+        s.sectionStart = nil
+        s.heard = []
+    }
+    /// The call's transcript message (an ordinary encrypted chat message), retried like the history line.
+    private func recordTranscript(_ s: Session) async {
+        let sections = s.transcript
+        s.transcript = []
+        for attempt in 0..<4 {
+            do {
+                _ = try await core.callOp("call_transcript_record", [
+                    "chat_id": .string(s.view.chatId), "call_id": .string(s.view.id), "media": .string(s.view.media.rawValue),
+                    "sections": CallTranscriptRecord.wire(sections),
+                ])
+                break
+            } catch {
+                try? await sleep(.milliseconds(800 * (attempt + 1)))
+            }
+        }
+        await core.callRefreshChat(s.view.chatId)
+    }
+
     public func minimize() { if current != nil, current?.phase != .incoming { minimized = true } }
     public func restore() { minimized = false }
     public func dismiss() {
@@ -863,6 +1004,7 @@ public final class CallEngine: CallSurface {
         minimized = false
     }
     /// The call screen or incoming sheet is up (the tab bar hides).
+
     public var screenOpen: Bool { current != nil && !minimized }
     /// The account's PushKit token (iOS VoIP pushes for incoming calls).
     public func registerVoipToken(_ token: String, environment: String) async {
@@ -898,6 +1040,24 @@ public final class DemoCallEngine: CallSurface {
     @ObservationIgnored var run = 0
     @ObservationIgnored var remoteScreenOnConnect = false
     public static let code = CallCode(emoji: ["🐼", "🚲", "🌙", "🔑"], names: ["panda", "bicycle", "moon", "key"])
+    /// Call transcription in the demo: this device can start it (the simulated person allows after
+    /// a moment); `peerAsks` times the simulated person asks instead (`-SHTranscribeCall <n>`, web
+    /// `?transcribe=n`). A scripted conversation stands in for what was said; the kept sections go
+    /// into the chat through `recordTranscript` when the call ends.
+    @ObservationIgnored public var peerAsks = 0
+    @ObservationIgnored public var recordTranscript: ((CallView, CallTranscriptRecord) -> Void)?
+    @ObservationIgnored var asksLeft = 0
+    @ObservationIgnored var demoRun: (section: String, start: Date, lines: [CallTranscriptLine], next: Int)?
+    @ObservationIgnored var demoSections: [CallTranscriptSection] = []
+    /// The demo's scripted conversation (web `demo.ts` SCRIPT, same text).
+    public static let script: [(peer: Bool, text: String)] = [
+        (true, "So, are we still on for Saturday morning?"),
+        (false, "Yes, nine o’clock at the market works for me."),
+        (true, "Great. I’ll bring the bikes if you bring coffee."),
+        (false, "Deal. Should we ask Sam to join us?"),
+        (true, "Good idea, I’ll message him tonight."),
+        (false, "Perfect, see you then."),
+    ]
 
     public init(chat: @escaping (String) -> (title: String, personId: String)?, record: @escaping (CallView, CallRecord) -> Void,
                 supportsScreenShare: Bool = false, sleep: @escaping LiveSleep = { try await Task.sleep(for: $0) }) {
@@ -922,12 +1082,81 @@ public final class DemoCallEngine: CallSurface {
             c.relayed = self.alwaysRelay
             if c.media == .video { c.remoteCamera = true; c.camera = camera }
             if self.remoteScreenOnConnect { c.remoteScreen = true }
+            c.me = "me"
+            c.canTranscribe = true
+            c.transcribe = CallTranscribe(participants: ["me", "peer"])
             self.current = c
             self.record(c, CallRecord(media: c.media.rawValue, outcome: .started, seconds: 0, outgoing: !c.incoming))
+            self.asksLeft = self.peerAsks
+            self.askLater()
+        }
+    }
+    /// One transcription event as this device ("me") sees it; the simulated person ("peer") follows.
+    private func apply(_ event: CallTranscribeEvent) {
+        guard var c = current, let before = c.transcribe else { return }
+        let step = before.step(event, me: "me")
+        c.transcribe = step.state
+        current = c
+        if step.state.status == .asked, before.status != .asked { minimized = false }
+        if let ended = step.ended, let r = demoRun, r.section == ended {
+            demoSections.append(CallTranscriptSection(startedAt: (r.start.timeIntervalSince1970 * 1000).rounded(),
+                                                      seconds: Int(Date().timeIntervalSince(r.start).rounded()), lines: r.lines))
+            demoRun = nil
+        }
+        if step.state.status == .active, demoRun == nil, let section = step.state.section {
+            demoRun = (section, Date(), [], 0)
+            tick(section)
+        }
+        if step.state.status == .off {
+            demoRun = nil
+            askLater()
+        }
+    }
+    /// The transcribing device hears a line of the script every 1.5 s while it runs.
+    private func tick(_ section: String) {
+        later(1500) { [weak self] in
+            guard let self, var r = self.demoRun, r.section == section, self.current?.transcribe?.status == .active,
+                  let person = self.current?.personId else { return }
+            let line = Self.script[r.next % Self.script.count]
+            r.lines.append(CallTranscriptLine(speaker: line.peer ? person : "me", at: Int(Date().timeIntervalSince(r.start)), text: line.text))
+            r.next += 1
+            self.demoRun = r
+            self.tick(section)
+        }
+    }
+    private func askLater() {
+        guard asksLeft > 0 else { return }
+        asksLeft -= 1
+        later(1200) { [weak self] in
+            guard let self, self.current?.phase == .active, self.current?.transcribe?.status == .off else { return }
+            self.apply(.request(by: "peer", section: CallTranscribe.newSection()))
+        }
+    }
+    public func transcribe(_ action: CallTranscribeAction) async {
+        guard current?.phase == .active, let t = current?.transcribe else { return }
+        switch action {
+        case .request:
+            guard t.status == .off else { return }
+            let section = CallTranscribe.newSection()
+            apply(.request(by: "me", section: section))
+            // The simulated person allows after a moment.
+            later(1200) { [weak self] in self?.apply(.allow(by: "peer", section: section)) }
+        case .allow:
+            if t.status == .asked, let s = t.section { apply(.allow(by: "me", section: s)) }
+        case .decline:
+            if t.status == .asked, let s = t.section { apply(.decline(by: "me", section: s)) }
+        case .stop:
+            if let s = t.section { apply(.stop(by: "me", section: s)) }
         }
     }
     private func finish(_ reason: CallEnd) {
-        guard var call = current, call.phase != .ended else { return }
+        guard current != nil, current?.phase != .ended else { return }
+        // A running section ends with the call and is kept.
+        if let section = current?.transcribe?.section, current?.transcribe?.recorded == true {
+            apply(.stop(by: "me", section: section))
+        }
+        asksLeft = 0
+        guard var call = current else { return }
         run += 1
         let wasActive = call.phase == .active
         let seconds = call.startedAt.map { Int(Date().timeIntervalSince($0).rounded()) } ?? 0
@@ -938,6 +1167,11 @@ public final class DemoCallEngine: CallSurface {
         current = call
         let outcome = CallRecord.Outcome(rawValue: wasActive ? "completed" : reason.rawValue) ?? .missed
         record(call, CallRecord(media: call.media.rawValue, outcome: outcome, seconds: wasActive ? seconds : 0, outgoing: !call.incoming))
+        if !demoSections.isEmpty {
+            recordTranscript?(call, CallTranscriptRecord(media: call.media.rawValue, sections: demoSections))
+            demoSections = []
+        }
+
         later(2500) { [weak self] in
             if self?.current?.id == call.id { self?.current = nil }
             self?.minimized = false

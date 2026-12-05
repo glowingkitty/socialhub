@@ -17,6 +17,9 @@ extension AppModel {
         if let live = guest.live {
             let engine = CallEngine(core: live, media: { WebRTCCallMedia() })
             engine.alwaysRelay = alwaysRelayCalls
+            // Call transcription on this device (CallTranscription.swift); a fake one in UI tests.
+            engine.transcriber = ProcessInfo.processInfo.arguments.contains("-SHTestTranscriber")
+                ? TestCallTranscriber() : VozCallTranscriber()
             #if os(macOS)
             engine.pausesCameraInBackground = false
             #endif
@@ -37,9 +40,14 @@ extension AppModel {
                 return (chat.title, person)
             }, record: { [weak self] call, record in self?.recordDemoCall(call, record) }, supportsScreenShare: Self.screenShareSupported)
             demo.alwaysRelay = alwaysRelayCalls
+            demo.recordTranscript = { [weak self] call, record in self?.recordDemoTranscript(call, record) }
             calls = demo
             // UI tests and screenshots: `-SHIncomingCall <chat id>` rings at launch.
             let arguments = ProcessInfo.processInfo.arguments
+            // `-SHTranscribeCall <n>`: the simulated person asks to transcribe n times (web `?transcribe=n`).
+            if let index = arguments.firstIndex(of: "-SHTranscribeCall"), arguments.indices.contains(index + 1) {
+                demo.peerAsks = Int(arguments[index + 1]) ?? 1
+            }
             if let index = arguments.firstIndex(of: "-SHIncomingCall"), arguments.indices.contains(index + 1) {
                 let chat = arguments[index + 1]
                 Task { @MainActor in
@@ -99,4 +107,15 @@ extension AppModel {
         message.call = record
         state.conversations[index].messages.append(message)
     }
+
+    /// The demo's call transcript: one item in the chat with the sections (web demo.ts).
+    private func recordDemoTranscript(_ call: CallView, _ record: CallTranscriptRecord) {
+        guard let index = state.conversations.firstIndex(where: { $0.id == call.chatId }) else { return }
+        let now = Date()
+        var message = Message(id: "transcript-\(call.id)", authorId: "me", text: record.title,
+                              time: ChatMessages.clock(now, timeZone: .current), sentAt: now)
+        message.callTranscript = record
+        state.conversations[index].messages.append(message)
+    }
+
 }

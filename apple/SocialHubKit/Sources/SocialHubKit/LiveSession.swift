@@ -102,6 +102,8 @@ public struct LiveMessage: Identifiable, Equatable, Sendable {
     public var ownSticker: MessageSticker? = nil
     /// A call's history line (Calls.swift).
     public var call: CallRecord? = nil
+    /// A call's transcript sections (CallTranscribe.swift).
+    public var callTranscript: CallTranscriptRecord? = nil
 
     public var details: ChatMessageDetails? = nil
 
@@ -1071,6 +1073,7 @@ public final class LiveSession {
                                stickerId: message["sticker"]["id"].string,
                                ownSticker: Stickers.receivedSticker(message["sticker"]),
                                call: CallRecord.received(message["call"], selfId: status?.accountId),
+                               callTranscript: CallTranscriptRecord.received(message["call_transcript"], personId: personId),
                                details: ChatMessageDetails(wire: message, personId: personId))
         }
         loadedChats.insert(id)

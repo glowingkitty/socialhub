@@ -19,6 +19,8 @@ Update the text for every new version.
 - Voice messages: hold the mic to record, slide left to cancel, up to lock. Playing one: the played part of the waveform lights up smoothly; tap or drag it to jump. Send two voice messages in a row and play the first: the second starts by itself. Under each, the first line of the transcript with Show more.
 - "Not sent · Retry" on a device you signed in to recently: the chat now says "This device is being added to this chat" until the other person or another of your devices opens SocialHub, then what failed is sent by itself.
 - Groups: + > New group: name first, then Invite people (your 4 latest chats, search, or Skip). Max 20 members. In a group, Invite people at the top gives link, QR, Share; admins Accept or Decline requests there, or allow "Anyone with the link". Open a link elsewhere and join, also without an account.
-- Cross-posting through Buffer (needs an account): Settings > Connected accounts > Buffer, paste a Buffer API key (Buffer > Settings > API, permissions posts, assets, account). Choose default channels. In the composer with Everyone, "Also post to…" shows the channels and warns about each platform's limits; after posting, your post shows sent, queued or failed with Retry. Met posts can't be cross-posted.
+- Cross-posting through Buffer (needs an account): Settings > Connected accounts > Buffer, paste a Buffer API key. In the composer with Everyone, "Also post to…" shows your channels and each platform's limits; your post then shows sent, queued or failed with Retry.
 - Voice transcripts (on device): the model downloads by itself after install. A sent voice message shows its transcript below; received ones without one get it with no tap.
+- Call transcription: in a call tap Transcribe; the other person must Allow. While on, the button glows for both; either can stop it. After the call the chat shows "Call transcript" with its sections.
+
 <!-- what-to-test:end -->

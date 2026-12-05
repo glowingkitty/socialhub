@@ -232,6 +232,22 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   People when the OS hands the link to the app, or when tapped in a chat; the live build's
   `apple-app-site-association` (infra/staging/Dockerfile) now lists `/u/*` next to `/s/`, `/i/`
   and `/g/` (takes effect with the next staging deploy). No parity defects known.
+- Call transcription (5 Dec 2026, owner requirement; docs/specs/voice-transcription.md "D.
+  Calls"): kit `CallTranscribeTests` (6: the shared consent vectors
+  `frontend/tests/unit/call-transcribe.vectors.json` read by both the web spec and the kit, texts
+  and toggle, merging both streams into speaker lines, the received transcript's speakers, the
+  live engine with a fake transcriber — ask, allow, stop keeps the section, ask again, mute, the
+  sections sent at the end — and declining the other side's request; the demo) compiled on Linux
+  with `swift build --build-tests`, not run. UI tests `CallTranscriptionUITests` (2; screenshots
+  `call-transcribe-active-*`, `call-transcribe-stopped-*`, `call-transcribe-asked-light`,
+  `call-transcript-*`, matching the web states `call-transcribe-*` in
+  `frontend/scripts/apple-reference.mjs`). The app files were only `swiftc -parse`d on Linux; the
+  first full compile is the next TestFlight build. Riskiest points: `VozCallTranscriber` and the
+  WebRTC factory with an audio processing module (`LKRTCPeerConnectionFactory(audioDeviceModuleType:
+  bypassVoiceProcessing:encoderFactory:decoderFactory:audioProcessingModule:)`, the
+  `LKRTCAudioCustomProcessingDelegate` microphone tap and the `LKRTCAudioRenderer` on the remote
+  track, checked against the webrtc-sdk m150 headers). Real transcription in a call (two Voz live
+  sessions on one model, the microphone tap with the ADM) is unverified until a device check.
 
 - AI labels on profile media and the AI-generated private picture (5 Dec 2026, owner rule): kit
   `ProfileImagesTests.testAnAiGeneratedPrivatePictureIsRefusedWithoutTryAgain` (the
@@ -1187,7 +1203,19 @@ The named UI captures are `watch-link-device` and `watch-offline-chat`.
   fix on the way: `ProfileBackgrounds.swift` imports CoreGraphics on Darwin, where `.zero` and
   `CGRect(x:y:width:height:)` live). Export/upload fails on the same App ID capabilities
   (Associated Domains, Push Notifications, cloud signing): Marco.
+- Call transcription parity pass (5 Dec 2026; web `CallScreen` transcribe toggle, prompt, status
+  and `CallTranscript` vs. Apple `CallTranscriptionViews.swift`): same states, wording and order
+  (toggle before End call; prompt or status line above the controls; "Transcribing" tag on the
+  pill; the transcript item with expandable sections and "You"/name speakers). Consent machine:
+  TS `transcribe.ts` and kit `CallTranscribe.swift` run the same shared vectors. Differences, all
+  allowed or by design: (1) the app transcribes on this device (Voz) and the web cannot — on the
+  web, starting is disabled with "Open the app to transcribe calls", while the prompt, glow and
+  stop work the same; (2) the toggle's icon is the SF Symbol `text.bubble` on Apple and an
+  original SVG path on the web; (3) the glow is a SwiftUI blur animation vs. a CSS box-shadow
+  animation (both off with reduced motion); (4) sections expand with a SwiftUI disclosure button
+  on Apple and `<details>` on the web. No defects open.
 - Calls corrections (Marco, 30 Nov 2026, web `b01bfdd`): the security code is hidden until the call
+
   screen's ••• menu (`Menu`, "Call options") → **Verify encryption**, with the line "Compare these
   with Lena: if you both see the same four, nobody else can listen in." and Done; the guest
   voice-only note is gone (connected guests and accounts video call like voice; the server

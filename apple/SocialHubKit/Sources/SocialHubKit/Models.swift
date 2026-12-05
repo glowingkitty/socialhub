@@ -429,6 +429,8 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     public var upload: MessageUpload?
     /// A call's history line ("Voice call · 4:12"; Calls.swift).
     public var call: CallRecord?
+    /// A call's transcript sections (CallTranscribe.swift), shown instead of the text.
+    public var callTranscript: CallTranscriptRecord?
     public var details: ChatMessageDetails?
     public init(id: String, authorId: String, text: String, time: String, sticker: MessageSticker? = nil, sentAt: Date? = nil,
                 system: GroupEvent? = nil, media: [ChatMedia]? = nil, upload: MessageUpload? = nil) {

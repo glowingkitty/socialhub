@@ -835,7 +835,7 @@ struct MessageBubble: View {
             return .handled
         })
         // Keep links and media controls independently reachable.
-        .accessibilityElement(children: message.sticker == nil && linkAddress == nil
+        .accessibilityElement(children: message.sticker == nil && linkAddress == nil && message.callTranscript == nil
                               && !messageText.runs.contains(where: { $0.link != nil }) ? .combine : .contain)
         .accessibilityIdentifier(own ? "message-own" : "message")
     }
@@ -898,7 +898,17 @@ struct MessageBubble: View {
             if let expiry = message.details?.expiry, expiry.status == .opened, expiry.policy.kind == .timed {
                 GridRow { ChatExpiryIndicator(message: message, expire: expire) }
             }
-            if !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {
+            // A call's transcript (CallTranscriptionViews.swift): its sections instead of the text.
+            if let transcript = message.callTranscript {
+                GridRow {
+                    CallTranscriptView(transcript: transcript, otherName: chat.flatMap { GroupChats.isGroup($0) ? nil : $0.title },
+                                       name: { model.person($0)?.name ?? "Someone" })
+                        .frame(maxWidth: min(300, maxWidth * 0.82), alignment: .leading)
+                        .padding(.bottom, 2)
+                }
+            }
+            if message.callTranscript == nil, !message.text.isEmpty && (message.details?.expiry?.status == .opened || message.details?.expiry == nil || message.upload != nil) {
+
                 GridRow {
                     if let linkAddress {
                         ChatLinkCard(url: linkAddress, preview: message.details?.linkPreview)
