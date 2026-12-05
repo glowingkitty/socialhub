@@ -149,6 +149,8 @@ struct ProfileGlyph: View {
 struct ProfileHeaderView<Actions: View>: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model
+    /// A phone on its side: compact header (LandscapeLayout.compactProfileHeader; web landscape.css).
+    @Environment(\.screenLayout) private var screen
     let name: String
     /// The own profile: "@username" small under the private name (web `data-profile-handle`).
     var handle: String? = nil
@@ -186,9 +188,14 @@ struct ProfileHeaderView<Actions: View>: View {
     var cornerTop: CGFloat = 72
     @ViewBuilder var actions: () -> Actions
 
+    private var compact: Bool { screen.shortLandscape }
+
     var body: some View {
         VStack(spacing: 0) {
+            // Short landscape: the 170pt photo at 110pt (LandscapeLayout.compactProfileHeader).
             portrait
+                .scaleEffect(compact ? 110.0 / 170.0 : 1)
+                .frame(width: compact ? 110 : 170, height: compact ? 110 : 170)
             HStack(alignment: .center, spacing: 6) {
                 if let onEditName {
                     Button(action: onEditName) { nameText.padding(.horizontal, 4) }
@@ -254,7 +261,7 @@ struct ProfileHeaderView<Actions: View>: View {
                 .padding(.horizontal, 14)
         }
         .frame(maxWidth: .infinity)
-        .padding(.top, topOffset + (wide ? 269 : 82))
+        .padding(.top, compact ? CGFloat(LandscapeLayout.compactProfileHeader(width: 0).topPadding) : topOffset + (wide ? 269 : 82))
         .padding(.bottom, wide ? 28 : 25)
         .background(alignment: .top) { curve }
         .overlay(alignment: .topLeading) {
@@ -278,10 +285,11 @@ struct ProfileHeaderView<Actions: View>: View {
     /// The oversized circle crossing the top and both sides (Figma 144:1577), with the background
     /// in its visible part and, on your own profile, the background's tap target.
     private var curve: some View {
-        let circle = wide ? ProfileHeaderCircle.wide : ProfileHeaderCircle.phone
         return GeometryReader { proxy in
-            let rect = circle.rect(boxWidth: proxy.size.width, topOffset: topOffset)
-            let visible = CGFloat(circle.visibleHeight(topOffset: topOffset))
+            let circle = compact ? Self.compactCircle(width: proxy.size.width) : wide ? ProfileHeaderCircle.wide : ProfileHeaderCircle.phone
+            let offset = compact ? 0 : topOffset
+            let rect = circle.rect(boxWidth: proxy.size.width, topOffset: offset)
+            let visible = CGFloat(circle.visibleHeight(topOffset: offset))
             ZStack(alignment: .topLeading) {
                 Ellipse()
                     .fill(theme.accentSoft)
@@ -318,6 +326,13 @@ struct ProfileHeaderView<Actions: View>: View {
             }
             .frame(width: proxy.size.width, height: proxy.size.height, alignment: .topLeading)
         }
+        // Landscape: the curve still reaches both screen edges, under the notch.
+        .ignoresSafeArea(.container, edges: .horizontal)
+    }
+
+    private static func compactCircle(width: CGFloat) -> ProfileHeaderCircle {
+        let header = LandscapeLayout.compactProfileHeader(width: Double(width))
+        return ProfileHeaderCircle(width: header.circleWidth, height: header.circleHeight, top: header.circleTop)
     }
 
     private var portrait: some View {

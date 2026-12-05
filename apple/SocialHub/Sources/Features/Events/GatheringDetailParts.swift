@@ -45,8 +45,10 @@ struct GatheringDetailPage<Content: View>: View {
     }
 }
 
-/// 200pt photo with 22.4pt corners (web .hero).
+/// 200pt photo with 22.4pt corners (web .hero); at most 45% of a short landscape screen
+/// (LandscapeLayout.coverHeight; web landscape.css).
 struct GatheringHero: View {
+    @Environment(\.screenLayout) private var screen
     let image: String
     let title: String
     let placeholderKey: String
@@ -54,7 +56,7 @@ struct GatheringHero: View {
         if !image.isEmpty {
             WebPhoto(path: image, placeholderKey: placeholderKey)
                 .frame(maxWidth: .infinity)
-                .frame(height: 200)
+                .frame(height: CGFloat(LandscapeLayout.coverHeight(regular: 200, screenHeight: Double(screen.height), short: screen.shortLandscape)))
                 .clipShape(RoundedRectangle(cornerRadius: 22.4, style: .continuous))
                 .accessibilityElement()
                 .accessibilityLabel(title)

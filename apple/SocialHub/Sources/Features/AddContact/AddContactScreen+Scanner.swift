@@ -23,17 +23,21 @@ extension AddContactScreen {
     static let orOffset: CGFloat = 164
     static let sheetHeight: CGFloat = 92
     static let cameraMinimum: CGFloat = 200
+    /// Short landscape: the camera keeps room for its message; the screen scrolls to the search
+    /// below it (web landscape.css `--scan-camera-min: 15rem`).
+    static let shortCameraMinimum: CGFloat = 240
 
     /// The scanner; with `layout` (during the transition) its content lifts out and fades and
     /// the sheet's circle travels up.
     func scanner(_ layout: RevealFlow.Layout?, panelHeight: CGFloat) -> some View {
         GeometryReader { proxy in
-            let height = proxy.size.height
+            let short = screen.shortLandscape
+            let height = short ? max(proxy.size.height, Self.lowerHeight + Self.shortCameraMinimum) : proxy.size.height
             let width = proxy.size.width
-            let cameraHeight = max(Self.cameraMinimum, height - Self.lowerHeight)
+            let cameraHeight = max(short ? Self.shortCameraMinimum : Self.cameraMinimum, height - Self.lowerHeight)
             let lift = CGFloat(layout?.scannerOffset ?? 0)
             let fade = layout?.scannerOpacity ?? 1
-            ZStack(alignment: .top) {
+            let stack = ZStack(alignment: .top) {
                 theme.page.opacity(layout == nil ? 1 : 0)
                 CameraArea(status: cameraStatus, active: mode == .scan && !transitioning, message: $message,
                            width: width, height: cameraHeight, topInset: proxy.safeAreaInsets.top,
@@ -61,6 +65,11 @@ extension AddContactScreen {
                     .zIndex(5)
             }
             .frame(width: width, height: height, alignment: .top)
+            if short {
+                ScrollView { stack }.scrollIndicators(.hidden)
+            } else {
+                stack
+            }
         }
         .task(id: cameraTaskKey) { await startCamera() }
     }

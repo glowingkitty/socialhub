@@ -27,6 +27,8 @@ struct AddContactScreen: View {
     @Environment(AppModel.self) var model
     @Environment(\.theme) var theme
     @Environment(\.reducedMotion) var reduced
+    /// A phone on its side: the scanner scrolls (AddContactScreen+Scanner, LandscapeLayout).
+    @Environment(\.screenLayout) var screen
 
     enum Mode: Equatable { case scan, form, requested }
     enum Layer: Equatable { case scanner, form }

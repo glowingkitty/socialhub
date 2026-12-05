@@ -54,6 +54,32 @@ for a test run himself (remotely: `SOCIALHUB_APPLE_MAC_TESTS=1 scripts/apple-rem
    `compare/summary.md`). Update "Verification status" below and clear the tests from
    "Written but unrun" once they pass. Proof for Discord comes from `proof/` and `screens/`.
 
+### Landscape screenshots (simulator, build Mac)
+The landscape pass is a simulator check (owner rule, 5 Dec 2026: simulator only, under the Xcode
+lock; no real devices). From the dev server, after pushing:
+```sh
+# iPhone 17 (874×402 landscape: one column) + iPad Air 11-inch, filtered to the landscape tests;
+# records both simulators, exports the named screenshots and compares them with the web
+# reference (landscape-* states, iphone-landscape / ipad-landscape) into
+# .local/apple-release/<build>/ (screens/, proof/check-*.mp4, compare/summary.md).
+SOCIALHUB_APPLE_MAC_TESTS=1 scripts/apple-remote-release.sh --tests-only \
+  --only-testing SocialHubUITests/LandscapeUITests
+```
+The iPhone Pro Max (956×440: side by side, like the web at ≥ 900px) on the Mac, in the same
+checkout after that run (reuses its `dd` build; hold the Xcode lock as `mac-check.sh` does):
+```sh
+out=$(ls -dt apple/build/mac-check-* | head -1)
+max=$(xcrun simctl list devices available | grep -E '^\s+iPhone 17 Pro Max \(' | head -1 | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+xcrun simctl boot "$max" 2>/dev/null || true
+xcrun simctl status_bar "$max" override --time 9:41 --batteryState charged --batteryLevel 100
+xcodebuild test-without-building -project apple/SocialHub.xcodeproj -scheme SocialHub_iOS \
+  -destination "id=$max" -only-testing:SocialHubUITests/LandscapeUITests \
+  -derivedDataPath "$out/dd" -resultBundlePath "$out/LandscapeProMax.xcresult"
+xcrun xcresulttool export attachments --path "$out/LandscapeProMax.xcresult" --output-path "$out/screens-promax"
+# web reference for the same names: node frontend/scripts/apple-reference.mjs --only <landscape-* ids>
+```
+A single state while debugging: `-only-testing:SocialHubUITests/LandscapeUITests/testOwnProfileAndShareInLandscape`.
+
 ## TestFlight release (iOS + macOS)
 Version 0.2.0 talks to the live API (`SocialHubAPIURL` in Info.plist, from build setting
 `SOCIALHUB_API_URL`, default `https://socialhub-api.glowingkitty.com/api`; override with
@@ -177,6 +203,24 @@ App Store Connect manages the distribution territories. For French App Store dis
 upload the requested declaration and record the approved `ITSEncryptionExportComplianceCode`.
 
 ## Written but unrun
+
+- Landscape on iPhone and iPad (5 Dec 2026, owner request; web `frontend/src/lib/landscape.css`,
+  `tests/flows/landscape.spec.ts`): iPhone now supports landscape left/right (`project.yml`).
+  New `LandscapeUITests` rotate with `XCUIDevice.shared.orientation` and take
+  `<device>-light-landscape-<state>` screenshots (devices `iphone-landscape`,
+  `iphone-promax-landscape` from a ≥ 900pt-wide window, `ipad-landscape`) of People, Posts,
+  Events, Spaces, Chats (and People turned the other way), the People map, Settings and Account,
+  someone's profile with About me / Events / Projects, the own profile, Share, an event, a space, a
+  chat, a call, the post and event composers, Add contact, the profile picture and background
+  viewers, the post media viewer, the chat media composer and viewer, and guest signup. Checks:
+  tab bar, + button, menu, profile photo, filter and chat controls on screen and ≥ 44pt from both
+  edges on iPhone (notch / Dynamic Island), the profile name visible without scrolling (compact
+  header), the share name visible, a ≥ 900pt screen keeps the list beside the profile, viewers
+  cover the window after rotating back and forth. Kit test `LandscapeLayoutTests` (screen width
+  with insets → side by side from 900pt like the web viewport, short landscape ≤ 500pt, share
+  sizes and columns, 45% cover cap, compact header circle). Web reference states
+  `landscape-*` in `frontend/scripts/apple-reference.mjs` (no web reference for the chat media
+  and signup shots). Screenshot command: "Landscape screenshots" below.
 
 - About me edited in place (5 Dec 2026, owner request; web `91ea5fe`, server `6d1d91a`): new
   `OwnAboutUITests` (`testNoEditProfileButtonAndTheNameEditsInPlace`: no Edit profile button,
@@ -2076,6 +2120,16 @@ reminder cancelled on another device before this device syncs) will need:
 | Visual parity with web | report-only comparison: chats/profile 2–6%, people/posts 3–13%; maps differ (Apple Maps vs OSM tiles) | — | — |
 
 ## Pending web changes
+
+- **Landscape everywhere, 5 Dec 2026 (owner request).** Web `landscape.css` (viewport-fit=cover,
+  side insets, short-landscape header/cover/share/call/add-contact fits) and the Apple port
+  (iPhone landscape orientations, `ScreenLayout` from the whole screen so a ≥ 900pt Pro Max splits
+  like the web, compact `ProfileHeaderView`, two-column / scrolling `ShareProfileScreen`, capped
+  `GatheringHero`, smaller call photo and camera tile, scrolling scanner) are in. Parity
+  differences: allowed — rotation itself, the safe areas (SwiftUI keeps content inside them; the
+  web pads with env(safe-area-inset-*)) and the native keyboard in landscape (platform
+  conventions). Defects to watch in the simulator pass: none known; the People/Events map height
+  in short landscape is unchanged on both (≈ 250pt above the list).
 
 - **One passkey assertion and manual contact covers, 4 Dec 2026.** The updated login takes the
   account email so the first assertion receives the selected credential’s existing PRF salt.

@@ -111,8 +111,11 @@ targets:
           - LexendDeca-Medium.ttf
           - LexendDeca-SemiBold.ttf
           - LexendDeca-Bold.ttf
+        # Every screen works in landscape on iPhone too (owner request, 5 Dec 2026; LandscapeLayout).
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
         UISupportedInterfaceOrientations~ipad:
           - UIInterfaceOrientationPortrait
           - UIInterfaceOrientationPortraitUpsideDown

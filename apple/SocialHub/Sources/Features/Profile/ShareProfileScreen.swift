@@ -39,6 +39,8 @@ struct ShareProfileScreen: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
+    /// Short landscape: two columns full screen, a scrolling column in the side pane (web landscape.css).
+    @Environment(\.screenLayout) private var screen
     /// The profile being shared (yours by default).
     var personId = "me"
 
@@ -105,7 +107,11 @@ struct ShareProfileScreen: View {
     // MARK: Canvas
 
     private func canvas(width: CGFloat, height: CGFloat, wide: Bool) -> some View {
-        let sizes = ShareLayout.compute(height: Double(height), wide: wide, canInvite: canInvite, live: live, pending: pending > 0)
+        let short = screen.shortLandscape
+        let twoColumns = short && !wide
+        let sizes = short
+            ? LandscapeLayout.shareSizes(height: Double(height), wide: wide, canInvite: canInvite, pending: pending > 0)
+            : ShareLayout.compute(height: Double(height), wide: wide, canInvite: canInvite, live: live, pending: pending > 0)
         let methods = live ? [] : ProfileShare.contactMethods(for: person, preset: own ? preset : nil)
         let topCircle: CGSize = wide ? CGSize(width: max(1967, width * 1.8427), height: 1566) : CGSize(width: 587, height: 587)
         let topCircleTop: CGFloat = wide ? -1101 : -98
@@ -128,11 +134,35 @@ struct ShareProfileScreen: View {
                 .padding(.leading, wide ? 24 : 20)
                 .offset(y: wide ? 21 : 22)
 
-            column(sizes: sizes, methods: methods)
+            if twoColumns {
+                // QR code on the left, photo, name and contact methods on the right.
+                HStack(alignment: .center, spacing: min(64, max(24, width * 0.06))) {
+                    VStack(spacing: 0) { qrPart(sizes: sizes) }
+                    VStack(spacing: 0) { personPart(sizes: sizes, methods: methods, gap: 0) }
+                        .frame(maxWidth: max(0, width / 2 - 40))
+                }
                 .padding(.top, sizes.top)
                 .padding(.horizontal, 16)
                 .padding(.bottom, sizes.bottom)
-                .frame(width: width, height: height, alignment: .top)
+                .frame(width: width, height: height)
+            } else if short {
+                // The side pane of a short landscape screen: one column that scrolls.
+                ScrollView {
+                    column(sizes: sizes, methods: methods)
+                        .padding(.top, sizes.top)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, sizes.bottom)
+                        .frame(width: width)
+                }
+                .scrollIndicators(.hidden)
+                .frame(width: width, height: height)
+            } else {
+                column(sizes: sizes, methods: methods)
+                    .padding(.top, sizes.top)
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, sizes.bottom)
+                    .frame(width: width, height: height, alignment: .top)
+            }
 
             if pending > 0 {
                 pendingButton
@@ -147,33 +177,43 @@ struct ShareProfileScreen: View {
 
     private func column(sizes: ShareLayout, methods: [ShareContactMethod]) -> some View {
         VStack(spacing: 0) {
-            qrBlock(side: CGFloat(sizes.qr))
-            if canInvite {
-                inviteRow.padding(.top, 13)
-            }
-            portrait(side: CGFloat(sizes.portrait))
-                .padding(.top, CGFloat(ShareLayout.portraitGap))
-            Text(displayName)
-                .font(.lexend(25, .bold))
-                .foregroundStyle(theme.ink)
-                .lineLimit(1)
-                .truncationMode(.tail)
-                .frame(height: 31)
-                .padding(.top, 8)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("share-name")
-            if !live {
-                demoExtras(methods)
-            }
-            if !status.isEmpty && !settingsOpen && !resetOpen {
-                Text(status)
-                    .font(.lexend(11.2))
-                    .foregroundStyle(theme.accent)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: 320)
-                    .padding(.top, 6)
-                    .accessibilityIdentifier("share-status")
-            }
+            qrPart(sizes: sizes)
+            personPart(sizes: sizes, methods: methods, gap: CGFloat(ShareLayout.portraitGap))
+        }
+    }
+
+    @ViewBuilder
+    private func qrPart(sizes: ShareLayout) -> some View {
+        qrBlock(side: CGFloat(sizes.qr))
+        if canInvite {
+            inviteRow.padding(.top, 13)
+        }
+    }
+
+    @ViewBuilder
+    private func personPart(sizes: ShareLayout, methods: [ShareContactMethod], gap: CGFloat) -> some View {
+        portrait(side: CGFloat(sizes.portrait))
+            .padding(.top, gap)
+        Text(displayName)
+            .font(.lexend(25, .bold))
+            .foregroundStyle(theme.ink)
+            .lineLimit(1)
+            .truncationMode(.tail)
+            .frame(height: 31)
+            .padding(.top, 8)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("share-name")
+        if !live {
+            demoExtras(methods)
+        }
+        if !status.isEmpty && !settingsOpen && !resetOpen {
+            Text(status)
+                .font(.lexend(11.2))
+                .foregroundStyle(theme.accent)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 320)
+                .padding(.top, 6)
+                .accessibilityIdentifier("share-status")
         }
     }
 

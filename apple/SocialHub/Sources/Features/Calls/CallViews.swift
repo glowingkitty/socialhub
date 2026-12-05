@@ -185,6 +185,8 @@ struct CallScreenView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
+    /// A phone on its side: smaller photo and camera tiles so everything fits (web landscape.css).
+    @Environment(\.screenLayout) private var screen
     let call: CallView
     let calls: any CallSurface
     let partner: Person?
@@ -274,7 +276,7 @@ struct CallScreenView: View {
         } else if call.remoteCamera {
             if call.demo { DemoVideoView(name: call.title, seed: 1) } else { CallTrackView(track: media?.remoteCameraTrack) }
         } else {
-            avatar(160).frame(maxWidth: .infinity, maxHeight: .infinity)
+            avatar(screen.shortLandscape ? 96 : 160).frame(maxWidth: .infinity, maxHeight: .infinity)
         }
     }
 
@@ -353,8 +355,8 @@ struct CallScreenView: View {
                     .accessibilityIdentifier("call-sharing")
                 }
                 VStack(spacing: video ? 2 : 8) {
-                    if !video { avatar(128) }
-                    Text(call.title).font(.lexend(video ? 20 : 28, .bold)).foregroundStyle(ink).multilineTextAlignment(.center)
+                    if !video { avatar(screen.shortLandscape ? 84 : 128) }
+                    Text(call.title).font(.lexend(video ? 20 : screen.shortLandscape ? 22 : 28, .bold)).foregroundStyle(ink).multilineTextAlignment(.center)
                         .padding(.top, video ? 0 : 8)
                     Text(call.remoteMuted && call.phase == .active ? "\(status) · muted" : status)
                         .font(.lexend(18)).monospacedDigit().foregroundStyle(muted)
@@ -401,17 +403,17 @@ struct CallScreenView: View {
                     Text(CallText.shareOnComputer).font(.lexend(13)).foregroundStyle(muted)
                 }
             }
-            .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, 28)
+            .padding(.horizontal, 20).padding(.top, 12).padding(.bottom, screen.shortLandscape ? 12 : 28)
             if call.camera, !ended {
                 Group {
                     if call.demo { DemoVideoView(name: "You", seed: call.facing == .front ? 2 : 0) }
                     else { CallTrackView(track: media?.localCameraTrack, mirrored: call.facing == .front) }
                 }
-                .frame(width: 112, height: 150)
+                .frame(width: screen.shortLandscape ? 160 : 112, height: screen.shortLandscape ? 110 : 150)
                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(.white.opacity(0.65), lineWidth: 2))
                 .shadow(color: .black.opacity(0.35), radius: 9, y: 6)
-                .padding(.top, 132).padding(.trailing, 12)
+                .padding(.top, screen.shortLandscape ? 64 : 132).padding(.trailing, 12)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                 .accessibilityLabel("Your camera")
                 .accessibilityIdentifier("call-preview")

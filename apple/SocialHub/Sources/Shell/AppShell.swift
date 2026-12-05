@@ -4,7 +4,7 @@
 // Layout (measured from the rendered web app):
 // - Narrow (< 900pt: iPhone, iPad portrait): the section scrolls under the top bar; detail
 //   pages slide in from the right over it (under the top bar and bottom bar).
-// - Wide (≥ 900pt: iPad landscape, Mac): without a detail the list is centred (max 954pt);
+// - Wide (≥ 900pt screen width, insets included: iPad landscape, Mac, Pro Max iPhone landscape): without a detail the list is centred (max 954pt);
 //   with one, the list narrows to a 430pt column and the detail opens in a rounded 35pt
 //   context pane beside it (x 430, 20pt from the top, 14pt from the right and bottom).
 //
@@ -55,6 +55,43 @@ extension EnvironmentValues {
     }
 }
 
+/// The whole screen as the web would measure it (safe-area insets included) and the landscape
+/// rules derived from it (SocialHubKit LandscapeLayout; web landscape.css).
+struct ScreenLayout: Equatable {
+    var width: CGFloat
+    var height: CGFloat
+    /// Side by side from a 900pt screen width (web ≥ 900px), insets included.
+    var wide: Bool
+    /// A phone on its side (landscape, ≤ 500pt tall): compact headers, covers and share screen.
+    var shortLandscape: Bool
+    static let fallback = ScreenLayout(width: 402, height: 874, wide: false, shortLandscape: false)
+
+    init(width: CGFloat, height: CGFloat, wide: Bool, shortLandscape: Bool) {
+        self.width = width
+        self.height = height
+        self.wide = wide
+        self.shortLandscape = shortLandscape
+    }
+
+    init(_ proxy: GeometryProxy) {
+        let insets = proxy.safeAreaInsets
+        let width = LandscapeLayout.screenWidth(safeWidth: Double(proxy.size.width), leading: Double(insets.leading),
+                                                trailing: Double(insets.trailing))
+        let height = Double(proxy.size.height + insets.top + insets.bottom)
+        self.init(width: CGFloat(width), height: CGFloat(height),
+                  wide: width >= LandscapeLayout.wideBreakpoint,
+                  shortLandscape: LandscapeLayout.isShortLandscape(width: width, height: height))
+    }
+}
+
+private struct ScreenLayoutKey: EnvironmentKey { static let defaultValue = ScreenLayout.fallback }
+extension EnvironmentValues {
+    var screenLayout: ScreenLayout {
+        get { self[ScreenLayoutKey.self] }
+        set { self[ScreenLayoutKey.self] = newValue }
+    }
+}
+
 private struct ShellMetricsKey: EnvironmentKey { static let defaultValue = ShellMetrics.fallback }
 extension EnvironmentValues {
     var shellMetrics: ShellMetrics {
@@ -99,7 +136,10 @@ struct AppShell: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let wide = proxy.size.width >= Self.wideBreakpoint
+            // The web's viewport is the whole screen (viewport-fit=cover): a 932pt landscape phone
+            // splits like a ≥ 900px window although its safe area is narrower (LandscapeLayout).
+            let screen = ScreenLayout(proxy)
+            let wide = screen.wide
             let fullScreen = model.section == .addContact
             let addContactSplit = wide && fullScreen
             let paneOpen = wide && model.topRoute != nil && !fullScreen
@@ -378,6 +418,7 @@ struct AppShell: View {
                 }
             }
             .environment(\.postViewportHeight, proxy.size.height)
+            .environment(\.screenLayout, screen)
             .environment(\.scrollChrome, chrome)
             .environment(\.scrollActivity, { idle.touch() })
             // The open post menu sits over everything under its card's options button.
