@@ -214,13 +214,14 @@ type ListRow = (
     Option<i64>,
     String,
     String,
+    String,
     Option<Value>,
 );
 const PERSON: &str = "p.username,
     coalesce(nullif(left(p.public_profile::jsonb->>'name', 40), ''), p.username) AS name,
     nullif(left(p.public_profile::jsonb->>'city', 80), '') AS city,
     (SELECT version FROM profile_images i WHERE i.account_id=p.id AND i.kind='public') AS photo_version,
-    p.receiving_public_key, p.signing_public_key, p.pq_identity";
+    p.receiving_public_key, p.signing_public_key, p.auth_public_key, p.pq_identity";
 fn row_view(r: ListRow, incoming: bool) -> Value {
     let (
         id,
@@ -235,6 +236,7 @@ fn row_view(r: ListRow, incoming: bool) -> Value {
         photo,
         recv,
         sign,
+        auth,
         pq,
     ) = r;
     let state = if !incoming && state == "declined" {
@@ -245,6 +247,8 @@ fn row_view(r: ListRow, incoming: bool) -> Value {
     let mut person = json!({"id": person_id, "username": username, "name": name, "city": city,
         "photo_version": photo, "receiving_public_key": recv, "signing_public_key": sign});
     if let Some(pq) = pq {
+        // The PQ binding signs all classical keys, so the auth key travels with it.
+        person["auth_public_key"] = json!(auth);
         person["pq"] = pq;
     }
     let mut v = json!({"id": id, "state": state, "chat_id": chat_id, "created_at": created_at});

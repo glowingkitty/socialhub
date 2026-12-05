@@ -109,6 +109,7 @@ struct Row {
     message_requests_open: bool,
     receiving_public_key: String,
     signing_public_key: String,
+    auth_public_key: String,
     pq_identity: Option<Value>,
     about: Option<String>,
     links: Option<Value>,
@@ -129,6 +130,8 @@ impl Row {
             // One person's public profile: also the public "about me" and public links.
             v["receiving_public_key"] = json!(self.receiving_public_key);
             if let Some(pq) = self.pq_identity {
+                // The PQ binding signs all classical keys, so the auth key travels with it.
+                v["auth_public_key"] = json!(self.auth_public_key);
                 v["pq"] = pq;
             }
             v["about"] = json!(self.about);
@@ -162,7 +165,7 @@ SELECT * FROM (
          END AS distance,
          image.version AS photo_version, background.version AS background_version,
          background.crop::jsonb AS background_crop,
-         a.message_requests_open, a.receiving_public_key, a.signing_public_key, a.pq_identity,
+         a.message_requests_open, a.receiving_public_key, a.signing_public_key, a.auth_public_key, a.pq_identity,
          a.created_at,
          nullif(left(a.public_profile::jsonb->>'about', 500), '') AS about,
          a.public_profile::jsonb->'links' AS links,
