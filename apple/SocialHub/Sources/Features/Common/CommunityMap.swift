@@ -63,9 +63,6 @@ struct CommunityMap: View {
                     fit()
                 }
         }
-        .overlay {
-            if places.isEmpty { noResults }
-        }
         .overlay(alignment: .leading) {
             if mode == .full { zoomControls }
         }
@@ -239,13 +236,4 @@ struct CommunityMap: View {
         .accessibilityIdentifier(identifier)
     }
 
-    private var noResults: some View {
-        Text("No matching places")
-            .font(.lexend(12.8))
-            .foregroundStyle(Color.hex(0x253b32))
-            .frame(maxWidth: .infinity)
-            .padding(8)
-            .background(Color.white.opacity(0.87))
-            .allowsHitTesting(false)
-    }
 }

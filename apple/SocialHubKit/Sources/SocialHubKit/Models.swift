@@ -213,14 +213,27 @@ public struct Post: Codable, Hashable, Identifiable, Sendable {
     public var appeal: PostAppeal? = nil
 }
 
+/// A community listing's source; open-directory listings also name the licence and every
+/// contributing source (docs/reports/community-spaces-europe.md).
 public struct ListingSource: Codable, Hashable, Sendable {
     public let name: String
     public let url: String
+    public var licence: String? = nil
+    public var sources: [ListingContribution]? = nil
 
-    public init(name: String, url: String) {
+    public init(name: String, url: String, licence: String? = nil, sources: [ListingContribution]? = nil) {
         self.name = name
         self.url = url
+        self.licence = licence
+        self.sources = sources
     }
+}
+
+public struct ListingContribution: Codable, Hashable, Sendable {
+    public let name: String
+    public let url: String
+    public let licence: String
+    public init(name: String, url: String, licence: String) { self.name = name; self.url = url; self.licence = licence }
 }
 
 public struct EventItem: Codable, Hashable, Identifiable, Sendable {
@@ -288,6 +301,8 @@ public struct SpaceItem: Codable, Hashable, Identifiable, Sendable {
     public var latitude: Double?
     public var longitude: Double?
     public var listingSource: ListingSource? = nil
+    /// The official website of a community listing.
+    public var website: String? = nil
 }
 
 /// A sticker, sent as its own message (no bubble): built-in (drawn from the app's packs by id)

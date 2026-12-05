@@ -37,7 +37,9 @@ struct EventsScreen: View {
         }
         GatheringOverview(section: .events, kind: .event, places: model.mapPlaces(events),
                           groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
-                          emptyText: goingOnly ? "You haven’t joined any matching events yet." : "No events match your search.",
+                          emptyText: GatheringEmpty.text(.event, search: model.searches[.events] ?? "",
+                                                         filter: goingOnly ? .going : interestedOnly ? .interested : .all,
+                                                         interests: model.sectionInterests[.events] ?? []),
                           filterLabels: (all: "All events", mine: "Going"),
                           onlyMine: model.onlyMineBinding(for: .events), sort: $sort,
                           interestOptions: Interests.options(model.catalogEvents.map(\.interests), mine: model.myInterestKeys),

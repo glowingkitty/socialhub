@@ -1,29 +1,46 @@
-// Web counterpart: frontend/src/lib/components/CommunityListingSource.tsx.
+// A community listing's source (no creator account): the source link, the official website when
+// known, and the data credit its licences ask for ("© OpenStreetMap contributors (ODbL)", …).
+//
+// Web counterpart: frontend/src/lib/components/CommunityListingSource.tsx
 import SocialHubKit
 import SwiftUI
 
 struct CommunityListingSource: View {
     @Environment(\.theme) private var theme
     let source: ListingSource
+    var website: String? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("Community listing")
                 .font(.lexend(13.6)).foregroundStyle(theme.muted)
+            if let website, let url = URL(string: website) {
+                linkButton("Website ↗", url: url, label: "Website", identifier: "community-listing-website")
+            }
             if let url = URL(string: source.url) {
-                Link(destination: url) {
-                    Text("\(source.name) ↗")
-                        .font(.lexend(15, .medium)).foregroundStyle(theme.ink)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 11)
-                        .background(Capsule().fill(theme.surface))
-                        .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
-                        .shadow(color: theme.shadow, radius: 4, x: 0, y: 2)
-                }
-                .buttonStyle(.pressable)
-                .accessibilityLabel("Source \(source.name)")
-                .accessibilityIdentifier("community-listing-source")
+                linkButton("\(source.name) ↗", url: url, label: "Source \(source.name)", identifier: "community-listing-source")
+            }
+            let credit = ListingAttribution.text(source)
+            if !credit.isEmpty {
+                Text(credit)
+                    .font(.lexend(13.6)).foregroundStyle(theme.muted)
+                    .accessibilityIdentifier("community-listing-attribution")
             }
         }
+    }
+
+    private func linkButton(_ title: String, url: URL, label: String, identifier: String) -> some View {
+        Link(destination: url) {
+            Text(title)
+                .font(.lexend(15, .medium)).foregroundStyle(theme.ink)
+                .padding(.horizontal, 18)
+                .padding(.vertical, 11)
+                .background(Capsule().fill(theme.surface))
+                .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
+                .shadow(color: theme.shadow, radius: 4, x: 0, y: 2)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
     }
 }

@@ -19,16 +19,20 @@ extension AppModel {
     func refreshSpaces() {
         guard guest.isLive else { return }
         Task {
-            if let live = guest.live, live.isSignedIn, let spaces = try? await live.catalogSpaces(), live.isSignedIn {
+            // The 500 nearest to the current city (web real.ts spaces.refresh).
+            let near = hereCenter
+            if let live = guest.live, live.isSignedIn, let spaces = try? await live.catalogSpaces(near: near), live.isSignedIn {
                 liveSpaces = spaces
-            } else if guest.active, let value = try? await publicCatalog("spaces") {
+            } else if guest.active, let value = try? await publicCatalog(SpaceViews.publicPath(near: near)) {
                 liveSpaces = (value["spaces"].array ?? []).compactMap(SpaceViews.item)
             }
         }
     }
 
+    /// `name` is a path below `/public/`, optionally with a query ("spaces?limit=500").
     func publicCatalog(_ name: String) async throws -> JSONValue {
-        guard let url = publicAPI?.appendingPathComponent("public").appendingPathComponent(name) else { throw URLError(.badURL) }
+        guard let base = publicAPI?.appendingPathComponent("public"),
+              let url = URL(string: base.absoluteString + "/" + name) else { throw URLError(.badURL) }
         let (data, response) = try await URLSession.shared.data(from: url)
         guard let http = response as? HTTPURLResponse, http.statusCode == 200 else { throw URLError(.badServerResponse) }
         return try JSONDecoder().decode(JSONValue.self, from: data)

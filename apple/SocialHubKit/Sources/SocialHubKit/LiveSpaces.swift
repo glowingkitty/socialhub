@@ -10,13 +10,23 @@ public enum SpaceViews {
                          visitors: [], saved: value["saved"].bool == true, address: value["address"].string ?? "",
                          interests: value["interests"].array?.compactMap(\.text), hours: value["hours"].string ?? "",
                          x: 0, y: 0, latitude: value["latitude"].double, longitude: value["longitude"].double,
-                         listingSource: ItemViews.decode(value["listing_source"], as: ListingSource.self))
+                         listingSource: ItemViews.decode(value["listing_source"], as: ListingSource.self),
+                         website: value["website"].text)
+    }
+
+    /// Open directories list thousands of places: ask for the 500 nearest to `near`
+    /// (web real.ts spaces.refresh, server `/spaces?lat=&lon=&limit=`).
+    public static func publicPath(near: GeoPoint?) -> String {
+        guard let near else { return "spaces?limit=500" }
+        return String(format: "spaces?limit=500&lat=%.5f&lon=%.5f", near.latitude, near.longitude)
     }
 }
 
 extension LiveSession {
-    public func catalogSpaces() async throws -> [SpaceItem] {
-        let response = try await call("spaces")
+    public func catalogSpaces(near: GeoPoint? = nil) async throws -> [SpaceItem] {
+        var args: JSONValue = ["limit": .number(500)]
+        if let near { args["lat"] = .number(near.latitude); args["lon"] = .number(near.longitude) }
+        let response = try await call("spaces", args)
         return (response["spaces"].array ?? []).compactMap(SpaceViews.item)
     }
 

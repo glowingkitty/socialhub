@@ -1,0 +1,88 @@
+// Live Events and Spaces against the real API (owner report, 5 Dec 2026: Events showed no events
+// on Apple, with "No matching places" on the map and "No events match your search." without a
+// search). A guest and a signed-in test account each see the community events and spaces, the map
+// shows no message, and an empty search says "No events match your search."
+//
+// Off unless the test runner's environment has SH_LIVE_UI_TESTS=1 (xcodebuild:
+// `TEST_RUNNER_SH_LIVE_UI_TESTS=1`); the signed-in case also needs TEST_RUNNER_SH_DEVICE_EMAIL,
+// _PASSWORD and _TOTP_SECRET of the permanent test account (never a real person's). Simulator on
+// the build Mac only (AGENTS.md "Simulator first").
+//
+// Web counterparts: frontend/tests/flows/gathering-empty-states.spec.ts, tests/real/events.spec.ts
+import XCTest
+
+final class LiveCatalogUITests: SocialHubUITestCase {
+    private var env: [String: String] { ProcessInfo.processInfo.environment }
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+        try XCTSkipUnless(env["SH_LIVE_UI_TESTS"] == "1", "Live API UI tests are off (SH_LIVE_UI_TESTS=1).")
+    }
+
+    private func liveApp(section: String) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHReduceMotion", "-SHAppearance", "light", "-SHSection", section]
+        app.launchEnvironment["SH_LIVE_UI_TESTS"] = "1"
+        app.launchEnvironment["SOCIALHUB_TEST_ACCOUNT"] = "1"
+        app.launch()
+        return app
+    }
+
+    private func cards(_ app: XCUIApplication, _ kind: String) -> XCUIElementQuery {
+        app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@", "\(kind)-"))
+            .matching(NSPredicate(format: "label BEGINSWITH 'View '"))
+    }
+
+    private func checkSection(_ app: XCUIApplication, kind: String, name: String) {
+        app.buttons["tab-\(kind)s"].tap()
+        waitFor(cards(app, kind).firstMatch, timeout: 45)
+        XCTAssertFalse(app.staticTexts["No matching places"].exists)
+        XCTAssertFalse(app.staticTexts["No \(kind)s match your search."].exists)
+        snapshot(app, "\(device)-light-live-\(name)-\(kind)s")
+    }
+
+    private func login(_ app: XCUIApplication) throws {
+        let email = try XCTUnwrap(env["SH_DEVICE_EMAIL"]), password = try XCTUnwrap(env["SH_DEVICE_PASSWORD"])
+        let secret = try XCTUnwrap(env["SH_DEVICE_TOTP_SECRET"])
+        let menu = app.buttons["open-menu"].firstMatch
+        waitFor(menu, timeout: 30)
+        menu.tap()
+        tapMenuItem(app, "menu-log-in")
+        let emailField = app.textFields["login-email"]
+        waitFor(emailField)
+        typeText(into: emailField, email)
+        typeText(into: app.secureTextFields["login-password"], password)
+        let left = 30 - Int(Date().timeIntervalSince1970) % 30
+        if left < 8 { Thread.sleep(forTimeInterval: TimeInterval(left + 1)) }
+        typeText(into: app.textFields["login-code"], PhysicalDevicePostUITests.totp(secret))
+        app.buttons["login-submit"].tap()
+        XCTAssertTrue(app.buttons["login-submit"].waitForNonExistence(timeout: 60), "login did not finish")
+    }
+
+    func testAGuestSeesCommunityEventsAndSpaces() {
+        let app = liveApp(section: "posts")
+        checkSection(app, kind: "event", name: "guest")
+        checkSection(app, kind: "space", name: "guest")
+        // A search without results: the list says so, the map stays silent.
+        app.buttons["tab-events"].tap()
+        let filter = app.buttons["open-filter"].firstMatch
+        if filter.waitForExistence(timeout: 5) {
+            filter.tap()
+            let search = app.textFields["events-search"]
+            waitFor(search)
+            typeText(into: search, "zzqx no such place")
+            app.buttons["show-results"].tap()
+            waitFor(app.staticTexts["No events match your search."])
+            XCTAssertFalse(app.staticTexts["No matching places"].exists)
+            snapshot(app, "\(device)-light-live-guest-events-no-results")
+        }
+    }
+
+    func testASignedInAccountSeesCommunityEventsAndSpaces() throws {
+        try XCTSkipUnless(env["SH_DEVICE_EMAIL"] != nil, "No test account (SH_DEVICE_EMAIL).")
+        let app = liveApp(section: "posts")
+        try login(app)
+        checkSection(app, kind: "event", name: "signed-in")
+        checkSection(app, kind: "space", name: "signed-in")
+    }
+}

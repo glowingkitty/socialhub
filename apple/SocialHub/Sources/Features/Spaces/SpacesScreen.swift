@@ -34,7 +34,9 @@ struct SpacesScreen: View {
         ZStack {
             GatheringOverview(section: .spaces, kind: .space, places: model.mapPlaces(spaces),
                               groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
-                              emptyText: savedOnly ? "You haven’t saved any matching spaces yet." : "No spaces match your search.",
+                              emptyText: GatheringEmpty.text(.space, search: model.searches[.spaces] ?? "",
+                                                             filter: savedOnly ? .saved : .all,
+                                                             interests: model.sectionInterests[.spaces] ?? []),
                               filterLabels: (all: "All spaces", mine: "Saved"),
                               onlyMine: model.onlyMineBinding(for: .spaces), sort: $sort,
                               interestOptions: Interests.options(model.catalogSpaces.map(\.interests), mine: model.myInterestKeys),

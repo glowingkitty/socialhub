@@ -206,7 +206,8 @@ struct ProfileTabContent: View {
                                             pointOf: { model.point(of: $0) })
         let results = GatheringResults(kind: .event, places: model.mapPlaces(events),
                                        groups: makeGatheringGroups(groups, card: { model.gatheringCard($0) }),
-                                       emptyText: views.eventsGoing ? "You haven’t joined any matching events yet." : "No events match your search.",
+                                       emptyText: GatheringEmpty.text(.event, search: views.eventsSearch,
+                                                                      filter: views.eventsGoing ? .going : .all, interests: []),
                                        center: eventOrigin ?? model.hereCenter, large: largeEvents, cardColumns: eventColumns,
                                        onSelect: { id in
                                            animate(reduced, Motion.page(reduced:)) { model.push(.event(id)) }
