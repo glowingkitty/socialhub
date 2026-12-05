@@ -43,8 +43,12 @@ struct CallTranscribeToggle: View {
                     }
                     .shadow(color: .black.opacity(0.14), radius: 6, y: 3)
                     .opacity(action == nil ? 0.45 : 1)
-                Text(on ? CallTranscribeText.labelOn : CallTranscribeText.label).font(.lexend(14))
+                // The label may be wider than the circle; the button keeps the circle's width so the
+                // controls stay on one row on phones (web CallTranscribe.css, max-width 480px).
+                Text(on ? CallTranscribeText.labelOn : CallTranscribeText.label).font(.lexend(size < 60 ? 12 : 14))
+                    .lineLimit(1).fixedSize()
                     .foregroundStyle(action == nil ? theme.muted : labelInk ?? theme.ink)
+                    .frame(width: size)
             }
         }
         .buttonStyle(.pressable)
