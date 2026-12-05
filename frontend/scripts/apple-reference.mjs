@@ -34,6 +34,11 @@ export const DEVICES = {
   ipad: { width: 820, height: 1180, scale: 2, safeTop: 32, safeBottom: 20 },
   "ipad-landscape": { width: 1180, height: 820, scale: 2, safeTop: 32, safeBottom: 20 },
   mac: { width: 1180, height: 820, scale: 1, safeTop: 0, safeBottom: 0 },
+  // iPhone 17 and 17 Pro Max on their side (owner request, 5 Dec 2026): no status bar; the web
+  // gets the whole screen and the simulator's insets through env(safe-area-inset-*) (emulated
+  // over CDP, viewport-fit=cover). Native names: LandscapeUITests `<device>-light-landscape-<state>`.
+  "iphone-landscape": { width: 874, height: 402, scale: 3, safeTop: 0, safeBottom: 0, insets: { left: 62, right: 62, bottom: 21 } },
+  "iphone-promax-landscape": { width: 956, height: 440, scale: 3, safeTop: 0, safeBottom: 0, insets: { left: 62, right: 62, bottom: 21 } },
 };
 const webHeight = (size) => size.height - size.safeTop - Math.max(0, size.safeBottom - (size.width >= 900 ? 14 : 10));
 
@@ -334,6 +339,13 @@ export const STATES = [
   { id: "person-about-messengers", hash: "people", fresh: true, click: [lena, profileTab("About me")],
     steps: [{ scroll: ".about-messengers" }],
     measure: [".about-messengers", ".messenger-circles li", ".messenger-circle", ".add-circle", ".lock-badge", ".about-rows", ".about-rows li", ".about-rows .row-label"] },
+  // About me story (owner request, 5 Dec 2026): the editor in your own About me, the prompt
+  // form; native AboutStoryUITests: own-story-empty, own-story-prompt-form.
+  { id: "own-story-empty", hash: "people", fresh: true, click: [openOwnProfile.click, profileTab("About me")],
+    steps: [{ scroll: ".about-story-editor" }], measure: [".about-story-editor", ".story-hint", ".story-add", ".story-add .button"] },
+  { id: "own-story-prompt-form", hash: "people", fresh: true,
+    click: [openOwnProfile.click, profileTab("About me"), ".story-add .button:first-child"],
+    steps: [{ scroll: ".story-form" }], measure: [".story-form", ".story-prompts", ".story-choice", ".story-form-row"] },
   { id: "people-bars-idle-restored", hash: "people", fresh: true, wheel: { owner: "#main-content", button: ".app-shell > .options-fab" },
     wait: 3200, measure: [...shell] },
   { id: "person-posts-grid", devices: ["iphone", "ipad", "mac"], hash: "people", fresh: true, click: lena, measure: [".profile-view-controls", ...gridMeasure] },
@@ -883,8 +895,12 @@ async function main() {
           } catch {}
         }, SEED);
         const page = await context.newPage();
+        if (size.insets) {
+          const cdp = await context.newCDPSession(page);
+          await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 0, ...size.insets } });
+        }
         for (const state of STATES) {
-          if (state.devices ? !state.devices.includes(device) : device === "mac" || device === "ipad-landscape") continue;
+          if (state.devices ? !state.devices.includes(device) : device === "mac" || device.endsWith("landscape")) continue;
           if (state.explicit && !only?.includes(state.id)) continue;
           if (only?.length && !only.includes(state.id)) continue;
           // One broken state (a selector the web no longer has) is reported and skipped, so the
@@ -1080,6 +1096,53 @@ STATES.push(
     measure: [".photo-editor-bar", ".photo-editor-area", ".photo-editor-crop", ".photo-editor-tabs button", ".photo-editor-chips button",
       ".photo-editor-slider", ".photo-editor-icon", ".photo-editor-slider-icon"],
   })),
+);
+// Landscape (owner request, 5 Dec 2026; tests/flows/landscape.spec.ts, src/lib/landscape.css):
+// every main screen with the phone on its side; native LandscapeUITests takes the same names
+// (`iphone-landscape-light-landscape-people`, …). 874pt keeps one column like the web at 874px;
+// the Pro Max (956pt) and iPad landscape open details side by side.
+const landscapeDevices = ["iphone-landscape", "iphone-promax-landscape", "ipad-landscape"];
+const landscapeShell = [".bottom-nav", ".add-fab", ".header-left .more-toggle", ".header-right .share", ".filter-fab"];
+const landscapeLena = { click: lena, waitFor: "#context-pane .profile-header h1" };
+const landscapeProfile = ["#context-pane", "#context-pane .profile-header", "#context-pane .profile-header h1", "#context-pane .portrait-wrap"];
+STATES.push(
+  ...["people", "posts", "events", "spaces", "chats"].map((section) => ({
+    id: `landscape-${section}`, hash: section, fresh: true, devices: landscapeDevices, measure: landscapeShell,
+  })),
+  { id: "landscape-people-right", hash: "people", fresh: true, devices: landscapeDevices, measure: landscapeShell },
+  { id: "landscape-people-map", hash: "people", fresh: true, devices: landscapeDevices,
+    click: 'role=button[name="Show map"]', measure: [...landscapeShell, ".people-map"] },
+  { id: "landscape-menu", hash: "people", fresh: true, devices: ["iphone-landscape", "iphone-promax-landscape"],
+    click: ".header-left .more-toggle", measure: [".menu"] },
+  { id: "landscape-settings-account", hash: "people", fresh: true, devices: ["iphone-landscape", "iphone-promax-landscape"],
+    click: [".header-left .more-toggle", "role=button[name=/Account and profile/]"], measure: [".menu"] },
+  { id: "landscape-profile", hash: "people", fresh: true, devices: landscapeDevices, steps: [landscapeLena], measure: landscapeProfile },
+  ...[["about-me", "About me"], ["events", "Events"], ["projects", "Projects"]].map(([slug, tab]) => ({
+    id: `landscape-profile-${slug}`, hash: "people", fresh: true, devices: landscapeDevices,
+    steps: [landscapeLena, { click: `#context-pane [role="tab"][data-tab="${tab}"]` }], measure: landscapeProfile,
+  })),
+  { id: "landscape-own-profile", hash: "posts", fresh: true, devices: landscapeDevices,
+    click: ".app-shell .my-profile", measure: [".profile-header", ".profile-header h1", ".portrait-wrap"] },
+  { id: "landscape-share", hash: "posts", fresh: true, devices: landscapeDevices,
+    click: 'role=button[name="Share your profile"]', measure: [".share-profile", ".share-profile .qr-card", ".share-profile h1", ".share-profile .back-link"] },
+  { id: "landscape-event", hash: "events", fresh: true, devices: landscapeDevices, click: ".gathering",
+    measure: ["#context-pane", ".context-pane .back", ".hero"] },
+  { id: "landscape-space", hash: "spaces", fresh: true, devices: landscapeDevices, click: ".gathering",
+    measure: ["#context-pane", ".context-pane .back", ".hero"] },
+  { id: "landscape-chat", hash: "chats", fresh: true, devices: landscapeDevices, click: ".chat-item",
+    measure: ["#context-pane", "[data-component=MessageComposer]"] },
+  { id: "landscape-call", hash: "chats", fresh: true, devices: landscapeDevices,
+    click: [".chat-item", "#context-pane >> role=button[name=/voice call/i]"], measure: [".call-screen", ".call-avatar", ".call-controls"] },
+  { id: "landscape-post-composer", hash: "posts", fresh: true, devices: landscapeDevices,
+    click: "#main-content .post-composer textarea", measure: composerMeasure },
+  { id: "landscape-event-composer", hash: "events", fresh: true, devices: landscapeDevices, click: ".add-fab", measure: [".modal"] },
+  { id: "landscape-add-contact", hash: "add_contact", fresh: true, devices: landscapeDevices, measure: [".scanner", ".camera-area"] },
+  { id: "landscape-profile-picture", hash: "people", fresh: true, devices: landscapeDevices,
+    steps: [landscapeLena, { click: "#context-pane .portrait-edit" }], measure: ["dialog.avatar-viewer", "dialog.avatar-viewer img[data-avatar-image]"] },
+  { id: "landscape-profile-background", hash: "people", fresh: true, devices: landscapeDevices,
+    steps: [landscapeLena, { click: "#context-pane .header-bg-edit" }], measure: ["dialog.avatar-viewer", "dialog.avatar-viewer img[data-avatar-image]"] },
+  { id: "landscape-post-media", hash: "posts", fresh: true, devices: landscapeDevices,
+    click: '[data-post-id="craft-night"] .media-button', measure: viewerMeasure },
 );
 // Run only when executed (compare-apple-screenshots.mjs imports DEVICES).
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) await main();

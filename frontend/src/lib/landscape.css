@@ -31,17 +31,17 @@ html:root .app-shell.sc-appshell {
   padding-left: var(--safe-left);
   padding-right: var(--safe-right);
 }
-html:root .menu.sc-appshell {
-  max-width: calc(100vw - 30px - var(--safe-left) - var(--safe-right));
-}
 @media (min-width: 261px) and (max-width: 899px) {
-  html:root .menu.sc-appshell { left: calc(15px + var(--safe-left)); }
+  html:root .menu.sc-appshell {
+    left: calc(15px + var(--safe-left));
+    max-width: calc(100vw - 30px - var(--safe-left) - var(--safe-right));
+  }
   html:root .app-shell > .add-fab.sc-appshell { right: calc(12px + var(--safe-right)); }
 }
 
 /* Phones: a detail page covers the screen; its content stays inside the insets (Share keeps its
    full-bleed circles and insets its own column). */
-@media (max-width: 899px) {
+@media (min-width: 261px) and (max-width: 899px) {
   html:root .context-pane.sc-appshell:not(.share-dialog) {
     padding-left: var(--safe-left);
     padding-right: var(--safe-right);
@@ -53,12 +53,15 @@ html:root .menu.sc-appshell {
     width: calc(100% + var(--safe-left) + var(--safe-right));
   }
 }
-html:root .share-column[data-component="ShareProfile"] {
-  padding-left: calc(16px + var(--safe-left));
-  padding-right: calc(16px + var(--safe-right));
-}
-html:root .back-link[data-component="ShareProfile"] {
-  left: calc(20px + var(--safe-left));
+/* Watch-size screens (≤ 260px) keep their own compact share layout. */
+@media (min-width: 261px) and (max-width: 899px) {
+  html:root .share-column[data-component="ShareProfile"] {
+    padding-left: calc(16px + var(--safe-left));
+    padding-right: calc(16px + var(--safe-right));
+  }
+  html:root .back-link[data-component="ShareProfile"] {
+    left: calc(20px + var(--safe-left));
+  }
 }
 
 /* A profile's floating view controls (list/grid, map, filter) clear the left inset too. */
@@ -91,13 +94,6 @@ html:root .profile-view-section {
   }
   html:root .app-shell.context-open > .add-fab.sc-appshell {
     left: calc(var(--safe-left) + 430px - 24px - 67px);
-  }
-  html:root .share-column[data-component="ShareProfile"] {
-    padding-left: 16px;
-    padding-right: 16px;
-  }
-  html:root .back-link[data-component="ShareProfile"] {
-    left: 24px;
   }
 }
 
