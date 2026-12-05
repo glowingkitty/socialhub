@@ -55,6 +55,8 @@ export async function loadPublicDetails(person: Person, fetchOne?: (id: string) 
   if (!person.id.startsWith(ACCOUNT_PREFIX)) return;
   try {
     const entry = await (fetchOne ?? publicPersonFetch)(person.id.slice(ACCOUNT_PREFIX.length));
+    // Listed: the profile is public, so it can be shared (lib/profile-share.ts).
+    person.publicDirectory = true;
     person.publicAbout = entry.about ?? undefined;
     person.publicLinks = entry.links ?? [];
     person.publicStory = entry.story ?? [];

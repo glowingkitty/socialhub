@@ -11,7 +11,8 @@ import { friendlyError } from "#lib/backend/errors";
 import { social, type PendingRequest } from "#lib/social";
 import { demoRejected } from "#lib/demo-requests";
 import { useStore } from "#lib/store";
-import { demo } from "#lib/demo";
+import { demo, personById } from "#lib/demo";
+import { blocks, unblockPerson } from "#lib/blocks";
 import type { EmailSettings } from "#lib/backend/types";
 import "./ConnectionSettings.css";
 
@@ -103,6 +104,49 @@ export function RejectedRequests() {
         </ul>
       ) : (
         <p className="note" data-component="ConnectionSettings">No rejected requests.</p>
+      )}
+      <p className="status" role="status" data-component="ConnectionSettings">{status}</p>
+    </div>
+  );
+}
+
+/**
+ * Settings → Privacy and security → Blocked people (owner, 5 Dec 2026): everyone you blocked (from
+ * a chat's info page, a report or a message request), with Unblock. They were never told, and
+ * unblocking doesn't reconnect you (a new "We've met" is needed). Apple: `BlockedPeopleView`.
+ */
+export function BlockedPeople() {
+  useStore();
+  const [status, setStatus] = useState("");
+  async function unblock(id: string, name: string) {
+    setStatus("");
+    try {
+      await unblockPerson(id);
+      setStatus(`${name} is unblocked. You aren’t connected again; you can send a new “We’ve met”.`);
+    } catch (error) {
+      setStatus(friendlyError(error, "Couldn’t unblock them. Try again."));
+    }
+  }
+  return (
+    <div className="connection-settings blocked-people" role="group" aria-labelledby="blocked-title" data-component="ConnectionSettings">
+      <h3 id="blocked-title" data-component="ConnectionSettings">Blocked people</h3>
+      <p className="note" data-component="ConnectionSettings">They can’t message you, call you or send you a request, and they aren’t told that you blocked them.</p>
+      {blocks.ids.length ? (
+        <ul data-component="ConnectionSettings">
+          {blocks.ids.map((id) => {
+            const person = personById(id);
+            const name = person?.name || "Someone";
+            return (
+              <li key={id} data-component="ConnectionSettings">
+                <img src={person?.avatar} alt="" data-component="ConnectionSettings" />
+                <span className="name" data-component="ConnectionSettings">{name}</span>
+                <button type="button" className="button outline" onClick={() => void unblock(id, name)} aria-label={`Unblock ${name}`} data-component="ConnectionSettings">Unblock</button>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="note" data-component="ConnectionSettings">No one is blocked.</p>
       )}
       <p className="status" role="status" data-component="ConnectionSettings">{status}</p>
     </div>

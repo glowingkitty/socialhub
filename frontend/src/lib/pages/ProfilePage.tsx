@@ -66,6 +66,8 @@ import { mergeStory } from "#lib/about-story";
 import { useAvatarSrc } from "#lib/use-avatar-src";
 import PublicLinks from "#lib/components/PublicLinks";
 import { applyPublicProfile, loadPublicDetails, ownPublic } from "#lib/public-directory";
+import { canShareProfile } from "#lib/profile-share";
+import ProfileShareSheet from "#lib/components/ProfileShareSheet";
 import { ownProfileApi } from "#lib/own-profile";
 import ProfileImagesEditor from "#lib/components/ProfileImagesEditor";
 import ProfileBackgroundsEditor from "#lib/components/ProfileBackgroundsEditor";
@@ -137,6 +139,8 @@ export default function ProfilePage({
     // Close-friend changes re-render (a preview's contact is a plain object).
     closeFriendTick: 0,
     closeFriendNote: "",
+    /** Share this public profile (ProfileShareSheet). */
+    sharing: false,
     /** Own profile: the picture or background sheet opened by tapping it. */
     mediaSheet: null as ProfileMediaKind | null,
   }));
@@ -478,6 +482,7 @@ export default function ProfilePage({
           onRelation={setRelation}
           onRemoveConnection={removeConnection}
           onInvite={invite}
+          onShare={!contact && !guestSample && !own && canShareProfile(displayPerson, !!guestAccount) ? () => (state.sharing = true) : undefined}
           onEditName={ownEditable ? () => {
             // The name is edited in place in About me.
             if (state.tab !== "About me") selectTab("About me");
@@ -492,6 +497,7 @@ export default function ProfilePage({
             ? () => { pictureOrigin.current = null; state.mediaSheet = "background"; } : undefined}
           mediaEditable={!!(mediaContact || ownMediaEditable)}
         ></ProfileHeader>
+        {state.sharing ? <ProfileShareSheet person={displayPerson} onClose={() => (state.sharing = false)} /> : null}
         {state.mediaSheet ? (
           mediaContact
             ? <ContactMediaViewer contact={mediaContact} kind={state.mediaSheet} origin={pictureOrigin.current} onClose={() => (state.mediaSheet = null)} />

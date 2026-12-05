@@ -70,6 +70,8 @@ import { adoptLocalChatMedia, isChatMediaFile, localChatMedia, prepareChatMedia,
 import { prepareChatFile, type PreparedChatFile } from "#lib/chat-files";
 import ChatFiles from "#lib/components/ChatFiles";
 import ChatCallButton from "#lib/components/ChatCallButton";
+import ChatInfo from "#lib/components/ChatInfo";
+import { blockFromChat, isBlocked, unblockPerson } from "#lib/blocks";
 import type { ChatMediaPolicy, LinkPreview, Message, MessageAction } from "#lib/types";
 import { applyFixtureMessageAction } from "#lib/fixture-messages";
 import { ChatMessageActions, ChatMessageDialog, MediaExpiryTile, Quote } from "#lib/components/ChatMessageActions";
@@ -268,6 +270,7 @@ export default function ChatsPage({
   }
 
   function select(id: string) {
+    state.chatInfo = false;
     if (inShell || panel) {
       const chat = demo.conversations.find((c) => c.id === id);
       if (chat) {
@@ -864,7 +867,45 @@ export default function ChatsPage({
           }
           className={["sc-chatspage", "conversation"].filter(Boolean).join(" ")}
         >
-          {selected ? (
+          {selected && state.chatInfo ? (
+            <ChatInfo
+              chat={selected}
+              canBlock={!isGroup(selected)}
+              blocked={!isGroup(selected) && isBlocked(selected.personIds[0])}
+              onBack={() => (state.chatInfo = false)}
+              onOpenProfile={() => {
+                if (isGroup(selected!)) {
+                  state.chatInfo = false;
+                  state.groupInfo = true;
+                  return;
+                }
+                const id = selected!.personIds[0];
+                if (panel || inShell) openPanel({ kind: "profile", id });
+                else void goto(sectionHref("people", { query: { person: id, panel: `profile:${id}` } }));
+              }}
+              onOpenMedia={(message, index) => openMedia(message, index)}
+              onClear={() => (state.messageDialog = { kind: "clear", messages: [] })}
+              onBlock={async () => {
+                const person = personById(selected!.personIds[0]);
+                try {
+                  await blockFromChat(person);
+                  saveDemo();
+                  notify(`${person.name.split(" ")[0]} is blocked. They won’t be told.`);
+                } catch (error) {
+                  notify(friendlyError(error, "Couldn’t block them. Try again."));
+                }
+              }}
+              onUnblock={async () => {
+                const person = personById(selected!.personIds[0]);
+                try {
+                  await unblockPerson(person.id);
+                  notify(`${person.name.split(" ")[0]} is unblocked.`);
+                } catch (error) {
+                  notify(friendlyError(error, "Couldn’t unblock them. Try again."));
+                }
+              }}
+            />
+          ) : selected ? (
             <>
               <header
                 className={["sc-chatspage", "chat-header"]
@@ -944,7 +985,7 @@ export default function ChatsPage({
                     <CallIcon name="more" size={22} />
                   </button>
                 )}
-                {!isGroup(selected) && !isRequestChat(selected) ? (
+                {!isGroup(selected) && !isRequestChat(selected) && !isBlocked(selected.personIds[0]) ? (
                   calls.minimized && callInChat(selected.id) ? (
                     <CallHeaderControl call={calls.current!} />
                   ) : (
@@ -1102,6 +1143,15 @@ export default function ChatsPage({
                   <button type="button" className="button outline" aria-label="Dismiss reply" onClick={() => (state.reply = null)}>×</button></div>}
                 {state.checked ? null : selected.request ? (
                   <RequestComposer chat={selected} />
+                ) : !isGroup(selected) && isBlocked(selected.personIds[0]) ? (
+                  <div className="sc-chatspage chat-blocked" role="status" data-testid="chat-blocked">
+                    <span>You blocked {selected.title.trim().split(/\s+/)[0]}. You can’t message or call each other.</span>
+                    <button type="button" className="button outline" onClick={() => {
+                      const person = personById(selected!.personIds[0]);
+                      void unblockPerson(person.id).then(() => notify(`${person.name.split(" ")[0]} is unblocked.`),
+                        (error) => notify(friendlyError(error, "Couldn’t unblock them. Try again.")));
+                    }}>Unblock</button>
+                  </div>
                 ) : <MessageComposer onSend={(text, preview) =>
                   remoteChats ? sendRemote(text, undefined, preview) : send(text, undefined, preview)}
                   onSendFile={sendFiles} onSendVoice={sendVoice} voiceChat={{ id: selected.id, title: selected.title }}
@@ -1292,6 +1342,8 @@ export default function ChatsPage({
               } else await runMessageAction(chat, { kind: "hide", messages: messages.map(({ id }) => id) });
               break;
             case "clear": {
+              // From the chat info page: back to the (now empty) chat.
+              state.chatInfo = false;
               const through = Math.max(0, ...chat.messages.map(({ sequence }) => sequence ?? 0));
               if (through || !remoteChats) await runMessageAction(chat, { kind: "clear", through });
               break;

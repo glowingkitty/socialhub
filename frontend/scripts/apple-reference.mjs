@@ -341,9 +341,16 @@ export const STATES = [
       { click: `role=button[name="${action}"]` }], measure,
   })),
   { id: "chat-clear-confirmation", hash: "chats", devices: composerDevices, fresh: true,
-    click: ['.chat-item[aria-label*="Christopher"]', 'role=button[name="Chat options"]'],
+    click: ['.chat-item[aria-label*="Christopher"]', 'role=button[name="Chat info"]'],
     steps: [{ click: 'role=button[name="Clear chat"]' }],
     measure: [".chat-message-dialog", ".chat-message-dialog button"] },
+  // Chat info (owner, 5 Dec 2026): "…" opens it full screen; Apple ChatInfoView.
+  { id: "chat-info", hash: "chats", fresh: true,
+    click: ['.chat-item[aria-label*="Christopher"]', 'role=button[name="Chat info"]'],
+    measure: [".chat-info", ".ci-person img", ".ci-action", ".ci-tabs button", ".ci-empty"] },
+  { id: "chat-info-block-confirm", hash: "chats", fresh: true,
+    click: ['.chat-item[aria-label*="Lena"]', 'role=button[name="Chat info"]', 'role=button[name="Block Lena"]'],
+    measure: [".confirm-sheet", ".confirm-sheet button"] },
   { id: "chat-emoji", hash: "chats", click: [".chat-item", "[data-component=MessageComposer] .emoji"], measure: [".emoji-panel", ".emoji-search", ".categories .category", ".panel-heading", ".emoji-cell", ".panel-tabs", ".panel-tab"] },
   // Chat swipe actions, released partway so the row snaps open (lena: Archive/Delete/Mute
   // on the left, Unread/Pin/Remind on the right).

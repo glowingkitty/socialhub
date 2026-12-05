@@ -1,0 +1,57 @@
+/**
+ * Share a profile (owner, 5 Dec 2026): on the profile of a signed-up SocialHub user with a PUBLIC
+ * profile, Share (left of Message) gives a link and a QR code to that public profile, and the
+ * system share sheet. The link carries only the account id: never keys, private data or the
+ * in-person "we've met" QR token. Anyone opening it sees the public profile (`/public/people/{id}`)
+ * and can send a message request if that person allows them. Profiles without a public profile,
+ * guests and manually saved contacts have no Share. Apple: `ProfileShare` in SocialHubKit.
+ *
+ * `/u/<account id>`; demo people (no account) use `/u/~<id>`.
+ */
+import { ACCOUNT_PREFIX, directoryPerson, publicPersonFetch } from "./public-directory";
+import { demo } from "./demo";
+import { openPanel } from "./panels";
+import { observable } from "./store";
+import type { Person } from "./types";
+import { profileSharePath } from "./profile-share-route";
+
+export { profileSharePath };
+
+/** Whether this person's profile can be shared: a SocialHub user with a public profile. */
+export function canShareProfile(person: Person | undefined, viewerIsGuest = false): boolean {
+  if (!person || viewerIsGuest || person.dummy || person.id === "me") return false;
+  if (person.id.startsWith(ACCOUNT_PREFIX)) return person.publicDirectory === true;
+  // Demo: the sample SocialHub users (their own fixtures; saved contacts are never a Person).
+  return !!person.handle && !person.id.startsWith("contact");
+}
+
+/** The public link: `https://…/u/<id>`. */
+export function profileShareUrl(person: Pick<Person, "id">, origin = location.origin): string {
+  const id = person.id.startsWith(ACCOUNT_PREFIX) ? person.id.slice(ACCOUNT_PREFIX.length) : `~${person.id}`;
+  return new URL(`/u/${encodeURIComponent(id)}`, origin).href;
+}
+
+export const profileVisit = observable({ phase: "none" as "none" | "loading" | "ready" | "missing" });
+let started = false;
+
+/** A page opened from a profile link: load the public profile and open it (once per visit). */
+export function startProfileVisit(pathname = location.pathname) {
+  const id = profileSharePath(pathname);
+  if (!id || started) return;
+  started = true;
+  if (!id.startsWith(ACCOUNT_PREFIX)) {
+    const known = demo.people.some((person) => person.id === id && !person.dummy);
+    profileVisit.phase = known ? "ready" : "missing";
+    if (known) void openPanel({ kind: "profile", id });
+    return;
+  }
+  profileVisit.phase = "loading";
+  void publicPersonFetch(id.slice(ACCOUNT_PREFIX.length)).then(
+    (entry) => {
+      const person = directoryPerson(entry, "public");
+      profileVisit.phase = "ready";
+      void openPanel({ kind: "profile", id: person.id });
+    },
+    () => { profileVisit.phase = "missing"; },
+  );
+}

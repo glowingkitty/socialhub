@@ -1,7 +1,9 @@
 /**
  * Full-screen photos and videos of a chat (docs/specs/chat-media.md): the post viewer's surface,
  * gestures and controls (`PostMediaViewer.css`, `useViewerGestures`: pinch and double-tap zoom,
- * swipe up and down between every photo and video of this chat, swipe down or Escape to close),
+ * swipe up and down between every photo and video of this chat, yours and theirs, in chat order
+ * from the tapped one; past either end or a swipe from left to right closes it, like the post
+ * viewer; Escape closes too), videos autoplay with sound,
  * video playback, and Download (the decrypted file with a sensible name) plus Share where the
  * browser can share files (Save to Photos/Files on phones). It uses the post viewer's surface
  * styles (`data-component="PostMediaViewer"` on the dialog and stage). Apple: `ChatMediaViewer` in
@@ -107,6 +109,10 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
     close: dismiss,
     previous: onPrevious,
     next: onNext,
+    // Like the post viewer (owner, 5 Dec 2026): past the first or the last item, or a swipe from
+    // left to right, pulls the viewer closed.
+    end: dismiss,
+    swipeToClose: true,
     navigationAllowed: true,
     scroll,
   });
@@ -125,8 +131,16 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
   useEffect(() => {
     const element = video.current;
     if (!element || !full.url) return;
-    element.muted = true;
-    void element.play().catch(() => {});
+    // Videos play at once with sound (owner, 5 Dec 2026); a browser that refuses sound without
+    // a tap gets them muted, with "Sound off" to turn it on.
+    element.muted = false;
+    void element.play().catch((failure) => {
+      if (failure instanceof DOMException && failure.name === "NotAllowedError") {
+        element.muted = true;
+        setPlaying((p) => p);
+        void element.play().catch(() => {});
+      }
+    });
     return () => element.pause();
   }, [full.url]);
 

@@ -1,4 +1,5 @@
 import { shortPostId } from "./post-share-route";
+import { profileSharePath } from "./profile-share-route";
 import { useSyncExternalStore } from "react";
 const navigationEvent = "socialhub:navigate";
 function subscribe(callback: () => void) {
@@ -70,7 +71,7 @@ export function installNavigation() {
     const url = new URL(anchor.href);
     if (
       url.origin !== location.origin ||
-      (!shortPostId(url.pathname) && !/^\/(?:$|people$|posts$|events$|spaces$|chats$|profile$|profile\/own\/posts\/[^/]+\/?$|add_contact$|dev\/)/.test(
+      (!shortPostId(url.pathname) && !profileSharePath(url.pathname) && !/^\/(?:$|people$|posts$|events$|spaces$|chats$|profile$|profile\/own\/posts\/[^/]+\/?$|add_contact$|dev\/)/.test(
         url.pathname,
       ))
     )

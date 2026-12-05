@@ -93,6 +93,19 @@ h1[data-component="ProfileHeader"] {
 .actions.own[data-component="ProfileHeader"] {
   width: 168px;
 }
+/* Four actions (Follow, Share, Message, We've met): narrower side buttons so Message keeps room. */
+.actions[data-component="ProfileHeader"]:has(> :nth-child(4)) {
+  width: min(100%, 400px);
+  gap: 8px;
+}
+.actions[data-component="ProfileHeader"]:has(> :nth-child(4)) > .side-action {
+  min-width: 60px;
+  padding-inline: 4px;
+}
+.actions[data-component="ProfileHeader"]:has(> :nth-child(4)) > .primary-action {
+  min-width: 0;
+  padding-inline: 12px;
+}
 .primary-action[data-component="ProfileHeader"] {
   flex: 1 1 auto;
   max-width: 210px;
