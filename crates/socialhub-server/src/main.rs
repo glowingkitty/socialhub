@@ -42,6 +42,12 @@ enum Command {
         port: u16,
     },
     Maintain,
+    /// Send the "Send test notification" push to every Apple device of an account (operator check
+    /// after an APNs change; docs/specs/push-notifications.md). Prints each device's APNs answer.
+    PushTest {
+        /// Account id.
+        account: String,
+    },
     /// State of the check providers (Sightengine, Jev, CSAM lookups); `--probe` asks them now.
     Providers {
         #[arg(long)]
@@ -323,6 +329,14 @@ async fn main() -> anyhow::Result<()> {
                 .await
                 .map_err(|e| anyhow::anyhow!(e.detail))?
         ),
+        Command::PushTest { account } => {
+            println!(
+                "{}",
+                socialhub_server::push_test::operator(&state, &account)
+                    .await
+                    .map_err(|e| anyhow::anyhow!(e.detail))?
+            )
+        }
         Command::Providers { probe } => println!(
             "{}",
             if probe {

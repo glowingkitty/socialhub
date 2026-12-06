@@ -9,7 +9,7 @@ use crate::{
     error::{ApiError, Result},
     limits::{self, ClientIp},
     security::{canonical, current_device, envelope, exact, opaque_id, verify},
-    social::{SignedPacket, CARD_RELATION},
+    social::{SignedPacket, PRIVATE_RELATION},
     state::Account,
     AppState,
 };
@@ -193,7 +193,7 @@ async fn by_peer(
     let a = current_device(&s, &h).await?;
     opaque_id(&owner)?;
     charge_fetch(&s, &a, &ip).await?;
-    let allowed: bool = sqlx::query_scalar(&format!("SELECT {CARD_RELATION}"))
+    let allowed: bool = sqlx::query_scalar(&format!("SELECT {PRIVATE_RELATION}"))
         .bind(&a.id)
         .bind(&owner)
         .fetch_one(&s.pool)

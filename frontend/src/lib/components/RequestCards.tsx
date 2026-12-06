@@ -24,7 +24,7 @@ export interface RequestCardsCopy {
   rejected(request: RequestCardItem): string;
 }
 const viaText = (request: RequestCardItem) =>
-  request.via === "qr" ? "Scanned your code" : request.via === "link" ? "Through your invite link" : "Sent you a request";
+  request.via === "qr" ? "Scanned your code" : request.via === "chat" ? "From your chat" : request.via === "link" ? "Through your invite link" : "Sent you a request";
 export const MEET_COPY: RequestCardsCopy = {
   id: "request-card",
   title: "These people say you’ve met",

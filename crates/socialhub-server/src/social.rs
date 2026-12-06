@@ -600,12 +600,20 @@ async fn request(
     ApiJson(d): ApiJson<SignedPacket>,
 ) -> Result<Json<Value>> {
     let a = current_device(&s, &h).await?;
-    paid(&s.settings, &a)?;
     opaque_id(string(&d.message, "request_id")?)?;
     let peer = opaque_id(string(&d.message, "recipient_id")?)?;
     let mut c = s.pool.acquire().await?;
+    // "We've met in person" in a chat that started through a profile link
+    // (docs/specs/profile-links.md): the normal met request, guests and free accounts included;
+    // the other person still has to accept it.
+    let link = crate::profile_links::linked_pair(&mut c, &a.id, peer).await?;
+    if !link {
+        paid(&s.settings, &a)?;
+    }
     let p = account(&mut c, peer, false).await?;
-    paid(&s.settings, &p).map_err(|_| ApiError::unavailable())?;
+    if !link {
+        paid(&s.settings, &p).map_err(|_| ApiError::unavailable())?;
+    }
     let id = validate_request(&d, &a, &p)?;
     let row = sqlx::query(
         "SELECT state,signed_request,code_expires_at FROM connection_requests WHERE id=$1",
@@ -628,7 +636,7 @@ async fn request(
         return Ok(Json(json!({"id":rejected,"state":"pending"})));
     }
     charge_request(&s, &a, &ip).await?;
-    sqlx::query("INSERT INTO connection_requests(id,sender_id,recipient_id,signed_request)VALUES($1,$2,$3,$4)").bind(id).bind(&a.id).bind(peer).bind(d.value()).execute(&mut *c).await?;
+    sqlx::query("INSERT INTO connection_requests(id,sender_id,recipient_id,signed_request,via)VALUES($1,$2,$3,$4,$5)").bind(id).bind(&a.id).bind(peer).bind(d.value()).bind(link.then_some("chat")).execute(&mut *c).await?;
     crate::invite_links::notify_request(&s, peer);
     Ok(Json(json!({"id":id,"state":"pending"})))
 }
@@ -786,6 +794,17 @@ async fn decline(
 /// direction), while they are connected, or once they share a profile link chat
 /// (docs/specs/profile-links.md: the sender's name, and the owner's private profile when they
 /// choose to share it).
+/// Who may read someone's private profile: connections (met in person) and the two sides of a
+/// pending met request, never a profile link chat on its own (owner, 6 Dec 2026: the private
+/// profile is only for people you've met).
+pub(crate) const PRIVATE_RELATION: &str =
+    "(EXISTS(SELECT 1 FROM connections WHERE owner_id=$1 AND peer_id=$2 AND active)
+     OR EXISTS(SELECT 1 FROM connection_requests WHERE (state='pending'
+               AND ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)))
+               OR (state='rejected' AND sender_id=$1 AND recipient_id=$2)))";
+/// Who may send someone a peer card: [`PRIVATE_RELATION`], and the two sides of a profile link
+/// chat, so the person who wrote can tell the owner their name (a card for someone not met never
+/// carries the private profile).
 pub(crate) const CARD_RELATION: &str =
     "(EXISTS(SELECT 1 FROM connections WHERE owner_id=$1 AND peer_id=$2 AND active)
      OR EXISTS(SELECT 1 FROM link_chats WHERE (sender_id=$1 AND owner_id=$2) OR (sender_id=$2 AND owner_id=$1))

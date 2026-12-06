@@ -5,8 +5,9 @@
 // end-to-end encrypted chat at once; on a device without an identity the name sheet asks for a
 // name and the terms first (ProfileLinkSheet.swift) and the device gets a guest identity. The code
 // stays in memory only and is posted in request bodies, never in a URL. The owner's side of such a
-// chat shows "Share my private profile" and "We've met in person" (LinkChatTop.swift); "met" still
-// needs the in-person QR scan. Your own link (Share, Settings → Your profile link) is made by the
+// chat has one action, "We've met in person" (LinkChatTop.swift): it sends the normal met request,
+// and only when they confirm are you connected and see each other's private profiles. The link shows
+// only public data and never shares the private profile by itself. Your own link (Share, Settings → Your profile link) is made by the
 // core; reset gives a new code.
 //
 // Web counterparts: frontend/src/lib/profile-link.ts, frontend/src/lib/profile-share.ts
@@ -127,20 +128,20 @@ extension AppModel {
 
     // MARK: The owner's side
 
-    /// People you shared your private profile with from this device (the button's memory; the
-    /// share itself is an end-to-end encrypted peer card sent by the core; web link-chats.ts).
-    static let profileSharedKey = "socialhub-profile-shared"
+    /// People you sent "We’ve met in person" to from this device (the button's memory: "Waiting for
+    /// … to confirm"; the request itself goes through the core; web link-chats.ts `metAsked`).
+    static let metAskedKey = "socialhub-link-met-asked"
 
-    var profileSharedWith: Set<String> {
-        _ = profileSharedVersion
-        return Set(UserDefaults.standard.stringArray(forKey: Self.profileSharedKey) ?? [])
+    var metAsked: Set<String> {
+        _ = metAskedVersion
+        return Set(UserDefaults.standard.stringArray(forKey: Self.metAskedKey) ?? [])
     }
 
-    func sharePrivateProfile(_ personId: String) async throws {
-        if let live = guest.live { try await live.sharePrivateProfile(personId) }
-        var shared = profileSharedWith
-        shared.insert(personId)
-        UserDefaults.standard.set(shared.sorted(), forKey: Self.profileSharedKey)
-        profileSharedVersion += 1
+    func profileLinkMet(_ personId: String) async throws {
+        if let live = guest.live { try await live.profileLinkMet(personId) }
+        var asked = metAsked
+        asked.insert(personId)
+        UserDefaults.standard.set(asked.sorted(), forKey: Self.metAskedKey)
+        metAskedVersion += 1
     }
 }

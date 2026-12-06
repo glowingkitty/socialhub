@@ -156,16 +156,16 @@ impl<T: Transport> Client<T> {
     }
 
     /// After this account replied in a chat: its manual reminder is done on every device.
+    ///
+    /// Reads the record fresh: the copy in `state` is persisted in the device journal and can be
+    /// older than the record (set on another device since the last pull, or restored from an
+    /// earlier visit), and a stale copy without this chat would leave the reminder everywhere.
+    /// Without a reminder for the chat this is a single read and nothing is written.
     pub fn reminder_after_reply(&mut self, chat_id: &str) -> Result<()> {
         if self.is_anonymous() {
             return Ok(());
         }
-        if self.state["chat_reminders"].is_null() {
-            self.reminder_record()?;
-        }
-        if self.cached_chat_reminders().contains_key(chat_id) {
-            self.set_chat_reminder(chat_id, None, Removal::Done)?;
-        }
+        self.set_chat_reminder(chat_id, None, Removal::Done)?;
         Ok(())
     }
 }
@@ -206,10 +206,8 @@ impl<T: Transport> Client<T> {
         let through = response["through"].as_u64().unwrap_or(0);
         self.forget_chat_through(chat_id, through)?;
         if !self.is_anonymous() {
-            let reminders = self.cached_chat_reminders();
-            if reminders.contains_key(chat_id) || self.state["chat_reminders"].is_null() {
-                self.set_chat_reminder(chat_id, None, Removal::Done)?;
-            }
+            // Fresh, not the journal's copy (see `reminder_after_reply`).
+            self.set_chat_reminder(chat_id, None, Removal::Done)?;
         }
         Ok(json!({"deleted": true, "through": through}))
     }

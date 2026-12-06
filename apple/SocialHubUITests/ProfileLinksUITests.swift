@@ -2,11 +2,11 @@
 // link opens straight onto the person's profile (no modal, no sign-up wall; a small "Get
 // SocialHub" hint for visitors without SocialHub), Message slides up the name sheet (name and
 // terms, no account) and the chat opens with the SocialHub card at the top; a demo account with
-// the link messages at once; the owner's side of such a chat shows "Share my private profile" and
-// "We've met in person" (which explains the in-person code instead of marking anyone met);
+// the link messages at once; the owner's side of such a chat has one action, "We've met in person"
+// (it asks to confirm, then sends the normal met request and waits for them to confirm);
 // Settings → Your profile link copies and resets.
 // Named screenshots (same state ids as the web proof in frontend/tests/real/profile-links.spec.ts):
-// guest-opens-link, name-sheet, guest-info-card, owner-two-actions, settings-profile-link.
+// guest-opens-link, name-sheet, guest-info-card, owner-met-button, settings-profile-link.
 //
 // Written but unrun (owner rule, 28 Nov 2026: Apple tests are not run on the Mac); listed in
 // apple/README.md "Written but unrun". Never in the cloud or on the dev server.
@@ -85,24 +85,27 @@ final class ProfileLinksUITests: SocialHubUITestCase {
         let top = any(app, "link-chat-top")
         waitFor(top)
         XCTAssertTrue(any(app, "link-chat-owner-text").label.hasSuffix("wrote via your profile link. You haven’t met in person."))
-        snapshot(app, "\(device)-light-owner-two-actions")
+        snapshot(app, "\(device)-light-owner-met-button")
 
-        // "We've met in person" follows the met rule: it explains the in-person code.
-        app.buttons["link-chat-met"].tap()
+        // One action only: no "Share my private profile" (the private profile is for people you've met).
+        XCTAssertFalse(app.buttons["link-chat-share"].exists)
+        let met = app.buttons["link-chat-met"]
+        XCTAssertEqual(met.label, "We’ve met in person")
+
+        // "Not now" changes nothing.
+        met.tap()
         waitFor(any(app, "link-chat-met-dialog"))
-        XCTAssertTrue(any(app, "link-chat-met-body").label.contains("scan each other’s code in person"))
-        waitFor(app.buttons["link-chat-show-code"])
-        waitFor(app.buttons["link-chat-scan"])
+        XCTAssertTrue(any(app, "link-chat-met-body").label.hasPrefix("Only if you really have."))
         app.buttons["link-chat-met-close"].tap()
         XCTAssertTrue(any(app, "link-chat-met-dialog").waitForNonExistence(timeout: 3))
+        XCTAssertTrue(met.isEnabled)
 
-        // Share my private profile: only on a tap; then it says so.
-        let share = app.buttons["link-chat-share"]
-        XCTAssertEqual(share.label, "Share my private profile")
-        share.tap()
-        let shared = NSPredicate(format: "label == %@", "Private profile shared")
-        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: shared, object: share)], timeout: 5), .completed)
-        XCTAssertFalse(share.isEnabled)
+        // "Yes, we've met" sends the normal met request; the button then waits for them.
+        met.tap()
+        app.buttons["link-chat-met-confirm"].tap()
+        let waiting = NSPredicate(format: "label BEGINSWITH %@", "Waiting for ")
+        XCTAssertEqual(XCTWaiter().wait(for: [XCTNSPredicateExpectation(predicate: waiting, object: met)], timeout: 5), .completed)
+        XCTAssertFalse(met.isEnabled)
     }
 
     func testSettingsCopiesAndResetsTheLink() {

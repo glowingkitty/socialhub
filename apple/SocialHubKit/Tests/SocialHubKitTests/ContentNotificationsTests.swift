@@ -15,10 +15,15 @@ final class ContentNotificationsTests: XCTestCase {
         XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "message", chat: "c1", group: true), group),
                        NotificationText(title: "Climbing crew", body: "Anna: See you at 7?"))
         XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "like", post: "p1"), NotificationPreview(from: "Anna")),
-                       NotificationText(body: "Anna liked your post"))
+                       NotificationText(title: "Anna liked your post", body: ""))
         XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "like", post: "p1", count: 4), NotificationPreview(from: "Anna")),
-                       NotificationText(body: "Anna and 3 others liked your post"))
+                       NotificationText(title: "Anna and 3 others liked your post", body: ""))
         XCTAssertEqual(NotificationTexts.likes(from: "Anna", count: 2), "Anna and 1 other liked your post")
+        // The post's excerpt names which post (web: the same body).
+        XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "like", post: "p1"), NotificationPreview(from: "Anna", post: "Sunset at the lake")),
+                       NotificationText(title: "Anna liked your post", body: "“Sunset at the lake”"))
+        XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "comment", post: "p1"), NotificationPreview(from: "Chris", text: "Nice!", post: "Sunset at the lake")),
+                       NotificationText(title: "Chris commented on your post", body: "Nice!\nOn “Sunset at the lake”"))
         XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "comment", post: "p1"), NotificationPreview(from: "Anna", text: "Lovely!")),
                        NotificationText(title: "Anna commented on your post", body: "Lovely!"))
         XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "missed_call", chat: "c1", media: "video"), NotificationPreview(from: "Anna")),
@@ -35,17 +40,17 @@ final class ContentNotificationsTests: XCTestCase {
 
     func testGenericTextsWhenThePreviewDoesNotOpen() async {
         let fail: (String) -> Data? = { _ in nil }
-        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "message", sealed: "x"), open: fail), NotificationText(body: "New message"))
+        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "message", sealed: "x"), open: fail), NotificationText(title: "New message", body: ""))
         XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "message", group: true), open: fail),
-                       NotificationText(body: "New message in a group"))
-        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "call"), open: fail), NotificationText(body: "Incoming call"))
-        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "missed_call"), open: fail), NotificationText(body: "Missed call"))
-        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "like"), open: fail), NotificationText(body: "Someone liked your post"))
-        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "comment"), open: fail), NotificationText(body: "New comment on your post"))
+                       NotificationText(title: "New message in a group", body: ""))
+        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "call"), open: fail), NotificationText(title: "Incoming call", body: ""))
+        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "missed_call"), open: fail), NotificationText(title: "Missed call", body: ""))
+        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "like"), open: fail), NotificationText(title: "Someone liked your post", body: ""))
+        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "comment"), open: fail), NotificationText(title: "New comment on your post", body: ""))
         XCTAssertNil(NotificationTexts.resolve(NotificationPayload(kind: "test"), open: fail))
         // A preview of another version, or without a sender, is not shown.
         let wrong: (String) -> Data? = { _ in Data(#"{"v":2,"from":"Anna"}"#.utf8) }
-        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "message", sealed: "x"), open: wrong), NotificationText(body: "New message"))
+        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "message", sealed: "x"), open: wrong), NotificationText(title: "New message", body: ""))
         let right: (String) -> Data? = { _ in Data(#"{"v":1,"from":"Anna","group":null,"text":"Hi","post":null}"#.utf8) }
         XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "message", sealed: "x"), open: right), NotificationText(title: "Anna", body: "Hi"))
     }

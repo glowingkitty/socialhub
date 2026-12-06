@@ -1,5 +1,6 @@
 pub mod about_story;
 pub mod ai_detect;
+pub mod ai_recheck;
 mod anonymous;
 pub mod api;
 pub mod apns;

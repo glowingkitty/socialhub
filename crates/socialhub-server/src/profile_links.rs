@@ -42,7 +42,7 @@ pub fn router() -> Router<AppState> {
 
 /// The people this account shares a profile link chat with: `{"sent":[owner ids],
 /// "received":[sender ids]}`. Devices send their peer card to `sent` owners (the name they
-/// introduced themselves with), and to `received` senders only after "Share my private profile".
+/// introduced themselves with). "We've met in person" (a normal met request) needs such a pair.
 async fn chats(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let a = current_device(&s, &h).await?;
     let rows: Vec<(String, String)> = sqlx::query_as(

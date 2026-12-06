@@ -102,7 +102,8 @@ fn a_timer_change_times_new_messages_on_both_sides_and_on_the_server() {
         chrono::DateTime::parse_from_rfc3339(message["created_at"].as_str().unwrap()).unwrap();
     let ends =
         chrono::DateTime::parse_from_rfc3339(message["expires_at"].as_str().unwrap()).unwrap();
-    assert_eq!((ends - sent).num_seconds(), 30);
+    // Counted in whole milliseconds from the server time (which has microseconds).
+    assert!((29_999..=30_000).contains(&(ends - sent).num_milliseconds()));
     // The message from before the change keeps no timer.
     assert!(history[0]["expires_at"].is_null());
 

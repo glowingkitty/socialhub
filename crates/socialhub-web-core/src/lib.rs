@@ -732,9 +732,8 @@ impl<T: Transport + Clone> Session<T> {
                     )
                 })?
             }
-            "share_private_profile" => {
-                self.authed(|c| c.share_private_profile(arg(args, "peer_id")?))?
-            }
+            // "We've met in person" in a profile link chat: the normal met request.
+            "profile_link_met" => self.authed(|c| c.profile_link_met(arg(args, "peer_id")?))?,
             "connection_reject" => self.authed(|c| c.reject_connection(arg(args, "id")?))?,
             "connection_restore" => self.authed(|c| c.restore_connection(arg(args, "id")?))?,
             "email_settings" => self.authed(|c| c.get("/settings/email"))?,

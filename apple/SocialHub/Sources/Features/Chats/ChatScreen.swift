@@ -626,9 +626,10 @@ struct ChatMessageLog: View {
                             .accessibilityIdentifier("chat-enrolling")
                     }
                     // A chat that started through a profile link (LinkChatTop.swift; web ChatsPage):
-                    // the owner's two actions, or for a guest the SocialHub card.
-                    if conversation.group == nil, !conversation.personIds.isEmpty,
-                       conversation.link == "received" || (conversation.link == "sent" && model.guest.active) {
+                    // the owner's "We've met in person" until you're connected, or for a guest the SocialHub card.
+                    if conversation.group == nil, let linked = conversation.personIds.first,
+                       (conversation.link == "received" && model.person(linked)?.connected != true)
+                        || (conversation.link == "sent" && model.guest.active) {
                         LinkChatTop(conversation: conversation)
                             .padding(.horizontal, 12).padding(.bottom, 16)
                             .blur(radius: focusedMessage == nil ? 0 : 7)

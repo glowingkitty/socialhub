@@ -395,6 +395,21 @@ fn manual_reminders_sync_between_devices_pause_reply_reminders_and_wake_browsers
         .set_chat_reminder(&stranger, Some(&soon), Removal::Cancel)
         .is_err());
     assert!(phone.chat_reminders().unwrap().get(&stranger).is_none());
+
+    // A reply ends a reminder this device hasn't pulled yet (its copy is stale): set on the
+    // phone after the laptop last read the record.
+    alice
+        .set_chat_reminder(&chat, None, Removal::Cancel)
+        .unwrap();
+    assert!(alice.cached_chat_reminders().get(&chat).is_none());
+    phone
+        .set_chat_reminder(&chat, Some(&soon), Removal::Cancel)
+        .unwrap();
+    assert!(alice.cached_chat_reminders().get(&chat).is_none(), "stale");
+    alice.send_chat(&chat, "On my way").unwrap();
+    alice.reminder_after_reply(&chat).unwrap();
+    assert!(phone.chat_reminders().unwrap().get(&chat).is_none());
+    assert!(alice.cached_chat_reminders().get(&chat).is_none());
 }
 
 #[test]

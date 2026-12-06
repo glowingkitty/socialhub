@@ -170,16 +170,25 @@ run_suite() {
       # (owner rule, 6 Dec 2026: no proof recordings on the dev server). Without --base the
       # sandbox's own Vite dev server on 127.0.0.1:5187 is used. Files come back with --proof-dir.
       frontend_deps
+      # The demo imports the Signal-import WASM worker (generated, not in git); the face engine
+      # has a stub when its WASM is missing.
+      rust_toolchain; wasm_bindgen
+      step "Signal-import WASM"; scripts/build-signal-import.sh
       browsers chromium webkit
       step "ffmpeg"
       command -v ffmpeg >/dev/null || sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg >/dev/null
       if [[ " $* " != *" --base "* ]]; then
         step "Vite dev server (fixtures)"
-        (cd frontend && SOCIALHUB_VITE_IDLE_MINUTES=0 corepack pnpm exec vite dev --port 5187 --strictPort > /tmp/vite.log 2>&1 &)
+        # Stopped after the capture: a live child keeps the E2B command from returning.
+        (cd frontend && SOCIALHUB_VITE_IDLE_MINUTES=0 corepack pnpm exec vite dev --port 5187 --strictPort \
+          < /dev/null > /tmp/vite.log 2>&1 &)
         timeout 120 bash -c 'until curl -fs http://127.0.0.1:5187/ >/dev/null; do sleep 1; done' || { tail -50 /tmp/vite.log; return 1; }
       fi
       step "proof capture $*"
-      node frontend/scripts/proof-capture.mjs "$@"
+      local result=0
+      node frontend/scripts/proof-capture.mjs "$@" || result=$?
+      pkill -f "vite dev --port 5187" 2>/dev/null || true
+      [[ $result -eq 0 ]] || return "$result"
       mkdir -p "$root/.e2b-out"
       cp -r frontend/test-results/discord-proof/. "$root/.e2b-out/"
       export_out_dir ;;

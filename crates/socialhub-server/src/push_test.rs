@@ -141,6 +141,27 @@ async fn test(
     })))
 }
 
+/// `server push-test <account>`: the same test push to the account's Apple devices, for an
+/// operator check (no browsers: those need nothing from the APNs setup). Logs like every send.
+pub async fn operator(s: &AppState, account: &str) -> Result<Value> {
+    let outcomes = apns::alert_pushes(s, account, TEXT, "test", &Value::Null)
+        .await
+        .map_err(|e| crate::error::ApiError::new(500, format!("{e:#}")))?;
+    let devices: Vec<Value> = outcomes
+        .into_iter()
+        .map(|(device, outcome)| {
+            let mut entry = json!({
+                "device": apns::short(&device.token),
+                "platform": device.platform,
+                "environment": device.environment,
+            });
+            merge(&mut entry, outcome.json());
+            entry
+        })
+        .collect();
+    Ok(json!({"apns_configured": apns::configured(s), "devices": devices}))
+}
+
 fn merge(into: &mut Value, from: Value) {
     if let (Some(into), Some(from)) = (into.as_object_mut(), from.as_object()) {
         for (k, v) in from {

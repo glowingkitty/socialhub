@@ -7,11 +7,11 @@ the guest identity of [account-free](account-free.md) and the name sheet of
 [group invite links](group-invite-links.md).
 
 Code: server `crates/socialhub-server/src/profile_links.rs` (+ `chat.rs` allowances and the chat
-list marker, `directory.rs::linked`, `social.rs::CARD_RELATION`), migration
+list marker, `directory.rs::linked`, `social.rs::CARD_RELATION` and `PRIVATE_RELATION`), migration
 `0051_profile_links.sql`, limits `limits.profile_links`; core
 `crates/socialhub-client-core/src/profile_links.rs` (+ `peer_cards.rs`); ops in
 `crates/socialhub-web-core/src/lib.rs` (`profile_link`, `profile_link_chat`,
-`share_private_profile`, also used by the Apple bridge). Web: `lib/profile-link.ts`,
+`profile_link_met`, also used by the Apple bridge). Web: `lib/profile-link.ts`,
 `lib/profile-share.ts`, `ProfileLinkSheet.tsx` + `ProfileLinkPanel.tsx`, `LinkChatTop.tsx`,
 `ProfileLinkSettings.tsx`, `ShareProfile.tsx`, `ProfilePage.tsx`. Apple: see `apple/README.md`.
 
@@ -56,6 +56,9 @@ connection with the private profile. The share link doesn't touch it.
 
 ## Opening a link
 
+- **Only public data** (Marco's correction, 6 Dec 2026): the link can be forwarded, so it shows
+  only the public picture, public name and username, the public about and posts. Never the private
+  name or anything from the private profile, not on the profile, the name sheet or in the chat.
 - **Web**: `/u/<id>` with a code opens the public profile straight away (public name, picture,
   background, about, posts) with **Message**; no modal or wall first. A small "New here? Get
   SocialHub" hint shows for visitors without an identity. The profile opens even when the owner
@@ -76,21 +79,26 @@ connection with the private profile. The share link doesn't touch it.
 - A normal end-to-end encrypted 1:1 chat (MLS, as every chat), not a message request. It never
   makes the two connected ("met").
 - **Owner side** (`link: "received"`): at the top, "<name> wrote via your profile link. You
-  haven't met in person." with two actions; neither happens by itself:
-  - **Share my private profile** sends the owner's peer card with the private name, photo,
-    background and private profile key, end-to-end encrypted, to that person only. No
-    connection hints or meeting place.
-  - **We've met in person**: met needs the in-person QR scan (it proves you were together), so
-    the dialog explains that and offers **Show my code** / **Scan their code**. Nobody is marked
-    as met from a link. (The personal invite link, the only remote way to "met", is gone.)
+  haven't met in person." with **one** action, **We've met in person** (Marco's correction, 6 Dec
+  2026: the private profile is only for people you've met; there is no "Share my private
+  profile"). It asks "Met <name> in person?" ("Only if you really have. <name> gets a request to
+  confirm. Once they do, you're connected and see each other's private profiles.") with **Yes,
+  we've met** / **Not now**. Yes sends the **normal met request** (core `profile_link_met` →
+  `POST /connections/request`, stored with `via = 'chat'`; no paid-plan check for a linked pair).
+  The button then reads "Waiting for <name> to confirm". The other person sees the usual request
+  card at the top of People, labelled "From your chat", and accepts or ignores it. Only an
+  accepted request connects them; then both see each other's private profiles through the normal
+  met flow, and the owner's top disappears. Nothing is automatic.
 - **Sender side**: a guest (no account) sees at the very top of the history: "This is SocialHub.
   A private social network for the people you've met in person. Your chats are end-to-end
   encrypted. Sign up to keep your chats on all your devices, post, and use everything else. This
   chat comes with you." with **Sign up**. Signing up upgrades the guest identity in place
   (same account id), so the chat and the guest's keys carry over.
 - Names: the sender's peer card reaches the owner (a guest's private name; an account's
-  username, its private name only after a connection). The owner's private name reaches the
-  sender only through "Share my private profile".
+  username, its private name only after a connection). The owner's private name and private
+  profile reach the sender only after they are connected: `/profile/private/{owner}` uses
+  `PRIVATE_RELATION` (connections and requests, never `link_chats`), and peer cards carry the
+  private name only for connections.
 - Guests stay text-only as everywhere. Block and Report work as in every 1:1 chat: a blocked
   sender's chat and messages stay hidden, and the link answers them "doesn't work".
 
@@ -125,8 +133,9 @@ their usual limits (guests' lower ones included).
 
 Core ops: `profile_link {reset}` → `{id, code, version, fingerprint}`;
 `profile_link_chat {code, owner_id, fingerprint, existing}` → `{chat_id, owner, new}`;
-`share_private_profile {peer_id}`. Sync sends the device's card to `sent` owners, and to
-`received` senders it shared its private profile with.
+`profile_link_met {peer_id}` → `{id, state}` (the normal met request; `not_linked` without a link
+chat; returns the open request or `accepted` instead of sending twice). Sync sends the device's
+card to `sent` owners only.
 
 ## Privacy
 
@@ -138,12 +147,14 @@ name (it travels in the end-to-end encrypted peer card) or any message.
 ## Tests
 
 - Server: `crates/socialhub-server/tests/profile_links.rs` (stable code, hash only, no expiry,
-  reset, hidden profiles, guest and account chats without meeting, names in cards, sharing the
-  private profile, own link, caps per owner and per guest, blocks, deletion, quiet requests);
+  reset, hidden profiles, guest and account chats without meeting, names in cards, no private
+  name or private profile through a link, "We've met in person" as a normal request that connects
+  only when accepted, own link, caps per owner and per guest, blocks, deletion, quiet requests);
   `tests/privacy.rs` covers `link_chats`.
 - Core: unit test in `profile_links.rs`.
 - Web: `tests/flows/invite-links.spec.ts` (Share profile link, Copy, Reset in Settings, demo),
   `tests/real/profile-links.spec.ts` (four browsers against the real server: guest without
-  account, signed-up friend, owner's two actions, quiet request via People and accept; the code
-  never in a URL or Referer). Previews: `ProfileLinkPanel`, `LinkChatTop`.
+  account, signed-up friend, no private name on the link, the owner's single "We've met in
+  person" and the guest confirming it, quiet request via People and accept; the code never in a
+  URL or Referer). Previews: `ProfileLinkPanel`, `LinkChatTop`.
 - Apple: `apple/README.md` "Written but unrun".

@@ -1,10 +1,10 @@
 /**
  * The top of a 1:1 chat that started through a profile link (docs/specs/profile-links.md).
  *
- * - `side: "owner"`, the link owner's side: "<name> wrote via your profile link", with "Share my
- *   private profile" and "We've met in person". Neither happens by itself. Someone who came
- *   through a link is not met: "met" needs the in-person QR scan (it proves you were together),
- *   so the second action explains that and offers the QR flow instead of marking anyone.
+ * - `side: "owner"`, the link owner's side: "<name> wrote via your profile link", with one action,
+ *   "We've met in person". It asks to confirm, then sends the normal met request; they are
+ *   connected (and see each other's private profiles) only when the other person accepts.
+ *   Nothing is automatic, and a link chat never shares the private profile (owner, 6 Dec 2026).
  * - `side: "guest"`, the guest's side (no account), at the very top of the history: what
  *   SocialHub is and why to sign up; the chat comes along when they do.
  *
@@ -18,26 +18,26 @@ import "./LinkChatTop.css";
 interface OwnerProps {
   /** Their name (the one they introduced themselves with). */
   name: string;
-  /** Your private profile was already shared with them from this device. */
-  shared: boolean;
-  onShare: () => Promise<void>;
-  /** Open your in-person code (Share) or the scanner. */
-  onShowCode: () => void;
-  onScan: () => void;
+  /** You already asked; waiting for them to confirm. */
+  asked: boolean;
+  /** Send the met request. */
+  onMet: () => Promise<void>;
 }
 
-function OwnerTop({ name, shared, onShare, onShowCode, onScan }: OwnerProps) {
+function OwnerTop({ name, asked, onMet }: OwnerProps) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [metOpen, setMetOpen] = useState(false);
-  async function share() {
-    if (busy || shared) return;
+  const first = name.split(" ")[0] || name;
+  async function send() {
+    if (busy) return;
     setBusy(true);
     setError("");
     try {
-      await onShare();
+      await onMet();
+      setMetOpen(false);
     } catch (failure) {
-      setError(friendlyError(failure, "Couldn’t share your private profile. Try again."));
+      setError(friendlyError(failure, "Couldn’t send it. Try again."));
     } finally {
       setBusy(false);
     }
@@ -48,22 +48,22 @@ function OwnerTop({ name, shared, onShare, onShowCode, onScan }: OwnerProps) {
         <strong>{name}</strong> wrote via your profile link. You haven’t met in person.
       </p>
       <div className="lct-actions" data-component="LinkChatTop">
-        <button type="button" className="button outline" disabled={busy || shared} onClick={() => void share()} data-component="LinkChatTop">
-          {shared ? "Private profile shared" : busy ? "Sharing…" : "Share my private profile"}
+        <button type="button" className="button outline" disabled={asked} onClick={() => setMetOpen(true)} data-component="LinkChatTop">
+          {asked ? `Waiting for ${first} to confirm` : "We’ve met in person"}
         </button>
-        <button type="button" className="button outline" onClick={() => setMetOpen(true)} data-component="LinkChatTop">We’ve met in person</button>
       </div>
-      {error ? <p className="lct-error" role="alert" data-component="LinkChatTop">{error}</p> : null}
+      {error && !metOpen ? <p className="lct-error" role="alert" data-component="LinkChatTop">{error}</p> : null}
       {metOpen ? (
         <Modal className="modal lct-met" aria-labelledby="lct-met-title" onClose={() => setMetOpen(false)} data-component="LinkChatTop">
-          <h2 id="lct-met-title">Met {name} in person?</h2>
+          <h2 id="lct-met-title">Met {first} in person?</h2>
           <p>
-            On SocialHub, “met” means you were together: you scan each other’s code in person. A profile
-            link can’t do that, so {name} isn’t marked as met.
+            Only if you really have. {first} gets a request to confirm. Once they do, you’re connected and
+            see each other’s private profiles.
           </p>
-          <p className="muted">Next time you meet, show your code or scan theirs.</p>
-          <button type="button" className="button primary" onClick={() => { setMetOpen(false); onShowCode(); }}>Show my code</button>
-          <button type="button" className="button outline" onClick={() => { setMetOpen(false); onScan(); }}>Scan their code</button>
+          {error ? <p className="lct-error" role="alert">{error}</p> : null}
+          <button type="button" className="button primary" disabled={busy} onClick={() => void send()}>
+            {busy ? "Sending…" : "Yes, we’ve met"}
+          </button>
           <button type="button" className="button outline" onClick={() => setMetOpen(false)}>Not now</button>
         </Modal>
       ) : null}

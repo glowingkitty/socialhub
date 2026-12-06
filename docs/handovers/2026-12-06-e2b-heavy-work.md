@@ -97,7 +97,8 @@ The Bash guard (`.claude/hooks/test-guard.sh`) blocks `scripts/staging.sh … bu
    to E2B, including `rtk`-prefixed forms. `-p <crate>` checks and tests stay local.
 6. **Proof recordings, PDFs and images in E2B**: `scripts/e2b.sh --proof-dir DIR proof <proof-capture args>`
    records in the sandbox. `scripts/e2b.sh --proof-dir DIR shell -- <cmd>` brings back what `<cmd>`
-   writes to `$SOCIALHUB_OUT`; checked with a Chromium-rendered PDF (`E2B shell passed d969625c5b8f 0m43s`).
+   writes to `$SOCIALHUB_OUT`. Checked with a Chromium-rendered PDF (`E2B shell passed d969625c5b8f 0m43s`) and a
+   People proof recording, phone and laptop screenshots and videos (`E2B proof passed dd40dc1a098e 1m41s`).
 7. Heavy compiles go to E2B (staging images now; suites already), and the guard blocks local image
    builds.
 

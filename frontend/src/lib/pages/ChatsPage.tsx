@@ -66,7 +66,7 @@ import NewGroupDialog from "#lib/components/NewGroupDialog";
 import GroupInfo from "#lib/components/GroupInfo";
 import GroupChatTop from "#lib/components/GroupChatTop";
 import LinkChatTop from "#lib/components/LinkChatTop";
-import { markProfileShared, profileShared } from "#lib/link-chats";
+import { markMetAsked, metAsked } from "#lib/link-chats";
 import { useGuestAccount } from "#lib/backend/guest";
 import { GroupInviteDialog } from "#lib/components/GroupInviteLink";
 import { canCreateGroups, chatAvatar, groupCandidates, groups, isGroup, isGroupAdmin, recentGroupCandidates, systemText } from "#lib/group-chats";
@@ -1148,16 +1148,15 @@ export default function ChatsPage({
                 </p>
                 {meetingLine && <p className="sc-chatspage system-line" data-system="meeting">{meetingLine}</p>}
                 {/* A chat that started through a profile link (docs/specs/profile-links.md). */}
-                {!isGroup(selected) && selected.link === "received" && selected.personIds[0] ? (
-                  <LinkChatTop side="owner" name={selected.title} shared={!!profileShared.with[selected.personIds[0]]}
-                    onShare={async () => {
+                {!isGroup(selected) && selected.link === "received" && selected.personIds[0]
+                  && !demo.people.some(({ id, connected }) => id === selected!.personIds[0] && connected) ? (
+                  <LinkChatTop side="owner" name={selected.title} asked={!!metAsked.of[selected.personIds[0]]}
+                    onMet={async () => {
                       const id = selected!.personIds[0];
-                      await backend().profileLinks?.shareProfile(id);
-                      markProfileShared(id);
-                      notify("Private profile shared");
-                    }}
-                    onShowCode={() => void openPanel({ kind: "share" })}
-                    onScan={() => void goto(sectionHref("add_contact", { preservePanel: false }))} />
+                      await backend().profileLinks?.met(id);
+                      markMetAsked(id);
+                      notify(`Request sent. Waiting for ${selected!.title.split(" ")[0]} to confirm.`);
+                    }} />
                 ) : !isGroup(selected) && selected.link === "sent" && guestAccount ? (
                   <LinkChatTop side="guest" onSignup={() => guestAccount("signup")} />
                 ) : null}

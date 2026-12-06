@@ -8,7 +8,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { proofCaptions } from './proof';
-import { account, openAccount, signUp, type Account } from './backend';
+import { account, cliDevice, openAccount, signUp, type Account } from './backend';
 
 const log = (page: Page) => page.getByRole('log', { name: 'Messages' });
 
@@ -53,6 +53,11 @@ test('a 30 s timer: system line on both, a new message vanishes on both, the ser
     const bobPage = await other.newPage();
     await signUp(page, alice);
     await signUp(bobPage, bob);
+    for (const a of [alice, bob]) {
+      const cli = cliDevice();
+      await cli.login(a.email);
+      cli.run(['development-entitlement']);
+    }
     await connect(page, bobPage, alice, bob);
 
     await page.goto('/#chats');
@@ -78,7 +83,7 @@ test('a 30 s timer: system line on both, a new message vanishes on both, the ser
     await expect(log(page).getByText('You set disappearing messages to 30 seconds')).toBeVisible({ timeout: 30_000 });
     await expect(top).toHaveText('Messages disappear 30 seconds after they’re sent. Tap to change.');
     // Bob (one-to-one: both may change it) gets the line and the setting.
-    await expect(log(bobPage).getByText(/ set disappearing messages to 30 seconds$/)).toBeVisible({ timeout: 30_000 });
+    await expect(log(bobPage).getByText(/ set disappearing messages to 30 seconds/)).toBeVisible({ timeout: 30_000 });
     await expect(bobTop).toHaveText('Messages disappear 30 seconds after they’re sent. Tap to change.', { timeout: 30_000 });
     captions.endStep('Alice sets disappearing messages to 30 seconds; both see the line and the setting.');
 

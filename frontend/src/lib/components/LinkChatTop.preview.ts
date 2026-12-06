@@ -1,6 +1,6 @@
-const base = { side: "owner" as const, name: "Anna", shared: false, onShare: async () => {}, onShowCode: () => {}, onScan: () => {} };
+const base = { side: "owner" as const, name: "Anna", asked: false, onMet: async () => {} };
 export default base;
 export const variants = {
-  shared: { ...base, shared: true },
+  asked: { ...base, asked: true },
   guest: { side: "guest" as const, onSignup: () => {} },
 };

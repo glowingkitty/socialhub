@@ -437,7 +437,10 @@ targets:
     type: app-extension
     platform: iOS
     sources:
+      # The generated Info plists and entitlements live in this folder: left out of the sources so
+      # Xcode doesn't copy the unprocessed plist over the built one ("bundle identifier is not prefixed").
       - path: SocialHubNotifications
+        excludes: ["Info*.plist", "*.entitlements"]
       - path: SocialHub/Sources/Core/NotificationKeychain.swift
     dependencies:
       - package: SocialHubKit
@@ -465,7 +468,10 @@ targets:
     type: app-extension
     platform: macOS
     sources:
+      # The generated Info plists and entitlements live in this folder: left out of the sources so
+      # Xcode doesn't copy the unprocessed plist over the built one ("bundle identifier is not prefixed").
       - path: SocialHubNotifications
+        excludes: ["Info*.plist", "*.entitlements"]
       - path: SocialHub/Sources/Core/NotificationKeychain.swift
     dependencies:
       - package: SocialHubKit

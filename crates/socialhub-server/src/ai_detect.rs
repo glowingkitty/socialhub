@@ -29,7 +29,9 @@ impl Default for AiDetectionSettings {
             provider: "none".into(),
             url: "https://api.sightengine.com/1.0/check.json".into(),
             threshold: 0.8,
-            timeout_ms: 15_000,
+            // Posting and picture uploads wait for this at most once per outage window; after a
+            // failure the provider is skipped for a while (provider_health::paused).
+            timeout_ms: 8_000,
             api_user: None,
             api_secret: None,
         }
@@ -120,8 +122,13 @@ pub enum Failure {
     Timeout,
     /// The service could not be reached.
     Unreachable(String),
+    /// The service answered with a server error (HTTP 5xx).
+    ServerError(u16),
     /// An answer we couldn't use (an unknown error, a broken response).
     BadResponse(String),
+    /// Not asked: it failed with this problem moments ago (provider_health::paused). Never
+    /// recorded as a new failure, so the pause runs out and the next call tries again.
+    Paused(&'static str),
 }
 impl Failure {
     /// A short stable name for logs, the status table and alerts.
@@ -133,7 +140,9 @@ impl Failure {
             Self::Busy(_) => "rate_limited",
             Self::Timeout => "timeout",
             Self::Unreachable(_) => "unreachable",
+            Self::ServerError(_) => "server_error",
             Self::BadResponse(_) => "bad_response",
+            Self::Paused(problem) => problem,
         }
     }
     /// What the provider said (no secrets: its own error message, or the transport error).
@@ -146,15 +155,41 @@ impl Failure {
             | Self::BadResponse(d) => d.chars().take(400).collect(),
             Self::NotConfigured => "no AI-detection provider configured".into(),
             Self::Timeout => "no answer in time".into(),
+            Self::ServerError(code) => format!("http {code}"),
+            Self::Paused(problem) => format!("not asked: failed with {problem} moments ago"),
         }
     }
     /// Retrying in a few minutes won't help; someone has to act.
     pub fn persistent(&self) -> bool {
-        matches!(
-            self,
-            Self::Quota(_) | Self::Credentials(_) | Self::NotConfigured
-        )
+        match self {
+            Self::Quota(_) | Self::Credentials(_) | Self::NotConfigured => true,
+            Self::Paused(problem) => {
+                matches!(
+                    *problem,
+                    "quota_exhausted" | "credentials_rejected" | "not_configured"
+                )
+            }
+            _ => false,
+        }
     }
+    /// A real call that failed (not a skipped one): worth recording in provider_health.
+    pub fn asked(&self) -> bool {
+        !matches!(self, Self::Paused(_))
+    }
+}
+
+/// The stable problem name stored in `provider_status`, back as a [`Failure::Paused`].
+pub fn paused_failure(problem: &str) -> Failure {
+    Failure::Paused(match problem {
+        "quota_exhausted" => "quota_exhausted",
+        "credentials_rejected" => "credentials_rejected",
+        "not_configured" => "not_configured",
+        "rate_limited" => "rate_limited",
+        "timeout" => "timeout",
+        "unreachable" => "unreachable",
+        "server_error" => "server_error",
+        _ => "bad_response",
+    })
 }
 
 /// Classify a Sightengine error answer (`{"status":"failure","error":{"type","code","message"}}`).
@@ -239,8 +274,18 @@ pub async fn analyze_checked(
                     Failure::Unreachable(e.without_url().to_string())
                 }
             })?;
-            let v: Value = serde_json::from_slice(&body)
-                .map_err(|_| Failure::BadResponse(format!("http {http}: not JSON")))?;
+            let parsed = serde_json::from_slice::<Value>(&body).ok();
+            // A usage-limit or credentials answer may come with a 4xx status: classify the body.
+            let v = match parsed {
+                Some(v) if v["status"] == "success" || v["error"].is_object() => v,
+                _ if http >= 500 => return Err(Failure::ServerError(http)),
+                Some(_) => {
+                    return Err(Failure::BadResponse(format!(
+                        "http {http}: unexpected answer"
+                    )))
+                }
+                None => return Err(Failure::BadResponse(format!("http {http}: not JSON"))),
+            };
             if v["status"] != "success" {
                 return Err(sightengine_failure(&v));
             }
@@ -334,5 +379,10 @@ mod failure_tests {
             json!({"status":"failure","error":{"type":"media_error","message":"Image too small"}});
         assert_eq!(sightengine_failure(&odd).problem(), "bad_response");
         assert!(!Failure::Timeout.persistent());
+        assert_eq!(Failure::ServerError(503).problem(), "server_error");
+        assert!(!Failure::ServerError(503).persistent());
+        assert!(paused_failure("quota_exhausted").persistent());
+        assert!(!paused_failure("timeout").persistent());
+        assert!(!paused_failure("quota_exhausted").asked());
     }
 }

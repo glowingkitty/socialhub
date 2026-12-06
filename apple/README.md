@@ -249,8 +249,8 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `ProfileLinksTests` (format and old `/i/` links, owner matching for `acct:`/`public-preview:`,
   inspect request with the code in the body only, problems and copy) and `LiveProfileLinksTests`
   (own link stable and reset, a guest registers the device then starts a chat with no connection,
-  the chat reopens with `existing`, share private profile); UI `ProfileLinksUITests` (screenshots
-  `<device>-light-guest-opens-link`, `-name-sheet`, `-guest-info-card`, `-owner-two-actions`,
+  the chat reopens with `existing`, "We've met in person" sends `profile_link_met`); UI `ProfileLinksUITests` (screenshots
+  `<device>-light-guest-opens-link`, `-name-sheet`, `-guest-info-card`, `-owner-met-button`,
   `-settings-profile-link`; web proof states of the same names in
   `frontend/tests/real/profile-links.spec.ts`), updated `InviteLinksUITests` (profile link pill and
   copy, contact invites only), `MessageRequestsUITests` (no email toggle: requests are quiet),
@@ -2797,19 +2797,21 @@ lead to the same profile; contact invites keep `a=1`). Opening it (universal lin
 goes straight to the profile in People; Message starts a normal chat at once, after the name
 sheet (`Features/Profile/ProfileLinkSheet.swift`: name and terms, slides up over the blurred
 profile, no account) on a device without an identity. The owner's chat is marked "via your
-profile link" with "Share my private profile" and "We've met in person" (`LinkChatTop.swift`;
-"met" still needs the in-person QR, so it explains and offers Show my code / Scan their code);
-the guest sees the SocialHub card with Sign up. Share → "Share profile link" + copy; Settings →
+profile link" with one action, "We've met in person" (`LinkChatTop.swift`): after "Yes, we've
+met" it sends the normal met request ("From your chat" on the other side) and reads "Waiting for
+<name> to confirm"; only an accepted request connects them and shares private profiles. The link
+and the chat show only public data (public picture, public name, username), never the private
+name, since links get forwarded (Marco's correction, 6 Dec 2026). The guest sees the SocialHub card with Sign up. Share → "Share profile link" + copy; Settings →
 Privacy and security → Your profile link (copy, reset). Message requests (found in People without
 the code) are quiet: no push, banner or email toggle. Watch: the link note on the chat. The core
-does the work (`profile_link`, `profile_link_chat`, `share_private_profile`); the inspect call is a
+does the work (`profile_link`, `profile_link_chat`, `profile_link_met`); the inspect call is a
 plain POST with the code in the body.
 
 Parity with web: same flows, copy and states. Allowed differences only: the system share sheet
 for "Share profile link" (web: Web Share on touch devices, else copy), the "We've met in person"
 explanation as a sheet (web modal), the Settings reset confirmation as a system confirmation
-dialog (web modal), "Private profile shared" remembered in UserDefaults (web localStorage), haptics
-on share and start. The Watch shows the note only (no actions), like its other chat tops.
+dialog (web modal), "Waiting for … to confirm" remembered in UserDefaults (web localStorage),
+haptics on send and start. The Watch shows the note only (no actions), like its other chat tops.
 
 ## Push notifications fixed (6 Dec 2026)
 
@@ -2870,7 +2872,8 @@ App ID `dev.socialhub.app.notifications`; Keychain sharing needs no capability.
 Parity with web (`353a389d`): same switches, note, error text, wording, taps and mute sync; allowed
 differences: APNs + Notification Service Extension + Keychain instead of Web Push + service worker
 + IndexedDB ("On this device" instead of "In this browser"), CallKit on iPhone and iPad, the Watch
-mirroring the iPhone, iOS showing likes and generic texts as the body (the web uses the title).
+mirroring the iPhone. Likes and generic texts are titles on both (fixed 6 Dec 2026, also the
+server's APNs fallback); likes and comments carry the post's excerpt in the body on both.
 
 ## Profiles from a group (6 Dec 2026)
 

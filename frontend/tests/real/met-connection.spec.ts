@@ -34,7 +34,13 @@ test('QR met connection: both sides see the other\'s private name, picture, Abou
   const ownerName = `Marlo ${suffix}`;
   const scannerName = guestName('samscan');
   const about = `Ask me about night trains ${suffix}`;
-  const contexts = [await browser.newContext(), await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })];
+  // Proof runs record both sides (owner desktop, scanner phone).
+  const record = (size: { width: number; height: number }) =>
+    process.env.SOCIALHUB_EXPORT_PROOF === '1' ? { recordVideo: { dir: info.outputPath('videos'), size } } : {};
+  const contexts = [
+    await browser.newContext(record({ width: 1440, height: 900 })),
+    await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, ...record({ width: 390, height: 844 }) }),
+  ];
   await mockPlaces(contexts[1]);
   try {
     const [a, b] = await Promise.all(contexts.map((c) => c.newPage()));
@@ -103,6 +109,9 @@ test('QR met connection: both sides see the other\'s private name, picture, Abou
     // Met posts: granted on the owner's next poll, then readable by the guest.
     await expect(async () => {
       await b.getByRole('tab', { name: 'Posts', exact: true }).first().click();
+      // The tab opens as a media grid; a text post shows in the list.
+      const list = b.getByRole('button', { name: 'Show list' });
+      if (await list.isVisible()) await list.click();
       await expect(b.getByText(metPost).first()).toBeVisible({ timeout: 8_000 });
     }).toPass({ timeout: 60_000 });
     await b.screenshot({ path: info.outputPath('scanner-sees-owner-met-post.png') });
