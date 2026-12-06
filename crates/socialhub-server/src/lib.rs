@@ -24,6 +24,7 @@ pub mod media;
 pub mod message_requests;
 pub mod moderation;
 pub mod moderation_flow;
+pub mod notifications;
 pub mod pairing;
 pub mod passkeys;
 pub mod privacy;
@@ -79,6 +80,7 @@ pub fn app(state: AppState) -> Router {
         .merge(telegram_stickers::router())
         .merge(reminders::router())
         .merge(push_test::router())
+        .merge(notifications::router())
         .merge(media::router())
         .merge(social::router())
         .merge(crosspost::router())

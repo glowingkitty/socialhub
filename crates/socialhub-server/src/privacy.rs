@@ -151,6 +151,9 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("calls", "SELECT k.id, k.conversation_id, (k.caller_id=$1) AS you_called, k.media, k.created_at, k.answered_at, k.ended_at, k.end_reason FROM calls k JOIN conversation_members m ON m.conversation_id=k.conversation_id AND m.account_id=$1 ORDER BY k.created_at"),
         ("voip_tokens", "SELECT platform, environment, created_at FROM voip_tokens WHERE account_id=$1"),
         ("alert_tokens", "SELECT platform, environment, created_at FROM alert_tokens WHERE account_id=$1"),
+        ("notification_keys", "SELECT device_id, created_at FROM notification_keys WHERE account_id=$1"),
+        ("notification_settings", "SELECT messages, groups, calls, likes, comments, updated_at FROM notification_settings WHERE account_id=$1"),
+        ("chat_mutes", "SELECT conversation_id, until FROM chat_mutes WHERE account_id=$1"),
         ("invite_link", "SELECT version, expires_at, created_at FROM invite_links WHERE owner_id=$1"),
         ("group_join_requests", "SELECT conversation_id, state, created_at FROM group_join_requests WHERE account_id=$1"),
         ("group_invite_links_created", "SELECT conversation_id, version, expires_at, max_joins, joins, created_at FROM group_invite_links WHERE created_by=$1"),
@@ -522,6 +525,16 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
             "alert_tokens",
             "DELETE FROM alert_tokens WHERE account_id=$1",
         ),
+        (
+            "notification_keys",
+            "DELETE FROM notification_keys WHERE account_id=$1",
+        ),
+        (
+            "notification_settings",
+            "DELETE FROM notification_settings WHERE account_id=$1",
+        ),
+        ("chat_mutes", "DELETE FROM chat_mutes WHERE account_id=$1"),
+        ("like_pushes", "DELETE FROM like_pushes WHERE author_id=$1"),
         ("invite_links", "DELETE FROM invite_links WHERE owner_id=$1"),
         (
             "group_join_requests",

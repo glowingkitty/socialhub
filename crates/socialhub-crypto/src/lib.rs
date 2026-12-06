@@ -1,6 +1,7 @@
 //! Client-side primitives. Never send user secrets to this library on the server.
 pub mod calls;
 mod mls;
+pub mod notify;
 pub mod pq;
 #[cfg(feature = "tls")]
 pub mod tls;

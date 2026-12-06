@@ -278,9 +278,11 @@ impl<T: Transport> Client<T> {
         // The archive key must be readable before anyone's phone rings.
         self.call_archive_key(chat_id, &epoch)?;
         let id = uid();
+        // The callee's devices show "Anna" on the incoming call (docs/specs/push-notifications.md).
+        let previews = self.call_previews(chat_id);
         let mut started = self.post_json(
             "/calls",
-            json!({"id":id,"conversation_id":chat_id,"media":media}),
+            json!({"id":id,"conversation_id":chat_id,"media":media,"previews":previews}),
         )?;
         started["epoch_id"] = json!(epoch);
         started["participant"] = json!(self.call_participant());
@@ -519,7 +521,9 @@ impl<T: Transport> Client<T> {
         self.call(
             "PUT",
             "/devices/voip-token",
-            Some(json!({"token":token,"platform":platform,"environment":environment})),
+            Some(
+                json!({"token":token,"platform":platform,"environment":environment,"device_id":self.device_id}),
+            ),
             BTreeMap::new(),
         )
     }

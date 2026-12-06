@@ -552,6 +552,9 @@ struct AlertToken {
     token: String,
     platform: String,
     environment: String,
+    /// The registering device (picks its sealed previews, docs/specs/push-notifications.md).
+    #[serde(default)]
+    device_id: Option<String>,
 }
 async fn alert_token(
     State(s): State<AppState>,
@@ -568,18 +571,20 @@ async fn alert_token(
     {
         return Err(ApiError::invalid("invalid_platform"));
     }
+    let device = crate::notifications::device_label(d.device_id.as_deref())?;
     let mut tx = s.pool.begin().await?;
     sqlx::query("DELETE FROM alert_tokens WHERE token=$1")
         .bind(&token)
         .execute(&mut *tx)
         .await?;
     sqlx::query(
-        "INSERT INTO alert_tokens(token,account_id,platform,environment) VALUES($1,$2,$3,$4)",
+        "INSERT INTO alert_tokens(token,account_id,platform,environment,device_id) VALUES($1,$2,$3,$4,$5)",
     )
     .bind(&token)
     .bind(&a.id)
     .bind(&d.platform)
     .bind(&d.environment)
+    .bind(device)
     .execute(&mut *tx)
     .await?;
     sqlx::query("DELETE FROM alert_tokens WHERE account_id=$1 AND token NOT IN (SELECT token FROM alert_tokens WHERE account_id=$1 ORDER BY created_at DESC LIMIT $2)")

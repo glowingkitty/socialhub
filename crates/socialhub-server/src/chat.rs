@@ -615,6 +615,8 @@ async fn chats(
     let waiting = crate::reminders::waiting(&mut conn, &a.id).await?;
     // Open invite-link join requests, so an online member device adds the joiners.
     let joins = crate::group_links::pending_counts(&mut conn, &a.id).await?;
+    // Muted chats (docs/specs/push-notifications.md): the same on every device.
+    let mutes = crate::notifications::mutes(&mut conn, &a.id, s.now()).await?;
     // `details`: the active members (public identities, in join order) and the admins of every
     // listed chat, in two queries. The same metadata `chat_get` returns to a member.
     let mut members: BTreeMap<String, Vec<Value>> = BTreeMap::new();
@@ -642,6 +644,7 @@ async fn chats(
         .map(|c| {
             let mut v = serde_json::to_value(c).expect("conversation JSON");
             v["waiting_since"] = json!(waiting.get(&c.id).map(|t| t.to_rfc3339()));
+            v["muted_until"] = mutes.get(&c.id).cloned().unwrap_or(Value::Null);
             if let Some(through) = deleted.get(&c.id) {
                 v["deleted_through"] = json!(through);
             }
@@ -727,6 +730,12 @@ struct ChatWrite {
     info: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     media_retirement: Option<crate::chat_media_retirement::Retirement>,
+    /// Application messages that should notify: the preview sealed to each recipient device
+    /// (docs/specs/push-notifications.md). Outside the signature and the idempotency hash (a
+    /// retry may seal again); never stored. Without it the message pushes nothing (edits,
+    /// reactions, call records, group events).
+    #[serde(default, skip_serializing)]
+    previews: Option<crate::notifications::Previews>,
 }
 async fn chat_send(
     State(s): State<AppState>,
@@ -743,6 +752,7 @@ async fn chat_send(
     for g in &d.grants {
         g.validate()?;
     }
+    crate::notifications::check_previews(d.previews.as_ref())?;
     let mut tx = s.pool.begin().await?;
     let mut c = member(&mut tx, &id, &a.id, true).await?;
     let m = &d.packet.message;
@@ -1042,6 +1052,12 @@ async fn chat_send(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    // Content notifications: application messages only, never one a recipient blocked.
+    if let (Some(previews), Some("application"), false) =
+        (d.previews.clone(), m["kind"].as_str(), hidden)
+    {
+        crate::notifications::message(&s, &c.id, &a.id, message_id, c.group(), previews);
+    }
     Ok(Json(
         json!({"id":message_id,"sequence":c.sequence,"duplicate":false,"created_at":created.to_rfc3339()}),
     ))

@@ -33,28 +33,52 @@ pub fn router() -> Router<AppState> {
         .route("/spaces/{id}/save", post(save).delete(unsave))
 }
 
-/// The post if `reader` may open its body; otherwise "unavailable" (never "forbidden").
-async fn readable(s: &AppState, id: &str, reader: &str) -> Result<()> {
+/// The post's author if `reader` may open its body; otherwise "unavailable" (never
+/// "forbidden").
+async fn readable(s: &AppState, id: &str, reader: &str) -> Result<String> {
     opaque_id(id)?;
     let mut c = s.pool.acquire().await?;
     match fetch_post(&mut c, id).await? {
-        Some(p) if published(&p) && body(&mut c, &p, reader).await? => Ok(()),
+        Some(p) if published(&p) && body(&mut c, &p, reader).await? => Ok(p.author_id),
         _ => Err(ApiError::unavailable()),
     }
+}
+
+/// The optional body of a like: the liker's preview sealed to each of the author's devices
+/// (docs/specs/push-notifications.md).
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct LikeWrite {
+    #[serde(default)]
+    previews: Option<crate::notifications::Previews>,
 }
 
 async fn like(
     State(s): State<AppState>,
     h: HeaderMap,
     Path(id): Path<String>,
+    raw: axum::body::Bytes,
 ) -> Result<Json<Value>> {
     let a = current(&s, &h).await?;
-    readable(&s, &id, &a.id).await?;
-    sqlx::query("INSERT INTO post_likes(post_id,account_id)VALUES($1,$2)ON CONFLICT DO NOTHING")
-        .bind(&id)
-        .bind(&a.id)
-        .execute(&s.pool)
-        .await?;
+    let d: LikeWrite = if raw.iter().all(u8::is_ascii_whitespace) {
+        LikeWrite::default()
+    } else {
+        serde_json::from_slice(&raw).map_err(|_| ApiError::invalid("invalid_request"))?
+    };
+    crate::notifications::check_previews(d.previews.as_ref())?;
+    let author = readable(&s, &id, &a.id).await?;
+    let added = sqlx::query(
+        "INSERT INTO post_likes(post_id,account_id)VALUES($1,$2)ON CONFLICT DO NOTHING",
+    )
+    .bind(&id)
+    .bind(&a.id)
+    .execute(&s.pool)
+    .await?
+    .rows_affected()
+        == 1;
+    if added {
+        crate::notifications::like(&s, &id, &author, &a.id, d.previews.unwrap_or_default());
+    }
     Ok(Json(json!({"liked":true})))
 }
 

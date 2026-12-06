@@ -774,13 +774,26 @@ impl<T: Transport + Clone> Session<T> {
             "block" => self.authed(|c| c.block_account(arg(args, "id")?))?,
             "unblock" => self.authed(|c| c.unblock_account(arg(args, "id")?))?,
             "alert_token" => self.authed(|c| {
+                let device = c.device_id.clone();
                 c.call(
                     "PUT",
                     "/push/apns-alert",
-                    Some(json!({"token":arg(args,"token")?,"platform":arg(args,"platform")?,"environment":arg(args,"environment")?})),
+                    Some(json!({"token":arg(args,"token")?,"platform":arg(args,"platform")?,"environment":arg(args,"environment")?,"device_id":device})),
                     BTreeMap::new(),
                 )
             })?,
+            // Content notifications (docs/specs/push-notifications.md): this device's
+            // notification public key (b64url X25519; the platform keeps the private key), the
+            // per-type switches and server-side chat mutes.
+            "notification_key_register" => {
+                self.authed(|c| c.notification_key_register(arg(args, "public_key")?))?
+            }
+            "notification_settings" => self.authed(|c| c.notification_settings())?,
+            "notification_settings_set" => self.authed(|c| c.notification_settings_set(args))?,
+            "chat_mute" => {
+                let id = arg(args, "id").or_else(|_| arg(args, "chat_id"))?;
+                self.authed(|c| c.chat_mute(id, &args["until"]))?
+            }
             // "Send test notification" (docs/specs/push-notifications.md): one push to every
             // registered device; `apns_token` / `endpoint` mark the calling device.
             "push_test" => {
@@ -1398,7 +1411,8 @@ impl<T: Transport + Clone> Session<T> {
             "push_key" => self.authed(|c| c.get("/push/key"))?,
             "push_subscribe" => {
                 let id = arg(args, "id")?;
-                let body = json!({"endpoint": arg(args, "endpoint")?, "p256dh": arg(args, "p256dh")?, "auth": arg(args, "auth")?});
+                let mut body = json!({"endpoint": arg(args, "endpoint")?, "p256dh": arg(args, "p256dh")?, "auth": arg(args, "auth")?});
+                body["device_id"] = json!(self.client.device_id);
                 self.authed(|c| {
                     c.call(
                         "PUT",

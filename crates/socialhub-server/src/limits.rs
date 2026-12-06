@@ -217,6 +217,10 @@ pub struct Limits {
     /// Group invite links (docs/specs/group-invite-links.md).
     #[serde(default)]
     pub group_links: GroupLinkLimits,
+    /// Grouped like pushes (docs/specs/push-notifications.md): after a like pushes, more likes
+    /// on the post within this many seconds are counted into one push when it ends.
+    #[serde(default = "default_like_push_window")]
+    pub like_push_window_seconds: i64,
 }
 
 /// Group invite links: who may join how fast, and how large such a group may get.
@@ -263,6 +267,9 @@ impl Default for GroupLinkLimits {
 }
 fn default_message_requests() -> Window {
     Window::new(Some(2), Some(10), Some(20))
+}
+fn default_like_push_window() -> i64 {
+    600
 }
 fn default_directory() -> Window {
     Window::new(Some(60), Some(600), Some(3000))
@@ -382,6 +389,7 @@ impl Default for Limits {
             message_requests: default_message_requests(),
             directory: default_directory(),
             group_links: GroupLinkLimits::default(),
+            like_push_window_seconds: default_like_push_window(),
         }
     }
 }
