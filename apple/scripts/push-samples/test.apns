@@ -1,0 +1,5 @@
+{
+  "Simulator Target Bundle": "dev.socialhub.app",
+  "aps": {"alert": {"body": "Test notification: pushes reach this device."}, "sound": "default"},
+  "kind": "test"
+}

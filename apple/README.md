@@ -205,6 +205,13 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Push notifications (6 Dec 2026, mirrors web, docs/specs/push-notifications.md). New: kit
+  `PushTestTests` (the shared vectors `frontend/tests/unit/push-test.vectors.json`, the `push_test`
+  op carries this device's token) and `PushTestUITests.testSendTestNotificationListsThisDevice`
+  (screenshot `<device>-light-settings-push-test`; web reference: the `ReminderSettings` preview
+  `tested`). Kit and kit tests compiled on Linux (`swift build --build-tests`); app and UI test files
+  `swiftc -parse` only. No Apple tests on the Mac. Real APNs delivery needs the server key and a
+  TestFlight build.
 - Chat list instantly from an encrypted cache (6 Dec 2026, mirrors web, docs/specs/chat-list.md).
   New: kit `ChatListCacheTests` (one `chat_overview` request, the per-chat fallback for an older
   server, loading never claims "no chats" before a sync, previews in the background, snapshot
@@ -2656,6 +2663,21 @@ rows (Watch: "Loading chats…"). Bench at 60 ms RTT, 40 chats: list 2564 ms / 4
 web: same content, rules and states; allowed differences only (Keychain + file vs. IndexedDB +
 non-extractable WebCrypto key; "this device" storage). Not measured in the simulator (no Apple
 runs from the dev server); the os log category `chat-list` prints the times on the Mac.
+
+## Push notifications fixed (6 Dec 2026)
+
+Marco (iPhone) got no notification for a join request to his group. Causes (docs/specs/push-notifications.md):
+the server had no APNs key, so no Apple push was ever sent (calls, requests), and join requests
+notified no one; the app asked for notification permission only when a reminder was set. Now the
+server pushes every group admin (`kind: group_join_request` + `chat`), logs every send, alerts the
+admin on repeated failures or a missing key, and `staging.sh` passes the key from Vault (needs
+Marco to create it). App: `AlertPushes` asks for permission once after sign-in, keeps registration
+and upload errors, shows the test push while open, opens the group on a join-request tap and shows
+an in-app banner for one while open; Settings > Notifications and reminders > Send test
+notification (`PushTestRow`, kit `PushTest`) lists each device's result. Simulator payloads:
+`apple/scripts/push-samples/*.apns` (`xcrun simctl push <udid> dev.socialhub.app <file>`).
+Parity with web: same row, wording (shared vectors) and taps; allowed differences only: APNs instead
+of Web Push, "This iPhone/iPad/Mac" instead of "This browser", the system permission prompt.
 
 ## Pending web changes
 

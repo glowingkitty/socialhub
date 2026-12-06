@@ -6,6 +6,7 @@ Details" > What to Test (limit 4000 characters). `apple/scripts/asc-build-status
 Update the text for every new version.
 
 <!-- what-to-test:start -->
+- Notifications (iPhone, iPad, Mac): after signing in, allow notifications. Settings > Notifications and reminders > Send test notification: a test arrives on every device of your account and the list says what reached each one. Someone asking to join a group you admin now sends a notification; tap it to open the group.
 - Profile verification (needs a private photo): your profile shows "Verify your profile" with the check mark. After verifying, replace your private photo with another photo of yourself: nothing is shown and the check mark stays. Replace it with someone else or a landscape: the check mark goes and the card offers Verify again and Restore previous picture; Restore brings back the photo and the check mark. AI-made private photos are refused.
 - Post-quantum: chats, posts, contacts, QR pairing and calls still work, also with web. Chats where all use this version, and calls, say "Post-quantum end-to-end encrypted".
 - Faster Events and Spaces: map, scrolling, search; report freezes.
@@ -19,6 +20,5 @@ Update the text for every new version.
 - Groups: + > New group: name first, then Invite people (your 4 latest chats, search, or Skip). Max 20 members. In a group, Invite people at the top gives link, QR, Share; admins Accept or Decline requests there, or allow "Anyone with the link". Open a link elsewhere and join, also without an account.
 - Cross-posting through Buffer (needs an account): Settings > Connected accounts > Buffer, paste a Buffer API key. In the composer with Everyone, "Also post to…" shows your channels and each platform's limits; your post then shows sent, queued or failed with Retry.
 - Voice transcripts (on device): the model (337 MB, from Hugging Face) downloads by itself after the first launch; keep the app open until it finishes (Settings shows the progress). A sent voice message shows its transcript below; received ones without one get it with no tap.
-- Call transcription: in a call tap Transcribe; the other person must Allow. While on, the button glows for both; either can stop it. After the call the chat shows "Call transcript" with its sections. Before the speech model has downloaded, Transcribe is greyed out; tap it for why (you can still Allow).
 - Watch: viewer exits, Posts grid, filter, calls, chat photos, voice, maps.
 <!-- what-to-test:end -->

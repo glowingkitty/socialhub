@@ -1,0 +1,6 @@
+{
+  "Simulator Target Bundle": "dev.socialhub.app",
+  "aps": {"alert": {"body": "Someone asked to join your group"}, "sound": "default"},
+  "kind": "group_join_request",
+  "chat": "00000000-0000-4000-8000-000000000001"
+}

@@ -95,4 +95,4 @@ its environment: TestFlight and App Store builds `production`, Xcode debug build
 - Taps: `connection_request` and `message_request` open People; `group_join_request` opens the
   group's join requests; `test` does nothing more.
 - Simulator check: `xcrun simctl push <udid> dev.socialhub.app payload.apns` with the payloads
-  above (`apple/SocialHub/Resources/PushSamples/`).
+  above (`apple/scripts/push-samples/`).

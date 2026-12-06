@@ -1,0 +1,5 @@
+{
+  "Simulator Target Bundle": "dev.socialhub.app",
+  "aps": {"alert": {"body": "You have a new message request"}, "sound": "default"},
+  "kind": "message_request"
+}
