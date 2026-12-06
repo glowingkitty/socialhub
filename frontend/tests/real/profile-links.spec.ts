@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { acceptRequest, account, opened, skipProfilePhotos, startSignUp } from './backend';
+import { account, opened, skipProfilePhotos, startSignUp } from './backend';
 import { editAbout, openOwnAbout } from './own-about';
 import { proofCaptions } from './proof';
 
@@ -166,7 +166,10 @@ test('profile link: a guest without an account and a signed-up person message at
   const request = guest.page.getByTestId('request-card').first();
   await expect(request).toContainText('From your chat', { timeout: 60_000 });
   await guest.page.screenshot({ path: test.info().outputPath('5-guest-confirms-met.png') });
-  await acceptRequest(guest.page, ownerName, 60_000);
+  // The card shows only public data (his username or public name, whichever loaded): accept it there.
+  await guest.page.locator('button[aria-label^="We’ve met: accept "]:visible').first().click({ timeout: 60_000 });
+  await expect(guest.page.getByRole('textbox', { name: 'Name', exact: true })).toBeVisible({ timeout: 60_000 });
+  await guest.page.getByRole('button', { name: 'Back to people' }).click();
   await guest.page.goto('/#chats');
   await expect(guest.page.getByRole('button', { name: new RegExp(`^Open conversation with ${privateName}`) })).toBeVisible({ timeout: 90_000 });
   await expect(top).toHaveCount(0, { timeout: 90_000 });
