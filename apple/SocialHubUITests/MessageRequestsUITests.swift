@@ -3,13 +3,13 @@
 // Block below, above and apart from "These people say you've met"), accept → the chat that
 // starts with "Message request", silent decline → Settings → Undo, Block asks first, Message on a
 // stranger's public profile opening a request chat (hint, text only, the first message as the
-// request, "Request sent · waiting for …"), the Settings group "Message requests and People" and
-// the email toggle "New message requests".
+// request, "Request sent · waiting for …"), the Settings group "Message requests and People", and
+// no email toggle for them (requests arrive quietly).
 // Named screenshots (state ids matching the web components spec
 // frontend/tests/components/message-request-cards.spec.ts; frontend/scripts/apple-reference.mjs
 // has no message-request entries yet): people-message-request-card, message-request-accepted-chat,
 // message-request-block-confirm, request-chat-draft, request-chat-waiting,
-// settings-message-requests, settings-email-message-requests.
+// settings-message-requests.
 //
 // Written but unrun (owner rule, 28 Nov 2026: Apple tests are not run on the Mac); listed in
 // apple/README.md "Written but unrun". Never in the cloud or on the dev server.
@@ -166,17 +166,14 @@ final class MessageRequestsUITests: SocialHubUITestCase {
         waitFor(any(app, "declined-message-requests-empty"))
     }
 
-    func testEmailToggleForMessageRequests() {
+    func testMessageRequestsAreQuietWithoutAnEmailToggle() {
+        // Requests arrive quietly (owner, 6 Dec 2026): no email toggle, no push, no banner.
         let app = launch()
         app.buttons["open-menu"].tap()
         openSettingsGroup(app, "notifications")
-        let toggle = app.buttons["email-message-requests"]
-        waitFor(toggle)
-        XCTAssertEqual(toggle.label, "New message requests")
-        XCTAssertEqual(toggle.value as? String, "On")
-        toggle.tap()
-        waitFor(any(app, "email-settings-status"))
-        XCTAssertEqual(toggle.value as? String, "Off")
-        snapshot(app, "\(device)-light-settings-email-message-requests")
+        waitFor(app.buttons["email-connection-requests"])
+        XCTAssertFalse(app.buttons["email-message-requests"].exists)
+        XCTAssertTrue(any(app, "email-settings-note").label.hasSuffix("Message requests arrive quietly, without email.")
+                      || any(app, "email-settings-note").label.hasPrefix("The SocialHub app"))
     }
 }

@@ -16,7 +16,7 @@
 // Reduce Motion crossfades instead of sliding, like the hide).
 //
 // Web counterparts: frontend/src/lib/components/AppShell.tsx, AppShell.css, frontend/src/lib/scroll-idle.ts,
-// LocalProfileSheet.tsx, NotificationBanner.tsx, InviteSheet.tsx, frontend/src/lib/legal/LegalDocument.tsx,
+// LocalProfileSheet.tsx, NotificationBanner.tsx, InviteSheet.tsx, ProfileLinkSheet.tsx, frontend/src/lib/legal/LegalDocument.tsx,
 // ActionsMenu.tsx, ReportDialog.tsx, frontend/src/lib/backend/AccountGate.tsx (SignupPhotos),
 // frontend/src/lib/pages/ProfilePage.tsx (own profile edited in place, no Edit profile sheet),
 // frontend/src/App.tsx (AnimatedSections), frontend/src/lib/panels.ts
@@ -307,7 +307,13 @@ struct AppShell: View {
                 // The current call: full screen, the incoming sheet or the floating tile (Features/Calls).
                 CallLayer()
                     .zIndex(model.calls?.current != nil && model.calls?.minimized == false ? 40 : 24)
-                // Someone's invite link opened in the app (docs/specs/invite-links.md).
+                // Message on a profile opened through its link, without an identity on this device:
+                // the name sheet slides up over the blurred profile (docs/specs/profile-links.md).
+                if let personId = model.profileLinkSheet {
+                    ProfileLinkSheet(personId: personId, close: { withAnimation(Motion.fade) { model.profileLinkSheet = nil } })
+                        .zIndex(28)
+                }
+                // A contact invite opened in the app (docs/specs/invite-links.md).
                 if let link = model.inviteLink {
                     InviteSheet(link: link, close: { withAnimation(Motion.fade) { model.inviteLink = nil } })
                         .zIndex(28)
@@ -491,10 +497,11 @@ struct AppShell: View {
             .animation(Motion.fade, value: model.guest.prompt)
             .animation(Motion.fade, value: model.guest.legalDoc)
             .animation(Motion.fade, value: model.inviteLink)
+            .animation(Motion.page(reduced: reduced), value: model.profileLinkSheet)
             .animation(Motion.fade, value: model.groupInvite)
             .animation(Motion.fade, value: model.postDialog)
             .animation(Motion.fade, value: model.itemSheet)
-            .holdsShellControls(when: model.guest.prompt != nil || model.inviteLink != nil || model.groupInvite != nil
+            .holdsShellControls(when: model.guest.prompt != nil || model.inviteLink != nil || model.profileLinkSheet != nil || model.groupInvite != nil
                                 || model.guest.live?.signupPhotoStep != nil
                                 || model.contactMedia != nil || model.visibleProfileMedia != nil || model.connectionScan != nil || model.guest.profileMediaSheet != nil || model.guest.live?.signupBackgroundStep == true
                                 || model.guest.live?.signupInterestsStep == true || model.signupInterestsOpen

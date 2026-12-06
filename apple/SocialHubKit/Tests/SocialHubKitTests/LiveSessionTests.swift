@@ -20,12 +20,11 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var requests: [JSONValue] = []
     /// Incoming requests rejected silently (`connection_requests {rejected: true}`).
     var rejectedRequests: [JSONValue] = []
-    /// Invite links (docs/specs/invite-links.md): the link version, email setting, the
-    /// `invite_link_inspect` answer and registered alert tokens.
+    /// Profile links (docs/specs/profile-links.md): the link version; the email setting and
+    /// registered alert tokens (docs/specs/invite-links.md).
     var inviteVersion = 1
     var emailRequests = true
     var nativeApp = false
-    var inspectResult: JSONValue = ["peer": ["id": "p7", "username": "noa"], "connected": false, "pending": .null]
     var connections: [JSONValue] = []
     var names: [String: JSONValue] = [:]
     /// Private names from connections' peer cards (`peer_cards_sync` → `private_names`).
@@ -96,7 +95,6 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var discovery: JSONValue = ["listed": true, "message_requests": true]
     var ownPublicProfile: JSONValue = ["name": .null, "city": .null, "city_point": .null, "username": "ari_b"]
     var blocked: [String] = []
-    var emailMessageRequests = true
 
     init(apiURL: String = "https://example.org/api") { self.apiURL = apiURL }
 
@@ -140,13 +138,16 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 if let privateNames { result["private_names"] = .object(privateNames) }
                 return .object(result)
             case "connection_requests": return .array(args["rejected"].bool == true ? rejectedRequests : requests)
-            case "invite_link":
+            case "profile_link":
                 if args["reset"].bool == true { inviteVersion += 1 }
-                return ["token": .string("tok\(inviteVersion)" + String(repeating: "A", count: 43 - 3 - String(inviteVersion).count)),
-                        "version": .number(Double(inviteVersion)), "expires_at": "2026-12-07T10:00:00Z",
-                        "fingerprint": .string(String(repeating: "ab", count: 32)), "name": "Ari B"]
-            case "invite_link_inspect": return inspectResult
-            case "invite_link_request": return ["id": "req-link", "state": "pending", "peer": inspectResult["peer"]]
+                return ["id": "me1", "code": .string("cod\(inviteVersion)" + String(repeating: "A", count: 43 - 3 - String(inviteVersion).count)),
+                        "version": .number(Double(inviteVersion)), "fingerprint": .string(String(repeating: "ab", count: 32))]
+            case "profile_link_chat":
+                let owner = args["owner_id"].string ?? ""
+                let chat = (args["existing"].string).flatMap { $0.isEmpty ? nil : $0 } ?? "link-chat-\(owner)"
+                chatInfo[chat] = ["kind": "direct", "link": "sent", "members": [["id": .string(owner), "username": "noa"]]]
+                return ["chat_id": .string(chat), "owner": ["id": .string(owner), "username": "noa"], "new": true]
+            case "share_private_profile": return ["peer_id": args["peer_id"]]
             case "connection_reject":
                 let id = args["id"].string ?? ""
                 if let row = requests.first(where: { $0["id"].string == id }) { rejectedRequests.append(row) }
@@ -158,11 +159,10 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 rejectedRequests.removeAll { $0["id"].string == id }
                 return [:]
             case "email_settings":
-                return ["connection_requests": .bool(emailRequests), "native_app": .bool(nativeApp), "message_requests": .bool(emailMessageRequests)]
+                return ["connection_requests": .bool(emailRequests), "native_app": .bool(nativeApp)]
             case "email_settings_set":
                 emailRequests = args["connection_requests"].bool ?? emailRequests
-                emailMessageRequests = args["message_requests"].bool ?? emailMessageRequests
-                return ["connection_requests": .bool(emailRequests), "native_app": .bool(nativeApp), "message_requests": .bool(emailMessageRequests)]
+                return ["connection_requests": .bool(emailRequests), "native_app": .bool(nativeApp)]
             case "directory":
                 return directoryPages[args["offset"].int ?? 0] ?? ["people": [], "next_offset": .null]
             case "directory_person":

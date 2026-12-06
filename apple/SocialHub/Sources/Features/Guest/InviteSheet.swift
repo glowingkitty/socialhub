@@ -1,11 +1,9 @@
-// Opened from someone's invite link (docs/specs/invite-links.md). Signed out or as a guest: sign
-// up first ("<name> invited you to connect", Sign up / Log in; in person, scanning their code
-// still works). Signed in: "Send connection request", carrying your private name and photo
-// end-to-end encrypted, then "Request sent"; they decide whether you've met. Errors (expired or
-// reset link, your own link, a link that doesn't match its person) as in the web.
+// A contact invite (docs/specs/invite-links.md): someone saved you as a contact and sent you a
+// single-use link to join SocialHub and connect with them. Connecting needs an account, so a
+// visitor without one is offered sign-up here. Profile links never show this: they open the
+// person's profile straight away (Features/Profile/AppModel+ProfileLinks.swift).
 //
-// Web counterparts: frontend/src/lib/components/InviteSheet.tsx, InviteSheet.css,
-// frontend/src/lib/invite-link.ts, frontend/src/lib/backend/real.ts (`invites.inspect/send`)
+// Web counterpart: frontend/src/lib/components/InviteSheet.tsx
 import SwiftUI
 import SocialHubKit
 
@@ -15,42 +13,35 @@ struct InviteSheet: View {
     let link: InviteLink
     let close: () -> Void
 
-    enum Step: Equatable { case loading, ask, sending, sent, connected, error(String) }
+    enum Step: Equatable { case loading, connected, error(String) }
 
     @State private var step: Step = .loading
-    @State private var personId: String?
-    /// "Sign up" / "Log in" opened the account sheet: closing it without an account ends this.
     @State private var away = false
 
     private var signedIn: Bool { model.invitesAvailable }
-    private var copy: InviteLinks.SheetCopy { InviteLinks.SheetCopy(linkName: link.name) }
 
     var body: some View {
         Group {
             if !(away && !signedIn) && !model.guest.signupOpen {
-                ProfileDialog(label: copy.invited, closeLabel: "Close invite", maxWidth: 400, onClose: close) {
-                    avatar.frame(maxWidth: .infinity)
+                ProfileDialog(label: InviteLinks.invited(link.name), closeLabel: "Close invite", maxWidth: 400, onClose: close) {
+                    GeneratedAvatarView(personId: link.fingerprint, size: 88)
+                        .accessibilityHidden(true)
+                        .frame(maxWidth: .infinity)
                     content
                 }
                 .accessibilityIdentifier("invite-sheet")
             }
         }
-        .task(id: "\(link.token)-\(signedIn)") { await inspect() }
+        .task(id: "\(link.token)-\(signedIn)") { await redeem() }
         .onChange(of: model.guest.signupOpen) { _, open in
             if !open, away, !signedIn { close() }
         }
     }
 
-    private var avatar: some View {
-        GeneratedAvatarView(personId: personId ?? link.fingerprint, size: 88)
-            .accessibilityHidden(true)
-    }
-
     @ViewBuilder private var content: some View {
         if !signedIn {
-            title(copy.invited)
-            line(copy.signUp)
-            line(InviteLinks.SheetCopy.inPerson, muted: true)
+            title(InviteLinks.invited(link.name))
+            line(InviteLinks.signUp(link.name))
             if model.guest.isLive {
                 wide(ProfileButton(title: "Sign up", kind: .primary, identifier: "invite-sign-up") { openAccount("Sign up") })
                 wide(ProfileButton(title: "Log in", kind: .outline, identifier: "invite-log-in") { openAccount("Log in") })
@@ -60,27 +51,16 @@ struct InviteSheet: View {
         } else {
             switch step {
             case .error(let message):
-                title("Invite link")
+                title("Invite")
                 line(message).accessibilityIdentifier("invite-error")
                 wide(ProfileButton(title: "Close", kind: .outline, identifier: "invite-close", action: close))
             case .loading:
-                title(copy.invited)
-                line("Checking the link…").accessibilityIdentifier("invite-status")
+                title(InviteLinks.invited(link.name))
+                line(InviteLinks.checking).accessibilityIdentifier("invite-status")
             case .connected:
-                title(link.forContact ? "You’re connected" : "You’re already connected")
-                line(copy.connected)
+                title("You’re connected")
+                line(InviteLinks.connected(link.name))
                 wide(ProfileButton(title: "Done", kind: .primary, identifier: "invite-done", action: close))
-            case .sent:
-                title("Request sent")
-                line(copy.sent).accessibilityIdentifier("invite-status")
-                wide(ProfileButton(title: "Done", kind: .primary, identifier: "invite-done", action: close))
-            case .ask, .sending:
-                title(copy.invited)
-                line(copy.ask)
-                wide(ProfileButton(title: step == .sending ? "Sending…" : "Send connection request", kind: .primary,
-                                   identifier: "invite-send") { Task { await send() } })
-                    .disabled(step == .sending)
-                wide(ProfileButton(title: "Not now", kind: .outline, identifier: "invite-not-now", action: close))
             }
         }
     }
@@ -95,10 +75,10 @@ struct InviteSheet: View {
             .accessibilityIdentifier("invite-title")
     }
 
-    private func line(_ text: String, muted: Bool = false) -> some View {
+    private func line(_ text: String) -> some View {
         Text(text)
             .font(.lexend(14.4))
-            .foregroundStyle(muted ? theme.muted : theme.ink)
+            .foregroundStyle(theme.ink)
             .multilineTextAlignment(.center)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity)
@@ -108,51 +88,25 @@ struct InviteSheet: View {
         view.frame(maxWidth: .infinity)
     }
 
-    // MARK: Actions
-
     private func openAccount(_ tab: String) {
         away = true
         model.guest.signupTab = tab
         model.guest.signupOpen = true
     }
 
-    private func inspect() async {
+    private func redeem() async {
         guard signedIn else { return }
         guard let live = model.guest.live else {
-            // The fixture demo has no server to ask (web fixtures.ts `inspect`).
             step = .error("Invite links open in the live app.")
             return
         }
         step = .loading
         do {
-            if link.forContact {
-                try await live.redeemContactInvite(link)
-                step = .connected
-                return
-            }
-            let found = try await live.inspectInvite(link)
-            personId = found.personId
-            step = found.connected ? .connected : found.pending ? .sent : .ask
+            try await live.redeemContactInvite(link)
+            step = .connected
         } catch {
-            step = .error(message(error))
+            step = .error(InviteLinks.errorMessage(code: CoreErrors.code(error), name: link.name)
+                          ?? CoreErrors.message(error, fallback: "Couldn’t open this invite. Try again."))
         }
-    }
-
-    private func send() async {
-        guard step == .ask, let live = model.guest.live else { return }
-        step = .sending
-        do {
-            try await live.sendInviteRequest(link)
-            Haptics.success()
-            step = .sent
-            AccessibilityNotification.Announcement("Request sent").post()
-        } catch {
-            step = .error(message(error))
-        }
-    }
-
-    private func message(_ error: Error) -> String {
-        InviteLinks.errorMessage(code: CoreErrors.code(error), name: copy.name)
-            ?? CoreErrors.message(error, fallback: "Couldn’t open this invite link. Try again.")
     }
 }

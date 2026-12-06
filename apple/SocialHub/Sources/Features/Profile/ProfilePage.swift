@@ -431,7 +431,22 @@ struct ProfilePage: View {
                           badges: own && ownMediaEditable,
                           onEditName: own ? { editName() } : nil,
                           cornerTop: own && model.topRoute?.isOwnProfile != true ? 72 : (topOffset > 0 ? 118 : 72)) {
-            actions(person)
+            VStack(spacing: 10) {
+                actions(person)
+                // Opened through their profile link without SocialHub (web `.get-socialhub-hint`):
+                // a small hint, never a wall.
+                if !own, model.linkFor(person.id) != nil, model.profileLinkNeedsProfile {
+                    HStack(spacing: 8) {
+                        Text(ProfileLinks.newHere).font(.lexend(13.6)).foregroundStyle(theme.muted)
+                        ProfileButton(title: ProfileLinks.getSocialHub, kind: .outline, identifier: "profile-get-socialhub") {
+                            model.guest.signupTab = "Sign up"
+                            model.guest.signupOpen = true
+                        }
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("profile-get-socialhub-hint")
+                }
+            }
         }
         .task(id: person.id) {
             externalBackground = nil
@@ -500,8 +515,9 @@ struct ProfilePage: View {
                         sheet = .share
                     }
                 }
-                // Hidden for people who don't take message requests (docs/specs/message-requests.md).
-                if person.connected || person.messageRequests != false {
+                // Hidden for people who don't take message requests (docs/specs/message-requests.md),
+                // unless opened through their profile link (docs/specs/profile-links.md).
+                if person.connected || person.messageRequests != false || model.linkFor(person.id) != nil {
                     messageAction(person)
                 }
                 connection(person)
@@ -518,10 +534,17 @@ struct ProfilePage: View {
     @ViewBuilder
     private func messageAction(_ person: Person) -> some View {
         let request = model.messageRequestApplies(to: person)
-        let sent = request ? model.sentMessageRequest(to: person.id) : nil
+        // Opened through their profile link: a normal chat at once, for accounts and guests alike;
+        // without an identity on this device, the name sheet first (web ProfilePage `viaLink`).
+        let viaLink = !person.connected && !CircleOrder.isMet(person) && model.linkFor(person.id) != nil
+        let sent = request && !viaLink ? model.sentMessageRequest(to: person.id) : nil
         ProfilePrimaryAction(title: sent?.isPending == true ? "Request sent" : "Message",
                              accessibility: sent?.isPending == true ? nil : "Message \(ProfileInfo.firstName(person.name))") {
             Haptics.tap()
+            if viaLink {
+                model.messageViaProfileLink(person.id, reduced: reduced)
+                return
+            }
             guard request else {
                 model.guest.require(.chat) {
                     animate(reduced, Motion.page(reduced:)) { model.profileMessage(person.id) }

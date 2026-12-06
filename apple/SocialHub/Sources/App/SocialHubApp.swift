@@ -9,11 +9,13 @@
 //   -SHReduceMotion      finish motion at once
 //   -SHSection people|posts|events|spaces|chats|add_contact|profile
 //   -SHOpenURL <URL>     test a cold launch into an own post, a share link (/s/<token>#k=<key>)
-//                        or an invite link (/i/<token>#f=<fingerprint>&n=<name>)
+//                        or a profile link (/u/<id>#c=<code>; demo: a sample user's id)
+//                        or a contact invite (/i/<token>#f=<fingerprint>&n=<name>&a=1)
 //                        or a group invite link (/g/<token>#k=<secret>)
 //   -SHGroupJoinPreview guest|signedIn|waiting|expired  a fixed group join sheet state (screenshots)
 //   -SHShareLinkWarned   the one-time share-link warning counts as seen (UI tests start without it)
 //   -SHPostPersistence <UUID>  isolate a test repository that survives relaunch
+//   -SHLinkChatReceived <chat id>  that demo chat started through your profile link (LinkChatTop)
 //   -SHPublicStranger <id>  a fixture person shown as a stranger's public profile (request chats)
 //   -SHFixtures          fixture data instead of the live core (UI tests asserting fixture content)
 //   -SHGuestPreview      fixture guest mode (no account); its arguments are listed in GuestSession.swift
@@ -105,6 +107,10 @@ struct SocialHubApp: App {
         if testing, let id = value("-SHPublicStranger"), let index = model.state.people.firstIndex(where: { $0.id == id }) {
             model.state.people[index].publicDirectory = true
             model.state.people[index].connected = false
+        }
+        // UI tests: a demo chat that started through your profile link (LinkChatTop.swift).
+        if testing, let id = value("-SHLinkChatReceived"), let index = model.state.conversations.firstIndex(where: { $0.id == id }) {
+            model.state.conversations[index].link = "received"
         }
         // UI tests: open a person's profile in People (web `/people?person=<id>`).
         if testing, let id = value("-SHOpenPerson") { model.show(.person(id)) }

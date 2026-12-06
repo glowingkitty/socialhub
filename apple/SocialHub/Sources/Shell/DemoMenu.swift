@@ -256,6 +256,8 @@ struct DemoMenu: View {
                 RejectedRequestsView()
                 // Blocked people (chat info → Block, requests, reports): Unblock never reconnects.
                 BlockedPeopleView()
+                // Your profile link: copy and reset (docs/specs/profile-links.md).
+                ProfileLinkSettingsView()
                 // Message requests and People discovery (docs/specs/message-requests.md).
                 MessageRequestSettingsView()
             }

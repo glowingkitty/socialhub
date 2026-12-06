@@ -205,6 +205,18 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Profile links (6 Dec 2026, mirrors web, docs/specs/profile-links.md). New: kit
+  `ProfileLinksTests` (format and old `/i/` links, owner matching for `acct:`/`public-preview:`,
+  inspect request with the code in the body only, problems and copy) and `LiveProfileLinksTests`
+  (own link stable and reset, a guest registers the device then starts a chat with no connection,
+  the chat reopens with `existing`, share private profile); UI `ProfileLinksUITests` (screenshots
+  `<device>-light-guest-opens-link`, `-name-sheet`, `-guest-info-card`, `-owner-two-actions`,
+  `-settings-profile-link`; web proof states of the same names in
+  `frontend/tests/real/profile-links.spec.ts`), updated `InviteLinksUITests` (profile link pill and
+  copy, contact invites only), `MessageRequestsUITests` (no email toggle: requests are quiet),
+  `GuestSocialUITests`, `ProfileUITests`, `LiveGuestUITests`. Kit and kit tests compiled on Linux
+  (`swift build --build-tests`); app, Watch and UI test files `swiftc -parse` only. No Apple tests
+  on the Mac.
 - Chat list instantly from an encrypted cache (6 Dec 2026, mirrors web, docs/specs/chat-list.md).
   New: kit `ChatListCacheTests` (one `chat_overview` request, the per-chat fallback for an older
   server, loading never claims "no chats" before a sync, previews in the background, snapshot
@@ -2656,6 +2668,28 @@ rows (Watch: "Loading chats…"). Bench at 60 ms RTT, 40 chats: list 2564 ms / 4
 web: same content, rules and states; allowed differences only (Keychain + file vs. IndexedDB +
 non-extractable WebCrypto key; "this device" storage). Not measured in the simulator (no Apple
 runs from the dev server); the os log category `chat-list` prints the times on the Mac.
+
+## Profile links (6 Dec 2026)
+
+Marco: a share link must never open with a sign-up or login wall. The share link is now your
+public profile with one stable secret code (`/u/<id>#c=<code>&f=<fingerprint>`; old `/i/` links
+lead to the same profile; contact invites keep `a=1`). Opening it (universal link, any viewer)
+goes straight to the profile in People; Message starts a normal chat at once, after the name
+sheet (`Features/Profile/ProfileLinkSheet.swift`: name and terms, slides up over the blurred
+profile, no account) on a device without an identity. The owner's chat is marked "via your
+profile link" with "Share my private profile" and "We've met in person" (`LinkChatTop.swift`;
+"met" still needs the in-person QR, so it explains and offers Show my code / Scan their code);
+the guest sees the SocialHub card with Sign up. Share → "Share profile link" + copy; Settings →
+Privacy and security → Your profile link (copy, reset). Message requests (found in People without
+the code) are quiet: no push, banner or email toggle. Watch: the link note on the chat. The core
+does the work (`profile_link`, `profile_link_chat`, `share_private_profile`); the inspect call is a
+plain POST with the code in the body.
+
+Parity with web: same flows, copy and states. Allowed differences only: the system share sheet
+for "Share profile link" (web: Web Share on touch devices, else copy), the "We've met in person"
+explanation as a sheet (web modal), the Settings reset confirmation as a system confirmation
+dialog (web modal), "Private profile shared" remembered in UserDefaults (web localStorage), haptics
+on share and start. The Watch shows the note only (no actions), like its other chat tops.
 
 ## Pending web changes
 

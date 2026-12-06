@@ -138,6 +138,8 @@ public struct LiveChat: Identifiable, Equatable, Sendable {
     /// `messages` is only the last message from this device's chat list cache (not read yet):
     /// reading the chat replaces it, and it never counts as new (unread) messages.
     public var previewOnly: Bool? = nil
+    /// Direct chats started through a profile link: "received" or "sent" (Conversation.link).
+    public var link: String? = nil
 
     /// The flag from one chat list row (missing or not `true`: classical, never overclaim).
     public static func postQuantum(from row: JSONValue) -> Bool { row["post_quantum"] == .bool(true) }
@@ -694,14 +696,10 @@ public final class LiveSession {
             }
             incoming = nextIncoming
             outgoing = nextOutgoing
-            // Message requests (accounts only): a banner for each new one, like web social.ts.
+            // Message requests (accounts only) arrive quietly (owner, 6 Dec 2026): no banner and no
+            // push; they wait at the top of People until accepted or ignored (web social.ts).
             if isSignedIn, let list = try? await messageRequests() {
-                let pending = list.pendingIncoming
-                if ready {
-                    let known = Set(messageIncoming.map(\.id))
-                    for request in pending where !known.contains(request.id) { push(.messageRequest(request)) }
-                }
-                messageIncoming = pending
+                messageIncoming = list.pendingIncoming
                 messageOutgoing = list.outgoing
             }
             if let active = try? await refreshChats() {
@@ -1152,12 +1150,15 @@ public final class LiveSession {
         }
         let name = group?.name ?? ""
         let title = name.isEmpty ? (personIds.isEmpty ? "Group" : title(for: personIds)) : name
+        // A direct chat that started through a profile link (docs/specs/profile-links.md).
+        let link = group == nil ? info["link"].string.flatMap { ["received", "sent"].contains($0) ? $0 : nil } : nil
         if let index = chats.firstIndex(where: { $0.id == id }) {
+            if chats[index].link != link { chats[index].link = link }
             if chats[index].personIds != personIds { chats[index].personIds = personIds }
             if chats[index].title != title { chats[index].title = title }
             if chats[index].group != group { chats[index].group = group }
         } else {
-            chats.append(LiveChat(id: id, personIds: personIds, title: title, messages: [], group: group))
+            chats.append(LiveChat(id: id, personIds: personIds, title: title, messages: [], group: group, link: link))
         }
     }
 

@@ -483,6 +483,9 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var previewPending: Bool? = nil
     /// `messages` holds only the cached last message (not read yet on this device).
     public var previewOnly: Bool? = nil
+    /// Direct chats that started through a profile link (docs/specs/profile-links.md; web
+    /// `Conversation.link`): "received" (they wrote via your link) or "sent" (you wrote via theirs).
+    public var link: String? = nil
 }
 
 public struct SharePreset: Codable, Hashable, Identifiable, Sendable {

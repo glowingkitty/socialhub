@@ -222,10 +222,6 @@ struct EmailNotificationSettingsView: View {
                                  disabled: settings == nil, identifier: "email-connection-requests") { on in
                     Task { await toggle(on) }
                 }
-                SettingsCheckbox(title: MessageRequestCopy.emailSetting, on: settings?.messageRequests ?? true,
-                                 disabled: settings == nil, identifier: "email-message-requests") { on in
-                    Task { await toggle(on, message: true) }
-                }
                 Text((settings ?? EmailSettings(connectionRequests: true, nativeApp: !model.guest.isLive)).note)
                     .font(.lexend(12.8))
                     .foregroundStyle(theme.muted)
@@ -251,11 +247,10 @@ struct EmailNotificationSettingsView: View {
         }
     }
 
-    private func toggle(_ on: Bool, message: Bool = false) async {
+    private func toggle(_ on: Bool) async {
         status = ""
         do {
-            settings = message ? try await model.setEmailSettings(messageRequests: on)
-                : try await model.setEmailSettings(connectionRequests: on)
+            settings = try await model.setEmailSettings(connectionRequests: on)
             status = "Saved."
         } catch {
             status = CoreErrors.message(error, fallback: "Couldn’t save the email setting.")

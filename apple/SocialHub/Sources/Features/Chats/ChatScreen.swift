@@ -609,6 +609,14 @@ struct ChatMessageLog: View {
                             .padding(.bottom, 16)
                             .accessibilityIdentifier("chat-enrolling")
                     }
+                    // A chat that started through a profile link (LinkChatTop.swift; web ChatsPage):
+                    // the owner's two actions, or for a guest the SocialHub card.
+                    if conversation.group == nil, !conversation.personIds.isEmpty,
+                       conversation.link == "received" || (conversation.link == "sent" && model.guest.active) {
+                        LinkChatTop(conversation: conversation)
+                            .padding(.horizontal, 12).padding(.bottom, 16)
+                            .blur(radius: focusedMessage == nil ? 0 : 7)
+                    }
                     // Admins: "Invite people" and join requests at the top of the history (GroupChatTop.swift).
                     if conversation.group != nil, GroupChats.isAdmin(conversation) {
                         GroupChatTop(conversation: conversation)

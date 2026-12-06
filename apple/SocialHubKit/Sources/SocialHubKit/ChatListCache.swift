@@ -46,6 +46,8 @@ public struct ChatListSnapshot: Codable, Equatable, Sendable {
         public var enrolling: Bool?
         public var postQuantum: Bool
         public var listSequence: Int?
+        /// Started through a profile link: "received" or "sent" (Conversation.link).
+        public var link: String? = nil
         /// The last message (preview line), as the row showed it.
         public var last: CachedMessage?
         /// The row's local state and position.
@@ -120,7 +122,7 @@ extension LiveSession {
             group?.inviteLink = nil
             return ChatListSnapshot.CachedChat(id: chat.id, personIds: chat.personIds, title: chat.title, waitingSince: chat.waitingSince,
                                                group: group, groupPhotoVersion: groupPhotos[chat.id]?.version, enrolling: chat.enrolling,
-                                               postQuantum: chat.postQuantum, listSequence: chat.listSequence, last: last,
+                                               postQuantum: chat.postQuantum, listSequence: chat.listSequence, link: chat.link, last: last,
                                                unread: row?.unread ?? 0, pinned: row?.pinned, archived: row?.archived,
                                                mutedUntil: row?.mutedUntil, reminder: row?.reminder)
         }
@@ -156,7 +158,7 @@ extension LiveSession {
             return LiveChat(id: cached.id, personIds: cached.personIds, title: cached.title, messages: last.map { [$0] } ?? [],
                             waitingSince: cached.waitingSince, group: cached.group, enrolling: cached.enrolling,
                             postQuantum: cached.postQuantum, listSequence: cached.listSequence,
-                            previewOnly: last == nil ? nil : true)
+                            previewOnly: last == nil ? nil : true, link: cached.link)
         }
         chatsFromCache = true
         chatsCachedAt = Date()
@@ -164,7 +166,7 @@ extension LiveSession {
         return snapshot.chats.map { cached in
             Conversation(id: cached.id, personIds: cached.personIds, title: cached.title, unread: cached.unread, messages: [],
                          pinned: cached.pinned, archived: cached.archived, mutedUntil: cached.mutedUntil, reminder: cached.reminder,
-                         waitingSince: cached.waitingSince, serverWaiting: true)
+                         waitingSince: cached.waitingSince, serverWaiting: true, link: cached.link)
         }
     }
 

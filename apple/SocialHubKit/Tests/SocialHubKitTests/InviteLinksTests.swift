@@ -1,4 +1,4 @@
-// Invite links and connection requests (docs/specs/invite-links.md): the link format (build and
+// Contact invites and connection requests (docs/specs/invite-links.md): the link format (build and
 // parse), the visitor's error lines, request rows with their sealed introduction (intro/via), the
 // request cards' swipe decision and tilt, their wording, the demo's requesters, the share
 // screen's sizes, and the live ops against the fake core.
@@ -14,64 +14,39 @@ final class InviteLinksTests: XCTestCase {
 
     // MARK: Link format
 
-    func testURLBuildAndParseRoundTrip() throws {
-        let link = InviteLink(token: token, fingerprint: fingerprint, name: "Ari B & Co")
+    func testContactInviteBuildAndParseRoundTrip() throws {
+        let link = InviteLink(token: token, fingerprint: fingerprint, name: "Ari B & Co", forContact: true)
         let url = InviteLinks.url(link, origin: "https://socialhub.glowingkitty.com/")
-        XCTAssertEqual(url, "https://socialhub.glowingkitty.com/i/\(token)#f=\(fingerprint)&n=Ari+B+%26+Co")
+        XCTAssertEqual(url, "https://socialhub.glowingkitty.com/i/\(token)#f=\(fingerprint)&n=Ari+B+%26+Co&a=1")
         XCTAssertEqual(InviteLinks.parse(url), link)
-        let contactLink = InviteLink(token: token, fingerprint: fingerprint, name: "Ari B & Co", forContact: true)
-        let contactURL = InviteLinks.url(contactLink, origin: ShareLinks.liveOrigin)
-        XCTAssertTrue(contactURL.hasSuffix("&a=1"))
-        XCTAssertEqual(InviteLinks.parse(contactURL), contactLink)
-
-        // No name: no `n`.
-        let bare = InviteLinks.url(InviteLink(token: token, fingerprint: fingerprint, name: "  "), origin: "https://example.org")
-        XCTAssertEqual(bare, "https://example.org/i/\(token)#f=\(fingerprint)")
+        // Without `a=1` it is a (personal) profile link now, not a contact invite.
+        XCTAssertNil(InviteLinks.parse("https://socialhub.glowingkitty.com/i/\(token)#f=\(fingerprint)&n=Ari"))
         XCTAssertEqual(InviteLinks.formEncode("Zoë*-._ /"), "Zo%C3%AB*-._+%2F")
     }
 
     func testParseMirrorsTheWeb() {
-        XCTAssertEqual(InviteLinks.parse(path: "/i/\(token)/", fragment: "f=\(fingerprint)")?.name, "")
-        XCTAssertNil(InviteLinks.parse(path: "/i/\(token)", fragment: nil), "no fingerprint")
-        XCTAssertNil(InviteLinks.parse(path: "/i/\(token)", fragment: "f=\(fingerprint.uppercased())"), "lower-case hex only")
-        XCTAssertNil(InviteLinks.parse(path: "/i/short", fragment: "f=\(fingerprint)"))
-        XCTAssertNil(InviteLinks.parse(path: "/s/\(token)", fragment: "f=\(fingerprint)"))
-        XCTAssertNil(InviteLinks.parse(path: "/i/\(token)/x", fragment: "f=\(fingerprint)"))
-        // Control characters go, the name is trimmed and at most 60 characters.
+        XCTAssertEqual(InviteLinks.parse(path: "/i/\(token)/", fragment: "f=\(fingerprint)&a=1")?.name, "")
+        XCTAssertNil(InviteLinks.parse(path: "/i/\(token)", fragment: "a=1"), "no fingerprint")
+        XCTAssertNil(InviteLinks.parse(path: "/i/\(token)", fragment: "f=\(fingerprint.uppercased())&a=1"), "lower-case hex only")
+        XCTAssertNil(InviteLinks.parse(path: "/i/short", fragment: "f=\(fingerprint)&a=1"))
+        XCTAssertNil(InviteLinks.parse(path: "/i/\(token)/x", fragment: "f=\(fingerprint)&a=1"))
         let long = String(repeating: "x", count: 70)
-        XCTAssertEqual(InviteLinks.parse(path: "/i/\(token)", fragment: "#f=\(fingerprint)&n=%20Ari%0A%01+")?.name, "Ari")
-        XCTAssertEqual(InviteLinks.parse(path: "/i/\(token)", fragment: "f=\(fingerprint)&n=\(long)")?.name.count, 60)
-        // Only SocialHub web hosts.
-        XCTAssertNil(InviteLinks.parse("https://example.org/i/\(token)#f=\(fingerprint)"))
-        XCTAssertNotNil(InviteLinks.parse("https://socialhub-ui-demo.vercel.app/i/\(token)#f=\(fingerprint)"))
+        XCTAssertEqual(InviteLinks.parse(path: "/i/\(token)", fragment: "#f=\(fingerprint)&n=%20Ari%0A%01+&a=1")?.name, "Ari")
+        XCTAssertEqual(InviteLinks.parse(path: "/i/\(token)", fragment: "f=\(fingerprint)&n=\(long)&a=1")?.name.count, 60)
+        XCTAssertNil(InviteLinks.parse("https://example.org/i/\(token)#f=\(fingerprint)&a=1"))
+        XCTAssertNotNil(InviteLinks.parse("https://socialhub-ui-demo.vercel.app/i/\(token)#f=\(fingerprint)&a=1"))
     }
 
-    func testDemoLinkAndCopy() {
-        let link = InviteLinks.demoLink(version: 2, name: "Marco")
-        XCTAssertEqual(link.token.count, 43)
-        XCTAssertTrue(link.token.hasPrefix("demo") && link.token.hasSuffix("02"))
-        XCTAssertNotNil(InviteLinks.parse(path: "/i/\(link.token)", fragment: "f=\(link.fingerprint)"))
-        XCTAssertEqual(InviteLinks.resetMessage(expiry: nil),
-                       "The link you shared stops working right away. Requests people already sent stay in People. Links work for 7 days.")
-        XCTAssertTrue(InviteLinks.resetMessage(expiry: "7 Dec 2026").hasSuffix("Your current link works until 7 Dec 2026."))
-    }
-
-    func testVisitorErrorsAndSheetCopy() {
-        XCTAssertEqual(InviteLinks.errorMessage(code: "invite_link_unavailable", name: "Ari"),
-                       "This invite link has expired or was reset. Ask Ari for a new one, or scan their code when you meet.")
-        XCTAssertEqual(InviteLinks.errorMessage(code: "own_invite_link", name: "Ari"), "This is your own invite link. Send it to people you’ve met.")
+    func testContactInviteCopy() {
+        XCTAssertEqual(InviteLinks.invited("Ari"), "Ari invited you to SocialHub")
+        XCTAssertEqual(InviteLinks.invited(""), "Someone invited you to SocialHub")
+        XCTAssertEqual(InviteLinks.signUp("Ari"), "Create an account to connect with Ari.")
+        XCTAssertEqual(InviteLinks.connected(""), "You and them are connected.")
+        XCTAssertEqual(InviteLinks.errorMessage(code: "404: invite_link_unavailable", name: "Ari"),
+                       "This invite has been used or has expired. Ask Ari for a new one, or scan their code when you meet.")
         XCTAssertEqual(InviteLinks.errorMessage(code: "verification_failed", name: "Ari"),
-                       "This link doesn’t match the person it names. Ask them to send it again.")
-        XCTAssertEqual(InviteLinks.errorMessage(code: "invite_link_rate_limited", name: "Ari"), "Too many requests right now. Try again later.")
+                       "This invite doesn’t match the person it names. Ask them to send it again.")
         XCTAssertNil(InviteLinks.errorMessage(code: "transport_failed", name: "Ari"))
-        let named = InviteLinks.SheetCopy(linkName: "Ari")
-        XCTAssertEqual(named.invited, "Ari invited you to connect")
-        XCTAssertEqual(named.signUp, "Sign up to send Ari a connection request. Ari decides whether you’ve met.")
-        XCTAssertEqual(named.sent, "Ari will see it in People. You’re connected once Ari confirms you’ve met.")
-        let anonymous = InviteLinks.SheetCopy(linkName: "")
-        XCTAssertEqual(anonymous.invited, "Someone invited you to connect")
-        XCTAssertEqual(anonymous.signUp, "Sign up to send them a connection request. They decide whether you’ve met.")
-        XCTAssertEqual(anonymous.sent, "They’ll see it in People. You’re connected once they confirms you’ve met.")
     }
 
     // MARK: Request cards
@@ -113,7 +88,7 @@ final class InviteLinksTests: XCTestCase {
         let people = try SocialHubKitTests.fixtures().people
         let pending = DemoRequests.pending(people: people, dismissed: [])
         XCTAssertEqual(pending.map(\.personId), DemoRequests.requesters.filter { id in people.contains { $0.id == id && !$0.connected } })
-        XCTAssertTrue(pending.allSatisfy { $0.via == "link" && $0.id.hasPrefix("demo-request-") })
+        XCTAssertTrue(pending.allSatisfy { $0.via == "qr" && $0.id.hasPrefix("demo-request-") })
         let rejected = DemoRequests.rejected(people: people, dismissed: ["sofia"])
         XCTAssertEqual(rejected.map(\.personId), ["sofia"])
         XCTAssertFalse(DemoRequests.pending(people: people, dismissed: ["sofia"]).contains { $0.personId == "sofia" })
@@ -192,24 +167,9 @@ final class LiveInvitesTests: XCTestCase {
         XCTAssertEqual(session.incoming.map(\.id), ["r1"])
     }
 
-    func testInviteLinkInspectSendEmailAndAlertToken() async throws {
+    func testEmailSettingsAndAlertToken() async throws {
         let (session, bridge) = try await signedIn()
         XCTAssertTrue(session.invitesAvailable)
-        let link = try await session.inviteLink()
-        XCTAssertTrue(link.url.hasPrefix("https://socialhub.glowingkitty.com/i/tok1"))
-        XCTAssertTrue(link.url.hasSuffix("#f=\(String(repeating: "ab", count: 32))&n=Ari+B"))
-        XCTAssertEqual(link.expiresAt, "2026-12-07T10:00:00Z")
-        let reset = try await session.inviteLink(reset: true)
-        XCTAssertTrue(reset.url.contains("/i/tok2"))
-        XCTAssertEqual(bridge.args(of: "invite_link")?["reset"], .bool(true))
-
-        let received = InviteLink(token: String(repeating: "B", count: 43), fingerprint: String(repeating: "cd", count: 32), name: "Noa")
-        let found = try await session.inspectInvite(received)
-        XCTAssertEqual(found, InviteInspection(personId: "acct:p7", connected: false, pending: false))
-        XCTAssertEqual(bridge.args(of: "invite_link_inspect")?["fingerprint"], .string(received.fingerprint))
-        try await session.sendInviteRequest(received)
-        XCTAssertEqual(bridge.args(of: "invite_link_request")?["token"], .string(received.token))
-
         let email = try await session.emailSettings()
         XCTAssertEqual(email, EmailSettings(connectionRequests: true, nativeApp: false))
         let off = try await session.setEmailSettings(connectionRequests: false)
@@ -218,13 +178,5 @@ final class LiveInvitesTests: XCTestCase {
         XCTAssertEqual(bridge.args(of: "alert_token"), ["token": "00ff", "platform": "ios", "environment": "sandbox"])
         let registered = try await session.emailSettings()
         XCTAssertTrue(registered.nativeApp, "a registered Apple device stops request emails")
-
-        bridge.failing["invite_link_inspect"] = "404: invite_link_unavailable"
-        do {
-            _ = try await session.inspectInvite(received)
-            XCTFail("expected invite_link_unavailable")
-        } catch {
-            XCTAssertNotNil(InviteLinks.errorMessage(code: CoreErrors.code(error), name: "Noa"))
-        }
     }
 }

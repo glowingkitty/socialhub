@@ -1,14 +1,14 @@
-// Personal invite links and the requests they bring (docs/specs/invite-links.md): the link
-// format `<web>/i/<token>#f=<fingerprint>&n=<private name>` (build and parse), what a failed link
-// means for the visitor, the "These people say you've met" cards (swipe decision, tilt, lean,
+// Contact invite links and connection requests (docs/specs/invite-links.md): the contact invite
+// format `<web>/i/<token>#f=<fingerprint>&n=<private name>&a=1` (build and parse; personal links
+// are profile links now, ProfileLinks.swift), what a failed link means, the "These people say you've met" cards (swipe decision, tilt, lean,
 // wording), the demo's requesters, and the share screen's height-driven sizes. Pure logic; the
 // app draws it (Features/People/RequestCardsView.swift, Features/Profile/ShareProfileScreen.swift,
 // Features/Guest/InviteSheet.swift, Features/Privacy/ConnectionSettingsView.swift).
 //
 // Web counterparts: frontend/src/lib/invite-link.ts (parseInviteLink, inviteUrl),
-// frontend/src/lib/components/InviteSheet.tsx (inviteError), RequestCards.tsx (DECIDE_PX, FLICK,
+// frontend/src/lib/components/InviteSheet.tsx, RequestCards.tsx (DECIDE_PX, FLICK,
 // MAX_TILT, viaText), ShareProfile.tsx + ShareProfile.css (--free, --qr, --portrait),
-// frontend/src/lib/demo-requests.ts, frontend/src/lib/backend/fixtures.ts (demo invite link)
+// frontend/src/lib/demo-requests.ts
 import Foundation
 
 /// A received invite link: the token names the owner's current link (the server knows only its
@@ -24,10 +24,10 @@ public struct InviteLink: Equatable, Hashable, Sendable {
     }
 }
 
+/// Contact invites (`/i/<token>#f=<fingerprint>&n=<name>&a=1`; docs/specs/invite-links.md): a
+/// link made for one saved contact; opening it while signed in connects you. Personal links
+/// without `a=1` are profile links now (ProfileLinks.swift). Web: frontend/src/lib/invite-link.ts.
 public enum InviteLinks {
-    /// Links work for 7 days after they are made (shown in the share copy).
-    public static let validDays = 7
-    /// The longest name kept from a link (web `.slice(0, 60)`).
     public static let maxName = 60
 
     static let tokenCharacters = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")
@@ -36,23 +36,19 @@ public enum InviteLinks {
     static func isToken(_ text: String) -> Bool { text.count == 43 && text.allSatisfy(tokenCharacters.contains) }
     static func isFingerprint(_ text: String) -> Bool { text.count == 64 && text.allSatisfy(hexCharacters.contains) }
 
-    /// `/i/<43 base64url characters>` with an optional trailing slash, and a fragment with a
-    /// 64-hex-digit `f`; nil otherwise (web `parseInviteLink`).
     public static func parse(path: String, fragment: String?) -> InviteLink? {
         var parts = path.split(separator: "/", omittingEmptySubsequences: false).map(String.init)
         if parts.count == 4, parts.last == "" { parts.removeLast() }
-        guard parts.count == 3, parts[0].isEmpty, parts[1] == "i", isToken(parts[2]) else { return nil }
+        guard parts.count == 3, parts[0].isEmpty, parts[1] == "i", isToken(parts[2]),
+              value("a", in: fragment) == "1" else { return nil }
         let fingerprint = value("f", in: fragment) ?? ""
         guard isFingerprint(fingerprint) else { return nil }
-        return InviteLink(token: parts[2], fingerprint: fingerprint, name: cleanName(value("n", in: fragment) ?? ""), forContact: value("a", in: fragment) == "1")
+        return InviteLink(token: parts[2], fingerprint: fingerprint, name: cleanName(value("n", in: fragment) ?? ""), forContact: true)
     }
 
-    /// An invite link the app opened (universal link, pasted or scanned): only the SocialHub
-    /// web hosts (the same as post share links).
     public static func parse(_ url: URL) -> InviteLink? {
         guard url.scheme == "https" || url.scheme == "http", let host = url.host?.lowercased(),
               ShareLinks.hosts.contains(host) else { return nil }
-        // `URL.path` decodes; the token alphabet needs no decoding, so the raw path is fine.
         return parse(path: url.path, fragment: url.fragment)
     }
 
@@ -60,14 +56,12 @@ public enum InviteLinks {
         URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { parse($0) }
     }
 
-    /// Control characters removed, trimmed, at most 60 characters.
     static func cleanName(_ name: String) -> String {
         let scalars = name.unicodeScalars.filter { !($0.value < 0x20 || $0.value == 0x7f) }
         let trimmed = String(String.UnicodeScalarView(scalars)).trimmingCharacters(in: .whitespacesAndNewlines)
         return String(trimmed.prefix(maxName))
     }
 
-    /// `URLSearchParams(fragment).get(name)` ("+" is a space).
     static func value(_ name: String, in fragment: String?) -> String? {
         guard let fragment else { return nil }
         let text = fragment.hasPrefix("#") ? String(fragment.dropFirst()) : fragment
@@ -79,8 +73,6 @@ public enum InviteLinks {
         return nil
     }
 
-    /// `URLSearchParams.toString()` encoding: `A–Z a–z 0–9 * - . _` stay, a space is "+",
-    /// everything else is percent-encoded UTF-8.
     public static func formEncode(_ text: String) -> String {
         var out = ""
         for byte in text.utf8 {
@@ -93,7 +85,6 @@ public enum InviteLinks {
         return out
     }
 
-    /// The link to share (web `inviteUrl`): the name only when there is one.
     public static func url(_ link: InviteLink, origin: String) -> String {
         let base = origin.hasSuffix("/") ? String(origin.dropLast()) : origin
         var fragment = "f=" + formEncode(link.fingerprint)
@@ -103,74 +94,27 @@ public enum InviteLinks {
         return "\(base)/i/\(link.token)#\(fragment)"
     }
 
-    // MARK: Fixture demo (web fixtures.ts `invites.link`)
-
-    /// The demo's link origin (a reserved example domain: nothing opens it).
     public static let demoOrigin = "https://socialhub.example"
 
-    /// The demo link of a version: `demo` + the version padded to 39 digits, a zero fingerprint.
-    public static func demoLink(version: Int, name: String) -> InviteLink {
-        let digits = String(version)
-        let token = "demo" + String(repeating: "0", count: max(0, 39 - digits.count)) + digits
-        return InviteLink(token: token, fingerprint: String(repeating: "0", count: 64), name: name)
-    }
+    /// The contact invite sheet (web InviteSheet).
+    public static func invited(_ name: String) -> String { "\(name.isEmpty ? "Someone" : name) invited you to SocialHub" }
+    public static func signUp(_ name: String) -> String { "Create an account to connect with \(name.isEmpty ? "them" : name)." }
+    public static func connected(_ name: String) -> String { "You and \(name.isEmpty ? "them" : name) are connected." }
+    public static let checking = "Checking the invite…"
 
-    // MARK: Copy
-
-    /// The share sheet's message above the link.
-    public static let shareText = "Let’s connect on SocialHub. Open this link to send me a request:"
-    public static let shareTitle = "Connect on SocialHub"
-    public static let copied = "Invite link copied. It works for 7 days, for anyone you send it to."
-    public static let resetDone = "Invite link reset. The old link no longer works."
-    public static let resetTitle = "Reset your invite link?"
-
-    /// The reset confirmation's text; with the current link's expiry when known.
-    public static func resetMessage(expiry: String?) -> String {
-        let base = "The link you shared stops working right away. Requests people already sent stay in People."
-        guard let expiry, !expiry.isEmpty else { return base + " Links work for 7 days." }
-        return base + " Your current link works until \(expiry)."
-    }
-
-    /// What a failed link check or request means for the visitor (web `inviteError`); nil: the
-    /// generic friendly error.
+    /// What a failed contact invite means for the visitor (web `inviteError`).
     public static func errorMessage(code: String, name: String) -> String? {
-        if code.contains("invite_link_unavailable") {
-            return "This invite link has expired or was reset. Ask \(name) for a new one, or scan their code when you meet."
+        let who = name.isEmpty ? "them" : name
+        if code.contains("invite_link_unavailable") || code.contains("contact_invite") {
+            return "This invite has been used or has expired. Ask \(who) for a new one, or scan their code when you meet."
         }
-        if code.contains("own_invite_link") { return "This is your own invite link. Send it to people you’ve met." }
         if code.contains("verification_failed") || code.contains("identity_changed") {
-            return "This link doesn’t match the person it names. Ask them to send it again."
+            return "This invite doesn’t match the person it names. Ask them to send it again."
         }
-        if code.contains("rate_limited") { return "Too many requests right now. Try again later." }
         return nil
-    }
-
-    /// The invite sheet's lines for the owner's name (empty: "them" / "Someone").
-    public struct SheetCopy: Equatable, Sendable {
-        public var name: String
-        public var title: String
-        public init(linkName: String) {
-            name = linkName.isEmpty ? "them" : linkName
-            title = linkName.isEmpty ? "Someone" : linkName
-        }
-        public var invited: String { "\(title) invited you to connect" }
-        public var signUp: String {
-            "Sign up to send \(name) a connection request. \(name == "them" ? "They decide" : "\(name) decides") whether you’ve met."
-        }
-        public static let inPerson = "Without an account you can still connect in person: scan their code when you meet."
-        public var ask: String {
-            "Send \(name) a connection request? They’ll see your private name and photo, end-to-end encrypted, and decide whether you’ve met."
-        }
-        public var sent: String {
-            "\(name == "them" ? "They’ll" : "\(name) will") see it in People. You’re connected once \(name == "them" ? "they" : name) confirms you’ve met."
-        }
-        public var connected: String { "You and \(name) are connected." }
     }
 }
 
-// MARK: Request cards
-
-/// "These people say you've met": the card's drag (web RequestCards.tsx).
 public enum RequestSwipe {
     /// How far (pt) a drag must go before letting go decides; a fast flick decides earlier.
     public static let decideDistance: Double = 96
@@ -243,7 +187,7 @@ public enum DemoRequests {
 
     static func view(_ person: Person) -> PendingRequest {
         let name = person.privateName.flatMap { $0.isEmpty ? nil : $0 } ?? ProfileInfo.firstName(person.name)
-        return PendingRequest(id: "demo-request-\(person.id)", personId: person.id, name: name, avatar: person.avatar, via: "link")
+        return PendingRequest(id: "demo-request-\(person.id)", personId: person.id, name: name, avatar: person.avatar, via: "qr")
     }
 
     /// Requests still open: not rejected and not connected.
@@ -273,22 +217,19 @@ public struct EmailSettings: Equatable, Sendable {
     public var connectionRequests: Bool
     /// An Apple app is registered: pushes reach it, so no emails are sent.
     public var nativeApp: Bool
-    /// "New message requests" (docs/specs/message-requests.md; default on).
-    public var messageRequests: Bool
-    public init(connectionRequests: Bool, nativeApp: Bool, messageRequests: Bool = true) {
-        self.connectionRequests = connectionRequests; self.nativeApp = nativeApp; self.messageRequests = messageRequests
+    public init(connectionRequests: Bool, nativeApp: Bool) {
+        self.connectionRequests = connectionRequests; self.nativeApp = nativeApp
     }
 
     public init(_ json: JSONValue) {
         connectionRequests = json["connection_requests"].bool ?? true
         nativeApp = json["native_app"].bool ?? false
-        messageRequests = json["message_requests"].bool ?? true
     }
 
     public var note: String {
         nativeApp
             ? "The SocialHub app on your iPhone, iPad or Mac notifies you, so no emails are sent."
-            : "Sent only while no SocialHub app is installed on your devices. The email says “You have a new connection request” (or message request) and never who it is from."
+            : "Sent only while no SocialHub app is installed on your devices. The email says “You have a new connection request” and never who it is from. Message requests arrive quietly, without email."
     }
 }
 

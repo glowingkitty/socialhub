@@ -153,13 +153,13 @@ final class GuestSocialUITests: SocialHubUITestCase {
             waitFor(any(app, "share-qr"))
             XCTAssertEqual(any(app, "share-qr").label, "Your SocialHub connection QR code")
             waitFor(text(app, "Scan this code to connect"))
-            // No username under the QR; guests have no invite link (accounts only).
+            // No username under the QR; guests have no profile link (accounts only).
             XCTAssertFalse(any(app, "share-connection-name").exists)
             waitFor(any(app, "share-portrait-glyph"))
             XCTAssertFalse(app.buttons["share-select"].exists)
             XCTAssertFalse(app.buttons["share-copy-link"].exists)
-            XCTAssertFalse(app.buttons["share-invite-link"].exists)
-            XCTAssertFalse(app.buttons["share-invite-reset"].exists)
+            XCTAssertFalse(app.buttons["share-profile-link"].exists)
+            XCTAssertFalse(app.buttons["share-profile-link-copy"].exists)
             XCTAssertFalse(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'share-channel-'")).firstMatch.exists)
             XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Verified profile'")).firstMatch.exists)
             snapshot(app, "\(device)-\(appearance)-guest-share")

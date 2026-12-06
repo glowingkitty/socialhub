@@ -1,6 +1,6 @@
-// Connection requests and invite links in the app model (docs/specs/invite-links.md): the
-// "These people say you've met" cards' source (live requests, or the demo's requesters),
-// accept → "where you met", silent reject and undo, the own invite link, and the email setting.
+// Connection requests in the app model (docs/specs/invite-links.md): the "These people say you've
+// met" cards' source (live requests, or the demo's requesters), accept → "where you met", silent
+// reject and undo, and the email setting. Your profile link: AppModel+ProfileLinks.swift.
 // Live work runs in the shared Rust core (SocialHubKit LiveInvites.swift); the demo stays on
 // this device.
 //
@@ -26,7 +26,7 @@ extension AppModel {
             : DemoRequests.pending(people: state.people, dismissed: state.dismissedMeetingRequests)
     }
 
-    /// Invite links are for accounts (the demo plays a signed-in account; a guest has none).
+    /// Requests, contact invites and the email setting are for accounts (the demo plays one).
     var invitesAvailable: Bool { guest.live?.isSignedIn ?? !guest.active }
 
     /// "We've met": the same connect as a QR scan (live), or the demo's connection.
@@ -75,27 +75,16 @@ extension AppModel {
         return DemoRequests.rejected(people: state.people, dismissed: state.dismissedMeetingRequests)
     }
 
-    /// The own invite link (made or renewed as needed); `reset` replaces it at once.
-    func ownInviteLink(reset: Bool = false) async throws -> OwnInviteLink {
-        if let live = guest.live { return try await live.inviteLink(reset: reset) }
-        if reset { demoInviteVersion += 1 }
-        let me = state.me
-        let name = me.privateName.flatMap { $0.isEmpty ? nil : $0 } ?? ProfileInfo.firstName(me.name)
-        let link = InviteLinks.demoLink(version: demoInviteVersion, name: name)
-        let expires = SharedFormatters.isoSeconds(Date().addingTimeInterval(Double(InviteLinks.validDays) * 86_400))
-        return OwnInviteLink(url: InviteLinks.url(link, origin: InviteLinks.demoOrigin), expiresAt: expires)
-    }
-
     /// The email setting. The demo runs in this native app, so it reads like a registered device.
     func emailSettings() async throws -> EmailSettings {
         if let live = guest.live { return try await live.emailSettings() }
-        return EmailSettings(connectionRequests: demoEmailRequests, nativeApp: true, messageRequests: demoEmailMessageRequests)
+        return EmailSettings(connectionRequests: demoEmailRequests, nativeApp: true)
     }
 
     func setEmailSettings(connectionRequests on: Bool) async throws -> EmailSettings {
         if let live = guest.live { return try await live.setEmailSettings(connectionRequests: on) }
         demoEmailRequests = on
-        return EmailSettings(connectionRequests: on, nativeApp: true, messageRequests: demoEmailMessageRequests)
+        return EmailSettings(connectionRequests: on, nativeApp: true)
     }
 
     /// After "We've met": the add-contact form ("where you met"), prefilled with the private
@@ -123,13 +112,5 @@ extension AppModel {
         if section != .people { prepareSwitch(to: .people) }
         animate(reduced, Motion.section(reduced:)) { select(.people) }
         routes[.people] = []
-    }
-}
-
-/// Local date of an ISO 8601 expiry for the reset confirmation ("until 7 Dec 2026").
-enum InviteExpiry {
-    static func display(_ iso: String) -> String? {
-        guard let date = SharedFormatters.parseISO(iso) else { return nil }
-        return date.formatted(date: .abbreviated, time: .omitted)
     }
 }

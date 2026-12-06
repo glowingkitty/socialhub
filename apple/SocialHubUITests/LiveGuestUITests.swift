@@ -86,9 +86,9 @@ final class LiveGuestUITests: SocialHubUITestCase {
         waitFor(qr, timeout: 30)
         XCTAssertEqual(qr.label, "Your SocialHub connection QR code")
         XCTAssertEqual(qr.value as? String, "Code 1")
-        // No username under the QR (docs/specs/invite-links.md); a guest has no invite link.
+        // No username under the QR (docs/specs/invite-links.md); a guest has no profile link.
         XCTAssertFalse(any(app, "share-connection-name").exists)
-        XCTAssertFalse(app.buttons["share-invite-link"].exists)
+        XCTAssertFalse(app.buttons["share-profile-link"].exists)
         snapshot(app, "\(device)-light-live-guest-share")
         // The server-signed code rotates after `refresh_in_ms` (well under two minutes).
         let refreshed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Code 2"), object: qr)

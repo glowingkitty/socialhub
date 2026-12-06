@@ -79,6 +79,14 @@ struct ChatScreen: View {
                         .padding(8).watchCard()
                         .accessibilityIdentifier("watch-chat-enrolling")
                 }
+                // Started through your profile link (docs/specs/profile-links.md): the note only; the
+                // two actions (share private profile, met in person) are on the phone or Mac.
+                if let chat, chat.group == nil, chat.link == "received" {
+                    Text(ProfileLinks.ChatTop.owner(chat.title))
+                        .font(WatchFont.lexend(11, .medium)).foregroundStyle(WatchColor.muted)
+                        .padding(8).watchCard()
+                        .accessibilityIdentifier("watch-chat-link")
+                }
                 // How the chat is encrypted, from the core's `post_quantum` (EncryptionLabel; iPhone
                 // ChatScreen). No upgrade hint here: the watch shows only the state.
                 if model.live != nil, let chat, chat.request == nil {

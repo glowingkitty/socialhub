@@ -2,15 +2,14 @@
 // remote notifications at launch and, for a signed-in account, sends the APNs device token to the
 // core (`alert_token`, platform ios|macos). The server then pushes "You have a new connection
 // request" (`{"aps":{"alert":{"body":…}},"kind":"connection_request"}`; it names no one) and
-// stops emailing requests. Message requests (docs/specs/message-requests.md) arrive the same way
-// with `"kind":"message_request"` and the server's nameless alert ("New message request").
-// Tapping the notification opens People, where the request cards are.
+// stops emailing requests. Message requests (docs/specs/message-requests.md) arrive quietly, with
+// no push (owner, 6 Dec 2026). Tapping the notification opens People, where the request cards are.
 // Notifications while the app is open stay silent: the in-app banner shows instead (as before,
 // the app had no notification delegate, so local reminders behave the same).
 //
 // The web uses a service-worker web push instead (an allowed difference: APNs on Apple).
 //
-// Web counterparts: frontend/static/reminder-sw.js (request and message request push and its click),
+// Web counterparts: frontend/static/reminder-sw.js (request push and its click),
 // frontend/src/lib/social.ts (onWorkerMessage → People)
 import SwiftUI
 import UserNotifications
@@ -90,9 +89,8 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
         let kind = response.notification.request.content.userInfo["kind"] as? String
-        // Connection requests and message requests (docs/specs/message-requests.md; the server's
-        // APNs `kind` is `message_request`): both open People, where their cards are first.
-        if kind == "connection_request" || kind == "message_request" {
+        // Connection requests open People, where their cards are first.
+        if kind == "connection_request" {
             Task { @MainActor in AlertPushes.shared.openPeople() }
         }
         completionHandler()
