@@ -80,7 +80,7 @@ async fn answer(mode: usize, calls: &AtomicUsize, body: &[u8]) -> (axum::http::S
             "<html>Service Unavailable</html>".into(),
         ),
         SLOW => {
-            tokio::time::sleep(std::time::Duration::from_secs(4)).await;
+            tokio::time::sleep(std::time::Duration::from_secs(10)).await;
             ok(body)
         }
         _ => ok(body),
@@ -251,21 +251,24 @@ fn server_errors_and_timeouts_fall_back_too_and_stale_items_are_dropped() {
 
     st.set(SLOW);
     time_passes(&s);
+    // Media ready first: only posting itself is timed (Sightengine hangs for 10 s here).
+    let media = photo(&mut alice, BLUE);
     let started = std::time::Instant::now();
-    let b = post_photo(&mut alice, "when slow", BLUE).unwrap();
+    let b = alice
+        .post_with_media("when slow", "public", None, &[media])
+        .unwrap();
     assert_eq!(b["status"], "published");
     assert_eq!(b["moderation"]["sightengine_problem"], "timeout");
     assert!(
-        started.elapsed() < std::time::Duration::from_secs(4),
-        "the timeout, not Sightengine, decides how long posting waits"
+        started.elapsed() < std::time::Duration::from_secs(7),
+        "the 1 s timeout, not Sightengine, decides how long posting waits: {:?}",
+        started.elapsed()
     );
-    // Still slow: the next post doesn't wait at all.
-    let started = std::time::Instant::now();
-    post_photo(&mut alice, "still slow", BLUE).unwrap();
-    assert!(
-        started.elapsed() < std::time::Duration::from_millis(1000),
-        "paused: no second wait"
-    );
+    // Still slow: the next post doesn't ask (and so doesn't wait) at all.
+    let calls = st.calls();
+    let c = post_photo(&mut alice, "still slow", BLUE).unwrap();
+    assert_eq!(c["status"], "published");
+    assert_eq!(st.calls(), calls, "paused: no second wait");
 
     // The worker backs off while it keeps failing.
     time_passes(&s);

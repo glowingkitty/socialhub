@@ -34,7 +34,13 @@ test('QR met connection: both sides see the other\'s private name, picture, Abou
   const ownerName = `Marlo ${suffix}`;
   const scannerName = guestName('samscan');
   const about = `Ask me about night trains ${suffix}`;
-  const contexts = [await browser.newContext(), await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })];
+  // Proof runs record both sides (owner desktop, scanner phone).
+  const record = (size: { width: number; height: number }) =>
+    process.env.SOCIALHUB_EXPORT_PROOF === '1' ? { recordVideo: { dir: info.outputPath('videos'), size } } : {};
+  const contexts = [
+    await browser.newContext(record({ width: 1440, height: 900 })),
+    await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, ...record({ width: 390, height: 844 }) }),
+  ];
   await mockPlaces(contexts[1]);
   try {
     const [a, b] = await Promise.all(contexts.map((c) => c.newPage()));
