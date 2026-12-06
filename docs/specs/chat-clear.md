@@ -58,7 +58,7 @@ deleted on every device (the core leaves it out and prunes it on sync) and on th
 ## Code and tests
 
 - Server: `chat.rs` (`ClearHint`, `clear_through`), `reminders.rs` (`WAITING_SQL`), migration
-  `0053_chat_clears.sql`; test `crates/socialhub-server/tests/chat_clear.rs` (two people, a
+  `0055_chat_clears.sql`; test `crates/socialhub-server/tests/chat_clear.rs` (two people, a
   second and an offline device, a device signed in later, server rows and media, reminders, a
   deleted chat, a group).
 - Core: `chat_clear.rs` (op, unit tests), `lib.rs` (`remember_message`, archive fallback in
