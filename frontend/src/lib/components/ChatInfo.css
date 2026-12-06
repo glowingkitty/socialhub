@@ -215,3 +215,17 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+/* How the chat is encrypted (account chats; lib/encryption-label.ts). */
+.ci-encryption[data-component] {
+  display: flex;
+  gap: 0.4rem;
+  align-items: flex-start;
+  justify-content: center;
+  margin: 0.25rem 1rem 0.75rem;
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-align: center;
+}
+.ci-encryption svg { flex: none; margin-top: 0.1rem; }
+.ci-encryption small { display: block; font-size: inherit; opacity: 0.85; }

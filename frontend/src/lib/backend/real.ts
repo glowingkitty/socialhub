@@ -733,19 +733,22 @@ async function applyChat(chat: ChatRecord) {
 const chatInfo = (id: string) => core<ChatRecord>("group_info", { id });
 
 /** Since when each chat waits for your reply (server metadata; null when you wrote last). */
-function applyWaiting(chats: { id: string; waiting_since?: string | null }[]) {
+function applyWaiting(chats: { id: string; waiting_since?: string | null; post_quantum?: boolean }[]) {
   const local = new Map(demo.conversations.map((chat) => [chat.id, chat]));
-  for (const { id, waiting_since } of chats) {
+  for (const { id, waiting_since, post_quantum } of chats) {
     const chat = local.get(id);
     const since = waiting_since ?? null;
     if (chat && chat.waitingSince !== since) chat.waitingSince = since;
+    // The encryption label (lib/encryption-label.ts) follows the core's crypto state.
+    const pq = post_quantum === true || undefined;
+    if (chat && chat.postQuantum !== pq) chat.postQuantum = pq;
   }
 }
 
 function refreshChats() {
   if (session.phase !== "signed_in" && !session.status?.guest_online) return Promise.resolve();
   chatRefresh ??= (async () => {
-    const { chats } = await core<{ chats: { id: string; waiting_since?: string | null }[] }>("chats")
+    const { chats } = await core<{ chats: { id: string; waiting_since?: string | null; post_quantum?: boolean }[] }>("chats")
       .then((list) => ({ chats: withoutDeleting(list.chats) }));
     const existing = new Set(demo.conversations.map((chat) => chat.id));
     const active = new Set(chats.map(({ id }) => id));
@@ -1251,7 +1254,7 @@ const socialSource = {
   },
   async chats() {
     if (!demo.conversations.length) await refreshChats();
-    const listed = (await core<{ chats: { id: string; sequence?: number; waiting_since?: string | null; join_requests?: number }[] }>("chats"))
+    const listed = (await core<{ chats: { id: string; sequence?: number; waiting_since?: string | null; join_requests?: number; post_quantum?: boolean }[] }>("chats"))
       .chats;
     const chats = withoutDeleting(listed);
     // People asking to join through a group's invite link: this device checks and adds them.

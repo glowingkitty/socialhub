@@ -339,6 +339,10 @@ impl<T: Transport> Client<T> {
         let mut keys = crypto(request, "call_keys")?;
         if let Some(map) = keys.as_object_mut() {
             map.remove("signal_key");
+            // `call_archive_key` only hands out keys of chats on the hybrid suite (a cached key
+            // passed the same check), and the frame keys are AES-256-GCM: the call screen says
+            // "This call is post-quantum end-to-end encrypted." from this, not from a fixed string.
+            map.insert("post_quantum".into(), json!(true));
         }
         Ok(keys)
     }

@@ -171,6 +171,10 @@ fn a_voice_call_rings_connects_with_sealed_signals_and_leaves_a_history_line() {
         a_keys.get("signal_key").is_none(),
         "the signal key stays in the core"
     );
+    assert_eq!(
+        a_keys["post_quantum"], true,
+        "calls only run on the hybrid suite"
+    );
     assert_eq!(a_keys["code"]["emoji"].as_array().unwrap().len(), 4);
     assert_ne!(a_keys["media"][&from], a_keys["media"][&bob_from]);
 

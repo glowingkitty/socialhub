@@ -10,7 +10,7 @@ const base: CallView = {
   phase: "active", startedAt: NOW - 252_000, muted: false, relayed: false,
   code: { emoji: ["🐼", "🚲", "🌙", "🔑"], names: ["panda", "bicycle", "moon", "key"] }, ended: null,
   camera: false, facing: "user", canSwitch: true, screen: false, remoteCamera: false, remoteScreen: false, remoteMuted: false,
-  videoAllowed: true, streams: { local: null, camera: null, screen: null },
+  videoAllowed: true, streams: { local: null, camera: null, screen: null }, postQuantum: true,
   me: "me", canTranscribe: false, transcribe: transcribeIdle(["me", "lena"]),
 };
 /** Call transcription (transcribe.ts) after these events, as this browser ("me") sees them. */
@@ -34,6 +34,9 @@ export const variants = {
   ringing: props({ phase: "ringing", startedAt: null, code: null }),
   incoming: props({ phase: "incoming", direction: "incoming", startedAt: null, code: null }),
   incomingVideo: props({ phase: "incoming", direction: "incoming", media: "video", startedAt: null, code: null }),
+  /** A chat still on the classical suite (no real call can start there; label fallback). */
+  classical: props({ postQuantum: false }),
+  incomingClassical: props({ phase: "incoming", direction: "incoming", startedAt: null, code: null, postQuantum: false }),
   connecting: props({ phase: "connecting", startedAt: null, code: null }),
   active: props({}),
   muted: props({ muted: true }),

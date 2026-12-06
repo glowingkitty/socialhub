@@ -24,8 +24,11 @@ export interface EngineDeps {
   core: Core;
   /** This account's id (server id). */
   self(): string | null;
-  /** A chat's title and other person (app person id), or null when unknown. */
-  chat(chatId: string): { title: string; personId: string } | null;
+  /**
+   * A chat's title, other person (app person id) and whether it runs on the hybrid post-quantum
+   * suite (the core's chat list), or null when unknown.
+   */
+  chat(chatId: string): { title: string; personId: string; postQuantum?: boolean } | null;
   /** Reload a chat's messages (the call's history lines). */
   refreshChat(chatId: string): Promise<void>;
   /** A short notice (errors that are not shown on the call screen). */
@@ -168,7 +171,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
       keys: async () => {
         const s = session;
         if (!s?.peer) return null;
-        const r = await deps.core<{ media: Record<string, string> }>("call_keys", { chat_id: s.view.chatId, call_id: s.view.id, epoch_id: s.epoch, participants: [s.me, s.peer] });
+        const r = await deps.core<{ media: Record<string, string>; post_quantum?: boolean }>("call_keys", { chat_id: s.view.chatId, call_id: s.view.id, epoch_id: s.epoch, participants: [s.me, s.peer] });
         return { me: s.me, peer: s.peer, media: r.media };
       },
       /** Test builds only: what the encoders are set to. */
@@ -222,7 +225,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     return {
       id, chatId, personId: chat.personId, title: chat.title, direction, media, phase, startedAt: null, muted: false, relayed: null, code: null, ended: null,
       camera: false, facing: "user", canSwitch: false, screen: false, remoteCamera: false, remoteScreen: false, remoteMuted: false, videoAllowed: false,
-      streams: { local: null, camera: null, screen: null },
+      streams: { local: null, camera: null, screen: null }, postQuantum: chat.postQuantum === true,
     };
   }
   function newSession(v: CallView, role: Session["role"], extra: Partial<Session>): Session {
@@ -250,7 +253,7 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
     frames().postMessage({ type: "peer", participant: s.peer });
     const wanted = [s.me, s.peer].filter((p) => !s.keysFor.has(p));
     if (!wanted.length) return;
-    const r = await deps.core<{ media: Record<string, string> }>("call_keys", {
+    const r = await deps.core<{ media: Record<string, string>; post_quantum?: boolean }>("call_keys", {
       chat_id: s.view.chatId, call_id: s.view.id, epoch_id: s.epoch, participants: wanted,
     });
     for (const p of wanted) {
@@ -258,15 +261,16 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
       frames().postMessage({ type: "key", participant: p, index: 0, material }, [material]);
       s.keysFor.add(p);
     }
+    if (session === s && s.view.postQuantum !== (r.post_quantum === true)) update({ postQuantum: r.post_quantum === true });
   }
   async function securityCode(s: Session) {
     const local = fingerprint(s.pc?.localDescription?.sdp);
     const remote = fingerprint(s.pc?.remoteDescription?.sdp);
     if (!local || !remote || !s.peer) return;
-    const r = await deps.core<{ code: { emoji: string[]; names: string[] } }>("call_keys", {
+    const r = await deps.core<{ code: { emoji: string[]; names: string[] }; post_quantum?: boolean }>("call_keys", {
       chat_id: s.view.chatId, call_id: s.view.id, epoch_id: s.epoch, participants: [], fingerprints: [local, remote],
     });
-    if (session === s) update({ code: { emoji: r.code.emoji, names: r.code.names } });
+    if (session === s) update({ code: { emoji: r.code.emoji, names: r.code.names }, postQuantum: r.post_quantum === true });
   }
   async function selectedPair(s: Session) {
     const report = await s.pc?.getStats().catch(() => null);
@@ -694,10 +698,11 @@ export function createCallEngine(deps: EngineDeps): CallEngine & { wake(): void;
       pc.addTransceiver("video", { direction: "sendrecv" }),
     ]);
     // Our own key first, so the first frames already leave encrypted.
-    const own = await deps.core<{ media: Record<string, string> }>("call_keys", { chat_id: chatId, call_id: started.id, epoch_id: s.epoch, participants: [s.me] });
+    const own = await deps.core<{ media: Record<string, string>; post_quantum?: boolean }>("call_keys", { chat_id: chatId, call_id: started.id, epoch_id: s.epoch, participants: [s.me] });
     const material = Uint8Array.from(atob(own.media[s.me]), (c) => c.charCodeAt(0)).buffer;
     frames().postMessage({ type: "key", participant: s.me, index: 0, material }, [material]);
     s.keysFor.add(s.me);
+    if (session === s && s.view.postQuantum !== (own.post_quantum === true)) update({ postQuantum: own.post_quantum === true });
     if (media === "video" && s.view.videoAllowed) await setCamera(true);
     const offer = await pc.createOffer();
     await pc.setLocalDescription(offer);

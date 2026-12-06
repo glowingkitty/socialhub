@@ -81,6 +81,7 @@ import { forgetChatMedia } from "#lib/chat-media";
 import { reducedMotion } from "#lib/motion";
 import { senderColorSlots } from "#lib/message-presentation";
 import { chatCandidates } from "#lib/chat-candidates";
+import { encryptionSentence, UPGRADE_HINT } from "#lib/encryption-label";
 
 /** Prepared items of the sender's own messages still sending (for Retry), by message id. */
 const sendingMedia = new Map<string, { chatId: string; text: string; items: ChatItem[]; expiry?: ChatMediaPolicy; replyTo?: string }>();
@@ -879,6 +880,7 @@ export default function ChatsPage({
           {selected && state.chatInfo ? (
             <ChatInfo
               chat={selected}
+              live={!!remoteChats && !selected.request}
               canBlock={!isGroup(selected)}
               blocked={!isGroup(selected) && isBlocked(selected.personIds[0])}
               onBack={() => (state.chatInfo = false)}
@@ -1042,7 +1044,12 @@ export default function ChatsPage({
                     .filter(Boolean)
                     .join(" ")}
                 >
-                  {remoteChats ? "End-to-end encrypted conversation" : "Demo conversation · saved on this device"}
+                  {remoteChats ? (
+                    <span data-encryption={selected.postQuantum ? "post-quantum" : "classical"}>
+                      {encryptionSentence("chat", selected.postQuantum)}
+                      {!selected.postQuantum && !selected.request ? <small className="encryption-hint">{UPGRADE_HINT}</small> : null}
+                    </span>
+                  ) : "Demo conversation · saved on this device"}
                 </p>
                 {meetingLine && <p className="sc-chatspage system-line" data-system="meeting">{meetingLine}</p>}
                 {isGroup(selected) && isGroupAdmin(selected) ? (

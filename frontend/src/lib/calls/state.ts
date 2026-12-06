@@ -35,6 +35,11 @@ export interface CallView {
   relayed: boolean | null;
   /** The four-emoji security code, once both sides' keys and DTLS fingerprints are known. */
   code: CallCode | null;
+  /**
+   * The call runs on keys from the hybrid post-quantum suite with AES-256 media: from the chat's
+   * state at first, then from the core's `call_keys` answer (lib/encryption-label.ts).
+   */
+  postQuantum?: boolean;
   ended: CallEnd | null;
   /** This device's camera is on (front `user` or back `environment`). */
   camera: boolean;

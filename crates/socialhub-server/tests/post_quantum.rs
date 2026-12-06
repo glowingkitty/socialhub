@@ -264,12 +264,23 @@ fn new_chats_use_the_hybrid_suite_and_old_chats_move_to_it_on_recovery() {
     b.sync_chat(&chat).unwrap();
     a.send_chat(&chat, "hybrid hello").unwrap();
     assert_eq!(messages(&mut b, &chat), ["hybrid hello"]);
+    // The UI label ("Post-quantum end-to-end encrypted") comes from each device's own group.
+    assert!(listed_pq(&mut a, &chat) && listed_pq(&mut b, &chat));
 
     // A chat from before: classical suite, made by a device on the classical adapter.
     let mut old = s.user_adapter("pq_chat_old", true, "openmls");
     let classic = old.create_chat(&[id(&b.account)]).unwrap();
     b.sync_chat(&classic).unwrap();
     old.send_chat(&classic, "classical hello").unwrap();
+    assert!(!listed_pq(&mut old, &classic) && !listed_pq(&mut b, &classic));
+    // A server claiming the hybrid suite doesn't change the label of a device with the group.
+    s.sql(&format!(
+        "UPDATE conversations SET adapter='openmls-pq' WHERE id='{classic}'"
+    ));
+    assert!(!listed_pq(&mut b, &classic));
+    s.sql(&format!(
+        "UPDATE conversations SET adapter='openmls' WHERE id='{classic}'"
+    ));
     // A classical member device can't be put into a hybrid group, so recovery keeps the
     // suite while any member lacks hybrid packages...
     let mut stuck = s.user_adapter("pq_chat_c", true, "openmls");
@@ -288,6 +299,8 @@ fn new_chats_use_the_hybrid_suite_and_old_chats_move_to_it_on_recovery() {
     b.publish_device().unwrap();
     stuck.publish_device().unwrap();
     assert_eq!(old.recover_chat(&mixed).unwrap()["adapter"], "openmls");
+    // Someone on an outdated app keeps the whole chat "End-to-end encrypted".
+    assert!(!listed_pq(&mut old, &mixed) && !listed_pq(&mut stuck, &mixed));
     // ...and moves to it when everyone has them. The move is one way.
     assert_eq!(old.recover_chat(&classic).unwrap()["adapter"], "openmls-pq");
     assert_eq!(b.sync_chat(&classic).unwrap()["live_state"], "ready");
@@ -295,6 +308,8 @@ fn new_chats_use_the_hybrid_suite_and_old_chats_move_to_it_on_recovery() {
     b.send_chat(&classic, "reply in hybrid").unwrap();
     let seen = messages(&mut old, &classic);
     assert!(seen.ends_with(&["now hybrid".to_owned(), "reply in hybrid".to_owned()]));
+    // Once everyone has updated the label follows, on every member device.
+    assert!(listed_pq(&mut old, &classic) && listed_pq(&mut b, &classic));
     fail(
         put(
             &mut old,
@@ -311,6 +326,19 @@ fn new_chats_use_the_hybrid_suite_and_old_chats_move_to_it_on_recovery() {
         ),
         "",
     );
+}
+
+/// `post_quantum` of `chat` in this device's chat list (what the apps show).
+fn listed_pq(c: &mut Sdk, chat: &str) -> bool {
+    let list = c.chat_list().unwrap();
+    let entry = list["chats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["id"] == chat)
+        .cloned()
+        .expect("chat listed");
+    entry["post_quantum"].as_bool().expect("post_quantum flag")
 }
 
 /// Remove an account's PQ keys as an older client would have made it (vault and bundle), so

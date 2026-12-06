@@ -20,6 +20,7 @@ import { ConfirmSheet } from "./ProfileHeader";
 import "./ProfileHeader.css";
 import "./ChatFiles.css";
 import "./ChatInfo.css";
+import { encryptionSentence, UPGRADE_HINT } from "#lib/encryption-label";
 
 interface Props {
   chat: Conversation;
@@ -34,9 +35,11 @@ interface Props {
   onUnblock: () => Promise<void>;
   /** Previews: the tab shown first. */
   initialTab?: ChatInfoTab;
+  /** Account chats: say how the chat is encrypted (lib/encryption-label.ts); demo chats: no. */
+  live?: boolean;
 }
 
-export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfile, onOpenMedia, onClear, onBlock, onUnblock, initialTab = "media" }: Props) {
+export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfile, onOpenMedia, onClear, onBlock, onUnblock, initialTab = "media", live = false }: Props) {
   useStore();
   const [tab, setTab] = useState<ChatInfoTab>(initialTab);
   const [asking, setAsking] = useState(false);
@@ -70,6 +73,16 @@ export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfil
           <strong data-component="ChatInfo">{chat.title}</strong>
           <small data-component="ChatInfo">{canBlock ? (blocked ? "Blocked" : "View profile") : `${chat.personIds.length + 1} members · Group info`}</small>
         </button>
+
+        {live ? (
+          <p className="ci-encryption" data-encryption={chat.postQuantum ? "post-quantum" : "classical"} data-component="ChatInfo">
+            <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><rect x="5" y="10.5" width="14" height="10" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8" /><path d="M8.5 10.5V7.5a3.5 3.5 0 0 1 7 0v3" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
+            <span data-component="ChatInfo">
+              {encryptionSentence("chat", chat.postQuantum)}
+              {chat.postQuantum ? null : <small data-component="ChatInfo"> {UPGRADE_HINT}</small>}
+            </span>
+          </p>
+        ) : null}
 
         <div className="ci-actions" data-component="ChatInfo">
           <button type="button" className="ci-action" disabled={!chat.messages.length} onClick={onClear} data-component="ChatInfo">

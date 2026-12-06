@@ -531,3 +531,32 @@ the author's device sends.
   readers); every later one is cheap.
 - Readers open one extra grant (the link) once per author; after that a v3 grant opens with one
   symmetric decryption.
+
+## 8. Showing the state (6 Dec 2026)
+
+Owner request: wherever a chat or call says it is end-to-end encrypted, it describes its real state.
+
+| State | Short label | Sentence |
+|---|---|---|
+| Hybrid suite for every member | Post-quantum end-to-end encrypted | This chat (call) is post-quantum end-to-end encrypted. |
+| Classical (someone on an outdated app) or unknown | End-to-end encrypted | This chat is end-to-end encrypted. + "It becomes post-quantum end-to-end encrypted automatically once everyone in it has updated the app." |
+
+- **Source of truth.** The core's `chat_list` adds `post_quantum` to each chat (`chat_post_quantum`, `pq.rs`):
+  1. True when this device created, recovered or upgraded the chat as hybrid (`chat_suites`; the upgrade is one-way).
+  2. Otherwise true when its own MLS group reports the `openmls-pq` suite. One MLS group has one ciphersuite, so this means every member device joined with a hybrid X25519 + ML-KEM-768 key package.
+  3. A device without the group yet (enrolment pending; it can't read the chat either) follows the server's one-way adapter, as for calls.
+  4. A server that claims `openmls-pq` for a classical chat doesn't change the label of a device holding the group (`tests/post_quantum.rs`).
+- **Calls.** `call_keys` answers `post_quantum: true`, because `call_archive_key` only hands out keys of hybrid chats, and frames use AES-256-GCM. The call screen starts from the chat's flag and then follows the answer.
+- **Where it shows.** Each place exists on web, iOS, iPadOS and macOS; the Watch shows the chat line.
+  - The line at the top of each chat.
+  - Chat info.
+  - Group info (the member count and the privacy note).
+  - The call screen and the incoming call.
+  - Verify encryption, in the call's ••• menu.
+- **Not changed.**
+  - The group invite sheet (before joining) keeps "end-to-end encrypted": the device has no group to check yet.
+  - Demo chats and the demo call aren't account-encrypted and show no post-quantum claim.
+- **Wording.**
+  - The label never says "Post-quantum end-to-end encryption" or "quantum-proof".
+  - The privacy policy ("Post-quantum encryption") lists what is covered.
+  - It also lists the gaps: Web Push and APNs wake-ups (random ids only), emails, chats with older apps, and server TLS.

@@ -212,6 +212,13 @@
   color: var(--muted);
   padding: 0.3rem 0 1.5rem;
 }
+.device-note.sc-chatspage .encryption-hint {
+  display: block;
+  max-width: 22rem;
+  margin: 0.2rem auto 0;
+  font-size: inherit;
+  opacity: 0.85;
+}
 .empty.sc-chatspage p:where(.sc-chatspage) {
   font-size: 0.8rem;
   margin-top: 0.5rem;

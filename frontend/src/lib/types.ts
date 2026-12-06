@@ -158,6 +158,11 @@ export interface Conversation {
    */
   waitingSince?: string | null; waitingStamp?: string; replyRemindedFor?: string;
   /**
+   * Account chats: the chat runs on the hybrid post-quantum suite for every member (from the core's
+   * chat list, derived from this device's MLS group; lib/encryption-label.ts). Unset: classical.
+   */
+  postQuantum?: boolean;
+  /**
    * A message request in the regular chat UI (lib/request-chats.ts): `draft` until the first
    * message is sent, then `pending` (waiting for them) until they accept.
    */

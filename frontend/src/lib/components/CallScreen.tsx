@@ -10,6 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import CallIcon from "./CallIcons";
 import { CallVideo, ZoomableScreen } from "./CallVideo";
 import { callStatus, codeLabel, type CallView } from "#lib/calls/state";
+import { encryptionLabel, encryptionSentence } from "#lib/encryption-label";
 import { APP_URL, TRANSCRIBE_TEXT, toggleAction, transcribeOn, transcribeStatusText } from "#lib/calls/transcribe";
 import "./CallScreen.css";
 import "./CallTranscribe.css";
@@ -103,7 +104,7 @@ export default function CallScreen(props: CallScreenProps) {
         <section className="call-incoming" role="alertdialog" aria-modal="true" aria-labelledby="call-incoming-title" aria-describedby="call-incoming-kind" data-component="CallScreen">
           <img className="call-avatar call-pulse" src={avatar} alt="" />
           <h2 id="call-incoming-title">{call.title}</h2>
-          <p id="call-incoming-kind" className="call-kind"><CallIcon name="lock" size={16} /> End-to-end encrypted {video ? "video" : "voice"} call</p>
+          <p id="call-incoming-kind" className="call-kind" data-encryption={call.postQuantum ? "post-quantum" : "classical"}><CallIcon name="lock" size={16} /> {encryptionLabel(call.postQuantum)} {video ? "video" : "voice"} call</p>
           <div className="call-incoming-actions">
             <RoundButton label={`Decline call from ${call.title}`} icon="hangup" tone="decline" text="Decline" onClick={props.onDecline} />
             <RoundButton buttonRef={accept} label={`Accept ${video ? "video " : ""}call from ${call.title}`} icon={video ? "video" : "phone"} tone="accept" text="Accept" onClick={() => props.onAccept(true)} />
@@ -150,7 +151,7 @@ export default function CallScreen(props: CallScreenProps) {
             <CallIcon name="minimize" size={26} />
           </button>
         ) : <span />}
-        <p className="call-kind"><CallIcon name="lock" size={16} /> End-to-end encrypted</p>
+        <p className="call-kind" data-encryption={call.postQuantum ? "post-quantum" : "classical"} aria-label={encryptionSentence("call", call.postQuantum)}><CallIcon name="lock" size={16} /> {encryptionLabel(call.postQuantum)}</p>
         {!ended && call.code ? (
           <div className="call-menu-wrap">
             <button ref={more} type="button" className="call-minimize call-more" aria-label="Call options" aria-haspopup="menu" aria-expanded={menu}
@@ -194,6 +195,7 @@ export default function CallScreen(props: CallScreenProps) {
         <div className={["call-code", "call-verify", videoLayout ? "compact" : ""].filter(Boolean).join(" ")} role="group"
           aria-label={codeLabel(call.code)} data-component="CallScreen">
           <p className="call-verify-title" aria-hidden="true">Verify encryption</p>
+          <p className="call-code-text" data-encryption={call.postQuantum ? "post-quantum" : "classical"}>{encryptionSentence("call", call.postQuantum)}</p>
           <p className="call-code-emoji" aria-hidden="true">{call.code.emoji.map((e, i) => <span key={i}>{e}</span>)}</p>
           <p className="call-code-text">Compare these with {call.title}: if you both see the same four, nobody else can listen in.</p>
           <button ref={done} type="button" className="call-text-button" onClick={() => { setVerify(false); more.current?.focus(); }} data-component="CallScreen">

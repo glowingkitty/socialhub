@@ -16,6 +16,8 @@ const base = {
 export default base;
 export const variants = {
   member: { ...base, chat: asMember },
+  /** A group on the hybrid suite for every member (core `post_quantum`). */
+  postQuantum: { ...base, chat: { ...asAdmin, postQuantum: true } },
   muted: { ...base, muted: true },
   add: { ...base, initial: { view: "add" } },
   leave: { ...base, chat: asMember, initial: { view: "leave" } },

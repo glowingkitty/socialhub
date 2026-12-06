@@ -28,4 +28,7 @@ export const variants = {
   empty: { ...base, chat: empty },
   emptyVoice: { ...base, chat: empty, initialTab: "voice" },
   blocked: { ...base, chat: full, blocked: true },
+  /** Account chats: the encryption line, from the core's `post_quantum` (both states). */
+  postQuantum: { ...base, chat: { ...full, postQuantum: true }, live: true },
+  classical: { ...base, chat: full, live: true },
 };

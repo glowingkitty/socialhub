@@ -254,6 +254,10 @@ Adding an extra recovery wrapper while retaining password/PRF wrappers improves 
 
 Exact scope remains open. Recommendation is one clearly described private-vault policy with separate contacts/posts/profile/chat subkeys, rather than a misleading account-wide security label over chat-only changes. If only chat recovery becomes stricter, say so explicitly. Persistent contacts are not deleted in either mode, but cannot be decrypted after loss of every applicable key. Do not force users of the default mode to save a separate recovery key or silently move them into the advanced mode. Prove an alternate unlock works before removing the last usable wrapper; warn in the relevant opt-in flow that credential-only recovery will cease.
 
+### Post-quantum state in the UI (implemented, 2026-12-06)
+
+Chats and calls describe their real encryption state. On the hybrid suite for every member they say "Post-quantum end-to-end encrypted"; otherwise they say "End-to-end encrypted" with a hint that the chat upgrades automatically. The flag comes from the shared core (`post_quantum`), never from a fixed string. Details, sources and tests: [post-quantum report §8](../reports/post-quantum.md#8-showing-the-state-6-dec-2026). The privacy policy lists what is covered and the gaps (Web Push, email).
+
 ## Verification and private-content processing
 
 Private face-picture verification and reverse-image search still require a defined disclosure policy. The latest user direction explicitly requires AI analysis for images/videos in nonpublic posts. That media is disclosed to the chosen processor; later encryption does not make its full lifecycle endpoint-only. Do not give a processor account root keys, private-text keys or blanket access to the archive.

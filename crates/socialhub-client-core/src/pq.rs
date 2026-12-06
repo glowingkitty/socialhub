@@ -246,6 +246,26 @@ impl<T: Transport> Client<T> {
                 .is_ok_and(|r| r["suite"] == "openmls-pq")
     }
 
+    /// Is this chat post-quantum end-to-end encrypted (docs/reports/post-quantum.md §8 "Showing the
+    /// state")? The device's own MLS group decides: an MLS group has a single ciphersuite, so a
+    /// hybrid group means every member device joined with a hybrid (X25519 + ML-KEM-768) key
+    /// package. A chat this device created, recovered or upgraded as hybrid stays hybrid (the
+    /// upgrade is one-way). A device without the group yet (enrolment pending; it can't read the
+    /// chat either) follows the server's one-way adapter, like `hybrid_call_chat`.
+    pub(crate) fn chat_post_quantum(&mut self, chat_id: &str, server_adapter: &str) -> bool {
+        if self.state["chat_suites"][chat_id] == "openmls-pq" {
+            return true;
+        }
+        if self.state["groups"][chat_id].is_object() {
+            let hybrid = self.hybrid_chat(chat_id);
+            if hybrid {
+                self.remember_suite(chat_id, "openmls-pq");
+            }
+            return hybrid;
+        }
+        server_adapter == "openmls-pq"
+    }
+
     fn upgrade_chat(&mut self, chat_id: &str) -> Result<()> {
         let r = self.call(
             "PUT",

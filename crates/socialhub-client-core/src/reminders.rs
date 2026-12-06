@@ -215,14 +215,19 @@ impl<T: Transport> Client<T> {
     }
 
     /// The chat list; chats that were deleted and came back drop the old messages here too.
+    /// Each chat carries `post_quantum`, derived from this device's MLS group
+    /// (`chat_post_quantum`), never from a hard-coded label.
     pub fn chat_list(&mut self) -> Result<Value> {
-        let list = self.get("/chats")?;
-        for chat in list["chats"].as_array().into_iter().flatten() {
-            if let (Some(id), Some(through)) =
-                (chat["id"].as_str(), chat["deleted_through"].as_u64())
-            {
-                self.forget_chat_through(id, through)?;
+        let mut list = self.get("/chats")?;
+        for chat in list["chats"].as_array_mut().into_iter().flatten() {
+            let Some(id) = chat["id"].as_str().map(str::to_owned) else {
+                continue;
+            };
+            if let Some(through) = chat["deleted_through"].as_u64() {
+                self.forget_chat_through(&id, through)?;
             }
+            let adapter = chat["adapter"].as_str().unwrap_or("openmls").to_owned();
+            chat["post_quantum"] = json!(self.chat_post_quantum(&id, &adapter));
         }
         Ok(list)
     }

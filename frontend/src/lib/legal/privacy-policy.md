@@ -2,7 +2,7 @@
 
 Version: 2026-11-30-draft
 
-Last updated: 30 November 2026
+Last updated: 6 December 2026
 
 # Privacy Policy
 
@@ -19,7 +19,8 @@ Questions and requests: [contact@openmates.org](mailto:contact@openmates.org). [
 - No ads, no tracking, no analytics and no cookies.
 - You can use SocialHub as a guest, without an email address or phone number.
 - Your chats, your contact book, and posts, events and projects for people you have met are end-to-end encrypted: only you and the people you share them with can read them. We can't.
-- Voice calls are end-to-end encrypted too: we and our relay pass on scrambled audio only. We see who called whom and when, not what you say.
+- Voice and video calls are end-to-end encrypted too: we and our relay pass on scrambled audio and video only. We see who called whom and when, not what you say.
+- Chats and calls between people who all use the current app are also post-quantum end-to-end encrypted, and the app says so for each chat and call. Some things are not covered yet, such as notifications and emails; see "Post-quantum encryption" below.
 - Only what you publish for everyone is readable on our side: public posts, public events and projects, places, your public profile, and your username.
 - We keep as little as possible, and delete it as soon as we no longer need it.
 - In the settings menu you can download all your data ("Export my data") and delete everything ("Delete account"), as a guest or with an account.
@@ -84,6 +85,23 @@ As a guest, your device holds the only copy of your contacts. If you clear your 
 ### How we protect the data that is not encrypted
 
 We store email addresses for sign-up approval, and the list of whom you follow, only as scrambled values made with a secret key that is not in the database. A copy of the database alone does not reveal them. Our server keeps no logs of your IP address or your browser.
+
+### Post-quantum encryption
+
+Future quantum computers could break some of today's encryption methods, and encrypted data recorded now could be opened later. SocialHub therefore combines the usual methods with newer ones designed to resist known attacks by quantum computers. Someone would have to break both to read your data. No encryption can promise to stay unbroken forever, and we don't claim that it does.
+
+What it covers:
+
+- **Chats, one-to-one and in groups**, when everyone in the chat uses the current app. The chat's keys are set up with X25519 together with ML-KEM-768 (the standard FIPS 203). The chat then says "This chat is post-quantum end-to-end encrypted." If someone in it still uses an older app, it says "This chat is end-to-end encrypted." and switches to the post-quantum method by itself once everyone has updated.
+- **Calls.** Call keys come only from post-quantum chats, and audio and video are encrypted with AES-256. The call screen says "This call is post-quantum end-to-end encrypted."
+- **Posts, events and projects for people you have met or close friends**, and the keys that bring your data to a new device: their keys are shared with the same combined method. Your account's identity is signed with ML-DSA-65 (the standard FIPS 204) as well as the usual method.
+
+What it doesn't cover yet:
+
+- **Notifications.** A browser wake-up (Web Push) is encrypted with the browser's push standard, which uses only the usual methods. On iPhone and iPad, Apple's push service delivers the wake-up. Either way, a wake-up holds only random numbers, never a message or a name.
+- **Emails** (sign-in codes and messages about your account) are ordinary emails. They are not end-to-end encrypted.
+- **Chats with someone on an older app** stay end-to-end encrypted with the usual methods until everyone has updated.
+- **The connection to our server** uses whatever your browser or device supports. End-to-end encryption doesn't depend on it.
 
 ## Keeping SocialHub safe
 

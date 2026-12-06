@@ -29,7 +29,7 @@ export function startRealCalls(options: {
     self: options.self,
     chat(chatId) {
       const chat = demo.conversations.find((c) => c.id === chatId);
-      return chat && !chat.group ? { title: chat.title, personId: chat.personIds[0] } : null;
+      return chat && !chat.group ? { title: chat.title, personId: chat.personIds[0], postQuantum: chat.postQuantum } : null;
     },
     refreshChat: options.refreshChat,
     notify,
