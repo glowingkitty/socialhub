@@ -15,6 +15,8 @@ interface Props {
   authorName?: string;
   authorAvatar?: string;
   authorColor?: number;
+  /** Group chats: tapping the author's name or photo opens their profile. */
+  onAuthor?: () => void;
   /** Photos and videos (ChatMediaGrid), above the caption. */
   media?: ReactNode;
   quote?: ReactNode;
@@ -33,12 +35,24 @@ export default function MessageBubble(props: Props) {
         className={["message-row", own ? "own" : "", avatar ? "has-author" : ""].filter(Boolean).join(" ")}
         data-component="MessageBubble"
       >
-        {avatar && <img className="message-author-avatar" src={avatar} alt="" draggable={false} />}
+        {avatar && props.onAuthor ? (
+          // The name below is the accessible way to the profile; this is the same target for taps.
+          <button type="button" className="message-author-avatar-button" tabIndex={-1} aria-hidden="true"
+            onClick={(event) => { event.stopPropagation(); props.onAuthor!(); }} data-component="MessageBubble">
+            <img className="message-author-avatar" src={avatar} alt="" draggable={false} />
+          </button>
+        ) : avatar && <img className="message-author-avatar" src={avatar} alt="" draggable={false} />}
         <div
           className={["bubble", message.sticker ? "sticker" : "", media ? "has-media" : ""].filter(Boolean).join(" ")}
           data-component="MessageBubble"
         >
-          {author && <strong data-component="MessageBubble" data-author-color={color}
+          {author && props.onAuthor ? (
+            <button type="button" className="message-author-name" aria-label={`Open ${author}’s profile`}
+              onClick={(event) => { event.stopPropagation(); props.onAuthor!(); }} data-component="MessageBubble">
+              <strong data-component="MessageBubble" data-author-color={color}
+                style={customHue === undefined ? undefined : { "--message-author-hue": customHue } as CSSProperties}>{author}</strong>
+            </button>
+          ) : author && <strong data-component="MessageBubble" data-author-color={color}
             style={customHue === undefined ? undefined : { "--message-author-hue": customHue } as CSSProperties}>{author}</strong>}
           {message.forwarded && <small>Forwarded</small>}
           {message.messageRequest && <small data-testid="message-request-label">Message request</small>}

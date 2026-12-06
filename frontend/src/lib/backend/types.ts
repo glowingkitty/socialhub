@@ -160,6 +160,8 @@ export type PublishAudience = "public" | "met" | "close";
 export interface CorePerson {
   id: string;
   username: string;
+  /** A guest (no account; docs/specs/account-free.md). */
+  anonymous?: boolean;
   /** Public signing key (every server person view): the generated avatar (docs/specs/generated-avatars.md). */
   signing_public_key?: string;
   /** Username received end-to-end encrypted from this person (peer card), if any. */

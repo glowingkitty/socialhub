@@ -48,6 +48,9 @@ import type { Project } from "#lib/types";
 import { goto } from "#lib/router";
 import { fillerPosts } from "#lib/demo-filler";
 import { demo, personById, saveDemo, startChat, notify } from "#lib/demo";
+import { blockFromChat, isBlocked, unblockPerson } from "#lib/blocks";
+import { ConfirmSheet } from "#lib/components/ProfileHeader";
+import ReportDialog from "#lib/components/ReportDialog";
 import ProfileHeader, { type Relation } from "#lib/components/ProfileHeader";
 import ProfilePosts from "#lib/components/ProfilePosts";
 import ViewControls from "#lib/components/ViewControls";
@@ -129,6 +132,9 @@ export default function ProfilePage({
   useStore();
   const page = usePage();
   const state = useMutableState(() => ({
+    /** Block and report from the profile (owner, 6 Dec 2026). */
+    blockAsk: false,
+    reporting: false,
     /** The message request sheet is open (docs/specs/message-requests.md). */
     tab: "Posts",
     signup: false,
@@ -182,6 +188,12 @@ export default function ProfilePage({
   const nameEditor = useRef<(() => void) | null>(null);
   const aboutPerson = own && publicProfile ? { ...person, publicAbout: person.publicAbout ?? ownPublic.about ?? undefined, publicLinks: ownPublic.links } : person;
   const connectedView = !publicProfile && !guestSample && relationOf(person) !== "other";
+  // Someone else's profile (Block and Report); a guest gets the guest card instead of the tabs.
+  const otherPerson = !own && !contact && !guestSample && !person.dummy;
+  const guestPerson = otherPerson && !!person.guest;
+  const blocked = otherPerson && isBlocked(person.id);
+  /** You share a group with them right now (it vouches for a one-to-one chat with a guest). */
+  const sharesGroup = demo.conversations.some((chat) => !!chat.group && chat.personIds.includes(person.id));
   const aboutText = (connectedView ? person.privateAbout || person.publicAbout || person.about : aboutPerson.publicAbout || (person.publicDirectory || own ? "" : person.about)) ?? "";
   const aboutCity = (connectedView ? person.privateHomeCity || person.homeCity || person.location : own && publicProfile ? ownPublic.city ?? "" : person.homeCity || person.location) ?? "";
   // Your own public view: what everyone sees (public text and links).
@@ -334,6 +346,13 @@ export default function ProfilePage({
     }
     // A request chat (lib/request-chats.ts) is not a chat yet: Message reopens it below.
     const existing = demo.conversations.find((c) => !c.group && !c.request && c.personIds.length === 1 && c.personIds[0] === person.id);
+    // A guest you share a group with (or, as a guest, someone in your group): a one-to-one chat
+    // right away; the group vouches for the pair (owner, 6 Dec 2026).
+    const direct = backend().chats;
+    if (!person.connected && !existing && sharesGroup && (person.guest || guestAccount) && direct && person.id.startsWith("acct:")) {
+      void direct.create(person.id).then(showChat, (error: Error) => notify(friendlyError(error, error.message)));
+      return;
+    }
     // People you haven't met get a message request (docs/specs/message-requests.md).
     if (!person.connected && !existing && (person.id.startsWith("acct:") || person.publicDirectory)) {
       // Guests keep the same Message button; tapping it explains why and offers sign-up.
@@ -474,7 +493,8 @@ export default function ProfilePage({
           own={own && !publicProfile && !contact}
           pending={requestSent}
           pendingMessage={social.messageOutgoing.some((request) => request.personId === person.id && request.state === "pending")}
-          hideMeet={!!guestAccount || !!displayPerson.publicDirectory}
+          hideMeet={!!guestAccount || !!displayPerson.publicDirectory || guestPerson}
+          tag={guestPerson ? "Guest" : undefined}
           onFollow={follow}
           onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false ? undefined : message}
           onMeet={sendMeetingRequest}
@@ -482,7 +502,7 @@ export default function ProfilePage({
           onRelation={setRelation}
           onRemoveConnection={removeConnection}
           onInvite={invite}
-          onShare={!contact && !guestSample && !own && canShareProfile(displayPerson, !!guestAccount) ? () => (state.sharing = true) : undefined}
+          onShare={!contact && !guestSample && !own && !guestPerson && canShareProfile(displayPerson, !!guestAccount) ? () => (state.sharing = true) : undefined}
           onEditName={ownEditable ? () => {
             // The name is edited in place in About me.
             if (state.tab !== "About me") selectTab("About me");
@@ -497,6 +517,47 @@ export default function ProfilePage({
             ? () => { pictureOrigin.current = null; state.mediaSheet = "background"; } : undefined}
           mediaEditable={!!(mediaContact || ownMediaEditable)}
         ></ProfileHeader>
+        {guestPerson ? (
+          <div className="sc-profilepage page-content narrow guest-card" data-guest-card>
+            <p>{displayPerson.name} joined without an account. Guests can send text and stickers, not photos or files, and have no public profile.</p>
+          </div>
+        ) : null}
+        {otherPerson ? (
+          <div className="sc-profilepage page-content narrow profile-safety">
+            {blocked ? (
+              <button type="button" className="text-button" onClick={() => void unblockPerson(person.id).then(
+                () => notify(`${person.name.split(" ")[0]} is unblocked.`),
+                (error) => notify(friendlyError(error, "Couldn’t unblock them. Try again.")))}>Unblock</button>
+            ) : (
+              <button type="button" className="text-button danger" onClick={() => (state.blockAsk = true)}>Block</button>
+            )}
+            <span aria-hidden="true">·</span>
+            <button type="button" className="text-button" onClick={() => (state.reporting = true)}>Report</button>
+          </div>
+        ) : null}
+        {state.blockAsk ? (
+          <ConfirmSheet
+            title={`Block ${person.name.split(" ")[0]}?`}
+            body={`${person.name.split(" ")[0]} will be disconnected and removed from your people. They can’t message you, call you or send you a message request. They won’t be told. You can unblock them in Settings → Privacy and security → Blocked people.`}
+            confirm="Block"
+            danger
+            onCancel={() => (state.blockAsk = false)}
+            onConfirm={() => {
+              state.blockAsk = false;
+              void blockFromChat(person).then(() => {
+                saveDemo();
+                notify(`${person.name.split(" ")[0]} is blocked. They won’t be told.`);
+              }, (error) => notify(friendlyError(error, "Couldn’t block them. Try again.")));
+            }}
+          />
+        ) : null}
+        {state.reporting ? (
+          <ReportDialog kind="profile" encrypted={false} onClose={() => (state.reporting = false)} onSend={async (reason, note) => {
+            const report = backend().posts?.report;
+            if (report && person.id.startsWith("acct:")) await report({ kind: "profile", id: person.id, reason, note });
+            notify("Thanks for reporting. A person will look at it.");
+          }} />
+        ) : null}
         {state.sharing ? <ProfileShareSheet person={displayPerson} onClose={() => (state.sharing = false)} /> : null}
         {state.mediaSheet ? (
           mediaContact
@@ -539,6 +600,7 @@ export default function ProfilePage({
           className={["sc-profilepage", "page-content narrow", !contact && state.tab === "Posts" && "profile-posts-tab"]
             .filter(Boolean)
             .join(" ")}
+          hidden={guestPerson}
         >
           <div
             role={"tablist"}

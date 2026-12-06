@@ -504,6 +504,11 @@ export default function ChatsPage({
       state.checked = null;
     } catch { notify("Couldn’t copy the message."); }
   }
+  /** Someone's profile (the regular profile page): from a group message's name or photo, or group info. */
+  function openPersonProfile(id: string) {
+    if (panel || inShell) openPanel({ kind: "profile", id });
+    else void goto(sectionHref("people", { query: { person: id, panel: `profile:${id}` } }));
+  }
   function openMedia(message: Message, index: number) {
     const chat = selected;
     if (!chat) return;
@@ -1122,6 +1127,7 @@ export default function ChatsPage({
                         authorName={hasAuthor ? author?.handle || author?.name || "Someone" : undefined}
                         authorAvatar={author?.avatar}
                         authorColor={authorColors?.get(message.authorId)}
+                        onAuthor={author ? () => openPersonProfile(message.authorId) : undefined}
                       ></MessageBubble>
                       {message.attachment && remoteChats ? (
                         <button className="button outline" onClick={() => {
@@ -1439,8 +1445,7 @@ export default function ChatsPage({
           }}
           onOpenProfile={(id) => {
             state.groupInfo = false;
-            if (panel || inShell) openPanel({ kind: "profile", id });
-            else void goto(sectionHref("people", { query: { person: id, panel: `profile:${id}` } }));
+            openPersonProfile(id);
           }}
           onClose={() => (state.groupInfo = false)}
         />

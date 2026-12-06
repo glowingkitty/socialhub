@@ -47,6 +47,30 @@ Code: `crates/socialhub-server/src/chat.rs` (routes, rules), migration
   guest vouches for them). Every group has at most 20 members, guests included (Marco, 5 Dec 2026; guests
   stay text-only; [group invite links](group-invite-links.md)).
 
+## Profiles from a group
+
+Marco, 6 Dec 2026. In a group chat, tapping another person's **name or photo** on their message
+opens their profile in the regular profile page (Group info → a member does the same).
+
+- **What you see** follows the usual privacy rules: the private profile only when you're
+  connected and they shared it with you; otherwise their public profile.
+- **Guests** get a guest card instead: their name in the group, a placeholder picture (the
+  generated avatar), a "Guest" tag and "joined without an account"; no posts, events, share or
+  "We've met".
+- **Message**: connections and people you've had a chat with open the existing chat. People you
+  haven't met get a message request ([message requests](message-requests.md)). With a **guest**
+  you share a group with (or, as a guest, with someone in your group) a one-to-one chat opens
+  right away: being in the same group vouches for the pair, as the admin who added them or the
+  invite link did for the group. The server checks that both are active members of a common
+  group (`check_new_members`); without one, a guest still needs an in-person connection.
+- **Block** (with the usual confirmation) and **Report** (a profile report) are on every profile
+  of someone else.
+
+Code: web `MessageBubble.tsx` (`onAuthor`), `ChatsPage.tsx` (`openPersonProfile`), `ProfilePage.tsx`
+(guest card, Block · Report); server `chat.rs` (shared-group vouch); Apple `ChatScreen.swift`,
+`ProfileScreen`. Tests: `frontend/tests/flows/group-profiles.spec.ts`,
+`frontend/tests/real/group-profiles.spec.ts`, `crates/socialhub-server/tests/group_links.rs`.
+
 ## Encryption and membership (chosen behaviour)
 
 Each group is one MLS group (OpenMLS or mls-rs, the same adapters as one-to-one chats; the device

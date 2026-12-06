@@ -37,6 +37,8 @@ interface Props {
   pending?: boolean;
   onFollow?: () => void;
   onMessage?: () => void;
+  /** A short label under the name, e.g. "Guest" (someone without an account). */
+  tag?: string;
   /** A message request to them waits for their answer. */
   pendingMessage?: boolean;
   /** Guests: "Sign up to send message requests" instead of "Message". */
@@ -424,6 +426,7 @@ export default function ProfileHeader(props: Props) {
         ) : name}
         {!contact && person?.verified && person.verified.expires > Date.now() ? <VerifiedBadge at={person.verified.at} /> : null}
       </h1>
+      {props.tag ? <p className="profile-tag" data-profile-tag data-component="ProfileHeader">{props.tag}</p> : null}
       {ownHandle && ownHandle !== name ? <p className="profile-handle" data-profile-handle data-component="ProfileHeader">@{ownHandle}</p> : null}
       {lives ? (
         <p className="lives-in" data-component="ProfileHeader">

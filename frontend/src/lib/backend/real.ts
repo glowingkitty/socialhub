@@ -146,10 +146,11 @@ function rememberPerson(person: CorePerson) {
   const id = personId(person.id);
   if (id !== "me") rememberIdentityKey(id, person.signing_public_key);
   if (id !== "me" && !demo.people.some((entry) => entry.id === id)) {
-    demo.people.push({ id, name: peerName(person), handle: person.username ? `@${person.username}` : "", location: "", tagline: "", about: "", avatar: "", cover: "", connected: false, following: false, mutual: 0, interests: fromWire(person.interests) });
+    demo.people.push({ id, name: peerName(person), handle: person.username ? `@${person.username}` : "", location: "", tagline: "", about: "", avatar: "", cover: "", connected: false, following: false, mutual: 0, interests: fromWire(person.interests), guest: person.anonymous === true || undefined });
   } else if (id !== "me") {
     // A newer end-to-end username replaces the shown name (the generated avatar follows the key).
     const entry = demo.people.find((p) => p.id === id)!;
+    if (person.anonymous !== undefined && !!entry.guest !== person.anonymous) entry.guest = person.anonymous || undefined;
     const interests = fromWire(person.interests);
     if (interests.join("\n") !== entry.interests.join("\n")) entry.interests = interests;
     const name = peerName(person);
