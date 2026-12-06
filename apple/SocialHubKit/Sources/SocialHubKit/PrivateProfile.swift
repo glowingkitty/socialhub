@@ -32,9 +32,12 @@ public enum PrivateProfile {
 
     /// One core account (`{platform, raw, id?, kind?, href?, label?, handle?, phone?, note?}`).
     static func account(_ json: JSONValue, id fallback: String, addedAt: String, via: String) -> LinkedAccount? {
-        guard let platform = json["platform"].string.flatMap(ContactPlatform.init(rawValue:)),
+        guard let stored = json["platform"].string.flatMap(ContactPlatform.init(rawValue:)),
               let raw = json["raw"].string else { return nil }
-        return LinkedAccount(id: json["id"].text ?? fallback, platform: platform, kind: json["kind"].string ?? "",
+        // Bluesky, Mastodon, LinkedIn and TikTok are stored as `link` with their kind (`coreAccount`).
+        let kind = json["kind"].string ?? ""
+        let platform = stored == .link ? ContactLinks.socialProfilePlatform(kind) ?? .link : stored
+        return LinkedAccount(id: json["id"].text ?? fallback, platform: platform, kind: kind,
                              raw: raw, href: json["href"].text, label: json["label"].text ?? raw,
                              handle: json["handle"].text, phone: json["phone"].text, note: json["note"].text,
                              addedAt: addedAt, via: via)
@@ -150,7 +153,10 @@ public enum PrivateProfile {
     public static func coreAccount(_ account: LinkedAccount) -> JSONValue {
         // Only the keys the core accepts (`contact_model::validate_account`); an extra key such as
         // the local `id` makes the whole save fail with `invalid_account` (web `toCore`).
-        var object: [String: JSONValue] = ["platform": .string(account.platform.rawValue),
+        // The core knows only its own platforms: Bluesky, Mastodon, LinkedIn and TikTok profiles are
+        // stored as `link` with their kind (`LiveContacts`, web `toCore`).
+        let platform = ContactLinks.socialProfilePlatform(account.kind) == nil ? account.platform : .link
+        var object: [String: JSONValue] = ["platform": .string(platform.rawValue),
                                            "kind": .string(account.kind), "raw": .string(account.raw),
                                            "label": .string(account.label)]
         if let href = account.href { object["href"] = .string(href) }

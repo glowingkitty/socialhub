@@ -49,7 +49,14 @@ final class PrivateMessengersTests: XCTestCase {
         for account in accounts {
             let keys = Set(try XCTUnwrap(account.object).keys)
             XCTAssertTrue(keys.isSubset(of: allowed), "\(keys.subtracting(allowed))")
+            // Only the core's platforms (`links::PLATFORMS`): Bluesky and Mastodon go as `link`.
+            XCTAssertTrue(["instagram", "whatsapp", "signal", "telegram", "link", "text"].contains(account["platform"].string ?? ""),
+                          "\(account["platform"].string ?? "")")
         }
+        // Read back, they are Bluesky and Mastodon again.
+        let fields = PrivateProfile.ownEntries(shared).map(\.field)
+        XCTAssertTrue(fields.contains(.bluesky))
+        XCTAssertTrue(fields.contains(.mastodon))
         XCTAssertEqual(OwnAbout.errorText(CoreError("422: invalid_account")),
                        "That way to reach you can’t be saved. Check the username, number or link.")
     }
