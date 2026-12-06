@@ -262,10 +262,6 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
                 _ = try await live.refreshChats()
             }
             if live.isSignedIn {
-                // Your private name and picture (end-to-end encrypted private profile): again on
-                // every refresh until they open (a newly paired watch may get the keys later).
-                if live.ownPrivateName == nil { await live.refreshOwnInterests() }
-                if live.ownAvatar.path == nil { await live.refreshOwnProfileImages() }
                 try await live.refreshFeed()
                 try await live.refreshEvents()
                 if let contacts = try? await live.loadContacts() { state.contacts = contacts }
