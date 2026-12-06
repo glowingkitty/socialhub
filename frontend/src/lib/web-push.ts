@@ -4,7 +4,8 @@
  * words notifications from.
  *
  * - Permission is asked only in context: when you set your first reminder, turn reply
- *   reminders on, or tap "Allow notifications" in settings. Never on page load.
+ *   reminders on, tap "Allow notifications" in settings, or answer the in-context card after
+ *   a first message, post or event (docs/specs/notification-permission.md). Never on page load.
  * - No progressive web app: no manifest or install prompt. Desktop Chrome, Edge, Firefox and
  *   Safari deliver push to an ordinary website with a service worker. iOS/iPadOS Safari only
  *   does so for home-screen web apps, so there reminders show while SocialHub is open

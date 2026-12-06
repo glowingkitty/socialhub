@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import AudienceIcon, { isAudienceKind } from "./AudienceIcon";
 import Modal from "#lib/Modal";
 import { backend } from "#lib/backend";
+import { askAt } from "#lib/notification-ask-flow";
 import type { ItemMedia, PublishProgress } from "#lib/backend/types";
 import { demo, notify } from "#lib/demo";
 import { searchPlaces } from "#lib/places";
@@ -166,6 +167,8 @@ export default function EventComposer({ event, onClose, onSaved, onOpenExisting,
           : editing ? "Event updated. People who answered get a notice." : "Event created.");
       onSaved?.(result.id);
       onClose();
+      // The first event created asks for notifications in context (docs/specs/notification-permission.md).
+      if (!editing) askAt("event");
     } catch (failure) {
       setError(itemError(failure));
     } finally {
