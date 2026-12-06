@@ -8,7 +8,7 @@ the guest identity of [account-free](account-free.md) and the name sheet of
 
 Code: server `crates/socialhub-server/src/profile_links.rs` (+ `chat.rs` allowances and the chat
 list marker, `directory.rs::linked`, `social.rs::CARD_RELATION`), migration
-`0049_profile_links.sql`, limits `limits.profile_links`; core
+`0050_profile_links.sql`, limits `limits.profile_links`; core
 `crates/socialhub-client-core/src/profile_links.rs` (+ `peer_cards.rs`); ops in
 `crates/socialhub-web-core/src/lib.rs` (`profile_link`, `profile_link_chat`,
 `share_private_profile`, also used by the Apple bridge). Web: `lib/profile-link.ts`,
@@ -40,7 +40,7 @@ connection with the private profile. The share link doesn't touch it.
 
 - `code` = base64url(SHA-256("socialhub/invite-link/v1" ‖ master key ‖ version)), 43 characters.
   Every device of the account computes the same link; the server stores only SHA-256(code) and
-  the version (table `invite_links`, no expiry since migration 0049) and can't produce it. The
+  the version (table `invite_links`, no expiry since migration 0050) and can't produce it. The
   domain string is the old invite link's, so links shared before 6 Dec 2026
   (`/i/<code>#f=…&n=…`) still open the same profile.
 - `f` is the owner's identity fingerprint (the one the QR code carries). The opener's device
