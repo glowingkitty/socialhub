@@ -311,7 +311,9 @@ final class WatchNavigationTests: XCTestCase {
         photo.tap()
         XCTAssertTrue(element(app, "watch-chat-media-viewer").waitForExistence(timeout: 4), "the photo opens full screen")
         shot(app, "chat-photo-full")
-        element(app, "watch-chat-media-close").tap()
+        // watchOS gives the full-screen cover its own ✕ (top left).
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.1)).tap()
+        XCTAssertTrue(waitGone(element(app, "watch-chat-media-viewer")), "✕ closes the photo")
         let transcript = element(app, "watch-voice-transcript")
         reveal(transcript, in: app)
         XCTAssertTrue(transcript.exists, "the transcript line")
