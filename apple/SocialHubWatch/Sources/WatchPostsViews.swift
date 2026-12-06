@@ -567,8 +567,6 @@ private struct ViewerActions: View {
         ZStack {
             Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
                 .overlay(Color.black.opacity(0.25).ignoresSafeArea())
-                .contentShape(Rectangle())
-                .onTapGesture(perform: hide)
             VStack(spacing: 14) {
                 actionButton(.heart, label: post.liked ? "Unlike" : "Like", tint: post.liked ? WatchColor.accent : WatchColor.inverse,
                              identifier: "watch-viewer-like") { like() }
@@ -580,6 +578,10 @@ private struct ViewerActions: View {
             .opacity(burst ? 0 : 1)
             if burst { HeartWave(reduceMotion: reduceMotion).allowsHitTesting(false) }
         }
+        // A tap anywhere but on the two buttons hides them.
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .contentShape(Rectangle())
+        .onTapGesture(perform: hide)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("watch-viewer-actions")
         .accessibilityAction(named: "Hide", hide)
@@ -594,7 +596,7 @@ private struct ViewerActions: View {
         WKInterfaceDevice.current().play(.success)
         withAnimation(.easeOut(duration: 0.15)) { burst = true }
         Task {
-            try? await Task.sleep(for: .milliseconds(reduceMotion ? 500 : 1_100))
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 600 : 1_400))
             hide()
         }
     }

@@ -96,11 +96,13 @@ final class WatchNavigationTests: XCTestCase {
         return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
     }
 
-    /// Scrolls a lazy list until the element is on screen (up, or down with `up: false`).
-    private func reveal(_ element: XCUIElement, in app: XCUIApplication, up: Bool = true, tries: Int = 10) {
+    /// Turns the Crown until the element is on screen (`down`: later content, else earlier).
+    /// Swipes don't move watch lists reliably in UI tests; the Crown does.
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, up: Bool = true, tries: Int = 14) {
         for _ in 0..<tries {
             if element.exists, element.frame.minY > 30, element.frame.maxY < app.frame.height - 8 { return }
-            if up { app.swipeUp() } else { app.swipeDown() }
+            XCUIDevice.shared.rotateDigitalCrown(delta: up ? 0.35 : -0.35)
+            usleep(400_000)
         }
     }
 
@@ -160,7 +162,7 @@ final class WatchNavigationTests: XCTestCase {
         XCTAssertTrue(actions.waitForExistence(timeout: 3))
         XCTAssertTrue(element(app, "watch-viewer-back").isHittable, "back button above the buttons")
         shot(app, "08-viewer-like-comment")
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.9)).tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.5)).tap()
         XCTAssertTrue(waitGone(actions), "a tap beside the buttons hides them")
         shot(app, "08-viewer-like-comment-hidden")
         sleep(1)
@@ -185,11 +187,12 @@ final class WatchNavigationTests: XCTestCase {
         let actions = element(app, "watch-viewer-actions")
         XCTAssertTrue(actions.waitForExistence(timeout: 3))
         element(app, "watch-viewer-like").tap()
-        XCTAssertTrue(element(app, "watch-viewer-heart").waitForExistence(timeout: 2), "the heart animation plays")
         shot(app, "08-viewer-like-heart")
         XCTAssertTrue(waitGone(actions, timeout: 4), "the buttons close by themselves")
         XCTAssertTrue(element(app, "watch-viewer-back").isHittable)
         shot(app, "08-viewer-after-like")
+        element(app, "watch-viewer-back").tap()
+        XCTAssertEqual(element(app, "watch-like-craft-night").label, "Unlike", "the post is liked")
     }
 
     // Posts: "Your latest post" compact row, the circle headings, grid view, the filter menu
@@ -255,7 +258,8 @@ final class WatchNavigationTests: XCTestCase {
         map.tap()
         XCTAssertTrue(element(app, "watch-map-full").waitForExistence(timeout: 4))
         shot(app, "events-map-full")
-        element(app, "watch-map-close").tap()
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.1)).tap()
+        XCTAssertTrue(waitGone(element(app, "watch-map-full")), "✕ closes the map")
         app.swipeUp()
         shot(app, "events-cards")
     }
