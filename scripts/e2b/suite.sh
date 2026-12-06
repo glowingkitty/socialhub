@@ -95,6 +95,9 @@ run_suite() {
       browsers chromium firefox webkit
       step "crypto WASM"; scripts/build-crypto.sh
       step "build CLI + server"; cargo build --locked -p socialhub-cli -p socialhub-server
+      if [[ $# -gt 0 ]]; then  # `rust-test -p <crate> --test <file> [filter] [-- --nocapture]`: one target
+        step "cargo test $*"; RUST_BACKTRACE=1 cargo test --locked "$@"; return
+      fi
       step "cargo test --workspace"; cargo test --locked --workspace --no-fail-fast -- --test-threads=2
       step "apple fixture example"; cargo test --locked -p socialhub-crypto --example apple_fixture ;;
     web-core)

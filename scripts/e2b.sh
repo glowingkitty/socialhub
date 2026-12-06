@@ -16,7 +16,8 @@
 #                         e.g. --shard=1/4, a spec path, -g "name", --project=phone)
 #   motion [args]         @motion specs, serial
 #   rust-lint             cargo fmt --check, clippy -D warnings, wasm32 checks, node --check
-#   rust-test             workspace tests with Postgres, Dragonfly, Garage S3 and 3 browsers
+#   rust-test [args]      workspace tests with Postgres, Dragonfly, Garage S3 and 3 browsers;
+#                         args run one target instead (-p socialhub-server --test calls [filter])
 #   web-core              real-backend e2e: WASM core + server + CLI + Playwright
 #   cli                   CLI end-to-end tests (real binary against a real server)
 #   shell-lint            bash -n (and ShellCheck errors when installed) on every shell script
