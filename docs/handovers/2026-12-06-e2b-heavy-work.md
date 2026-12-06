@@ -81,10 +81,32 @@ The Bash guard (`.claude/hooks/test-guard.sh`) blocks `scripts/staging.sh … bu
    (`frontend/vite.config.ts`, `SOCIALHUB_VITE_IDLE_MINUTES`, 0 keeps one running). Checked in E2B: with 1 idle minute the server stopped itself after 60 s; `E2B frontend passed fa8e56ce1cb7 1m31s`.
 3. **OOM victim preference**: `infra/dev-host/oom-prefer.sh` gives compilers, linkers, dev servers
    and browsers `oom_score_adj` 800, so a spike kills a rebuildable process, not zellij or a chat.
-   Its timer is written but **not installed**: the permission classifier blocked enabling it from a
-   chat. Marco enables it once with `infra/dev-host/install.sh`.
-4. Heavy compiles go to E2B (staging images now; suites already), and the guard blocks local image
+   The timer `socialhub-oom-prefer.timer` (every 30 s) was installed with Marco's approval
+   (`infra/dev-host/install.sh`). The same timer runs `reap-orphan-vite.sh`. It stops a Vite dev
+   server only when it is older than 2 h, has no open connection, and its chat has no live process.
+   Marco approved stopping those.
+4. **Chats keep their background runs**: SocialHub chats (`scripts/claude-remote.sh`, launcher and
+   bridge) and OpenMates chats (`scripts/claude_dispatch.py`, dev `1e0114e`) start with
+   `CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP=1`. Claude Code no longer stops their deploy,
+   TestFlight and E2B waiters under memory pressure; points 1–3 protect the host. Chats that
+   are already running keep the reaper until they are restarted. The rule to restart anything
+   stopped for low memory without asking stays in both projects' instructions.
+5. **Local cargo**: the dev host caps cargo at 6 parallel jobs (`~/.cargo/config.toml` and
+   `.tools/rust/cargo/config.toml`, `[build] jobs = 6`). The guard sends workspace-wide
+   build/check/clippy, `--release` builds and `scripts/build-{web-core,face,crypto,signal-import}.sh`
+   to E2B, including `rtk`-prefixed forms. `-p <crate>` checks and tests stay local.
+6. **Proof recordings, PDFs and images in E2B**: `scripts/e2b.sh --proof-dir DIR proof <proof-capture args>`
+   records in the sandbox. `scripts/e2b.sh --proof-dir DIR shell -- <cmd>` brings back what `<cmd>`
+   writes to `$SOCIALHUB_OUT`; checked with a Chromium-rendered PDF (`E2B shell passed d969625c5b8f 0m43s`).
+7. Heavy compiles go to E2B (staging images now; suites already), and the guard blocks local image
    builds.
+
+## Staging deploy from E2B images, end to end
+
+`STAGING deployed server,web fb6e2dbaaabb 14m16s` (first run with E2B images): arm64 images labelled
+`dev.socialhub.revision=fb6e2dba…`, migrations at 0052, API health ok, Vercel deployment
+`dpl_6FGqhjSaJS7ghGbZw2n2EVMpq4dH` promoted, and `socialhub.glowingkitty.com` serves `index-D7PjNwt4.js`.
+The WASM builds (web core, Signal import, face) ran inside that E2B image build.
 
 ## Measured cost per job type (E2B sandbox, 8 vCPU / 8 GB, extra memory over idle)
 
