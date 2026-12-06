@@ -477,8 +477,10 @@ impl<T: Transport> Client<T> {
 
     /// A connection code plus `profile_key` for the QR text (`token#u=name&k=<profile_key>`).
     pub fn connection_code_with_profile(&mut self) -> Result<Value> {
+        // The photo shown to whoever scans is a nicety: a device that can't refresh it yet (a
+        // newly paired watch still receiving the account's keys) still shows its code.
         if !self.is_anonymous() {
-            self.sync_qr_photo()?;
+            let _ = self.sync_qr_photo();
         }
         let key = self.private_profile_qr_key()?;
         let mut code = self.connection_code()?;
