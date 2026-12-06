@@ -173,6 +173,15 @@ function onWorkerMessage(data: unknown) {
     if (message.chat) openChat(message.chat);
     return;
   }
+  // Someone asked to join a group you admin (docs/specs/push-notifications.md): reload the
+  // chats so the group shows the request, and say so here (the push named no one).
+  if (message?.type === "socialhub-group-join") {
+    const chatId = message.chat ?? null;
+    void backend().chats?.refresh().catch(() => {});
+    const chat = chatId ? demo.conversations.find((entry) => entry.id === chatId) : undefined;
+    notify(chat ? `Someone asked to join ${chat.title}` : "Someone asked to join your group", chatId ? { label: "Open", run: () => openChat(chatId) } : undefined);
+    return;
+  }
   if (message?.type !== "socialhub-reminders") return;
   const api = accountApi();
   const wakes = api?.wakes() ?? {};

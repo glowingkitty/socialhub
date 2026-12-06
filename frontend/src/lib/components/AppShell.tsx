@@ -69,6 +69,7 @@ import { openVerification, verification } from "#lib/verification/state";
 import { allowNotifications, setReplyDelay, startChatReminders } from "#lib/chat-reminders";
 import { replySettings } from "#lib/reply-reminders";
 import { pushState, pushSupport } from "#lib/web-push";
+import { pushTest, sendTestNotification } from "#lib/push-test";
 import ReminderSettings from "./ReminderSettings";
 import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
 import MessageRequestSettings from "./MessageRequestSettings";
@@ -848,6 +849,11 @@ export default function AppShell({
                 subscribed={pushState.subscribed}
                 onDelay={(minutes) => void setReplyDelay(minutes).catch((error: Error) => notify(friendlyError(error, "Couldn’t save the reminder setting.")))}
                 onAllow={() => void allowNotifications()}
+                test={pushTest.view}
+                onTest={() => {
+                  pushTest.view = { state: "sending" };
+                  void sendTestNotification().then((view) => { pushTest.view = view; });
+                }}
               />
               <p className="sc-appshell call-notice">Incoming and missed calls use the same notifications when SocialHub is in the background or closed. While SocialHub is open, calls ring here.</p>
               <EmailNotificationSettings />

@@ -134,6 +134,13 @@ export async function ensurePush(api: PushApi | null) {
   }
 }
 
+/** This browser's push endpoint, if it is subscribed (marks "This browser" in a push test). */
+export async function currentEndpoint(): Promise<string | undefined> {
+  if (pushSupport() !== "push") return undefined;
+  const reg = await navigator.serviceWorker.getRegistration("/").catch(() => undefined);
+  return (await reg?.pushManager.getSubscription().catch(() => null))?.endpoint ?? undefined;
+}
+
 /** Sign-out: this browser stops getting the account's reminders and forgets the snapshot. */
 export async function dropPush(api: PushApi | null) {
   pushState.subscribed = false;

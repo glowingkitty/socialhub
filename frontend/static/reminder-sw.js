@@ -71,6 +71,8 @@ async function onPush(event) {
   if (data && data.call && typeof data.call === "object") return onCallPush(data.call);
   if (data && data.request === true) return onRequestPush();
   if (data && data.message_request === true) return onRequestPush(true);
+  if (data && data.group_join_request === true) return onGroupJoinPush(data.chat);
+  if (data && data.test === true) return onTestPush();
   if (data && data.moderation && typeof data.moderation === "object") return onModerationPush(data.moderation);
   const reply = ids(data.reply);
   const remind = ids(data.remind);
@@ -166,6 +168,31 @@ async function onRequestPush(message = false) {
     body: message ? "Someone wants to message you. Open People to read it." : "Someone says you’ve met. Open People to see who it is.",
     tag: message ? "message-request" : "connection-request",
     data: { people: true },
+  });
+}
+
+/**
+ * Someone asked to join a group you admin (docs/specs/push-notifications.md). The push names no
+ * one and carries the chat id only; an open page refreshes the group and shows its own banner,
+ * otherwise the notification opens the group, where the requests are.
+ */
+async function onGroupJoinPush(chat) {
+  const id = typeof chat === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(chat) ? chat : null;
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  for (const client of windows) client.postMessage({ type: "socialhub-group-join", chat: id });
+  if (windows.some((client) => client.visibilityState === "visible")) return;
+  await self.registration.showNotification("Someone asked to join your group", {
+    body: "Open the group to accept or decline.",
+    tag: id ? `group-join-${id}` : "group-join",
+    data: { chat: id },
+  });
+}
+/** Settings → "Send test notification": always shown, also while SocialHub is open. */
+async function onTestPush() {
+  await self.registration.showNotification("Test notification", {
+    body: "Notifications reach this browser.",
+    tag: "socialhub-test",
+    data: { href: "/" },
   });
 }
 

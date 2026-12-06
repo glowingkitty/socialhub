@@ -43,6 +43,7 @@ import { subscribeStore } from "../store";
 import { discardPostDraft } from "../post-draft-store";
 import { discardVoiceDrafts } from "../voice-session";
 import { dropPush } from "../web-push";
+import type { PushTestWire } from "../push-test";
 import { videoMinutes, type PostQuota } from "../post-quota";
 import { shareUrl } from "../share-link";
 import { inviteUrl } from "../invite-link";
@@ -1555,6 +1556,9 @@ const reminders: RemindersBackend = {
   },
   async unsubscribe(id) {
     await core("push_unsubscribe", { id });
+  },
+  async pushTest(endpoint) {
+    return core<PushTestWire>("push_test", endpoint ? { endpoint } : {});
   },
 };
 

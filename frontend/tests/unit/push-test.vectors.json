@@ -1,0 +1,53 @@
+{
+  "about": "Send test notification: the server's answer and the list both apps show (docs/specs/push-notifications.md). Read by frontend/tests/unit/push-test.spec.ts and apple/SocialHubKit/Tests/SocialHubKitTests/PushTestTests.swift.",
+  "cases": [
+    {
+      "name": "every device delivered",
+      "here": "This browser",
+      "wire": {"apns_configured": true, "devices": [
+        {"channel": "web", "platform": "web", "environment": null, "this_device": true, "ok": true, "status": null, "reason": null, "removed": false, "failures": 0, "last_success_at": "2026-12-06T14:00:00Z"},
+        {"channel": "apns", "platform": "ios", "environment": "production", "this_device": false, "ok": true, "status": 200, "reason": null, "removed": false, "failures": 0, "last_success_at": "2026-12-06T14:00:00Z"},
+        {"channel": "apns", "platform": "macos", "environment": "production", "this_device": false, "ok": true, "status": 200, "reason": null, "removed": false, "failures": 0, "last_success_at": "2026-12-06T14:00:00Z"}
+      ]},
+      "lines": [
+        {"label": "This browser", "status": "Sent. It should appear in a few seconds.", "ok": true},
+        {"label": "iPhone or iPad", "status": "Sent. It should appear in a few seconds.", "ok": true},
+        {"label": "Mac", "status": "Sent. It should appear in a few seconds.", "ok": true}
+      ],
+      "note": null
+    },
+    {
+      "name": "server without an APNs key",
+      "here": "This iPhone",
+      "wire": {"apns_configured": false, "devices": [
+        {"channel": "apns", "platform": "ios", "environment": "production", "this_device": true, "ok": false, "status": null, "reason": "server_not_configured", "removed": false, "failures": 0, "last_success_at": null}
+      ]},
+      "lines": [
+        {"label": "This iPhone", "status": "Not sent: Apple notifications aren’t set up on the server yet.", "ok": false}
+      ],
+      "note": "Apple devices are registered, but the server can’t reach them yet."
+    },
+    {
+      "name": "a stale token is removed, a failing one counts",
+      "here": "This Mac",
+      "wire": {"apns_configured": true, "devices": [
+        {"channel": "apns", "platform": "ios", "environment": "production", "this_device": false, "ok": false, "status": 400, "reason": "BadDeviceToken", "removed": true},
+        {"channel": "apns", "platform": "macos", "environment": "production", "this_device": true, "ok": false, "status": 500, "reason": "InternalServerError", "removed": false, "failures": 3, "last_success_at": null},
+        {"channel": "web", "platform": "web", "environment": null, "this_device": false, "ok": false, "status": null, "reason": null, "removed": false, "failures": 1, "last_success_at": null}
+      ]},
+      "lines": [
+        {"label": "iPhone or iPad", "status": "Not sent: this device’s registration was out of date and was removed. Open SocialHub on it to register again.", "ok": false},
+        {"label": "This Mac", "status": "Not sent: InternalServerError (failed 3 times in a row).", "ok": false},
+        {"label": "Browser", "status": "Not sent: no answer.", "ok": false}
+      ],
+      "note": null
+    },
+    {
+      "name": "no device registered",
+      "here": "This browser",
+      "wire": {"apns_configured": true, "devices": []},
+      "lines": [],
+      "note": "No device gets notifications for this account yet. Allow notifications on a device first."
+    }
+  ]
+}

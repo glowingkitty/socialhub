@@ -54,13 +54,14 @@ pub fn provider_token(key_pem: &str, key_id: &str, team_id: &str, now: i64) -> R
 pub fn key_pem(raw: &str) -> String {
     let raw = raw.trim();
     if raw.contains("-----BEGIN") {
-        return raw.replace("\\n", "\n");
+        return raw.replace("\\n", "\n").trim().to_owned();
     }
     base64::engine::general_purpose::STANDARD
         .decode(raw.split_whitespace().collect::<String>())
         .ok()
         .and_then(|b| String::from_utf8(b).ok())
         .filter(|p| p.contains("-----BEGIN"))
+        .map(|p| p.trim().to_owned())
         .unwrap_or_else(|| raw.to_owned())
 }
 

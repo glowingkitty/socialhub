@@ -25,6 +25,35 @@
   font-size: 0.75rem;
   font-weight: 600;
 }
+.reminder-settings .test[data-component="ReminderSettings"] {
+  margin-top: 6px;
+}
+.reminder-settings .test[data-component="ReminderSettings"]:disabled {
+  opacity: 0.6;
+}
+.reminder-settings ul[data-component="ReminderSettings"] {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.reminder-settings li[data-component="ReminderSettings"] {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-strong);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  border-left: 3px solid var(--success, var(--accent));
+}
+.reminder-settings li.failed[data-component="ReminderSettings"] {
+  border-left-color: var(--danger, #d93a3a);
+}
+.reminder-settings .note.failed[data-component="ReminderSettings"] {
+  color: var(--danger, #d93a3a);
+}
 .call-relay-toggle[data-component="CallRelaySetting"] {
   display: flex;
   align-items: center;

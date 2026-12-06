@@ -445,6 +445,11 @@ export interface RemindersBackend extends PushApi {
   setDelay(minutes: number | null): Promise<void>;
   /** Manual reminder id → chat id, for the service worker's snapshot. */
   wakes(): Record<string, string>;
+  /**
+   * "Send test notification" (docs/specs/push-notifications.md): one push to every device of
+   * the account; `endpoint` marks this browser in the answer.
+   */
+  pushTest(endpoint?: string): Promise<import("../push-test").PushTestWire>;
 }
 /** The own public profile fields (docs/specs/message-requests.md); the city centre is city-level. */
 /** A messenger link the owner marked public (shown to everyone on the public profile). */
