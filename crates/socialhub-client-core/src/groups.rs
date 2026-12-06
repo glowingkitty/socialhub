@@ -836,4 +836,74 @@ impl<T: Transport> Client<T> {
         }
         Ok(json!({"id":chat,"changed":changed}))
     }
+
+    /// The new-device side of enrolment, for every chat at once (Marco's watch, 6 Dec 2026:
+    /// "your device is still being added" on an account with many chats). A new device can't
+    /// add itself; an enrolled device claims one of its key packages per chat. Until now the new
+    /// device published one package and replaced it only after joining, so a maintenance pass
+    /// over many chats added it to one chat and found no package for the others.
+    ///
+    /// For each of `chats` this device is not in yet: join from a waiting welcome; then keep
+    /// enough free packages on the server (one per chat still waiting, at most
+    /// [`ENROL_PACKAGES`] per adapter, within the account's pool) so the next pass of any
+    /// enrolled device adds it to all of them. Returns `{joined, pending}` chat ids.
+    pub fn enrol_pending(&mut self, chats: &[String]) -> Result<Value> {
+        ensure!(!self.account.is_null(), "signed_out");
+        let (mut joined, mut pending) = (vec![], vec![]);
+        let mut need: BTreeMap<String, usize> = BTreeMap::new();
+        for chat in chats {
+            if !self.state["groups"][chat.as_str()].is_null() {
+                continue;
+            }
+            // A chat that is gone or refused stays pending; the list refresh drops it.
+            let _ = self.sync_chat(chat);
+            if !self.state["groups"][chat.as_str()].is_null() {
+                joined.push(chat.clone());
+                continue;
+            }
+            pending.push(chat.clone());
+            let adapter = self
+                .get(&format!("/chats/{chat}"))
+                .ok()
+                .and_then(|info| info["adapter"].as_str().map(str::to_owned))
+                .unwrap_or_else(|| self.adapter.clone());
+            *need.entry(adapter).or_default() += 1;
+        }
+        if !joined.is_empty() {
+            self.persist()?;
+        }
+        let mut published = 0;
+        for (adapter, count) in need {
+            published += self.top_up_packages(&adapter, count.min(ENROL_PACKAGES))?;
+        }
+        Ok(json!({"joined":joined,"pending":pending,"published":published}))
+    }
+
+    /// Publish packages for `adapter` until this device has `want` unclaimed ones. Stops quietly
+    /// when the server keeps no more (classical spares are capped, the account pool is full).
+    fn top_up_packages(&mut self, adapter: &str, want: usize) -> Result<usize> {
+        let me = self.me()?;
+        let listed = self.call(
+            "GET",
+            &format!("/people/{me}/key-packages"),
+            None,
+            BTreeMap::from([("adapter".into(), adapter.to_owned())]),
+        )?;
+        let free = array(&listed["packages"])?
+            .iter()
+            .filter(|p| p["device_id"] == self.device_id.as_str())
+            .count();
+        let mut published = 0;
+        for _ in free..want {
+            match self.publish_package(adapter) {
+                Ok(stored) if stored["stored"] != false => published += 1,
+                _ => break,
+            }
+        }
+        Ok(published)
+    }
 }
+
+/// Most free key packages a device keeps per adapter while it waits to be added to chats
+/// (the server pool holds 64 per account, shared by all of its devices).
+pub const ENROL_PACKAGES: usize = 16;

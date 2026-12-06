@@ -206,8 +206,11 @@ impl<T: Transport + Clone> Session<T> {
         self.client.persist()?;
         // A new device restores the whole contact book right away (as the CLI does).
         self.client.sync_contacts()?;
-        // The private profile image lives in the owner's encrypted record.
+        // The private profile image lives in the owner's encrypted record, the private name and
+        // profile key in the private profile (Marco's paired watch showed the username and an
+        // initial, and its QR code needs the key).
         let _ = self.client.restore_profile_image();
+        let _ = self.client.sync_private_profile(true);
         self.client.persist()?;
         Ok(self.status())
     }
@@ -257,6 +260,13 @@ impl<T: Transport + Clone> Session<T> {
             // form the end-to-end encrypted private profile (docs/specs/private-profile.md).
             "profile" => {
                 self.signed_in()?;
+                // The private name and key come from the account's encrypted record: a newly
+                // paired device (a watch) has them only after this (at most once a minute).
+                if !self.client.token.is_null()
+                    && self.authed(|c| c.sync_private_profile(false)).is_ok()
+                {
+                    let _ = self.client.persist();
+                }
                 let mut profile = self.client.profile();
                 let private = self.client.private_profile_view();
                 for (k, v) in private.as_object().into_iter().flatten() {
@@ -1076,6 +1086,13 @@ impl<T: Transport + Clone> Session<T> {
             }
             "group_link_announce" => self.authed(|c| c.group_link_announce(arg(args, "id")?))?,
             "group_maintain" => self.authed(|c| c.maintain_group(arg(args, "id")?))?,
+            // A new device (a paired watch, a second phone): joins every chat it was added to
+            // and keeps a key package free per chat it still waits for (`{joined, pending}`).
+            "chats_enrol" => {
+                let ids: Vec<String> =
+                    serde_json::from_value(args["ids"].clone()).context("invalid_request")?;
+                self.authed(|c| c.enrol_pending(&ids))?
+            }
             "group_add" => {
                 let members: Vec<String> =
                     serde_json::from_value(args["members"].clone()).context("invalid_request")?;

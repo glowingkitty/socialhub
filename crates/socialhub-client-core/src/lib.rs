@@ -1319,7 +1319,7 @@ impl<T: Transport> Client<T> {
         Ok(result)
     }
     fn publish_package(&mut self, adapter: &str) -> Result<Value> {
-        let result = self.mls_with(
+        let mut result = self.mls_with(
             adapter,
             "new",
             None,
@@ -1345,6 +1345,8 @@ impl<T: Transport> Client<T> {
             }
             self.persist()?;
         }
+        // Whether the server kept it (`enrol_pending` tops up until it doesn't).
+        result["stored"] = json!(stored["stored"] != false);
         Ok(result)
     }
     // These fields mirror the versioned chat wire record and its optional delivery targets.

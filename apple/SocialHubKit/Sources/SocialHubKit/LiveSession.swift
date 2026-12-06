@@ -194,7 +194,7 @@ public final class LiveSession {
     /// cards' salted hashes (only matches come back, no lists). nil while the core sends none.
     public private(set) var mutuals: [String: [String]]?
     public internal(set) var people: [LivePerson] = []
-    public private(set) var chats: [LiveChat] = []
+    public internal(set) var chats: [LiveChat] = []
     /// Admins: the open join requests per group chat (names opened on this device; LiveGroupLinks.swift).
     public internal(set) var joinRequests: [String: [GroupJoinRequest]] = [:]
     /// Last seen sequence per chat, to notice new messages.
@@ -202,7 +202,7 @@ public final class LiveSession {
     public private(set) var ready = false
     /// Manual reminders by chat id, synced end-to-end encrypted between the account's devices
     /// (accounts only; guests keep theirs on this device).
-    public private(set) var reminders: [String: LiveReminder] = [:]
+    public internal(set) var reminders: [String: LiveReminder] = [:]
     /// The account's reply reminder delay in minutes (nil: off), once loaded from the server.
     public private(set) var replyDelay: Int?? = nil
     @ObservationIgnored var lastReminderPull: Date = .distantPast
@@ -298,7 +298,12 @@ public final class LiveSession {
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var polling = false
     @ObservationIgnored private var loadedChats: Set<String> = []
-    @ObservationIgnored private var chatMaintenance: [String: Date] = [:]
+    @ObservationIgnored var chatMaintenance: [String: Date] = [:]
+    /// Texts sent while this device was still being added to the chat: sent by themselves once
+    /// it was added (LiveEnrolment.swift).
+    @ObservationIgnored var queuedSends: [String: [QueuedSend]] = [:]
+    @ObservationIgnored var lastEnrolPass: Date = .distantPast
+    @ObservationIgnored var enrolRunning = false
     /// The last join-request pass per group chat (LiveGroupLinks.swift `handleJoinRequests`).
     @ObservationIgnored var lastJoinPass: [String: Date] = [:]
     /// Group photos (decrypted thumbs) by chat, with the record version they belong to.
@@ -441,6 +446,8 @@ public final class LiveSession {
         stopPolling()
         loadedChats = []
         chatMaintenance = [:]
+        queuedSends = [:]
+        lastEnrolPass = .distantPast
         lastJoinPass = [:]
         joinRequests = [:]
         people = []
@@ -988,7 +995,11 @@ public final class LiveSession {
             if chats[index].waitingSince != since { chats[index].waitingSince = since }
         }
         onChange?()
-        Task { await maintainAll(active.map(\.0)) }
+        let activeIds = active.map(\.0)
+        Task {
+            await enrolPending(activeIds)
+            await maintainAll(activeIds)
+        }
         return active
     }
 
@@ -1001,10 +1012,14 @@ public final class LiveSession {
         guard !maintaining else { return }
         maintaining = true
         defer { maintaining = false }
+        var added = false
         for id in ids where Date().timeIntervalSince(chatMaintenance[id] ?? .distantPast) >= 600 {
             chatMaintenance[id] = Date()
-            _ = try? await call("group_maintain", ["id": .string(id)])
+            if let result = try? await call("group_maintain", ["id": .string(id)]), result["changed"].bool == true { added = true }
         }
+        // A device was just added somewhere: a new device (a paired watch) has more key packages
+        // by the next minute, so every chat is checked again then instead of in 10 minutes.
+        if added { recheckChatsSoon(ids) }
     }
 
     /// Deletes a chat on all of this account's devices (docs/specs/chat-reminders.md "Deleting a
@@ -1116,9 +1131,11 @@ public final class LiveSession {
                                details: ChatMessageDetails(wire: message, personId: personId))
         }
         loadedChats.insert(id)
-        if messages != chats[index].messages {
-            let fresh = messages.dropFirst(chats[index].messages.count)
-            chats[index].messages = messages
+        // Texts waiting for this device to be added show at the end (LiveEnrolment.swift).
+        let shown = messages + queuedMessages(id)
+        if shown != chats[index].messages {
+            let fresh = shown.dropFirst(chats[index].messages.count)
+            chats[index].messages = shown
             // A rename, photo, membership or role change: refresh the group's details.
             if chats[index].group != nil, fresh.contains(where: { $0.system != nil }),
                let info = try? await call("group_info", ["id": .string(id)]) {
@@ -1362,7 +1379,13 @@ public final class LiveSession {
             object["filename"] = .string(file.name)
             args = .object(object)
         }
-        try await call("chat_send", args, bytes: file?.bytes)
+        do {
+            try await call("chat_send", args, bytes: file?.bytes)
+        } catch let error as CoreError where file == nil && error.raw.contains("device_enrollment_pending") {
+            // Not an error for the person: it goes out once this device was added (LiveEnrolment).
+            queueSend(text, in: chatId, replyTo: replyTo, linkPreview: linkPreview)
+            return
+        }
         // You replied: the wait ends at once (the server agrees on the next refresh), and the
         // core has ended this chat's manual reminder on every device.
         if let index = chats.firstIndex(where: { $0.id == chatId }) { chats[index].waitingSince = nil }
@@ -1486,6 +1509,8 @@ public final class LiveSession {
         forgetInterests()
         loadedChats = []
         chatMaintenance = [:]
+        queuedSends = [:]
+        lastEnrolPass = .distantPast
         people = []
         chats = []
         reminders = [:]

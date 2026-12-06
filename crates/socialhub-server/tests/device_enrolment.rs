@@ -1,0 +1,287 @@
+//! A newly paired device (Marco's Apple Watch, 6 Dec 2026) on an account with many chats, through
+//! the Apple bridge ops the apps send. The watch read every chat but "your device is still being
+//! added" refused every send: an enrolled device adds a new device by claiming one of its key
+//! packages per chat, and the new device published only one, so a maintenance pass over many
+//! chats added it to a single chat. It also showed the username and an initial instead of the
+//! account's private name and picture, and its QR code needs the account's profile key.
+//! Every image is generated here (solid colours and the mock's face marker).
+mod common;
+use common::*;
+use serde_json::{json, Value};
+use socialhub_apple_core::{b64, AppleCore};
+
+fn system() -> System {
+    System::configured(|s| {
+        s.anonymous_pow_bits = 0;
+        s.moderation.provider = "mock".into();
+        s.ai_detection.provider = "mock".into();
+        s.csam.hash_providers = vec!["mock".into()];
+        s.csam.classifier = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    })
+}
+
+fn ok(core: &mut AppleCore, op: &str, args: Value) -> Value {
+    core.call(op, &args, None)
+        .unwrap_or_else(|e| panic!("{op}: {e:#}"))
+}
+
+fn account(s: &System, name: &str) -> AppleCore {
+    let mut core = AppleCore::new(&s.base).unwrap();
+    let address = email(s, name);
+    let sent = ok(&mut core, "email_code", json!({"email":address}));
+    let id = sent["verification_id"].as_str().unwrap().to_owned();
+    let code = mailbox_code(&id);
+    ok(
+        &mut core,
+        "signup",
+        json!({"email":address,"username":name,"password":PASSWORD,"verification_id":id,"code":code}),
+    );
+    core
+}
+
+/// `peer` scans `owner`'s code, `owner` accepts; returns `peer`'s account id.
+fn connect(owner: &mut AppleCore, peer: &mut AppleCore) -> String {
+    let code = ok(owner, "connection_code", json!({}));
+    ok(peer, "connection_scan", json!({"token":code["token"]}));
+    let requests = ok(owner, "connection_requests", json!({}));
+    let request = requests
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["direction"] == "incoming")
+        .unwrap()
+        .clone();
+    ok(owner, "connection_accept", json!({"id":request["id"]}));
+    ok(peer, "peer_cards_sync", json!({}));
+    ok(peer, "status", json!({}))["account"]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+fn picture(w: u32, h: u32) -> Vec<u8> {
+    let img = image::RgbImage::from_fn(w, h, |x, y| {
+        let inside = x > w * 3 / 10 && x < w * 7 / 10 && y > h * 3 / 10 && y < h * 7 / 10;
+        // The mock's "face" marker in the middle.
+        image::Rgb(if inside {
+            [224, 172, 105]
+        } else {
+            [90, 150, 210]
+        })
+    });
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(img)
+        .write_to(&mut out, image::ImageFormat::Jpeg)
+        .unwrap();
+    out.into_inner()
+}
+
+fn ids(list: &Value) -> Vec<String> {
+    list["chats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c["id"].as_str().unwrap().to_owned())
+        .collect()
+}
+
+fn pending(result: &Value) -> Vec<String> {
+    result["pending"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|v| v.as_str().unwrap().to_owned())
+        .collect()
+}
+
+/// The watch's pairing: it shows a link, the phone approves it, the watch finishes.
+fn pair(s: &System, phone: &mut AppleCore) -> AppleCore {
+    let mut watch = AppleCore::new(&s.base).unwrap();
+    let started = ok(&mut watch, "pairing_start", json!({}));
+    let url = started["url"].as_str().unwrap();
+    let fragment = url.split_once('#').unwrap().1;
+    let field = |name: &str| -> String {
+        fragment
+            .split('&')
+            .find_map(|kv| kv.strip_prefix(&format!("{name}=")))
+            .unwrap()
+            .replace("%3A", ":")
+    };
+    let link =
+        json!({"pair_id":field("pair_id"),"receiving_public_key":field("receiving_public_key")});
+    let code = ok(phone, "pairing_code", link.clone());
+    assert_eq!(code["code"], started["code"]);
+    ok(phone, "pairing_approve", link);
+    assert_eq!(ok(&mut watch, "pairing_poll", json!({}))["approved"], true);
+    let status = ok(
+        &mut watch,
+        "pairing_finish",
+        json!({"password":"watch local password 2026 long enough"}),
+    );
+    assert_eq!(status["signed_in"], true, "{status}");
+    watch
+}
+
+#[test]
+fn a_paired_watch_is_added_to_every_chat_and_shows_the_accounts_private_profile() {
+    let s = system();
+    let mut ari = account(&s, "ari_watch");
+
+    // The account's private name and private picture (set on the phone).
+    ok(
+        &mut ari,
+        "profile_private_name_set",
+        json!({"name":"Ari Private"}),
+    );
+    let large = picture(2048, 1536);
+    let set = ari.call(
+        "profile_image_set",
+        &json!({"kind":"private","small":b64(&picture(160, 120)),"medium":b64(&picture(640, 480))}),
+        Some(&large),
+    );
+    set.unwrap_or_else(|e| panic!("profile_image_set: {e:#}"));
+    let own_small = ari.profile_image("me", "private", "small").unwrap();
+    let phone_key = ok(&mut ari, "connection_code", json!({}))["profile_key"].clone();
+    assert!(phone_key.is_string(), "{phone_key}");
+
+    // Real-account-like: several direct chats and two group chats, each with history.
+    let mut peers: Vec<AppleCore> = (0..5)
+        .map(|i| account(&s, &format!("peer_{i}_watch")))
+        .collect();
+    let mut peer_ids = vec![];
+    for peer in peers.iter_mut() {
+        peer_ids.push(connect(&mut ari, peer));
+    }
+    for (i, id) in peer_ids.iter().enumerate() {
+        let chat = ok(&mut ari, "chat_create", json!({"peer_id":id}))["id"].clone();
+        ok(
+            &mut ari,
+            "chat_send",
+            json!({"id":chat,"text":format!("hello {i}")}),
+        );
+    }
+    for name in ["Supper club", "Climbing"] {
+        let group = ok(
+            &mut ari,
+            "group_create",
+            json!({"name":name,"members":peer_ids[..3]}),
+        )["id"]
+            .clone();
+        ok(
+            &mut ari,
+            "chat_send",
+            json!({"id":group,"text":format!("welcome to {name}")}),
+        );
+    }
+    let chats = ids(&ok(&mut ari, "chats", json!({})));
+    assert_eq!(chats.len(), 7);
+    // The phone maintained every chat before the watch existed (its regular pass).
+    for chat in &chats {
+        ok(&mut ari, "group_maintain", json!({"id":chat}));
+    }
+
+    let mut watch = pair(&s, &mut ari);
+
+    // The account's private name, picture and profile key on the watch.
+    let profile = ok(&mut watch, "profile", json!({}));
+    assert_eq!(profile["shared"]["name"], "Ari Private", "{profile}");
+    assert_eq!(
+        watch.profile_image("me", "private", "small").unwrap(),
+        own_small
+    );
+    let code = ok(&mut watch, "connection_code", json!({}));
+    assert_eq!(code["profile_key"], phone_key, "{code}");
+
+    // The watch reads every chat but can't send yet; the app keeps the text and waits.
+    let listed = ids(&ok(&mut watch, "chats", json!({})));
+    assert_eq!(listed.len(), 7);
+    let direct = chats[0].clone();
+    let refused = watch
+        .call(
+            "chat_send",
+            &json!({"id":direct,"text":"from the watch"}),
+            None,
+        )
+        .unwrap_err();
+    assert!(
+        format!("{refused:#}").contains("device_enrollment_pending"),
+        "{refused:#}"
+    );
+    let first = ok(&mut watch, "chats_enrol", json!({"ids":listed}));
+    assert_eq!(pending(&first).len(), 7, "{first}");
+    assert!(first["published"].as_u64().unwrap() >= 6, "{first}");
+
+    // One maintenance pass of the phone (forced right after the approval) adds it everywhere.
+    let mut added = 0;
+    for chat in &chats {
+        if ok(&mut ari, "group_maintain", json!({"id":chat}))["changed"] == true {
+            added += 1;
+        }
+    }
+    assert_eq!(added, 7);
+    let joined = ok(&mut watch, "chats_enrol", json!({"ids":listed}));
+    assert!(pending(&joined).is_empty(), "{joined}");
+    assert_eq!(joined["joined"].as_array().unwrap().len(), 7, "{joined}");
+    for chat in &listed {
+        assert_eq!(
+            ok(&mut watch, "chat_live_state", json!({"id":chat}))["live_state"],
+            "ready"
+        );
+    }
+
+    // The text that waited goes out (the app resends it), in direct and group chats alike.
+    ok(
+        &mut watch,
+        "chat_send",
+        json!({"id":direct,"text":"from the watch"}),
+    );
+    let got = ok(&mut peers[0], "chat_messages", json!({"id":direct}));
+    assert!(got.to_string().contains("from the watch"), "{got}");
+    let group = chats.last().unwrap().clone();
+    ok(
+        &mut watch,
+        "chat_send",
+        json!({"id":group,"text":"watch in the group"}),
+    );
+    let got = ok(&mut peers[1], "chat_messages", json!({"id":group}));
+    assert!(got.to_string().contains("watch in the group"), "{got}");
+}
+
+/// More chats than one top-up covers: every pass of the phone adds the watch to as many chats
+/// as it has packages, and the watch keeps up, so it is in all of them after a few passes (it
+/// used to gain one chat per pass).
+#[test]
+fn a_paired_device_catches_up_on_more_chats_than_one_top_up() {
+    let s = system();
+    let mut ari = account(&s, "ari_many");
+    let mut peers: Vec<AppleCore> = (0..3).map(|i| account(&s, &format!("many_{i}"))).collect();
+    let mut peer_ids = vec![];
+    for peer in peers.iter_mut() {
+        peer_ids.push(connect(&mut ari, peer));
+    }
+    // 20 group chats (more than the 16 packages a device keeps while it waits).
+    for i in 0..20 {
+        let group = ok(
+            &mut ari,
+            "group_create",
+            json!({"name":format!("Group {i}"),"members":[peer_ids[i % 3]]}),
+        )["id"]
+            .clone();
+        ok(&mut ari, "chat_send", json!({"id":group,"text":"hi"}));
+    }
+    let mut watch = pair(&s, &mut ari);
+    let listed = ids(&ok(&mut watch, "chats", json!({})));
+    assert_eq!(listed.len(), 20);
+    let mut left = listed.len();
+    for _pass in 0..4 {
+        left = pending(&ok(&mut watch, "chats_enrol", json!({"ids":listed}))).len();
+        if left == 0 {
+            break;
+        }
+        for chat in &listed {
+            ok(&mut ari, "group_maintain", json!({"id":chat}));
+        }
+    }
+    assert_eq!(left, 0, "the watch waits for {left} chats");
+}

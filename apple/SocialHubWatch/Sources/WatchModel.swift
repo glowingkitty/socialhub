@@ -119,6 +119,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     var fixturePrompt: ProfileReason?
     @ObservationIgnored private var fixtureWaiting: [CheckedContinuation<Bool, Never>] = []
     @ObservationIgnored private var saveTask: Task<Void, Never>?
+    @ObservationIgnored private var ownIdentityLoaded = false
 
     override init() {
         let arguments = ProcessInfo.processInfo.arguments
@@ -268,6 +269,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
                 try await live.refreshFeed()
                 try await live.refreshEvents()
                 if let contacts = try? await live.loadContacts() { state.contacts = contacts }
+                await refreshOwnIdentity(live)
             }
             mirrorLive()
         } catch {
@@ -292,6 +294,15 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
                   let value = try? JSONDecoder().decode(JSONValue.self, from: data) {
             spaces = (value["spaces"].array ?? []).compactMap(SpaceViews.item)
         }
+    }
+
+    /// Your private name, about and pictures from the account (a paired watch showed the
+    /// username and an initial). Once per launch; pairing loads them too (LivePairing).
+    private func refreshOwnIdentity(_ live: LiveSession) async {
+        guard !ownIdentityLoaded else { return }
+        ownIdentityLoaded = true
+        await live.refreshOwnInterests()
+        await live.refreshOwnProfileImages()
     }
 
     /// iOS `AppModel.mirrorLive`: live people, chats, posts and events into the state.
@@ -1001,6 +1012,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
 
     private func forgetAccount() {
         EncryptedWatchCache.clear()
+        ownIdentityLoaded = false
         state = repository.loadState()
         state.posts.removeAll { $0.authorId == state.me.id }
         mirrorLive()

@@ -46,6 +46,10 @@ extension LiveSession {
         let status = try await call("pairing_finish", ["password": .string(UUID().uuidString + UUID().uuidString)])
         adopt(CoreStatus(status))
         guard isSignedIn else { throw CoreError("pairing_failed") }
+        // The account's private name, about and pictures on this new device (a paired watch
+        // showed the username and an initial).
+        await refreshOwnInterests()
+        await refreshOwnProfileImages()
     }
 
     public func lookupDevicePairing(_ value: String) async throws -> PairingApproval {
@@ -70,5 +74,7 @@ extension LiveSession {
 
     public func approveDevicePairing(_ approval: PairingApproval) async throws {
         _ = try await call("pairing_approve", ["pair_id": .string(approval.id), "receiving_public_key": .string(approval.key)])
+        // Add the new device to every chat soon (LiveEnrolment.swift).
+        maintainAfterPairing()
     }
 }
