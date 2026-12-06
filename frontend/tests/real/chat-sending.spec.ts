@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
 import { proofCaptions } from './proof';
-import { acceptProfileSheet, account, guestName, opened, showToCamera, signUp } from './backend';
+import { account, openAccount, signUp, type Account } from './backend';
 
 // Marco, 6 Dec 2026 (iOS, real account): a sent message showed up only after a long delay. Now it
 // is in the chat the moment Send is tapped, with "Sending…" → "Sent" under it, "Not sent · Retry"
@@ -11,18 +11,19 @@ import { acceptProfileSheet, account, guestName, opened, showToCamera, signUp } 
 const log = (page: Page) => page.getByRole('log', { name: 'Messages' });
 const bubbles = (page: Page, text: string) => log(page).getByText(text, { exact: true });
 
-async function connectByQr(owner: Page, friend: Page, friendName: string) {
-  await owner.getByRole('button', { name: 'Share your profile' }).first().click();
-  const qr = owner.getByRole('img', { name: 'Your SocialHub connection QR code' });
-  await expect(qr).toBeVisible({ timeout: 30_000 });
-  const png = Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64');
-  await friend.goto('/#people');
-  await opened(friend);
-  await showToCamera(friend, png);
-  await friend.getByRole('button', { name: 'Add contact', exact: true }).click();
-  await acceptProfileSheet(friend, friendName);
-  await friend.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
-  await showToCamera(friend, null);
+async function connect(sender: Page, recipient: Page, a: Account, b: Account) {
+  const sending = await openAccount(sender);
+  await sending.getByText('Connections and sharing', { exact: true }).click();
+  await sending.getByLabel('Find by username').fill(b.username);
+  await sending.getByRole('button', { name: 'Find people' }).click();
+  await sending.getByRole('button', { name: `Connect with ${b.username}` }).click();
+  await expect(sender.getByText(`Connection request sent to ${b.username}.`)).toBeVisible();
+  await sending.getByRole('button', { name: 'Close', exact: true }).click();
+  const receiving = await openAccount(recipient);
+  await receiving.getByText('Connections and sharing', { exact: true }).click();
+  await receiving.getByRole('button', { name: `Accept ${a.username}` }).click();
+  await expect(receiving.getByRole('button', { name: `Add ${a.username} to close friends` })).toBeVisible();
+  await receiving.getByRole('button', { name: 'Close', exact: true }).click();
 }
 
 /** Every API request (the core worker's too) waits `ms` first, like a phone on a mobile network. */
@@ -66,14 +67,17 @@ test('a sent message is in the chat at once, then Sent; a failed one says Not se
   test.setTimeout(300_000);
   const captions = proofCaptions(info);
   const a = account('sender');
-  const friendName = guestName('sendfren');
-  const friend = await browser.newPage();
+  const b = account('sendfren');
+  // Its own context: the sender's network delays and failures don't touch it.
+  const other = await browser.newContext();
+  const friend = await other.newPage();
   try {
     await signUp(page, a);
-    await connectByQr(page, friend, friendName);
+    await signUp(friend, b);
+    await connect(page, friend, a, b);
     await page.goto('/#chats');
     await page.getByRole('button', { name: 'Start a new chat' }).click();
-    await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(friendName) }).click({ timeout: 30_000 });
+    await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(b.username) }).click({ timeout: 30_000 });
     await log(page).waitFor();
 
     // Tap to bubble, with no added delay and with 150 ms per request (a phone on mobile data).
@@ -117,12 +121,12 @@ test('a sent message is in the chat at once, then Sent; a failed one says Not se
 
     // The friend gets each message exactly once, in order.
     await friend.goto('/#chats');
-    await friend.getByRole('button', { name: new RegExp(`^Open conversation with`) }).first().click();
+    await friend.getByRole('button', { name: new RegExp(`^Open conversation with ${a.username}`) }).first().click({ timeout: 45_000 });
     for (const text of ['Timing 0', 'Timing 150', 'Same bubble', 'Retry me']) {
       await expect(bubbles(friend, text)).toHaveCount(1, { timeout: 45_000 });
     }
   } finally {
     await captions.save();
-    await friend.close();
+    await other.close();
   }
 });

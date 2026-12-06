@@ -238,6 +238,13 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `<device>-light-live-chats-loading`; web reference: the `ChatListSkeleton` component preview and
   `frontend/tests/real/chat-list-cache.spec.ts`). Kit and kit tests compiled on Linux (`swift build
   --build-tests`); app, Watch and UI test files `swiftc -parse` only. No Apple tests on the Mac.
+- Sent messages at once (6 Dec 2026, mirrors web, docs/specs/chat-sending.md). New: kit
+  `LiveSendingTests` (the bubble is in the chat before the core answers, the core sends it under
+  the bubble's id and the server's copy replaces it in place; failure, "Not sent · Retry" and retry
+  with the same id; a lost answer never shows twice; quick sends stay in order; stickers; the
+  mirror keeps only the app's uploading media bubbles). Web reference: the `MessageStatus`
+  component preview and `frontend/tests/real/chat-sending.spec.ts`. Kit and kit tests compiled on
+  Linux; app and Watch files `swiftc -parse` only. No Apple tests on the Mac.
 - Post-quantum state in the UI (6 Dec 2026, mirrors web `b833e43b`, docs/reports/post-quantum.md
   §8). New: `EncryptionStateUITests` (incoming call in both states with screenshots
   `call-incoming-pq` / `call-incoming-classical`, the running call and Verify encryption; the
@@ -2692,6 +2699,18 @@ rows (Watch: "Loading chats…"). Bench at 60 ms RTT, 40 chats: list 2564 ms / 4
 web: same content, rules and states; allowed differences only (Keychain + file vs. IndexedDB +
 non-extractable WebCrypto key; "this device" storage). Not measured in the simulator (no Apple
 runs from the dev server); the os log category `chat-list` prints the times on the Mac.
+
+## Sent messages appear at once (6 Dec 2026)
+
+Marco (iOS, real account): a sent message showed up only after a long delay. Now `LiveSession.send`
+and `sendSticker` insert the bubble (id: a lowercase UUID v4) before the core call, the core sends
+it under that id (`chat_send` `message_id`), and `readChat` swaps in the server's copy with the same
+id, so the bubble never jumps or doubles (`LiveSending.swift`). Under own bubbles
+`MessageStatusLine`: "Sending…", "Sent" (newest own message the server has) or "Not sent · Retry"
+with the reason (`AppModel.retryLive`); Watch the same under its bubbles. Failures no longer show a
+toast for texts; the bubble says it. Parity with web: same states, texts, order and retry; no
+allowed exception needed. Delivered/Read are not shown on web or Apple (no receipts yet).
+Details and before/after timing: docs/specs/chat-sending.md.
 
 ## Push notifications fixed (6 Dec 2026)
 
