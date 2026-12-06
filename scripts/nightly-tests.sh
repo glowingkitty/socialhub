@@ -36,8 +36,10 @@ while [[ $# -gt 0 ]]; do
 done
 
 mkdir -p "$state/runs"
-exec 9>"$state/lock"
-flock -n 9 || { echo "nightly: another run is in progress"; exit 0; }
+if [[ "${SOCIALHUB_NIGHTLY_LOCKED:-}" != 1 ]]; then  # the start script holds it already (fd 9)
+  exec 9>"$state/lock"
+  flock -n 9 || { echo "nightly: another run is in progress"; exit 0; }
+fi
 
 git -C "$src" fetch --quiet origin main
 sha="$(git -C "$src" rev-parse --verify "$revision^{commit}")"

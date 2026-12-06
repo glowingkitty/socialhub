@@ -5,6 +5,11 @@
 set -euo pipefail
 main="${SOCIALHUB_MAIN_CHECKOUT:-$HOME/projects/socialhub}"
 src="$main/.local/nightly/src"
+mkdir -p "$main/.local/nightly"
+# Same lock as scripts/nightly-tests.sh, taken before the worktree changes under a running run.
+exec 9>"$main/.local/nightly/lock"
+flock -n 9 || { echo "nightly: another run is in progress"; exit 0; }
+export SOCIALHUB_NIGHTLY_LOCKED=1
 git -C "$main" fetch --quiet origin main
 if [[ ! -e "$src/.git" ]]; then
   git -C "$main" worktree prune
