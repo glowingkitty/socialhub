@@ -18,6 +18,8 @@ fn system() -> System {
         s.csam.hash_providers = vec!["mock".into()];
         s.csam.classifier = "mock".into();
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+        // A real account's many groups, made within a minute here.
+        s.limits.account.groups = socialhub_server::limits::Window::new(None, None, None);
     })
 }
 
