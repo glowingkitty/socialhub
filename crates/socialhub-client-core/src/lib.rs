@@ -2714,6 +2714,26 @@ mod tests {
     use std::sync::{Arc, Mutex};
 
     #[test]
+    fn a_post_whose_author_committed_to_another_key_is_refused() {
+        let key = json!(encoded([5u8; 32]));
+        let good = socialhub_crypto::post_key_commitment(&[5u8; 32], "p1");
+        assert!(check_key_commitment(&json!({"post_id":"p1","key_commitment":good}), &key).is_ok());
+        assert!(
+            check_key_commitment(&json!({"post_id":"p1"}), &key).is_ok(),
+            "legacy post"
+        );
+        let wrong = socialhub_crypto::post_key_commitment(&[6u8; 32], "p1");
+        let err = check_key_commitment(&json!({"post_id":"p1","key_commitment":wrong}), &key)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("key_commitment_mismatch"), "{err}");
+        assert!(
+            check_key_commitment(&json!({"post_id":"p2","key_commitment":good}), &key).is_err(),
+            "another post's commitment"
+        );
+    }
+
+    #[test]
     fn voice_transcripts_are_bounded_and_optional() {
         assert!(transcript_ok(&Value::Null));
         assert!(transcript_ok(&json!({"text": "Bis gleich!", "lang": "de"})));

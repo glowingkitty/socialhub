@@ -161,7 +161,7 @@ fn a_reporter_cannot_add_text_or_pictures_to_a_post_report() {
     assert_eq!(r["restricted"], false, "{r}");
     assert_eq!(
         s.json(&format!(
-            "SELECT evidence->>'evidence' AS e FROM reports WHERE target_id='{public}'"
+            "SELECT evidence->'evidence' FROM reports WHERE target_id='{public}'"
         )),
         json!("stored_public")
     );
@@ -271,7 +271,10 @@ fn readers_refuse_a_post_whose_author_committed_to_another_key() {
     let post = id(&alice.post("hello", "met", None).unwrap());
     let mut record = bob.get(&format!("/posts/{post}")).unwrap();
     assert!(bob.post_key(&record).is_ok());
+    // The commitment is signed and bound into the encryption context: changing it in transit
+    // makes the post unreadable. (An author who seals with a wrong commitment from the start is
+    // caught by the commitment check itself: client-core `check_key_commitment` unit test.)
     record["header"]["key_commitment"] = json!(STANDARD.encode([1u8; 32]));
-    let err = bob.post_key(&record).unwrap_err().to_string();
-    assert!(err.contains("key_commitment_mismatch"), "{err}");
+    assert!(bob.post_key(&record).is_err());
+    assert!(bob.read_post(&record).is_err());
 }
