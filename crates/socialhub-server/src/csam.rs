@@ -265,9 +265,61 @@ pub async fn handle_match(
     Ok(id)
 }
 
+/// Handle a match in unverified pictures a reporter's device supplied (a chat message, a
+/// profile, a message request): nothing proves who sent them, so nobody is suspended and the
+/// reported account is not treated as the source. The record names the reporter first (they
+/// supplied the material) and the reported account second, waits for a person (`to_review`)
+/// and keeps only hashes like every match. Returns the record id.
+pub async fn handle_unverified(
+    state: &AppState,
+    reporter: &str,
+    reported: Option<&str>,
+    target_kind: &str,
+    report: &str,
+    images: &[Image],
+    outcome: &Outcome,
+) -> Result<String> {
+    let id = uuid::Uuid::new_v4().to_string();
+    let now = state.now();
+    let hashes: Vec<String> = images
+        .iter()
+        .map(|image| format!("{:x}", Sha256::digest(&image.bytes)))
+        .collect();
+    sqlx::query("INSERT INTO csam_reports(id,account_id,related_account_id,verified,context,reference,provider,detail,image_hashes,objects,status,created_at,retain_until)VALUES($1,$2,$3,false,'report_unverified',$4,$5,$6,$7,$8,'to_review',$9,$10)")
+        .bind(&id).bind(reporter).bind(reported).bind(report)
+        .bind(&outcome.provider).bind(&outcome.detail).bind(&hashes).bind(images.len() as i32)
+        .bind(now).bind(now + chrono::Duration::days(state.settings.csam.report_days))
+        .execute(&state.pool).await?;
+    let body = format!(
+        "Pictures a reporter's device supplied with a {} report matched known child sexual abuse material ({}).\n\nThis evidence is UNVERIFIED: it was not checked against content the server stores, so it does not show who sent it. Nobody was suspended automatically. Nothing was stored, only the hashes.\n\nRecord: {id}\nReporter (supplied the pictures): {reporter}\nReported account: {}\nReport: {report}\n\nA person must review it now (docs/reports/moderation-and-csam.md \"Reporting runbook\"):\n  socialhub-server moderation csam-reports\n  socialhub-server moderation account <id>\n  socialhub-server moderation csam-reported {id} --reference <authority report id>\n",
+        target_kind.replace('_', " "),
+        outcome.provider.as_deref().unwrap_or("hash match"),
+        reported.unwrap_or("unknown"),
+    );
+    if let Some(to) = state.settings.moderation.admin_email.clone() {
+        let subject_line = format!(
+            "{}: URGENT unverified CSAM match in a report, review required",
+            state.settings.product_name
+        );
+        if let Err(e) = crate::api::deliver_email(
+            state,
+            &to,
+            &subject_line,
+            &body,
+            &uuid::Uuid::new_v4().to_string(),
+            json!({"email":to,"subject":subject_line,"body":body,"kind":"csam","report":id,"account":reporter}),
+        )
+        .await
+        {
+            eprintln!("CSAM admin notification failed: {}", e.detail);
+        }
+    }
+    Ok(id)
+}
+
 /// Admin: CSAM reports (metadata only; no content is ever stored).
 pub async fn reports(state: &AppState) -> anyhow::Result<Vec<Value>> {
-    Ok(sqlx::query_scalar("SELECT json_build_object('id',id,'account',account_id,'context',context,'reference',reference,'provider',provider,'status',status,'images',objects,'created_at',created_at,'reported_at',reported_at,'authority_reference',authority_reference) FROM csam_reports ORDER BY created_at DESC")
+    Ok(sqlx::query_scalar("SELECT json_build_object('id',id,'account',account_id,'related_account',related_account_id,'verified',verified,'context',context,'reference',reference,'provider',provider,'status',status,'images',objects,'created_at',created_at,'reported_at',reported_at,'authority_reference',authority_reference) FROM csam_reports ORDER BY created_at DESC")
         .fetch_all(&state.pool)
         .await?)
 }

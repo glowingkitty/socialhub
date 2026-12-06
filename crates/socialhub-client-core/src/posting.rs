@@ -18,7 +18,9 @@ impl<T: Transport> Client<T> {
         ensure!(header["visibility"] == "private", "public_post_has_no_key");
         if header["epoch_id"].is_null() {
             // A private event for invited connections (items.rs).
-            return self.invited_key(record);
+            let key = self.invited_key(record)?;
+            crate::check_key_commitment(header, &key)?;
+            return Ok(key);
         }
         let mut context = header.clone();
         let o = context.as_object_mut().context("invalid_record")?;
@@ -32,11 +34,13 @@ impl<T: Transport> Client<T> {
             None => text(&header["author_id"])?.to_owned(),
         };
         let epoch_key = self.audience_key(text(&header["epoch_id"])?, &owner)?;
-        Ok(crypto(
+        let key = crypto(
             json!({"key":epoch_key,"envelope":record["wrapped_key"],"context":purpose("post-key",context)}),
             "open",
         )?["plaintext"]
-            .clone())
+            .clone();
+        crate::check_key_commitment(header, &key)?;
+        Ok(key)
     }
 
     /// One page of a person's posts as this account may see them (own posts include their
@@ -389,6 +393,7 @@ impl<T: Transport> Client<T> {
             let o = context.as_object_mut().context("invalid_record")?;
             o.remove("payload_digest");
             o.remove("key_digest");
+            crate::check_key_commitment(header, key).context("share_link_expired")?;
             let opened = crypto(
                 json!({"key":key,"envelope":record["payload"],"context":purpose("post-body",context)}),
                 "open",

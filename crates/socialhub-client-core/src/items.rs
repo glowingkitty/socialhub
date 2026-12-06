@@ -306,10 +306,15 @@ impl<T: Transport> Client<T> {
             None
         };
         let private = audience != "public";
-        let context = json!({"v":1,"post_id":id,"author_id":self.account["id"],"parent_id":null,"root_id":id,"visibility":if private {"private"} else {"public"},"epoch_id":epoch.as_ref().map(|e|e["id"].clone()),"kind":kind,"revision":revision});
+        let mut context = json!({"v":1,"post_id":id,"author_id":self.account["id"],"parent_id":null,"root_id":id,"visibility":if private {"private"} else {"public"},"epoch_id":epoch.as_ref().map(|e|e["id"].clone()),"kind":kind,"revision":revision});
         let mut invites = vec![];
         let (body, wrapper) = if private {
             let key = crypto(json!({}), "random_key")?["key"].clone();
+            // The key commitment ("seal"): signed in the header and bound into the encryption
+            // context, so a report's disclosed key can be checked (docs/specs/report-evidence.md).
+            context["key_commitment"] =
+                crypto(json!({"key":key,"post_id":id}), "post_key_commitment")?["commitment"]
+                    .clone();
             let body = crypto(
                 json!({"key":key,"plaintext":encoded(canonical(&payload)?),"context":purpose("post-body",context.clone())}),
                 "seal",

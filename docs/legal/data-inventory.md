@@ -202,7 +202,7 @@ Basis: Contract.
 | **[branch]** `rejected_posts` | full rejected public post, media refs, verdict | 90 days, longer while a strike it caused is active | LI |
 | `rejected_attempts` | account, time, category, the attempted post's opaque id (no content), the strike it counted towards | 30 days (counts for 7: 3 within 7 days are one strike) | LI |
 | `moderation_notices` | account, hidden post or comment id, category, generic reason, strike, sent/seen times (no content, never the reporter) | 90 days | LI; DSA Art. 17 |
-| `csam_reports` (no content stored, ever) | account, context, reference, provider, image SHA-256s, status, `retain_until` | deleted after `retain_until` once reported; never automatically while unreported | Legal (Art. 18 DSA) / LI |
+| `csam_reports` (no content stored, ever) | account (for an unverified match in report pictures: the reporter), the reported account (`related_account_id`), `verified`, context, reference, provider, image SHA-256s, status, `retain_until` | deleted after `retain_until` once reported; never automatically while unreported | Legal (Art. 18 DSA) / LI |
 
 Access: operators (moderation CLI), and for reports the decision is shown to the parties.
 

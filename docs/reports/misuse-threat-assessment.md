@@ -9,6 +9,10 @@ and the top 10 was re-checked on `origin/main` at `b8acf8dd` (6 December 2026); 
 `b8acf8dd` for those, elsewhere they may be off by a few lines. Production was not touched.
 Paths are relative to the repo root; `srv/` means `crates/socialhub-server/src/`.
 
+**Update, 6 Dec 2026:** Marco approved improvement 1. It is implemented together with a key
+commitment for encrypted posts, see [report-evidence.md](../specs/report-evidence.md); chat
+franking is planned there. Improvements 2–10 wait for Marco's decision.
+
 A short PDF summary with the top 10 is in
 [misuse-threat-assessment-summary.pdf](misuse-threat-assessment-summary.pdf).
 

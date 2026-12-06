@@ -348,11 +348,15 @@ other. That category is stored with the report (the DSA reason). Older clients m
 
 - Public post: the server uses its stored plaintext.
 - Met or close-friends post or comment: the reporter's client discloses that **one post's content
-  key**. The server opens the stored, author-signed ciphertext with it, so the evidence is
-  verified and no audience key leaves a device. The media manifests inside the body let the
-  server decrypt that post's photos for the check.
-- Profile or chat message: the reporter's plaintext (unverified, so never a strike; a removal
-  needs a person; message franking is open).
+  key**. The server checks it against the author's signed key commitment, then opens the stored,
+  author-signed ciphertext with it, so the evidence is verified and no audience key leaves a
+  device. The media manifests inside the body let the server decrypt that post's photos for the
+  check. A post report carries nothing else: text or pictures with it are refused.
+- Profile, chat message or message request: the reporter's plaintext and pictures (unverified,
+  so never a strike, removal or suspension; a known-CSAM match in them goes to a person with the
+  reporter named first). Chat franking is planned.
+
+See [report-evidence.md](report-evidence.md) for the rule and the key commitment.
 
 **The answer comes at once.** The content is checked right away, with the reporter's category as
 a hint ("Reported as: …"), and the response says within seconds:

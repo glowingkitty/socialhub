@@ -14,6 +14,7 @@ use chacha20poly1305::{
 };
 use ed25519_dalek::{Signer, SigningKey, VerifyingKey};
 use hkdf::Hkdf;
+use hmac::{Hmac, Mac};
 use hpke::{kem::X25519HkdfSha256, Deserializable, Kem, Serializable};
 use rand::{rngs::OsRng, RngCore};
 use rand09::TryRngCore;
@@ -42,6 +43,29 @@ fn key32(value: &Value, name: &str) -> Result<Zeroizing<[u8; 32]>> {
             .try_into()
             .map_err(|_| anyhow::anyhow!("invalid_key"))?,
     ))
+}
+/// The key commitment ("seal") of an end-to-end encrypted post (docs/specs/report-evidence.md):
+/// HMAC-SHA256 keyed with the post's content key over a domain label and the post id. The author's
+/// client puts it in the signed header, so the server can later check that a content key a
+/// reporter discloses is the key the author sealed the post with, before it opens the stored
+/// ciphertext. XChaCha20-Poly1305 alone is not key-committing; this makes the evidence unique.
+/// It reveals nothing about the content: the content key is random and never leaves a device
+/// except in a report.
+pub fn post_key_commitment(key: &[u8], post_id: &str) -> String {
+    b64(commitment_mac(key, post_id).finalize().into_bytes())
+}
+/// Constant-time check of a disclosed post content key against its stored commitment.
+pub fn verify_post_key_commitment(key: &[u8], post_id: &str, commitment: &str) -> bool {
+    let Ok(tag) = STANDARD.decode(commitment) else {
+        return false;
+    };
+    key.len() == 32 && commitment_mac(key, post_id).verify_slice(&tag).is_ok()
+}
+fn commitment_mac(key: &[u8], post_id: &str) -> Hmac<Sha256> {
+    let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(key).expect("HMAC takes any key length");
+    mac.update(b"socialhub/post-key-commitment/v1\0");
+    mac.update(post_id.as_bytes());
+    mac
 }
 /// Check a registration nonce against a domain-separated SHA-256 work target.
 pub fn registration_work(challenge_id: &str, nonce: &str, counter: u64, bits: u8) -> bool {
@@ -220,6 +244,9 @@ pub fn request(value: &Value) -> Result<Value> {
         ),
         "open" => Ok(
             json!({"plaintext":b64(open(key32(value,"key")?.as_ref(),&value["envelope"],&value["context"])?)}),
+        ),
+        "post_key_commitment" => Ok(
+            json!({"commitment":post_key_commitment(key32(value,"key")?.as_ref(),string(value,"post_id")?)}),
         ),
         "password_wrap" => wrap_password(
             &bytes(value, "key")?,
@@ -542,5 +569,37 @@ pub mod stream {
             assert_eq!(chunk_count(CHUNK_SIZE as u64 + 1), 2);
             assert_eq!(ciphertext_size(10), 26);
         }
+    }
+}
+
+#[cfg(test)]
+mod commitment_tests {
+    use super::*;
+
+    #[test]
+    fn a_post_key_commitment_binds_the_key_and_the_post() {
+        let key = [7u8; 32];
+        let c = post_key_commitment(&key, "post-a");
+        assert!(verify_post_key_commitment(&key, "post-a", &c));
+        assert!(
+            !verify_post_key_commitment(&[8u8; 32], "post-a", &c),
+            "other key"
+        );
+        assert!(
+            !verify_post_key_commitment(&key, "post-b", &c),
+            "other post"
+        );
+        assert!(
+            !verify_post_key_commitment(&key[..16], "post-a", &c),
+            "short key"
+        );
+        assert!(
+            !verify_post_key_commitment(&key, "post-a", "not base64!"),
+            "garbage"
+        );
+        let via_request =
+            request(&json!({"op":"post_key_commitment","key":b64(key),"post_id":"post-a"}))
+                .unwrap();
+        assert_eq!(via_request["commitment"], c);
     }
 }
