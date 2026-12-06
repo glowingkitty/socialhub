@@ -2196,6 +2196,20 @@ impl<T: Transport> Client<T> {
             }
         }
         let synced = self.sync_chat(chat_id)?;
+        // Already on the server: a background outbox retry (maintain_group) finished it after the
+        // app showed "Not sent". Encrypting it again would be a second ciphertext under the same
+        // id, which the server refuses (409 idempotency_conflict).
+        if let Some(id) = chosen.as_deref() {
+            let mine = &self.account["id"];
+            if let Some(sent) = self.state["history"][chat_id].as_array().and_then(|all| {
+                all.iter()
+                    .find(|m| m["id"] == id && m["sender_id"] == *mine)
+            }) {
+                return Ok(
+                    json!({"id":id,"sequence":sent["sequence"],"created_at":sent["created_at"]}),
+                );
+            }
+        }
         let state = self.state["groups"][chat_id].clone();
         ensure!(!state.is_null(), "device_enrollment_pending");
         let mut info = self.get(&format!("/chats/{chat_id}"))?;

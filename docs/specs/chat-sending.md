@@ -31,7 +31,8 @@ showed. Media already had a local "sending" bubble; texts and stickers did not.
    - `Not sent · Retry` with the reason when it failed. Retry sends the same message (same id)
      again. If the first try reached the server but its answer was lost, the core finishes the
      waiting outbox entry instead of posting a second message; the server answers a repeat of the
-     same id as a duplicate.
+     same id as a duplicate. If a background retry (group upkeep on a poll) already delivered it,
+     Retry finds it in the chat and just confirms it: never a second encryption under that id.
    Photos, videos, voice messages and files keep their own progress and retry in the grid.
 5. **Order.** Messages sent quickly one after another stay in the order tapped; the core sends
    them in that order.

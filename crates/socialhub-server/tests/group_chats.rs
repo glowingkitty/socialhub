@@ -550,6 +550,19 @@ fn a_sent_message_keeps_the_apps_id_and_a_retry_never_duplicates_it() {
         fourth.as_str()
     );
 
+    // Lost, then a background retry (group maintenance on a poll) delivers it before the person
+    // taps Retry: Retry answers with the message that is there, never a second ciphertext.
+    let fifth = uuid::Uuid::new_v4().to_string();
+    alice.transport.lose_response = Some(("POST".into(), format!("/chats/{chat}/messages")));
+    alice.set_next_message_id(Some(&fifth)).unwrap();
+    assert!(alice.send_chat(&chat, "five").is_err());
+    alice.maintain_group(&chat).unwrap();
+    alice.set_next_message_id(Some(&fifth)).unwrap();
+    assert_eq!(
+        alice.send_chat(&chat, "five").unwrap()["id"],
+        fifth.as_str()
+    );
+
     let history = bob.history(&chat).unwrap();
     let ids: Vec<&str> = history
         .as_array()
@@ -563,10 +576,14 @@ fn a_sent_message_keeps_the_apps_id_and_a_retry_never_duplicates_it() {
             first.as_str(),
             second.as_str(),
             third.as_str(),
-            fourth.as_str()
+            fourth.as_str(),
+            fifth.as_str()
         ]
     );
-    assert_eq!(texts(&mut bob, &chat), ["one", "two", "three", "four"]);
+    assert_eq!(
+        texts(&mut bob, &chat),
+        ["one", "two", "three", "four", "five"]
+    );
 }
 
 fn seen(c: &mut Sdk, chat: &str, other: &Sdk) -> (Value, Value) {
