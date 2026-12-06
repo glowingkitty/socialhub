@@ -88,7 +88,7 @@ done
 free_gb="$(df -g "$HOME" | awk 'NR==2 {print $4}')"
 if (( free_gb < 30 )); then
   echo "[mac] only ${free_gb} GiB free: running the safe disk cleanup"
-  SOCIALHUB_KEEP_TESTFLIGHT_BUILD="$keep" apple/scripts/mac-free-space.sh --target-gb 40 --minimum-gb 10 | tee "$out/free-space.log" || true
+  SOCIALHUB_KEEP_TESTFLIGHT_BUILD="$keep" SOCIALHUB_CURRENT_RUN_DIR="$PWD/$out" apple/scripts/mac-free-space.sh --target-gb 40 --minimum-gb 10 | tee "$out/free-space.log" || true
 fi
 core=apple/build/core/SocialHubCore.xcframework
 if [[ -n "$keep" && -d "$core/watchos-arm64-simulator" ]]; then

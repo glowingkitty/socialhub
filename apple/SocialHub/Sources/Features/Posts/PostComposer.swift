@@ -25,6 +25,8 @@ import UniformTypeIdentifiers
 import SocialHubKit
 #if os(iOS)
 import UIKit
+#else
+import AppKit
 #endif
 
 /// Dimmed + blurred backdrop with a centred 25pt card (web `.modal-backdrop` / `.modal`).
@@ -123,8 +125,6 @@ struct PostComposer: View {
     @State private var textOverflows = false
     @State private var items: [PhotosPickerItem] = []
     @State private var frame = CGRect.zero
-    /// Whether the composer is in the scroll view's visible part (see onScrollVisibilityChange).
-    @State private var scrolledIn = true
     @FocusState private var textFocused: Bool
 
     private typealias Picker = PostComposerModel.Picker
@@ -269,15 +269,11 @@ struct PostComposer: View {
         .onChange(of: pageTap) { _, tap in
             if let tap, !frame.contains(tap.point) { leaveInput("tap \(Int(tap.point.x)),\(Int(tap.point.y)) outside \(Int(frame.minY))-\(Int(frame.maxY))") }
         }
-        // Opening a tall picker on a phone briefly reports the composer as scrolled away; only a
-        // composer that stays out of view closes its input and picker.
+        // Scrolled out of view (web IntersectionObserver): the keyboard and an open picker close. A
+        // tall picker opening on a phone briefly reports the composer as scrolled away while it is
+        // still on screen; that report is ignored.
         .onScrollVisibilityChange(threshold: 0.01) { visible in
-            scrolledIn = visible
-            guard !visible else { return }
-            Task { @MainActor in
-                try? await Task.sleep(for: .milliseconds(500))
-                if !scrolledIn { leaveInput("scrolled away") }
-            }
+            if !visible, !Self.onScreen(frame) { leaveInput("scrolled away") }
         }
         .onChange(of: textFocused) { _, focused in
             if focused && composer.standing == nil { Task { await composer.loadStanding() } }
@@ -314,6 +310,16 @@ struct PostComposer: View {
     }
 
     // MARK: Parts
+
+    /// Whether a global frame still overlaps the screen (window on the Mac).
+    private static func onScreen(_ frame: CGRect) -> Bool {
+        #if os(iOS)
+        let bounds = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.bounds }.first ?? .zero
+        #else
+        let bounds = NSApp.keyWindow?.contentView?.bounds ?? .zero
+        #endif
+        return !frame.isEmpty && frame.intersects(bounds)
+    }
 
     /// UI tests only: what opened and closed the pickers.
     private var pickerTrace: String {
