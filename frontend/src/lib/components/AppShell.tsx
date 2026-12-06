@@ -90,6 +90,7 @@ import SpacesPage from "#lib/pages/SpacesPage";
 import ChatsPage from "#lib/pages/ChatsPage";
 import PeoplePage from "#lib/pages/PeoplePage";
 import { panels, openPanel, closePanel, panelFromUrl, historyBackLabel, setPanelNamer, type Panel } from "#lib/panels";
+import { openAuthorPosts } from "#lib/author-profile";
 import { errorCode, friendlyError } from "#lib/backend/errors";
 import type { ProfileReason } from "#lib/local-profile";
 import { ownPostTarget } from "#lib/own-post-route";
@@ -1331,7 +1332,7 @@ export default function AppShell({
                         post={(guestAccount ? undefined : demo.posts.find((post) => post.id === panel.id && canViewPost(post, personById(post.authorId), demo.me.id))) ?? fillerPostById(panel.id)}
                         backLabel={detailBackLabel}
                         onBack={closePanel}
-                        onAuthor={(id) => openPanel({ kind: "profile", id }, { preserveParent: true })}
+                        onAuthor={(id) => void openAuthorPosts(id, { preserveParent: true })}
                       />
                     ) : panel.kind === "event" ? (
                       <>

@@ -332,7 +332,7 @@ struct PostCard: View {
             .layoutPriority(1)
             .disabled(authorTarget(item).isEmpty)
             .accessibilityLabel(headerLabel(item, time: time))
-            .accessibilityHint(authorTarget(item).isEmpty ? "" : "Opens the author's profile")
+            .accessibilityHint(authorTarget(item).isEmpty ? "" : "Opens the author's profile on its Posts tab")
             .accessibilityIdentifier("post-author-\(item.id)")
             if ownIcons { PostOwnIconButtons(post: item, openShare: { if panel != .share { toggle(.share) } }) }
             Spacer(minLength: 0)

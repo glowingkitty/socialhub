@@ -84,6 +84,13 @@ export const STATES = [
   { id: "post-author-profile", hash: "posts", fresh: true, devices: composerDevices,
     steps: [{ click: '[data-post-id="drawing"] button.author', waitFor: ".profile-posts-content .post-grid-tile" }],
     measure: [".portrait-wrap", ".header-bg", ".profile-header h1", ".profile-posts-content", ".post-grid-tile"] },
+  // Owner (6 Dec 2026): a post's picture opens the profile on its Posts tab (PostAvatarTapUITests).
+  { id: "post-avatar-profile-posts", hash: "posts", fresh: true, devices: composerDevices,
+    steps: [{ click: '[data-post-id="craft-night"] button.author img.avatar', waitFor: '[role="tab"][aria-selected="true"]' }],
+    measure: [".profile-header h1", '[role="tab"][aria-selected="true"]', ".profile-posts-content"] },
+  { id: "latest-own-avatar-profile", hash: "posts", fresh: true, devices: composerDevices,
+    steps: [{ click: ".latest-own-row .latest-own-author", waitFor: '[role="tab"][aria-selected="true"]' }],
+    measure: [".profile-header h1", '[role="tab"][aria-selected="true"]', ".profile-posts-content"] },
   { id: "post-viewer-next", hash: "posts", fresh: true, devices: composerDevices,
     steps: [{ click: '[data-post-id="craft-night"] .media-button', waitFor: viewerStage },
       { click: 'role=button[name="Next media"]' }],

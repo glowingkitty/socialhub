@@ -6,6 +6,7 @@ import { REAL_BACKEND } from "#lib/backend";
 import { DEMO_TODAY, flatList, groupByNewest, postDate } from "#lib/list-groups";
 import { profileViewsOf } from "#lib/floating";
 import { openPanel } from "#lib/panels";
+import { openAuthorPosts } from "#lib/author-profile";
 import { useStore } from "#lib/store";
 import type { PostAudienceFilter } from "#lib/circles";
 import type { Post } from "#lib/types";
@@ -126,7 +127,7 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
         scope={`profile:${personId}`}
         top={hiddenPost ? <section className="hidden-post-pin" aria-label="Your hidden post" data-hidden-post={hiddenPost.id}>
           {nextStepText(standing) ? <p className="hidden-post-next" data-next-step>{nextStepText(standing)}</p> : null}
-          <PostCard post={hiddenPost} dummy={dummy} onAuthor={(id) => void openPanel({ kind: "profile", id })} />
+          <PostCard post={hiddenPost} dummy={dummy} onAuthor={(id) => void openAuthorPosts(id)} />
         </section> : visit ? <SharedVisitPost where="profile" /> : undefined}
         aiHidden={ai.hidden}
         groups={groups}
@@ -136,7 +137,7 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
         onCollapse={() => { view.map = false; }}
         onOpen={open}
         // The name and avatar always open the author's profile (owner, 30 Nov 2026), here too.
-        onAuthor={(id) => void openPanel({ kind: "profile", id })}
+        onAuthor={(id) => void openAuthorPosts(id)}
         onPins={(ids) => setCluster(ids)}
         empty={!posts.length ? <p className="empty">No posts to show yet.</p> : undefined}
       />
@@ -144,7 +145,7 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
         <PostSheet label={cluster.length === 1 ? "Post" : "Posts at this location"} closeLabel={cluster.length === 1 ? "Close post" : "Close posts"}
           onClose={() => setCluster([])}>
           {filtered.filter((post) => cluster.includes(post.id)).map((post) => (
-            <PostCard key={post.id} post={post} dummy={dummy} query={query} onAuthor={(id) => { setCluster([]); void openPanel({ kind: "profile", id }); }} />
+            <PostCard key={post.id} post={post} dummy={dummy} query={query} onAuthor={(id) => { setCluster([]); void openAuthorPosts(id); }} />
           ))}
         </PostSheet>
       ) : null}

@@ -236,6 +236,35 @@ final class WatchNavigationTests: XCTestCase {
         shot(app, "posts-place-map")
     }
 
+    // Owner (6 Dec 2026): the picture in "Your latest post" opens your profile with your posts;
+    // the rest of the row opens the post. A feed card's picture opens the author's Posts tab.
+    func testPostPicturesOpenProfilesAndTheRowOpensThePost() {
+        var app = launch(["-SHTab", "posts"])
+        let picture = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'watch-latest-own-author-'")).firstMatch
+        XCTAssertTrue(picture.waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(picture.frame.width, 44)
+        picture.tap()
+        XCTAssertTrue(element(app, "watch-own-profile-screen").waitForExistence(timeout: 4), "your profile with your posts")
+        shot(app, "posts-latest-own-avatar-profile")
+        app.terminate()
+
+        app = launch(["-SHTab", "posts"])
+        let row = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'watch-latest-own-' AND NOT identifier BEGINSWITH 'watch-latest-own-author-' AND NOT identifier == 'watch-latest-own-heading'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 10))
+        row.tap()
+        XCTAssertFalse(element(app, "watch-own-profile-screen").waitForExistence(timeout: 2), "the row opens the post, not the profile")
+        app.terminate()
+
+        app = launch(["-SHTab", "posts"])
+        let avatar = element(app, "watch-post-avatar-craft-night")
+        reveal(avatar, in: app)
+        XCTAssertEqual(avatar.label, "Open Marco’s profile")
+        avatar.tap()
+        let posts = app.buttons["Posts"].firstMatch
+        XCTAssertTrue(posts.waitForExistence(timeout: 4))
+        XCTAssertTrue(posts.isSelected, "the author's profile on its Posts tab")
+    }
+
     // The picture next to Share opens your own profile.
     func testOwnProfileFromSwitcher() {
         let app = launch(["-SHTab", "posts"])

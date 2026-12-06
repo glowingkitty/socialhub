@@ -87,37 +87,55 @@ struct WatchGroupHeading: View {
 }
 
 /// "Your latest post" as one compact row (iOS `LatestOwnRow`): your picture, the text cut to two
-/// lines with "time · place", and a square thumbnail when it has media. A tap opens it: media in
-/// the full-screen viewer, a text post with its comments.
+/// lines with "time · place", and a square thumbnail when it has media. The picture is its own
+/// tap target (owner, 6 Dec 2026): your profile with your posts. The rest opens the post: media
+/// in the full-screen viewer, a text post with its comments.
 struct LatestOwnRow: View {
     @Environment(WatchModel.self) private var model
     let post: Post
 
     var body: some View {
         let media = model.mediaPath(post) ?? (post.video != nil ? post.image : nil)
-        Button {
-            if media != nil { model.viewer = ViewerState(start: post.id) } else { model.path.append(.comments(post.id)) }
-        } label: {
-            HStack(spacing: 7) {
+        HStack(spacing: 0) {
+            NavigationLink(value: WatchRoute.profile) {
                 WatchAvatar(person: model.me, size: 30)
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(LatestOwnPosts.rowText(post)).font(WatchFont.lexend(13, .semibold)).lineLimit(2)
-                    Text(LatestOwnPosts.meta(post, now: Date())).font(WatchFont.small).foregroundStyle(WatchColor.muted).lineLimit(1)
-                }
-                Spacer(minLength: 0)
-                if let media {
-                    WatchPhoto(path: media, name: post.id, initials: false)
-                        .frame(width: 40, height: 40)
-                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-                }
+                    .padding(.leading, 8)
+                    .padding(.trailing, 7)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
             }
-            .foregroundStyle(WatchColor.ink)
-            .padding(8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .watchCard(radius: 16)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open your profile")
+            .accessibilityIdentifier("watch-latest-own-author-\(post.id)")
+            Button {
+                if media != nil { model.viewer = ViewerState(start: post.id) } else { model.path.append(.comments(post.id)) }
+            } label: {
+                HStack(spacing: 7) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(LatestOwnPosts.rowText(post)).font(WatchFont.lexend(13, .semibold)).lineLimit(2)
+                        Text(LatestOwnPosts.meta(post, now: Date())).font(WatchFont.small).foregroundStyle(WatchColor.muted).lineLimit(1)
+                    }
+                    Spacer(minLength: 0)
+                    if let media {
+                        WatchPhoto(path: media, name: post.id, initials: false)
+                            .frame(width: 40, height: 40)
+                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                    }
+                }
+                .foregroundStyle(WatchColor.ink)
+                .padding(.vertical, 8)
+                .padding(.trailing, 8)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Open your latest post" + (post.text.isEmpty ? "" : ": " + post.text))
+            .accessibilityIdentifier("watch-latest-own-\(post.id)")
         }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("watch-latest-own-\(post.id)")
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .watchCard(radius: 16)
     }
 }
 
@@ -134,7 +152,7 @@ struct PostCard: View {
             HStack(alignment: .top, spacing: 7) {
                 NavigationLink(value: authorRoute) { WatchAvatar(person: author, size: 32) }
                     .buttonStyle(.plain)
-                    .accessibilityLabel("Profile of \(author?.name ?? "the author")")
+                    .accessibilityLabel(post.authorId == "me" || post.authorId == model.state.me.id ? "Open your profile" : "Open \(author?.name ?? "the author")’s profile")
                     .accessibilityIdentifier("watch-post-avatar-\(post.id)")
                 VStack(alignment: .leading, spacing: 1) {
                     NavigationLink(value: authorRoute) {

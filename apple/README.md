@@ -205,6 +205,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Post author picture opens the Posts tab (6 Dec 2026, mirrors web `posts-avatar.spec.ts`). New UI
+  `PostAvatarTapUITests` (feed picture after About me was chosen → Posts tab, screenshot
+  `<device>-light-post-avatar-profile-posts`; "Your latest post" picture → own profile Posts tab,
+  `<device>-light-latest-own-avatar-profile`; the rest of the row opens the post) and Watch
+  `WatchNavigationTests.testPostPicturesOpenProfilesAndTheRowOpensThePost`. No Apple tests on the Mac.
 - Profile links (6 Dec 2026, mirrors web, docs/specs/profile-links.md). New: kit
   `ProfileLinksTests` (format and old `/i/` links, owner matching for `acct:`/`public-preview:`,
   inspect request with the code in the body only, problems and copy) and `LiveProfileLinksTests`
@@ -2819,6 +2824,19 @@ iPhone).
 Parity with web: same entry points, copy, guest card, rules and demo; allowed differences only:
 the avatar is a separate tap target hidden from VoiceOver like the web's `aria-hidden` avatar
 button, haptics on tap, and macOS presents the report dialog as a sheet.
+
+## Post author picture opens the Posts tab (6 Dec 2026)
+
+Owner: in Posts, tapping a post author's picture (or name) opens that person's profile with the
+Posts tab selected, never the post; the rest of the "Your latest post" row still opens the post.
+Web `frontend/src/lib/author-profile.ts` (`openAuthorPosts`), iOS/iPadOS/macOS
+`AppModel.openPostAuthor` (selects `.posts` in the remembered `profileViews`), `LatestOwnRow` is
+now two buttons side by side (`latest-own-author`, ≥44pt, "Open your profile"; `latest-own-row`
+opens the post). Watch: `LatestOwnRow` split the same way (picture → own profile with your posts);
+feed cards already had the picture and name as their own links, now labelled "Open <name>’s
+profile"; a person's Watch profile always opens on Posts. Grid tiles show no author picture on any
+platform, so there is nothing separate to tap there. Parity: same targets, copy and behaviour;
+allowed differences only (haptics on the iOS press style).
 
 ## Pending web changes
 
