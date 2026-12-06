@@ -268,7 +268,7 @@ fn jpeg(w: u32, h: u32, rgb: [u8; 3]) -> Vec<u8> {
 
 /// What opening Chats costs: the app's first poll before the list (names, connections,
 /// requests, contact and invite sync, message requests), then the list itself the old way
-/// (`chats` + one `group_info` per chat + each group photo) and with `chat_overview` (one
+/// (`chats` + one `group_info` per chat) and with `chat_overview` (one
 /// request), with and without the group records cached. BENCH_RTT_MS (default 60) is added to
 /// every request, like a phone on a mobile network; the `rtt 0` rows are the local work alone.
 fn chat_list(r: &mut Report, direct: u64, groups: u64) {
@@ -342,10 +342,14 @@ fn chat_list(r: &mut Report, direct: u64, groups: u64) {
             for chat in list["chats"].as_array().unwrap() {
                 c.group_info(chat["id"].as_str().unwrap()).unwrap();
             }
+        };
+        // Group photo thumbnails: before, every launch; now after the rows show, cached by version.
+        let (_, t, d) = measure(&mut owner, |c| {
             for chat in &photos {
                 c.group_photo(chat, "thumb").unwrap();
             }
-        };
+        });
+        r.net(s, n, &tag("group photo thumbnails"), d, t, None);
         let overview = |c: &mut Sdk| {
             let list = c.chat_overview().unwrap();
             let rows = list["chats"].as_array().unwrap();
@@ -357,9 +361,6 @@ fn chat_list(r: &mut Report, direct: u64, groups: u64) {
                     .count() as u64,
                 groups
             );
-            for chat in &photos {
-                c.group_photo(chat, "thumb").unwrap();
-            }
         };
         for cached in [false, true] {
             let label = if cached {

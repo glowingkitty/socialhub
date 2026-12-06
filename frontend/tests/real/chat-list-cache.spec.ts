@@ -98,8 +98,13 @@ test('the chat list shows from the encrypted cache before the sync answers, and 
     // Next visit with the sync held back: the row and its preview are there at once, no skeleton,
     // never "no chats".
     const hold = await holdChatSync(page.context());
+    const marks: string[] = [];
+    page.on('console', (message) => { if (message.text().startsWith('[socialhub-chat-list]')) marks.push(message.text()); });
     await page.reload();
     await expect(row(page, friendName)).toBeVisible({ timeout: 10_000 });
+    const drawn = await page.evaluate(() => performance.getEntriesByName('socialhub:chat-list:cache')[0]?.startTime ?? -1);
+    expect(drawn).toBeGreaterThanOrEqual(0);
+    console.log(`[chat-list timing] cached rows drawn at ${Math.round(drawn)} ms after navigation (sync held)`);
     await expect(row(page, friendName)).toContainText('Cached hello');
     await expect(noChats(page)).toHaveCount(0);
     await expect(skeleton(page)).toHaveCount(0);
@@ -108,6 +113,8 @@ test('the chat list shows from the encrypted cache before the sync answers, and 
     await hold.stop();
     await signedIn(page, a);
     await expect(row(page, friendName)).toContainText('Cached hello');
+    await expect.poll(() => marks.some((m) => m.includes('first sync')), { timeout: 45_000 }).toBe(true);
+    console.log(`[chat-list timing] ${marks.join(' | ')}`);
 
     // Sign-out leaves nothing behind.
     const sheet = await openAccount(page);

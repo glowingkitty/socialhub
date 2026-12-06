@@ -119,4 +119,31 @@ final class LiveGuestUITests: SocialHubUITestCase {
         let people = liveApp(section: "people")
         waitFor(people.buttons["guest-signup"])
     }
+
+    /// docs/specs/chat-list.md (web tests/real/chat-list-cache.spec.ts): an online guest's Chats
+    /// shows skeleton rows (`chats-loading`) until the first sync, never "No matching
+    /// conversations." before it; once the server confirmed an empty list, the empty state.
+    func testChatsNeverClaimEmptyBeforeTheFirstSync() {
+        let app = liveApp()
+        app.buttons["my-profile"].tap()
+        waitFor(any(app, "local-profile-title"))
+        acceptConsent(app, name: username)
+        waitFor(any(app, "own-profile"), timeout: 20)
+        app.terminate()
+
+        let chats = liveApp(section: "chats")
+        let loading = any(chats, "chats-loading")
+        let empty = any(chats, "chats-empty")
+        let deadline = Date().addingTimeInterval(30)
+        var captured = false
+        while Date() < deadline, !empty.exists {
+            if loading.exists {
+                XCTAssertFalse(empty.exists, "the empty state never shows next to the skeleton")
+                if !captured { captured = true; snapshot(chats, "\(device)-light-live-chats-loading") }
+            }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.05))
+        }
+        waitFor(empty, timeout: 30)
+        XCTAssertFalse(loading.exists)
+    }
 }

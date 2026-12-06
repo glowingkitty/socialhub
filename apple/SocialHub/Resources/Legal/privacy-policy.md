@@ -32,6 +32,7 @@ Most of SocialHub lives on your device:
 
 - your keys, which lock and unlock your encrypted data;
 - your contacts, notes, where you met people, your chats and messages, kept in an encrypted store;
+- a copy of your chat list (each chat's name, small picture, last message, unread count and order), encrypted with a key that stays on that device, so Chats opens at once; nothing in it is sent to us, and signing out deletes it;
 - your username and the date you accepted these terms;
 - your display settings, such as light or dark mode.
 - reminders: on Apple devices, the reminder notifications the app schedules, which show only the chat's or person's name ("Chat with Christopher is waiting for your reply"), never the message. On the web, if you allow notifications, a small reminder helper (a "service worker") and an encrypted list of your chat names, so a reminder can say who is waiting while SocialHub is closed. Signing out deletes them.
