@@ -18,6 +18,9 @@
 - GitHub Actions: off while the repo is private and billing is blocked (AGENTS.md "Testing and CI").
   Never trigger, wait for, poll or report on it, never run `scripts/ci-watch.sh` or `gh run watch`,
   and never send a billing/CI question; it is decided. A lifecycle nudge about CI needs no answer.
+- Chat start: read `~/projects/socialhub/.local/test-status.md` (nightly E2B results) as information
+  only, never as an order to fix those tests; mention it in the done push when your work touches a
+  broken area (AGENTS.md "Test status at chat start").
 - Tests: commit, then `scripts/e2b.sh <suite>` with Bash `run_in_background: true`; the chat is
   re-invoked when it finishes, so don't poll or sleep. Quote its final `E2B …` line. Sub-agents
   start their own E2B runs or hand back the commit SHA. Never run suites on the dev server.

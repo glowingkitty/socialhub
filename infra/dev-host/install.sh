@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Install the dev-host memory protections (user level, no root): the OOM victim preference timer
-# and the scope drop-in that keeps one OOM kill from stopping a whole chat session.
+# and the scope drop-in that keeps one OOM kill from stopping a whole chat session. Also the nightly
+# full test run in E2B (socialhub-nightly-tests.timer, 03:00 Europe/Berlin; scripts/nightly-tests.sh).
 set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 units="$HOME/.config/systemd/user"
@@ -8,6 +9,15 @@ install -D -m 755 "$here/oom-prefer.sh" "$HOME/.local/libexec/socialhub-oom-pref
 install -D -m 755 "$here/reap-orphan-vite.sh" "$HOME/.local/libexec/socialhub-reap-orphan-vite.sh"
 install -D -m 644 "$here/systemd/socialhub-oom-prefer.service" "$units/socialhub-oom-prefer.service"
 install -D -m 644 "$here/systemd/socialhub-oom-prefer.timer" "$units/socialhub-oom-prefer.timer"
+install -D -m 755 "$here/nightly-tests-start.sh" "$HOME/.local/libexec/socialhub-nightly-tests-start.sh"
+install -D -m 644 "$here/systemd/socialhub-nightly-tests.service" "$units/socialhub-nightly-tests.service"
+install -D -m 644 "$here/systemd/socialhub-nightly-tests.timer" "$units/socialhub-nightly-tests.timer"
 install -D -m 644 "$here/systemd/10-oom-continue.conf" "$units/scope.d/10-oom-continue.conf"
 systemctl --user daemon-reload
-systemctl --user enable --now socialhub-oom-prefer.timer
+systemctl --user enable --now socialhub-oom-prefer.timer socialhub-nightly-tests.timer
+# The nightly run includes the former daily onboarding check (web-core onboarding-daily.spec.ts).
+if systemctl --user list-unit-files socialhub-onboarding-daily.timer --no-legend | grep -q .; then
+  systemctl --user disable --now socialhub-onboarding-daily.timer
+  rm -f "$units/socialhub-onboarding-daily.timer" "$units/socialhub-onboarding-daily.service"
+  systemctl --user daemon-reload
+fi

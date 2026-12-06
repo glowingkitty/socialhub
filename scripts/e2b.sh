@@ -18,6 +18,8 @@
 #   rust-lint             cargo fmt --check, clippy -D warnings, wasm32 checks, node --check
 #   rust-test             workspace tests with Postgres, Dragonfly, Garage S3 and 3 browsers
 #   web-core              real-backend e2e: WASM core + server + CLI + Playwright
+#   cli                   CLI end-to-end tests (real binary against a real server)
+#   shell-lint            bash -n (and ShellCheck errors when installed) on every shell script
 #   proof <args>          Playwright proof recording (frontend/scripts/proof-capture.mjs args);
 #                         --proof-dir DIR brings the screenshots and videos back
 #   shell -- <command>    with --proof-dir DIR, files the command writes to $SOCIALHUB_OUT

@@ -10,6 +10,7 @@
 - Keep real interaction recordings, WebVTT captions, and reviewed proof evidence for material UI work; do not substitute a slideshow for browser video.
 - Never enable or use Vercel Turbo machines. Use default build resources with no additional-cost build settings. Browser proof runs locally and requires no deployment.
 - Discord: when the owner asks for a notification, or a remote/long task finishes or is blocked on them, send exactly one push with `scripts/discord-notify.sh done --summary "<one short sentence, ≤110 chars>" --attach <screenshot/video>…` (see "Proof on Discord") or `ask --question "…" --recommendation "…"` (never for progress). It uses the same Discord channel and webhook configuration as OpenMates without copying it, and it is this project's done-signal: a confirmed push also writes the chat-lifecycle marker exactly like OpenMates' `agent_question.py`, so the supervisor counts the chat as done (✅) or waiting on Marco (❓). Use this script, not OpenMates' `agent_question.py`. Register long-running E2B work before ending a turn. A lifecycle wake belongs to the existing chat and is never a task for a new chat. Never print, log or commit webhook URLs.
+- **Test status at chat start**: read `~/projects/socialhub/.local/test-status.md` (written by the nightly E2B run) when a chat starts. It is information only: it lists the tests currently broken on `main`, with their first error line and since when. It is not a task; don't fix those tests unless your task asks for it. If your own work touches a broken area, say so in your done push (and don't count those failures as yours).
 - Never commit, upload, or log a real Signal export or its contents. Import tests and proof use synthetic exports only.
 - Preserve unrelated changes, credentials, and private data. Do not add approval ceremonies for local, reversible implementation or verification already within scope.
 
@@ -150,6 +151,15 @@ scripts/e2b.sh all                           # every suite except bench, one san
 scripts/e2b.sh --revision <sha> shell -- <command>   # anything else, after the base setup
 ```
 
+- **Nightly full run** (`scripts/nightly-tests.sh`, user timer `socialhub-nightly-tests.timer`, 03:00
+  Europe/Berlin, installed by `infra/dev-host/install.sh`): every suite except bench and Apple, plus
+  `cli` and `shell-lint`, each in its own E2B sandbox against `origin/main` (web-core includes the
+  former daily onboarding check). An infrastructure failure (no sandbox, E2B error, timeout) is retried
+  once and then reported as infrastructure, not as test failures. Results go to
+  `.local/test-status.md` in the main checkout (history `.local/nightly/state.json`, logs
+  `.local/nightly/latest/`). Discord gets one push per night only when something changed (newly
+  failing with the likely commit and chat, newly fixed, infrastructure failure), plus a short weekly
+  summary on Sundays. Run it by hand with `systemctl --user start socialhub-nightly-tests.service`.
 - Long suites outlast a turn: start them with `run_in_background` (Claude) or a background job with a
   completion waiter (Codex) and end the turn; the completion wakes the chat. Don't poll.
 - Report the final `E2B <suite> passed|failed(N) <sha> <time>` line. Never claim a pass from another

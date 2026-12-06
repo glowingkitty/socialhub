@@ -132,6 +132,29 @@ run_suite() {
         export_web_proof
       fi
       return "$result" ;;
+    cli)
+      # CLI end to end: the real `socialhub` binary against a real server (Postgres, Dragonfly,
+      # Garage S3): accounts, contacts, connections, posts, chat files, pairing, password change,
+      # contact sync (crates/socialhub-server/tests/cli.rs, contacts_sync.rs).
+      rust_toolchain
+      services
+      step "build CLI + server"; cargo build --locked -p socialhub-cli -p socialhub-server
+      step "CLI end-to-end tests"
+      cargo test --locked -p socialhub-server --no-fail-fast --test cli --test contacts_sync -- --test-threads=2 ;;
+    shell-lint)
+      # Syntax check of every tracked shell script; ShellCheck errors when it is available.
+      step "bash -n"
+      local bad=0 file
+      while IFS= read -r -d '' file; do
+        bash -n "$file" || { echo "error: bash -n failed: $file"; bad=1; }
+      done < <(find . -name '*.sh' -not -path '*/node_modules/*' -not -path './target/*' -print0)
+      if command -v shellcheck >/dev/null; then
+        step "shellcheck --severity=error"
+        while IFS= read -r -d '' file; do
+          shellcheck --severity=error "$file" || bad=1
+        done < <(find . -name '*.sh' -not -path '*/node_modules/*' -not -path './target/*' -print0)
+      fi
+      return "$bad" ;;
     bench)
       # `bench chat_list [RTT_MS]`: only the chat-list scenario (BENCH_ONLY in tests/bench.rs).
       local only="${1:-}"
@@ -161,7 +184,7 @@ run_suite() {
       for f in target/bench/*; do [[ -f "$f" ]] && { echo "--- $f"; cat "$f"; }; done ;;
     all)
       local failed=()
-      for s in frontend playwright motion rust-lint rust-test web-core; do
+      for s in frontend playwright motion rust-lint rust-test web-core cli shell-lint; do
         bash "$root/scripts/e2b/suite.sh" "$s" || failed+=("$s")  # own process: keeps set -e
       done
       [[ ${#failed[@]} -eq 0 ]] || { echo "failed suites: ${failed[*]}"; return 1; } ;;
