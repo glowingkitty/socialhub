@@ -153,7 +153,7 @@ can access them. "Guest" = device-origin account (`accounts.device_origin = true
 | `conversations`, `conversation_members` | owner, adapter, sequence, current epoch; members, active | metadata | while the conversation exists (**no cleanup, F11**) |
 | `chat_messages` | see the top section | E2EE + metadata | **30 days** |
 | `chat_epochs`, `archive_grants` | MLS epoch manifests, archive keys per recipient | E2EE packets | while referenced |
-| `chat_receipts` (migration 0051) | per chat, account and device: epoch, sealed receipt (delivered/read positions, one-to-one read-receipt choice; signed, AES-GCM with the epoch key), `updated_at` (docs/specs/chat-receipts.md) | update time only (content E2EE) | overwritten in place; deleted with the conversation or account; only current members' are returned |
+| `chat_receipts` (migration 0054) | per chat, account and device: epoch, sealed receipt (delivered/read positions, one-to-one read-receipt choice; signed, AES-GCM with the epoch key), `updated_at` (docs/specs/chat-receipts.md) | update time only (content E2EE) | overwritten in place; deleted with the conversation or account; only current members' are returned; in the account export as chat, device and update time |
 | `attachments` (legacy chat/contact files) | owner, conversation, purpose, size, digest, status | metadata | object: chat 7 days, other 1 hour, contact photos while referenced; **rows kept after expiry (F12)** |
 | `reply_reminder_settings` | account, reply reminder delay (none = 2 days, NULL = off) | yes (no personal content) | while the account exists |
 | `reply_reminder_state` | account, conversation, reminded/paused up to message sequence | metadata | while the account and conversation exist |
