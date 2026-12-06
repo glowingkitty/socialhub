@@ -84,6 +84,13 @@ struct Browser {
 fn subscribe(client: &mut Sdk, push: &PushService, name: &str) -> Browser {
     let (key, p256dh, auth, auth_b64) = webpush::browser_keys().unwrap();
     let path = format!("/push/{name}");
+    // Only reminder pushes here: new-message pushes (push_notifications.rs) are switched off.
+    put(
+        client,
+        "/settings/notifications",
+        json!({"messages": false, "groups": false, "calls": false}),
+    )
+    .unwrap();
     put(
         client,
         &format!("/push/subscriptions/{}", socialhub_client_core::uid()),
