@@ -108,7 +108,7 @@
       if (!json || json.v !== 1) return null;
       const from = name(json.from, 80);
       if (!from) return null;
-      return { from, group: name(json.group, 80), text: name(json.text, 200) };
+      return { from, group: name(json.group, 80), text: name(json.text, 200), post: name(json.post, 100) };
     } catch {
       return null;
     }

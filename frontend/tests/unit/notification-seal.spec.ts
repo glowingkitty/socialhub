@@ -5,7 +5,7 @@ import vm from 'node:vm';
 // Content notifications (docs/specs/push-notifications.md): the service worker's HPKE open and
 // wording (static/notification-seal.js, a classic script) run here in Node's WebCrypto.
 vm.runInThisContext(readFileSync(new URL('../../static/notification-seal.js', import.meta.url), 'utf8'));
-interface Preview { from: string; group: string | null; text: string | null }
+interface Preview { from: string; group: string | null; text: string | null; post?: string | null }
 interface Shown { title: string; body: string; tag?: string; data: Record<string, unknown> }
 const N = (globalThis as unknown as {
   SocialHubNotify: {
