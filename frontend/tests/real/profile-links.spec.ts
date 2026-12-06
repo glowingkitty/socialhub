@@ -149,7 +149,7 @@ test('profile link: a guest without an account and a signed-up person message at
 
   // Without the code (People): a guest can't send a request; a signed-up person sends one quietly.
   const asker = await browserPage(browser, { width: 1440, height: 900 }, wire);
-  await signedUp(asker.page, 'plask', askName);
+  const askAccount = await signedUp(asker.page, 'plask', askName);
   await openOwnAbout(asker.page);
   await editAbout(asker.page, 'city-public', 'Aarhus');
   await asker.page.goto('/#people');
@@ -170,9 +170,10 @@ test('profile link: a guest without an account and a signed-up person message at
   captions.endStep('The request waits quietly in People: no push, no banner');
   // Ignored: nothing happens; there is no chat until Marco accepts.
   await page.goto('/#chats');
-  await expect(page.getByRole('button', { name: new RegExp(`^Open conversation with ${askName}`) })).toHaveCount(0);
+  // (People without a connection see the username: the private name is for people you've met.)
+  await expect(page.getByRole('button', { name: new RegExp(`^Open conversation with ${askAccount.username}`) })).toHaveCount(0);
   await page.goto('/#people');
-  await page.getByRole('button', { name: `Accept message request from ${askName}` }).click({ timeout: 60_000 });
+  await page.getByRole('button', { name: `Accept message request from ${askAccount.username}` }).click({ timeout: 60_000 });
   await expect(page.locator('[data-component=MessageBubble]').filter({ hasText: 'found you in People' }).first()).toBeVisible({ timeout: 60_000 });
   captions.endStep('Accepted: the request becomes a normal chat');
 
