@@ -16,7 +16,9 @@ Chats show where you met someone, so it's easier to remember who they are.
 - **Privacy**: it is your own private note about the contact. It is read on the device only, from
   the private record linked to their profile (the end-to-end encrypted contact from the connect
   flow, or edited later; `privateRecordFor` / `PrivateMessengers.record`), or the demo person's
-  meeting place. Nothing new is stored or sent; the other person never sees it.
+  meeting place. Since 6 Dec 2026 (owner) the place of a contact linked to a connection is shared
+  with that person end to end and kept in step by last edit (private-profile.md "Where we met");
+  places on contacts saved before stay private notes until edited.
 - Code: web `frontend/src/lib/chat-met.ts` (`chatMetAt`), `ChatListItem.tsx`, `ChatsPage.tsx`;
   Apple SocialHubKit `ChatMet` (Chats.swift), `ChatsScreen.swift`, `ChatScreen.swift`,
   `AppModel+Chats.swift` (`chatMet`).

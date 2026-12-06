@@ -29,6 +29,7 @@ pub mod items;
 pub mod link_preview;
 pub mod links;
 pub mod media;
+pub mod meeting_places;
 pub mod message_requests;
 pub mod notifications;
 /// Metadata removal and the AI marker for photos and videos (`socialhub-media-meta`).
@@ -190,6 +191,11 @@ pub struct Client<T: Transport> {
     notify_keys: BTreeMap<String, (u64, Value)>,
     view_once_open: Option<(String, String)>,
     poisoned: bool,
+    /// Whether this process already checked the met/close audience grants once (self-heal on
+    /// app open, `sync_peer_cards`).
+    pub(crate) audiences_checked: bool,
+    /// Whether this process already ran the once-per-start device heal (`heal_device`).
+    pub(crate) device_healed: bool,
 }
 impl<T: Transport> Client<T> {
     pub fn new(api_url: &str, transport: T) -> Result<Self> {
@@ -229,6 +235,8 @@ impl<T: Transport> Client<T> {
             notify_keys: BTreeMap::new(),
             view_once_open: None,
             poisoned: false,
+            audiences_checked: false,
+            device_healed: false,
         })
     }
     fn healthy(&self) -> Result<()> {

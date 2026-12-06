@@ -205,6 +205,19 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- QR met connection heal (6 Dec 2026, docs/specs/private-profile.md "QR connect and self-heal",
+  "Where we met"). The fixes live in the shared Rust core (vault refresh, picture keys, card heal,
+  met-key grants, last-edit-wins "where we met", QR key kept at preview), tested against a real
+  server in `crates/socialhub-server/tests/met_connection.rs`. Apple: `refreshPeerInterests`
+  retries a failed read after 30 s (web parity), `syncNames` reloads contacts on
+  `contacts_changed`, a guest sees "Sign up to see the posts … shares with people they've met"
+  on a profile without posts (web: `ProfilePosts`). New kit test
+  `InterestsTests.testAFailedPrivateProfileReadIsRetriedAfterThirtySeconds`; compiled on Linux,
+  not run (the kit test binary crashes at start on Linux). Parity: same core ops and texts on web
+  and Apple; the Watch runs its own `LiveSession` on the same core (own device and vault), so it
+  gets the vault refresh, card heal and agreed place (`WatchPeopleViews` "Where you met") with no
+  Watch code.
+
 - Post author picture opens the Posts tab (6 Dec 2026, mirrors web `posts-avatar.spec.ts`). New UI
   `PostAvatarTapUITests` (feed picture after About me was chosen → Posts tab, screenshot
   `<device>-light-post-avatar-profile-posts`; "Your latest post" picture → own profile Posts tab,

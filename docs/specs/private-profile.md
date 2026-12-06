@@ -244,6 +244,43 @@ web `lib/about-story.ts`, `components/OwnStory.tsx`, `components/StoryView.tsx`,
 `crates/socialhub-server/tests/about_story.rs`, `frontend/tests/flows/about-story.spec.ts`,
 `frontend/tests/real/about-story.spec.ts`, `AboutStoryTests.swift`, `AboutStoryUITests.swift`.
 
+## QR connect and self-heal (Marco, 6 Dec 2026)
+
+A real QR connect left both people with half a profile: the scanner had the name (from the QR key)
+but no picture or About me, and the code owner saw "Someone 19d8". Causes and fixes:
+
+- **Stale vault after the PQ identity**: an account gets its post-quantum identity on one device;
+  its other devices kept opening their journal with the vault from before, so every hybrid (v2)
+  card or grant to the account failed to open, silently. The first card sync of every app start
+  now re-reads the bundle and reopens the vault with the master key
+  (`Client::refresh_pq_vault`); an account still without a PQ identity gets one there.
+- **Stale own picture keys**: the same start-up heal re-reads the own private picture and
+  background from the encrypted owner record (another device may have replaced them).
+- **One fresh card per heal generation** (`CARD_HEAL` in peer_cards.rs): every device sends each
+  peer a new card once after updating, because a peer that could not open an earlier card can't
+  ask for one. Receivers reopen every stored card on each sync, so existing connections heal
+  without reconnecting.
+- **QR key kept at preview**: `connection_preview` (the app's scan) keeps the profile key like
+  `private_profile_fetch`, so About me opens right after the scan. Apple retries a failed read
+  after 30 s (web already did).
+- **Met keys**: see posting.md "Connecting".
+- Tests: `crates/socialhub-server/tests/met_connection.rs` (guest → account and account →
+  account: name, About me, met posts and "where we met" on both sides; the stale-vault device),
+  Apple `InterestsTests.testAFailedPrivateProfileReadIsRetriedAfterThirtySeconds`.
+
+## Where we met (shared between the two people)
+
+Owner decision, 6 Dec 2026: "where we met" (place, address, city, date) is shared between the two
+connected people, end to end in the pairwise peer card (`meeting_place` plus `meeting_place_at`,
+the edit time in ms). Either side may set or edit it; the latest edit wins (equal times keep the
+local value). A card from an older app (no time) only fills in a place this side never set.
+`peer_cards_sync` returns the agreed place per connection (`meeting_places`), and the contact entry
+linked to that connection (`socialhub-profile` account) follows it: a newer edit from the person
+updates the contact (`contacts_changed: true` tells the apps to reload contacts), and an edit of
+the contact's place is shared with the person. Places saved on contacts before a device ran this
+version stay private notes until edited. Code: `peer_cards.rs` (`merge_meeting_place`),
+`meeting_places.rs`.
+
 ## Revocation
 
 Anyone who ever scanned a QR code (or saw one) keeps `K` and can read every version published

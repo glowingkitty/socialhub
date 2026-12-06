@@ -376,6 +376,8 @@ impl<T: Transport + Clone> Session<T> {
                 let result = self.authed(|c| c.redeem_connection_code(
                     arg(args, "ticket")?, arg(args, "token")?, &args["peer"],
                 ))?;
+                // The card sync also grants this account's audience keys to the new connection
+                // (the server accepted the scan; no `accept` runs on either device).
                 let _ = self.authed(|c| c.sync_peer_cards());
                 result
             }
@@ -616,6 +618,11 @@ impl<T: Transport + Clone> Session<T> {
                     photo.as_deref(),
                     args["remove_photo"] == true,
                 )?;
+                // A contact linked to a connection shares an edited "where we met" with them.
+                if !self.client.token.is_null() {
+                    let _ = self.client.reconcile_meeting_places(Some(&id));
+                    let _ = self.client.persist();
+                }
                 self.client.contact_show(&id)?
             }
             "contact_refresh_shared" => {

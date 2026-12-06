@@ -14,6 +14,9 @@ import Foundation
 extension LiveSession {
     /// Web `PEER_INTERESTS_MS`.
     public static let peerInterestsRefetch: TimeInterval = 5 * 60
+    /// Web `PEER_INTERESTS_RETRY_MS`: after a failed read (no key yet, nothing published), try
+    /// again sooner instead of waiting five minutes.
+    public static let peerInterestsRetry: TimeInterval = 30
 
     /// Public interests need an account (guests share private ones only).
     public var publicInterestsAllowed: Bool { phase == .signedIn }
@@ -77,7 +80,8 @@ extension LiveSession {
 
     /// A connection's private interests come with their end-to-end encrypted private profile
     /// (opened on this device with the key from their peer card). Read at most every five
-    /// minutes per person; failures (no key yet, nothing published) leave what was shown.
+    /// minutes per person; failures (no key yet, nothing published) leave what was shown and are
+    /// retried after 30 seconds.
     public func refreshPeerInterests() async {
         guard online else { return }
         let now = clock()
@@ -85,7 +89,10 @@ extension LiveSession {
         var changed = false
         for person in due {
             peerInterestsAt[person.coreId] = now
-            guard let result = try? await call("private_profile_refresh", ["peer_id": .string(person.coreId)]) else { continue }
+            guard let result = try? await call("private_profile_refresh", ["peer_id": .string(person.coreId)]) else {
+                peerInterestsAt[person.coreId] = now.addingTimeInterval(Self.peerInterestsRetry - Self.peerInterestsRefetch)
+                continue
+            }
             let keys = Interests.fromWire(result["shared"]["interests"])
             if let index = people.firstIndex(where: { $0.coreId == person.coreId }), people[index].privateInterests != keys {
                 people[index].privateInterests = keys

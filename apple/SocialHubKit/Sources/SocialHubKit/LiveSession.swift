@@ -751,6 +751,8 @@ public final class LiveSession {
     /// End-to-end usernames (peer cards); a changed name renames people and chat titles.
     func syncNames() async throws {
         let result = try await call("peer_cards_sync")
+        // A contact entry linked to a connection took the newer "where we met" from them.
+        if result["contacts_changed"] == .bool(true) { onContactsChanged?() }
         if let revisions = result["private_image_versions"].object?.compactMapValues(\.text),
            revisions != peerPrivateImageVersions {
             peerPrivateImageVersions = revisions

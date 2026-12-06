@@ -292,6 +292,38 @@ final class InterestsTests: XCTestCase {
         XCTAssertEqual(live.person("acct:p2")?.interests, [])
     }
 
+    /// Marco, 6 Dec 2026: right after a QR connect the private profile can't be read yet (the
+    /// person's card with the key is still on its way). A failed read is retried after 30
+    /// seconds (web `PEER_INTERESTS_RETRY_MS`), not after five minutes.
+    @MainActor
+    func testAFailedPrivateProfileReadIsRetriedAfterThirtySeconds() async throws {
+        bridge = FakeBridge()
+        var now = Date(timeIntervalSince1970: 1_800_000_000)
+        let defaults = UserDefaults(suiteName: "InterestsTests-\(UUID().uuidString)")!
+        let profileStore = LocalProfileStore(defaults: defaults)
+        profileStore.accept(name: "ari")
+        let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: MemoryJournalStore(), masterStore: MemoryMasterKeyStore())
+        let live = LiveSession(client: client, profileStore: profileStore, autoPoll: false, sleep: { _ in }, clock: { now },
+                               profileImageStore: ProfileImageStore())
+        try await live.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        bridge.connections = [["peer": ["id": "p2", "username": "lena"], "close": false]]
+        try await live.refreshConnections()
+        await live.refreshPeerInterests()
+        let reads = { self.bridge.ops().filter { $0 == "private_profile_refresh" }.count }
+        let failed = reads()
+        XCTAssertGreaterThan(failed, 0)
+        XCTAssertNil(live.person("acct:p2")?.privateAbout)
+        // The key arrives; ten seconds later nothing is read yet, after 31 seconds it is.
+        bridge.peerShared["p2"] = ["note": "Met at the climbing gym"]
+        now = now.addingTimeInterval(10)
+        await live.refreshPeerInterests()
+        XCTAssertEqual(reads(), failed)
+        now = now.addingTimeInterval(21)
+        await live.refreshPeerInterests()
+        XCTAssertEqual(reads(), failed + 1)
+        XCTAssertEqual(live.person("acct:p2")?.privateAbout, "Met at the climbing gym")
+    }
+
     @MainActor
     func testOwnInterestsAfterSignInAndTheSignupStepsEndWithInterests() async throws {
         let live = session()

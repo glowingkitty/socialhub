@@ -1345,7 +1345,9 @@ const socialSource = {
     };
   },
   async names() {
-    const synced = await core<{ names: Record<string, string>; private_names?: Record<string, string>; mutuals?: Record<string, string[]>; meeting_places?: Record<string, import("../types").MeetingPlace>; private_image_versions?: Record<string, string> }>("peer_cards_sync");
+    const synced = await core<{ names: Record<string, string>; private_names?: Record<string, string>; mutuals?: Record<string, string[]>; meeting_places?: Record<string, import("../types").MeetingPlace>; private_image_versions?: Record<string, string>; contacts_changed?: boolean }>("peer_cards_sync");
+    // A contact entry linked to a connection took the newer "where we met" from them.
+    if (synced.contacts_changed) await refreshContacts();
     if (session.phase === "signed_in" && await core<boolean>("contact_invites_sync").catch(() => false)) {
       await refreshContacts();
       void syncNow();

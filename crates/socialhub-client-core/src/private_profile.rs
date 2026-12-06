@@ -500,7 +500,7 @@ impl<T: Transport> Client<T> {
         Ok(json!({"profile_key":qr_key(&key),"version":self.own_private()["version"]}))
     }
 
-    fn remember_peer_profile_key(&mut self, peer_id: &str, key: &[u8]) {
+    pub(crate) fn remember_peer_profile_key(&mut self, peer_id: &str, key: &[u8]) {
         if !self.state["peer_profile_keys"].is_object() {
             self.state["peer_profile_keys"] = json!({});
         }

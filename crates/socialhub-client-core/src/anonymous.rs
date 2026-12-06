@@ -178,7 +178,17 @@ impl<T: Transport> Client<T> {
             ensure!(profile["owner_id"] == peer["id"], "verification_failed");
             let key = crate::private_profile::parse_key(key)?;
             let version = profile["version"].as_u64().context("invalid_record")?;
-            crate::private_profile::open(&key, text(&peer["id"])?, version, &profile["envelope"])?
+            let shared = crate::private_profile::open(
+                &key,
+                text(&peer["id"])?,
+                version,
+                &profile["envelope"],
+            )?;
+            // Keep the QR key: About me (private profile) opens right after connecting, before
+            // the owner's peer card arrives (Marco, 6 Dec 2026).
+            self.remember_peer_profile_key(text(&peer["id"])?, &key);
+            self.persist()?;
+            shared
         } else {
             Value::Null
         };
