@@ -412,6 +412,14 @@ export const STATES = [
     steps: [{ click: '.confirm-sheet >> role=button[name="Block"s]' },
       { click: 'role=button[name="Back to the chat with Lena"]' }],
     measure: [".chat-blocked", ".chat-blocked button"] },
+  // Disappearing messages (owner, 6 Dec 2026): Apple DisappearingPickerView and the top line.
+  { id: "chat-disappearing-picker", hash: "chats", fresh: true,
+    click: ['.chat-item[aria-label*="Christopher"]', 'role=button[name="Chat info"]', '[data-testid="chat-disappearing"]'],
+    measure: [".disappearing-picker", ".dp-options button", ".dp-note"] },
+  { id: "chat-disappearing-on", hash: "chats", fresh: true,
+    click: ['.chat-item[aria-label*="Christopher"]', '[data-testid="disappearing-top"]'],
+    steps: [{ click: '.dp-options >> role=radio[name="1 hour"]' }],
+    measure: [".disappearing-top", ".system-line", ".bubble-timer"] },
   // Profile Share (owner, 5 Dec 2026): Apple ProfileShareSheet.
   { id: "profile-share", hash: "chats", fresh: true,
     click: ['.chat-item[aria-label*="Lena"]', ".chat-header .partner", 'role=button[name="Share"s]'],

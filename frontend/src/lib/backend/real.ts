@@ -655,6 +655,8 @@ type ChatRecord = {
 };
 type ChatMessage = {
   id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string; system?: GroupEvent | null;
+  /** Disappearing messages (docs/specs/disappearing-messages.md): when it vanishes (RFC 3339). */
+  expires_at?: string | null;
   sequence?: number; reply_to?: string; forwarded?: boolean; message_request?: boolean; edited?: boolean; edited_at?: number; deleted?: boolean; pinned_at?: number;
   link_preview?: import("../types").LinkPreview | null;
   /** Spaces and events named with "@" (core snapshot, snake_case). */
@@ -969,6 +971,7 @@ async function readChat(id: string) {
       })),
     } : {}),
     ...(message.created_at ? { sentAt: message.created_at } : {}),
+    ...(message.expires_at ? { expiresAt: message.expires_at } : {}),
     ...(message.sticker && (ownSticker(message.sticker) ?? stickerById(message.sticker.id)) ? { sticker: ownSticker(message.sticker) ?? stickerById(message.sticker.id) } : {}),
     ...(message.call ? { call: { media: message.call.media, outcome: message.call.outcome, seconds: message.call.seconds ?? 0, outgoing: message.call.caller === session.status?.account?.id } } : {}),
     ...(message.call_transcript ? {
@@ -994,7 +997,19 @@ async function readChat(id: string) {
     // A rename, photo, membership or role change: refresh the group's details.
     if (chat.group && fresh.some((message) => message.system)) await applyChat(await chatInfo(id)).catch(() => {});
   }
+  // Disappearing messages: the chat's setting (first load, or after a change line).
+  if (!loadedChats.has(id) || messages.some((message) => message.system?.type === "timer" && !known.some((old) => old.id === message.id)))
+    await readDisappearing(id).catch(() => {});
   loadedChats.add(id);
+}
+
+/** Disappearing messages (docs/specs/disappearing-messages.md): the setting from the core. */
+async function readDisappearing(id: string) {
+  const chat = demo.conversations.find((entry) => entry.id === id);
+  if (!chat) return;
+  const timer = await core<{ seconds: number; can_change: boolean }>("chat_disappearing", { chat: id });
+  if ((chat.disappearing ?? 0) !== timer.seconds) chat.disappearing = timer.seconds || undefined;
+  if (chat.disappearingCanChange !== timer.can_change) chat.disappearingCanChange = timer.can_change;
 }
 
 // ---- group chats (docs/specs/group-chats.md): the core does the MLS and the sealing ---------
@@ -2156,6 +2171,11 @@ const realBackend: Backend = {
   },
   async unblock(id) {
     await core("unblock", { id: id.slice(AUTHOR_PREFIX.length) });
+  },
+  async setDisappearing(chatId, seconds) {
+    await core("set_chat_disappearing", { chat: chatId, seconds });
+    await readChat(chatId);
+    await readDisappearing(chatId);
   },
   chats: {
     refresh: () => refreshChats().then(() => {}),

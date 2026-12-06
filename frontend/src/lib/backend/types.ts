@@ -497,6 +497,8 @@ export interface Backend {
   /** Server-side block (message requests and the directory), besides the synced list. */
   block?: (personId: string) => Promise<void>;
   unblock?: (personId: string) => Promise<void>;
+  /** Disappearing messages for a whole chat (docs/specs/disappearing-messages.md): 0 = off. */
+  setDisappearing?: (chatId: string, seconds: number) => Promise<void>;
   /** Private account settings, end-to-end encrypted and synced (accounts only). */
   preferences?: {
     get(): Promise<Record<string, unknown> | null>;

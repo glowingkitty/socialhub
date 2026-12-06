@@ -4,7 +4,7 @@
  * (tap: their profile), then Clear chat (for you only, after a confirmation) and Block, then tabs
  * with everything shared in the chat, all from the chat history on this device (decrypted
  * locally): Media (photos and videos, tap: the full-screen viewer), Files, Voice messages and
- * Links, each with its own empty state. Group chats get the same page without Block.
+ * Links, each with its own empty state. Under Clear chat: Disappearing messages (6 Dec 2026). Group chats get the same page without Block.
  * Apple: `ChatInfoView.swift` (same order, wording and empty states).
  */
 import { useState, type KeyboardEvent } from "react";
@@ -21,6 +21,7 @@ import "./ProfileHeader.css";
 import "./ChatFiles.css";
 import "./ChatInfo.css";
 import { encryptionSentence, UPGRADE_HINT } from "#lib/encryption-label";
+import { disappearingLabel } from "#lib/disappearing";
 
 interface Props {
   chat: Conversation;
@@ -37,9 +38,11 @@ interface Props {
   initialTab?: ChatInfoTab;
   /** Account chats: say how the chat is encrypted (lib/encryption-label.ts); demo chats: no. */
   live?: boolean;
+  /** Disappearing messages (docs/specs/disappearing-messages.md): opens the picker. */
+  onDisappearing: () => void;
 }
 
-export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfile, onOpenMedia, onClear, onBlock, onUnblock, initialTab = "media", live = false }: Props) {
+export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfile, onOpenMedia, onClear, onBlock, onUnblock, initialTab = "media", live = false, onDisappearing }: Props) {
   useStore();
   const [tab, setTab] = useState<ChatInfoTab>(initialTab);
   const [asking, setAsking] = useState(false);
@@ -88,6 +91,12 @@ export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfil
           <button type="button" className="ci-action" disabled={!chat.messages.length} onClick={onClear} data-component="ChatInfo">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 7h14M10 7V4.5h4V7m-7 0 1 12.5h8L17 7" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Clear chat
+          </button>
+          <button type="button" className="ci-action" onClick={onDisappearing} data-testid="chat-disappearing"
+            aria-label={`Disappearing messages: ${disappearingLabel(chat.disappearing)}`} data-component="ChatInfo">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="12" cy="13" r="7.5" fill="none" stroke="currentColor" strokeWidth="1.8" strokeDasharray="3.2 2.2" /><path d="M12 9v4.2l2.6 1.6M10 3.5h4" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+            Disappearing messages
+            <span className="ci-value" data-component="ChatInfo">{disappearingLabel(chat.disappearing)}</span>
           </button>
           {canBlock ? (
             <button type="button" className={["ci-action", blocked ? "" : "danger"].filter(Boolean).join(" ")} disabled={busy}

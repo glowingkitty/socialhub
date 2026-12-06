@@ -19,7 +19,7 @@ const full: Conversation = {
 };
 const empty: Conversation = { id: "preview-info-empty", personIds: ["lena"], title: "Lena", unread: 0, messages: [] };
 const noop = () => {};
-const base = { canBlock: true, blocked: false, onBack: noop, onOpenProfile: noop, onOpenMedia: noop, onClear: noop, onBlock: async () => {}, onUnblock: async () => {} };
+const base = { canBlock: true, blocked: false, onBack: noop, onOpenProfile: noop, onOpenMedia: noop, onClear: noop, onBlock: async () => {}, onUnblock: async () => {}, onDisappearing: noop };
 
 export default { ...base, chat: full };
 export const variants = {
@@ -28,6 +28,8 @@ export const variants = {
   empty: { ...base, chat: empty },
   emptyVoice: { ...base, chat: empty, initialTab: "voice" },
   blocked: { ...base, chat: full, blocked: true },
+  /** Disappearing messages on (docs/specs/disappearing-messages.md). */
+  disappearing: { ...base, chat: { ...full, disappearing: 3600 } },
   /** Account chats: the encryption line, from the core's `post_quantum` (both states). */
   postQuantum: { ...base, chat: { ...full, postQuantum: true }, live: true },
   classical: { ...base, chat: full, live: true },

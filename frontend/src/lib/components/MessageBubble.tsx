@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode } from "react";
+import { disappearsIn } from "#lib/disappearing";
 import { useStore } from "#lib/store";
 import { avatarSrc, fnv1a } from "#lib/media";
 import { messageEditedTime, messageTextParts } from "#lib/message-presentation";
@@ -89,7 +90,15 @@ export default function MessageBubble(props: Props) {
             </div>
           )}
           <time data-component="MessageBubble" dateTime={edit?.toISOString() ?? message.sentAt}
-            title={edit?.toLocaleString()}>{edit ? `Edited ${time}` : message.edited ? "Edited" : time}</time>
+            title={edit?.toLocaleString()}>{message.expiresAt ? (
+              // Disappearing messages (docs/specs/disappearing-messages.md): a small timer glyph.
+              <svg className="bubble-timer" data-testid="message-timer" role="img" aria-label={disappearsIn(message.expiresAt)}
+                viewBox="0 0 24 24" width="11" height="11" data-component="MessageBubble">
+                <title>{disappearsIn(message.expiresAt)}</title>
+                <circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" strokeWidth="2.2" strokeDasharray="3.4 2.4" />
+                <path d="M12 9v4.4l2.8 1.6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+              </svg>
+            ) : null}{edit ? `Edited ${time}` : message.edited ? "Edited" : time}</time>
         </div>
       </div>
   );
