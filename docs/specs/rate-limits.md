@@ -28,6 +28,9 @@ Guests are device accounts without email (`docs/specs/account-free.md`). Account
 | Group invite links: writes (make, reset, settings, turn off) | not allowed | 10/min, 30/h, 100/day | — | `group_link_rate_limited` |
 | Group invite links opened (`POST /group-links/inspect`, unauthenticated) | — | — | 30/min, 300/h, 1,000/day (everyone) | `group_link_rate_limited` |
 | Groups joined by link (`POST /group-links/join`; per link also 20/min, 60/h, 300/day, `group_link_busy`) | 3/min, 10/h, 20/day | 5/min, 20/h, 50/day | 10/min, 30/h, 100/day | `group_join_rate_limited` |
+| Profile link codes reset (`POST /profile-link`, [profile links](profile-links.md)) | not allowed | 5/min, 20/h, 50/day | — | `profile_link_rate_limited` |
+| Profile links opened (`POST /profile-links/inspect`, unauthenticated) | — | — | 30/min, 300/h, 1,000/day (everyone) | `profile_link_rate_limited` |
+| New chats through a profile link (`POST /profile-links/chat`; per link owner also 5/min, 20/h, 60/day, `profile_link_busy`) | 2/min, 5/h, 10/day | 3/min, 10/h, 30/day | 5/min, 15/h, 40/day | `profile_link_rate_limited` |
 | Calls started (`POST /calls`, [calls](calls.md)) | 3/min, 20/h, 60/day | 6/min, 60/h, 200/day | 20/min, 120/h, 300/day | `call_rate_limited` |
 | Call signals per sender and call (`POST /calls/{id}/signals`, ≤ 32 KiB each) | 240/min | 240/min | — | `signal_rate_limited` |
 
