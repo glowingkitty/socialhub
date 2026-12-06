@@ -47,7 +47,7 @@ connection with the private profile. The share link doesn't touch it.
   checks the identity the server returns against it before it creates the chat; a mismatch
   stops with "This link doesn't match the person it names".
 - Both live in the fragment, which browsers never send to a server. The app strips the fragment
-  from the address bar at once (leaving `/u/<id>`), sets `no-referrer`, and keeps the link in
+  from the address bar at once (the profile opens as a panel, like any profile), sets `no-referrer`, and keeps the link in
   memory and this tab's sessionStorage so signing up in between keeps it. The code reaches the
   server only in request bodies.
 - **Reset** (Settings → Privacy and security → Your profile link → Reset link) stores the next

@@ -84,9 +84,9 @@ test('profile link: a guest without an account and a signed-up person message at
   await expect(profile.getByRole('heading', { name: ownerName }).first()).toBeVisible({ timeout: 30_000 });
   await expect(guest.page.getByRole('dialog')).toHaveCount(0);
   await expect(guest.page.getByText(/invited you to connect|Sign up to send/)).toHaveCount(0);
-  // The code leaves the address bar at once; the page stays on the profile.
+  // The code leaves the address bar at once (the profile opens as a panel, like any profile).
   await expect.poll(() => guest.page.url()).not.toContain('#c=');
-  expect(new URL(guest.page.url()).pathname).toMatch(/^\/u\//);
+  expect(guest.page.url()).not.toContain(code);
   await expect(guest.page.getByRole('button', { name: 'Get SocialHub' })).toBeVisible();
   await guest.page.screenshot({ path: test.info().outputPath('1-guest-opens-link.png') });
   captions.endStep('Opened in a private window: Marco’s public profile, no sign-up wall');
