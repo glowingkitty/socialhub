@@ -1217,7 +1217,10 @@ impl<T: Transport + Clone> Session<T> {
                 let policy = if args["expiry"].is_null() { None } else {
                     Some(serde_json::from_value(args["expiry"].clone())?)
                 };
-                let sent = self.authed(|c| c.send_chat_media_options(&id, &caption, items.clone(), args["reply_to"].as_str(), policy))?;
+                let mid = args["message_id"].as_str();
+                let result = self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_media_options(&id, &caption, items.clone(), args["reply_to"].as_str(), policy) });
+                let _ = self.client.set_next_message_id(None);
+                let sent = result?;
                 for h in used {
                     self.pending_media.remove(&h);
                     self.pending_bytes.remove(&h);
@@ -1228,7 +1231,9 @@ impl<T: Transport + Clone> Session<T> {
             "chat_send" => {
                 let id = arg(args, "id")?;
                 let body = arg(args, "text")?;
-                let sent = if let Some(id_alt) = args["sticker"].as_object() {
+                // The app's local bubble id (docs/specs/chat-sending.md); set again on a 401 retry.
+                let mid = args["message_id"].as_str();
+                let result = if let Some(id_alt) = args["sticker"].as_object() {
                     let sticker_id = id_alt
                         .get("id")
                         .and_then(Value::as_str)
@@ -1239,16 +1244,19 @@ impl<T: Transport + Clone> Session<T> {
                         .and_then(Value::as_str)
                         .unwrap_or("")
                         .to_owned();
-                    self.authed(|c| c.send_chat_sticker(id, &sticker_id, &alt))?
+                    self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_sticker(id, &sticker_id, &alt) })
                 } else if let Some(bytes) = bytes {
-                    self.authed(|c| c.send_chat_file(id, body, bytes, arg(args, "filename")?))?
+                    self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_file(id, body, bytes, arg(args, "filename")?) })
                 } else if !args["link_preview"].is_null() {
-                    self.authed(|c| c.send_chat_link(id, body, args["reply_to"].as_str(), &args["link_preview"]))?
+                    self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_link(id, body, args["reply_to"].as_str(), &args["link_preview"]) })
                 } else if let Some(reply) = args["reply_to"].as_str() {
-                    self.authed(|c| c.send_chat_reply(id, body, reply))?
+                    self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_reply(id, body, reply) })
                 } else {
-                    self.authed(|c| c.send_chat(id, body))?
+                    self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat(id, body) })
                 };
+                // Never left for another message, whatever happened above.
+                let _ = self.client.set_next_message_id(None);
+                let sent = result?;
                 // A reply ends the chat's manual reminder on every device. The message is sent
                 // either way; a failure here leaves the reminder for the next sync to clear.
                 let _ = self.authed(|c| c.reminder_after_reply(id));

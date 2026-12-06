@@ -507,3 +507,46 @@ fn chat_overview_lists_every_chat_with_its_details() {
     let plain_list = alice.get("/chats").unwrap();
     assert!(plain_list["chats"][0]["members"].is_null());
 }
+
+/// docs/specs/chat-sending.md: the app's local bubble id is the message's id; a retry after a lost
+/// response finishes the same message (no duplicate); a new message after a stuck one goes out
+/// after it, in order.
+#[test]
+fn a_sent_message_keeps_the_apps_id_and_a_retry_never_duplicates_it() {
+    let s = system();
+    let mut alice = s.user("alisend", false);
+    alice.publish_device().unwrap();
+    let mut bob = member(&s, "bobsend", "openmls", &mut alice);
+    let chat = alice.create_chat(&[id(&bob.account)]).unwrap();
+    bob.sync_chat(&chat).unwrap();
+
+    let first = uuid::Uuid::new_v4().to_string();
+    alice.set_next_message_id(Some(&first)).unwrap();
+    let sent = alice.send_chat(&chat, "one").unwrap();
+    assert_eq!(sent["id"], first.as_str());
+    assert!(alice.set_next_message_id(Some("not-a-uuid")).is_err());
+    assert!(alice.set_next_message_id(Some(&first.to_uppercase())).is_err());
+
+    // The server stores the message but the answer is lost: "Not sent" on screen, then Retry.
+    let second = uuid::Uuid::new_v4().to_string();
+    alice.transport.lose_response = Some(("POST".into(), format!("/chats/{chat}/messages")));
+    alice.set_next_message_id(Some(&second)).unwrap();
+    assert!(alice.send_chat(&chat, "two").is_err());
+    alice.set_next_message_id(Some(&second)).unwrap();
+    let retried = alice.send_chat(&chat, "two").unwrap();
+    assert_eq!(retried["id"], second.as_str());
+
+    // Lost again, and the next message is a new one: the waiting one goes first.
+    let third = uuid::Uuid::new_v4().to_string();
+    let fourth = uuid::Uuid::new_v4().to_string();
+    alice.transport.lose_response = Some(("POST".into(), format!("/chats/{chat}/messages")));
+    alice.set_next_message_id(Some(&third)).unwrap();
+    assert!(alice.send_chat(&chat, "three").is_err());
+    alice.set_next_message_id(Some(&fourth)).unwrap();
+    assert_eq!(alice.send_chat(&chat, "four").unwrap()["id"], fourth.as_str());
+
+    let history = bob.history(&chat).unwrap();
+    let ids: Vec<&str> = history.as_array().unwrap().iter().map(|m| m["id"].as_str().unwrap()).collect();
+    assert_eq!(ids, [first.as_str(), second.as_str(), third.as_str(), fourth.as_str()]);
+    assert_eq!(texts(&mut bob, &chat), ["one", "two", "three", "four"]);
+}

@@ -189,6 +189,9 @@ pub struct Client<T: Transport> {
     notify_keys: BTreeMap<String, (u64, Value)>,
     view_once_open: Option<(String, String)>,
     poisoned: bool,
+    /// The id the next sent message takes (`chat_send`'s `message_id`): the app shows the bubble
+    /// under it at once and the server's copy replaces it in place (docs/specs/chat-sending.md).
+    next_message_id: Option<String>,
 }
 impl<T: Transport> Client<T> {
     pub fn new(api_url: &str, transport: T) -> Result<Self> {
@@ -227,6 +230,7 @@ impl<T: Transport> Client<T> {
             audience_cache: BTreeMap::new(),
             notify_keys: BTreeMap::new(),
             view_once_open: None,
+            next_message_id: None,
             poisoned: false,
         })
     }
@@ -2118,16 +2122,36 @@ impl<T: Transport> Client<T> {
         self.send_chat_body_with_retirement(chat_id, body, None)
     }
 
+    /// The next sent message takes this id (a UUID v4 the app chose for its local bubble).
+    /// `None` clears it. Consumed by the next message send, whether it succeeds or not.
+    pub fn set_next_message_id(&mut self, id: Option<&str>) -> Result<()> {
+        if let Some(id) = id {
+            let parsed = uuid::Uuid::parse_str(id).map_err(|_| anyhow::anyhow!("invalid_message_id"))?;
+            ensure!(
+                parsed.get_version_num() == 4 && parsed.to_string() == id,
+                "invalid_message_id"
+            );
+        }
+        self.next_message_id = id.map(str::to_owned);
+        Ok(())
+    }
+
     fn send_chat_body_with_retirement(
         &mut self,
         chat_id: &str,
         body: Value,
         retirement: Option<Value>,
     ) -> Result<Value> {
-        ensure!(
-            self.state["outbox"].is_null(),
-            "pending_outbox_requires_retry"
-        );
+        let chosen = self.next_message_id.take();
+        if !self.state["outbox"].is_null() {
+            // A message that failed on the way (offline, a lost response) is still waiting:
+            // sending it again is finishing that one; anything new goes after it, in order.
+            let waiting = self.state["outbox"]["request"]["packet"]["message"]["message_id"].clone();
+            let sent = self.retry_outbox()?;
+            if chosen.is_some() && waiting.as_str() == chosen.as_deref() {
+                return Ok(sent);
+            }
+        }
         let synced = self.sync_chat(chat_id)?;
         let state = self.state["groups"][chat_id].clone();
         ensure!(!state.is_null(), "device_enrollment_pending");
@@ -2159,7 +2183,7 @@ impl<T: Transport> Client<T> {
                 "413: message_too_large"
             );
         }
-        let id = uid();
+        let id = chosen.unwrap_or_else(uid);
         let context = purpose(
             "chat-archive-message",
             json!({"conversation_id":chat_id,"message_id":id,"epoch_id":info["epoch_id"],"sender_id":self.account["id"]}),
