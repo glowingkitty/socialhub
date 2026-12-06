@@ -67,6 +67,9 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("rejected_posts", "account_id"),
     // Invite links, email settings and alert tokens (invite-links.md): deleted with the account.
     ("invite_links", "owner_id"),
+    // Profile link chats (profile-links.md): both sides' rows go with the account.
+    ("link_chats", "sender_id"),
+    ("link_chats", "owner_id"),
     // Group invite links: the joiner's requests go, the link's creator is forgotten.
     ("group_join_requests", "account_id"),
     ("group_invite_links", "created_by"),
