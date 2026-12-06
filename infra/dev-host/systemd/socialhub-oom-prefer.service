@@ -1,0 +1,6 @@
+[Unit]
+Description=Dev host: build tools and dev servers die first under OOM (never the chat sessions)
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/libexec/socialhub-oom-prefer.sh

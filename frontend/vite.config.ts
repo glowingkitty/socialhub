@@ -21,6 +21,36 @@ function optionalMediabunny(): Plugin {
     },
   };
 }
+/**
+ * Dev servers stop by themselves after SOCIALHUB_VITE_IDLE_MINUTES (default 60) without a request
+ * (owner rule, 6 Dec 2026: forgotten dev servers, days old and up to 1 GB each, filled the shared
+ * dev host until the kernel OOM killer stopped every chat). Set it to 0 to keep a server running.
+ */
+function idleShutdown(): Plugin {
+  const minutes = Number(process.env.SOCIALHUB_VITE_IDLE_MINUTES ?? 60);
+  return {
+    name: "socialhub-idle-shutdown",
+    apply: "serve",
+    configureServer(server) {
+      if (!(minutes > 0)) return;
+      let last = Date.now();
+      server.middlewares.use((_req, _res, next) => {
+        last = Date.now();
+        next();
+      });
+      server.ws.on("connection", () => {
+        last = Date.now();
+      });
+      const timer = setInterval(() => {
+        if (Date.now() - last < minutes * 60_000) return;
+        clearInterval(timer);
+        server.config.logger.info(`socialhub: no request for ${minutes} min, stopping the dev server`);
+        void server.close().finally(() => process.exit(0));
+      }, 60_000);
+      timer.unref();
+    },
+  };
+}
 import { fileURLToPath } from "node:url";
 import { existsSync } from "node:fs";
 export default defineConfig(({ mode }) => {
@@ -36,7 +66,7 @@ export default defineConfig(({ mode }) => {
   const face = existsSync(`${faceDir}socialhub_face.js`);
   const faceStub = fileURLToPath(new URL("./src/lib/verification/face-stub.ts", import.meta.url));
   return {
-  plugins: [optionalMediabunny(), react()],
+  plugins: [optionalMediabunny(), idleShutdown(), react()],
   resolve: {
     alias: [
       { find: "#lib", replacement: fileURLToPath(new URL("./src/lib", import.meta.url)) },
