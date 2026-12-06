@@ -175,17 +175,15 @@ run_suite() {
       command -v ffmpeg >/dev/null || sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg >/dev/null
       if [[ " $* " != *" --base "* ]]; then
         step "Vite dev server (fixtures)"
-        # Own session, so the whole Vite tree is stopped afterwards (a live child keeps the E2B
-        # command from returning).
-        (cd frontend && SOCIALHUB_VITE_IDLE_MINUTES=0 exec setsid corepack pnpm exec vite dev --port 5187 --strictPort \
-          < /dev/null > /tmp/vite.log 2>&1) &
-        vite_pid=$!
+        # Stopped after the capture: a live child keeps the E2B command from returning.
+        (cd frontend && SOCIALHUB_VITE_IDLE_MINUTES=0 corepack pnpm exec vite dev --port 5187 --strictPort \
+          < /dev/null > /tmp/vite.log 2>&1 &)
         timeout 120 bash -c 'until curl -fs http://127.0.0.1:5187/ >/dev/null; do sleep 1; done' || { tail -50 /tmp/vite.log; return 1; }
       fi
       step "proof capture $*"
       local result=0
       node frontend/scripts/proof-capture.mjs "$@" || result=$?
-      if [[ -n "${vite_pid:-}" ]]; then kill -TERM -- "-$vite_pid" 2>/dev/null || kill "$vite_pid" 2>/dev/null; wait "$vite_pid" 2>/dev/null; fi
+      pkill -f "vite dev --port 5187" 2>/dev/null || true
       [[ $result -eq 0 ]] || return "$result"
       mkdir -p "$root/.e2b-out"
       cp -r frontend/test-results/discord-proof/. "$root/.e2b-out/"
