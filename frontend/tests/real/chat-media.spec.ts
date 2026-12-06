@@ -74,7 +74,7 @@ test('two accounts exchange photos and a video: thumbs, viewer, identical downlo
       { name: 'clip.mp4', mimeType: 'video/mp4', buffer: await readFile(new URL('../fixtures/video/h264.mp4', import.meta.url)) }];
     await page.getByLabel('Choose an attachment').setInputFiles(files);
     const composer = page.getByRole('dialog', { name: `Send to ${bob.username}` });
-    await expect(composer.getByText('Kept for 7 days')).toBeVisible();
+    await expect(composer.getByText('Kept in the chat')).toBeVisible();
     await composer.getByRole('button', { name: 'Preview attachment 2' }).click();
     await composer.getByRole('button', { name: 'Crop and rotate' }).click();
     const editor = page.getByRole('dialog', { name: 'Edit photo' });

@@ -17,7 +17,7 @@ test("a group bubble keeps the sender, safe inline URL and edit time visible", a
 test("the full-screen composer shows the real retention and makes each selected photo accessible", async ({ page }) => {
   await page.goto("/dev/preview/ChatMediaComposer?chrome=0");
   const composer = page.getByRole("dialog", { name: "Send to Friday Makers" });
-  await expect(composer.getByText("Kept for 7 days", { exact: true })).toBeVisible();
+  await expect(composer.getByText("Kept in the chat", { exact: true })).toBeVisible();
   await expect(composer.getByRole("img", { name: "Photo preview" })).toBeVisible();
   await composer.getByRole("button", { name: "Preview attachment 2" }).click();
   await expect(composer.getByRole("button", { name: "Preview attachment 2" })).toHaveAttribute("aria-pressed", "true");

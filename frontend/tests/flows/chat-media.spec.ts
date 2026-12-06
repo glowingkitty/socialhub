@@ -52,7 +52,7 @@ test('photos and a video in one message: device sizes, fixed shapes, grid, viewe
   const files = [await picture(page, 'landscape.jpg', 1600, 1200, true), await picture(page, 'portrait.png', 600, 1000), await fixtureVideo()];
   await page.getByLabel('Choose an attachment').setInputFiles(files);
   const composer = page.getByRole('dialog', { name: 'Send to Christopher' });
-  await expect(composer.getByText('Kept for 7 days', { exact: true })).toBeVisible();
+  await expect(composer.getByText('Kept in the chat', { exact: true })).toBeVisible();
   await expect(composer.getByRole('button', { name: /Preview attachment/ })).toHaveCount(3);
   await composer.getByRole('button', { name: 'Preview attachment 3' }).click();
   await expect(composer.getByLabel('Video preview')).toBeVisible();

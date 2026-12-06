@@ -81,6 +81,7 @@ import InviteSheet from "./InviteSheet";
 import ProfileLinkSheet from "./ProfileLinkSheet";
 import GroupJoinSheet from "./GroupJoinSheet";
 import SettingsMenu, { SettingsSubpage } from "./SettingsMenu";
+import StorageAndData from "./StorageAndData";
 import BufferSettings from "./BufferSettings";
 import ModerationStatus from "./ModerationStatus";
 import { startModerationNotices } from "#lib/moderation-notices";
@@ -967,6 +968,11 @@ export default function AppShell({
                 </select>
               </label>
                   </>,
+                },
+                {
+                  // Auto-download and what this browser keeps (docs/specs/media-sync.md).
+                  id: "storage", label: "Storage & data", icon: "storage",
+                  content: <StorageAndData />,
                 },
                 {
                   id: "data", label: "Data: export and import", icon: "data",

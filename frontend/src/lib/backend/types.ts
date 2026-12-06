@@ -256,6 +256,11 @@ export interface ChatBackend {
    */
   setReadReceipts?(scope: "default" | "chat" | "group", chatId: string | undefined, on: boolean | null): Promise<void>;
   readReceiptDefault?(): Promise<boolean>;
+  /**
+   * Media sync (docs/specs/media-sync.md): thin wrappers of the core's `media_*` ops. The browser
+   * never acknowledges (`media_ack` is for native devices) and never serves requests.
+   */
+  mediaSync?: MediaSyncBackend;
   /** One size of a received photo or video, decrypted (`410` once expired). */
   media?(chatId: string, messageId: string, index: number, part: import("../chat-media").ChatMediaPart): Promise<Blob>;
   /**
@@ -263,6 +268,23 @@ export interface ChatBackend {
    * without one (end-to-end encrypted owner records), keyed `messageId/index`. Accounts only.
    */
   voiceTranscripts?(chatId: string): Promise<Record<string, import("../types").VoiceTranscript>>;
+}
+/** Auto-download per type and network (`true`: downloads by itself); the core's `default_settings`. */
+export type AutoDownloadType = "voice" | "photo" | "video" | "file";
+export type AutoDownloadSettings = Record<AutoDownloadType, { wifi: boolean; cellular: boolean }>;
+export interface MediaDevices { native: boolean; native_devices: number; devices: number; retention_days: number }
+export interface MediaItemRef { chat: string; message: string; index: number }
+export interface MediaSyncBackend {
+  /** `media_policy`: whether an item downloads by itself, and the default settings. */
+  policy(args: { kind: string; size: number; network: "wifi" | "cellular" | "offline"; settings: Partial<AutoDownloadSettings>; known: boolean }): Promise<{ policy: "auto" | "tap"; defaults: AutoDownloadSettings }>;
+  /** `media_device_seen {native: false}`: register this browser (the core sends it once a day). */
+  deviceSeen(): Promise<MediaDevices>;
+  /** `media_requested`: this browser asked the account's native devices and is still waiting. */
+  requested(item: MediaItemRef): Promise<boolean>;
+  /** `media_request`: ask the account's native devices for items whose server copy is gone. */
+  request(items: MediaItemRef[]): Promise<void>;
+  /** `media_refills_apply`: refills that arrived (`media` then returns their bytes). */
+  refillsApply(): Promise<MediaItemRef[]>;
 }
 /** What a person can report and why (matches the server's reasons). */
 export type ReportReason = "harassment" | "hate" | "threat" | "violence" | "sexual" | "child_safety" | "self_harm" | "disinformation" | "toxic" | "spam" | "other";

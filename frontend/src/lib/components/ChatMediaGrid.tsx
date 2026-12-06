@@ -3,13 +3,19 @@ import MediaThumbnail from "./MediaThumbnail";
  * Photos and videos in a chat bubble (docs/specs/chat-media.md). Each tile has its final shape
  * from the start (one item: its own aspect ratio; several: a grid of squares, "+N" on the last
  * of four), shows the blurred preview from the message until the decrypted thumb arrives, a play
- * icon and the duration on videos, the sender's upload progress or "Not sent · Retry", and
- * "Expired" once the server no longer keeps the media (CHAT_RETENTION_DAYS).
+ * icon and the duration on videos, and the sender's upload progress or "Not sent · Retry".
+ * Media sync (docs/specs/media-sync.md): an item that waits for a tap (unknown senders, the
+ * auto-download settings) stays blurred with "Tap to download"; one whose server copy is gone
+ * says "Requested · waiting for your other device" or "Not available on this device · Open on
+ * your phone"; web-only accounts see "Available for N more days · Get the app to keep it".
+ * Timed media that ran out says "Media expired".
  * Apple: `ChatMediaGridView` in `ChatMediaViews.swift`.
  */
 import { useEffect, useRef, useState } from "react";
 import { useStore } from "#lib/store";
-import { CHAT_MEDIA_DAYS, chatMediaUrl, isVisual, mediaClock, retryChatMedia } from "#lib/chat-media";
+import { chatMediaUrl, isVisual, mediaClock, retryChatMedia } from "#lib/chat-media";
+import { formatBytes } from "#lib/chat-files";
+import { allowMedia, availabilityLine, daysLeft, showsAvailability } from "#lib/media-sync";
 import type { Conversation, Message } from "#lib/types";
 import "./ChatMediaGrid.css";
 
@@ -20,6 +26,8 @@ interface Props {
   onOpen: (index: number) => void;
   /** The sender's failed upload: try again. */
   onRetry?: () => void;
+  /** Whether the account has a native app (default: what this browser learned at sign-in). */
+  native?: boolean | null;
 }
 
 const SHOWN = 4;
@@ -51,14 +59,38 @@ function Tile({ chat, message, index, position, total, onOpen, more }: { chat: C
   if (thumb.state === "expired") {
     return (
       <div className="cm-tile expired" role="img" aria-label={`${label}, expired`} data-component="ChatMediaGrid">
-        <span data-component="ChatMediaGrid">Expired</span>
+        <span data-component="ChatMediaGrid">Media expired</span>
+      </div>
+    );
+  }
+  if (thumb.state === "tap" || thumb.state === "requested" || thumb.state === "unavailable") {
+    // Only the blurred preview from the message: nothing was fetched.
+    const what = item.kind === "video" ? "video" : "photo";
+    return (
+      <div className="cm-tile waiting" data-state={thumb.state} style={item.blur ? { backgroundImage: `url("${item.blur}")` } : undefined}
+        role="group" aria-label={label} data-component="ChatMediaGrid">
+        {thumb.state === "tap" ? (
+          <button type="button" className="cm-download" onClick={() => allowMedia(chat, message, index)}
+            aria-label={`Tap to download ${what} ${position + 1} of ${total}${item.size ? `, ${formatBytes(item.size)}` : ""}`} data-component="ChatMediaGrid">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            <span data-component="ChatMediaGrid">Tap to download</span>
+            {item.size ? <small data-component="ChatMediaGrid">{formatBytes(item.size)}</small> : null}
+          </button>
+        ) : (
+          <span className="cm-gone" role="status" data-component="ChatMediaGrid">
+            {thumb.state === "requested" ? <>Requested · waiting for your other device</>
+              : <><strong data-component="ChatMediaGrid">Not available on this device</strong> Open on your phone</>}
+          </span>
+        )}
+        {item.kind === "video" && item.duration ? <span className="cm-duration" aria-hidden="true" data-component="ChatMediaGrid">{mediaClock(item.duration)}</span> : null}
       </div>
     );
   }
   return (
     // The same thumbnail as posts: tap opens the viewer, a pinch opens it with the zoom carrying on.
     <MediaThumbnail className="cm-tile" aria-label={`Open ${label.charAt(0).toLowerCase()}${label.slice(1)}`} onOpen={onOpen}
-      style={item.blur ? { backgroundImage: `url("${item.blur}")` } : undefined} data-state={loaded ? "ready" : thumb.state} data-component="ChatMediaGrid">
+      style={item.blur ? { backgroundImage: `url("${item.blur}")` } : undefined} data-state={loaded ? "ready" : thumb.state}
+      data-source={thumb.source} data-component="ChatMediaGrid">
       {sharp ? <img ref={image} src={sharp} alt="" draggable={false} onLoad={() => setLoaded(true)} data-component="ChatMediaGrid" /> : null}
       {thumb.state === "failed" ? (
         <span className="cm-failed" data-component="ChatMediaGrid">Couldn’t load</span>
@@ -76,7 +108,7 @@ function Tile({ chat, message, index, position, total, onOpen, more }: { chat: C
   );
 }
 
-export default function ChatMediaGrid({ chat, message, onOpen, onRetry }: Props) {
+export default function ChatMediaGrid({ chat, message, onOpen, onRetry, native }: Props) {
   useStore();
   // Photos and videos only (voice messages and files: ChatFiles), with their index in the message.
   const visual = (message.media ?? []).map((item, index) => ({ item, index })).filter(({ item }) => isVisual(item));
@@ -88,6 +120,8 @@ export default function ChatMediaGrid({ chat, message, onOpen, onRetry }: Props)
   const upload = message.upload;
   const expired = visual.some(({ index }) => chatMediaUrl(chat, message, index, "thumb").state === "expired");
   const failed = visual.some(({ index }) => chatMediaUrl(chat, message, index, "thumb").state === "failed");
+  // The server copy is gone: the tile says so, the "Available for N more days" line would not fit.
+  const gone = visual.some(({ index }) => ["requested", "unavailable"].includes(chatMediaUrl(chat, message, index, "thumb").state));
   return (
     <div className="cm" data-component="ChatMediaGrid">
       <div className={["cm-grid", single ? "single" : "multi"].join(" ")} data-count={Math.min(media.length, SHOWN)}
@@ -112,12 +146,13 @@ export default function ChatMediaGrid({ chat, message, onOpen, onRetry }: Props)
           </div>
         ) : null}
       </div>
-      {expired ? (
-        <small className="cm-note" data-component="ChatMediaGrid">Photos and videos in chats are kept for {CHAT_MEDIA_DAYS} days.</small>
-      ) : failed ? (
+      {expired ? null : failed ? (
         <button type="button" className="cm-retry" onClick={() => visual.forEach(({ index }) => retryChatMedia(chat, message, index))} data-component="ChatMediaGrid">
           Couldn’t load · Try again
         </button>
+      ) : null}
+      {!expired && !gone && showsAvailability(message, native) ? (
+        <small className="cm-note cm-available" data-component="ChatMediaGrid">{availabilityLine(daysLeft(message.sentAt) ?? 0)}</small>
       ) : null}
     </div>
   );

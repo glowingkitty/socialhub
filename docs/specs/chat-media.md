@@ -39,8 +39,11 @@ says "Create an account to send files"); they receive them. The attach control n
 - Videos: play icon and duration. Captions sit under the media.
 - The sender sees the bubble at once: "Preparing…", "Uploading 40 %" with a bar, "Sending…";
   a failed upload shows "Not sent · Retry" (uploads resume where they stopped).
-- Expired media: chat media are kept for **7 days** (`CHAT_RETENTION_DAYS`, the message itself
-  30 days); tiles then say "Expired" with "Photos and videos in chats are kept for 7 days."
+- Keeping media: devices keep chat media and the server only relays it, for **30 days** at most
+  (`CHAT_RETENTION_DAYS`, was 7; [media sync](media-sync.md)). A tile whose server copy is gone
+  never says "Expired": it says "Requested · waiting for your other device" or "Not available on
+  this device · Open on your phone". Only view-once and timed media say "Media expired".
+  The composer's default choice reads "Kept in the chat" (was "Kept for 7 days").
 - The chat list and banners say "Photo", "Video", "3 photos", "A photo and a video".
 
 ## Full-screen viewer

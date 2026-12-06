@@ -1,0 +1,76 @@
+.storage-settings[data-component] {
+  display: grid;
+  gap: 8px;
+  margin-top: 6px;
+}
+.storage-settings h3[data-component] { font-size: .95rem; }
+.storage-settings h4[data-component] { margin: 8px 0 0; font-size: .8rem; font-weight: 600; }
+.storage-settings .note[data-component] { color: var(--muted); font-size: .75rem; line-height: 1.45; }
+.storage-settings.storage[data-component] { margin-top: 18px; }
+.auto-download-grid[data-component] { display: grid; gap: 2px; }
+.auto-download-row[data-component] {
+  display: grid;
+  grid-template-columns: 1fr 5.5rem 5.5rem;
+  align-items: center;
+  min-height: 40px;
+  font-size: .85rem;
+}
+.auto-download-row.head[data-component] { min-height: 24px; font-size: .7rem; color: var(--muted); }
+.auto-download-row [role=cell][data-component], .auto-download-row.head [role=columnheader][data-component] { justify-self: center; }
+.auto-download-row input[data-component] { width: 1.15rem; height: 1.15rem; accent-color: var(--accent); }
+.storage-total[data-component] { font-size: .9rem; }
+.storage-chats[data-component], .storage-files[data-component] { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.storage-chats li[data-component], .storage-files li[data-component] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: var(--surface-soft);
+}
+.storage-files img[data-component], .storage-thumb[data-component] {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--surface-strong);
+}
+.storage-name[data-component] { display: grid; flex: 1; min-width: 0; font-size: .85rem; }
+/* The chat's name keeps its room; on a phone the button moves under it. */
+.storage-chats li[data-component] { flex-wrap: wrap; }
+.storage-chats .storage-name[data-component] { min-width: 9rem; }
+.storage-name strong[data-component], .storage-name small[data-component] { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.storage-name strong[data-component] { font-weight: 600; }
+.storage-delete[data-component] {
+  flex: none;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--page);
+  color: #a52a2a;
+  font-size: .75rem;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+  transition: transform .15s ease, filter .15s ease;
+}
+[data-theme=dark] .storage-delete[data-component] { color: #ff9c8f; }
+.storage-delete[data-component]:hover { filter: brightness(.95); }
+.storage-delete[data-component]:active { transform: translateY(1px); }
+.storage-confirm[data-component] { display: grid; gap: 12px; max-width: 22rem; padding: 20px; border: 0; border-radius: 18px; background: var(--page); color: var(--ink); }
+.storage-confirm h2[data-component] { font-size: 1.05rem; }
+.storage-confirm p[data-component] { font-size: .85rem; }
+.storage-confirm-actions[data-component] { display: flex; justify-content: flex-end; gap: 8px; }
+.storage-confirm-actions button[data-component] {
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: var(--surface-strong);
+  font-weight: 600;
+  box-shadow: var(--shadow);
+  transition: transform .15s ease, filter .15s ease;
+}
+.storage-confirm-actions button.danger[data-component] { background: #a52a2a; color: #fff; }
+.storage-confirm-actions button[data-component]:active { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) {
+  .storage-delete[data-component], .storage-confirm-actions button[data-component] { transition: none; }
+}

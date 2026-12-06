@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import Modal from "#lib/Modal";
-import { CHAT_MEDIA_DAYS, isChatMediaFile } from "#lib/chat-media";
+import { isChatMediaFile } from "#lib/chat-media";
 import type { ChatMediaPolicy } from "#lib/types";
 import { exportEdit, openPhoto } from "#lib/photo-edit-canvas";
 import { ORIGINAL_EDIT } from "#lib/photo-edit";
@@ -131,7 +131,7 @@ export default function ChatMediaComposer({ chatName, initialFiles, initialCapti
   }
   if (!item) return null;
   const label = policy?.kind === "once" ? "View once" : policy?.kind === "timed"
-    ? `Keep for ${choices.find(([seconds]) => seconds === policy.seconds)?.[1]} after opening` : `Kept for ${CHAT_MEDIA_DAYS} days`;
+    ? `Keep for ${choices.find(([seconds]) => seconds === policy.seconds)?.[1]} after opening` : "Kept in the chat";
   return <>
     <Modal aria-label={`Send to ${chatName}`} className="chat-media-composer" onClose={() => { if (!busy) onClose(); }}>
       <header><button type="button" aria-label="Close media composer" disabled={busy} onClick={onClose}>×</button><h2>Send to {chatName}</h2></header>
@@ -176,7 +176,7 @@ export default function ChatMediaComposer({ chatName, initialFiles, initialCapti
         <span>{label}</span>
       </div>
       {tool === "timer" && <div className="chat-media-options" aria-label="Media retention">
-        <button type="button" onClick={() => { setPolicy(undefined); setTool(undefined); }}>Kept for {CHAT_MEDIA_DAYS} days</button>
+        <button type="button" onClick={() => { setPolicy(undefined); setTool(undefined); }}>Kept in the chat</button>
         <button type="button" onClick={() => { setPolicy({ kind: "once" }); setTool(undefined); }}>View once</button>
         {choices.map(([seconds, duration]) => <button key={seconds} type="button" onClick={() => { setPolicy({ kind: "timed", seconds }); setTool(undefined); }}>Keep for {duration} after opening</button>)}
       </div>}
