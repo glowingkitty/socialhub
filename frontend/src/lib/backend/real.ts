@@ -8,6 +8,7 @@ import { privateRecordFor, profileLinkAccount, PROFILE_LINK } from "../private-m
  */
 import { fold, fromWire, normalizeTag, splitInterests, toWire } from "../interests";
 import { demo, emptyDraft, notify, type ContactDraft } from "../demo";
+import { metAsked } from "../link-chats";
 import { circleContext } from "../circles";
 import { cityPoint } from "../places";
 import { setPhotoLoader } from "../photo-store";
@@ -1452,6 +1453,10 @@ export async function syncNow() {
       lastReminderPull = Date.now();
       void refreshReminders().catch(() => {});
       void refreshChats().catch(() => {});
+      // "We've met in person" from a link chat waits for them to confirm: pick up the new
+      // connection so the chat's top goes away (link-chats.ts).
+      if (Object.keys(metAsked.of).some((id) => !demo.people.some((p) => p.id === id && p.connected)))
+        void refreshConnections().catch(() => {});
     }
     const r = await core<CoreSyncResult>("contacts_sync");
     session.lastSync = new Date().toISOString();
