@@ -29,6 +29,7 @@ Status: ten-question interview completed. Last updated: 2026-10-20. Question 9 s
 | [Chat header, chat info, Block, profile Share](chat-info.md) | One call button (tap voice, hold video) and "…" opening a full-screen chat info (Media, Files, Voice messages, Links), Clear chat, Block with Settings → Blocked people, voice/video call lines, sharing a public profile, the chat viewer closing like the post viewer |
 | [Real posting](posting.md) | Public, met and close-friends posts, private close friends, deletion, public-post moderation (Jev), reports and limits (implemented 27 Nov 2026) |
 | [Push notifications](push-notifications.md) | Which events push (Web Push, APNs), send logging and failure alerts, "Send test notification", the APNs key (6 Dec 2026) |
+| [Asking for notification permission](notification-permission.md) | In-context explanation card at the first message, post or event; one reminder card per other moment, Chats banner; shared decision vectors (6 Dec 2026) |
 | [Staging hosting](staging-hosting.md) | Proposal for a separate staging server for the CLI and Apple app |
 | [Rust stack decision](../reports/rust-stack-evaluation.md) | Confirmed target, existing-code reuse, Watch requirements and proposed migration sequencing |
 
