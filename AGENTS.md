@@ -91,16 +91,31 @@ Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
 - **Busy is not broken** (owner rule, 5 Dec 2026, standing): if a simulator, device, the Xcode lock or
   the TestFlight queue is busy or locked by another run, don't diagnose it as broken and don't
   restart or reset it: check the shared queue and the lock first, back off, and retry later.
-- **Command** (start with Bash `run_in_background: true`; build, archive and upload take about 30–60 min):
+- **Batched TestFlight** (owner rule, 6 Dec 2026): chats never start a TestFlight release (or an
+  archive build) themselves. After pushing, a chat whose work needs TestFlight runs
   ```sh
-  scripts/apple-remote-release.sh       # Rust, xcodegen, archive, sign, upload iOS + macOS to
-                                        # TestFlight, wait for processing, set What to Test
+  scripts/testflight-batch.sh request [--commit <sha on main>]   # default HEAD; registers a waiter
   ```
+  and ends its turn without polling. The dev-host timer `socialhub-testflight-batch.timer`
+  (every 10 min, `infra/dev-host/`) runs **at most one release per hour**, always from the latest
+  `origin/main` (runner worktree `.local/testflight/runner`), and only when a request is pending
+  **and** main differs from the last uploaded build; otherwise it does nothing. When the build is
+  uploaded and processed, every chat whose commit is contained is woken with the build number and
+  then sends its one Discord done push (name the build). If the build fails, the error is reported
+  once to the chat whose change most likely broke it (files named in the error, else the newest
+  Apple/core change); that chat fixes main, and the next hourly run retries. `scripts/testflight-batch.sh
+  status` shows the queue, the last build and the log (`.local/testflight/`). `scripts/apple-remote-release.sh`
+  refuses releases without `SOCIALHUB_TESTFLIGHT_BATCH=1` (set by the scheduler), and the Bash guard
+  blocks direct releases, `job.sh`-wrapped ones and the shared Mac queue for SocialHub.
+  `SOCIALHUB_TESTFLIGHT_DIRECT=1` only when Marco asks for an immediate build in that chat.
+  Build, archive and upload take about 30–60 min. On the Mac it runs `scripts/apple-testflight.sh`.
   Bump `MARKETING_VERSION` in `apple/project.yml` only for a new version; the build number is the
-  UTC time and goes up by itself. What to Test comes from `apple/TESTFLIGHT_NOTES.md`. Output:
-  `.local/apple-release/<build>.log`. On the Mac it runs `scripts/apple-testflight.sh`.
-- **TestFlight** releases are uploaded when Marco asks or a task calls for one; the script prints
-  version and build. Each build then needs Marco's export-compliance answer in App Store Connect.
+  UTC time and goes up by itself. What to Test comes from `apple/TESTFLIGHT_NOTES.md`. Each build
+  then needs Marco's export-compliance answer in App Store Connect.
+- **Simulator checks stay per chat** (`SOCIALHUB_APPLE_MAC_TESTS=1 scripts/apple-remote-release.sh
+  --tests-only --only-testing …`, via `scripts/job.sh`): they never hold the Xcode lock during a
+  release. While a batched release runs, the Mac has a release marker next to the Xcode lock and a
+  new check waits for it to go; a running check is capped at 90 minutes.
 - **Needs Marco** (send one `ask` push with the exact step and stop): Mac unreachable, a login or
   password prompt, an expired API key or certificate.
 
@@ -198,7 +213,7 @@ triggers and waits. Details and measurements: `docs/handovers/2026-12-06-e2b-hea
   sandbox (its own Vite dev server, Chromium/WebKit, ffmpeg) and brings the screenshots and videos
   back for `--attach`. Local Vite dev servers stop by themselves after 60 idle minutes, and a dev-host
   timer stops Vite servers of closed chats (`infra/dev-host/`).
-- **Long runs survive memory pressure**: start long dev-server runs (TestFlight, Mac checks,
+- **Long runs survive memory pressure**: start long dev-server runs (Mac simulator checks,
   staging deploys) with `scripts/job.sh start <name> [--mac-testflight-idle] -- <command>`, then
   `scripts/job.sh wait <name>` with Bash `run_in_background`. The job is a systemd user unit, so
   Claude Code's low-memory reaping cannot stop it, and it waits until the host has memory (and,
@@ -213,8 +228,8 @@ triggers and waits. Details and measurements: `docs/handovers/2026-12-06-e2b-hea
   started again. Never send an `ask` push about restarting.
 
 **Apple builds run only on Marco's Mac**, never on GitHub (macOS runners), E2B or any other cloud
-service, and only for TestFlight (`scripts/apple-remote-release.sh`, see "Apple builds on Marco's Mac"
-above). Apple tests are not run on the Mac (owner rule, 28 Nov 2026); locally chats compile only the
+service, and only for TestFlight (batched: `scripts/testflight-batch.sh request`, see "Apple builds on
+Marco's Mac" above). Apple tests are not run on the Mac (owner rule, 28 Nov 2026); locally chats compile only the
 Foundation-only kit.
 
 - Motion in tests: Playwright emulates reduced motion and starts Vite with

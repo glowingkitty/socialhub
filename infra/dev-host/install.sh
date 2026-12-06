@@ -12,9 +12,12 @@ install -D -m 644 "$here/systemd/socialhub-oom-prefer.timer" "$units/socialhub-o
 install -D -m 755 "$here/nightly-tests-start.sh" "$HOME/.local/libexec/socialhub-nightly-tests-start.sh"
 install -D -m 644 "$here/systemd/socialhub-nightly-tests.service" "$units/socialhub-nightly-tests.service"
 install -D -m 644 "$here/systemd/socialhub-nightly-tests.timer" "$units/socialhub-nightly-tests.timer"
+install -D -m 755 "$here/testflight-batch-start.sh" "$HOME/.local/libexec/socialhub-testflight-batch-start.sh"
+install -D -m 644 "$here/systemd/socialhub-testflight-batch.service" "$units/socialhub-testflight-batch.service"
+install -D -m 644 "$here/systemd/socialhub-testflight-batch.timer" "$units/socialhub-testflight-batch.timer"
 install -D -m 644 "$here/systemd/10-oom-continue.conf" "$units/scope.d/10-oom-continue.conf"
 systemctl --user daemon-reload
-systemctl --user enable --now socialhub-oom-prefer.timer socialhub-nightly-tests.timer
+systemctl --user enable --now socialhub-oom-prefer.timer socialhub-nightly-tests.timer socialhub-testflight-batch.timer
 # The nightly run includes the former daily onboarding check (web-core onboarding-daily.spec.ts).
 if systemctl --user list-unit-files socialhub-onboarding-daily.timer --no-legend | grep -q .; then
   systemctl --user disable --now socialhub-onboarding-daily.timer

@@ -62,6 +62,17 @@ while IFS= read -r part; do
   if [[ "$head" =~ (^|/)scripts/build-(web-core|face|crypto|signal-import)\.sh$ ]]; then
     block2 "WASM builds run in E2B: scripts/e2b.sh --proof-dir <dir> shell -- bash -c 'scripts/${head##*/} && cp -r <generated dir> \"\$SOCIALHUB_OUT\"/' (the suites build WASM themselves)."
   fi
+  # TestFlight releases are batched (owner rule, 6 Dec 2026): chats request, the scheduler builds.
+  # Also catches the release wrapped in job.sh/systemd-run and the shared Mac queue's SocialHub app.
+  if [[ "$command" != *SOCIALHUB_TESTFLIGHT_BATCH=1* && "$command" != *SOCIALHUB_TESTFLIGHT_DIRECT=1* ]]; then
+    if [[ ( "$head" =~ apple-remote-release\.sh$ || ( "$head" =~ (job\.sh|systemd-run|setsid|caffeinate)$ && " ${rest[*]} " =~ [[:space:]][^[:space:]]*apple-remote-release\.sh[[:space:]] ) ) \
+          && ! " ${rest[*]} " =~ [[:space:]]--tests-only[[:space:]] ]]; then
+      block2 "TestFlight releases are batched: push, then run scripts/testflight-batch.sh request and end your turn; you are woken with the build number (AGENTS.md \"Batched TestFlight\"). Simulator checks (--tests-only) stay allowed."
+    fi
+    if [[ " ${w[*]} " == *mac_testflight_queue.py* && " ${w[*]} " == *enqueue* && " ${w[*]} " == *socialhub* ]]; then
+      block2 "SocialHub TestFlight goes through scripts/testflight-batch.sh request, not the shared Mac queue."
+    fi
+  fi
   if [[ "$head" =~ (^|/)scripts/test\.sh$ ]]; then
     block "scripts/test.sh runs the whole Rust + browser suite (run it in E2B)."
   fi

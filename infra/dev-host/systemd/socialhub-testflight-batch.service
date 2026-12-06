@@ -1,0 +1,10 @@
+[Unit]
+Description=Batched SocialHub TestFlight release from latest main (scripts/testflight-batch.sh)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/libexec/socialhub-testflight-batch-start.sh
+TimeoutStartSec=5h
+Nice=5

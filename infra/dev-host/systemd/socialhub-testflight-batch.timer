@@ -1,0 +1,10 @@
+[Unit]
+Description=Check the batched TestFlight queue every 10 minutes (one release per hour at most)
+
+[Timer]
+OnBootSec=5min
+OnUnitInactiveSec=10min
+Persistent=false
+
+[Install]
+WantedBy=timers.target

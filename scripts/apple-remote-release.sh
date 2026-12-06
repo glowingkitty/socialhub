@@ -61,6 +61,18 @@ done
 (( ios || mac )) || die "--ios-only and --macos-only exclude each other"
 (( ! mac_tests )) || [[ "${SOCIALHUB_APPLE_MAC_TESTS:-}" == 1 ]] \
   || die "Apple tests are not run on the Mac (owner rule, 28 Nov 2026); run without --with-tests/--tests-only (SOCIALHUB_APPLE_MAC_TESTS=1 only when Marco asks for a Mac test run)"
+# Batched TestFlight (owner rule, 6 Dec 2026): chats never start a release or archive build; they
+# run scripts/testflight-batch.sh request, and its hourly scheduler runs this script with
+# SOCIALHUB_TESTFLIGHT_BATCH=1 from latest main. SOCIALHUB_TESTFLIGHT_DIRECT=1 only when Marco asks.
+batch_release=0
+if (( ! tests_only )); then
+  [[ "${SOCIALHUB_TESTFLIGHT_BATCH:-}${SOCIALHUB_TESTFLIGHT_DIRECT:-}" == *1* ]] \
+    || die "TestFlight releases are batched: run scripts/testflight-batch.sh request (after pushing) and end your turn; the chat is woken with the build number (AGENTS.md \"Batched TestFlight\")"
+  [[ "${SOCIALHUB_TESTFLIGHT_BATCH:-}" == 1 ]] && batch_release=1
+else
+  # A short simulator check holds the Xcode lock only for a bounded time.
+  mac_timeout_minutes="${SOCIALHUB_MAC_TIMEOUT_MINUTES:-90}"
+fi
 
 # --- 1. config ------------------------------------------------------------------------------------
 [[ -r "$config" ]] || die "no config at $config (see apple/README.md \"TestFlight release\")"
@@ -102,6 +114,24 @@ git merge-base --is-ancestor "$sha" origin/main \
 ssh "${ssh_opts[@]}" "$SSH_TARGET" true 2>/dev/null \
   || die "the Mac ($SSH_TARGET) is offline or asleep. Marco: wake the Mac and check that Tailscale is connected, then rerun"
 say "Mac reachable; releasing commit ${sha:0:12}"
+
+# --- release priority -----------------------------------------------------------------------------
+# A batched release puts a marker next to the Xcode lock on the Mac. Simulator checks
+# (--tests-only) wait while it exists (younger than 4 h), so they never take the Xcode lock during
+# a release; a check that is already running finishes first (bounded by its 90 min timeout).
+release_marker="$SOCIALHUB_MAC_XCODE_LOCK.release"
+if (( batch_release )); then
+  ssh "${ssh_opts[@]}" "$SSH_TARGET" "touch $(printf %q "$release_marker")" \
+    || die "could not set the release marker on the Mac"
+  trap 'ssh "${ssh_opts[@]}" "$SSH_TARGET" "rm -f $(printf %q "$release_marker")" >/dev/null 2>&1 || true' EXIT
+elif (( tests_only )); then
+  said=0
+  while printf 'f=%q; [[ -e "$f" ]] && (( $(date +%%s) - $(stat -f %%m "$f") < 14400 ))\n' "$release_marker" | on_mac 2>/dev/null; do
+    (( said )) || say "a batched TestFlight release is running on the Mac; this simulator check waits for it"
+    said=1
+    sleep 120
+  done
+fi
 
 # --- 3. Mac checkout at exactly $sha ------------------------------------------------------------
 # Under the Mac's Xcode lock, so it never moves the checkout under another chat's running build
