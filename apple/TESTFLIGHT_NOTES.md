@@ -7,7 +7,7 @@ Update the text for every new version.
 
 <!-- what-to-test:start -->
 - Profile verification (needs a private photo): your profile shows "Verify your profile" with the check mark. After verifying, replace your private photo with another photo of yourself: nothing is shown and the check mark stays. Replace it with someone else or a landscape: the check mark goes and the card offers Verify again and Restore previous picture; Restore brings back the photo and the check mark. AI-made private photos are refused.
-- Post-quantum encryption: chats, posts, contacts, QR pairing and calls still work, also with the web.
+- Post-quantum: chats, posts, contacts, QR pairing and calls still work, also with web. Chats where all use this version, and calls, say "Post-quantum end-to-end encrypted".
 - Faster Events and Spaces: try the map, scrolling and search; report freezes. Card maps are still pictures now.
 - Events and Spaces: Events lists upcoming community events, signed in and signed out. Spaces has about 1,300 hackerspaces, makerspaces, fab labs and queer centres across Europe, nearest first; a listing's page shows "Community listing", its website, its source and the data credit. The map never shows "No matching places"; the list says "No events match your search" only while you search or filter, otherwise "There are no events yet".
 - Your profile, About me (iPhone, iPad, Mac): no Edit profile button. One switch at the top, "People you've met" / "Everyone", with one short explanation under it; everything below shows and edits only that version. Tap a field to edit it in place (A little about me, Home city, your name, interests). Leaving a field or the check mark saves; "Saved" shows. Other people see only their version, no switch.

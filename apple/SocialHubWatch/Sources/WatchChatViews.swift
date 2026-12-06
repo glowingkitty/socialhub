@@ -67,6 +67,17 @@ struct ChatScreen: View {
         let chat = model.conversation(id)
         ScrollView {
             LazyVStack(spacing: 6) {
+                // How the chat is encrypted, from the core's `post_quantum` (EncryptionLabel; iPhone
+                // ChatScreen). No upgrade hint here: the watch shows only the state.
+                if model.live != nil, let chat, chat.request == nil {
+                    let pq = chat.postQuantum == true
+                    Label { Text(EncryptionLabel.sentence(.chat, postQuantum: pq)) } icon: { Image(systemName: "lock") }
+                        .font(WatchFont.lexend(12)).foregroundStyle(WatchColor.muted)
+                        .multilineTextAlignment(.center)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("watch-chat-encryption")
+                        .accessibilityValue(EncryptionLabel.state(postQuantum: pq))
+                }
                 ForEach(chat?.messages ?? []) { message in
                     MessageBubble(message: message, chatId: id, group: chat?.group != nil)
                 }

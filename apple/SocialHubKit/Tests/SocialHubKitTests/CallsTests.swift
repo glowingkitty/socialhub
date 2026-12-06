@@ -11,6 +11,8 @@ final class FakeCallCore: CallCore {
     var poll: JSONValue = ["cursor": 0, "signals": [], "calls": []]
     var selfId: String? = "alice"
     var startError: Error?
+    /// What `call_keys` answers (the core says true: keys exist only for hybrid chats).
+    var postQuantum = true
     var callSelfId: String? { selfId }
     func callChat(_ id: String) -> (title: String, personId: String)? { id == "chat" ? ("Lena", "acct:lena") : nil }
     var refreshed: [String] = []
@@ -25,7 +27,8 @@ final class FakeCallCore: CallCore {
         case "call_keys":
             var media: [String: JSONValue] = [:]
             for p in args["participants"].array ?? [] { media[p.string!] = .string(Data(repeating: 7, count: 32).base64EncodedString()) }
-            return ["media": .object(media), "code": ["emoji": ["🐼", "🚲", "🌙", "🔑"], "names": ["panda", "bicycle", "moon", "key"]]]
+            return ["media": .object(media), "code": ["emoji": ["🐼", "🚲", "🌙", "🔑"], "names": ["panda", "bicycle", "moon", "key"]],
+                    "post_quantum": .bool(postQuantum)]
         case "call_poll":
             let r = poll
             poll = ["cursor": r["cursor"], "signals": [], "calls": r["calls"]]
@@ -122,6 +125,8 @@ final class CallsTests: XCTestCase {
         XCTAssertEqual(media.prepared?.me, "alice:aa")
         XCTAssertNotNil(media.keys["alice:aa"])
         XCTAssertEqual(core.signals("offer").first?["sdp"].string?.hasPrefix("v=0"), true)
+        // The call screen says "Post-quantum end-to-end encrypted" from the core's answer.
+        XCTAssertEqual(engine.current?.postQuantum, true)
 
         func signal(_ kind: String, _ extra: [String: JSONValue] = [:]) -> JSONValue {
             var s: [String: JSONValue] = ["kind": .string(kind), "from": "lena:ll", "to": "alice:aa"]
@@ -228,6 +233,15 @@ final class CallsTests: XCTestCase {
         engine.setAppActive(true)
         try await Task.sleep(for: .milliseconds(50))
         XCTAssertTrue(media.cameraOn)
+    }
+
+    func testTheEncryptionLabelFollowsTheCoresAnswer() async {
+        let core = FakeCallCore()
+        core.postQuantum = false
+        let engine = CallEngine(core: core, media: { FakeCallMedia() }, sleep: noSleep)
+        await engine.start(chatId: "chat", media: .audio)
+        XCTAssertEqual(engine.current?.postQuantum, false, "never claimed without the core saying so")
+        XCTAssertEqual(EncryptionLabel.label(postQuantum: engine.current?.postQuantum ?? false), "End-to-end encrypted")
     }
 
     func testDeclineAndNotAllowed() async {

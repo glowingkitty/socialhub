@@ -62,6 +62,9 @@ public struct CallView: Equatable, Sendable, Identifiable {
     public var muted = false
     public var relayed: Bool?
     public var code: CallCode?
+    /// Keys from the hybrid post-quantum suite and AES-256 media: from the chat's state at first,
+    /// then from the core's `call_keys` answer (EncryptionLabel.swift; web `CallView.postQuantum`).
+    public var postQuantum = false
     public var ended: CallEnd?
     /// This device's camera, which one, and whether there is another to switch to.
     public var camera = false
@@ -296,6 +299,11 @@ public protocol CallCore: AnyObject {
     /// A one-to-one chat's title and other person (app person id).
     func callChat(_ id: String) -> (title: String, personId: String)?
     func callRefreshChat(_ id: String) async
+    /// The chat runs on the hybrid post-quantum suite (the core's chat list; EncryptionLabel).
+    func callChatPostQuantum(_ id: String) -> Bool
+}
+public extension CallCore {
+    func callChatPostQuantum(_ id: String) -> Bool { false }
 }
 
 /// What the call screen drives: the live engine or the demo's simulation.
@@ -509,6 +517,8 @@ public final class CallEngine: CallSurface {
             s.media?.setKey(participant: p, material: material, index: 0)
             s.keysFor.insert(p)
         }
+        let pq = r["post_quantum"] == .bool(true)
+        if session === s, s.view.postQuantum != pq { update(s) { $0.postQuantum = pq } }
     }
     private func securityCode(_ s: Session) async {
         guard let local = callFingerprint(s.media?.localDescription), let remote = callFingerprint(s.media?.remoteDescription),
@@ -518,7 +528,8 @@ public final class CallEngine: CallSurface {
               ]) else { return }
         let code = CallCode(emoji: r["code"]["emoji"].array?.compactMap(\.string) ?? [],
                             names: r["code"]["names"].array?.compactMap(\.string) ?? [])
-        if session === s, code.emoji.count == 4 { update(s) { $0.code = code } }
+        let pq = r["post_quantum"] == .bool(true)
+        if session === s, code.emoji.count == 4 { update(s) { $0.code = code; $0.postQuantum = pq } }
     }
     private func attach(_ media: CallMedia, to s: Session) {
         s.media = media
@@ -689,6 +700,7 @@ public final class CallEngine: CallSurface {
             var view = CallView(id: id, chatId: chat, personId: info.personId, title: info.title, incoming: true, phase: .incoming,
                                 media: c["media"].string == "video" ? .video : .audio)
             view.videoAllowed = c["video_allowed"].bool ?? true
+            view.postQuantum = core.callChatPostQuantum(chat)
             let next = Session(view: view, caller: false, epoch: epoch, me: participant, callerId: c["caller_id"].string ?? "",
                                answerSent: false, recorded: false)
             show(next)
@@ -781,8 +793,9 @@ public final class CallEngine: CallSurface {
     public func start(chatId: String, media kind: CallMediaKind) async {
         if let s = session, s.view.phase != .ended { return }
         guard let info = core.callChat(chatId) else { return }
-        let draft = CallView(id: "pending-\(UUID().uuidString)", chatId: chatId, personId: info.personId, title: info.title,
+        var draft = CallView(id: "pending-\(UUID().uuidString)", chatId: chatId, personId: info.personId, title: info.title,
                              incoming: false, phase: .calling, media: kind)
+        draft.postQuantum = core.callChatPostQuantum(chatId)
         let s = Session(view: draft, caller: true, epoch: "", me: "", callerId: core.callSelfId ?? "", answerSent: true, recorded: true)
         show(s)
         let media = makeMedia()
@@ -812,6 +825,8 @@ public final class CallEngine: CallSurface {
             ]), let material = own["media"][s.me].string.flatMap({ Data(base64Encoded: $0) }) {
                 media.setKey(participant: s.me, material: material, index: 0)
                 s.keysFor.insert(s.me)
+                let pq = own["post_quantum"] == .bool(true)
+                if session === s, s.view.postQuantum != pq { update(s) { $0.postQuantum = pq } }
             }
             if kind == .video, s.view.videoAllowed { await setCamera(true) }
             let offer = try await media.offer()
@@ -1029,6 +1044,7 @@ extension LiveSession: CallCore {
         return (chat.title, person)
     }
     public func callRefreshChat(_ id: String) async { try? await readChat(id) }
+    public func callChatPostQuantum(_ id: String) -> Bool { chat(id)?.postQuantum ?? false }
 }
 
 /// The demo's calls: simulated on this device (no microphone or camera, nothing sent). The person
@@ -1054,6 +1070,10 @@ public final class DemoCallEngine: CallSurface {
     /// `?transcribe=n`). A scripted conversation stands in for what was said; the kept sections go
     /// into the chat through `recordTranscript` when the call ends.
     @ObservationIgnored public var peerAsks = 0
+    /// Screenshot and UI-test state for the encryption label (`-SHPostQuantumCall`; web preview
+    /// `CallScreen` default vs `variant=classical`). Demo calls aren't encrypted by an account, so
+    /// the app leaves this off.
+    @ObservationIgnored public var postQuantum = false
     @ObservationIgnored public var recordTranscript: ((CallView, CallTranscriptRecord) -> Void)?
     @ObservationIgnored var asksLeft = 0
     @ObservationIgnored var demoRun: (section: String, start: Date, lines: [CallTranscriptLine], next: Int)?
@@ -1194,6 +1214,7 @@ public final class DemoCallEngine: CallSurface {
         view.demo = true
         view.videoAllowed = true
         view.canSwitch = true
+        view.postQuantum = postQuantum
         return view
     }
     public func start(chatId: String, media: CallMediaKind) async {

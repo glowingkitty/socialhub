@@ -571,13 +571,23 @@ struct ChatMessageLog: View {
         ScrollViewReader { reader in
             ScrollView {
                 VStack(spacing: 0) {
-                    Text(model.guest.isLive ? "End-to-end encrypted conversation" : "Demo conversation · saved on this device")
+                    let pq = conversation.postQuantum == true
+                    VStack(spacing: 3) {
+                        Text(model.guest.isLive ? EncryptionLabel.sentence(.chat, postQuantum: pq) : "Demo conversation · saved on this device")
+                        // A classical chat upgrades by itself (web ChatsPage `.encryption-hint`).
+                        if model.guest.isLive, !pq, conversation.request == nil {
+                            Text(EncryptionLabel.upgradeHint).frame(maxWidth: 352).opacity(0.85)
+                        }
+                    }
                         .font(.lexend(9.6))
                         .foregroundStyle(theme.muted)
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: .infinity)
                         .padding(.top, 4.8)
                         .padding(.bottom, 24)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("chat-encryption")
+                        .accessibilityValue(model.guest.isLive ? EncryptionLabel.state(postQuantum: pq) : "demo")
                     if let meeting = ChatMet.historyLine(conversation, people: model.state.people, contacts: model.state.contacts) {
                         Text(meeting)
                             .font(.lexend(11.5))

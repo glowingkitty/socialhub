@@ -45,6 +45,7 @@ struct ChatInfoView: View {
             ScrollView {
                 VStack(spacing: 0) {
                     person
+                    if model.guest.isLive, chat.request == nil { encryption.padding(.top, 12) }
                     actions.frame(maxWidth: 512).padding(.top, 24)
                     tabs(counts).frame(maxWidth: 768).padding(.top, 28)
                     panel(items: items, links: links, count: counts[shown] ?? 0)
@@ -126,6 +127,25 @@ struct ChatInfoView: View {
         .buttonStyle(.pressableFlat)
         .accessibilityLabel(isGroup ? "Group info for \(chat.title)" : "Open \(chat.title)’s profile")
         .accessibilityIdentifier("chat-info-person")
+    }
+
+    /// How the chat is encrypted (account chats; EncryptionLabel; web ChatInfo `.ci-encryption`).
+    private var encryption: some View {
+        let pq = chat.postQuantum == true
+        return HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Image(systemName: "lock").font(.system(size: 11))
+            VStack(spacing: 2) {
+                Text(EncryptionLabel.sentence(.chat, postQuantum: pq))
+                if !pq { Text(EncryptionLabel.upgradeHint).opacity(0.85) }
+            }
+        }
+        .font(.lexend(12))
+        .foregroundStyle(theme.muted)
+        .multilineTextAlignment(.center)
+        .frame(maxWidth: 420)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("chat-info-encryption")
+        .accessibilityValue(EncryptionLabel.state(postQuantum: pq))
     }
 
     private var danger: Color { .hex(theme.isDark ? 0xff8a80 : 0xc62f2f) }

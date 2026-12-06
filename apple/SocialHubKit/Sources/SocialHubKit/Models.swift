@@ -473,6 +473,9 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     /// A message request in the regular chat UI (RequestChats.swift): built on this device, never
     /// a server chat.
     public var request: ChatRequest? = nil
+    /// Accounts: the chat runs on the hybrid post-quantum suite for every member (core
+    /// `post_quantum`; EncryptionLabel.swift; web `Conversation.postQuantum`). Unset: classical.
+    public var postQuantum: Bool? = nil
 }
 
 public struct SharePreset: Codable, Hashable, Identifiable, Sendable {

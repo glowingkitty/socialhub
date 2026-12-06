@@ -128,6 +128,12 @@ public struct LiveChat: Identifiable, Equatable, Sendable {
     public var group: GroupMeta? = nil
     /// Direct chats: this device waits to be added (`chat_live_state`; Conversation.enrolling).
     public var enrolling: Bool? = nil
+    /// The chat runs on the hybrid post-quantum suite for every member (core `post_quantum` in
+    /// the chat list, from this device's MLS group; EncryptionLabel.swift). False: classical.
+    public var postQuantum: Bool = false
+
+    /// The flag from one chat list row (missing or not `true`: classical, never overclaim).
+    public static func postQuantum(from row: JSONValue) -> Bool { row["post_quantum"] == .bool(true) }
 }
 
 /// A manual chat reminder from the account's end-to-end encrypted `chat_reminders` record:
@@ -993,6 +999,9 @@ public final class LiveSession {
             guard let id = row["id"].text, let index = chatIndices[id] else { continue }
             let since = row["waiting_since"].text
             if chats[index].waitingSince != since { chats[index].waitingSince = since }
+            // The encryption label follows the core's crypto state (web real.ts `applyWaiting`).
+            let pq = LiveChat.postQuantum(from: row)
+            if chats[index].postQuantum != pq { chats[index].postQuantum = pq }
         }
         onChange?()
         let activeIds = active.map(\.0)

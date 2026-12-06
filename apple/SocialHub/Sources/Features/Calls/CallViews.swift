@@ -229,8 +229,10 @@ struct CallScreenView: View {
             VStack(spacing: 8) {
                 avatar(96)
                 Text(call.title).font(.lexend(28, .bold)).foregroundStyle(theme.ink).multilineTextAlignment(.center)
-                Label { Text("End-to-end encrypted \(video ? "video" : "voice") call") } icon: { Image(systemName: "lock") }
+                Label { Text("\(EncryptionLabel.label(postQuantum: call.postQuantum)) \(video ? "video" : "voice") call") } icon: { Image(systemName: "lock") }
                     .font(.lexend(14)).foregroundStyle(theme.muted)
+                    .accessibilityIdentifier("call-incoming-kind")
+                    .accessibilityValue(EncryptionLabel.state(postQuantum: call.postQuantum))
                 HStack(spacing: 40) {
                     RoundCallButton(label: "Decline", systemImage: "phone.down.fill", fill: declineRed, ink: .white,
                                     accessibility: "Decline call from \(call.title)") { Task { await calls.decline() } }
@@ -318,7 +320,10 @@ struct CallScreenView: View {
                         .accessibilityIdentifier("call-minimize")
                     } else { Color.clear.frame(width: 44, height: 44) }
                     Spacer()
-                    Label { Text(CallText.encrypted) } icon: { Image(systemName: "lock") }.font(.lexend(14)).foregroundStyle(muted)
+                    Label { Text(EncryptionLabel.label(postQuantum: call.postQuantum)) } icon: { Image(systemName: "lock") }.font(.lexend(14)).foregroundStyle(muted)
+                        .accessibilityLabel(EncryptionLabel.sentence(.call, postQuantum: call.postQuantum))
+                        .accessibilityIdentifier("call-encryption")
+                        .accessibilityValue(EncryptionLabel.state(postQuantum: call.postQuantum))
                     Spacer()
                     if !ended, call.code != nil {
                         Menu {
@@ -376,6 +381,9 @@ struct CallScreenView: View {
                     VStack(spacing: 6) {
                         Text(CallText.verify).font(.lexend(15, .semibold)).foregroundStyle(video ? .white : theme.ink)
                             .accessibilityHidden(true)
+                        Text(EncryptionLabel.sentence(.call, postQuantum: call.postQuantum)).font(.lexend(14))
+                            .foregroundStyle(video ? .white : theme.muted).multilineTextAlignment(.center)
+                            .accessibilityIdentifier("call-verify-encryption")
                         HStack(spacing: 14) { ForEach(Array(code.emoji.enumerated()), id: \.offset) { Text($0.element).font(.system(size: video ? 22 : 32)) } }
                             .accessibilityHidden(true)
                         Text(CallText.compare(call.title)).font(.lexend(14)).foregroundStyle(video ? .white : theme.muted)

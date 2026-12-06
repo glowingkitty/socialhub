@@ -205,6 +205,12 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Post-quantum state in the UI (6 Dec 2026, mirrors web `b833e43b`, docs/reports/post-quantum.md
+  §8). New: `EncryptionStateUITests` (incoming call in both states with screenshots
+  `call-incoming-pq` / `call-incoming-classical`, the running call and Verify encryption; the
+  `-SHPostQuantumCall` demo flag stands in for the core's `call_keys` answer), kit tests
+  `EncryptionLabelTests` and `CallsTests.testTheEncryptionLabelFollowsTheCoresAnswer`. Kit and
+  kit tests compiled locally.
 - Deleting a chat sticks (5 Dec 2026, mirrors web `bd0936b6`, docs/specs/chat-reminders.md
   "Deleting a chat"; Marco: deleted chats came back with "Chat with … is waiting for your reply"
   because `LiveMirror` rebuilt the list from the server's `/chats`, which knew nothing of the
@@ -2517,6 +2523,28 @@ Follow-up (5 Dec 2026, docs/reports/post-quantum.md §7):
 
 Parity pass: no differences. Kit compiled locally (`swift build`); `WebRTCCallMedia.swift` builds
 on the Mac with the TestFlight release. Written but unrun: none new.
+
+Showing the state (6 Dec 2026, docs/reports/post-quantum.md §8). Chats and calls describe their
+real state: "Post-quantum end-to-end encrypted" only on the hybrid suite for every member,
+otherwise "End-to-end encrypted" with the hint that the chat upgrades automatically. Wording comes
+from `EncryptionLabel` (kit; web `lib/encryption-label.ts`). The flag comes from the core:
+`post_quantum` in the chat list goes to `LiveChat.postQuantum` and `Conversation.postQuantum`,
+and `call_keys` to `CallView.postQuantum`. Where it shows:
+
+- the chat's top line (`ChatScreen`);
+- chat info (`ChatInfoView`, accounts only);
+- group info's member line and privacy note (`GroupViews`);
+- the incoming call, the call's top label and Verify encryption (`CallViews`);
+- the Watch chat (`WatchChatViews`, the sentence only).
+
+Parity pass:
+
+- **iPhone, iPad and Mac.** Same strings and places as the web. Accessibility values
+  `post-quantum`/`classical` match the web's `data-encryption`.
+- **Watch** (allowed, small screen): it shows the sentence without the upgrade hint.
+- **Group invite sheet, both platforms.** Before joining it keeps "end-to-end encrypted": the
+  device has no group to check yet.
+- **Privacy policy.** The bundled copy matches the web, with a "Post-quantum encryption" section.
 
 ## Cross-posting through Buffer (5 Dec 2026)
 

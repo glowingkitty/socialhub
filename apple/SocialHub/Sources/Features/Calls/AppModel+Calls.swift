@@ -48,6 +48,8 @@ extension AppModel {
             if let index = arguments.firstIndex(of: "-SHTranscribeCall"), arguments.indices.contains(index + 1) {
                 demo.peerAsks = Int(arguments[index + 1]) ?? 1
             }
+            // `-SHPostQuantumCall`: the screenshot/UI-test state of a call on the hybrid suite.
+            demo.postQuantum = arguments.contains("-SHPostQuantumCall")
             if let index = arguments.firstIndex(of: "-SHIncomingCall"), arguments.indices.contains(index + 1) {
                 let chat = arguments[index + 1]
                 Task { @MainActor in
