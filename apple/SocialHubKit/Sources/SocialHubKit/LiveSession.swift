@@ -361,6 +361,10 @@ public final class LiveSession {
     @ObservationIgnored private var deleting: [String: Date] = [:]
     /// Background uploads of chat photos and videos, one queue per chat (chat-scoped media).
     @ObservationIgnored private var chatUploads: [String: PostUploadQueue] = [:]
+    /// This installation just signed in to an existing account (log in, passkey, device pairing),
+    /// not reopened: the app starts the transfer from the account's other devices once
+    /// (docs/specs/media-sync.md §3) and clears the flag.
+    public var newDeviceSignIn = false
 
     /// `postFiles`: where the composer keeps prepared attachments (the app passes its post draft
     /// folder; tests a temporary one).
@@ -1695,6 +1699,7 @@ public final class LiveSession {
             "email": .string(email.trimmingCharacters(in: .whitespaces)), "password": .string(password),
             "code": .string(code.trimmingCharacters(in: .whitespaces)),
         ])))
+        if isSignedIn { newDeviceSignIn = true }
         _ = try? await refreshChats()
     }
 

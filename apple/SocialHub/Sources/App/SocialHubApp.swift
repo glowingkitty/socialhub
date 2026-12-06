@@ -20,6 +20,9 @@
 //   -SHPublicStranger <id>  a fixture person shown as a stranger's public profile (request chats)
 //   -SHFixtures          fixture data instead of the live core (UI tests asserting fixture content)
 //   -SHGuestPreview      fixture guest mode (no account); its arguments are listed in GuestSession.swift
+//   -SHMediaSyncPreview  media sync demo states: a photo of Lena's not on this device, a profile-link
+//                        chat from someone not met with a blurred photo ("Tap to download")
+//   -SHMediaTransferPreview  the new device's transfer banner at 34 %
 //   -SHKeepVerification  keep the hidden verification card and the demo verification (UI tests
 //                        otherwise start without either, so screenshots don't depend on test order)
 //   -SHFakeFace          profile verification with a synthetic head instead of the camera
@@ -133,6 +136,13 @@ struct SocialHubApp: App {
         // UI tests: the moderation flows' seeded posts, strikes and card states (ModerationPreviewStates.swift).
         if testing, let variant = value("-SHModerationPreview") { model.applyModerationPreview(variant) }
         if testing, arguments.contains("-SHCommunityListings") { model.applyCommunityListingPreview() }
+        // Media sync (docs/specs/media-sync.md): the background refresh's model; UI tests' demo
+        // states (a photo not on this device, an unknown sender's blurred photo, the transfer banner).
+        MediaSyncBackground.shared.model = model
+        if testing, arguments.contains(MediaSyncDemo.previewArgument) { model.applyMediaSyncPreview() }
+        if testing, arguments.contains(MediaSyncDemo.transferArgument) {
+            model.mediaSync.transfer = MediaTransferStatus(active: true, total: 49, received: 16, history: "received")
+        }
         _model = State(initialValue: model)
     }
 
@@ -210,6 +220,9 @@ struct RootView: View {
                 // Cross-posts whose post was published meanwhile (web `visibilitychange` → resumeSoon).
                 if phase == .active { model.resumeCrosspostsSoon() }
                 if phase == .background { Task { await model.checkModerationNotices(background: true) } }
+                // Media sync: the next background refresh (new media kept while the app is closed).
+                if phase == .background { MediaSyncBackground.shared.schedule() }
+                if phase == .active { model.scheduleMediaPass() }
             }
             // Own post links, `/p/<id>`, share links `/s/<token>#k=<key>` (they open the
             // author's profile with the post pinned) and invite links `/i/<token>#f=…&n=…` (the

@@ -6,7 +6,7 @@ final class SettingsGroupsTests: XCTestCase {
     func testGroupsAndOrderMatchTheWeb() {
         XCTAssertEqual(SettingsGroup.allCases.map(\.label), [
             "Account and profile", "Privacy and security", "Notifications and reminders", "Connected accounts", "Appearance",
-            "Data: export and import", "Legal", "About", "Delete account",
+            "Storage & data", "Data: export and import", "Legal", "About", "Delete account",
         ])
         XCTAssertEqual(SettingsGroup.allCases.filter(\.actsAtOnce), [.delete])
     }
@@ -27,6 +27,7 @@ final class SettingsGroupsTests: XCTestCase {
         XCTAssertEqual(SettingsGroup.holding("menu-sign-out"), .account)
         XCTAssertEqual(SettingsGroup.holding("reply-reminders-3"), .notifications)
         XCTAssertEqual(SettingsGroup.holding("appearance-1"), .appearance)
+        XCTAssertEqual(SettingsGroup.holding("auto-download-video-cellular"), .storage)
         XCTAssertEqual(SettingsGroup.holding("Use Lagoon palette"), .appearance)
         XCTAssertEqual(SettingsGroup.holding("population-0"), .about)
         XCTAssertEqual(SettingsGroup.holding("Reset demo data"), .about)

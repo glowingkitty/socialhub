@@ -108,6 +108,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var discovery: JSONValue = ["listed": true, "message_requests": true]
     var ownPublicProfile: JSONValue = ["name": .null, "city": .null, "city_point": .null, "username": "ari_b"]
     var blocked: [String] = []
+    /// Fixed answers for ops the switch doesn't know (media sync: `media_items`, `media_requests` …).
+    var stubs: [String: JSONValue] = [:]
 
     init(apiURL: String = "https://example.org/api") { self.apiURL = apiURL }
 
@@ -125,6 +127,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             calls.append((op, args, bytes))
             journal = ["api_url": .string(apiURL), "after": .string(op), "n": .number(Double(calls.count))]
             if let error = failing[op] { throw CoreError(error) }
+            if let stub = stubs[op] { return stub }
             switch op {
             case "status": return status
             case "guest_start":

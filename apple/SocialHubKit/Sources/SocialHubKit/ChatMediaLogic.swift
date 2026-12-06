@@ -12,8 +12,6 @@ import Foundation
 public enum ChatMediaLogic {
     /// Most photos and videos in one message (the core checks the same).
     public static let maxItems = 10
-    /// How long the server keeps chat photos and videos (server `CHAT_RETENTION_DAYS`).
-    public static let retentionDays = 7
     /// Tiles shown in a bubble; the last of them says "+N" for the rest.
     public static let shown = 4
 
@@ -93,7 +91,8 @@ public enum ChatMediaLogic {
     }
     public static func isVisual(_ item: ChatMedia) -> Bool { item.kind == .image || item.kind == .video }
 
-    /// Expired chat media (`410`) gets the "kept for 7 days" note instead of a retry.
+    /// Expired view-once or timed media (`410`). Kept media gone from the server is "Not available
+    /// on this device" instead (MediaSyncLogic.isGone, docs/specs/media-sync.md).
     public static func isExpired(_ error: Error) -> Bool {
         let raw = (error as? CoreError)?.raw ?? String(describing: error)
         return raw.hasPrefix("410") || raw.contains("expired")

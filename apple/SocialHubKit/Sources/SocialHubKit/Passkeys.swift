@@ -140,6 +140,7 @@ extension LiveSession {
             "challenge_id": start["challenge_id"], "credential": WebAuthnJSON.credential(assertion),
             "prf": .string(try WebAuthnJSON.prf(assertion)),
         ])))
+        if isSignedIn { newDeviceSignIn = true }
         _ = try? await refreshChats()
     }
 

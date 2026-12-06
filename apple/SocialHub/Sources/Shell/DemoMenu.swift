@@ -9,7 +9,7 @@ import SocialHubKit
 //
 // Web counterparts: frontend/src/lib/components/SettingsMenu.tsx (SettingsSubpage), AppShell.tsx
 // (group contents), ConnectionSettings.tsx (Rejected requests, Email notifications),
-// MessageRequestSettings.tsx (Message requests and People),
+// MessageRequestSettings.tsx (Message requests and People), StorageSettings.tsx (Storage & data),
 // frontend/tests/flows/settings-menu.spec.ts
 struct DemoMenu: View {
     @Environment(AppModel.self) private var model
@@ -316,6 +316,9 @@ struct DemoMenu: View {
                     }
                 }
             }
+        case .storage:
+            // Auto-download and the media kept on this device (docs/specs/media-sync.md).
+            StorageSettingsView()
         case .legal:
             VStack(spacing: 0) {
                 ForEach(LegalDoc.allCases) { doc in

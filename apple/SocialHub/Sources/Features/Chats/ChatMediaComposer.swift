@@ -83,7 +83,7 @@ struct ChatMediaComposer: View {
         switch expiry?.kind {
         case .once: "View once"
         case .timed: "Keep for \(Self.times.first { $0.0 == expiry?.seconds }?.1 ?? "") after opening"
-        case nil: "Kept for \(ChatMediaLogic.retentionDays) days"
+        case nil: MediaSyncLogic.Copy.keptDefault
         }
     }
 
@@ -223,7 +223,7 @@ struct ChatMediaComposer: View {
         }
         if tool == .timer {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 150))], alignment: .leading, spacing: 6) {
-                button("Kept for \(ChatMediaLogic.retentionDays) days") { expiry = nil; tool = nil }
+                button(MediaSyncLogic.Copy.keptDefault) { expiry = nil; tool = nil }
                 button("View once") { expiry = .once; tool = nil }
                 ForEach(Self.times.indices, id: \.self) { position in
                     let (seconds, label) = Self.times[position]

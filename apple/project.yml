@@ -121,10 +121,14 @@ targets:
           - audio
           # Incoming calls: PushKit VoIP pushes and CallKit (Features/Calls/CallKitController.swift).
           - voip
+          # Media sync: background app refresh keeps new chat media on this device
+          # (Features/Chats/MediaSyncBackground.swift, docs/specs/media-sync.md).
+          - fetch
         # Posting continues in the background on iOS 26+ (BGContinuedProcessingTask, wildcard
-        # identifier; Posts/PostingBackground.swift).
+        # identifier; Posts/PostingBackground.swift). Media sync's background app refresh.
         BGTaskSchedulerPermittedIdentifiers:
           - dev.socialhub.app.posting.*
+          - dev.socialhub.app.media-sync
         UIAppFonts:
           - LexendDeca-Regular.ttf
           - LexendDeca-Medium.ttf
