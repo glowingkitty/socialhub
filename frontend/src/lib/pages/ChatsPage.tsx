@@ -77,8 +77,10 @@ import { prepareChatFile, type PreparedChatFile } from "#lib/chat-files";
 import ChatFiles from "#lib/components/ChatFiles";
 import ChatCallButton from "#lib/components/ChatCallButton";
 import ChatInfo from "#lib/components/ChatInfo";
+import DisappearingPicker from "#lib/components/DisappearingPicker";
+import { canChangeDisappearing, disappearingTopLine, DISAPPEARING_ADMINS_ONLY, pruneExpired, setDemoDisappearing, stampDemoChat } from "#lib/disappearing";
 import { blockFromChat, isBlocked, unblockPerson } from "#lib/blocks";
-import type { ChatMediaPolicy, LinkPreview, Message, MessageAction } from "#lib/types";
+import type { ChatMediaPolicy, LinkPreview, Message, MessageAction, MessageMention } from "#lib/types";
 import { applyFixtureMessageAction } from "#lib/fixture-messages";
 import { ChatMessageActions, ChatMessageDialog, MediaExpiryTile, Quote } from "#lib/components/ChatMessageActions";
 import { forgetChatMedia } from "#lib/chat-media";
@@ -123,6 +125,8 @@ export default function ChatsPage({
     groupInfo: false,
     /** The full-screen chat info page ("…" in the header). */
     chatInfo: false,
+    /** Disappearing messages picker (chat info or the line at the top of the chat). */
+    disappearingPicker: false,
     groupInvite: false,
     // The full-screen viewer of a chat photo or video.
     viewer: null as null | { messageId: string; index: number; once?: boolean },
@@ -321,17 +325,17 @@ export default function ChatsPage({
   }
 
   // A sticker is its own message; its text ("Sticker: …") is what chat previews show.
-  function send(text: string, sticker?: import("#lib/types").MessageSticker, linkPreview?: LinkPreview) {
+  function send(text: string, sticker?: import("#lib/types").MessageSticker, linkPreview?: LinkPreview, mentions?: MessageMention[]) {
     if (!selected) return;
-    appendFixtureMessage(selected, text, sticker, undefined, sticker ? undefined : state.reply?.id, linkPreview);
+    appendFixtureMessage(selected, text, sticker, undefined, sticker ? undefined : state.reply?.id, linkPreview, mentions);
     if (!sticker) state.reply = null;
     saveDemo();
   }
 
-  async function sendRemote(text: string, file?: File, linkPreview?: LinkPreview) {
+  async function sendRemote(text: string, file?: File, linkPreview?: LinkPreview, mentions?: MessageMention[]) {
     if (!selected || !remoteChats) return;
     try {
-      await remoteChats.send(selected.id, text, file, state.reply?.id, linkPreview);
+      await remoteChats.send(selected.id, text, file, state.reply?.id, linkPreview, mentions);
       state.reply = null;
     } catch (error) {
       notify(friendlyError(error, (error as Error).message));
@@ -449,6 +453,21 @@ export default function ChatsPage({
     }
   }
 
+  // Disappearing messages (docs/specs/disappearing-messages.md): the demo stamps messages sent
+  // while a chat's timer is on; every chat drops messages whose time is up (accounts: the core
+  // and the server delete them too).
+  useEffect(() => {
+    const tick = window.setInterval(() => {
+      let changed = false;
+      for (const chat of demo.conversations) {
+        if (!remoteChats) changed = stampDemoChat(chat) || changed;
+        changed = pruneExpired(chat) || changed;
+      }
+      if (changed) saveDemo();
+    }, 1000);
+    return () => window.clearInterval(tick);
+  }, [remoteChats]);
+
   useEffect(() => {
     if (panel) return;
     void backend().refreshPeople?.().catch((error: Error) => notify(error.message));
@@ -509,6 +528,11 @@ export default function ChatsPage({
     } catch { notify("Couldn’t copy the message."); }
   }
   /** Someone's profile (the regular profile page): from a group message's name or photo, or group info. */
+  /** A space or event named in a message (docs/specs/chat-mentions.md). */
+  function openMention(mention: MessageMention) {
+    if (panel || inShell) openPanel({ kind: mention.kind, id: mention.id });
+    else void goto(sectionHref(mention.kind === "space" ? "spaces" : "events", { query: { panel: `${mention.kind}:${mention.id}` } }));
+  }
   function openPersonProfile(id: string) {
     if (panel || inShell) openPanel({ kind: "profile", id });
     else void goto(sectionHref("people", { query: { person: id, panel: `profile:${id}` } }));
@@ -937,6 +961,7 @@ export default function ChatsPage({
                   notify(friendlyError(error, "Couldn’t unblock them. Try again."));
                 }
               }}
+              onDisappearing={() => (state.disappearingPicker = true)}
             />
           ) : selected ? (
             <>
@@ -1102,6 +1127,18 @@ export default function ChatsPage({
                     This device is being added to this chat. It happens by itself when {selected.title} or another of your devices opens SocialHub. Until then you can read but not send.
                   </p>
                 ) : null}
+                {!selected.request ? (
+                  canChangeDisappearing(selected) ? (
+                    <button type="button" className="sc-chatspage disappearing-top" data-testid="disappearing-top"
+                      data-on={selected.disappearing ? "" : undefined} onClick={() => (state.disappearingPicker = true)}>
+                      {disappearingTopLine(selected.disappearing)} <span className="sc-chatspage">Tap to change.</span>
+                    </button>
+                  ) : (
+                    <p className="sc-chatspage disappearing-top" data-testid="disappearing-top" data-on={selected.disappearing ? "" : undefined}>
+                      {disappearingTopLine(selected.disappearing)} {DISAPPEARING_ADMINS_ONLY}
+                    </p>
+                  )
+                ) : null}
                 {selected.messages.length ? (
                   selected.messages.map((message) => {
                     const hasAuthor = groupChat && message.authorId !== "me";
@@ -1145,6 +1182,7 @@ export default function ChatsPage({
                         authorAvatar={author?.avatar}
                         authorColor={authorColors?.get(message.authorId)}
                         onAuthor={author ? () => openPersonProfile(message.authorId) : undefined}
+                        onMention={openMention}
                       ></MessageBubble>
                       {message.attachment && remoteChats ? (
                         <button className="button outline" onClick={() => {
@@ -1206,8 +1244,8 @@ export default function ChatsPage({
                         (error) => notify(friendlyError(error, "Couldn’t unblock them. Try again.")));
                     }}>Unblock</button>
                   </div>
-                ) : <MessageComposer onSend={(text, preview) =>
-                  remoteChats ? sendRemote(text, undefined, preview) : send(text, undefined, preview)}
+                ) : <MessageComposer mentions onSend={(text, preview, mentions) =>
+                  remoteChats ? sendRemote(text, undefined, preview, mentions) : send(text, undefined, preview, mentions)}
                   onSendFile={sendFiles} onSendVoice={sendVoice} voiceChat={{ id: selected.id, title: selected.title }}
                   mediaSettings={{ canExpire: !remoteChats || !!remoteChats.messageAction }}
                   prepareMedia={(file, progress) => prepareChatMedia([file], progress).then(([item]) => item)}
@@ -1409,7 +1447,7 @@ export default function ChatsPage({
                 for (const message of messages) {
                   if (remoteChats?.forwardMessage) await remoteChats.forwardMessage(chat.id, message.id, id);
                   else {
-                    appendFixtureMessage(destination, message.text, message.sticker, undefined, undefined, message.linkPreview);
+                    appendFixtureMessage(destination, message.text, message.sticker, undefined, undefined, message.linkPreview, message.mentions);
                     Object.assign(destination.messages.at(-1)!, { media: message.media, forwarded: true });
                     saveDemo();
                   }
@@ -1421,6 +1459,24 @@ export default function ChatsPage({
           state.messageDialog = null;
         }}
       />}
+      {selected && state.disappearingPicker ? (
+        <DisappearingPicker seconds={selected.disappearing ?? 0} canChange={canChangeDisappearing(selected)}
+          onClose={() => (state.disappearingPicker = false)}
+          onChoose={async (seconds) => {
+            const chat = selected!;
+            if (!remoteChats) {
+              setDemoDisappearing(chat, seconds);
+              saveDemo();
+              return;
+            }
+            try {
+              await backend().setDisappearing!(chat.id, seconds);
+            } catch (error) {
+              notify(friendlyError(error, "Couldn’t change disappearing messages. Try again."));
+              throw error;
+            }
+          }} />
+      ) : null}
       {selected && state.groupInvite && isGroup(selected) ? (
         <GroupInviteDialog groupName={selected.title} members={selected.personIds.length + 1} onNotice={notify}
           onClose={() => { state.groupInvite = false; }}

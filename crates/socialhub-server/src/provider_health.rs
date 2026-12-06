@@ -26,6 +26,33 @@ type StatusRow = (String, bool, Option<String>, Option<String>, Time, Time);
 pub const REALERT_HOURS: i64 = 6;
 /// Probe a provider when nothing (traffic or probe) checked it for this long.
 pub const PROBE_HOURS: i64 = 6;
+/// After a failure, skip the provider for this long (seconds) so uploads don't each wait for
+/// it: a used-up plan or refused key, and a timeout, rate limit or server error.
+pub const PAUSE_PERSISTENT_SECS: i64 = 600;
+pub const PAUSE_TRANSIENT_SECS: i64 = 60;
+/// Send the recovery email after this long even if queued items are still waiting.
+pub const RECOVERY_MAIL_AFTER_MINUTES: i64 = 60;
+
+/// The problem a provider failed with moments ago, if it is still within its pause: callers
+/// then go straight to their fallback instead of waiting for it again. `None` when it worked
+/// last, or when the pause ran out (the next call is the test whether it works again).
+pub async fn paused(s: &AppState, provider: &str) -> Option<String> {
+    let row: Option<(String, f64)> = sqlx::query_as(
+        "SELECT problem, extract(epoch FROM now()-checked_at)::float8 FROM provider_status WHERE provider=$1 AND NOT ok AND problem IS NOT NULL",
+    )
+    .bind(provider)
+    .fetch_optional(&s.pool)
+    .await
+    .ok()
+    .flatten();
+    let (problem, age) = row?;
+    let pause = if persistent(provider, &problem) {
+        PAUSE_PERSISTENT_SECS
+    } else {
+        PAUSE_TRANSIENT_SECS
+    };
+    (age < pause as f64).then_some(problem)
+}
 
 /// Problems of the CSAM lookups and Jev that retrying won't fix.
 fn persistent(provider: &str, problem: &str) -> bool {
@@ -96,15 +123,20 @@ pub async fn failed(s: &AppState, provider: &str, problem: &str, detail: &str) {
     } else {
         "This may be temporary; you get another email if it is still failing in a few hours."
     };
+    let meanwhile = if provider == "sightengine" {
+        "Users don't notice: posts and uploads keep working. Nudity checks fall back to Jev (synchronously, as before). AI-generated detection of public posts, profile pictures and backgrounds goes to the recheck queue; the worker checks it again with back-off once Sightengine answers and adds the AI labels then. You get one recovery email with how many queued items were checked. CSAM hash matching does not depend on Sightengine and is never skipped."
+    } else {
+        "While it fails, new profile pictures, backgrounds and group photos can't be checked, so nothing is saved; people see \"Photo checks are paused\". Public posts wait for their check."
+    };
     let body = format!(
-        "{} is failing on {}.\n\nProblem: {problem}\nProvider says: {detail}\nFailing since: {since}\n\nWhile it fails, new profile pictures, backgrounds and group photos can't be checked, so nothing is saved; people see \"Photo checks are paused\". Public post AI labels may be missing.\n\n{effect}\n\nState: GET /health/providers, or `socialhub-server providers --probe` on the server.\n",
+        "{} is failing on {}.\n\nProblem: {problem}\nProvider says: {detail}\nFailing since: {since}\n\n{meanwhile}\n\n{effect}\n\nState: GET /health/providers, or `socialhub-server providers --probe` on the server.\n",
         what(provider),
         s.settings.product_name,
     );
     alert(
         s,
         &format!(
-            "{}: {} is failing ({problem})",
+            "URGENT {}: {} is failing ({problem})",
             s.settings.product_name,
             what(provider)
         ),
@@ -118,12 +150,15 @@ pub async fn failed(s: &AppState, provider: &str, problem: &str, detail: &str) {
 pub async fn worked(s: &AppState, provider: &str) {
     let was: std::result::Result<WasFailing, _> =
         sqlx::query_as(
-            "WITH old AS (SELECT provider,problem,alerted_at FROM provider_status WHERE provider=$1 AND NOT ok)
+            "WITH old AS (SELECT provider,problem,alerted_at,since FROM provider_status WHERE provider=$1 AND NOT ok)
              INSERT INTO provider_status(provider,ok,since,checked_at)VALUES($1,true,now(),now())
              ON CONFLICT(provider) DO UPDATE SET ok=true,problem=NULL,detail=NULL,checked_at=now(),
                since=CASE WHEN provider_status.ok THEN provider_status.since ELSE now() END,
                alerted_at=CASE WHEN provider_status.ok THEN provider_status.alerted_at ELSE NULL END,
-               alerted_problem=CASE WHEN provider_status.ok THEN provider_status.alerted_problem ELSE NULL END
+               alerted_problem=CASE WHEN provider_status.ok THEN provider_status.alerted_problem ELSE NULL END,
+               recovery_due_since=CASE WHEN provider_status.ok THEN provider_status.recovery_due_since
+                 WHEN $1='sightengine' AND provider_status.alerted_at IS NOT NULL THEN coalesce(provider_status.recovery_due_since, provider_status.since)
+                 ELSE provider_status.recovery_due_since END
              RETURNING (SELECT problem FROM old),(SELECT alerted_at FROM old)",
         )
         .bind(provider)
@@ -131,7 +166,9 @@ pub async fn worked(s: &AppState, provider: &str) {
         .await;
     if let Ok(Some((Some(problem), alerted))) = was {
         eprintln!("provider {provider} works again (was: {problem})");
-        if alerted.is_some() {
+        // Sightengine's recovery email waits for its recheck queue (ai_recheck::drain), so it
+        // can say how many queued items were checked.
+        if alerted.is_some() && provider != "sightengine" {
             alert(
                 s,
                 &format!("{}: {} works again", s.settings.product_name, what(provider)),
@@ -145,6 +182,33 @@ pub async fn worked(s: &AppState, provider: &str) {
             .await;
         }
     }
+}
+
+/// The recovery email of a provider whose queue has been worked off (or after
+/// [`RECOVERY_MAIL_AFTER_MINUTES`]), once: `counts` says what happened to the queued items.
+pub async fn send_recovery(s: &AppState, provider: &str, down_since: Time, counts: &Value) {
+    let body = format!(
+        "{} answers again on {} (it had been failing since {down_since}).\n\nQueued while it was down: {} item(s)\nChecked now: {} (labelled AI-generated: {})\nNo longer needed (edited, replaced or deleted meanwhile): {}\nStill waiting: {}\n\nNothing else to do.\n",
+        what(provider),
+        s.settings.product_name,
+        counts["queued"],
+        counts["done"],
+        counts["ai"],
+        counts["stale"],
+        counts["pending"],
+    );
+    alert(
+        s,
+        &format!(
+            "{}: {} works again ({} queued item(s) checked)",
+            s.settings.product_name,
+            what(provider),
+            counts["done"]
+        ),
+        &body,
+        json!({"kind":"provider_recovered","provider":provider,"counts":counts}),
+    )
+    .await;
 }
 
 async fn alert(s: &AppState, subject: &str, body: &str, meta: Value) {

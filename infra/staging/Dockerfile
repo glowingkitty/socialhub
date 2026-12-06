@@ -1,5 +1,26 @@
-FROM rust:1.98.1-bookworm AS rust-build
+# syntax=docker/dockerfile:1
+# Built in E2B (x86_64) for the arm64 staging host (scripts/staging-deploy.sh, owner rule
+# 6 Dec 2026): the build stages run on the build machine ($BUILDPLATFORM) and cross-compile the
+# server for $TARGETPLATFORM; the runtime stages only COPY, so no emulation is needed. A native
+# build (build machine = target) skips the cross setup.
+FROM --platform=$BUILDPLATFORM rust:1.98.1-bookworm AS rust-build
+ARG TARGETARCH
+ARG BUILDARCH
 WORKDIR /src
+# Cross toolchain and the target's OpenSSL (the server links openssl-sys), plus a copy of the
+# target's libssl3 and CA certificates for the runtime image.
+RUN set -eu; \
+    case "$TARGETARCH" in arm64) triple=aarch64-unknown-linux-gnu gnu=aarch64-linux-gnu ;; \
+                          amd64) triple=x86_64-unknown-linux-gnu gnu=x86_64-linux-gnu ;; \
+                          *) echo "unsupported TARGETARCH $TARGETARCH" >&2; exit 1 ;; esac; \
+    if [ "$TARGETARCH" != "$BUILDARCH" ]; then \
+      dpkg --add-architecture "$TARGETARCH"; apt-get update; \
+      apt-get install -y --no-install-recommends "gcc-$gnu" "libc6-dev-$TARGETARCH-cross" \
+        "libssl-dev:$TARGETARCH" "libssl3:$TARGETARCH"; \
+      rm -rf /var/lib/apt/lists/*; \
+    fi; \
+    echo "$triple" > /target-triple; \
+    mkdir -p "/runtime/usr/lib/$gnu"; cp -a "/usr/lib/$gnu/libssl.so.3" "/usr/lib/$gnu/libcrypto.so.3" "/runtime/usr/lib/$gnu/"
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY crates/ crates/
 # The server embeds the shared interest catalog (crates/socialhub-server/src/interests.rs).
@@ -7,7 +28,15 @@ COPY frontend/src/lib/interests/catalog.json frontend/src/lib/interests/catalog.
 # The server and core embed the About me story prompts (crates/*/src/about_story.rs).
 COPY frontend/src/lib/story-prompts.json frontend/src/lib/story-prompts.json
 COPY scripts/cargo.sh scripts/build-web-core.sh scripts/build-signal-import.sh scripts/build-face.sh scripts/pack-face-model.sh scripts/
-RUN cargo build --locked --release -p socialhub-server
+RUN set -eu; triple="$(cat /target-triple)"; \
+    if [ "$TARGETARCH" != "$BUILDARCH" ]; then \
+      gnu="$(echo "$triple" | sed 's/-unknown//')"; upper="$(echo "$triple" | tr 'a-z-' 'A-Z_')"; \
+      rustup target add "$triple"; \
+      export "CARGO_TARGET_${upper}_LINKER=$gnu-gcc" "CC_$(echo "$triple" | tr - _)=$gnu-gcc" \
+        PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_LIBDIR="/usr/lib/$gnu/pkgconfig:/usr/share/pkgconfig"; \
+    fi; \
+    cargo build --locked --release -p socialhub-server --target "$triple"; \
+    cp "target/$triple/release/socialhub-server" /runtime/socialhub-server
 RUN version="$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/version = |"/, ""); print; exit }' Cargo.lock)" \
     && cargo install --locked wasm-bindgen-cli --version "$version" \
     && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-web-core.sh \
@@ -15,13 +44,16 @@ RUN version="$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/version = |"/, ""
     && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-face.sh
 
 FROM debian:bookworm-slim AS server
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates \
-    && rm -rf /var/lib/apt/lists/*
-COPY --from=rust-build /src/target/release/socialhub-server /usr/local/bin/
+# What `apt-get install ca-certificates` brought before (it pulls libssl3), copied from the
+# build stage so the target stage needs no RUN (no emulation when cross-building).
+COPY --from=rust-build /etc/ssl/certs/ /etc/ssl/certs/
+COPY --from=rust-build /usr/share/ca-certificates/ /usr/share/ca-certificates/
+COPY --from=rust-build /runtime/usr/ /usr/
+COPY --from=rust-build /runtime/socialhub-server /usr/local/bin/
 USER 65534:65534
 ENTRYPOINT ["socialhub-server"]
 
-FROM node:24-bookworm-slim AS web-build
+FROM --platform=$BUILDPLATFORM node:24-bookworm-slim AS web-build
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/pnpm-lock.yaml ./
 RUN corepack pnpm install --frozen-lockfile

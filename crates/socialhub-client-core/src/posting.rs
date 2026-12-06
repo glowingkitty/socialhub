@@ -165,11 +165,18 @@ impl<T: Transport> Client<T> {
         } else {
             None
         };
+        // The root post's author gets the comment's text and the post's excerpt sealed to each
+        // of their devices.
+        let excerpt = self.post_excerpt(&root);
         let id = uid();
         let mut request = self.seal_post(&id, Some(parent), &json!(root_id), &payload, seal, 0)?;
-        // The root post's author gets the comment's text sealed to each of their devices.
-        request["previews"] =
-            self.sealed_previews("post", &root_id, None, payload["text"].as_str());
+        request["previews"] = self.sealed_previews(
+            "post",
+            &root_id,
+            None,
+            payload["text"].as_str(),
+            excerpt.as_deref(),
+        );
         self.post_json("/posts", request)
     }
 

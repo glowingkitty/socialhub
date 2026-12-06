@@ -5,7 +5,7 @@ import vm from 'node:vm';
 // Content notifications (docs/specs/push-notifications.md): the service worker's HPKE open and
 // wording (static/notification-seal.js, a classic script) run here in Node's WebCrypto.
 vm.runInThisContext(readFileSync(new URL('../../static/notification-seal.js', import.meta.url), 'utf8'));
-interface Preview { from: string; group: string | null; text: string | null }
+interface Preview { from: string; group: string | null; text: string | null; post?: string | null }
 interface Shown { title: string; body: string; tag?: string; data: Record<string, unknown> }
 const N = (globalThis as unknown as {
   SocialHubNotify: {
@@ -76,6 +76,9 @@ test('notification texts match the spec (both apps)', () => {
   expect(f('like', { post: 'p1', count: 4 }, null).title).toBe('Someone liked your post');
   expect(f('comment', { post: 'p1', comment: 'k1' }, { from: 'Chris', group: null, text: 'Nice!' })).toMatchObject({ title: 'Chris commented on your post', body: 'Nice!', data: { href: '/profile/own/posts/p1?comments=1#posts' } });
   expect(f('comment', { post: 'p1', comment: 'k1' }, null).title).toBe('New comment on your post');
+  // The post's excerpt (sealed by the liker's or commenter's device) names which post.
+  expect(f('like', { post: 'p1', count: 1 }, { from: 'Anna', group: null, text: null, post: 'Sunset at the lake' })).toMatchObject({ title: 'Anna liked your post', body: '“Sunset at the lake”' });
+  expect(f('comment', { post: 'p1', comment: 'k1' }, { from: 'Chris', group: null, text: 'Nice!', post: 'Sunset at the lake' }).body).toBe('Nice!\nOn “Sunset at the lake”');
   expect(f('call', { id: 'x', chat: 'c1', media: 'voice' }, null).title).toBe('Incoming call');
   expect(f('call', { id: 'x', chat: 'c1', media: 'video' }, anna).title).toBe('Anna is calling');
   expect(f('missed', { id: 'x', chat: 'c1', media: 'voice' }, anna).title).toBe('Missed voice call from Anna');

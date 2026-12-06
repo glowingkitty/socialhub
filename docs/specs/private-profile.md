@@ -264,8 +264,34 @@ but no picture or About me, and the code owner saw "Someone 19d8". Causes and fi
   `private_profile_fetch`, so About me opens right after the scan. Apple retries a failed read
   after 30 s (web already did).
 - **Met keys**: see posting.md "Connecting".
+- **Guests read what is shared with them** (Marco: the guest scanner saw the generated placeholder
+  instead of the private picture): the media route refused every guest read except chat media,
+  and every post route needed an account. Guests now read like accounts, under the same per-object
+  rules: a private picture or background only for an active connection of its owner, a post only
+  with a current audience grant (`media.rs readable`, `social.rs` post reads and `/posts/likes`).
+  Guests still cannot upload, post, comment or like.
+- **Picture keys in the QR record**: the record sealed under `K` carries, beside `shared`, the
+  private picture and background manifests (`media`, the same manifests the peer card carries;
+  older apps read only `shared`). The scanner keeps them at preview, so the picture and
+  background decrypt the moment the scan is redeemed, before the owner's peer card arrives. The
+  owner's app reseals the record before every code when the picture changed
+  (`sync_qr_media`). Anyone holding `K` already sees the QR photo; the full-size bytes still
+  need an active connection on the server.
+- **The share (profile) link stays public**: someone who arrives by profile link and starts a
+  chat is not a connection, so none of the above applies to them (no private name, About me,
+  picture, background or met posts) until the owner uses "Share my private profile".
+- **Fast connect**: `connection_redeem` sends a card to the new connection only (one round trip)
+  instead of a full card sync; grants and cards to everyone else follow on the next sync, within
+  seconds. The scan sheet shows who was scanned (QR photo and private name) as soon as the preview
+  decrypts, with "Connecting…", on web and Apple. Timings (`tests/connect_timing.rs`, release,
+  local server plus 120 ms per round trip, a new guest scanning an account): until the profile
+  opens 2.2 s → 1.7 s (redeem 6 → 3 round trips); before, About me, picture, background and met
+  posts never showed for a guest; now About me, picture and background show at once and met posts
+  after the owner's next poll (≤ 3 s, the owner's device wraps the met key).
 - Tests: `crates/socialhub-server/tests/met_connection.rs` (guest → account and account →
-  account: name, About me, met posts and "where we met" on both sides; the stale-vault device),
+  account: name, picture, background, About me, met posts and "where we met" on both sides; the
+  share-link guest sees public data only; the stale-vault device), `tests/connect_timing.rs`,
+  web `frontend/tests/real/met-connection.spec.ts`,
   Apple `InterestsTests.testAFailedPrivateProfileReadIsRetriedAfterThirtySeconds`.
 
 ## Where we met (shared between the two people)

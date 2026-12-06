@@ -110,6 +110,9 @@ public struct LiveMessage: Identifiable, Equatable, Sendable {
     public var callTranscript: CallTranscriptRecord? = nil
 
     public var details: ChatMessageDetails? = nil
+    /// Disappearing messages: when it vanishes (core history `expires_at`, RFC 3339;
+    /// docs/specs/disappearing-messages.md).
+    public var expiresAt: String? = nil
 
     /// Bubble text: the message and, for a file, its name.
     public var displayText: String {
@@ -147,6 +150,10 @@ public struct LiveChat: Identifiable, Equatable, Sendable {
     /// the server said (an older server sends nothing, and this device's choice stays).
     public var mutedUntil: String? = nil
     public var mutedSynced: Bool = false
+    /// Disappearing messages (core `chat_disappearing`; docs/specs/disappearing-messages.md):
+    /// the chat's setting in seconds (0: off) and whether this account may change it.
+    public var disappearing: Int = 0
+    public var disappearingCanChange: Bool? = nil
 
     /// The flag from one chat list row (missing or not `true`: classical, never overclaim).
     public static func postQuantum(from row: JSONValue) -> Bool { row["post_quantum"] == .bool(true) }
@@ -1224,7 +1231,7 @@ public final class LiveSession {
             if let kind = message["system"]["type"].string.flatMap(GroupEvent.Kind.init(rawValue:)) {
                 system = GroupEvent(type: kind, ids: message["system"]["ids"].array?.compactMap { $0.text.map(personId) },
                                     name: message["system"]["name"].text, admin: message["system"]["admin"].bool,
-                                    via: message["system"]["via"].string)
+                                    via: message["system"]["via"].string, seconds: message["system"]["seconds"].int)
             }
             let media: [ChatMedia] = (message["media"].array ?? []).compactMap { m in
                 guard let kind = m["kind"].string.flatMap(ChatMedia.Kind.init(rawValue:)) else { return nil }
@@ -1245,8 +1252,13 @@ public final class LiveSession {
                                ownSticker: Stickers.receivedSticker(message["sticker"]),
                                call: CallRecord.received(message["call"], selfId: status?.accountId),
                                callTranscript: CallTranscriptRecord.received(message["call_transcript"], personId: personId),
-                               details: ChatMessageDetails(wire: message, personId: personId))
+                               details: ChatMessageDetails(wire: message, personId: personId),
+                               expiresAt: message["expires_at"].string)
         }
+        // Disappearing messages: the chat's setting (first load, or after a new change line).
+        let known = Set(chats[index].messages.map(\.id))
+        let timerChanged = !loadedChats.contains(id)
+            || messages.contains { $0.system?.type == .timer && !known.contains($0.id) }
         loadedChats.insert(id)
         // Texts waiting for this device to be added show at the end (LiveEnrolment.swift).
         let shown = messages + queuedMessages(id)
@@ -1265,6 +1277,47 @@ public final class LiveSession {
             }
             onChange?()
         }
+        if timerChanged { try? await readDisappearing(id) }
+    }
+
+    // MARK: Disappearing messages (docs/specs/disappearing-messages.md; web real.ts `readDisappearing`)
+
+    /// The chat's setting from the core: `chat_disappearing` {chat} → {seconds, can_change}.
+    public func readDisappearing(_ id: String) async throws {
+        let timer = try await call("chat_disappearing", ["chat": .string(id)])
+        guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
+        let seconds = timer["seconds"].int ?? 0
+        let canChange = timer["can_change"].bool
+        guard chats[index].disappearing != seconds || chats[index].disappearingCanChange != canChange else { return }
+        chats[index].disappearing = seconds
+        chats[index].disappearingCanChange = canChange
+        onChange?()
+    }
+
+    /// Sends the change to every member (`set_chat_disappearing` {chat, seconds}; the core refuses
+    /// an unknown value with `invalid_disappearing_timer`, a non-admin in a group with
+    /// `403: admin_required`), then reads the system line and the new setting.
+    public func setChatDisappearing(_ id: String, seconds: Int) async throws {
+        _ = try await call("set_chat_disappearing", ["chat": .string(id), "seconds": .number(Double(seconds))])
+        try await readChat(id)
+        try await readDisappearing(id)
+    }
+
+    /// Drops messages whose time is up from this device's copy (the core leaves them out of the
+    /// next history read too). True when something went.
+    @discardableResult
+    public func pruneExpired(now: Date = Date()) -> Bool {
+        var changed = false
+        for index in chats.indices {
+            let kept = chats[index].messages.filter { message in
+                DisappearingTimer.parseExpiry(message.expiresAt).map { $0 > now } ?? true
+            }
+            if kept.count != chats[index].messages.count {
+                chats[index].messages = kept
+                changed = true
+            }
+        }
+        return changed
     }
 
     /// Newest message of a chat for the banner (web `socialSource.latest`).
@@ -1489,7 +1542,7 @@ public final class LiveSession {
 
     /// Sends text, or (accounts only) a file of at most 4 MiB.
     public func send(_ text: String, in chatId: String, file: (name: String, bytes: Data)? = nil,
-                     replyTo: String? = nil, linkPreview: ChatLinkPreview? = nil) async throws {
+                     replyTo: String? = nil, linkPreview: ChatLinkPreview? = nil, mentions: [ChatMention] = []) async throws {
         if let file {
             // Guests never reach the core with a file (the server refuses them as well).
             guard phase == .signedIn else { throw CoreError.accountRequired }
@@ -1501,11 +1554,16 @@ public final class LiveSession {
             object["filename"] = .string(file.name)
             args = .object(object)
         }
+        // Spaces and events named with "@": only inside the encrypted message (docs/specs/chat-mentions.md).
+        if file == nil, !mentions.isEmpty, case .object(var object) = args {
+            object["mentions"] = .array(mentions.map(\.wire))
+            args = .object(object)
+        }
         do {
             try await call("chat_send", args, bytes: file?.bytes)
         } catch let error as CoreError where file == nil && error.raw.contains("device_enrollment_pending") {
             // Not an error for the person: it goes out once this device was added (LiveEnrolment).
-            queueSend(text, in: chatId, replyTo: replyTo, linkPreview: linkPreview)
+            queueSend(text, in: chatId, replyTo: replyTo, linkPreview: linkPreview, mentions: mentions)
             return
         }
         // You replied: the wait ends at once (the server agrees on the next refresh), and the

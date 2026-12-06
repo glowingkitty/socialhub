@@ -1444,7 +1444,7 @@ async fn grants(
     h: HeaderMap,
     Query(q): Query<GrantQuery>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     let ids: Vec<_> = q.epoch_ids.split(',').collect();
     if ids.len() > 100 {
         return Err(ApiError::invalid("invalid_batch"));
@@ -1691,7 +1691,7 @@ async fn post_get(
     h: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     opaque_id(&id)?;
     let mut c = s.pool.acquire().await?;
     let p = fetch_post(&mut c, &id)
@@ -1714,7 +1714,7 @@ async fn replies(
     Path(id): Path<String>,
     Query(q): Query<Page>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     if !(1..=100).contains(&q.limit) {
         return Err(ApiError::invalid("invalid_page"));
     }
@@ -1839,7 +1839,7 @@ async fn feed(
     h: HeaderMap,
     Query(q): Query<Page>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     let mut c = s.pool.acquire().await?;
     Ok(Json(roots(&mut c, &a.id, None, "post", &q).await?))
 }
@@ -1850,7 +1850,7 @@ async fn author_posts(
     Path(id): Path<String>,
     Query(q): Query<Page>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     opaque_id(&id)?;
     let mut c = s.pool.acquire().await?;
     Ok(Json(roots(&mut c, &a.id, Some(&id), "post", &q).await?))
@@ -2594,7 +2594,7 @@ async fn author_epochs(
     Path(author): Path<String>,
     Query(q): Query<KindQuery>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     opaque_id(&author)?;
     if !["met", "close"].contains(&q.kind.as_str()) {
         return Err(ApiError::invalid("invalid_audience"));

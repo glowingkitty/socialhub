@@ -5,7 +5,7 @@ import { useLocalValue } from "./component-state";
 import "./MessageComposer.css";
 import Icon from "./Icon";
 import { easeInOut, reducedMotion } from "#lib/motion";
-import type { ChatMediaPolicy, LinkPreview, MessageSticker } from "#lib/types";
+import type { ChatMediaPolicy, LinkPreview, MessageMention, MessageSticker } from "#lib/types";
 import { canFetchLinkPreview, fetchLinkPreview, standaloneChatLink } from "#lib/link-preview";
 import { ownMessageSticker } from "#lib/sticker-library";
 import { formatBytes, MAX_CHAT_FILE_BYTES, MAX_VOICE_SECONDS, VOICE_WARN_SECONDS, type PreparedChatFile } from "#lib/chat-files";
@@ -14,16 +14,25 @@ import {
   voiceState, type VoiceLive, type VoicePreview,
 } from "#lib/voice-session";
 import { holdOffset, holdOutcome, isTap, HOLD_CANCEL_PX, HOLD_LOCK_PX } from "#lib/voice-hold";
-import { notify } from "#lib/demo";
+import { demo, notify } from "#lib/demo";
 import ChatMediaComposer from "./ChatMediaComposer";
 import ChatCamera, { cameraAvailability, type CameraAvailability } from "./ChatCamera";
 import ChatLinkCard from "./ChatLinkCard";
+import MentionPicker from "./MentionPicker";
+import MentionCard from "./MentionCard";
+import { backend } from "#lib/backend";
+import { circleContext } from "#lib/circles";
+import { knownCity } from "#lib/places";
+import { insertMention, mentionCandidates, mentionQuery, mentionsInText, type MentionCandidate } from "#lib/chat-mentions";
 
 // The emoji/sticker panel loads with its first opening, not with every chat.
 const EmojiPanel = lazy(() => import("./EmojiPanel"));
 
 interface Props {
-  onSend: (text: string, preview?: LinkPreview) => void | Promise<void>;
+  /** `mentions`: the spaces and events named with "@" (docs/specs/chat-mentions.md). */
+  onSend: (text: string, preview?: LinkPreview, mentions?: MessageMention[]) => void | Promise<void>;
+  /** Typing "@" opens the space and event picker (chats; not message requests). */
+  mentions?: boolean;
   /** Tapping a sticker in the panel sends it as its own message. */
   /**
    * Photos and videos (several at once) and other files; the draft is the caption. `prepared`
@@ -119,6 +128,48 @@ export default function MessageComposer(props: Props) {
     onPointerLeave: (event: { pointerType: string }) => { if (event.pointerType === "mouse") hideHint(); },
   } : {};
   const draftRef = useLocalValue("");
+  // "@" mentions: the query being typed, the highlighted row and what was picked so far.
+  const [mention, setMention] = useState<{ start: number; caret: number; query: string } | null>(null);
+  const [mentionActive, setMentionActive] = useState(0);
+  const chosenMentions = useRef<MessageMention[]>([]);
+  const mentionListId = useId();
+  const mentionResults = mention && props.mentions ? mentionCandidates(mention.query, {
+    spaces: demo.spaces, events: demo.events, meId: demo.me.id, here: knownCity(circleContext(demo.me).city),
+  }) : null;
+  const mentionRows: MentionCandidate[] = mentionResults ? [...mentionResults.spaces, ...mentionResults.events] : [];
+  const mentionsLoaded = useRef(false);
+  useEffect(() => {
+    // The picker searches this device's lists; load them once if this session hasn't yet
+    // (the same list requests the Spaces and Events pages make, without the chat).
+    if (!mention || mentionsLoaded.current) return;
+    mentionsLoaded.current = true;
+    if (!demo.spaces.length) void backend().spaces?.refresh().catch(() => undefined);
+    if (!demo.events.length) void backend().events?.refresh().catch(() => undefined);
+  }, [mention]);
+  function trackMention(field: HTMLTextAreaElement) {
+    if (!props.mentions) return;
+    const caret = field.selectionStart ?? field.value.length;
+    const found = field.selectionStart === field.selectionEnd ? mentionQuery(field.value, caret, chosenMentions.current.map((m) => m.name)) : null;
+    setMention((current) => {
+      if (!found) return null;
+      if (current?.start !== found.start || current.query !== found.query) setMentionActive(0);
+      return { ...found, caret };
+    });
+  }
+  function pickMention(candidate: MentionCandidate) {
+    if (!mention) return;
+    const next = insertMention(draftRef.current, mention.start, mention.caret, candidate.mention.name);
+    draftRef.current = next.text;
+    chosenMentions.current = [...chosenMentions.current.filter((m) => !(m.kind === candidate.mention.kind && m.id === candidate.mention.id)), candidate.mention];
+    setMention(null);
+    requestAnimationFrame(() => {
+      const field = inputRef.current;
+      if (!field) return;
+      field.focus();
+      field.setSelectionRange(next.caret, next.caret);
+    });
+  }
+  const draftMentions = props.mentions ? mentionsInText(draftRef.current, chosenMentions.current) : [];
   const attachmentRef = useLocalValue("");
   const linkRequest = useRef<AbortController | null>(null);
   const [linkPreview, setLinkPreview] = useState<{ href: string; data?: LinkPreview; loading: boolean }>();
@@ -308,11 +359,13 @@ export default function MessageComposer(props: Props) {
       jobs.current.clear();
     } else {
       sendingRef.current = true;
-      try { await onSend(text, currentPreview?.data); }
+      try { await onSend(text, currentPreview?.data, props.mentions ? mentionsInText(text, chosenMentions.current) : undefined); }
       catch { return; }
       finally { sendingRef.current = false; }
     }
     draftRef.current = "";
+    chosenMentions.current = [];
+    setMention(null);
     linkRequest.current?.abort();
     attachmentRef.current = "";
     if (fileInputRef.current) fileInputRef.current.value = "";
@@ -320,6 +373,25 @@ export default function MessageComposer(props: Props) {
     if (!panelRef.current || !touchFirst()) inputRef.current?.focus();
   }
   function keydown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (mention && !event.nativeEvent.isComposing) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setMention(null);
+        return;
+      }
+      if (mentionRows.length && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+        event.preventDefault();
+        const step = event.key === "ArrowDown" ? 1 : -1;
+        setMentionActive((mentionActive + step + mentionRows.length) % mentionRows.length);
+        return;
+      }
+      if (mentionRows.length && (event.key === "Tab" || (event.key === "Enter" && !event.shiftKey))) {
+        event.preventDefault();
+        pickMention(mentionRows[Math.min(mentionActive, mentionRows.length - 1)]);
+        return;
+      }
+    }
     if (event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
       send();
@@ -458,6 +530,15 @@ export default function MessageComposer(props: Props) {
   const panelOpen = panelRef.current;
   return (
     <div className="composer-wrap" data-component="MessageComposer" onKeyDown={wrapKeys}>
+      {!disabled && mention && mentionResults && !voice && (
+        <MentionPicker id={mentionListId} query={mention.query} spaces={mentionResults.spaces} events={mentionResults.events}
+          active={Math.min(mentionActive, Math.max(0, mentionRows.length - 1))} onPick={pickMention} onHover={setMentionActive} />
+      )}
+      {!disabled && !mention && draftMentions.length > 0 && !voice && (
+        <div className="mention-composer-chips" aria-label="Mentioned" data-component="MessageComposer">
+          {draftMentions.map((m) => <MentionCard key={`${m.kind}:${m.id}`} mention={m} />)}
+        </div>
+      )}
       {!disabled && draftAddress && canFetchLinkPreview(draftAddress) && (
         <div className="chat-link-draft">
           {currentPreview?.data && <ChatLinkCard text={draftAddress.href} preview={currentPreview.data} draft />}
@@ -671,7 +752,13 @@ export default function MessageComposer(props: Props) {
             value={draftRef.current}
             onInput={(event) => {
               draftRef.current = event.currentTarget.value;
+              trackMention(event.currentTarget);
             }}
+            onSelect={(event) => trackMention(event.currentTarget)}
+            onBlur={() => setMention(null)}
+            aria-autocomplete={props.mentions ? "list" : undefined}
+            aria-controls={mention ? mentionListId : undefined}
+            aria-activedescendant={mention && mentionRows.length ? `${mentionListId}-${Math.min(mentionActive, mentionRows.length - 1)}` : undefined}
             // Tapping the field brings the keyboard back in place of the panel.
             onPointerDown={(event) => {
               if (panelRef.current && event.pointerType !== "mouse") closePanel(false);

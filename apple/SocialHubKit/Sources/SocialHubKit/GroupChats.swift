@@ -114,6 +114,8 @@ public enum GroupChats {
             let given = event.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             let known = authorId == "me" ? "You" : connected(authorId) || given.isEmpty ? name(authorId) : given
             return "\(known) joined via invite link"
+        // Disappearing messages (docs/specs/disappearing-messages.md), in one-to-one chats too.
+        case .timer: return DisappearingTimer.systemText(who: who, seconds: event.seconds)
         }
     }
 

@@ -91,7 +91,12 @@ tests (`SOCIALHUB_BUFFER_API_URL`, `SOCIALHUB_BUFFER_UPLOAD_URL`).
 ## Connecting (for people)
 
 1. In Buffer, open Settings → API and create a key with the permissions for posts, assets and account.
-2. In SocialHub, open Settings → Connected accounts → Buffer, paste the key and press Connect.
+2. In SocialHub, open Settings → Connected accounts → Buffer, paste the key (or press "Paste from
+   clipboard": the system PasteButton on iPhone, iPad and Mac, `navigator.clipboard.readText` on the
+   web with a note to paste into the field when the browser refuses) and press Connect. The key is
+   cleaned (surrounding spaces, line breaks and quotes) and its format checked at once with the
+   core's rule (8–512 visible characters, no spaces), so a wrong paste is explained before anything
+   is sent.
 3. Choose default channels and "Post now" or "Add to my Buffer queue".
 4. In the composer, with Everyone as the audience, the "Also post to…" button shows the channels.
 

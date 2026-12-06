@@ -98,6 +98,8 @@ struct ChatsScreen: View {
             }
         }
         .onAppear { ChatReminders.shared.start(model) }
+        // Disappearing messages: expired messages leave the list previews too (web ChatsPage tick).
+        .disappearingTick()
         .onAppear(perform: takePendingAdd)
         .onChange(of: model.pendingAdd) { _, _ in takePendingAdd() }
     }

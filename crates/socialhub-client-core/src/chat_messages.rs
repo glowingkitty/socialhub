@@ -1,6 +1,6 @@
 //! Application messages that change the presentation of prior messages. Their authority
 //! comes from the signed MLS packet, never from an actor named in the payload.
-use crate::{array, text, Client, Transport};
+use crate::{array, disappearing, text, Client, Transport};
 use anyhow::{ensure, Context, Result};
 use chrono::DateTime;
 use serde::{Deserialize, Serialize};
@@ -65,7 +65,7 @@ impl MediaExpiry {
     }
 }
 
-fn timestamp(message: &Value) -> Option<u64> {
+pub(crate) fn timestamp(message: &Value) -> Option<u64> {
     let ms = DateTime::parse_from_rfc3339(message["created_at"].as_str()?)
         .ok()?
         .timestamp_millis();
@@ -112,18 +112,29 @@ struct MessageState {
     closed: bool,
 }
 
+/// `roles`: who may change the chat's disappearing timer (`disappearing::may_change`).
 fn project(
     history: &[Value],
     account: &str,
     device: &str,
     open_message: Option<&str>,
     now: u64,
+    roles: &Value,
 ) -> Vec<Value> {
     let mut messages: Vec<(&Value, Value, MessageState)> = Vec::new();
     let mut indexes = BTreeMap::new();
     let mut cleared = 0;
     for event in history {
         let body = &event["body"];
+        // Disappearing messages: gone once their time is up (controls aimed at them are then
+        // ignored, as their target is missing), and a timer change by someone who may not
+        // change it is no line at all.
+        if disappearing::expired(event, now)
+            || (disappearing::timer_change(event).is_some()
+                && !disappearing::may_change(roles, event["sender_id"].as_str().unwrap_or("")))
+        {
+            continue;
+        }
         if body["control"].is_null() {
             if let Some(id) = event["id"].as_str() {
                 indexes.insert(id, messages.len());
@@ -244,6 +255,9 @@ fn project(
                 return None;
             }
             let mut message = original.clone();
+            if let Some(end) = disappearing::expires_at_ms(original) {
+                message["expires_at"] = disappearing::rfc3339(end);
+            }
             let hidden_media = if let Some(policy) = expiry(original) {
                 let ends_at = state.opened.as_ref().map(|(at, _)| match policy {
                     MediaExpiry::Timed { seconds } => at + seconds * 1000,
@@ -348,7 +362,8 @@ impl<T: Transport> Client<T> {
             self.account["id"].as_str().unwrap_or(""),
             &self.device_id,
             open_message,
-            (self.wall_clock)()
+            (self.wall_clock)(),
+            &self.state["chat_roles"][chat],
         ))
     }
 
@@ -368,6 +383,34 @@ impl<T: Transport> Client<T> {
         let preview =
             crate::link_preview::attached_to(text, preview).context("invalid_link_preview")?;
         let mut body = json!({"text": text, "link_preview": preview});
+        if let Some(reply) = reply {
+            check_reply(&self.history(chat)?, reply)?;
+            body["reply_to"] = json!(reply);
+        }
+        self.send_chat_body(chat, body)
+    }
+
+    /// A text message with any of: a reply, a link preview, space and event mentions
+    /// (docs/specs/chat-mentions.md). Mentions travel only inside the encrypted body; the ones
+    /// whose "@Name" isn't in the text are dropped.
+    pub fn send_chat_text(
+        &mut self,
+        chat: &str,
+        text: &str,
+        reply: Option<&str>,
+        preview: &Value,
+        mentions: &Value,
+    ) -> Result<Value> {
+        let mut body = json!({"text": text});
+        if !preview.is_null() {
+            let preview =
+                crate::link_preview::attached_to(text, preview).context("invalid_link_preview")?;
+            body["link_preview"] = json!(preview);
+        }
+        let mentions = crate::mentions::attached_to(text, mentions);
+        if !mentions.is_empty() {
+            body["mentions"] = json!(mentions);
+        }
         if let Some(reply) = reply {
             check_reply(&self.history(chat)?, reply)?;
             body["reply_to"] = json!(reply);
@@ -618,15 +661,15 @@ mod tests {
             control(8, "alice", "a", MessageAction::Delete { message: target() }),
         ];
         let now = timestamp(&history[0]).unwrap();
-        let alice = project(&history[..7], "alice", "a", None, now);
+        let alice = project(&history[..7], "alice", "a", None, now, &Value::Null);
         assert_eq!(alice.len(), 1);
         assert_eq!(alice[0]["body"]["text"], "Second");
         assert_eq!(alice[0]["edited"], true);
         assert_eq!(alice[0]["edited_at"], json!(timestamp(&history[2])));
         assert_eq!(alice[0]["pinned_at"], 5);
         assert_eq!(alice[0]["reactions"][0]["people"][0]["name"], "bob");
-        assert!(project(&history, "bob", "another-device", None, now).is_empty());
-        let carol = project(&history, "carol", "c", None, now);
+        assert!(project(&history, "bob", "another-device", None, now, &Value::Null).is_empty());
+        let carol = project(&history, "carol", "c", None, now, &Value::Null);
         assert_eq!(carol[0]["body"]["text"], "This message was deleted");
         assert!(carol[0]["reactions"].is_null());
     }
@@ -654,13 +697,13 @@ mod tests {
             react(6, "carol", "😂", false),
         ];
         let now = timestamp(&history[0]).unwrap();
-        let bob = project(&history, "bob", "bob", None, now);
+        let bob = project(&history, "bob", "bob", None, now, &Value::Null);
         let reactions = bob[0]["reactions"].as_array().unwrap();
         assert_eq!(reactions.len(), 1, "{reactions:?}");
         assert_eq!(reactions[0]["emoji"], "👍");
         assert_eq!(reactions[0]["people"][0]["id"], "bob");
         assert_eq!(reactions[0]["mine"], true);
-        let carol = project(&history, "carol", "carol", None, now);
+        let carol = project(&history, "carol", "carol", None, now, &Value::Null);
         assert!(carol[0]["reactions"]
             .as_array()
             .unwrap()
@@ -754,19 +797,154 @@ mod tests {
             ),
         ];
         let now = timestamp(&history[0]).unwrap();
-        let carol = project(&history, "carol", "c", None, now);
+        let carol = project(&history, "carol", "c", None, now, &Value::Null);
         assert_eq!(carol[0]["media_expiry"]["status"], "unopened");
         assert_eq!(carol[0]["body"]["text"], "");
         assert!(carol[0]["body"]["media"][0]["file"].is_null());
-        let active = project(&history[..4], "bob", "b", Some("once"), now);
+        let active = project(&history[..4], "bob", "b", Some("once"), now, &Value::Null);
         assert_eq!(active[0]["media_expiry"]["status"], "opened");
         assert!(active[0]["body"]["media"][0]["file"].is_null());
-        let linked = project(&history[..4], "bob", "b2", None, now);
+        let linked = project(&history[..4], "bob", "b2", None, now, &Value::Null);
         assert_eq!(linked[0]["media_expiry"]["status"], "expired");
         assert_eq!(linked[1]["media_expiry"]["ends_at"], now + 10_000);
-        let expired = project(&history, "bob", "b", Some("once"), now + 10_000);
+        let expired = project(
+            &history,
+            "bob",
+            "b",
+            Some("once"),
+            now + 10_000,
+            &Value::Null,
+        );
         assert_eq!(expired[0]["media_expiry"]["status"], "expired");
         assert_eq!(expired[1]["media_expiry"]["status"], "expired");
         assert!(expired[1]["body"]["media"].is_null());
+    }
+
+    #[test]
+    fn disappearing_messages_leave_the_projection_on_time() {
+        let history = [
+            event(
+                "timer",
+                1,
+                "alice",
+                "a",
+                json!({"text":"","system":{"type":"timer","seconds":30}}),
+            ),
+            event(
+                "forged",
+                2,
+                "bob",
+                "b",
+                json!({"text":"","system":{"type":"timer","seconds":0}}),
+            ),
+            event(
+                "timed",
+                3,
+                "alice",
+                "a",
+                json!({"text":"soon gone","expires_in":30}),
+            ),
+            event("plain", 4, "bob", "b", json!({"text":"stays"})),
+            control(
+                5,
+                "bob",
+                "b",
+                MessageAction::React {
+                    message: "timed".into(),
+                    emoji: "❤️".into(),
+                    active: true,
+                },
+            ),
+        ];
+        let sent = timestamp(&history[0]).unwrap();
+        let group = json!({"group":true,"admins":["alice"],"owner_id":"alice"});
+        let ids = |v: &[Value]| -> Vec<String> {
+            v.iter()
+                .map(|m| m["id"].as_str().unwrap().to_owned())
+                .collect()
+        };
+        let live = project(&history, "bob", "b", None, sent + 29_000, &group);
+        // Bob is no admin: his timer change is no line at all.
+        assert_eq!(ids(&live), ["timer", "timed", "plain"]);
+        assert_eq!(live[1]["expires_at"], "2026-12-03T00:00:30+00:00");
+        assert!(live[0]["expires_at"].is_null() && live[2]["expires_at"].is_null());
+        assert_eq!(live[1]["reactions"][0]["emoji"], "❤️");
+        // Time is up: gone, with no tombstone; the reaction aimed at it is ignored.
+        let later = project(&history, "bob", "b", None, sent + 30_000, &group);
+        assert_eq!(ids(&later), ["timer", "plain"]);
+        // One-to-one: both people's changes count.
+        let direct = project(&history, "bob", "b", None, sent, &json!({"group":false}));
+        assert_eq!(ids(&direct), ["timer", "forged", "timed", "plain"]);
+    }
+
+    #[test]
+    fn disappearing_edit_carries_the_remaining_time_and_bodies_the_setting() {
+        struct Offline;
+        impl Transport for Offline {
+            fn request(&mut self, _: crate::Request) -> Result<crate::Response> {
+                anyhow::bail!("offline");
+            }
+        }
+        let mut client = Client::new("http://testserver", Offline).unwrap();
+        client.account = json!({"id":"alice"});
+        // 10.5 s after 2026-12-03T00:00:00Z, when the messages below were sent.
+        client.wall_clock = || 1_796_256_010_500;
+        client.state["chat_roles"]["chat"] =
+            json!({"group":true,"admins":["alice"],"owner_id":"alice"});
+        client.state["history"]["chat"] = json!([
+            event(
+                "timer",
+                1,
+                "alice",
+                "a",
+                json!({"text":"","system":{"type":"timer","seconds":3600}})
+            ),
+            event(
+                "timed",
+                2,
+                "alice",
+                "a",
+                json!({"text":"hi","expires_in":30})
+            ),
+            event(
+                "forged",
+                3,
+                "bob",
+                "b",
+                json!({"text":"","system":{"type":"timer","seconds":0}})
+            ),
+        ]);
+        // Bob's change does not count in the group: the setting stays 1 hour.
+        assert_eq!(client.disappearing_seconds("chat"), 3600);
+        let mut edit = json!({"control":MessageAction::Edit {
+            message: "timed".into(),
+            text: "hey".into(),
+        }});
+        assert_eq!(client.apply_timer("chat", &mut edit).unwrap(), Some(20));
+        assert_eq!(edit["expires_in"], 20);
+        // A new (or forwarded) message takes the chat's setting, never its source's.
+        let mut text = json!({"text":"new","expires_in":5});
+        assert_eq!(client.apply_timer("chat", &mut text).unwrap(), Some(3600));
+        assert_eq!(text["expires_in"], 3600);
+        // System lines and other actions are not timed.
+        let mut line = json!({"text":"","system":{"type":"timer","seconds":30}});
+        assert_eq!(client.apply_timer("chat", &mut line).unwrap(), None);
+        let mut react = json!({"control":MessageAction::React {
+            message: "timed".into(),
+            emoji: "❤️".into(),
+            active: true,
+        }});
+        assert_eq!(client.apply_timer("chat", &mut react).unwrap(), None);
+        assert!(react["expires_in"].is_null());
+        // Attachments follow the setting; other scopes never.
+        assert_eq!(
+            client.attachment_expiry(Some("chat"), "chat_file"),
+            Some(3600)
+        );
+        assert_eq!(client.attachment_expiry(Some("chat"), "group"), None);
+        // Stored history is pruned once the time is up.
+        client.wall_clock = || 1_796_256_030_000;
+        client.prune_expired("chat");
+        assert_eq!(client.state["history"]["chat"].as_array().unwrap().len(), 2);
     }
 }

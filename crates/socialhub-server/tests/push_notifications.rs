@@ -522,7 +522,7 @@ fn messages_push_each_device_its_own_sealed_preview_and_respect_mutes_switches_a
     assert_eq!(p["group"], false);
     assert_eq!(p["aps"]["mutable-content"], 1);
     assert_eq!(p["aps"]["thread-id"], json!(chat));
-    assert_eq!(p["aps"]["alert"]["body"], "New message");
+    assert_eq!(p["aps"]["alert"]["title"], "New message");
     assert_eq!(
         header(&hit[0], "apns-collapse-id"),
         sent["id"].as_str().map(str::to_owned)
@@ -567,7 +567,7 @@ fn messages_push_each_device_its_own_sealed_preview_and_respect_mutes_switches_a
     assert_eq!(hit.len(), 1);
     let p = body(&hit[0]);
     assert_eq!(p["group"], true);
-    assert_eq!(p["aps"]["alert"]["body"], "New message in a group");
+    assert_eq!(p["aps"]["alert"]["title"], "New message in a group");
     let preview = open_preview(&phone_key, p["sealed"].as_str().unwrap()).unwrap();
     assert_eq!(preview["group"], "Climbing crew");
     assert_eq!(preview["from"], "Anna");
@@ -663,7 +663,7 @@ fn likes_push_at_once_then_grouped_per_window_and_comments_reach_the_author() {
     assert_eq!(p["kind"], "like");
     assert_eq!(p["post"], json!(post));
     assert_eq!(p["count"], 1);
-    assert_eq!(p["aps"]["alert"]["body"], "Someone liked your post");
+    assert_eq!(p["aps"]["alert"]["title"], "Someone liked your post");
     assert_eq!(
         header(&hit[0], "apns-collapse-id"),
         Some(format!("like:{post}"))
@@ -721,7 +721,7 @@ fn likes_push_at_once_then_grouped_per_window_and_comments_reach_the_author() {
     assert_eq!(p["kind"], "comment");
     assert_eq!(p["post"], json!(post));
     assert_eq!(p["comment"], comment["id"]);
-    assert_eq!(p["aps"]["alert"]["body"], "New comment on your post");
+    assert_eq!(p["aps"]["alert"]["title"], "New comment on your post");
     let preview = open_preview(&key, p["sealed"].as_str().unwrap()).unwrap();
     assert_eq!(preview["text"], "Looks great!");
     assert_eq!(preview["from"], "Bob");
@@ -795,7 +795,7 @@ fn calls_ring_iphones_by_voip_macs_by_alert_and_missed_calls_alert_every_apple_d
     let r = body(&ring[0]);
     assert_eq!(r["kind"], "call");
     assert_eq!(r["aps"]["interruption-level"], "time-sensitive");
-    assert_eq!(r["aps"]["alert"]["body"], "Incoming call");
+    assert_eq!(r["aps"]["alert"]["title"], "Incoming call");
     assert_eq!(r["call"], json!(call_id));
     assert_eq!(r["media"], "video");
     assert_eq!(
@@ -822,7 +822,7 @@ fn calls_ring_iphones_by_voip_macs_by_alert_and_missed_calls_alert_every_apple_d
         assert_eq!(missed["call"], json!(call_id));
         assert_eq!(missed["chat"], json!(chat));
         assert_eq!(missed["media"], "video");
-        assert_eq!(missed["aps"]["alert"]["body"], "Missed call");
+        assert_eq!(missed["aps"]["alert"]["title"], "Missed call");
         assert_eq!(
             open_preview(key, missed["sealed"].as_str().unwrap()).unwrap()["from"],
             "Anna"

@@ -20,6 +20,8 @@ struct DemoMenu: View {
     /// coming back starts at the group page, web `SettingsSubpage`).
     @State private var moderation = false
     @AccessibilityFocusState private var backFocused: Bool
+    /// The page's own height: the menu hugs it and scrolls only when it doesn't fit.
+    @State private var contentHeight: CGFloat?
     let close: () -> Void
 
     var body: some View {
@@ -29,11 +31,15 @@ struct DemoMenu: View {
                 .ignoresSafeArea()
                 .onTapGesture(perform: close)
                 .accessibilityHidden(true)
-            ViewThatFits(in: .vertical) {
+            // One scroll view that is only as tall as its page. (A ViewThatFits between the page and
+            // a scrolling copy swapped copies when the keyboard took space, which rebuilt a focused
+            // field such as the Buffer key and closed the keyboard at once.)
+            ScrollView {
                 content(bound)
-                ScrollView { content(bound) }
-                    .scrollBounceBehavior(.basedOnSize)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { contentHeight = $0 }
             }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: contentHeight)
             .frame(width: 340)
             .background(RoundedRectangle(cornerRadius: 22, style: .continuous).fill(theme.surface))
             .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(theme.line, lineWidth: 1))

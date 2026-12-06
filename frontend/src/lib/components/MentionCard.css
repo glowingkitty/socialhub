@@ -1,0 +1,71 @@
+.mention-cards[data-component="MessageBubble"] {
+  display: grid;
+  gap: 0.35rem;
+  margin-block: 0.4rem 0.1rem;
+}
+.mention-card[data-component="MentionCard"] {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.35rem 0.6rem 0.35rem 0.4rem;
+  border: 1px solid var(--line);
+  border-radius: 0.65rem;
+  background: var(--surface-soft);
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+}
+button.mention-card[data-component="MentionCard"] {
+  cursor: pointer;
+  box-shadow: var(--button-shadow);
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+button.mention-card[data-component="MentionCard"]:hover { background: var(--surface-strong); }
+button.mention-card[data-component="MentionCard"]:active { transform: scale(0.98); }
+.mention-card-mark[data-component="MentionCard"] {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.5rem;
+  background: var(--surface-strong);
+  color: var(--accent);
+}
+.mention-card[data-kind="event"] .mention-card-mark { color: var(--ink); }
+.mention-card-mark svg { width: 1.05rem; height: 1.05rem; }
+.mention-card-text[data-component="MentionCard"] { flex: 1; min-width: 0; }
+.mention-card-name, .mention-card-detail {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mention-card-name { font-size: 0.88rem; font-weight: 650; }
+.mention-card-detail { font-size: 0.76rem; color: var(--muted); }
+.mention-inline[data-component="MessageBubble"] {
+  display: inline;
+  padding: 0 0.15em;
+  border: 0;
+  border-radius: 0.3em;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: inherit;
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  box-shadow: none;
+}
+.mention-inline[data-component="MessageBubble"]:hover { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.mention-composer-chips[data-component="MessageComposer"] {
+  display: flex;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+  margin-block-end: 0.45rem;
+}
+.mention-composer-chips .mention-card { width: auto; max-width: 100%; }
+@media (prefers-reduced-motion: reduce) {
+  button.mention-card[data-component="MentionCard"] { transition: none; }
+}

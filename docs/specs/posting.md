@@ -94,9 +94,10 @@ A QR scan is accepted by the server (`/connections/code/redeem`) without an `acc
 device, so the grants come from the card sync every app runs (`sync_peer_cards`, polled every
 few seconds): when the set of connections changes, once per app start (self-heal for older
 connections), and after a failure again with backoff (1 min doubling to 1 h). It fills missing
-grants only; a required rotation stays lazy. Guests hold grants but read no posts (the post
-routes need an account); their app says "Sign up to see the posts … shares with people they've
-met", and the posts open after signup with the grants already there. Fixed 6 Dec 2026 (Marco: a
+grants only; a required rotation stays lazy. A guest met by QR reads the met posts it holds
+grants for, like an account (the post read routes and `/posts/likes` accept a guest device
+session; writing still needs an account); see private-profile.md "QR connect and self-heal".
+Fixed 6 Dec 2026 (Marco: a
 QR-met connection saw no met posts). A guest who signs up gets the account default "share
 earlier posts" on (it kept the guest's off before; migration 0052 heals those accounts).
 

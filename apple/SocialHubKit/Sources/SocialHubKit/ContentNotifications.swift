@@ -136,11 +136,11 @@ public enum NotificationTexts {
     /// The texts shown when the preview can't be opened (the server sends the same).
     public static func generic(_ payload: NotificationPayload) -> NotificationText? {
         switch NotificationKind(rawValue: payload.kind) {
-        case .message: NotificationText(body: payload.group ? "New message in a group" : "New message")
-        case .call: NotificationText(body: "Incoming call")
-        case .missedCall: NotificationText(body: "Missed call")
-        case .like: NotificationText(body: "Someone liked your post")
-        case .comment: NotificationText(body: "New comment on your post")
+        case .message: NotificationText(title: payload.group ? "New message in a group" : "New message", body: "")
+        case .call: NotificationText(title: "Incoming call", body: "")
+        case .missedCall: NotificationText(title: "Missed call", body: "")
+        case .like: NotificationText(title: "Someone liked your post", body: "")
+        case .comment: NotificationText(title: "New comment on your post", body: "")
         default: nil
         }
     }
@@ -148,7 +148,8 @@ public enum NotificationTexts {
     /// The text for an opened preview; nil for kinds without a preview (requests, test). The same
     /// wording as the web's service worker (frontend/static/notification-seal.js `format`):
     /// 1:1: "Anna" / text. Group: "Climbing crew" / "Anna: text". Likes: "Anna liked your post",
-    /// "Anna and 3 others liked your post". Comments: "Anna commented on your post" / text.
+    /// "Anna and 3 others liked your post" / “post excerpt”. Comments: "Anna commented on your
+    /// post" / text + "\nOn “post excerpt”". Generic texts are titles too, as on the web.
     /// Missed calls: "Missed voice call from Anna" / "Tap to open the chat.". Mac incoming call:
     /// "Anna is calling" / "End-to-end encrypted video call. Open SocialHub to answer.".
     public static func opened(_ payload: NotificationPayload, _ preview: NotificationPreview) -> NotificationText? {
@@ -162,9 +163,11 @@ public enum NotificationTexts {
             }
             return NotificationText(title: from, body: text)
         case .like:
-            return NotificationText(body: likes(from: from, count: payload.count))
+            return NotificationText(title: likes(from: from, count: payload.count), body: preview.post.map { "“\($0)”" } ?? "")
         case .comment:
-            return NotificationText(title: "\(from) commented on your post", body: preview.text ?? "")
+            let on = preview.post.map { "On “\($0)”" }
+            let body = [preview.text, on].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: "\n")
+            return NotificationText(title: "\(from) commented on your post", body: body)
         case .missedCall:
             return NotificationText(title: "Missed \(call) from \(from)", body: "Tap to open the chat.")
         case .call:

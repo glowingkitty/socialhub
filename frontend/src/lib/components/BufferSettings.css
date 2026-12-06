@@ -10,8 +10,10 @@
 .buffer-settings a { text-decoration: underline; text-underline-offset: 3px; }
 .buffer-steps { margin: 0; padding-left: 1.2rem; display: grid; gap: 4px; font-size: .85rem; line-height: 1.45; }
 .buffer-notice { padding: 10px 12px; border-radius: 12px; background: var(--surface-soft); }
-.buffer-connect { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px; }
-.buffer-connect label { grid-column: 1 / -1; }
+.buffer-connect { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; }
+.buffer-connect label, .buffer-connect input { grid-column: 1 / -1; }
+.buffer-connect .buffer-paste { grid-column: 1; }
+.buffer-connect [type=submit] { grid-column: 3; }
 .buffer-connect .button { box-shadow: var(--button-shadow); transition: box-shadow .15s ease, transform .15s ease, filter .15s ease; }
 .buffer-error { color: #a52a2a; font-size: .85rem; }
 [data-theme=dark] .buffer-error { color: #ff9c8f; }

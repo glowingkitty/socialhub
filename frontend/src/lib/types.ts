@@ -80,7 +80,7 @@ export interface OwnMessageSticker {
 }
 /** A group event shown as a centred line in the chat (docs/specs/group-chats.md). */
 /** `joined`: someone joined through the invite link; `name` is the name they gave. */
-export interface GroupEvent { type: "created" | "added" | "removed" | "left" | "renamed" | "photo" | "photo_removed" | "admin" | "joined"; ids?: string[]; name?: string; admin?: boolean; via?: "link" }
+export interface GroupEvent { type: "created" | "added" | "removed" | "left" | "renamed" | "photo" | "photo_removed" | "admin" | "joined" | "timer"; ids?: string[]; name?: string; admin?: boolean; via?: "link"; /** `timer`: the chat's disappearing-messages setting in seconds, 0 = off (docs/specs/disappearing-messages.md). */ seconds?: number }
 /**
  * A photo or video in a chat message (docs/specs/chat-media.md). The shape is known at once
  * (width/height, the tiny `blur` preview), so the bubble never jumps. Sizes come from `local`
@@ -131,7 +131,12 @@ export type MessageAction =
   | { kind: "pin"; message: string; pinned: boolean }
   | { kind: "react"; message: string; emoji: string; active: boolean };
 
-export interface Message { id: string; /** The first message of an accepted message request (docs/specs/message-requests.md). */ messageRequest?: boolean; sequence?: number; replyTo?: string; linkPreview?: LinkPreview; edited?: boolean; editedAt?: number; deleted?: boolean; pinnedAt?: number; forwarded?: boolean; canEdit?: boolean; canDelete?: boolean; reactions?: MessageReaction[]; expiry?: MessageExpiry; authorId: string; text: string; time: string; sentAt?: string; sticker?: MessageSticker; attachment?: string; /** A call's history line. */ call?: CallRecord; /** A call's transcript sections (shown instead of the text). */ callTranscript?: CallTranscriptRecord; /** Group events (joins, leaves, renames …): a system line, not a bubble. */ system?: GroupEvent; /** Photos and videos. */ media?: ChatMedia[]; /** Only on the sender's device while sending. */ upload?: MessageUpload; }
+/**
+ * A space or event named in a chat message with "@" (docs/specs/chat-mentions.md): a snapshot
+ * taken when it was sent, carried only inside the encrypted message.
+ */
+export interface MessageMention { kind: "space" | "event"; id: string; name: string; /** Events: ISO start. */ startsAt?: string; /** Spaces: city or district; events: the venue. */ area?: string; }
+export interface Message { /** Spaces and events named with "@". */ mentions?: MessageMention[]; id: string; /** The first message of an accepted message request (docs/specs/message-requests.md). */ messageRequest?: boolean; sequence?: number; replyTo?: string; linkPreview?: LinkPreview; edited?: boolean; editedAt?: number; deleted?: boolean; pinnedAt?: number; forwarded?: boolean; canEdit?: boolean; canDelete?: boolean; reactions?: MessageReaction[]; expiry?: MessageExpiry; authorId: string; text: string; time: string; sentAt?: string; sticker?: MessageSticker; attachment?: string; /** A call's history line. */ call?: CallRecord; /** A call's transcript sections (shown instead of the text). */ callTranscript?: CallTranscriptRecord; /** Group events (joins, leaves, renames …): a system line, not a bubble. */ system?: GroupEvent; /** Photos and videos. */ media?: ChatMedia[]; /** Only on the sender's device while sending. */ upload?: MessageUpload; /** Disappearing messages (docs/specs/disappearing-messages.md): when this message vanishes on every device (ISO). */ expiresAt?: string; }
 /**
  * A group chat's details (end-to-end encrypted name and photo; members and admins). Absent for
  * one-to-one chats. `photo` is an object URL (accounts) or a demo photo id; none: generated avatar.
@@ -173,6 +178,12 @@ export interface Conversation {
    * message is sent, then `pending` (waiting for them) until they accept.
    */
   request?: { personId: string; state: "draft" | "pending" };
+  /**
+   * Disappearing messages (docs/specs/disappearing-messages.md): seconds after sending that new
+   * messages vanish for everyone (unset or 0: off). Accounts: from the core
+   * (`chat_disappearing`), with `disappearingCanChange` (groups: admins only).
+   */
+  disappearing?: number; disappearingCanChange?: boolean;
   /**
    * A 1:1 chat started through a profile link (docs/specs/profile-links.md): `received` when
    * they opened your link, `sent` when you opened theirs. Never means you've met.

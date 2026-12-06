@@ -18,6 +18,10 @@
 #   rust-lint             cargo fmt --check, clippy -D warnings, wasm32 checks, node --check
 #   rust-test             workspace tests with Postgres, Dragonfly, Garage S3 and 3 browsers
 #   web-core              real-backend e2e: WASM core + server + CLI + Playwright
+#   proof <args>          Playwright proof recording (frontend/scripts/proof-capture.mjs args);
+#                         --proof-dir DIR brings the screenshots and videos back
+#   shell -- <command>    with --proof-dir DIR, files the command writes to $SOCIALHUB_OUT
+#                         come back (rendered PDFs, images)
 #   bench [chat_list [RTT_MS]]  scale + media benchmarks (release) and WASM benchmarks; or one scenario
 #   all                   frontend, playwright, motion, rust-lint, rust-test, web-core (not bench)
 #   shell -- <command>    any command from the repo root (after the base setup)
@@ -46,7 +50,7 @@ while [[ $# -gt 0 ]]; do
     --proof-dir) proof_dir="$2"; shift 2 ;;
     --revision) revision="$2"; shift 2 ;;
     --timeout) timeout="$2"; shift 2 ;;
-    -h|--help) sed -n '2,27p' "$0"; exit 0 ;;
+    -h|--help) sed -n '2,31p' "$0"; exit 0 ;;
     *) break ;;
   esac
 done
@@ -64,7 +68,7 @@ else
   command=(env "VITE_SOCIALHUB_MEDIA=$media" bash scripts/e2b/suite.sh "$suite" "$@")
 fi
 if [[ -n "$proof_dir" ]]; then
-  [[ "$suite" == web-core ]] || { echo "e2b: --proof-dir requires web-core" >&2; exit 2; }
+  [[ "$suite" =~ ^(web-core|proof|shell)$ ]] || { echo "e2b: --proof-dir requires web-core, proof or shell" >&2; exit 2; }
   mkdir -p -- "$proof_dir"
   proof_data="$(mktemp)"
   trap 'rm -f -- "$proof_data"' EXIT

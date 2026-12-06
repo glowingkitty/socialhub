@@ -61,6 +61,32 @@ be checked right now" and nobody noticed. Now (`provider_health.rs`):
   alerted and are fixing it; you don't need to keep trying." (no Try again); otherwise
   `503 image_check_unavailable` (Try again).
 
+### When Sightengine is down (owner request, 6 Dec 2026)
+
+Users must never notice a Sightengine outage (used-up plan, refused key, 5xx, timeout). Since
+6 Dec 2026 (`ai_recheck.rs`, migration 0053):
+
+- **Nobody waits for it twice.** After a failure Sightengine is skipped for 10 min (used-up plan,
+  refused key) or 1 min (timeout, rate limit, 5xx); callers go straight to the fallback. The call
+  timeout is 8 s.
+- **Safety checks stay synchronous.** Public posts: nudity and AI generation are asked in one
+  request per picture (`nudity-2.1,genai`); when Sightengine can't answer, Jev reads the same
+  pictures with the photo questions (`public_media`) and blocks explicit nudity as before. Profile
+  pictures, backgrounds and group photos: Jev's photo reading (above) decides.
+- **AI detection is checked later.** Items the server can read again (public post media, public
+  profile pictures and backgrounds) go to `ai_recheck_queue` (ids and a fingerprint only, never
+  content). The worker retries with back-off (1, 2, 4 … min, at most 1 h; given up after 30 days)
+  and then applies the same rules as up front: the post's `labels` (feed icon, full-screen marker;
+  a `post.updated` event refreshes readers) or the picture's `ai`. Edited, deleted or replaced items
+  are dropped as stale. Private pictures, private backgrounds and group photos are encrypted after
+  the check, so they can't be checked again: Jev's reading decides up front (a private picture
+  that looks AI-generated is refused, as before).
+- **CSAM hash matching never depends on Sightengine** and fails closed on its own (posts stay
+  pending, pictures `image_check_unavailable`).
+- **Admin emails**: one `URGENT` email when it starts (deduplicated: again only after 6 h or for a
+  new problem), and one recovery email once the queue is worked off (or after 1 h) with how many
+  queued items were checked, labelled AI, dropped and still waiting.
+
 The private image is sent to this endpoint once over TLS **before** it is encrypted. The server
 keeps no copy, not even after a CSAM match (only hashes and report metadata).
 

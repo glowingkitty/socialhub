@@ -178,15 +178,28 @@ impl<T: Transport> Client<T> {
             ensure!(profile["owner_id"] == peer["id"], "verification_failed");
             let key = crate::private_profile::parse_key(key)?;
             let version = profile["version"].as_u64().context("invalid_record")?;
-            let shared = crate::private_profile::open(
+            let peer_id = text(&peer["id"])?.to_owned();
+            let (shared, media) = crate::private_profile::open_with_media(
                 &key,
-                text(&peer["id"])?,
+                &peer_id,
                 version,
                 &profile["envelope"],
             )?;
             // Keep the QR key: About me (private profile) opens right after connecting, before
             // the owner's peer card arrives (Marco, 6 Dec 2026).
-            self.remember_peer_profile_key(text(&peer["id"])?, &key);
+            self.remember_peer_profile_key(&peer_id, &key);
+            // The private picture and background too (their bytes are readable once the scan is
+            // redeemed); the owner's peer card replaces them when it arrives.
+            for (field, state) in [("image", "peer_images"), ("background", "peer_backgrounds")] {
+                if media[field].is_object() {
+                    if !self.state[state].is_object() {
+                        self.state[state] = json!({});
+                    }
+                    if !self.state[state][&peer_id].is_object() {
+                        self.state[state][&peer_id] = media[field].clone();
+                    }
+                }
+            }
             self.persist()?;
             shared
         } else {

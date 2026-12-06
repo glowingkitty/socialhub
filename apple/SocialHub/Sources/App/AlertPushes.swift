@@ -259,8 +259,8 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
         // Content notifications while the app is open: the app's own banner or toast instead
         // (nothing for the chat on screen).
         let payload = NotificationPayload(userInfo: info)
-        // The extension's text: the sentence is the title when there is one ("Missed video call
-        // from Anna", "Anna commented on your post"), else the body ("Anna liked your post").
+        // The extension's text: the sentence is the title ("Missed video call from Anna",
+        // "Anna liked your post", "New comment on your post"), as on the web; else the body.
         let content = notification.request.content
         let text = content.title.isEmpty ? content.body : content.title
         if let shown = NotificationKind(rawValue: payload.kind), [.message, .like, .comment, .missedCall, .call].contains(shown) {
@@ -293,7 +293,7 @@ extension AlertPushes {
             ringInApp()
         case .missedCall:
             guard !onScreen else { return }
-            let shown = text.isEmpty ? (NotificationTexts.generic(payload)?.body ?? "Missed call") : text
+            let shown = text.isEmpty ? (NotificationTexts.generic(payload)?.title ?? "Missed call") : text
             if let chat = payload.chat {
                 model.notify(shown, action: ToastAction(title: "Open") { model.openChat(chat) })
             } else {
@@ -301,7 +301,7 @@ extension AlertPushes {
             }
         case .like, .comment:
             guard let post = payload.post, model.topRoute != .post(post) else { return }
-            let shown = text.isEmpty ? (NotificationTexts.generic(payload)?.body ?? "") : text
+            let shown = text.isEmpty ? (NotificationTexts.generic(payload)?.title ?? "") : text
             guard !shown.isEmpty else { return }
             model.notify(shown, action: ToastAction(title: "Open") { [weak self] in self?.openPost(post) })
         default:

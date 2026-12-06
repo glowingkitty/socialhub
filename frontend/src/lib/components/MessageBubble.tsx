@@ -1,4 +1,5 @@
 import { type CSSProperties, type ReactNode } from "react";
+import { disappearsIn } from "#lib/disappearing";
 import { useStore } from "#lib/store";
 import { avatarSrc, fnv1a } from "#lib/media";
 import { messageEditedTime, messageTextParts } from "#lib/message-presentation";
@@ -7,6 +8,9 @@ import "./MessageBubble.css";
 import type { Message } from "#lib/types";
 import StickerMessage from "./StickerMessage";
 import ChatLinkCard from "./ChatLinkCard";
+import MentionCard from "./MentionCard";
+import { mentionParts, mentionsInText } from "#lib/chat-mentions";
+import type { MessageMention } from "#lib/types";
 interface Props {
   /** The chat (own-pack stickers decrypt from the message; sticker reports name the chat). */
   chatId?: string;
@@ -20,6 +24,8 @@ interface Props {
   /** Photos and videos (ChatMediaGrid), above the caption. */
   media?: ReactNode;
   quote?: ReactNode;
+  /** Tapping a mentioned space or event opens its page. */
+  onMention?: (mention: MessageMention) => void;
 }
 export default function MessageBubble(props: Props) {
   useStore();
@@ -30,6 +36,8 @@ export default function MessageBubble(props: Props) {
   const avatar = author ? avatarSrc({ id: message.authorId, name: author, avatar: authorAvatar ?? "" }) : undefined;
   const edit = message.editedAt !== undefined ? new Date(message.editedAt) : undefined;
   const time = edit ? messageEditedTime(edit.getTime(), message.sentAt) : message.time;
+  // Only mentions still named in the (possibly edited) text count.
+  const mentions = message.deleted || message.sticker ? [] : mentionsInText(message.text, message.mentions ?? []);
   return (
       <div
         className={["message-row", own ? "own" : "", avatar ? "has-author" : ""].filter(Boolean).join(" ")}
@@ -64,15 +72,33 @@ export default function MessageBubble(props: Props) {
           ) : !media && !message.attachment && standaloneChatLink(message.text) ? (
             <ChatLinkCard text={message.text} preview={message.linkPreview} />
           ) : (
-            <p data-component="MessageBubble">{messageTextParts(message.text).map((part, index) => {
+            <p data-component="MessageBubble">{mentionParts(message.text, mentions).map((run, runIndex) => run.mention ? (
+              props.onMention ? <button key={`m${runIndex}`} type="button" className="mention-inline" data-component="MessageBubble"
+                aria-label={`Open ${run.mention.kind} ${run.mention.name}`}
+                onClick={(event) => { event.stopPropagation(); props.onMention!(run.mention!); }}>{run.text}</button>
+                : <strong key={`m${runIndex}`} className="mention-inline" data-component="MessageBubble">{run.text}</strong>
+            ) : messageTextParts(run.text).map((part, index) => {
               if (!part.href) return part.text;
               const external = new URL(part.href).origin !== location.origin;
-              return <a key={index} href={part.href} target={external ? "_blank" : undefined}
+              return <a key={`${runIndex}-${index}`} href={part.href} target={external ? "_blank" : undefined}
                 rel={external ? "noopener noreferrer" : undefined}>{part.text}</a>;
-            })}</p>
+            }))}</p>
+          )}
+          {mentions.length > 0 && (
+            <div className="mention-cards" data-component="MessageBubble">
+              {mentions.map((mention) => <MentionCard key={`${mention.kind}:${mention.id}`} mention={mention} onOpen={props.onMention} />)}
+            </div>
           )}
           <time data-component="MessageBubble" dateTime={edit?.toISOString() ?? message.sentAt}
-            title={edit?.toLocaleString()}>{edit ? `Edited ${time}` : message.edited ? "Edited" : time}</time>
+            title={edit?.toLocaleString()}>{message.expiresAt ? (
+              // Disappearing messages (docs/specs/disappearing-messages.md): a small timer glyph.
+              <svg className="bubble-timer" data-testid="message-timer" role="img" aria-label={disappearsIn(message.expiresAt)}
+                viewBox="0 0 24 24" width="11" height="11" data-component="MessageBubble">
+                <title>{disappearsIn(message.expiresAt)}</title>
+                <circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" strokeWidth="2.2" strokeDasharray="3.4 2.4" />
+                <path d="M12 9v4.4l2.8 1.6" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" />
+              </svg>
+            ) : null}{edit ? `Edited ${time}` : message.edited ? "Edited" : time}</time>
         </div>
       </div>
   );

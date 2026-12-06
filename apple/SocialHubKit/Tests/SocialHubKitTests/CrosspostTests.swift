@@ -17,6 +17,17 @@ final class CrosspostTests: XCTestCase {
         ],
     ]
 
+    func testPastedKeysAreCleanedAndCheckedLikeTheCore() {
+        XCTAssertEqual(Crosspost.cleanKey("  \"buf_synthetic_key_9b2c\"\n"), "buf_synthetic_key_9b2c")
+        XCTAssertEqual(Crosspost.cleanKey("“buf_synthetic_key_9b2c”"), "buf_synthetic_key_9b2c")
+        XCTAssertEqual(Crosspost.keyProblem("buf_synthetic_key_9b2c"), "")
+        XCTAssertEqual(Crosspost.keyProblem(""), "")
+        XCTAssertTrue(Crosspost.keyProblem("my key is buf_synthetic_key_9b2c").contains("spaces or line breaks"))
+        XCTAssertTrue(Crosspost.keyProblem("buf_ké_1234567").contains("characters a key doesn’t use"))
+        XCTAssertTrue(Crosspost.keyProblem("short").contains("too short"))
+        XCTAssertTrue(Crosspost.keyProblem(String(repeating: "a", count: 513)).contains("too long"))
+    }
+
     func testTheConnectionNeverCarriesTheKeyAndSplitsChannels() {
         let connection = BufferConnection(view)
         XCTAssertTrue(connection.connected)

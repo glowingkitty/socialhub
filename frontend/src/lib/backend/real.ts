@@ -656,8 +656,12 @@ type ChatRecord = {
 };
 type ChatMessage = {
   id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string; system?: GroupEvent | null;
+  /** Disappearing messages (docs/specs/disappearing-messages.md): when it vanishes (RFC 3339). */
+  expires_at?: string | null;
   sequence?: number; reply_to?: string; forwarded?: boolean; message_request?: boolean; edited?: boolean; edited_at?: number; deleted?: boolean; pinned_at?: number;
   link_preview?: import("../types").LinkPreview | null;
+  /** Spaces and events named with "@" (core snapshot, snake_case). */
+  mentions?: { kind: "space" | "event"; id: string; name: string; starts_at?: string; area?: string }[] | null;
   can_edit?: boolean; can_delete?: boolean; reactions?: import("../types").MessageReaction[]; media_expiry?: import("../types").MessageExpiry;
   call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string } | null;
   /** A call's transcript (core `call_transcript_ok`): speakers are account ids. */
@@ -942,6 +946,8 @@ async function readChat(id: string) {
     sequence: message.sequence,
     replyTo: message.reply_to ?? undefined,
     linkPreview: message.link_preview ?? undefined,
+    ...(message.mentions?.length ? { mentions: message.mentions.map((m) => ({ kind: m.kind, id: m.id, name: m.name,
+      ...(m.starts_at ? { startsAt: m.starts_at } : {}), ...(m.area ? { area: m.area } : {}) })) } : {}),
     forwarded: message.forwarded ?? undefined,
     messageRequest: message.message_request ?? undefined,
     edited: message.edited ?? undefined,
@@ -966,6 +972,7 @@ async function readChat(id: string) {
       })),
     } : {}),
     ...(message.created_at ? { sentAt: message.created_at } : {}),
+    ...(message.expires_at ? { expiresAt: message.expires_at } : {}),
     ...(message.sticker && (ownSticker(message.sticker) ?? stickerById(message.sticker.id)) ? { sticker: ownSticker(message.sticker) ?? stickerById(message.sticker.id) } : {}),
     ...(message.call ? { call: { media: message.call.media, outcome: message.call.outcome, seconds: message.call.seconds ?? 0, outgoing: message.call.caller === session.status?.account?.id } } : {}),
     ...(message.call_transcript ? {
@@ -991,7 +998,19 @@ async function readChat(id: string) {
     // A rename, photo, membership or role change: refresh the group's details.
     if (chat.group && fresh.some((message) => message.system)) await applyChat(await chatInfo(id)).catch(() => {});
   }
+  // Disappearing messages: the chat's setting (first load, or after a change line).
+  if (!loadedChats.has(id) || messages.some((message) => message.system?.type === "timer" && !known.some((old) => old.id === message.id)))
+    await readDisappearing(id).catch(() => {});
   loadedChats.add(id);
+}
+
+/** Disappearing messages (docs/specs/disappearing-messages.md): the setting from the core. */
+async function readDisappearing(id: string) {
+  const chat = demo.conversations.find((entry) => entry.id === id);
+  if (!chat) return;
+  const timer = await core<{ seconds: number; can_change: boolean }>("chat_disappearing", { chat: id });
+  if ((chat.disappearing ?? 0) !== timer.seconds) chat.disappearing = timer.seconds || undefined;
+  if (chat.disappearingCanChange !== timer.can_change) chat.disappearingCanChange = timer.can_change;
 }
 
 // ---- group chats (docs/specs/group-chats.md): the core does the MLS and the sealing ---------
@@ -1811,7 +1830,10 @@ const realBackend: Backend = {
     async authorPosts(personId) {
       const author = personId === "me" ? session.status?.account?.id : personId.startsWith(AUTHOR_PREFIX) ? personId.slice(AUTHOR_PREFIX.length) : undefined;
       if (!author) return [];
-      if (session.phase !== "signed_in") {
+      // A guest who met them by QR reads their met posts too (Marco, 6 Dec 2026); the server
+      // checks the connection and the audience grant per post.
+      const guestOnline = session.phase === "guest" && !!session.status?.guest_online;
+      if (session.phase !== "signed_in" && !guestOnline) {
         // Without an account (a post opened by share link): the author's public posts only.
         const response = await fetch(`${API_URL}/public/authors/${encodeURIComponent(author)}/posts`);
         if (!response.ok) throw new Error("Public posts couldn’t load.");
@@ -2158,6 +2180,11 @@ const realBackend: Backend = {
   async unblock(id) {
     await core("unblock", { id: id.slice(AUTHOR_PREFIX.length) });
   },
+  async setDisappearing(chatId, seconds) {
+    await core("set_chat_disappearing", { chat: chatId, seconds });
+    await readChat(chatId);
+    await readDisappearing(chatId);
+  },
   chats: {
     refresh: () => refreshChats().then(() => {}),
     async create(id) {
@@ -2189,11 +2216,14 @@ const realBackend: Backend = {
       await core("chat_mute", { id, until });
     },
     read: readChat,
-    async send(id, text, file, replyTo, preview) {
+    async send(id, text, file, replyTo, preview, mentions) {
       // Files are for accounts only (the server refuses guest uploads as well).
       if (file && session.phase !== "signed_in") throw new Error("account_required");
       if (file && file.size > 4 * 1024 * 1024) throw new Error("The attachment is larger than 4 MiB.");
-      await core("chat_send", { id, text, filename: file?.name, reply_to: replyTo, link_preview: preview }, await file?.arrayBuffer());
+      // Mentions go only inside the encrypted message (docs/specs/chat-mentions.md).
+      const wireMentions = !file && mentions?.length
+        ? mentions.map((m) => ({ kind: m.kind, id: m.id, name: m.name, starts_at: m.startsAt, area: m.area })) : undefined;
+      await core("chat_send", { id, text, filename: file?.name, reply_to: replyTo, link_preview: preview, mentions: wireMentions }, await file?.arrayBuffer());
       // You replied: the wait ends here at once (the server agrees on the next refresh), and the
       // core has ended this chat's manual reminder on every device.
       const chat = demo.conversations.find((entry) => entry.id === id);

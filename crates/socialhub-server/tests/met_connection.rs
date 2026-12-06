@@ -94,7 +94,6 @@ fn view(viewer: &mut AppleCore, peer: &str) -> (Value, Value, Vec<String>) {
     let profile = viewer
         .call("private_profile_refresh", &json!({"peer_id":peer}), None)
         .unwrap_or_else(|e| json!({"error":format!("{e:#}")}));
-    // Guests read no posts at all (every post route needs an account); they hold the grants.
     let page = viewer
         .call("author_page", &json!({"id":peer}), None)
         .unwrap_or_else(|_| json!({"posts":[]}));
@@ -111,6 +110,90 @@ fn view(viewer: &mut AppleCore, peer: &str) -> (Value, Value, Vec<String>) {
         })
         .collect();
     (row, profile, texts)
+}
+
+fn system() -> System {
+    System::configured(|s| {
+        s.anonymous_pow_bits = 0;
+        s.moderation.provider = "mock".into();
+        s.moderation.admin_email = Some("admin@example.test".into());
+        s.ai_detection.provider = "mock".into();
+        s.csam.hash_providers = vec!["mock".into()];
+        s.csam.classifier = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    })
+}
+
+fn jpeg(w: u32, h: u32, bg: [u8; 3], fg: [u8; 3]) -> Vec<u8> {
+    let img = image::RgbImage::from_fn(w, h, |x, y| {
+        image::Rgb(
+            if x > w / 4 && x < 3 * w / 4 && y > h / 4 && y < 3 * h / 4 {
+                fg
+            } else {
+                bg
+            },
+        )
+    });
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(img)
+        .write_to(&mut out, image::ImageFormat::Jpeg)
+        .unwrap();
+    out.into_inner()
+}
+const SKIN: [u8; 3] = [224, 172, 105]; // the mock's "face" marker
+const FIELD: [u8; 3] = [60, 140, 60];
+
+/// A private picture (a face for the mock check) and a private background; returns the bytes the
+/// other side must decrypt: (picture thumb, background card).
+fn private_media(core: &mut AppleCore, tint: u8) -> (Vec<u8>, Vec<u8>) {
+    let bg = [tint, 150, 210];
+    let (thumb, large) = (jpeg(480, 360, bg, SKIN), jpeg(1280, 960, bg, SKIN));
+    core.call(
+        "profile_image_set",
+        &json!({"kind":"private","thumb":socialhub_client_core::encoded(&thumb)}),
+        Some(&large),
+    )
+    .unwrap_or_else(|e| panic!("profile_image_set: {e:#}"));
+    let (card, header) = (jpeg(640, 400, bg, FIELD), jpeg(1600, 1000, bg, FIELD));
+    core.call(
+        "profile_background_set",
+        &json!({"kind":"private","card":socialhub_client_core::encoded(&card),
+            "crop":{"header":{"x":500,"y":300,"zoom":100},"card":{"x":200,"y":500,"zoom":150}}}),
+        Some(&header),
+    )
+    .unwrap_or_else(|e| panic!("profile_background_set: {e:#}"));
+    // What the server keeps is the cleaned image (metadata stripped), so compare decoded pixels.
+    (thumb, card)
+}
+
+/// `viewer` decrypts `owner`'s private picture and background (pixels match what was set).
+fn sees_private_media(viewer: &mut AppleCore, owner: &str, media: &(Vec<u8>, Vec<u8>), who: &str) {
+    let same = |a: &[u8], b: &[u8]| {
+        let (a, b) = (
+            image::load_from_memory(a).unwrap().to_rgb8(),
+            image::load_from_memory(b).unwrap().to_rgb8(),
+        );
+        let corner = |i: &image::RgbImage| i.get_pixel(2, 2).0;
+        a.dimensions() == b.dimensions()
+            && corner(&a)
+                .iter()
+                .zip(corner(&b))
+                .all(|(x, y)| x.abs_diff(y) < 12)
+    };
+    let picture = viewer
+        .profile_image(owner, "private", "small")
+        .unwrap_or_else(|e| panic!("{who}: private picture of {owner}: {e:#}"));
+    assert!(
+        same(&picture, &media.0),
+        "{who}: the private picture decrypts"
+    );
+    let background = viewer
+        .profile_background(owner, "private", "card")
+        .unwrap_or_else(|e| panic!("{who}: private background of {owner}: {e:#}"));
+    assert!(
+        same(&background, &media.1),
+        "{who}: the private background decrypts"
+    );
 }
 
 fn about(name: &str) -> Value {
@@ -164,8 +247,9 @@ fn check_both_sides(
 /// owner's earlier met posts without the owner posting again or opening a settings screen.
 #[test]
 fn qr_connect_guest_scans_account_both_sides_get_the_private_profile_and_met_posts() {
-    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    let s = system();
     let mut marco = upgraded(&s, "Marco Example", "marco_ex");
+    let marco_media = private_media(&mut marco, 90);
     ok(
         &mut marco,
         "profile_shared_set",
@@ -187,16 +271,18 @@ fn qr_connect_guest_scans_account_both_sides_get_the_private_profile_and_met_pos
     assert_eq!(preview["shared"]["name"], "Marco Example");
 
     // Only the owner's ordinary poll runs (no post, no settings screen): the guest scanner gets
-    // a grant for every met version, so the posts open as soon as the guest signs up.
+    // a grant for every met version and reads the earlier met post as a guest.
     check_both_sides(
         &mut marco,
         "Marco Example",
-        None,
+        Some("met post before the scan"),
         &mut scanner,
         "Sam Scanner",
         None,
     );
     let (marco_id, scanner_id) = (device_id(&mut marco), device_id(&mut scanner));
+    // The private picture and background decrypt for the guest (a guest has none of its own).
+    sees_private_media(&mut scanner, &marco_id, &marco_media, "guest scanner");
     let missing = s.count(&format!(
         "SELECT count(*) FROM audience_epochs e WHERE e.owner_id='{marco_id}' AND e.kind='met'
          AND NOT EXISTS (SELECT 1 FROM audience_grants g WHERE g.epoch_id=e.id AND g.recipient_id='{scanner_id}')"
@@ -256,7 +342,7 @@ fn qr_connect_guest_scans_account_both_sides_get_the_private_profile_and_met_pos
         "{synced}"
     );
 
-    // After signup the former guest reads Marco's earlier met post with the grants it already has.
+    // After signup the former guest still reads Marco's earlier met post and picture.
     ok(&mut scanner, "signup_prepare", json!({"password":PASSWORD}));
     let address = email(&s, "sam_scanner");
     let sent = ok(&mut scanner, "email_code", json!({"email":address}));
@@ -272,6 +358,7 @@ fn qr_connect_guest_scans_account_both_sides_get_the_private_profile_and_met_pos
         posts.iter().any(|t| t == "met post before the scan"),
         "{posts:?}"
     );
+    sees_private_media(&mut scanner, &marco_id, &marco_media, "signed-up scanner");
 
     // A profile change after connecting reaches the existing connection.
     ok(
@@ -287,8 +374,9 @@ fn qr_connect_guest_scans_account_both_sides_get_the_private_profile_and_met_pos
 /// code owner too.
 #[test]
 fn qr_connect_account_scans_account_both_sides_get_the_private_profile_and_met_posts() {
-    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    let s = system();
     let mut owner = account(&s, "Olive Owner", "olive_owner");
+    let owner_media = private_media(&mut owner, 40);
     ok(
         &mut owner,
         "profile_shared_set",
@@ -310,6 +398,7 @@ fn qr_connect_account_scans_account_both_sides_get_the_private_profile_and_met_p
         "post",
         json!({"text":"sven met post","audience":"met"}),
     );
+    let scanner_media = private_media(&mut scanner, 200);
 
     qr_connect(&mut scanner, &mut owner);
     check_both_sides(
@@ -320,6 +409,71 @@ fn qr_connect_account_scans_account_both_sides_get_the_private_profile_and_met_p
         "Sven Scanner",
         Some("sven met post"),
     );
+    let (owner_id, scanner_id) = (device_id(&mut owner), device_id(&mut scanner));
+    sees_private_media(&mut scanner, &owner_id, &owner_media, "scanner");
+    sees_private_media(&mut owner, &scanner_id, &scanner_media, "owner");
+}
+
+/// The share (profile) link is not "met" (docs/specs/profile-links.md): a guest who opens it and
+/// starts a chat sees the public profile only, even now that guests read media and posts shared
+/// with them. No private name, About me, picture, background or met post.
+#[test]
+fn a_guest_from_the_share_link_sees_public_data_only() {
+    let s = system();
+    let mut owner = upgraded(&s, "Pia Private", "pia_private");
+    let media = private_media(&mut owner, 120);
+    ok(
+        &mut owner,
+        "profile_shared_set",
+        json!({"shared":about("Pia Private")}),
+    );
+    ok(
+        &mut owner,
+        "post",
+        json!({"text":"met post behind the link","audience":"met"}),
+    );
+    ok(&mut owner, "peer_cards_sync", json!({}));
+    let link = ok(&mut owner, "profile_link", json!({}));
+    let owner_id = device_id(&mut owner);
+    let mut visitor = guest(&s, "Vic Visitor");
+    ok(
+        &mut visitor,
+        "profile_link_chat",
+        json!({"code":link["code"],"owner_id":owner_id,"fingerprint":link["fingerprint"]}),
+    );
+    ok(&mut owner, "peer_cards_sync", json!({}));
+    let synced = ok(&mut visitor, "peer_cards_sync", json!({}));
+    assert!(
+        synced["private_names"].get(&owner_id).is_none(),
+        "no private name: {synced}"
+    );
+    assert!(!synced.to_string().contains("Pia Private"), "{synced}");
+    let about = visitor
+        .call(
+            "private_profile_refresh",
+            &json!({"peer_id":owner_id}),
+            None,
+        )
+        .unwrap_or(Value::Null);
+    assert!(
+        !about.to_string().contains("long walks"),
+        "no About me for people met: {about}"
+    );
+    assert!(visitor
+        .profile_image(&owner_id, "private", "small")
+        .is_err());
+    assert!(visitor
+        .profile_background(&owner_id, "private", "card")
+        .is_err());
+    let page = visitor
+        .call("author_page", &json!({"id":owner_id}), None)
+        .unwrap_or(json!({"posts":[]}));
+    assert!(
+        !page.to_string().contains("met post behind the link"),
+        "no met post: {page}"
+    );
+    // The owner's own copy is untouched (the fixture is real).
+    sees_private_media(&mut owner, "me", &media, "owner");
 }
 
 /// Marco's devices (6 Dec 2026): the account got its post-quantum identity on one device, while

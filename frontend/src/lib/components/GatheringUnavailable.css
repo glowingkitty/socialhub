@@ -1,0 +1,37 @@
+.gathering-unavailable[data-component="GatheringUnavailable"] {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+  padding: 1rem;
+  color: var(--ink);
+}
+.gathering-unavailable-back[data-component="GatheringUnavailable"] {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.8rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--surface-strong);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  box-shadow: var(--button-shadow);
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+.gathering-unavailable-back[data-component="GatheringUnavailable"]:active { transform: scale(0.97); }
+.gathering-unavailable-body[data-component="GatheringUnavailable"] {
+  padding: 1.25rem;
+  border: 1px dashed var(--line);
+  border-radius: 1rem;
+  background: var(--surface-soft);
+  text-align: center;
+}
+.gathering-unavailable-body h2 { margin: 0 0 0.4rem; font-size: 1.1rem; }
+.gathering-unavailable-body p, .gathering-unavailable > p { margin: 0; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) {
+  .gathering-unavailable-back[data-component="GatheringUnavailable"] { transition: none; }
+}

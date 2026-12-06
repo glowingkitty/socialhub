@@ -108,7 +108,7 @@
       if (!json || json.v !== 1) return null;
       const from = name(json.from, 80);
       if (!from) return null;
-      return { from, group: name(json.group, 80), text: name(json.text, 200) };
+      return { from, group: name(json.group, 80), text: name(json.text, 200), post: name(json.post, 100) };
     } catch {
       return null;
     }
@@ -144,7 +144,8 @@
         : others > 0
           ? `${preview.from} and ${others} ${others === 1 ? "other" : "others"} liked your post`
           : `${preview.from} liked your post`;
-      return { title, body: "", tag: `like-${post || "post"}`, renotify: true, data: { href: postHref(post, false) } };
+      const body = preview && preview.post ? `“${preview.post}”` : "";
+      return { title, body, tag: `like-${post || "post"}`, renotify: true, data: { href: postHref(post, false) } };
     }
     if (kind === "comment") {
       const post = opaque(p.post);
@@ -152,7 +153,9 @@
       const data = { href: postHref(post, true) };
       const tag = `comment-${comment || post || "post"}`;
       if (!preview) return { title: "New comment on your post", body: "", tag, data };
-      return { title: `${preview.from} commented on your post`, body: preview.text || "", tag, data };
+      const on = preview.post ? `On “${preview.post}”` : "";
+      const body = [preview.text || "", on].filter(Boolean).join("\n");
+      return { title: `${preview.from} commented on your post`, body, tag, data };
     }
     const video = p.media === "video";
     const label = video ? "video call" : "voice call";

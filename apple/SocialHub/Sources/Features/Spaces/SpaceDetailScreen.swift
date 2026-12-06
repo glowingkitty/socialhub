@@ -24,7 +24,7 @@ struct SpaceDetailScreen: View {
                 if let space = model.space(spaceId) {
                     content(space, reader: reader)
                 } else {
-                    GatheringMissing(text: "This space is no longer in the demo.")
+                    GatheringUnavailable(kind: .space)
                 }
             }
         }

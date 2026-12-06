@@ -158,22 +158,13 @@ struct ProfileTabContent: View {
         }
     }
 
-    /// A guest reads no posts (the server needs an account); they appear after signup, since
-    /// the met keys are granted to the guest already.
-    private var guestViewer: Bool {
-        model.guest.isLive && model.guest.live?.isSignedIn != true && !DemoFiller.isDemoFiller(person)
-    }
-
     private var emptyPosts: some View {
         ProfilePanel {
-            Text(own ? "Your next story starts here."
-                 : guestViewer ? "Sign up to see the posts \(ProfileInfo.firstName(person.name)) shares with people they’ve met."
-                 : "\(ProfileInfo.firstName(person.name)) hasn’t shared a post yet.")
+            Text(own ? "Your next story starts here." : "\(ProfileInfo.firstName(person.name)) hasn’t shared a post yet.")
                 .font(.lexend(20, .bold))
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
             Text(own ? "Share a thought, a photo, or an invitation with your community."
-                     : guestViewer ? "Your connection is saved; the posts appear here once you have an account."
                      : "Come back another time, or start a conversation.")
                 .font(.lexend(16))
                 .foregroundStyle(theme.muted)

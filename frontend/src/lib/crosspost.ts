@@ -129,6 +129,24 @@ export async function syncBuffer(api = crosspostApi()) {
   }
 }
 
+/**
+ * A pasted or typed Buffer API key cleaned up: surrounding whitespace, line breaks and quotes go
+ * (copied keys often carry them). The shared core checks the same format again before sending.
+ */
+export function cleanKey(raw: string): string {
+  return raw.trim().replace(/^["'“”‘’]+|["'“”‘’]+$/g, "").trim();
+}
+
+/** Why a cleaned key can't be a Buffer API key (core `api_key`: 8–512 visible characters), or "". */
+export function keyProblem(key: string): string {
+  if (!key) return "";
+  if (/\s/.test(key)) return "This doesn’t look like a Buffer API key: it has spaces or line breaks in it. Copy just the key.";
+  if (!/^[\x21-\x7e]+$/.test(key)) return "This doesn’t look like a Buffer API key: it has characters a key doesn’t use. Copy just the key.";
+  if (key.length < 8) return "This key is too short. Copy the whole key from Buffer.";
+  if (key.length > 512) return "This is too long for a Buffer API key. Copy just the key.";
+  return "";
+}
+
 /** A sentence for a failed Buffer action. */
 export function bufferError(error: unknown, fallback = "Couldn’t reach Buffer. Try again."): string {
   const code = errorCode(error);

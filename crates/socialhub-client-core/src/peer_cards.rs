@@ -335,6 +335,25 @@ impl<T: Transport> Client<T> {
     }
 
     /// Seal and publish this device's card to one peer if it has not seen the current version.
+    /// Right after a QR redeem (Marco, 6 Dec 2026: the Connecting screen was slow): refresh the
+    /// connection rows and send this device's card to the new connection only, so it sees the
+    /// private name, picture and where we met at once. Republishing to every other connection
+    /// (new mutual hints), audience grants and fetching cards follow on the next card sync,
+    /// which the apps run within seconds.
+    pub fn publish_new_connection_card(&mut self, peer_id: &str) -> Result<bool> {
+        if self.state["profile"]["username"].is_null() && self.own_private_name().is_none() {
+            return Ok(false);
+        }
+        if !self.state["profile"]["version"].is_u64() {
+            self.bump_card_version();
+        }
+        self.connections_synced()?;
+        self.state["audiences_due"] = json!(true);
+        let sent = self.publish_peer_card(peer_id)?;
+        self.persist()?;
+        Ok(sent)
+    }
+
     pub fn publish_peer_card(&mut self, peer_id: &str) -> Result<bool> {
         let Some(version) = self.state["profile"]["version"].as_u64() else {
             return Ok(false);

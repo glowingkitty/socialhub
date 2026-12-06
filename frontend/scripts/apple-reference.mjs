@@ -311,6 +311,14 @@ export const STATES = [
     click: '.chat-item[aria-label*="Friday Makers"]',
     steps: [{ fill: 'role=textbox[name="Message"]', value: "https://example.com/repair-guide" }],
     measure: [".chat-link-card", ".chat-link-draft", ".composer-wrap"] },
+  // Space and event mentions (docs/specs/chat-mentions.md; ChatMentionsUITests): "@" opens the
+  // picker above the composer; a received mention renders inline plus a card.
+  { id: "chat-mention-picker", hash: "chats", devices: composerDevices, fresh: true,
+    click: '.chat-item[aria-label*="Christopher"]',
+    steps: [{ fill: 'role=textbox[name="Message"]', value: "Want to come to @" }, { click: 'role=textbox[name="Message"]', waitFor: ".mention-picker" }],
+    measure: [".mention-picker", ".mention-option", ".mention-badge", ".composer-wrap"] },
+  { id: "chat-mention-received", path: "/dev/preview/MessageBubble", query: { chrome: "0", variant: "mentions" },
+    measure: [".mention-inline", ".mention-card", ".bubble"] },
   { id: "chat-group-jump-latest", hash: "chats", devices: composerDevices, fresh: true,
     click: '.chat-item[aria-label*="Friday Makers"]',
     steps: [{ click: '.chat-pinned-message', waitFor: ".chat-jump-latest" }],
@@ -404,6 +412,14 @@ export const STATES = [
     steps: [{ click: '.confirm-sheet >> role=button[name="Block"s]' },
       { click: 'role=button[name="Back to the chat with Lena"]' }],
     measure: [".chat-blocked", ".chat-blocked button"] },
+  // Disappearing messages (owner, 6 Dec 2026): Apple DisappearingPickerView and the top line.
+  { id: "chat-disappearing-picker", hash: "chats", fresh: true,
+    click: ['.chat-item[aria-label*="Christopher"]', 'role=button[name="Chat info"]', '[data-testid="chat-disappearing"]'],
+    measure: [".disappearing-picker", ".dp-options button", ".dp-note"] },
+  { id: "chat-disappearing-on", hash: "chats", fresh: true,
+    click: ['.chat-item[aria-label*="Christopher"]', '[data-testid="disappearing-top"]'],
+    steps: [{ click: '.dp-options >> role=radio[name="1 hour"]' }],
+    measure: [".disappearing-top", ".system-line", ".bubble-timer"] },
   // Profile Share (owner, 5 Dec 2026): Apple ProfileShareSheet.
   { id: "profile-share", hash: "chats", fresh: true,
     click: ['.chat-item[aria-label*="Lena"]', ".chat-header .partner", 'role=button[name="Share"s]'],

@@ -289,6 +289,30 @@ public enum Crosspost {
     }
 
     /// A sentence for a failed Buffer action (web `bufferError`), from the core's error text.
+    /// A pasted or typed key cleaned up: surrounding whitespace, line breaks and quotes go (web
+    /// `cleanKey`). The shared core checks the same format again before sending.
+    public static func cleanKey(_ raw: String) -> String {
+        let quotes = CharacterSet(charactersIn: "\"'“”‘’")
+        return raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: quotes)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Why a cleaned key can't be a Buffer API key (core `api_key`: 8–512 visible characters), or ""
+    /// (web `keyProblem`).
+    public static func keyProblem(_ key: String) -> String {
+        if key.isEmpty { return "" }
+        if key.unicodeScalars.contains(where: { CharacterSet.whitespacesAndNewlines.contains($0) }) {
+            return "This doesn’t look like a Buffer API key: it has spaces or line breaks in it. Copy just the key."
+        }
+        if !key.unicodeScalars.allSatisfy({ (0x21...0x7e).contains($0.value) }) {
+            return "This doesn’t look like a Buffer API key: it has characters a key doesn’t use. Copy just the key."
+        }
+        if key.count < 8 { return "This key is too short. Copy the whole key from Buffer." }
+        if key.count > 512 { return "This is too long for a Buffer API key. Copy just the key." }
+        return ""
+    }
+
     public static func errorText(_ error: Error, fallback: String = "Couldn’t reach Buffer. Try again.") -> String {
         errorText(String(describing: error), fallback: fallback)
     }

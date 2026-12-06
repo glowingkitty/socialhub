@@ -36,7 +36,7 @@ struct EventDetailScreen: View {
             if let event = model.event(eventId) {
                 content(event)
             } else {
-                GatheringMissing(text: "This event is no longer in the demo.")
+                GatheringUnavailable(kind: .event)
             }
         }
     }

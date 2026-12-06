@@ -785,7 +785,14 @@ struct ChatWrite {
     /// reactions, call records, group events).
     #[serde(default, skip_serializing)]
     previews: Option<crate::notifications::Previews>,
+    /// Disappearing messages (docs/specs/disappearing-messages.md): the message's timer in
+    /// seconds (application messages only). The row is kept `min(expires_in, 30 days)` instead
+    /// of the 30-day default. Part of the idempotency hash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    expires_in: Option<i64>,
 }
+/// Longest timer a disappearing message or attachment hint may carry (30 days).
+pub const MAX_EXPIRES_IN: i64 = 2_592_000;
 async fn chat_send(
     State(s): State<AppState>,
     ip: ClientIp,
@@ -802,6 +809,11 @@ async fn chat_send(
         g.validate()?;
     }
     crate::notifications::check_previews(d.previews.as_ref())?;
+    if d.expires_in
+        .is_some_and(|v| !(1..=MAX_EXPIRES_IN).contains(&v))
+    {
+        return Err(ApiError::invalid("invalid_expiry"));
+    }
     let mut tx = s.pool.begin().await?;
     let mut c = member(&mut tx, &id, &a.id, true).await?;
     let m = &d.packet.message;
@@ -831,6 +843,9 @@ async fn chat_send(
         )
     {
         return Err(ApiError::invalid("invalid_message"));
+    }
+    if d.expires_in.is_some() && m["kind"] != "application" {
+        return Err(ApiError::invalid("invalid_expiry"));
     }
     let message_id = opaque_id(string(m, "message_id")?)?;
     opaque_id(string(m, "sender_device_id")?)?;
@@ -1095,7 +1110,7 @@ async fn chat_send(
         .execute(&mut *tx)
         .await?;
     sqlx::query("INSERT INTO chat_messages(id,conversation_id,sequence,sender_id,kind,epoch_id,destination_id,packet,request_hash,created_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)")
-        .bind(message_id).bind(&c.id).bind(c.sequence).bind(&a.id).bind(string(m,"kind")?).bind(m["epoch_id"].as_str()).bind(if hidden { Some(a.id.as_str()) } else { m["destination_id"].as_str() }).bind(d.packet.value()).bind(request_hash).bind(created).bind(created+Duration::days(30)).execute(&mut *tx).await?;
+        .bind(message_id).bind(&c.id).bind(c.sequence).bind(&a.id).bind(string(m,"kind")?).bind(m["epoch_id"].as_str()).bind(if hidden { Some(a.id.as_str()) } else { m["destination_id"].as_str() }).bind(d.packet.value()).bind(request_hash).bind(created).bind(created+d.expires_in.map_or(Duration::days(30), Duration::seconds)).execute(&mut *tx).await?;
     sqlx::query("INSERT INTO outbox(topic,object_id) VALUES('chat.message',$1)")
         .bind(message_id)
         .execute(&mut *tx)
@@ -1383,6 +1398,9 @@ struct AttachmentCreate {
     conversation_id: Option<String>,
     size: i64,
     digest: String,
+    /// A file of a disappearing message: its timer in seconds (`media::chat_expiry`).
+    #[serde(default)]
+    expires_in: Option<i64>,
 }
 #[derive(FromRow)]
 struct Attachment {
@@ -1409,6 +1427,9 @@ async fn attachment_create(
     // `contact` (contact photos) and `sticker` (the owner's sticker library artwork) are
     // owner-only objects without a conversation and without expiry.
     let library = matches!(d.purpose.as_str(), "contact" | "sticker");
+    if d.expires_in.is_some() && d.purpose != "chat" {
+        return Err(ApiError::invalid("invalid_expiry"));
+    }
     if !matches!(
         d.purpose.as_str(),
         "chat" | "contact" | "history_relay" | "sticker"
@@ -1438,14 +1459,11 @@ async fn attachment_create(
             .filter(|v| !v.is_empty())
             .ok_or_else(|| ApiError::invalid("conversation_required"))?;
         member(&mut tx, id, &a.id, false).await?;
-        Some(
-            Utc::now()
-                + if d.purpose == "chat" {
-                    Duration::days(7)
-                } else {
-                    Duration::hours(1)
-                },
-        )
+        Some(if d.purpose == "chat" {
+            crate::media::chat_expiry(Utc::now(), d.expires_in)?
+        } else {
+            Utc::now() + Duration::hours(1)
+        })
     };
     let old: Option<Attachment> = sqlx::query_as("SELECT * FROM attachments WHERE id=$1")
         .bind(&d.id)
