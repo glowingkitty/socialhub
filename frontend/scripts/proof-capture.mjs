@@ -3,7 +3,7 @@
 //
 //   node frontend/scripts/proof-capture.mjs --name chat-swipe --hash chats \
 //        [--steps frontend/scripts/proof-steps/chat-swipe.mjs] [--base http://127.0.0.1:5187/] \
-//        [--devices phone,laptop] [--theme light|dark] [--browser chromium|webkit]
+//        [--devices phone,laptop] [--theme light|dark] [--browser chromium|webkit] [--fake-camera]
 //
 // Writes test-results/discord-proof/<name>/<name>-<device>.png (final state) and
 // <name>-<device>.mp4 (the whole interaction, H.264), and prints them as --attach arguments for
@@ -15,6 +15,7 @@ import { mkdir, rm, readdir, rename, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
+import { fakeCameraArgs, fakeCameraFile } from "./fake-camera.mjs";
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -39,7 +40,11 @@ const steps = stepsPath ? (await import(pathToFileURL(path.resolve(stepsPath)).h
 const timestamp = (ms) => new Date(Math.max(0, Math.round(ms))).toISOString().slice(11, 23);
 
 // webkit: Safari's engine, for iOS Safari proof (with the mobile/touch phone context below).
-const browser = await (option("browser", "chromium") === "webkit" ? webkit : chromium).launch();
+// --fake-camera: Chromium's fake capture device (needs the full Chromium build) with camera and
+// microphone allowed, for flows that open the camera.
+const fakeCamera = args.includes("--fake-camera");
+const browser = await (option("browser", "chromium") === "webkit" ? webkit : chromium).launch(
+  fakeCamera ? { channel: "chromium", args: fakeCameraArgs(fakeCameraFile("proof-camera", "SocialHub")) } : {});
 const files = [];
 try {
   for (const device of wanted) {
@@ -52,6 +57,7 @@ try {
       isMobile: size.isMobile,
       hasTouch: size.hasTouch,
       colorScheme: theme,
+      permissions: fakeCamera ? ["camera", "microphone"] : [],
       reducedMotion: "no-preference",
       recordVideo: { dir: videoDir, size: { width: size.width, height: size.height } },
     });
