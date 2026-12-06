@@ -134,6 +134,8 @@ fn live(s: &System, chat: &str) -> i64 {
 /// Past the 10-minute grace, then one worker pass.
 fn settle(s: &System) {
     s.sql("UPDATE media_objects SET completed_at=completed_at-interval '1 hour'");
+    // Devices keep counting for objects uploaded after they registered.
+    s.sql("UPDATE media_devices SET first_seen=first_seen-interval '1 hour'");
     s.maintain();
 }
 

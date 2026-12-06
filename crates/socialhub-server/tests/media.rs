@@ -76,8 +76,8 @@ fn cli_chat_video_preview_seek_offline_resume_and_private_post_media() {
         )),
         (clip.len() + 6 * 16) as i64
     );
-    // Chat media follows the 7-day attachment retention.
-    assert_eq!(system.count(&format!("SELECT count(*) FROM media_objects WHERE id='{object}' AND expires_at BETWEEN now()+interval '6 days' AND now()+interval '8 days'")), 1);
+    // Chat media waits at most 30 days for devices that never fetch it (docs/specs/media-sync.md).
+    assert_eq!(system.count(&format!("SELECT count(*) FROM media_objects WHERE id='{object}' AND expires_at BETWEEN now()+interval '29 days' AND now()+interval '31 days'")), 1);
     // Stored chunks are ciphertext.
     for index in 0..6 {
         let stored = system.object(&format!("media-{object}-{index:06}"));

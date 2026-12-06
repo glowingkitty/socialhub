@@ -190,7 +190,7 @@ fn attachments_of_a_timed_message_expire_with_it() {
     // The timer plus the upload grace (the object exists before its message is sent).
     assert_eq!(kept(&s, "attachments", &object), 300 + 3600);
 
-    // Chunked chat media: the same hint, capped at the 7-day media retention.
+    // Chunked chat media: the same hint, capped at the 30-day media retention.
     let media = |c: &mut Sdk, purpose: &str, expires_in: Value| {
         let id = uuid::Uuid::new_v4().to_string();
         c.post_json(
@@ -212,7 +212,7 @@ fn attachments_of_a_timed_message_expire_with_it() {
         s.count(&format!(
             "SELECT extract(epoch FROM expires_at - now())::bigint FROM media_objects WHERE id='{id}'"
         ))
-        .abs_diff(7 * 86_400)
+        .abs_diff(2_419_200 + 3600)
             <= 5
     );
     // Out of range or on a purpose that never expires with a message: refused.

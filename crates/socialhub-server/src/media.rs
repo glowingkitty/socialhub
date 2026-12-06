@@ -6,7 +6,7 @@
 //! that every chunk is present. Readers fetch single chunks, so playback can seek and downloads
 //! can resume. The server never sees keys, nonces, MIME types, file names or plaintext digests.
 //!
-//! Retention matches the existing policy: chat media expires after 7 days, private-post media
+//! Retention: chat media is relayed until every device has it, 30 days at most (media_sync.rs); private-post media
 //! lives as long as the post, unfinished uploads and post media never attached to a post expire
 //! after one day. See docs/specs/media.md.
 use crate::{

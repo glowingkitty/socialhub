@@ -71,7 +71,7 @@ fn metadata_notes(guest: bool) -> Value {
         "Your random identity id and public keys (in 'identity').",
         "While a device is connected: its IP address, used in memory and as a hashed rate-limit key that expires within 24 hours. IP addresses are not stored in the database or logged.",
         "For every chat message you send: the conversation, the sender, the time, the size and the sequence number. The message itself is end-to-end encrypted and deleted from the server 30 days after sending.",
-        "For chat files and private post media: the size and chunk count of the encrypted file. Chat files are deleted after 7 days.",
+        "For chat files and private post media: the size and chunk count of the encrypted file. Chat files are deleted once every recipient device has them, after 30 days at the latest.",
         "Who is connected to whom ('connections') and which conversations a device belongs to ('conversations').",
         "Rate-limit counters keyed by your id or a hash of your email, for up to 24 hours.",
     ];

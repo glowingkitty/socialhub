@@ -135,7 +135,7 @@ You can show the people you have met that your private profile photo really show
 
 ## How long we keep things
 
-- **Messages:** 30 days on our server. **Chat files, photos and videos:** 7 days.
+- **Messages:** 30 days on our server. **Chat files, photos and videos:** until every device they were sent to has downloaded them, at most 30 days. After that they are only on your devices.
 - **Calls:** who called whom and when, 30 days; the encrypted call set-up, 2 minutes. The relay keeps nothing.
 - **Posts, events and projects:** until you delete them. When you delete a post, it is removed at once with its comments, likes, photos and videos. A post that someone has reported is hidden and kept only until the report has been handled.
 - **Answers to events:** until you leave, the event is deleted or you delete your account. **Event notices** (invited, changed, cancelled): 30 days.
