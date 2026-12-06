@@ -9,6 +9,7 @@ struct ShareScreen: View {
     @Environment(WatchModel.self) private var model
     @State private var full = false
     @State private var choosing = false
+    @State private var attempt = 0
 
     var body: some View {
         let link = model.shareLink
@@ -18,10 +19,17 @@ struct ShareScreen: View {
                 QRCodeView(text: link)
                     .onTapGesture { full = true }
                     .accessibilityIdentifier("watch-qr")
-                Text(link.isEmpty ? "Getting your code…" : WatchNavigation.displayLink(link))
-                    .font(WatchFont.lexend(12, .semibold)).foregroundStyle(WatchColor.ink)
-                    .lineLimit(1)
-                    .accessibilityIdentifier("watch-share-link")
+                if link.isEmpty, let error = model.live?.connectionCodeError {
+                    Text(error).font(WatchFont.lexend(12, .medium)).foregroundStyle(WatchColor.ink)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("watch-share-error")
+                    PrimaryButton(title: "Try again", filled: true, identifier: "watch-share-retry") { attempt += 1 }
+                } else {
+                    Text(link.isEmpty ? "Getting your code…" : WatchNavigation.displayLink(link))
+                        .font(WatchFont.lexend(12, .semibold)).foregroundStyle(WatchColor.ink)
+                        .lineLimit(1)
+                        .accessibilityIdentifier("watch-share-link")
+                }
                 ZStack(alignment: .top) {
                     CurvedHeader(height: 60).opacity(0.7)
                     WatchAvatar(person: model.me, size: 92)
@@ -39,7 +47,8 @@ struct ShareScreen: View {
             }
         }
         .backHeader(model.tab.title)
-        .task { await model.runConnectionCodes() }
+        // Restarts once the account is ready and on Try again (iOS ShareProfileScreen).
+        .task(id: "\(model.ready)-\(model.signedIn)-\(attempt)") { await model.runConnectionCodes() }
         .fullScreenCover(isPresented: $full) {
             QRCodeView(text: link, corner: 6)
                 .padding(2)

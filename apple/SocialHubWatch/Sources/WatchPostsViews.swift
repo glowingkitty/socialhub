@@ -2,22 +2,122 @@
 // dummy posts and AI filter are iOS `visiblePosts` (`PostCircles`, `DemoFiller`, `AiMediaFilter`).
 import AVFoundation
 import AVKit
+import MapKit
 import SocialHubKit
 import SwiftUI
+import WatchKit
 
 struct PostsScreen: View {
     @Environment(WatchModel.self) private var model
     var body: some View {
-        let posts = model.feed
+        let sections = model.feedSections
         ScrollView {
-            LazyVStack(spacing: 10) {
-                if posts.isEmpty {
+            LazyVStack(alignment: .leading, spacing: 10) {
+                ViewToggle(grid: Binding(get: { model.postsGrid }, set: { model.postsGrid = $0 }))
+                if sections.latest == nil, sections.groups.isEmpty {
                     Text("No posts to show.").font(WatchFont.meta).foregroundStyle(WatchColor.muted).padding(.top, 20)
                 }
-                ForEach(posts) { PostCard(post: $0) }
+                if let latest = sections.latest {
+                    WatchGroupHeading(heading: ListHeading(title: "Your latest post"))
+                        .accessibilityIdentifier("watch-latest-own-heading")
+                    LatestOwnRow(post: latest)
+                }
+                ForEach(sections.groups) { group in
+                    if let heading = group.heading {
+                        WatchGroupHeading(heading: heading)
+                            .accessibilityIdentifier("watch-posts-heading-\(group.key)")
+                    }
+                    if model.postsGrid {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 5), GridItem(.flexible(), spacing: 5)], spacing: 5) {
+                            ForEach(group.items) { PostTile(post: $0) }
+                        }
+                    } else {
+                        ForEach(group.items) { PostCard(post: $0) }
+                    }
+                }
             }
         }
+        .scrollTicks()
         .task { await model.refresh() }
+    }
+}
+
+/// List or grid (iOS posts header toggle).
+struct ViewToggle: View {
+    @Binding var grid: Bool
+    var body: some View {
+        HStack(spacing: 4) {
+            option("List", symbol: "rectangle.grid.1x2", on: !grid) { grid = false }
+            option("Grid", symbol: "square.grid.2x2", on: grid) { grid = true }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+    }
+    private func option(_ title: String, symbol: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(on ? WatchColor.inverse : WatchColor.ink)
+                .frame(width: 38, height: 28)
+                .background(Capsule().fill(on ? WatchColor.control : WatchColor.surfaceStrong))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(title) view")
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityIdentifier("watch-posts-\(title.lowercased())")
+    }
+}
+
+/// A list heading as on iOS (`GroupHeadingView`): the small kicker above, the large name below.
+struct WatchGroupHeading: View {
+    let heading: ListHeading
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            if let kicker = heading.kicker, !kicker.isEmpty {
+                Text(kicker).font(WatchFont.lexend(12, .medium)).foregroundStyle(WatchColor.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Text(heading.title).font(WatchFont.lexend(18, .bold)).foregroundStyle(WatchColor.ink)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 4)
+        .padding(.top, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// "Your latest post" as one compact row (iOS `LatestOwnRow`): your picture, the text cut to two
+/// lines with "time · place", and a square thumbnail when it has media. A tap opens it: media in
+/// the full-screen viewer, a text post with its comments.
+struct LatestOwnRow: View {
+    @Environment(WatchModel.self) private var model
+    let post: Post
+
+    var body: some View {
+        let media = model.mediaPath(post) ?? (post.video != nil ? post.image : nil)
+        Button {
+            if media != nil { model.viewer = ViewerState(start: post.id) } else { model.path.append(.comments(post.id)) }
+        } label: {
+            HStack(spacing: 7) {
+                WatchAvatar(person: model.me, size: 30)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(LatestOwnPosts.rowText(post)).font(WatchFont.lexend(13, .semibold)).lineLimit(2)
+                    Text(LatestOwnPosts.meta(post, now: Date())).font(WatchFont.small).foregroundStyle(WatchColor.muted).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+                if let media {
+                    WatchPhoto(path: media, name: post.id, initials: false)
+                        .frame(width: 40, height: 40)
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+            }
+            .foregroundStyle(WatchColor.ink)
+            .padding(8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .watchCard(radius: 16)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("watch-latest-own-\(post.id)")
     }
 }
 
@@ -32,10 +132,17 @@ struct PostCard: View {
         let author = model.person(post.authorId)
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 7) {
-                WatchAvatar(person: author, size: 32)
+                NavigationLink(value: authorRoute) { WatchAvatar(person: author, size: 32) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Profile of \(author?.name ?? "the author")")
+                    .accessibilityIdentifier("watch-post-avatar-\(post.id)")
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(author.map { DisplayName.postAuthor($0, post: post, own: post.authorId == model.state.me.id) } ?? "SocialHub")
-                        .font(WatchFont.lexend(14, .bold)).lineLimit(1)
+                    NavigationLink(value: authorRoute) {
+                        Text(author.map { DisplayName.postAuthor($0, post: post, own: post.authorId == model.state.me.id) } ?? "SocialHub")
+                            .font(WatchFont.lexend(14, .bold)).lineLimit(1)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("watch-post-author-\(post.id)")
                     HStack(spacing: 4) {
                         Text(PostTime.label(post, now: Date(), compact: true)).font(WatchFont.small).foregroundStyle(WatchColor.muted)
                         if let symbol = AudienceSymbol.name(post.audience) {
@@ -47,8 +154,13 @@ struct PostCard: View {
                         }
                     }
                     if let place = WatchNavigation.shortPlace(post.location?.label, limit: 16) {
-                        Label(place, systemImage: "mappin").font(WatchFont.small).foregroundStyle(WatchColor.muted).lineLimit(1)
-                            .accessibilityLabel("Place: \(post.location?.label ?? place)")
+                        NavigationLink(value: WatchRoute.postPlace(post.id)) {
+                            Label(place, systemImage: "mappin").font(WatchFont.small).foregroundStyle(WatchColor.muted).lineLimit(1)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Place: \(post.location?.label ?? place)")
+                        .accessibilityHint("Shows it on the map")
+                        .accessibilityIdentifier("watch-post-place-\(post.id)")
                     }
                 }
                 Spacer(minLength: 0)
@@ -117,6 +229,72 @@ struct PostCard: View {
         } message: {
             Text("The author marked this picture as made or changed with AI.")
         }
+    }
+}
+
+extension PostCard {
+    /// Your own posts open your profile; anyone else's their profile (private for people you've met).
+    var authorRoute: WatchRoute {
+        post.authorId == "me" || post.authorId == model.state.me.id ? .profile : .person(post.authorId)
+    }
+}
+
+/// Grid view (iOS posts grid): two square tiles per row, the picture or the start of the text;
+/// a tap opens the full-screen viewer (or the comments of a text post).
+struct PostTile: View {
+    @Environment(WatchModel.self) private var model
+    let post: Post
+    var body: some View {
+        let media = model.mediaPath(post) ?? (post.video != nil ? post.image : nil)
+        Button {
+            if media != nil { model.viewer = ViewerState(start: post.id) } else { model.path.append(.comments(post.id)) }
+        } label: {
+            Color.clear
+                .aspectRatio(1, contentMode: .fit)
+                .overlay {
+                    if let media {
+                        PostMedia(post: post, path: media)
+                    } else {
+                        Text(post.text).font(WatchFont.lexend(11, .medium)).foregroundStyle(WatchColor.ink)
+                            .lineLimit(5).padding(6)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                            .background(WatchColor.surfaceStrong)
+                    }
+                }
+                .overlay(alignment: .topTrailing) {
+                    if post.video != nil || post.attachments?.first?.isVideo == true {
+                        Image(systemName: "play.fill").font(.system(size: 9, weight: .bold)).foregroundStyle(.white)
+                            .padding(4).background(Circle().fill(.black.opacity(0.5))).padding(4)
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(post.imageAlt ?? (post.text.isEmpty ? "Post" : post.text))
+        .accessibilityIdentifier("watch-post-tile-\(post.id)")
+    }
+}
+
+/// Where a post was shared, on the in-app map (iOS opens the posts map at the pin).
+struct PostPlaceScreen: View {
+    @Environment(WatchModel.self) private var model
+    let id: String
+    var body: some View {
+        let post = model.post(id)
+        Group {
+            if let location = post?.location {
+                let coordinate = CLLocationCoordinate2D(latitude: location.latitude, longitude: location.longitude)
+                Map(initialPosition: .region(MKCoordinateRegion(center: coordinate, latitudinalMeters: location.precision == "exact" ? 800 : 12_000,
+                                                                longitudinalMeters: location.precision == "exact" ? 800 : 12_000))) {
+                    Marker(PostLocations.text(location), coordinate: coordinate).tint(WatchColor.accent)
+                }
+                .ignoresSafeArea(edges: .bottom)
+                .accessibilityIdentifier("watch-post-place-map")
+            } else {
+                Text("No place for this post.").font(WatchFont.meta).foregroundStyle(WatchColor.muted)
+            }
+        }
+        .backHeader(model.tab.title)
     }
 }
 
@@ -374,33 +552,54 @@ private struct ViewerText: View {
     }
 }
 
-/// Press and hold: the large like and comment buttons. A tap beside them hides them.
+/// Press and hold: the large like and comment buttons over the blurred picture (fading in and
+/// out). Like plays a heart and a wave of hearts across the screen, then the buttons close by
+/// themselves. A tap beside them hides them.
 private struct ViewerActions: View {
     @Environment(WatchModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let post: Post
     let hide: () -> Void
+    @State private var burst = false
+    @State private var liking = false
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.4).ignoresSafeArea()
+            Rectangle().fill(.ultraThinMaterial).ignoresSafeArea()
+                .overlay(Color.black.opacity(0.25).ignoresSafeArea())
                 .contentShape(Rectangle())
                 .onTapGesture(perform: hide)
             VStack(spacing: 14) {
-                actionButton(.heart, label: post.liked ? "Unlike" : "Like", tint: post.liked ? WatchColor.accent : WatchColor.inverse) {
-                    model.toggleLike(post.id)
-                }
-                actionButton(.comment, label: "Comment", tint: WatchColor.inverse) {
+                actionButton(.heart, label: post.liked ? "Unlike" : "Like", tint: post.liked ? WatchColor.accent : WatchColor.inverse,
+                             identifier: "watch-viewer-like") { like() }
+                actionButton(.comment, label: "Comment", tint: WatchColor.inverse, identifier: "watch-viewer-comment") {
                     model.viewer = nil
                     model.path.append(.comments(post.id))
                 }
             }
+            .opacity(burst ? 0 : 1)
+            if burst { HeartWave(reduceMotion: reduceMotion).allowsHitTesting(false) }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("watch-viewer-actions")
         .accessibilityAction(named: "Hide", hide)
     }
 
-    private func actionButton(_ icon: WatchIcon, label: String, tint: Color, action: @escaping () -> Void) -> some View {
+    private func like() {
+        guard !liking else { return }
+        let liked = post.liked
+        model.toggleLike(post.id)
+        guard !liked else { hide(); return }
+        liking = true
+        WKInterfaceDevice.current().play(.success)
+        withAnimation(.easeOut(duration: 0.15)) { burst = true }
+        Task {
+            try? await Task.sleep(for: .milliseconds(reduceMotion ? 500 : 1_100))
+            hide()
+        }
+    }
+
+    private func actionButton(_ icon: WatchIcon, label: String, tint: Color, identifier: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             WatchIconView(icon, size: 30)
                 .foregroundStyle(tint)
@@ -409,6 +608,46 @@ private struct ViewerActions: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+/// The like animation: a big heart pops in the middle while a wave of small hearts rises
+/// across the screen and fades.
+private struct HeartWave: View {
+    let reduceMotion: Bool
+    @State private var go = false
+    private let hearts: [(x: CGFloat, delay: Double, size: CGFloat)] = (0..<14).map { i in
+        (x: CGFloat(i % 7) / 6, delay: Double(i) * 0.045, size: CGFloat(12 + (i * 7) % 14))
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            ZStack {
+                if !reduceMotion {
+                    ForEach(Array(hearts.enumerated()), id: \.offset) { _, heart in
+                        Image(systemName: "heart.fill")
+                            .font(.system(size: heart.size))
+                            .foregroundStyle(WatchColor.accent)
+                            .position(x: 12 + heart.x * (proxy.size.width - 24),
+                                      y: go ? -20 : proxy.size.height + 20)
+                            .opacity(go ? 0 : 0.95)
+                            .animation(.easeOut(duration: 0.9).delay(heart.delay), value: go)
+                    }
+                }
+                Image(systemName: "heart.fill")
+                    .font(.system(size: 64))
+                    .foregroundStyle(WatchColor.accent)
+                    .shadow(color: .black.opacity(0.35), radius: 6)
+                    .scaleEffect(go ? 1 : 0.3)
+                    .opacity(go ? 1 : 0)
+                    .animation(.spring(response: 0.3, dampingFraction: 0.55), value: go)
+                    .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+            }
+        }
+        .ignoresSafeArea()
+        .onAppear { go = true }
+        .accessibilityIdentifier("watch-viewer-heart")
     }
 }
 

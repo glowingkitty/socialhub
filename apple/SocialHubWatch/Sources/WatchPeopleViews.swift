@@ -37,6 +37,7 @@ struct PeopleScreen: View {
                 }
             }
         }
+        .scrollTicks()
         .task { if model.live != nil, !model.directory.loaded { await model.loadDirectory() } }
     }
 }
@@ -513,7 +514,15 @@ struct FilterScreen: View {
                 case .people:
                     ForEach(CircleFilter.allCases, id: \.self) { item in choice(item.label, model.circleFilter == item) { model.circleFilter = item } }
                 case .posts:
+                    heading("View")
+                    choice("List", !model.postsGrid) { model.postsGrid = false }
+                    choice("Grid", model.postsGrid) { model.postsGrid = true }
+                    heading("Sort")
+                    ForEach(Sorts.options(for: .posts), id: \.id) { option in choice(option.label, model.postSort == option.id) { model.postSort = option.id } }
+                    heading("Show posts from")
                     ForEach(PostFilter.allCases, id: \.self) { item in choice(item.label, model.postFilter == item) { model.postFilter = item } }
+                    heading("Shared with")
+                    ForEach(PostAudienceFilter.allCases, id: \.self) { item in choice(item.label, model.postAudience == item) { model.postAudience = item } }
                     Toggle("Hide AI images", isOn: $model.hideAiMedia).font(WatchFont.body)
                 case .events:
                     Toggle("Going only", isOn: $model.goingOnly).font(WatchFont.body)
@@ -533,6 +542,10 @@ struct FilterScreen: View {
         .backHeader(tab.title)
     }
 
+    private func heading(_ title: String) -> some View {
+        Text(title).font(WatchFont.lexend(12, .bold)).foregroundStyle(WatchColor.muted).padding(.top, 4).accessibilityAddTraits(.isHeader)
+    }
+
     private func choice(_ title: String, _ selected: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack {
@@ -544,6 +557,7 @@ struct FilterScreen: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("watch-filter-\(title)")
     }
 }
 
@@ -556,5 +570,47 @@ struct ComposeScreen: View {
         case .chats: NewChatScreen()
         default: AddContactScreen()
         }
+    }
+}
+
+// MARK: Your own profile (the picture next to Share in the switcher)
+
+/// Your profile as iOS shows it at the top of Profile: picture, name and username, a little about
+/// you, Share your profile, and your posts.
+struct OwnProfileScreen: View {
+    @Environment(WatchModel.self) private var model
+
+    var body: some View {
+        let me = model.me
+        ScrollView {
+            VStack(spacing: 10) {
+                ZStack(alignment: .top) {
+                    CurvedHeader(height: 54)
+                    WatchAvatar(person: me, size: 96)
+                        .overlay(alignment: .bottomTrailing) { if me.verified != nil { VerifiedBadge().offset(x: 6, y: 4) } }
+                        .padding(.top, 2)
+                }
+                Text(DisplayName.privateName(me)).font(WatchFont.lexend(20, .bold)).foregroundStyle(WatchColor.ink)
+                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .accessibilityIdentifier("watch-own-name")
+                if !me.handle.isEmpty {
+                    Text("@\(me.handle.trimmingCharacters(in: CharacterSet(charactersIn: "@")))")
+                        .font(WatchFont.meta).foregroundStyle(WatchColor.muted)
+                }
+                if !me.about.isEmpty {
+                    Text(me.about).font(WatchFont.lexend(13, .medium)).foregroundStyle(WatchColor.ink).multilineTextAlignment(.center)
+                }
+                PrimaryButton(title: "Share your profile", filled: false, identifier: "watch-own-share") { model.path.append(.share) }
+                let posts = model.posts(by: model.state.me.id)
+                if posts.isEmpty {
+                    Text("You haven’t posted yet.").font(WatchFont.meta).foregroundStyle(WatchColor.muted)
+                }
+                ForEach(posts) { PostCard(post: $0) }
+            }
+        }
+        .ignoresSafeArea(edges: .top)
+        .backHeader(model.tab.title)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("watch-own-profile-screen")
     }
 }

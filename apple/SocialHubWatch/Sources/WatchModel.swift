@@ -12,6 +12,7 @@ import CryptoKit
 import Foundation
 import Security
 import SocialHubKit
+import ImageIO
 import WatchConnectivity
 
 private enum EncryptedWatchCache {
@@ -72,6 +73,8 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     /// Sample data only (UI tests, screenshots): no network.
     let fixtureMode: Bool
     let testing: Bool
+    /// UI tests (`-SHWatchUITest`), readable from views that have no model.
+    nonisolated static var testing: Bool { ProcessInfo.processInfo.arguments.contains("-SHWatchUITest") }
     let circleSeed: String
 
     // Navigation and list choices (presentation state, like iOS AppModel).
@@ -83,6 +86,12 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     var viewer: ViewerState?
     var circleFilter: CircleFilter = .all
     var postFilter: PostFilter = .all
+    /// Posts filter as on iOS: sort, who shared it with whom, list or grid.
+    var postSort: ListSort = .nearby
+    var postAudience: PostAudienceFilter = .all
+    var postsGrid = UserDefaults.standard.bool(forKey: "watch.postsGrid") {
+        didSet { UserDefaults.standard.set(postsGrid, forKey: "watch.postsGrid") }
+    }
     var chatFilter = ChatFilter()
     var goingOnly = false
     var savedOnly = false
@@ -93,6 +102,8 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     // Live extras.
     var directory = PublicDirectoryState()
     var imageData: [String: Data] = [:]
+    /// Saved voice transcripts by chat, keyed "<message>/<index>".
+    var transcripts: [String: [String: VoiceTranscript]] = [:]
     @ObservationIgnored private var imageLoads: Set<String> = []
     private(set) var spaces: [SpaceItem]?
     private(set) var phoneReachable = false
@@ -128,6 +139,7 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         if testing, let name = Self.value("-SHLocalProfile") { fixtureGuest = name }
         // UI tests and screenshots open a screen directly.
         if let route = Self.value("-SHRoute").flatMap(WatchRoute.init(argument:)) { path = [route] }
+        if testing, arguments.contains("-SHChatExtras") { Self.seedChatExtras(&state) }
         switcherOpen = arguments.contains("-SHSwitcher")
         if let id = Self.value("-SHViewer") { viewer = ViewerState(start: id) }
     }
@@ -154,10 +166,66 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     }
 
     /// Opens a screen of a section from the switcher (filter, +, cards, share, login).
+    /// A new section rebuilds its navigation stack (`.id(tab)`), which would drop a path set in
+    /// the same update: the route is pushed once the new stack is there, so it opens with its
+    /// back button instead of landing on the section's list.
     func show(_ route: WatchRoute, in next: WatchTab? = nil) {
-        if let next { tab = next }
-        path = [route]
         switcherOpen = false
+        if let next, next != tab {
+            tab = next
+            path = []
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(60))
+                self.path = [route]
+            }
+        } else {
+            path = [route]
+        }
+    }
+
+    /// UI tests: the first chat also gets a call line of each kind, a photo, a video and a voice
+    /// message with a transcript (pictures drawn here; no outside media).
+    private static func seedChatExtras(_ state: inout DemoState) {
+        guard let index = state.conversations.firstIndex(where: { $0.group == nil }) else { return }
+        let person = state.conversations[index].personIds.first ?? "lena"
+        let folder = URL.temporaryDirectory.appendingPathComponent("watch-test-media")
+        try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        func picture(_ name: String, hue: CGFloat) -> String? {
+            let url = folder.appendingPathComponent("\(name).png")
+            let size = 240
+            guard let context = CGContext(data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0,
+                                          space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+            for band in 0..<8 {
+                context.setFillColor(CGColor(red: hue, green: CGFloat(band) / 8, blue: 1 - hue, alpha: 1))
+                context.fill(CGRect(x: 0, y: band * 30, width: size, height: 30))
+            }
+            context.setFillColor(CGColor(red: 1, green: 1, blue: 1, alpha: 0.85))
+            context.fillEllipse(in: CGRect(x: 70, y: 70, width: 100, height: 100))
+            guard let image = context.makeImage(),
+                  let destination = CGImageDestinationCreateWithURL(url as CFURL, "public.png" as CFString, 1, nil) else { return nil }
+            CGImageDestinationAddImage(destination, image, nil)
+            return CGImageDestinationFinalize(destination) ? url.path : nil
+        }
+        var photo = ChatMedia(kind: .image, width: 240, height: 240)
+        if let path = picture("photo", hue: 0.9) { photo.local = ["thumb": path, "full": path] }
+        var video = ChatMedia(kind: .video, width: 240, height: 240, duration: 8)
+        if let path = picture("poster", hue: 0.2) { video.local = ["poster": path, "thumb": path] }
+        var voice = ChatMedia(kind: .audio, width: 0, height: 0, duration: 7, mime: "audio/mp4")
+        voice.waveform = (0..<40).map { 40 + ($0 * 53) % 200 }
+        voice.transcript = VoiceTranscript(text: "See you at the garden at six, I’ll bring the seeds.")
+        var calls: [Message] = []
+        for (i, record) in [CallRecord(media: "audio", outcome: .completed, seconds: 252, outgoing: true),
+                            CallRecord(media: "video", outcome: .missed, seconds: 0, outgoing: false),
+                            CallRecord(media: "audio", outcome: .cancelled, seconds: 0, outgoing: true)].enumerated() {
+            var message = Message(id: "test-call-\(i)", authorId: record.outgoing ? "me" : person, text: "", time: "20:4\(i)")
+            message.call = record
+            calls.append(message)
+        }
+        state.conversations[index].messages += calls + [
+            Message(id: "test-photo", authorId: person, text: "", time: "20:47", media: [photo]),
+            Message(id: "test-video", authorId: "me", text: "", time: "20:48", media: [video]),
+            Message(id: "test-voice", authorId: person, text: "", time: "20:49", media: [voice]),
+        ]
     }
 
     // MARK: Start
@@ -193,6 +261,10 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
                 _ = try await live.refreshChats()
             }
             if live.isSignedIn {
+                // Your private name and picture (end-to-end encrypted private profile): again on
+                // every refresh until they open (a newly paired watch may get the keys later).
+                if live.ownPrivateName == nil { await live.refreshOwnInterests() }
+                if live.ownAvatar.path == nil { await live.refreshOwnProfileImages() }
                 try await live.refreshFeed()
                 try await live.refreshEvents()
                 if let contacts = try? await live.loadContacts() { state.contacts = contacts }
@@ -202,7 +274,24 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
             notice = CoreErrors.message(error, fallback: "Couldn’t reach SocialHub. Showing what’s saved on this watch.")
         }
         await loadDirectory()
-        if spaces == nil { spaces = try? await live.catalogSpaces(near: here) }
+        if spaces == nil { await refreshSpaces() }
+    }
+
+    /// The real community listings (the nearest 500 of the catalog to your city, with their
+    /// source credits), the same as iOS `refreshSpaces`: the account's core when signed in, else
+    /// the public catalog. Fixture spaces never mix in when live.
+    func refreshSpaces() async {
+        guard let live else { return }
+        let near = grouper.knownCity(peopleCity) ?? here
+        if live.isSignedIn, let list = try? await live.catalogSpaces(near: near) {
+            spaces = list
+        } else if let base = URL(string: Self.apiURL),
+                  let url = URL(string: base.appendingPathComponent("public").absoluteString + "/" + SpaceViews.publicPath(near: near)),
+                  let (data, response) = try? await URLSession.shared.data(from: url),
+                  (response as? HTTPURLResponse)?.statusCode == 200,
+                  let value = try? JSONDecoder().decode(JSONValue.self, from: data) {
+            spaces = (value["spaces"].array ?? []).compactMap(SpaceViews.item)
+        }
     }
 
     /// iOS `AppModel.mirrorLive`: live people, chats, posts and events into the state.
@@ -239,7 +328,9 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         if let live {
             me.name = live.isSignedIn ? (live.ownPrivateName ?? live.username) : live.name
             me.handle = live.username
-            me.avatar = ""
+            // Your own picture (private, else public), decrypted by the core (iOS AppModel `me`).
+            me.avatar = live.ownAvatar.path ?? ""
+            me.avatarAi = live.ownAvatar.ai ? true : nil
             me.verified = nil
             me.contacts = nil
         } else if let fixtureGuest {
@@ -412,17 +503,27 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
 
     func isFiller(post: Post) -> Bool { live != nil && post.live != true && fixtures.posts.contains { $0.id == post.id } }
 
-    var feed: [Post] {
-        let latest = PostCircles.latestOwnPost(in: state.posts, userID: state.me.id)
+    /// The Posts list as iOS shows it: "Your latest post" (one compact row), then everyone
+    /// else's posts in the widening circles ("Posts from close friends nearby · Berlin", …),
+    /// sample filler last.
+    var feedSections: (latest: Post?, groups: [ListGroup<Post>]) {
         let fillerShown = postFilter == .all || postFilter == .discover
         let blocked = Set(UserDefaults.standard.stringArray(forKey: BlockedPeople.storageKey) ?? [])
         let visible = PostCircles.visiblePosts(state.posts.filter {
-            !blocked.contains($0.authorId) && ($0.authorId != state.me.id || $0.id == latest?.id) && (fillerShown || !isFiller(post: $0))
-        }, people: state.people, me: state.me, filter: postFilter, search: searches[.posts] ?? "")
-        let groups = DemoFiller.trailing(visible, isFiller: { self.isFiller(post: $0) }) { list, _ in
-            PostCircles.listGroups(list, sort: .nearby, me: self.state.me, authorOf: { self.person($0) }, grouper: self.grouper)
+            !blocked.contains($0.authorId) && (fillerShown || !isFiller(post: $0))
+        }, people: state.people, me: state.me, filter: postFilter, audience: postAudience, search: searches[.posts] ?? "")
+        let latest = PostCircles.latestOwnPost(in: visible, userID: state.me.id)
+        let others = AiMediaFilter.split(visible.filter { $0.authorId != state.me.id }, hide: hideAiMedia).kept
+        let groups = DemoFiller.trailing(others, isFiller: { self.isFiller(post: $0) }) { list, _ in
+            PostCircles.listGroups(list, sort: self.postSort, me: self.state.me, authorOf: { self.person($0) }, grouper: self.grouper)
         }
-        return AiMediaFilter.split(groups.flatMap(\.items), hide: hideAiMedia).kept
+        return (latest, groups.filter { !$0.items.isEmpty })
+    }
+
+    /// The same posts in one list (the full-screen viewer pages through it).
+    var feed: [Post] {
+        let sections = feedSections
+        return (sections.latest.map { [$0] } ?? []) + sections.groups.flatMap(\.items)
     }
 
     func posts(by authorId: String) -> [Post] {
@@ -508,15 +609,75 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         }
     }
 
-    /// Live posts' photos (decrypted by the core) by "post-media:<post>/<index>".
+    /// Live pictures by path: post and event media "post-media:<id>/<index>" (decrypted by the
+    /// core, the card size iOS loads), and profile pictures "profile-image:…" (yours and your
+    /// connections', from the core's picture store).
     func loadImage(_ path: String) async {
-        guard path.hasPrefix("post-media:"), imageData[path] == nil, !imageLoads.contains(path), let live else { return }
+        guard imageData[path] == nil, !imageLoads.contains(path) else { return }
+        if path.hasPrefix("/"), FileManager.default.fileExists(atPath: path) {
+            imageData[path] = try? Data(contentsOf: URL(fileURLWithPath: path))
+            return
+        }
+        if ProfileImageStore.isPath(path) {
+            if let data = ProfileImageStore.shared.data(path) { imageData[path] = data }
+            return
+        }
+        if path.hasPrefix("chat-media:"), let live {
+            let parts = path.dropFirst("chat-media:".count).split(separator: "|").map(String.init)
+            guard parts.count == 4, let index = Int(parts[2]), let part = ChatMediaLogic.Part(rawValue: parts[3]) else { return }
+            imageLoads.insert(path)
+            defer { imageLoads.remove(path) }
+            if let data = try? await live.chatMedia(parts[0], message: parts[1], index: index, part: part) { imageData[path] = data }
+            return
+        }
+        guard path.hasPrefix("post-media:"), let live else { return }
         imageLoads.insert(path)
         defer { imageLoads.remove(path) }
         let parts = path.dropFirst("post-media:".count).split(separator: "/")
-        guard parts.count == 2, let index = Int(parts[1]),
-              let data = try? await live.postMedia(post: String(parts[0]), index: index, part: .thumb) else { return }
-        imageData[path] = data
+        guard parts.count == 2, let index = Int(parts[1]) else { return }
+        let id = String(parts[0])
+        let items = live.postMediaItems[id] ?? []
+        let plan = items.indices.contains(index) ? LivePostMediaPlan.card(items[index]) : [.thumb]
+        for part in plan.reversed() {
+            if let data = try? await live.postMedia(post: id, index: index, part: part) { imageData[path] = data; return }
+        }
+    }
+
+    /// A chat photo or video size: a file on this watch (just sent, or demo), else the core's
+    /// decrypted copy ("chat-media:<chat>|<message>|<index>|<part>").
+    func chatMediaPath(chatId: String, message: Message, index: Int, part: ChatMediaLogic.Part) -> String? {
+        guard let media = message.media, media.indices.contains(index) else { return nil }
+        let item = media[index]
+        let keys = part == .full ? ["full", "feed", "thumb"] : [part.rawValue, "poster", "thumb", "feed", "full"]
+        for key in keys {
+            if let path = item.local?[key], item.kind == .image || key == "poster" || key == "thumb",
+               FileManager.default.fileExists(atPath: path) { return path }
+        }
+        guard live != nil else { return nil }
+        let wanted: ChatMediaLogic.Part = item.kind == .video ? (part == .full ? .poster : .thumb) : part
+        return "chat-media:\(chatId)|\(message.id)|\(index)|\(wanted.rawValue)"
+    }
+
+    /// A chat video as a file AVPlayer can play (decrypted by the core into the temporary folder).
+    func chatVideoURL(chatId: String, message: Message, index: Int) async -> URL? {
+        if let path = message.media?.indices.contains(index) == true ? message.media?[index].local?["full"] : nil,
+           FileManager.default.fileExists(atPath: path) { return URL(fileURLWithPath: path) }
+        guard let live, let data = try? await live.chatMedia(chatId, message: message.id, index: index, part: .full) else { return nil }
+        let url = URL.temporaryDirectory.appendingPathComponent("watch-chat-video-\(message.id)-\(index).mp4")
+        do { try data.write(to: url); return url } catch { return nil }
+    }
+
+    /// Saved voice transcripts per chat (this account's, end-to-end encrypted; iOS TranscriptStore).
+    func loadTranscripts(_ chatId: String) async {
+        guard let live, live.isSignedIn, let saved = try? await live.transcripts(chatId) else { return }
+        transcripts[chatId] = saved.compactMapValues { VoiceTranscript(text: $0, lang: nil) }
+    }
+
+    /// A live event's cover ("post-media:<event>/0"), else its picture path (fixtures).
+    func eventImage(_ event: EventItem) -> String? {
+        if event.live == true { return event.cover != nil ? "post-media:\(event.id)/0" : nil }
+        let path = event.cover ?? event.image
+        return path.isEmpty ? nil : path
     }
 
     /// The square picture of a post: a sample photo, or the live post's first picture.
@@ -539,9 +700,13 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         return groups.flatMap(\.items)
     }
 
+    /// Live: only the real catalog (and spaces you added on this watch); fixtures: the samples.
     var allSpaces: [SpaceItem] {
-        let saved = Set(state.spaces.map(\.id))
-        return state.spaces + (spaces ?? []).filter { !saved.contains($0.id) }
+        guard live != nil else { return state.spaces }
+        let catalog = spaces ?? []
+        let ids = Set(catalog.map(\.id))
+        let own = state.spaces.filter { !ids.contains($0.id) && !fixtures.spaces.contains(where: { f in f.id == $0.id }) }
+        return own + catalog
     }
 
     var spaceList: [SpaceItem] {
@@ -672,9 +837,30 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         return state.startChat(with: person)
     }
 
-    var chatCandidates: [Person] {
-        let connected = state.people.filter(\.connected)
-        return connected.isEmpty ? Array(state.people.prefix(12)) : connected
+    /// The "+" chooser's people, in the order web and iOS use (SocialHubKit `ChatCandidates`).
+    func chatCandidates(search: String = "") -> [Person] {
+        ChatCandidates.order(state.people, chats: state.conversations, search: search, live: live != nil, now: Date())
+    }
+
+    var canCreateGroups: Bool { live?.canCreateGroups ?? true }
+
+    /// People you've met who could be in a group (iOS `groupCandidates`).
+    func groupCandidates(search: String = "") -> [Person] {
+        GroupChats.candidates(state.people, search: search, liveOnly: live != nil)
+    }
+
+    func createGroup(name: String, personIds: [String]) async -> String? {
+        do {
+            if let live {
+                let id = try await live.createGroup(name: name, personIds: personIds)
+                mirrorLive()
+                return id
+            }
+            return try state.createGroup(name: name, personIds: personIds)
+        } catch {
+            notice = CoreErrors.message(error, fallback: "Couldn’t create the group. Try again.")
+            return nil
+        }
     }
 
     // MARK: Share (iOS ShareProfileScreen)
@@ -691,8 +877,9 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     }
 
     func runConnectionCodes() async {
-        guard let live else { return }
-        guard await requireProfile(.share) else { return }
+        guard let live, ready else { return }
+        // Accounts make codes at once (iOS); a guest first picks a name.
+        if !live.isSignedIn { guard await requireProfile(.share) else { return } }
         await live.runConnectionCodes()
     }
 

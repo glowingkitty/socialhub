@@ -99,6 +99,9 @@ struct RouteScreen: View {
         case .space(let id): SpaceDetailScreen(id: id)
         case .chat(let id): ChatScreen(id: id)
         case .menu: MenuScreen()
+        case .profile: OwnProfileScreen()
+        case .newGroup: NewGroupScreen()
+        case .postPlace(let id): PostPlaceScreen(id: id)
         case .login: LoginScreen()
         case .legal(let name): LegalScreen(name: name)
         }
@@ -123,13 +126,15 @@ struct SectionSwitcher: View {
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
-            let button = min(46, width * 0.25)
+            // Figma WATCH frames: the round buttons are about a quarter of the screen wide.
+            let button = width * 0.27
             VStack(spacing: 0) {
                 topRow(button: button)
-                    .padding(.top, 4)
-                Spacer(minLength: 6)
+                    .padding(.top, 2)
+                Spacer(minLength: 10)
                 actionRow(button: button)
-                Spacer(minLength: 6)
+                    .padding(.horizontal, 2)
+                Spacer(minLength: 10)
                 carousel(width: width)
             }
             .padding(.horizontal, 4)
@@ -163,33 +168,44 @@ struct SectionSwitcher: View {
 
     private var highlighted: WatchTab { tabs[selection] }
 
+    /// Frame 01/07/11 top row: ••• on the left; Login, or Share and your picture, on the right.
+    /// The share pill and the picture are separate buttons: the picture opens your profile.
     private func topRow(button: CGFloat) -> some View {
-        HStack {
-            RoundButton(size: button * 0.85, label: "Menu", identifier: "watch-menu", action: { model.show(.menu) }) {
-                Image(systemName: "ellipsis").font(.system(size: 16, weight: .bold))
+        let height = button * 0.86
+        return HStack(spacing: 10) {
+            RoundButton(size: height, label: "Menu", identifier: "watch-menu", action: { model.show(.menu) }) {
+                Image(systemName: "ellipsis").font(.system(size: height * 0.38, weight: .bold))
             }
-            Spacer()
+            Spacer(minLength: 0)
             if model.signedIn {
-                Button { model.show(.share) } label: {
-                    HStack(spacing: 6) {
-                        WatchIconView(.share, size: 16).foregroundStyle(WatchColor.ink).padding(.leading, 10)
-                        WatchAvatar(person: model.me, size: button * 0.85)
+                HStack(spacing: 0) {
+                    Button { model.show(.share) } label: {
+                        WatchIconView(.share, size: height * 0.42)
+                            .foregroundStyle(WatchColor.ink)
+                            .frame(width: height * 1.05, height: height)
+                            .contentShape(Rectangle())
                     }
-                    .background(Capsule().fill(WatchColor.surfaceStrong))
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Share your profile")
+                    .accessibilityIdentifier("watch-share")
+                    Button { model.show(.profile) } label: {
+                        WatchAvatar(person: model.me, size: height - 6)
+                            .padding(3)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Your profile")
+                    .accessibilityIdentifier("watch-own-profile")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Share your profile")
-                .accessibilityIdentifier("watch-share")
+                .background(Capsule().fill(WatchColor.surfaceStrong))
             } else {
                 Button { model.show(.login) } label: {
                     Text("Login")
-                        .font(WatchFont.lexend(16, .bold))
+                        .font(WatchFont.lexend(height * 0.4, .bold))
                         .foregroundStyle(WatchColor.ink)
-                        .frame(maxWidth: .infinity, minHeight: button * 0.85)
+                        .frame(maxWidth: .infinity, minHeight: height)
                         .background(Capsule().fill(WatchColor.surfaceStrong))
                 }
                 .buttonStyle(.plain)
-                .padding(.leading, 8)
                 .accessibilityIdentifier("watch-login")
             }
         }

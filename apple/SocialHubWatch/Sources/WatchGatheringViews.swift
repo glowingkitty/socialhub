@@ -10,12 +10,12 @@ struct EventsScreen: View {
         let events = model.events
         ScrollView {
             LazyVStack(spacing: 10) {
-                MapHeader(points: events.map { ($0.title, Gatherings.eventPoint($0, fixtures: model.fixtures)) }, label: "Map with events")
-                    .padding(.horizontal, -6)
+                MapHeader(points: events.map { ($0.title, Gatherings.eventPoint($0, fixtures: model.fixtures)) },
+                          label: "Map with events")
                 if events.isEmpty { Text("No events to show.").font(WatchFont.meta).foregroundStyle(WatchColor.muted) }
                 ForEach(events) { event in
                     NavigationLink(value: WatchRoute.event(event.id)) {
-                        GatheringCard(image: event.cover ?? event.image, title: event.title,
+                        GatheringCard(image: model.eventImage(event) ?? "", point: Gatherings.eventPoint(event, fixtures: model.fixtures), title: event.title,
                                       lines: [event.date, event.time.replacingOccurrences(of: "–", with: " – ")],
                                       people: event.attendees,
                                       label: Gatherings.cardLabel(kind: .event, names: model.names(event.attendees), going: event.going),
@@ -26,7 +26,7 @@ struct EventsScreen: View {
                 }
             }
         }
-        .ignoresSafeArea(edges: .top)
+        .scrollTicks()
     }
 }
 
@@ -36,40 +36,41 @@ struct SpacesScreen: View {
         let spaces = model.spaceList
         ScrollView {
             LazyVStack(spacing: 10) {
-                MapHeader(points: spaces.map { ($0.title, Gatherings.point($0, fixtures: model.fixtures)) }, label: "Map with spaces")
-                    .padding(.horizontal, -6)
+                MapHeader(points: spaces.map { ($0.title, Gatherings.point($0, fixtures: model.fixtures)) },
+                          label: "Map with spaces")
                 if spaces.isEmpty { Text("No spaces to show.").font(WatchFont.meta).foregroundStyle(WatchColor.muted) }
                 ForEach(spaces) { space in
                     NavigationLink(value: WatchRoute.space(space.id)) {
-                        GatheringCard(image: space.image, title: space.title, lines: [space.distance.isEmpty ? space.address : space.distance],
+                        GatheringCard(image: space.image, point: Gatherings.point(space, fixtures: model.fixtures), title: space.title, lines: [space.distance.isEmpty ? space.address : space.distance],
                                       people: space.visitors,
                                       label: Gatherings.cardLabel(kind: .space, names: model.names(space.visitors), going: space.saved),
-                                      dummy: false)
+                                      dummy: false, listing: space.listingSource != nil)
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("watch-space-\(space.id)")
                 }
             }
         }
-        .ignoresSafeArea(edges: .top)
+        .scrollTicks()
+        .task { await model.refreshSpaces() }
     }
 }
 
 struct GatheringCard: View {
     @Environment(WatchModel.self) private var model
     let image: String
+    var point: GeoPoint?
     let title: String
     let lines: [String]
     let people: [String]
     let label: String
     var dummy = false
+    /// A community listing (iOS card label "Community listing").
+    var listing = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            WatchPhoto(path: image.isEmpty ? nil : image, name: title, initials: false)
-                .frame(height: 112)
-                .frame(maxWidth: .infinity)
-                .clipped()
+            GatheringPicture(image: image, point: point, title: title, height: 112)
                 .overlay(alignment: .topTrailing) {
                     if dummy { Text("Dummy").font(WatchFont.lexend(9, .bold)).padding(4).background(Capsule().fill(.black.opacity(0.55))).padding(6) }
                 }
@@ -80,6 +81,7 @@ struct GatheringCard: View {
                 }
                 if !people.isEmpty { StackedAvatars(people: people.map { model.person($0) }, size: 20) }
                 if !label.isEmpty { Text(label).font(WatchFont.lexend(13, .medium)).foregroundStyle(WatchColor.muted) }
+                if listing { Text("Community listing").font(WatchFont.small).foregroundStyle(WatchColor.muted) }
             }
             .padding(.horizontal, 10).padding(.bottom, 10)
         }
@@ -87,6 +89,29 @@ struct GatheringCard: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .watchCard(radius: 18)
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// An event's or space's real picture, or, when it has none (or media is off), a map of where it
+/// is (iOS cards and detail): never a coloured placeholder for a real listing.
+struct GatheringPicture: View {
+    @Environment(WatchModel.self) private var model
+    let image: String?
+    let point: GeoPoint?
+    let title: String
+    let height: CGFloat
+
+    var body: some View {
+        Group {
+            if WatchPhoto.canShow(image, model: model), let image {
+                WatchPhoto(path: image, name: title, initials: false)
+            } else {
+                MapCard(point: point, title: title, height: height)
+            }
+        }
+        .frame(height: height)
+        .frame(maxWidth: .infinity)
+        .clipped()
     }
 }
 
@@ -99,10 +124,9 @@ struct EventDetailScreen: View {
             let dummy = model.isFiller(event: event)
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    MapHeader(points: [(event.venue, Gatherings.eventPoint(event, fixtures: model.fixtures))], label: "Map with event location")
-                        .padding(.horizontal, -6)
-                    WatchPhoto(path: event.cover ?? event.image, name: event.title, initials: false)
-                        .frame(height: 130).frame(maxWidth: .infinity).clipped().watchCard(radius: 16)
+                    GatheringPicture(image: model.eventImage(event), point: Gatherings.eventPoint(event, fixtures: model.fixtures),
+                                     title: event.venue.isEmpty ? event.title : event.venue, height: 130)
+                        .watchCard(radius: 16)
                     Text(event.title).font(WatchFont.lexend(17, .bold))
                     if !event.attendees.isEmpty { StackedAvatars(people: event.attendees.map { model.person($0) }, size: 22) }
                     Text(Gatherings.detailLabel(kind: .event, names: model.names(event.attendees), going: event.going))
@@ -118,11 +142,18 @@ struct EventDetailScreen: View {
                         .font(WatchFont.lexend(15, .medium)).foregroundStyle(WatchColor.muted)
                     if !event.venue.isEmpty { Label(event.venue, systemImage: "mappin").font(WatchFont.meta) }
                     Text(event.description).font(WatchFont.lexend(14, .medium))
-                    if let source = event.listingSource { Text("Listing: \(source.name)").font(WatchFont.small).foregroundStyle(WatchColor.muted) }
+                    if let source = event.listingSource {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Community listing from \(source.name)").font(WatchFont.small)
+                            let credit = ListingAttribution.text(source)
+                            if !credit.isEmpty { Text(credit).font(WatchFont.lexend(10, .medium)) }
+                        }
+                        .foregroundStyle(WatchColor.muted)
+                        .accessibilityIdentifier("watch-listing-source")
+                    }
                 }
                 .foregroundStyle(WatchColor.ink)
             }
-            .ignoresSafeArea(edges: .top)
             .backHeader("Events")
         } else {
             Text("This event is no longer here.").backHeader("Events")
@@ -138,10 +169,8 @@ struct SpaceDetailScreen: View {
         if let space = model.allSpaces.first(where: { $0.id == id }) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 8) {
-                    MapHeader(points: [(space.title, Gatherings.point(space, fixtures: model.fixtures))], label: "Map with space location")
-                        .padding(.horizontal, -6)
-                    WatchPhoto(path: space.image, name: space.title, initials: false)
-                        .frame(height: 130).frame(maxWidth: .infinity).clipped().watchCard(radius: 16)
+                    GatheringPicture(image: space.image, point: Gatherings.point(space, fixtures: model.fixtures), title: space.title, height: 130)
+                        .watchCard(radius: 16)
                     Text(space.title).font(WatchFont.lexend(17, .bold))
                     if !space.visitors.isEmpty { StackedAvatars(people: space.visitors.map { model.person($0) }, size: 22) }
                     Text(Gatherings.detailLabel(kind: .space, names: model.names(space.visitors), going: space.saved))
@@ -152,11 +181,18 @@ struct SpaceDetailScreen: View {
                     if !space.hours.isEmpty { Label(space.hours, systemImage: "clock").font(WatchFont.meta).foregroundStyle(WatchColor.muted) }
                     if !space.address.isEmpty { Label(space.address, systemImage: "mappin").font(WatchFont.meta) }
                     Text(space.description).font(WatchFont.lexend(14, .medium))
-                    if let source = space.listingSource { Text("Listing: \(source.name)").font(WatchFont.small).foregroundStyle(WatchColor.muted) }
+                    if let source = space.listingSource {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Community listing from \(source.name)").font(WatchFont.small)
+                            let credit = ListingAttribution.text(source)
+                            if !credit.isEmpty { Text(credit).font(WatchFont.lexend(10, .medium)) }
+                        }
+                        .foregroundStyle(WatchColor.muted)
+                        .accessibilityIdentifier("watch-listing-source")
+                    }
                 }
                 .foregroundStyle(WatchColor.ink)
             }
-            .ignoresSafeArea(edges: .top)
             .backHeader("Spaces")
         } else {
             Text("This space is no longer here.").backHeader("Spaces")

@@ -5,6 +5,7 @@
 import AVFoundation
 import SocialHubKit
 import SwiftUI
+import WatchKit
 
 struct ChatsScreen: View {
     @Environment(WatchModel.self) private var model
@@ -25,6 +26,7 @@ struct ChatsScreen: View {
                 }
             }
         }
+        .scrollTicks()
         .task { await model.refresh() }
     }
 }
@@ -75,6 +77,7 @@ struct ChatScreen: View {
         .safeAreaInset(edge: .bottom) { composer }
         .backHeader("Chats") { model.closeChat(); model.path.removeLast() }
         .onAppear { model.openChat(id) }
+        .task { await model.loadTranscripts(id) }
         .onDisappear { model.closeChat() }
         .sheet(isPresented: $stickers) { StickerPicker { sticker in stickers = false; Task { await model.sendSticker(sticker, in: id) } } }
         .task(id: scenePhase) {
@@ -87,11 +90,13 @@ struct ChatScreen: View {
         }
     }
 
+    /// The mic stays in place while recording (the hold must keep its view until release); the
+    /// keyboard and sticker buttons make room for the timer.
     @ViewBuilder private var composer: some View {
-        if recorder.recording {
-            RecordingBar(recorder: recorder) { Task { await finishLocked() } }
-        } else {
-            HStack {
+        HStack {
+            if recorder.recording {
+                RecordingBar(recorder: recorder)
+            } else {
                 TextFieldLink(prompt: Text("Message")) {
                     composerIcon(Image(systemName: "keyboard.fill"))
                 } onSubmit: { text in Task { await model.send(text, in: id) } }
@@ -104,12 +109,12 @@ struct ChatScreen: View {
                     .accessibilityLabel("Send a sticker")
                     .accessibilityIdentifier("watch-sticker")
                 Spacer()
-                MicButton(recorder: recorder) { upload in Task { await model.sendVoice(upload, in: id) } }
             }
-            .padding(.horizontal, 2)
-            .padding(.top, 4)
-            .background(WatchColor.page.opacity(0.92))
+            MicButton(recorder: recorder) { upload in Task { await model.sendVoice(upload, in: id) } }
         }
+        .padding(.horizontal, 2)
+        .padding(.top, 4)
+        .background(WatchColor.page.opacity(0.92))
     }
 
     private func composerIcon(_ image: Image) -> some View {
@@ -117,10 +122,6 @@ struct ChatScreen: View {
             .foregroundStyle(WatchColor.ink)
             .frame(width: 46, height: 40)
             .background(Capsule().fill(WatchColor.surfaceStrong))
-    }
-
-    private func finishLocked() async {
-        if let upload = await recorder.stop() { await model.sendVoice(upload, in: id) }
     }
 }
 
@@ -132,7 +133,9 @@ struct MessageBubble: View {
 
     var body: some View {
         let mine = message.authorId == "me"
-        if let system = message.system {
+        if let call = message.call {
+            CallLine(record: call, time: message.time)
+        } else if let system = message.system {
             Text(GroupChats.systemText(system, authorId: message.authorId, name: { model.person($0)?.name ?? "Someone" }))
                 .font(WatchFont.small).foregroundStyle(WatchColor.muted).frame(maxWidth: .infinity)
         } else {
@@ -141,8 +144,21 @@ struct MessageBubble: View {
                 if let sticker = message.sticker {
                     StickerImage(sticker: sticker).frame(width: 78, height: 78)
                 }
+                let visual = (message.media ?? []).enumerated().filter { $0.element.kind == .image || $0.element.kind == .video }
+                if !visual.isEmpty {
+                    ChatMediaGrid(items: visual.map { ($0.offset, $0.element) }, message: message, chatId: chatId)
+                }
                 ForEach(ChatFilesLogic.entries(message), id: \.index) { entry in
-                    if entry.item.kind == .audio { VoiceBubble(item: entry.item, index: entry.index, message: message, chatId: chatId) }
+                    if entry.item.kind == .audio {
+                        VoiceBubble(item: entry.item, index: entry.index, message: message, chatId: chatId)
+                        if let transcript = TranscriptLookup.transcript(message: message, index: entry.index, saved: model.transcripts[chatId] ?? [:]) {
+                            Text(transcript.firstLine).font(WatchFont.lexend(12, .medium)).foregroundStyle(WatchColor.muted)
+                                .lineLimit(2)
+                                .accessibilityIdentifier("watch-voice-transcript")
+                        }
+                    } else {
+                        Label(entry.item.filename ?? "File", systemImage: "doc.fill").font(WatchFont.lexend(12, .medium)).lineLimit(1)
+                    }
                 }
                 HStack(alignment: .lastTextBaseline, spacing: 6) {
                     if message.sticker == nil, !message.text.isEmpty {
@@ -195,6 +211,117 @@ struct StickerPicker: View {
     }
 }
 
+// MARK: Calls, photos and videos
+
+/// A call's history line (iOS `CallLineView`): phone or video icon, "Voice call · Outgoing ·
+/// 4 min 12 s", "Missed video call", "Voice call cancelled" …, and the time; on your side for
+/// calls you made.
+struct CallLine: View {
+    let record: CallRecord
+    let time: String
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: record.media == "video" ? "video.fill" : "phone.fill")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(record.missed ? WatchColor.accent : WatchColor.ink)
+                .frame(width: 26, height: 26)
+                .background(Circle().fill(WatchColor.surface))
+            VStack(alignment: .leading, spacing: 1) {
+                Text(CallText.line(record)).font(WatchFont.lexend(12, .semibold)).foregroundStyle(record.missed ? WatchColor.accent : WatchColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(CallText.detail(record, time: time)).font(WatchFont.lexend(10, .medium)).foregroundStyle(WatchColor.muted)
+            }
+        }
+        .padding(.horizontal, 9).padding(.vertical, 6)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(WatchColor.surfaceStrong))
+        .frame(maxWidth: 170, alignment: record.outgoing ? .trailing : .leading)
+        .frame(maxWidth: .infinity, alignment: record.outgoing ? .trailing : .leading)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("watch-call-line")
+    }
+}
+
+/// Photos and videos in a message: thumbnails (one, or a 2-column grid), a play badge on
+/// videos; a tap opens them full screen (videos play).
+struct ChatMediaGrid: View {
+    @Environment(WatchModel.self) private var model
+    let items: [(Int, ChatMedia)]
+    let message: Message
+    let chatId: String
+    @State private var open: Int?
+
+    var body: some View {
+        let single = items.count == 1
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: single ? 1 : 2), spacing: 3) {
+            ForEach(items, id: \.0) { index, item in
+                Button { open = index } label: {
+                    WatchPhoto(path: model.chatMediaPath(chatId: chatId, message: message, index: index, part: .thumb), name: "", initials: false)
+                        .aspectRatio(single ? CGFloat(max(0.5, min(2, Double(item.width) / Double(max(1, item.height))))) : 1, contentMode: .fit)
+                        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                        .overlay {
+                            if item.kind == .video {
+                                Image(systemName: "play.fill").font(.system(size: 14, weight: .bold)).foregroundStyle(.white)
+                                    .padding(8).background(Circle().fill(.black.opacity(0.55)))
+                            }
+                        }
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(item.kind == .video ? "Video" : "Photo")
+                .accessibilityIdentifier("watch-chat-media-\(message.id)-\(index)")
+            }
+        }
+        .frame(width: 140)
+        .fullScreenCover(item: Binding(get: { open.map(MediaIndex.init) }, set: { open = $0?.id })) { selection in
+            ChatMediaViewer(message: message, chatId: chatId, index: selection.id)
+        }
+    }
+}
+
+private struct MediaIndex: Identifiable { let id: Int }
+
+/// Full screen: the photo, or the video playing with sound; ‹ closes.
+struct ChatMediaViewer: View {
+    @Environment(WatchModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let message: Message
+    let chatId: String
+    let index: Int
+    @State private var videoURL: URL?
+
+    var body: some View {
+        let item = (message.media ?? []).indices.contains(index) ? message.media?[index] : nil
+        NavigationStack {
+            ZStack {
+                Color.black.ignoresSafeArea()
+                if item?.kind == .video {
+                    if let videoURL {
+                        LoopingVideo(url: videoURL, muted: false, poster: nil, playing: true)
+                    } else {
+                        ProgressView()
+                    }
+                } else {
+                    WatchPhoto(path: model.chatMediaPath(chatId: chatId, message: message, index: index, part: .full), name: "", initials: false)
+                        .aspectRatio(contentMode: .fit)
+                }
+            }
+            .ignoresSafeArea()
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { dismiss() } label: {
+                        Image(systemName: "chevron.left.circle.fill").font(.system(size: 18, weight: .semibold))
+                            .symbolRenderingMode(.palette).foregroundStyle(Color.black, Color.white)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Close")
+                    .accessibilityIdentifier("watch-chat-media-close")
+                }
+            }
+        }
+        .task { if item?.kind == .video { videoURL = await model.chatVideoURL(chatId: chatId, message: message, index: index) } }
+        .accessibilityIdentifier("watch-chat-media-viewer")
+    }
+}
+
 // MARK: Voice
 
 /// A voice message: play, the waveform and the length. Demo files play from this watch; live
@@ -217,17 +344,20 @@ struct VoiceBubble: View {
             .buttonStyle(.plain)
             .accessibilityLabel(playing ? "Pause voice message" : "Play voice message")
             Canvas { context, size in
-                let bars = ChatFilesLogic.fit(item.waveform ?? [], count: max(8, Int(size.width / 3)))
+                let count = max(8, Int(size.width / 3))
+                let bars = ChatFilesLogic.fit(item.waveform ?? Array(repeating: 60, count: count), count: count)
+                let step = size.width / CGFloat(max(1, bars.count))
                 for (i, bar) in bars.enumerated() {
-                    let height = max(2, size.height * CGFloat(bar) / 255)
-                    let rect = CGRect(x: CGFloat(i) * 3, y: (size.height - height) / 2, width: 2, height: height)
+                    let height = max(2, size.height * (0.12 + 0.88 * CGFloat(bar) / 255))
+                    let rect = CGRect(x: CGFloat(i) * step, y: (size.height - height) / 2, width: max(1, step - 1), height: height)
                     context.fill(Path(roundedRect: rect, cornerRadius: 1), with: .color(WatchColor.ink.opacity(0.8)))
                 }
             }
             .frame(height: 22)
-            Text(VoiceSessionLogic.timerText(elapsed: item.duration ?? 0).text).font(WatchFont.lexend(10, .medium))
+            Text(ChatMediaLogic.clock(max(item.duration ?? 0, player?.duration ?? 0))).font(WatchFont.lexend(10, .medium)).monospacedDigit()
         }
         .frame(minWidth: 120)
+        .accessibilityIdentifier("watch-voice-\(message.id)-\(index)")
     }
 
     private func toggle() async {
@@ -236,8 +366,15 @@ struct VoiceBubble: View {
             try? AVAudioSession.sharedInstance().setCategory(.playback)
             try? AVAudioSession.sharedInstance().setActive(true)
             player = try? AVAudioPlayer(data: data)
+            if player == nil, !data.isEmpty { model.notice = "This voice message can’t be played on this watch." }
         }
         playing = player?.play() ?? false
+        if playing {
+            Task {
+                while playing, let player, player.isPlaying { try? await Task.sleep(for: .milliseconds(250)) }
+                playing = false
+            }
+        }
     }
 
     private func audio() async -> Data? {
@@ -262,8 +399,40 @@ final class WatchVoiceRecorder {
     @ObservationIgnored private var ticker: Task<Void, Never>?
     @ObservationIgnored private var started = Date()
 
+    /// Why the last start failed (shown as a notice), nil when it worked.
+    private(set) var failure: String?
+
+    /// Microphone access: true when granted; asks once (the system prompt) when undecided.
+    static func permission() async -> Bool {
+        switch AVAudioApplication.shared.recordPermission {
+        case .granted: true
+        case .denied: false
+        default: await AVAudioApplication.requestRecordPermission()
+        }
+    }
+
+    static var permissionDecided: Bool { AVAudioApplication.shared.recordPermission != .undetermined }
+
     func start() async -> Bool {
-        guard await AVAudioApplication.requestRecordPermission() else { return false }
+        failure = nil
+        if WatchModel.testing {
+            // UI tests: a short silent recording stands in for the microphone.
+            levels = []; started = Date(); elapsed = 0; recording = true; locked = false
+            fake = true
+            ticker = Task { [weak self] in
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .milliseconds(100))
+                    guard let self else { return }
+                    self.levels.append(Float.random(in: 0.1...0.8))
+                    self.elapsed = Date().timeIntervalSince(self.started)
+                }
+            }
+            return true
+        }
+        guard await Self.permission() else {
+            failure = "Allow the microphone for SocialHub in the Watch app’s settings to record voice messages."
+            return false
+        }
         let session = AVAudioSession.sharedInstance()
         do {
             try session.setCategory(.playAndRecord, mode: .default)
@@ -273,9 +442,15 @@ final class WatchVoiceRecorder {
                                            AVNumberOfChannelsKey: 1, AVEncoderAudioQualityKey: AVAudioQuality.medium.rawValue]
             let recorder = try AVAudioRecorder(url: url, settings: settings)
             recorder.isMeteringEnabled = true
-            guard recorder.record() else { return false }
+            guard recorder.prepareToRecord(), recorder.record() else {
+                failure = "Couldn’t start recording. Try again."
+                return false
+            }
             self.recorder = recorder
-        } catch { return false }
+        } catch {
+            failure = "Couldn’t start recording. Try again."
+            return false
+        }
         levels = []
         started = Date()
         elapsed = 0
@@ -293,10 +468,18 @@ final class WatchVoiceRecorder {
         return true
     }
 
+    @ObservationIgnored private var fake = false
+
     func lock() { locked = true }
 
     func stop() async -> ChatFileUpload? {
         ticker?.cancel()
+        if fake {
+            fake = false; recording = false; locked = false
+            let duration = max(1, elapsed)
+            return ChatFileUpload(kind: .audio, data: Data(count: 2_048), filename: "voice-message.m4a", mime: "audio/mp4",
+                                  duration: duration, waveform: ChatFilesLogic.waveform(levels))
+        }
         guard let recorder else { recording = false; return nil }
         let duration = recorder.currentTime
         recorder.stop()
@@ -312,6 +495,7 @@ final class WatchVoiceRecorder {
 
     func cancel() {
         ticker?.cancel()
+        fake = false
         recorder?.stop()
         if let url = recorder?.url { try? FileManager.default.removeItem(at: url) }
         recorder = nil
@@ -321,74 +505,103 @@ final class WatchVoiceRecorder {
     }
 }
 
-/// Press and hold to record, release to send (iOS `VoiceHold`).
+/// Press and hold to record, release to send (iOS `VoiceHold`): slide left to cancel, up to lock
+/// (then tap to send, the bin discards). A tap alone shows the hint. The first press asks for the
+/// microphone instead of recording, so the system prompt never cuts a hold short.
 struct MicButton: View {
     @Environment(WatchModel.self) private var model
     let recorder: WatchVoiceRecorder
     let send: (ChatFileUpload) -> Void
     @State private var pressedAt: Date?
-    @State private var starting = false
+    @State private var starting: Task<Bool, Never>?
+    @State private var cancelled = false
 
     var body: some View {
-        Image(systemName: "mic.fill")
+        let locked = recorder.recording && recorder.locked
+        Image(systemName: locked ? "arrow.up" : "mic.fill")
             .font(.system(size: 19, weight: .semibold))
-            .foregroundStyle(WatchColor.ink)
+            .foregroundStyle(recorder.recording ? WatchColor.inverse : WatchColor.ink)
             .frame(width: 46, height: 40)
-            .background(Capsule().fill(WatchColor.surfaceStrong))
+            .background(Capsule().fill(recorder.recording ? WatchColor.accent : WatchColor.surfaceStrong))
+            .scaleEffect(recorder.recording && !locked ? 1.12 : 1)
+            .animation(.easeOut(duration: 0.15), value: recorder.recording)
             .contentShape(Capsule())
-            .gesture(
-                DragGesture(minimumDistance: 0)
+            .highPriorityGesture(
+                DragGesture(minimumDistance: 0, coordinateSpace: .global)
                     .onChanged { value in
+                        if locked { return }
                         if pressedAt == nil {
                             pressedAt = Date()
-                            starting = true
-                            Task { _ = await recorder.start(); starting = false }
+                            cancelled = false
+                            guard WatchVoiceRecorder.permissionDecided || WatchModel.testing else {
+                                Task { if !(await WatchVoiceRecorder.permission()) { model.notice = "Allow the microphone to record voice messages." } }
+                                cancelled = true
+                                return
+                            }
+                            WKInterfaceDevice.current().play(.start)
+                            starting = Task { await recorder.start() }
                         }
+                        guard !cancelled else { return }
                         switch VoiceHold.outcome(dx: value.translation.width, dy: value.translation.height) {
-                        case .cancel: recorder.cancel(); pressedAt = nil
-                        case .lock: recorder.lock()
+                        case .cancel:
+                            cancelled = true
+                            Task { _ = await starting?.value; recorder.cancel(); WKInterfaceDevice.current().play(.failure) }
+                        case .lock:
+                            recorder.lock(); WKInterfaceDevice.current().play(.click)
                         case nil: break
                         }
                     }
                     .onEnded { _ in
+                        if locked { finish(); return }
                         guard let pressed = pressedAt else { return }
                         pressedAt = nil
-                        if recorder.locked { return }
-                        if VoiceHold.isTap(held: Date().timeIntervalSince(pressed)) {
-                            recorder.cancel()
-                            model.notice = VoiceHold.hint
-                            return
-                        }
+                        let task = starting
+                        starting = nil
+                        if cancelled { return }
                         Task {
-                            while starting { try? await Task.sleep(for: .milliseconds(30)) }
-                            if let upload = await recorder.stop() { send(upload) }
+                            let ok = await task?.value ?? false
+                            guard ok else { if let failure = recorder.failure { model.notice = failure }; return }
+                            if recorder.locked { return }
+                            if VoiceHold.isTap(held: Date().timeIntervalSince(pressed)) {
+                                recorder.cancel()
+                                model.notice = VoiceHold.hint
+                                return
+                            }
+                            finish()
                         }
                     }
             )
-            .accessibilityLabel("Voice message")
+            .accessibilityLabel(locked ? "Send voice message" : "Voice message")
             .accessibilityHint(VoiceHold.hint)
             .accessibilityIdentifier("watch-mic")
+            .accessibilityAction(named: "Record") { Task { if await recorder.start() { recorder.lock() } else if let f = recorder.failure { model.notice = f } } }
+    }
+
+    private func finish() {
+        Task {
+            if let upload = await recorder.stop() {
+                WKInterfaceDevice.current().play(.success)
+                send(upload)
+            }
+        }
     }
 }
 
+/// While recording: the red dot, the timer and how to cancel or lock; locked, a bin to discard
+/// (the mic beside it turns into Send).
 struct RecordingBar: View {
     let recorder: WatchVoiceRecorder
-    let send: () -> Void
     var body: some View {
         HStack(spacing: 6) {
             Circle().fill(Color.red).frame(width: 8, height: 8)
             Text(VoiceSessionLogic.timerText(elapsed: recorder.elapsed).text).font(WatchFont.lexend(13, .semibold)).monospacedDigit()
             Spacer(minLength: 0)
             if recorder.locked {
-                Button { recorder.cancel() } label: { Image(systemName: "trash.fill") }
+                Button { recorder.cancel() } label: { Image(systemName: "trash.fill").frame(width: 30, height: 30) }
                     .buttonStyle(.plain).accessibilityLabel("Discard")
-                Button(action: send) {
-                    Image(systemName: "arrow.up").font(.system(size: 15, weight: .bold)).foregroundStyle(WatchColor.inverse)
-                        .frame(width: 34, height: 34).background(Circle().fill(WatchColor.accent))
-                }
-                .buttonStyle(.plain).accessibilityLabel("Send voice message")
+                    .accessibilityIdentifier("watch-recording-discard")
             } else {
-                Text("‹ Cancel · ↑ Lock").font(WatchFont.small).foregroundStyle(WatchColor.muted)
+                Text("‹ Cancel · ↑ Lock").font(WatchFont.small).foregroundStyle(WatchColor.muted).lineLimit(1).minimumScaleFactor(0.7)
             }
         }
         .foregroundStyle(WatchColor.ink)
@@ -402,30 +615,147 @@ struct RecordingBar: View {
 
 // MARK: New chat (+ on Chats)
 
+/// "+" on Chats (the same chooser as web and iOS): New group at the top, then the people you're
+/// connected with, the ones you met most recently and haven't talked to (or not for a long
+/// while) first, the ones you chat with regularly last (`model.chatCandidates`). Search by name
+/// or username.
 struct NewChatScreen: View {
     @Environment(WatchModel.self) private var model
+    @State private var search = ""
+
     var body: some View {
+        let people = model.chatCandidates(search: search)
         ScrollView {
             VStack(spacing: 8) {
-                if model.chatCandidates.isEmpty {
-                    Text("Connect with someone first.").font(WatchFont.meta).foregroundStyle(WatchColor.muted)
+                if model.canCreateGroups {
+                    NavigationLink(value: WatchRoute.newGroup) {
+                        HStack(spacing: 8) {
+                            Image(systemName: "person.2.fill").font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(WatchColor.accent)
+                                .frame(width: 32, height: 32).background(Circle().fill(WatchColor.page))
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("New group").font(WatchFont.name)
+                                Text("Chat with several people you’ve met").font(WatchFont.small).foregroundStyle(WatchColor.muted)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .foregroundStyle(WatchColor.ink).padding(8).watchCard(WatchColor.accentSoft)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("watch-new-group")
                 }
-                ForEach(model.chatCandidates) { person in
+                SearchField(prompt: "Search your people", text: $search, identifier: "watch-new-chat-search")
+                if people.isEmpty {
+                    Text(search.isEmpty ? "Connect with someone first." : "No people match that search.")
+                        .font(WatchFont.meta).foregroundStyle(WatchColor.muted)
+                }
+                ForEach(people) { person in
                     Button {
                         Task { if let id = await model.startChat(with: person.id) { model.path = [.chat(id)] } }
                     } label: {
-                        HStack(spacing: 8) {
-                            WatchAvatar(person: person, size: 32)
-                            Text(DisplayName.privateName(person)).font(WatchFont.name)
-                            Spacer(minLength: 0)
-                        }
-                        .foregroundStyle(WatchColor.ink).padding(8).watchCard()
+                        PersonPickRow(person: person, selected: nil)
                     }
                     .buttonStyle(.plain)
+                    .accessibilityIdentifier("watch-new-chat-\(person.id)")
                 }
             }
         }
         .backHeader("Chats")
+    }
+}
+
+/// Text input on the watch: the dictation / keyboard sheet behind a search-looking field.
+struct SearchField: View {
+    let prompt: String
+    @Binding var text: String
+    let identifier: String
+    var body: some View {
+        TextFieldLink(prompt: Text(prompt)) {
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass")
+                Text(text.isEmpty ? prompt : text).lineLimit(1)
+                Spacer(minLength: 0)
+                if !text.isEmpty {
+                    Image(systemName: "xmark.circle.fill").onTapGesture { text = "" }.accessibilityLabel("Clear search")
+                }
+            }
+            .font(WatchFont.body).foregroundStyle(text.isEmpty ? WatchColor.muted : WatchColor.ink)
+            .padding(.horizontal, 10).frame(minHeight: 38).watchCard()
+        } onSubmit: { text = $0 }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+struct PersonPickRow: View {
+    let person: Person
+    let selected: Bool?
+    var body: some View {
+        HStack(spacing: 8) {
+            WatchAvatar(person: person, size: 32)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(DisplayName.privateName(person)).font(WatchFont.name).lineLimit(1)
+                if !person.handle.isEmpty {
+                    Text("@" + person.handle.trimmingCharacters(in: CharacterSet(charactersIn: "@")))
+                        .font(WatchFont.small).foregroundStyle(WatchColor.muted).lineLimit(1)
+                }
+            }
+            Spacer(minLength: 0)
+            if let selected {
+                Image(systemName: selected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(selected ? WatchColor.accent : WatchColor.muted)
+            }
+        }
+        .foregroundStyle(WatchColor.ink).padding(8).watchCard(selected == true ? WatchColor.accentSoft : WatchColor.surface)
+    }
+}
+
+/// New group on the watch (iOS NewGroupSheet): the name first, then who to invite (search,
+/// the people you met), Create. The photo can be added later on the phone.
+struct NewGroupScreen: View {
+    @Environment(WatchModel.self) private var model
+    @State private var name = ""
+    @State private var search = ""
+    @State private var picked: [String] = []
+    @State private var creating = false
+
+    var body: some View {
+        let people = model.groupCandidates(search: search)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                Text("New group").font(WatchFont.lexend(17, .bold)).foregroundStyle(WatchColor.ink)
+                TextFieldLink(prompt: Text("Group name")) {
+                    Text(name.isEmpty ? "Group name" : name).font(WatchFont.body)
+                        .foregroundStyle(name.isEmpty ? WatchColor.muted : WatchColor.ink)
+                        .frame(maxWidth: .infinity, minHeight: 38, alignment: .leading).padding(.horizontal, 10).watchCard()
+                } onSubmit: { name = String($0.prefix(GroupChats.nameMax)) }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("watch-group-name")
+                Text("Invite people").font(WatchFont.lexend(12, .bold)).foregroundStyle(WatchColor.muted)
+                SearchField(prompt: "Search your people", text: $search, identifier: "watch-group-search")
+                ForEach(people) { person in
+                    Button {
+                        if let index = picked.firstIndex(of: person.id) { picked.remove(at: index) } else { picked.append(person.id) }
+                    } label: { PersonPickRow(person: person, selected: picked.contains(person.id)) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("watch-group-pick-\(person.id)")
+                }
+                PrimaryButton(title: creating ? "Creating…" : "Create group", filled: true, identifier: "watch-group-create") {
+                    Task { await create() }
+                }
+                .disabled(creating || name.trimmingCharacters(in: .whitespaces).isEmpty)
+                .opacity(name.trimmingCharacters(in: .whitespaces).isEmpty ? 0.5 : 1)
+            }
+        }
+        .backHeader("New chat")
+    }
+
+    private func create() async {
+        creating = true
+        defer { creating = false }
+        if let id = await model.createGroup(name: name.trimmingCharacters(in: .whitespaces), personIds: picked) {
+            model.path = [.chat(id)]
+        }
     }
 }
 

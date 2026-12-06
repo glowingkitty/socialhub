@@ -677,6 +677,29 @@ core and a device-only Keychain, and mirrors the iOS data path through SocialHub
 - Events, Spaces (09–10): map header, cards, detail with Join event / Save space.
 - Chats (11–12): list with 3-line previews; chat with keyboard, stickers and hold-to-record mic
   (release sends, slide left cancels, up locks; a short tap shows "Hold to record").
+- Fixes after Marco's real-Watch test (6 Dec 2026):
+  - full-screen viewer: every state can be left (back button in the system bar above every
+    overlay, a tap hides the text or the buttons, swipe right closes). The caption sits over a
+    gradient, darkest at the bottom, and starts top left below the back button: picture, name,
+    time, then the text, scrolled with the Crown. Press and hold shows like and comment over the
+    blurred picture; Like plays a heart and a wave of hearts, then the buttons close.
+  - Posts: "Your latest post" as one compact row, then the circle headings ("Posts from other
+    people nearby" · city); list or grid (two per row); the filter menu has iOS's options (view,
+    sort, who, shared with, hide AI) and a back button. The author's name and picture open their
+    profile, the place opens the in-app map, and your own posts show your private name and
+    picture.
+  - Lists tick while scrolling, like the switcher.
+  - Switcher: larger buttons (a quarter of the width); your picture opens your own profile and
+    Share opens the QR.
+  - Events and Spaces: a 112 pt map card below the pill opens a full-screen map with every pin.
+    Cards and detail show the real picture, else a map of the place. Live Spaces are only the real
+    community catalog (the nearest 500 to your city, with source credits), never the samples.
+  - Chats: call lines (voice or video, direction, duration, missed, cancelled, failed), photos and
+    videos (tap for full screen, videos play), voice messages with waveform, duration and
+    transcript. Hold-to-record keeps the mic in place while recording (the first press only asks
+    for the microphone), and release sends. "+" lists New group first, then the people you're
+    connected with, ordered as on web and iOS (`ChatCandidates`).
+  - Share: shows the core's error with Try again instead of an endless spinner.
 - Guests browse and chat without login (name and terms first, as on iOS); data stays on the watch
   (AES-GCM sealed cache) unless signed in. Login pairs with a signed-in device.
 
@@ -696,7 +719,7 @@ Differences to iOS (allowed: native platform limits; defects have follow-ups):
 - The contact form's fields are the watch's system text fields, a little taller than in frame 03.
 - Dates in the sample data show their real dates ("Oct 23") where the frames show "2 min ago".
 - The watch QR uses error correction L (iOS M) for bigger modules on the small screen; same link.
-- No files or photos in chats from the watch (no picker); text, stickers and voice only.
+- No sending files or photos from the watch (no picker); received photos, videos and files show.
 - Live guests can't send voice (accountRequired, as on iOS).
 - Defect: events and spaces created on the watch stay on the watch (follow-up in "Pending web
   changes").

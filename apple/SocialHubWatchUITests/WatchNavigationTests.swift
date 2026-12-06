@@ -161,6 +161,123 @@ final class WatchNavigationTests: XCTestCase {
         shot(video, "08-viewer-video")
     }
 
+    // The long-press buttons over the blurred picture; Like plays the heart wave and closes them.
+    func testViewerLikeHeart() {
+        let app = openViewer()
+        app.press(forDuration: 0.8)
+        let actions = element(app, "watch-viewer-actions")
+        XCTAssertTrue(actions.waitForExistence(timeout: 3))
+        element(app, "watch-viewer-like").tap()
+        XCTAssertTrue(element(app, "watch-viewer-heart").waitForExistence(timeout: 2), "the heart animation plays")
+        shot(app, "08-viewer-like-heart")
+        sleep(2)
+        XCTAssertFalse(actions.exists, "the buttons close by themselves")
+        XCTAssertTrue(element(app, "watch-viewer-back").isHittable)
+        shot(app, "08-viewer-after-like")
+    }
+
+    // Posts: "Your latest post" compact row, the circle headings, grid view, the filter menu
+    // with its back button, the author's profile and the place on the in-app map.
+    func testPostsSectionsGridFilterProfileAndPlace() {
+        var app = launch(["-SHTab", "posts"])
+        XCTAssertTrue(element(app, "watch-latest-own-heading").waitForExistence(timeout: 10), "Your latest post")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'watch-posts-heading-'")).firstMatch.exists,
+                      "other people's posts have their heading")
+        shot(app, "posts-sections")
+        element(app, "watch-posts-grid").tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'watch-post-tile-'")).firstMatch
+            .waitForExistence(timeout: 3), "grid tiles")
+        shot(app, "posts-grid")
+        element(app, "watch-posts-list").tap()
+
+        // Filter from the section menu: the menu opens (not the list) with a back button.
+        element(app, "watch-section-pill").tap()
+        XCTAssertTrue(element(app, "watch-action-filter").waitForExistence(timeout: 3))
+        shot(app, "switcher-buttons")
+        element(app, "watch-action-filter").tap()
+        XCTAssertTrue(element(app, "watch-filter-Grid").waitForExistence(timeout: 4), "the filter menu opens")
+        XCTAssertTrue(element(app, "watch-back").isHittable, "the filter menu has a back button")
+        shot(app, "posts-filter")
+        element(app, "watch-back").tap()
+        XCTAssertTrue(element(app, "watch-section-pill").waitForExistence(timeout: 3))
+        app.terminate()
+
+        // The author's name opens their profile; the place opens the in-app map.
+        app = launch(["-SHTab", "posts"])
+        let author = element(app, "watch-post-author-craft-night")
+        for _ in 0..<8 where !author.isHittable { app.swipeUp() }
+        author.tap()
+        XCTAssertTrue(element(app, "watch-back").waitForExistence(timeout: 4))
+        shot(app, "posts-author-profile")
+        element(app, "watch-back").tap()
+        let place = element(app, "watch-post-place-craft-night")
+        for _ in 0..<4 where !place.isHittable { app.swipeUp() }
+        place.tap()
+        XCTAssertTrue(element(app, "watch-post-place-map").waitForExistence(timeout: 6), "the place on the in-app map")
+        shot(app, "posts-place-map")
+    }
+
+    // The picture next to Share opens your own profile.
+    func testOwnProfileFromSwitcher() {
+        let app = launch(["-SHTab", "posts"])
+        element(app, "watch-section-pill").tap()
+        let own = element(app, "watch-own-profile")
+        guard own.waitForExistence(timeout: 3) else { return } // guests see Login instead
+        own.tap()
+        XCTAssertTrue(element(app, "watch-own-profile-screen").waitForExistence(timeout: 4))
+        shot(app, "own-profile")
+    }
+
+    // Events: a proper map below the pill opening full screen; cards with a picture or a map.
+    func testEventsMap() {
+        let app = launch(["-SHTab", "events"])
+        let map = element(app, "watch-map-header")
+        XCTAssertTrue(map.waitForExistence(timeout: 10))
+        XCTAssertGreaterThan(map.frame.height, 80, "a proper map, not a strip")
+        XCTAssertGreaterThanOrEqual(map.frame.minY, element(app, "watch-section-pill").frame.maxY - 2, "below the pill")
+        shot(app, "events-map")
+        map.tap()
+        XCTAssertTrue(element(app, "watch-map-full").waitForExistence(timeout: 4))
+        shot(app, "events-map-full")
+        element(app, "watch-map-close").tap()
+        app.swipeUp()
+        shot(app, "events-cards")
+    }
+
+    // Chats: call lines, a photo (full screen), a video and a voice message with its transcript;
+    // the "+" chooser with New group; hold the mic to record, release to send.
+    func testChatCallsMediaVoiceAndRecording() {
+        let app = launch(["-SHTab", "chats", "-SHRoute", "chat:christopher", "-SHChatExtras"])
+        XCTAssertTrue(element(app, "watch-call-line").waitForExistence(timeout: 10), "call lines")
+        shot(app, "chat-voice-and-media")
+        app.swipeDown(); app.swipeDown()
+        shot(app, "chat-calls")
+        let photo = element(app, "watch-chat-media-test-photo-0")
+        for _ in 0..<4 where !photo.isHittable { app.swipeUp() }
+        photo.tap()
+        XCTAssertTrue(element(app, "watch-chat-media-viewer").waitForExistence(timeout: 4), "the photo opens full screen")
+        shot(app, "chat-photo-full")
+        element(app, "watch-chat-media-close").tap()
+        XCTAssertTrue(element(app, "watch-voice-transcript").waitForExistence(timeout: 4), "the transcript line")
+        let voices = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'watch-voice-' AND NOT identifier CONTAINS 'transcript'"))
+        let before = voices.count
+        let mic = element(app, "watch-mic")
+        XCTAssertTrue(mic.waitForExistence(timeout: 3))
+        mic.press(forDuration: 2.5)
+        sleep(2)
+        XCTAssertGreaterThan(voices.count, before, "the recording was sent as a voice message")
+        shot(app, "chat-voice-sent")
+    }
+
+    func testNewChatChooser() {
+        let app = launch(["-SHTab", "chats", "-SHRoute", "compose:chats"])
+        XCTAssertTrue(element(app, "watch-new-group").waitForExistence(timeout: 6), "New group at the top")
+        shot(app, "new-chat")
+        element(app, "watch-new-group").tap()
+        XCTAssertTrue(element(app, "watch-group-name").waitForExistence(timeout: 4))
+        shot(app, "new-group")
+    }
+
     func testPostsLikeAndComment() {
         let app = launch(["-SHTab", "posts"])
         let like = element(app, "watch-like-craft-night")

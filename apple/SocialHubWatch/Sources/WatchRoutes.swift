@@ -16,6 +16,11 @@ enum WatchRoute: Hashable {
     case chat(String)
     case menu
     case login
+    /// Your own profile (the picture next to Share in the switcher).
+    case profile
+    case newGroup
+    /// Where a post was shared, on the in-app map (iOS posts map dialog).
+    case postPlace(String)
     case legal(String)
 
     /// `-SHRoute person:marco`, `share`, `chat:christopher` … (UI tests and screenshots).
@@ -37,6 +42,9 @@ enum WatchRoute: Hashable {
         case "chat": self = .chat(value)
         case "menu": self = .menu
         case "login": self = .login
+        case "profile": self = .profile
+        case "group": self = .newGroup
+        case "place": self = .postPlace(value)
         default: return nil
         }
     }

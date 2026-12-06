@@ -6,6 +6,7 @@ import ImageIO
 import MapKit
 import SocialHubKit
 import SwiftUI
+import WatchKit
 #if canImport(UIKit)
 import UIKit
 #endif
@@ -98,6 +99,18 @@ struct WatchIconView: View {
 
 /// A fixture photo by its web path ("/images/marco.jpg"), a server picture (https), a picture
 /// read on this watch, or the generated initials avatar (media-off mode and people without one).
+extension WatchPhoto {
+    /// Whether a picture can show for this path (decrypted data, a bundled photo, a web address,
+    /// or a live post picture the core can fetch); else callers show a map or a placeholder.
+    @MainActor static func canShow(_ path: String?, model: WatchModel) -> Bool {
+        guard let path, !path.isEmpty else { return false }
+        if model.imageData[path] != nil || path.hasPrefix("post-media:") || path.hasPrefix("chat-media:") || ProfileImageStore.isPath(path) { return true }
+        if !WatchMedia.off, let asset = AssetName.forWebPath(path), WatchMedia.hasAsset(asset) { return true }
+        if let url = URL(string: path), url.scheme == "https" { return true }
+        return false
+    }
+}
+
 struct WatchPhoto: View {
     @Environment(WatchModel.self) private var model
     let path: String?
@@ -113,7 +126,9 @@ struct WatchPhoto: View {
 
     @ViewBuilder private var content: some View {
         Group {
-            if let path, let data = model.imageData[path], let image = WatchImage.decode(data) {
+            if ProfileImageStore.isPath(path), let data = ProfileImageStore.shared.data(path), let image = WatchImage.decode(data) {
+                Image(decorative: image, scale: 1).resizable().scaledToFill()
+            } else if let path, let data = model.imageData[path], let image = WatchImage.decode(data) {
                 Image(decorative: image, scale: 1).resizable().scaledToFill()
             } else if let path, !WatchMedia.off, let asset = AssetName.forWebPath(path), WatchMedia.hasAsset(asset) {
                 Image(asset).resizable().scaledToFill()
@@ -390,27 +405,61 @@ struct MapCard: View {
     }
 }
 
-/// A map header with several pins ("Map with events").
+/// The map above Events and Spaces ("Map with events"): a card below the section pill, never
+/// under the top bar. A tap opens the full-screen map with every pin.
 struct MapHeader: View {
     let points: [(String, GeoPoint)]
-    var height: CGFloat = 70
+    var height: CGFloat = 112
     var label = "Map"
+    @State private var full = false
+
     var body: some View {
-        Group {
-            if points.isEmpty {
-                WatchColor.surfaceStrong.overlay(Text(label).font(WatchFont.small).foregroundStyle(WatchColor.muted))
-            } else {
-                Map(interactionModes: []) {
-                    ForEach(Array(points.prefix(25).enumerated()), id: \.offset) { _, item in
-                        Marker(item.0, coordinate: CLLocationCoordinate2D(latitude: item.1.latitude, longitude: item.1.longitude))
-                    }
+        Button { full = true } label: {
+            ZStack(alignment: .bottomTrailing) {
+                if points.isEmpty {
+                    WatchColor.surfaceStrong.overlay(Text(label).font(WatchFont.small).foregroundStyle(WatchColor.muted))
+                } else {
+                    Map(interactionModes: []) { markers(limit: 25) }
+                        .allowsHitTesting(false)
                 }
+                Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    .font(.system(size: 11, weight: .bold)).foregroundStyle(WatchColor.ink)
+                    .padding(6).background(Circle().fill(.black.opacity(0.55))).padding(6)
             }
+            .frame(height: height)
+            .frame(maxWidth: .infinity)
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .frame(height: height)
-        .clipShape(UnevenRoundedRectangle(bottomLeadingRadius: 14, bottomTrailingRadius: 14))
-        .accessibilityElement(children: .ignore)
+        .buttonStyle(.plain)
+        .disabled(points.isEmpty)
         .accessibilityLabel(label)
+        .accessibilityHint("Opens the map")
+        .accessibilityIdentifier("watch-map-header")
+        .fullScreenCover(isPresented: $full) {
+            NavigationStack {
+                Map { markers(limit: 200) }
+                    .ignoresSafeArea(edges: .bottom)
+                    .toolbar {
+                        ToolbarItem(placement: .topBarLeading) {
+                            Button { full = false } label: {
+                                Image(systemName: "chevron.left.circle.fill").font(.system(size: 18, weight: .semibold))
+                                    .symbolRenderingMode(.palette).foregroundStyle(Color.black, Color.white)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityLabel("Close the map")
+                            .accessibilityIdentifier("watch-map-close")
+                        }
+                    }
+            }
+            .accessibilityIdentifier("watch-map-full")
+        }
+    }
+
+    @MapContentBuilder private func markers(limit: Int) -> some MapContent {
+        ForEach(Array(points.prefix(limit).enumerated()), id: \.offset) { _, item in
+            Marker(item.0, coordinate: CLLocationCoordinate2D(latitude: item.1.latitude, longitude: item.1.longitude))
+                .tint(WatchColor.accent)
+        }
     }
 }
 
@@ -424,4 +473,23 @@ enum AudienceSymbol {
         case nil: nil
         }
     }
+}
+
+
+// MARK: Haptic ticks while a list scrolls
+
+/// A light tick each time a list moves by about one row (Crown or swipe), like the section
+/// switcher's Crown detents.
+struct ScrollTicks: ViewModifier {
+    var step: CGFloat = 64
+    func body(content: Content) -> some View {
+        content.onScrollGeometryChange(for: Int.self, of: { Int(($0.contentOffset.y / step).rounded(.down)) }) { old, new in
+            guard old != new else { return }
+            WKInterfaceDevice.current().play(.click)
+        }
+    }
+}
+
+extension View {
+    func scrollTicks(step: CGFloat = 64) -> some View { modifier(ScrollTicks(step: step)) }
 }

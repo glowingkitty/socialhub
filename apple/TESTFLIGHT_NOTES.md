@@ -20,5 +20,5 @@ Update the text for every new version.
 - Cross-posting through Buffer (needs an account): Settings > Connected accounts > Buffer, paste a Buffer API key. In the composer with Everyone, "Also post to…" shows your channels and each platform's limits; your post then shows sent, queued or failed with Retry.
 - Voice transcripts (on device): the model (337 MB, from Hugging Face) downloads by itself after the first launch; keep the app open until it finishes (Settings shows the progress). A sent voice message shows its transcript below; received ones without one get it with no tap.
 - Call transcription: in a call tap Transcribe; the other person must Allow. While on, the button glows for both; either can stop it. After the call the chat shows "Call transcript" with its sections. Before the speech model has downloaded, Transcribe is greyed out; tap it for why (you can still Allow).
-- Apple Watch rebuilt: tap the pill, turn the Crown, wait. Try the QR, hold a picture, hold the mic.
+- Watch: viewer exits, Posts grid, filter, calls, chat photos, voice, maps.
 <!-- what-to-test:end -->
