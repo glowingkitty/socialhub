@@ -20,7 +20,8 @@ async function holdChatSync(context: BrowserContext) {
   await context.route(matches, async (route) => {
     held += 1;
     await gate;
-    await route.continue();
+    // A reload aborts a held request; then there is nothing to continue.
+    await route.continue().catch(() => {});
   });
   return { release: () => { release(); }, held: () => held, stop: () => context.unroute(matches) };
 }
@@ -44,7 +45,13 @@ async function stored(page: Page) {
     db.close();
     if (!record || !key) return null;
     const bytes = new Uint8Array(record.data instanceof ArrayBuffer ? record.data : record.data.buffer);
-    return { size: bytes.length, text: new TextDecoder('latin1').decode(bytes), extractable: key.extractable, algorithm: key.algorithm.name };
+    // Opened here only to check what was saved (the key works inside this page, never outside it).
+    let opened = '';
+    try {
+      const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: record.iv as Uint8Array<ArrayBuffer>, additionalData: new TextEncoder().encode('socialhub-chat-list:1') }, key, bytes as Uint8Array<ArrayBuffer>);
+      opened = new TextDecoder().decode(plain);
+    } catch { /* stays empty */ }
+    return { size: bytes.length, text: new TextDecoder('latin1').decode(bytes), opened, extractable: key.extractable, algorithm: key.algorithm.name };
   });
 }
 
@@ -90,7 +97,9 @@ test('the chat list shows from the encrypted cache before the sync answers, and 
     captions.endStep('An account with a chat: the list syncs once and is sealed on this device.');
 
     // Saved sealed: a non-extractable AES-GCM key; no name or message readable at rest.
-    await expect.poll(async () => (await stored(page))?.size ?? 0, { timeout: 15_000 }).toBeGreaterThan(0);
+    // The saved list has the chat and its last message (sealed a second after each change).
+    await expect.poll(async () => (await stored(page))?.opened ?? '', { timeout: 20_000 }).toContain('Cached hello');
+    expect((await stored(page))!.opened).toContain(friendName);
     const sealed = (await stored(page))!;
     expect(sealed.extractable).toBe(false);
     expect(sealed.algorithm).toBe('AES-GCM');
@@ -102,9 +111,13 @@ test('the chat list shows from the encrypted cache before the sync answers, and 
     // never "no chats".
     const hold = await holdChatSync(page.context());
     const marks: string[] = [];
-    page.on('console', (message) => { if (message.text().startsWith('[socialhub-chat-list]')) marks.push(message.text()); });
+    page.on('console', (message) => { if (message.text().startsWith('[socialhub')) marks.push(message.text()); });
     await page.reload();
-    await expect(row(page, friendName)).toBeVisible({ timeout: 10_000 });
+    await expect(row(page, friendName)).toBeVisible({ timeout: 10_000 }).catch(async (error) => {
+      console.log(`[chat-list debug] console: ${marks.join(' | ')}`);
+      console.log(`[chat-list debug] page: ${(await page.locator('main').innerText().catch(() => '')).slice(0, 600)}`);
+      throw error;
+    });
     const drawn = await page.evaluate(() => performance.getEntriesByName('socialhub:chat-list:cache')[0]?.startTime ?? -1);
     expect(drawn).toBeGreaterThanOrEqual(0);
     console.log(`[chat-list timing] cached rows drawn at ${Math.round(drawn)} ms after navigation (sync held)`);

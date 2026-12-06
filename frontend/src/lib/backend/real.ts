@@ -2530,6 +2530,8 @@ function startChatListSaver() {
       /* Storage blocked or full: the list just loads from the server next time. */
     } finally {
       saving = false;
+      // A change while sealing (or one skipped because of it): save again.
+      if (!timer && listSignature() !== saved) timer = setTimeout(() => void save(), 1000);
     }
   };
   const unsubscribe = subscribeStore(() => {
