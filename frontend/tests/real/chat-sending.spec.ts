@@ -1,7 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { API_URL } from '../../playwright.real.config';
 import { proofCaptions } from './proof';
-import { account, openAccount, signUp, type Account } from './backend';
+import { account, cliDevice, openAccount, signUp, type Account } from './backend';
 
 // Marco, 6 Dec 2026 (iOS, real account): a sent message showed up only after a long delay. Now it
 // is in the chat the moment Send is tapped, with "Sending…" → "Sent" under it, "Not sent · Retry"
@@ -74,6 +74,8 @@ test('a sent message is in the chat at once, then Sent; a failed one says Not se
   try {
     await signUp(page, a);
     await signUp(friend, b);
+    // Finding someone by username needs a profile entitlement (test accounts get it from the CLI).
+    for (const x of [a, b]) { const cli = cliDevice(); await cli.login(x.email); cli.run(['development-entitlement']); }
     await connect(page, friend, a, b);
     await page.goto('/#chats');
     await page.getByRole('button', { name: 'Start a new chat' }).click();
