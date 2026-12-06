@@ -779,7 +779,8 @@ struct ChatMessageLog: View {
                 } else if phase == .sending, message.media?.isEmpty ?? true {
                     MessageStatusLine(state: .sending)
                 } else if phase == nil || phase == .sent, message.id == lastOwnSent {
-                    MessageStatusLine(state: .sent)
+                    // Delivered and Read from the receipts (ChatReceipts.swift; docs/specs/chat-receipts.md).
+                    MessageStatusLine(state: .sent, label: phase == .sent ? "Sent" : ChatReceiptsLogic.label(conversation, message))
                 }
             }
         }
@@ -1048,6 +1049,8 @@ struct MessageStatusLine: View {
     @Environment(\.theme) private var theme
     let state: State
     var reason: String? = nil
+    /// Sent messages: "Sent", "Delivered", "Read by 2 of 4" or "Read".
+    var label = "Sent"
     var retry: () -> Void = {}
 
     var body: some View {
@@ -1063,7 +1066,7 @@ struct MessageStatusLine: View {
             case .sending:
                 Text("Sending…").font(.lexend(11.5)).foregroundStyle(theme.muted).accessibilityIdentifier("message-sending")
             case .sent:
-                Text("Sent").font(.lexend(11.5)).foregroundStyle(theme.muted).accessibilityIdentifier("message-sent")
+                Text(label).font(.lexend(11.5)).foregroundStyle(theme.muted).accessibilityIdentifier("message-sent")
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)

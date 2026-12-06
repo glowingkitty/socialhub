@@ -13,6 +13,10 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var failing: [String: String] = [:]
     /// Holds `chat_send` until it returns (LiveSendingTests: the bubble before the core answers).
     var sendGate: (@Sendable () async -> Void)?
+    /// `chat_receipts` per chat (ChatReceiptsTests); `chat_mark_read` keeps the last `through`.
+    var receipts: [String: JSONValue] = [:]
+    var markedRead: [String: Int] = [:]
+    var readReceiptDefault = false
     /// `chat_send` puts the message into `messages` like the server does (under its `message_id`).
     var echoSends = true
 
@@ -267,6 +271,14 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 chatList.removeAll { $0["id"].string == id }
                 return ["left": true]
             case "chat_messages": return .array(messages[args["id"].string ?? ""] ?? [])
+            case "chat_receipts": return receipts[args["id"].string ?? ""] ?? ["known": false]
+            case "chat_mark_read":
+                markedRead[args["id"].string ?? ""] = args["through"].int
+                return ["ok": true]
+            case "read_receipts_settings": return ["default": .bool(readReceiptDefault), "chats": [:]]
+            case "read_receipts_set":
+                if args["scope"].string == "default" { readReceiptDefault = args["on"].bool ?? false }
+                return ["ok": true]
             case "chat_send":
                 // The core ends the chat's manual reminder after a reply.
                 reminderRecord[args["id"].string ?? ""] = nil

@@ -46,6 +46,9 @@ struct ChatInfoView: View {
                 VStack(spacing: 0) {
                     person
                     if model.guest.isLive, chat.request == nil { encryption.padding(.top, 12) }
+                    if model.guest.isLive, chat.receipts != nil {
+                        ChatReadReceiptsSection(chat: chat, name: first).frame(maxWidth: 512).padding(.top, 14)
+                    }
                     actions.frame(maxWidth: 512).padding(.top, 24)
                     tabs(counts).frame(maxWidth: 768).padding(.top, 28)
                     panel(items: items, links: links, count: counts[shown] ?? 0)
@@ -427,6 +430,77 @@ struct ChatBlockedNote: View {
             } catch {
                 model.notify(CoreErrors.message(error, fallback: ChatInfoLogic.unblockFailed))
             }
+        }
+    }
+}
+
+/// Read receipts for this chat (docs/specs/chat-receipts.md; web ChatInfo `ReadReceipts`).
+/// One-to-one: Default / On / Off for this chat (reciprocal: they show only when both are on).
+/// Groups: one switch for everyone, admins only.
+struct ChatReadReceiptsSection: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let chat: Conversation
+    let name: String
+    @State private var busy = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Read receipts").font(.lexend(14.4, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
+            switch chat.receipts?.setting {
+            case .group(let on, let canChange):
+                if canChange {
+                    SettingsCheckbox(title: "For everyone in this group", on: on, disabled: busy, identifier: "chat-read-receipts-group") { next in
+                        change(scope: "group", on: next)
+                    }
+                } else {
+                    Text(on ? "On for everyone · admins can change this" : "Off for everyone · admins can change this")
+                        .font(.lexend(12.8)).foregroundStyle(theme.muted)
+                }
+            case .chat(_, let chosen, let defaultOn, _):
+                let value = chosen.map { $0 ? "on" : "off" } ?? "default"
+                HStack(spacing: 4) {
+                    segment("Default (\(defaultOn ? "on" : "off"))", id: "default", value: value) { change(scope: "chat", on: nil) }
+                    segment("On", id: "on", value: value) { change(scope: "chat", on: true) }
+                    segment("Off", id: "off", value: value) { change(scope: "chat", on: false) }
+                }
+                .padding(3)
+                .background(Capsule().fill(theme.page))
+            case nil:
+                EmptyView()
+            }
+            Text(ChatReceiptsLogic.note(chat, name: name))
+                .font(.lexend(12.8)).foregroundStyle(theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("chat-read-receipts-note")
+        }
+        .padding(.vertical, 12).padding(.horizontal, 14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14).fill(theme.surface))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("chat-read-receipts")
+    }
+
+    private func segment(_ title: String, id: String, value: String, action: @escaping () -> Void) -> some View {
+        let selected = id == value
+        return Button { if !selected { action() } } label: {
+            Text(title)
+                .font(.lexend(13, selected ? .bold : .regular))
+                .foregroundStyle(theme.ink)
+                .frame(maxWidth: .infinity, minHeight: 36)
+                .background(Capsule().fill(selected ? theme.surface : Color.clear))
+        }
+        .buttonStyle(.plain)
+        .disabled(busy)
+        .accessibilityAddTraits(selected ? [.isSelected] : [])
+        .accessibilityIdentifier("chat-read-receipts-\(id)")
+    }
+
+    private func change(scope: String, on: Bool?) {
+        busy = true
+        Task {
+            await model.setReadReceipts(scope: scope, chatId: chat.id, on: on)
+            busy = false
         }
     }
 }

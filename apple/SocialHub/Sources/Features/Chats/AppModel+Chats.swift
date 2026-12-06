@@ -183,6 +183,17 @@ extension AppModel {
         }
     }
 
+    /// Read receipts for a chat ("chat": one-to-one, nil follows the default; "group": admins).
+    func setReadReceipts(scope: String, chatId: String, on: Bool?) async {
+        guard let live = guest.live else { return }
+        do {
+            try await live.setReadReceipts(scope: scope, chatId: chatId, on: on)
+            mirrorLive()
+        } catch {
+            notify(CoreErrors.message(error, fallback: "Couldn’t change read receipts. Try again."))
+        }
+    }
+
     /// "Not sent · Retry" under a text or sticker: the same message again.
     func retryLive(_ id: String, in conversationId: String) {
         guard let live = guest.live else { return }

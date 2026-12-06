@@ -94,7 +94,8 @@ struct ChatScreen: View {
                 let lastSent = chat?.messages.last { $0.authorId == "me" && $0.system == nil && $0.call == nil
                     && ($0.upload == nil || $0.upload?.phase == .sent) }?.id
                 ForEach(chat?.messages ?? []) { message in
-                    MessageBubble(message: message, chatId: id, group: chat?.group != nil, lastSent: message.id == lastSent)
+                    MessageBubble(message: message, chatId: id, group: chat?.group != nil,
+                                  sentLabel: message.id == lastSent ? chat.map { ChatReceiptsLogic.label($0, message) } ?? "Sent" : nil)
                 }
             }
             .padding(.bottom, 4)
@@ -156,7 +157,8 @@ struct MessageBubble: View {
     let message: Message
     let chatId: String
     let group: Bool
-    var lastSent = false
+    /// Under the newest own message the server has: "Sent", "Delivered", "Read" (ChatReceipts.swift).
+    var sentLabel: String? = nil
 
     var body: some View {
         let mine = message.authorId == "me"
@@ -230,8 +232,8 @@ struct MessageBubble: View {
             Text("Sending…").font(WatchFont.lexend(10, .medium)).foregroundStyle(WatchColor.muted)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .accessibilityIdentifier("watch-message-sending")
-        } else if lastSent {
-            Text("Sent").font(WatchFont.lexend(10, .medium)).foregroundStyle(WatchColor.muted)
+        } else if let sentLabel {
+            Text(phase == .sent ? "Sent" : sentLabel).font(WatchFont.lexend(10, .medium)).foregroundStyle(WatchColor.muted)
                 .frame(maxWidth: .infinity, alignment: .trailing)
                 .accessibilityIdentifier("watch-message-sent")
         }

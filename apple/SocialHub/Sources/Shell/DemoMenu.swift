@@ -258,6 +258,8 @@ struct DemoMenu: View {
                 BlockedPeopleView()
                 // Message requests and People discovery (docs/specs/message-requests.md).
                 MessageRequestSettingsView()
+                // Read receipts default (docs/specs/chat-receipts.md).
+                ReadReceiptSettingsView()
             }
         case .notifications:
             ReminderSettingsView()
