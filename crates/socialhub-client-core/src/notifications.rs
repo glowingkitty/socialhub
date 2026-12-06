@@ -17,6 +17,32 @@ pub const MAX_PREVIEWS: usize = 100;
 
 /// What a chat message's preview says, or `None` when the message should not notify (edits,
 /// reactions and other controls, group events, call records and transcripts).
+/// The excerpt of an opened post view (see `post_excerpt` on the session).
+pub fn post_excerpt(view: &Value) -> Option<String> {
+    let text = view["text"].as_str().unwrap_or("").trim();
+    if !text.is_empty() {
+        return Some(text.to_owned());
+    }
+    for key in ["title", "name"] {
+        if let Some(t) = view["item"][key]
+            .as_str()
+            .map(str::trim)
+            .filter(|t| !t.is_empty())
+        {
+            return Some(t.to_owned());
+        }
+    }
+    let first = view["media"].as_array().and_then(|m| m.first())?;
+    Some(
+        if first["kind"] == "video" {
+            "Video"
+        } else {
+            "Photo"
+        }
+        .to_owned(),
+    )
+}
+
 pub fn message_text(body: &Value) -> Option<String> {
     if !body["control"].is_null()
         || !body["system"].is_null()
@@ -161,9 +187,10 @@ impl<T: Transport> Client<T> {
         id: &str,
         group: Option<&str>,
         text: Option<&str>,
+        post: Option<&str>,
     ) -> Value {
         let plaintext =
-            socialhub_crypto::notify::preview(&self.notification_name(), group, text, None);
+            socialhub_crypto::notify::preview(&self.notification_name(), group, text, post);
         let devices = self.recipient_keys(scope, id).unwrap_or_default();
         let mut out = Map::new();
         for (device, key) in devices {
@@ -190,12 +217,23 @@ impl<T: Transport> Client<T> {
         } else {
             None
         };
-        Some(self.sealed_previews("chat", chat, group.as_deref(), Some(&text)))
+        Some(self.sealed_previews("chat", chat, group.as_deref(), Some(&text), None))
     }
 
     /// The previews of a call start (no text; voice or video travels in the push itself).
     pub(crate) fn call_previews(&mut self, chat: &str) -> Value {
-        self.sealed_previews("chat", chat, None, None)
+        self.sealed_previews("chat", chat, None, None, None)
+    }
+
+    /// The post's short text for like and comment notifications ("Anna liked your post" /
+    /// "Sunset at the lake"): its text, an event's or project's title, or "Photo"/"Video" for a
+    /// post with media only. `None` when this device can't read it (the push still goes).
+    pub(crate) fn post_excerpt(&mut self, record: &Value) -> Option<String> {
+        let view = self.post_view(record);
+        if view["body_access"] != "available" {
+            return None;
+        }
+        post_excerpt(&view)
     }
 }
 
@@ -211,6 +249,23 @@ pub fn open_preview(private_key: &str, sealed: &str) -> Result<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn post_excerpts_use_text_title_or_media() {
+        assert_eq!(
+            post_excerpt(&json!({"text":" Sunset "})).as_deref(),
+            Some("Sunset")
+        );
+        assert_eq!(
+            post_excerpt(&json!({"text":null,"item":{"title":"Climbing night"}})).as_deref(),
+            Some("Climbing night")
+        );
+        assert_eq!(
+            post_excerpt(&json!({"text":"","media":[{"kind":"video"}]})).as_deref(),
+            Some("Video")
+        );
+        assert_eq!(post_excerpt(&json!({"text":"","media":[]})), None);
+    }
 
     #[test]
     fn message_texts_follow_the_body_kind() {

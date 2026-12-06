@@ -469,9 +469,11 @@ pub struct Alert<'a> {
     pub macos_only: bool,
     pub expiration: Option<String>,
 }
-/// The payload of [`Alert`] for one device.
+/// The payload of [`Alert`] for one device. The generic text is the alert's title, as on the
+/// web ("New message", "Someone liked your post"); the extension replaces it when it can open the
+/// sealed preview.
 pub fn alert_payload(alert: &Alert<'_>, sealed: Option<&str>) -> Value {
-    let mut aps = json!({"alert": {"body": alert.body}, "sound": "default", "mutable-content": 1});
+    let mut aps = json!({"alert": {"title": alert.body}, "sound": "default", "mutable-content": 1});
     if let Some(thread) = &alert.thread {
         aps["thread-id"] = json!(thread);
     }
@@ -833,7 +835,7 @@ mod tests {
         };
         assert_eq!(
             alert_payload(&alert, Some("SEALED")),
-            json!({"aps":{"alert":{"body":"New message"},"sound":"default","mutable-content":1,"thread-id":"c1"},
+            json!({"aps":{"alert":{"title":"New message"},"sound":"default","mutable-content":1,"thread-id":"c1"},
                    "kind":"message","chat":"c1","group":false,"sealed":"SEALED"})
         );
         assert!(alert_payload(&alert, None).get("sealed").is_none());

@@ -2834,7 +2834,8 @@ App ID `dev.socialhub.app.notifications`; Keychain sharing needs no capability.
 Parity with web (`353a389d`): same switches, note, error text, wording, taps and mute sync; allowed
 differences: APNs + Notification Service Extension + Keychain instead of Web Push + service worker
 + IndexedDB ("On this device" instead of "In this browser"), CallKit on iPhone and iPad, the Watch
-mirroring the iPhone, iOS showing likes and generic texts as the body (the web uses the title).
+mirroring the iPhone. Likes and generic texts are titles on both (fixed 6 Dec 2026, also the
+server's APNs fallback); likes and comments carry the post's excerpt in the body on both.
 
 ## Profiles from a group (6 Dec 2026)
 

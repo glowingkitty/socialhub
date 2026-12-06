@@ -170,7 +170,12 @@ impl<T: Transport> Client<T> {
         let path = format!("/posts/{post_id}/like");
         if like {
             // The author's devices get "Anna liked your post" (docs/specs/push-notifications.md).
-            let previews = self.sealed_previews("post", post_id, None, None);
+            // With the post's excerpt when this device can read it (best effort).
+            let excerpt = self
+                .get(&format!("/posts/{post_id}"))
+                .ok()
+                .and_then(|record| self.post_excerpt(&record));
+            let previews = self.sealed_previews("post", post_id, None, None, excerpt.as_deref());
             self.post_json(&path, json!({"previews": previews}))
         } else {
             self.call("DELETE", &path, None, BTreeMap::new())

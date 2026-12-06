@@ -173,6 +173,11 @@ The core fills them; a missing preview means the generic text for that device.
 
 ### Texts (both apps)
 - 1:1: title "Anna", body text. Group: title "Climbing crew", body "Anna: text".
+- Likes: title "Anna liked your post", body the post's excerpt in quotes (“Sunset at the lake”)
+  when the liker's device could read the post. Comments: title "Anna commented on your post",
+  body the comment text, then a line `On “<post excerpt>”`. The excerpt (`post`, cut to 80
+  characters) is the post's text, an event's or project's title, or "Photo"/"Video".
+- Generic texts are titles (web and Apple alike; the server's APNs fallback too).
 - Generic (can't open): "New message" / "New message in a group", "Incoming call",
   "Missed call", "Someone liked your post", "New comment on your post".
 - Missed call: "Missed voice call from Anna" / "Missed video call from Anna".
@@ -199,7 +204,7 @@ Clarifications made while implementing; they refine the contract above.
 - **Preview text**: the core sends `from` = own private name, else the username; `group` = the
   group's name; `post` is `null` for now (likes and comments don't decrypt the post).
 - **Apple payloads** (all alerts: `sound: default`, `mutable-content: 1`, generic text in
-  `aps.alert.body`, the device's preview in `sealed`):
+  `aps.alert.title`, the device's preview in `sealed`):
   - message: `kind: message`, `chat`, `group`; `thread-id` = chat, collapse id = message id.
   - like: `kind: like`, `post`, `count`; `thread-id` = post, collapse `like:<post>`.
   - comment: `kind: comment`, `post` (root), `comment`; `thread-id` = post, collapse = comment id.

@@ -1,6 +1,6 @@
 {
   "Simulator Target Bundle": "dev.socialhub.app",
-  "aps": {"alert": {"body": "Missed call"}, "sound": "default", "mutable-content": 1, "thread-id": "00000000-0000-4000-8000-000000000001"},
+  "aps": {"alert": {"title": "Missed call"}, "sound": "default", "mutable-content": 1, "thread-id": "00000000-0000-4000-8000-000000000001"},
   "kind": "missed_call",
   "call": "00000000-0000-4000-8000-000000000004",
   "chat": "00000000-0000-4000-8000-000000000001",
