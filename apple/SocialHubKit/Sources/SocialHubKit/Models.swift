@@ -346,16 +346,20 @@ public struct GroupEvent: Codable, Hashable, Sendable {
     /// `joined`: the joiner's own line after an invite link (`via: "link"`; `name` is the name
     /// they gave, for members who don't know them; docs/specs/group-invite-links.md).
     /// `timer`: the chat's disappearing-messages setting changed (`seconds`, 0 = off; one-to-one
-    /// chats too; docs/specs/disappearing-messages.md, Disappearing.swift).
-    public enum Kind: String, Codable, Sendable { case created, added, removed, left, renamed, photo, photo_removed, admin, joined, timer }
+    /// chats too; docs/specs/disappearing-messages.md, Disappearing.swift). `cleared` (any chat):
+    /// someone cleared it for everyone up to `through` (docs/specs/chat-clear.md).
+    public enum Kind: String, Codable, Sendable { case created, added, removed, left, renamed, photo, photo_removed, admin, joined, timer, cleared }
     public var type: Kind
     public var ids: [String]?
     public var name: String?
     public var admin: Bool?
     public var via: String?
     public var seconds: Int?
-    public init(type: Kind, ids: [String]? = nil, name: String? = nil, admin: Bool? = nil, via: String? = nil, seconds: Int? = nil) {
+    public var through: Int?
+    public init(type: Kind, ids: [String]? = nil, name: String? = nil, admin: Bool? = nil, via: String? = nil, seconds: Int? = nil,
+                through: Int? = nil) {
         self.type = type; self.ids = ids; self.name = name; self.admin = admin; self.via = via; self.seconds = seconds
+        self.through = through
     }
 }
 

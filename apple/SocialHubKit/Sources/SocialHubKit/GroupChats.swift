@@ -106,6 +106,7 @@ public enum GroupChats {
         case .removed: return "\(who) removed \(names(ids, name: name))"
         case .left: return "\(who) left"
         case .renamed: return "\(who) renamed the group to \u{201C}\(event.name ?? "")\u{201D}"
+        case .cleared: return "\(who) cleared the chat"
         case .photo: return "\(who) changed the group photo"
         case .photo_removed: return "\(who) removed the group photo"
         case .admin:

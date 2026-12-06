@@ -1585,6 +1585,14 @@ public final class LiveSession {
     }
 
     public func messageAction(_ action: ChatMessageAction, in chatId: String) async throws {
+        if case .clear = action {
+            // "Clear chat" is for everyone in the chat, on all their devices (core op
+            // `chat_clear`, docs/specs/chat-clear.md; web real.ts `chats.clear`).
+            _ = try await call("chat_clear", ["id": .string(chatId)])
+            try await readChat(chatId)
+            onChange?()
+            return
+        }
         _ = try await call("chat_message_action", ["id": .string(chatId), "action": action.wire])
         try await readChat(chatId)
         onChange?()

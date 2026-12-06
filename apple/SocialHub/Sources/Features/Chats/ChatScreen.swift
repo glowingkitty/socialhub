@@ -653,10 +653,11 @@ struct ChatMessageLog: View {
                             CallLineView(message: message)
                                 .blur(radius: focusedMessage == nil ? 0 : 7)
                         } else if let system = message.system {
-                            // Group events: a centred line (web `.system-line`).
+                            // Group events and the clear line: a centred line (web `.system-line`).
                             HStack(spacing: 6) {
                                 Text(GroupChats.systemText(system, authorId: message.authorId, connected: { model.person($0)?.connected == true }) { model.person($0)?.name ?? "Someone" })
-                                Text(message.time).opacity(0.75)
+                                // "Marco cleared the chat · 17:20" (web `[data-system="cleared"]`).
+                                Text(system.type == .cleared ? "· \(message.time)" : message.time).opacity(0.75)
                             }
                             .font(.lexend(11.5))
                             .foregroundStyle(theme.muted)

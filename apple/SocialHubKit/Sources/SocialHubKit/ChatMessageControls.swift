@@ -134,7 +134,15 @@ extension Conversation {
         }
         switch action {
         case let .hide(ids): messages.removeAll { ids.contains($0.id) }
-        case let .clear(sequence): messages.removeAll { ($0.details?.sequence ?? 0) <= sequence }
+        case let .clear(sequence):
+            // For everyone (docs/specs/chat-clear.md): the messages go, a clear line stays.
+            messages.removeAll { ($0.details?.sequence ?? 0) <= sequence }
+            var line = ChatMessages.make(text: "")
+            line.system = GroupEvent(type: .cleared, through: sequence)
+            var detail = ChatMessageDetails()
+            detail.sequence = Int(Date().timeIntervalSince1970 * 1000)
+            line.details = detail
+            messages.append(line)
         case let .edit(id, text):
             update(id) {
                 $0.text = text

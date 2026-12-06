@@ -67,16 +67,19 @@ final class ChatInfoUITests: SocialHubUITestCase {
         }
     }
 
-    func testClearChatAsksFirstAndReturnsToTheChat() {
+    func testClearChatAsksFirstClearsForEveryoneAndLeavesALine() {
         let app = launch(section: "chats")
         openChat(app, "christopher")
         openInfo(app)
         app.buttons["chat-info-clear"].tap()
-        waitFor(app.staticTexts["Clear this chat for you on all your devices?"])
+        waitFor(app.staticTexts["Clear this chat for everyone? Messages will be deleted on all devices of everyone in this chat."])
         snapshot(app, "\(device)-light-chat-info-clear-confirmation")
-        app.buttons.matching(NSPredicate(format: "label == 'Clear chat' AND identifier != 'chat-info-clear'")).firstMatch.tap()
+        app.buttons["Clear for everyone"].tap()
         XCTAssertTrue(any(app, "chat-info").waitForNonExistence(timeout: 5))
         waitFor(any(app, "chat-messages"))
+        // web chat-info.spec.ts: "You cleared the chat · <time>".
+        waitFor(app.staticTexts["You cleared the chat"])
+        snapshot(app, "\(device)-light-chat-cleared-line")
     }
 
     func testBlockFromInfoThenUnblockInSettings() {

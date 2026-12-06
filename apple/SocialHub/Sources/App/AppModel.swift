@@ -375,6 +375,7 @@ final class AppModel: DemoStateHolder {
         let added = state.conversations.filter { $0.enrolling == true }.map(\.id)
             .filter { id in next.conversations.first(where: { $0.id == id })?.enrolling != true }
         if next != state { state = next }
+        ChatMediaCache.shared.prune(state.conversations)
         scheduleChatListSave()
         // This device was just added to a chat: what failed while it waited is sent now.
         for id in added { retryAfterEnrollment(in: id) }
