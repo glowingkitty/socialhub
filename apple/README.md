@@ -335,6 +335,17 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `group-join-full-preview`, matching the web states in `frontend/scripts/apple-reference.mjs`.
   Not run on the Mac.
 - dSYMs of every TestFlight build are kept on the Mac in `~/SocialHub-dSYMs/<build>/`.
+- Chat camera (6 Dec 2026, owner request; web `ChatCamera.tsx`, `chat-camera.spec.ts`): the composer
+  gets a camera button between the emoji toggle and the microphone (Signal's layout; hidden while
+  typing or recording, hidden without a camera). iPhone and iPad open the system camera (photo,
+  video, front/back, flash; the OS-owned flow the post composer uses), the Mac an in-app camera
+  (`ChatCamera.swift`: tap for a photo, hold or Video mode to record, switch cameras). The result
+  goes into the media composer and the normal encrypted send path; camera or microphone refused:
+  a clear message (a video without microphone is recorded silent, and says so). Tests:
+  `ChatCameraUITests` (`-SHTestChatCamera`: the simulator has no camera). Parity differences, all
+  allowed: system camera UI on iPhone/iPad (OS-owned flow, replaces the web's in-app view); no
+  flash on a Mac (no torch hardware); permission prompts are the system's. Not compiled or run
+  yet: Mac build via the release queue, then a simulator check.
 
 
 - Community spaces and events, honest empty texts (5 Dec 2026, owner request; web `f2da476`,
