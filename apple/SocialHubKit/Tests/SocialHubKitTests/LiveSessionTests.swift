@@ -11,6 +11,10 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     private var journal: JSONValue?
     private var masterKey: String?
     var failing: [String: String] = [:]
+    /// Holds `chat_send` until it returns (LiveSendingTests: the bubble before the core answers).
+    var sendGate: (@Sendable () async -> Void)?
+    /// `chat_send` puts the message into `messages` like the server does (under its `message_id`).
+    var echoSends = true
 
     // Server state the tests change between polls.
     var account: JSONValue = ["id": "me1", "username": .null]
@@ -113,7 +117,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     }
 
     func call(_ op: String, _ args: JSONValue, bytes: Data?) async throws -> JSONValue {
-        try lock.withLock {
+        if op == "chat_send", let gate = sendGate { await gate() }
+        return try lock.withLock {
             calls.append((op, args, bytes))
             journal = ["api_url": .string(apiURL), "after": .string(op), "n": .number(Double(calls.count))]
             if let error = failing[op] { throw CoreError(error) }
@@ -265,7 +270,14 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "chat_send":
                 // The core ends the chat's manual reminder after a reply.
                 reminderRecord[args["id"].string ?? ""] = nil
-                return ["ok": true]
+                let id = args["message_id"].string ?? UUID().uuidString.lowercased()
+                if echoSends {
+                    messages[args["id"].string ?? "", default: []].append(
+                        ["id": .string(id), "sender": "ari", "sender_id": "me1", "text": args["text"],
+                         "attachment": args["filename"], "sticker": args["sticker"],
+                         "created_at": "2026-12-06T16:00:00Z", "sequence": .number(Double((messages[args["id"].string ?? ""]?.count ?? 0) + 1))])
+                }
+                return ["id": .string(id)]
             case "chat_delete":
                 // The server leaves the chat out of the list; the core drops its reminder.
                 let id = args["id"].string ?? ""
@@ -856,8 +868,12 @@ final class LiveSessionTests: XCTestCase {
         XCTAssertEqual(bridge.args(of: "chat_send")?["filename"], "plan.pdf")
         XCTAssertEqual(bridge.args(of: "chat_messages")?["archive"], true)
         let messages = session.chat("c1")?.messages ?? []
-        XCTAssertEqual(messages.map(\.authorId), ["acct:p2", "me"])
-        XCTAssertEqual(messages.last?.displayText, "File: plan.pdf")
+        // The sent message is the server's copy now (read back under the same id).
+        XCTAssertEqual(messages.map(\.authorId), ["acct:p2", "me", "me"])
+        XCTAssertEqual(messages[1].displayText, "File: plan.pdf")
+        XCTAssertEqual(messages.last?.displayText, "Here\nFile: plan.pdf")
+        XCTAssertNil(messages.last?.upload)
+        XCTAssertEqual(messages.last?.id, bridge.args(of: "chat_send")?["message_id"].string)
 
         do {
             try await session.send("big", in: "c1", file: ("big.bin", Data(count: LiveSession.attachmentLimit + 1)))

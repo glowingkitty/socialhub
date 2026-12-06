@@ -17,6 +17,11 @@ struct QueuedSend: Equatable, Sendable {
     var createdAt: String
 }
 
+extension QueuedSend {
+    /// Sent with this id when it is the bubble's (a UUID; LiveSending.swift).
+    var messageId: String? { id.hasPrefix("queued-") ? nil : id }
+}
+
 extension LiveSession {
     /// Chats with a text waiting for this device to be added.
     public var waitingToSend: Set<String> { Set(queuedSends.keys) }
@@ -25,8 +30,8 @@ extension LiveSession {
     public static let enrolmentWaitNotice =
         "This device is still being added to this chat. Your message is sent by itself as soon as it’s added."
 
-    func queueSend(_ text: String, in chatId: String, replyTo: String?, linkPreview: ChatLinkPreview?) {
-        queuedSends[chatId, default: []].append(QueuedSend(id: "queued-\(UUID().uuidString)", text: text, replyTo: replyTo,
+    func queueSend(_ text: String, in chatId: String, replyTo: String?, linkPreview: ChatLinkPreview?, id: String? = nil) {
+        queuedSends[chatId, default: []].append(QueuedSend(id: id ?? "queued-\(UUID().uuidString)", text: text, replyTo: replyTo,
                                                            linkPreview: linkPreview, createdAt: ChatActions.iso(Date())))
         if let index = chats.firstIndex(where: { $0.id == chatId }) {
             if chats[index].enrolling != true { chats[index].enrolling = true }
@@ -40,8 +45,10 @@ extension LiveSession {
 
     /// The waiting texts as own messages at the end of the chat.
     func queuedMessages(_ chatId: String) -> [LiveMessage] {
-        (queuedSends[chatId] ?? []).map {
-            LiveMessage(id: $0.id, authorId: "me", sender: username, text: $0.text, createdAt: $0.createdAt, attachment: nil)
+        (queuedSends[chatId] ?? []).map { queued -> LiveMessage in
+            var message = LiveMessage(id: queued.id, authorId: "me", sender: username, text: queued.text, createdAt: queued.createdAt, attachment: nil)
+            message.upload = MessageUpload(phase: .sending)
+            return message
         }
     }
 
@@ -76,7 +83,8 @@ extension LiveSession {
         while let next = queuedSends[chatId]?.first {
             let args: JSONValue = ["id": .string(chatId), "text": .string(next.text),
                                    "reply_to": next.replyTo.map(JSONValue.string) ?? .null,
-                                   "link_preview": next.linkPreview?.wire ?? .null]
+                                   "link_preview": next.linkPreview?.wire ?? .null,
+                                   "message_id": next.messageId.map(JSONValue.string) ?? .null]
             do { try await call("chat_send", args) } catch { return }
             queuedSends[chatId]?.removeFirst()
             if queuedSends[chatId]?.isEmpty == true { queuedSends[chatId] = nil }

@@ -102,8 +102,12 @@ export interface ChatMedia {
 }
 /** Made on a device with the app (docs/specs/voice-transcription.md); `lang` is a BCP 47 tag. */
 export interface VoiceTranscript { text: string; lang?: string }
-/** The sender's own message while its media uploads: progress, or failed with a retry. */
-export interface MessageUpload { phase: "preparing" | "uploading" | "sending" | "failed"; done: number; total: number; error?: string }
+/**
+ * The sender's own message until the server's copy is back on this device: media progress, "sending",
+ * "sent" (the server has it; its copy is read back next) or "failed" with a retry
+ * (docs/specs/chat-sending.md).
+ */
+export interface MessageUpload { phase: "preparing" | "uploading" | "sending" | "sent" | "failed"; done: number; total: number; error?: string }
 /** A call in the chat history (docs/specs/calls.md). `outgoing`: this account called. */
 export interface CallRecord { media: "audio" | "video"; outcome: "started" | "completed" | "declined" | "missed" | "cancelled" | "busy" | "failed"; seconds: number; outgoing: boolean }
 /**

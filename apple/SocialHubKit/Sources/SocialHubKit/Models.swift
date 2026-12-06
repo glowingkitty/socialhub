@@ -411,7 +411,8 @@ public struct ChatMedia: Codable, Hashable, Sendable {
 
 /// The sender's own message while its media uploads (web `MessageUpload`).
 public struct MessageUpload: Codable, Hashable, Sendable {
-    public enum Phase: String, Codable, Sendable { case preparing, uploading, sending, failed }
+    /// `sent`: the server has it; its copy is read back next (docs/specs/chat-sending.md).
+    public enum Phase: String, Codable, Sendable { case preparing, uploading, sending, sent, failed }
     public var phase: Phase
     public var done: Int
     public var total: Int

@@ -110,6 +110,9 @@ public struct LiveMessage: Identifiable, Equatable, Sendable {
     public var callTranscript: CallTranscriptRecord? = nil
 
     public var details: ChatMessageDetails? = nil
+    /// Only on the sender's device until the server's copy is read back: sending, sent or failed
+    /// (docs/specs/chat-sending.md).
+    public var upload: MessageUpload? = nil
 
     /// Bubble text: the message and, for a file, its name.
     public var displayText: String {
@@ -332,6 +335,8 @@ public final class LiveSession {
     /// Texts sent while this device was still being added to the chat: sent by themselves once
     /// it was added (LiveEnrolment.swift).
     @ObservationIgnored var queuedSends: [String: [QueuedSend]] = [:]
+    /// Texts and stickers on their way, in the order sent (LiveSending.swift).
+    @ObservationIgnored var pendingSends: [PendingSend] = []
     @ObservationIgnored var lastEnrolPass: Date = .distantPast
     @ObservationIgnored var enrolRunning = false
     /// The last join-request pass per group chat (LiveGroupLinks.swift `handleJoinRequests`).
@@ -482,6 +487,7 @@ public final class LiveSession {
         loadedChats = []
         chatMaintenance = [:]
         queuedSends = [:]
+        pendingSends = []
         lastEnrolPass = .distantPast
         lastJoinPass = [:]
         joinRequests = [:]
@@ -1245,8 +1251,12 @@ public final class LiveSession {
                                details: ChatMessageDetails(wire: message, personId: personId))
         }
         loadedChats.insert(id)
-        // Texts waiting for this device to be added show at the end (LiveEnrolment.swift).
-        let shown = messages + queuedMessages(id)
+        // Own messages on their way stay at the end until the server's copy (same id) is here,
+        // which then takes their place (LiveSending.swift); texts waiting for this device to be
+        // added follow (LiveEnrolment.swift).
+        let arrived = Set(messages.map(\.id))
+        pendingSends.removeAll { $0.chatId == id && arrived.contains($0.message.id) }
+        let shown = messages + queuedMessages(id) + pendingMessages(id)
         if chats[index].previewOnly == true {
             // The cached last message gives way to the real history (never "new" messages).
             chats[index].previewOnly = nil
@@ -1471,12 +1481,13 @@ public final class LiveSession {
 
     /// A sticker from the app's packs: its id and description travel inside the encrypted
     /// message ("Sticker: …" for previews); accounts and guests alike (web real.ts `sendSticker`).
-    public func sendSticker(_ sticker: MessageSticker, in chatId: String) async throws {
-        try await call("chat_send", ["id": .string(chatId), "text": .string(""),
-                                     "sticker": ["id": .string(sticker.id), "alt": .string(sticker.alt)]])
-        if let index = chats.firstIndex(where: { $0.id == chatId }) { chats[index].waitingSince = nil }
-        if phase == .signedIn { reminders[chatId] = nil }
-        try? await readChat(chatId)
+    /// A sticker message: in the chat at once, like a text (LiveSending.swift).
+    public func sendSticker(_ sticker: MessageSticker, in chatId: String, messageId: String = LiveSession.newMessageId()) async throws {
+        var message = LiveMessage(id: messageId, authorId: "me", sender: username, text: "Sticker: \(sticker.alt)",
+                                  createdAt: ChatActions.iso(Date()), attachment: nil)
+        message.stickerId = sticker.id
+        message.ownSticker = sticker
+        try await begin(PendingSend(chatId: chatId, message: message, sticker: sticker))
     }
 
     /// A part of a received own-pack sticker, decrypted from the message (`main` is its `media`).
@@ -1484,33 +1495,26 @@ public final class LiveSession {
         try await client.chatSticker(chat: chatId, message: message, part: part == .main ? "media" : part.rawValue)
     }
 
-    /// Sends text, or (accounts only) a file of at most 4 MiB.
+    /// Sends text, or (accounts only) a file of at most 4 MiB. The message is in the chat before
+    /// anything is encrypted or sent ("Sending…"), under the id it is sent with; the server's copy
+    /// takes its place. Throws (and the bubble says "Not sent · Retry") when it couldn't be sent.
     public func send(_ text: String, in chatId: String, file: (name: String, bytes: Data)? = nil,
-                     replyTo: String? = nil, linkPreview: ChatLinkPreview? = nil) async throws {
+                     replyTo: String? = nil, linkPreview: ChatLinkPreview? = nil,
+                     messageId: String = LiveSession.newMessageId()) async throws {
         if let file {
             // Guests never reach the core with a file (the server refuses them as well).
             guard phase == .signedIn else { throw CoreError.accountRequired }
             guard file.bytes.count <= Self.attachmentLimit else { throw CoreError("attachment_too_large") }
         }
-        var args: JSONValue = ["id": .string(chatId), "text": .string(text), "reply_to": replyTo.map(JSONValue.string) ?? .null,
-                               "link_preview": linkPreview?.wire ?? .null]
-        if let file, case .object(var object) = args {
-            object["filename"] = .string(file.name)
-            args = .object(object)
+        var message = LiveMessage(id: messageId, authorId: "me", sender: username, text: text,
+                                  createdAt: ChatActions.iso(Date()), attachment: file?.name)
+        if replyTo != nil || linkPreview != nil {
+            var details = ChatMessageDetails()
+            details.replyTo = replyTo
+            details.linkPreview = linkPreview
+            message.details = details
         }
-        do {
-            try await call("chat_send", args, bytes: file?.bytes)
-        } catch let error as CoreError where file == nil && error.raw.contains("device_enrollment_pending") {
-            // Not an error for the person: it goes out once this device was added (LiveEnrolment).
-            queueSend(text, in: chatId, replyTo: replyTo, linkPreview: linkPreview)
-            return
-        }
-        // You replied: the wait ends at once (the server agrees on the next refresh), and the
-        // core has ended this chat's manual reminder on every device.
-        if let index = chats.firstIndex(where: { $0.id == chatId }) { chats[index].waitingSince = nil }
-        if phase == .signedIn { reminders[chatId] = nil }
-        try? await readChat(chatId)
-        onChange?()
+        try await begin(PendingSend(chatId: chatId, message: message, file: file, replyTo: replyTo, linkPreview: linkPreview))
     }
 
     public func messageAction(_ action: ChatMessageAction, in chatId: String) async throws {
@@ -1629,6 +1633,7 @@ public final class LiveSession {
         loadedChats = []
         chatMaintenance = [:]
         queuedSends = [:]
+        pendingSends = []
         lastEnrolPass = .distantPast
         people = []
         chats = []

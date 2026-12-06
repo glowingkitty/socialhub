@@ -110,7 +110,8 @@ extension LiveSession {
         let cached = chats.map { chat -> ChatListSnapshot.CachedChat in
             let row = rows[chat.id]
             chat.personIds.forEach { partners.insert($0) }
-            let last = chat.messages.last.map {
+            // Never a message still on its way (it isn't the server's yet).
+            let last = chat.messages.last(where: { $0.upload == nil }).map {
                 ChatListSnapshot.CachedMessage(id: $0.id, authorId: $0.authorId, sender: $0.sender, text: $0.text, createdAt: $0.createdAt,
                                                attachment: $0.attachment, system: $0.system, media: $0.media, stickerId: $0.stickerId,
                                                call: $0.call)

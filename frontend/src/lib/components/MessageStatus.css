@@ -1,0 +1,22 @@
+.message-status[data-component="MessageStatus"] {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  margin: -0.15rem 0.35rem 0.35rem auto;
+  color: var(--muted);
+  font-size: 0.72rem;
+  line-height: 1.2;
+  text-align: right;
+}
+.message-status.failed[data-component="MessageStatus"] button {
+  padding: 0.15rem 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.message-status.failed[data-component="MessageStatus"] small {
+  max-width: 16rem;
+  color: var(--muted);
+}

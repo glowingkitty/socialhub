@@ -85,9 +85,12 @@ import { chatCandidates } from "#lib/chat-candidates";
 import { encryptionSentence, UPGRADE_HINT } from "#lib/encryption-label";
 import { chatListLoading } from "#lib/chat-list-status";
 import ChatListSkeleton from "#lib/components/ChatListSkeleton";
+import MessageStatus from "#lib/components/MessageStatus";
 
 /** Prepared items of the sender's own messages still sending (for Retry), by message id. */
 const sendingMedia = new Map<string, { chatId: string; text: string; items: ChatItem[]; expiry?: ChatMediaPolicy; replyTo?: string }>();
+/** Text and sticker messages on their way, by their local id (= the message's id). */
+const sendingText = new Map<string, { chatId: string; text: string; file?: File; replyTo?: string; linkPreview?: LinkPreview; sticker?: import("#lib/types").MessageSticker }>();
 interface Props {
   initialSelectedId?: string;
   inShell?: boolean;
@@ -324,27 +327,53 @@ export default function ChatsPage({
     saveDemo();
   }
 
-  async function sendRemote(text: string, file?: File, linkPreview?: LinkPreview) {
+  /**
+   * The message is in the chat the moment Send is tapped ("Sending…"), under the id the core then
+   * sends it with; the server's copy takes the bubble's place (docs/specs/chat-sending.md).
+   */
+  function sendRemote(text: string, file?: File, linkPreview?: LinkPreview, sticker?: import("#lib/types").MessageSticker) {
     if (!selected || !remoteChats) return;
+    const id = crypto.randomUUID();
+    const replyTo = sticker ? undefined : state.reply?.id;
+    const now = new Date();
+    performance.mark(`socialhub:send:${id}`);
+    selected.messages = [...selected.messages, {
+      id, authorId: "me", text: sticker ? `Sticker: ${sticker.alt}` : text, replyTo, linkPreview, sticker,
+      ...(file ? { attachment: file.name } : {}),
+      time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), sentAt: now.toISOString(),
+      upload: { phase: "sending", done: 0, total: 0 },
+    }];
+    if (!sticker) state.reply = null;
+    sendingText.set(id, { chatId: selected.id, text, file, replyTo, linkPreview, sticker });
+    void deliver(id);
+  }
+
+  /** Send (or Retry) one text or sticker message; its bubble shows where it is. */
+  async function deliver(id: string) {
+    const job = sendingText.get(id);
+    const chat = demo.conversations.find((entry) => entry.id === job?.chatId);
+    if (!job || !chat || !remoteChats) return;
+    const patch = (upload: Message["upload"]) => {
+      chat.messages = chat.messages.map((m) => (m.id === id ? { ...m, upload } : m));
+    };
+    patch({ phase: "sending", done: 0, total: 0 });
     try {
-      await remoteChats.send(selected.id, text, file, state.reply?.id, linkPreview);
-      state.reply = null;
+      if (job.sticker) await remoteChats.sendSticker?.(job.chatId, job.sticker, id);
+      else await remoteChats.send(job.chatId, job.text, job.file, job.replyTo, job.linkPreview, id);
+      sendingText.delete(id);
+      // Only if the server's copy isn't here yet (a poll may have brought it already).
+      if (chat.messages.find((m) => m.id === id)?.upload) patch({ phase: "sent", done: 0, total: 0 });
+      void remoteChats.read(job.chatId).catch((error: Error) => notify(error.message));
     } catch (error) {
-      notify(friendlyError(error, (error as Error).message));
-      throw error;
+      const reason = friendlyError(error, (error as Error).message);
+      patch({ phase: "failed", done: 0, total: 0, error: reason });
     }
-    void remoteChats.read(selected.id).catch((error: Error) => notify(error.message));
   }
 
   /** Accounts and guests online: the sticker's id goes encrypted; the chat refreshes after. */
-  async function sendSticker(sticker: import("#lib/types").MessageSticker) {
+  function sendSticker(sticker: import("#lib/types").MessageSticker) {
     if (!selected || !remoteChats?.sendSticker) return;
-    try {
-      await remoteChats.sendSticker(selected.id, sticker);
-      await remoteChats.read(selected.id);
-    } catch (error) {
-      notify(friendlyError(error, "The sticker couldn’t be sent. Try again."));
-    }
+    sendRemote("", undefined, undefined, sticker);
   }
 
   /**
@@ -475,6 +504,9 @@ export default function ChatsPage({
     ...selected.messages.filter(message => !message.system && !message.call).map(message => message.authorId),
   ].filter(id => id !== "me")) : undefined;
   const checked = selected?.messages.filter(({ id }) => state.checked?.includes(id)) ?? [];
+  /** "Sent" goes under the newest own message the server has. */
+  const lastOwnSent = [...(selected?.messages ?? [])].reverse().find((m) => m.authorId === "me" && !m.system && !m.call
+    && (!m.upload || m.upload.phase === "sent"))?.id;
   const quoted = state.reply && selected?.messages.find(({ id }) => id === state.reply?.id);
 
   function jump(message: string) {
@@ -1129,6 +1161,16 @@ export default function ChatsPage({
                         authorColor={authorColors?.get(message.authorId)}
                         onAuthor={author ? () => openPersonProfile(message.authorId) : undefined}
                       ></MessageBubble>
+                      {remoteChats && message.authorId === "me" ? (() => {
+                        // Media show their own progress and retry in the grid.
+                        const phase = message.upload?.phase;
+                        if (phase === "failed" && !message.media?.length) {
+                          return <MessageStatus state="failed" reason={message.upload?.error} onRetry={() => void deliver(message.id)} />;
+                        }
+                        if (phase === "sending" && !message.media?.length) return <MessageStatus state="sending" />;
+                        if ((!phase || phase === "sent") && message.id === lastOwnSent) return <MessageStatus state="sent" />;
+                        return null;
+                      })() : null}
                       {message.attachment && remoteChats ? (
                         <button className="button outline" onClick={() => {
                           void remoteChats.download(selected.id, message.id, message.attachment!)

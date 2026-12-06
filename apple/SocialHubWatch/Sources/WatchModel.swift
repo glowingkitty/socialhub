@@ -822,20 +822,25 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         guard !clean.isEmpty, clean.utf8.count <= 4_000 else { return }
         guard await requireProfile(.chat) else { return }
         if let live {
-            do { try await live.send(clean, in: id); mirrorLive() } catch {
-                notice = CoreErrors.message(error, fallback: "Couldn’t send the message. Try again.")
-            }
+            // In the chat at once; a failure shows "Not sent · Retry" under it (LiveSending.swift).
+            try? await live.send(clean, in: id)
+            mirrorLive()
             return
         }
         state.sendMessage(ChatMessages.make(text: clean), to: id)
     }
 
+    /// "Not sent · Retry": the same message again.
+    func retrySend(_ messageId: String, in chatId: String) async {
+        try? await live?.retrySend(messageId)
+        mirrorLive()
+    }
+
     func sendSticker(_ sticker: MessageSticker, in id: String) async {
         guard await requireProfile(.chat) else { return }
         if let live {
-            do { try await live.sendSticker(sticker, in: id); mirrorLive() } catch {
-                notice = CoreErrors.message(error, fallback: "The sticker couldn’t be sent. Try again.")
-            }
+            try? await live.sendSticker(sticker, in: id)
+            mirrorLive()
             return
         }
         state.sendMessage(ChatMessages.make(text: ChatMessages.stickerText(sticker), sticker: sticker), to: id)

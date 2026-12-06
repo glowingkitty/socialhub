@@ -68,12 +68,9 @@ extension AppModel {
         // from its own packs (StickerCatalog). Before 29 Nov 2026 only its text was sent.
         if guest.isLive, let live = guest.live {
             Task { @MainActor in
-                do {
-                    try await live.sendSticker(sticker, in: conversationId)
-                    mirrorLive()
-                } catch {
-                    notify(CoreErrors.message(error, fallback: "The sticker couldn’t be sent. Try again."))
-                }
+                // In the chat at once; a failure shows "Not sent · Retry" under it (LiveSending.swift).
+                try? await live.sendSticker(sticker, in: conversationId)
+                mirrorLive()
             }
             return
         }
@@ -158,23 +155,40 @@ extension AppModel {
         }
     }
 
-    /// Sends text (and for accounts a file) through the core, then shows the new message.
+    /// Sends text (and for accounts a file) through the core. The message is in the chat at once
+    /// ("Sending…"); a failure shows "Not sent · Retry" under it (docs/specs/chat-sending.md).
     func sendLive(_ text: String, in conversationId: String, file: URL? = nil, replyTo: String? = nil,
                   linkPreview: ChatLinkPreview? = nil) {
         guard let live = guest.live else { return }
+        var attachment: (name: String, bytes: Data)?
+        if let file {
+            let scoped = file.startAccessingSecurityScopedResource()
+            defer { if scoped { file.stopAccessingSecurityScopedResource() } }
+            guard let bytes = try? Data(contentsOf: file) else {
+                notify("This file couldn’t be read.")
+                return
+            }
+            attachment = (file.lastPathComponent, bytes)
+        }
         Task { @MainActor in
             do {
-                var attachment: (name: String, bytes: Data)?
-                if let file {
-                    let scoped = file.startAccessingSecurityScopedResource()
-                    defer { if scoped { file.stopAccessingSecurityScopedResource() } }
-                    attachment = (file.lastPathComponent, try Data(contentsOf: file))
-                }
                 try await live.send(text, in: conversationId, file: attachment, replyTo: replyTo, linkPreview: linkPreview)
-                mirrorLive()
-            } catch {
+            } catch let error as CoreError where error.raw == CoreError.accountRequired.raw || error.raw == "attachment_too_large" {
+                // Refused before it was shown: say why.
                 notify(CoreErrors.message(error, fallback: "Couldn’t send the message. Try again."))
+            } catch {
+                // The bubble says "Not sent · Retry" with the reason.
             }
+            mirrorLive()
+        }
+    }
+
+    /// "Not sent · Retry" under a text or sticker: the same message again.
+    func retryLive(_ id: String, in conversationId: String) {
+        guard let live = guest.live else { return }
+        Task { @MainActor in
+            try? await live.retrySend(id)
+            mirrorLive()
         }
     }
 

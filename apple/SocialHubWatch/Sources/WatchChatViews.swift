@@ -90,8 +90,11 @@ struct ChatScreen: View {
                         .accessibilityIdentifier("watch-chat-encryption")
                         .accessibilityValue(EncryptionLabel.state(postQuantum: pq))
                 }
+                // "Sent" under the newest own message the server has (docs/specs/chat-sending.md).
+                let lastSent = chat?.messages.last { $0.authorId == "me" && $0.system == nil && $0.call == nil
+                    && ($0.upload == nil || $0.upload?.phase == .sent) }?.id
                 ForEach(chat?.messages ?? []) { message in
-                    MessageBubble(message: message, chatId: id, group: chat?.group != nil)
+                    MessageBubble(message: message, chatId: id, group: chat?.group != nil, lastSent: message.id == lastSent)
                 }
             }
             .padding(.bottom, 4)
@@ -153,6 +156,7 @@ struct MessageBubble: View {
     let message: Message
     let chatId: String
     let group: Bool
+    var lastSent = false
 
     var body: some View {
         let mine = message.authorId == "me"
@@ -208,6 +212,28 @@ struct MessageBubble: View {
             .frame(maxWidth: 160, alignment: mine ? .trailing : .leading)
             .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
             .accessibilityElement(children: group && !mine ? .contain : .combine)
+            if mine, model.live != nil { status }
+        }
+    }
+
+    /// "Sending…", "Sent" or "Not sent · Retry" under an own message (iOS MessageStatusLine).
+    @ViewBuilder private var status: some View {
+        let phase = message.upload?.phase
+        if phase == .failed {
+            Button { Task { await model.retrySend(message.id, in: chatId) } } label: {
+                Text("Not sent · Retry").font(WatchFont.lexend(11, .bold)).foregroundStyle(WatchColor.accent)
+            }
+            .buttonStyle(.plain)
+            .frame(maxWidth: .infinity, alignment: .trailing)
+            .accessibilityIdentifier("watch-message-retry")
+        } else if phase == .sending || phase == .uploading || phase == .preparing {
+            Text("Sending…").font(WatchFont.lexend(10, .medium)).foregroundStyle(WatchColor.muted)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .accessibilityIdentifier("watch-message-sending")
+        } else if lastSent {
+            Text("Sent").font(WatchFont.lexend(10, .medium)).foregroundStyle(WatchColor.muted)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .accessibilityIdentifier("watch-message-sent")
         }
     }
 }

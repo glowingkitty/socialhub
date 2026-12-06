@@ -52,6 +52,7 @@ extension LiveMessage {
         message.call = call
         message.callTranscript = callTranscript
         message.details = details
+        message.upload = upload
         return message
     }
 }
@@ -82,8 +83,10 @@ public enum LiveMirror {
                 unread += max(0, after - before)
             }
             if chat.id == openChatId { unread = 0 }
-            // The sender's own photos and videos still uploading stay at the end until sent.
-            let sending = old?.messages.filter { $0.upload != nil } ?? []
+            // The sender's own photos and videos still uploading (the app's `sending-…` bubbles) stay
+            // at the end until sent; texts on their way come with the session's messages.
+            let ids = Set(messages.map(\.id))
+            let sending = old?.messages.filter { $0.upload != nil && $0.id.hasPrefix("sending-") && !ids.contains($0.id) } ?? []
             return Conversation(id: chat.id, personIds: chat.personIds, title: chat.title, unread: unread,
                                 messages: messages + sending, pinned: old?.pinned, archived: old?.archived,
                                 mutedUntil: chat.mutedSynced ? chat.mutedUntil : old?.mutedUntil,

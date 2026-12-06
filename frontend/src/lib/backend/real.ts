@@ -973,9 +973,11 @@ async function readChat(id: string) {
     // Group events name people by account id; the app uses its own person ids.
     ...(message.system ? { system: { ...message.system, ids: message.system.ids?.map(personId) } } : {}),
   }));
-  // Own messages still uploading stay at the end until the server has them.
-  const sending = chat.messages.filter((message) => message.upload);
-  const known = chat.messages.filter((message) => !message.upload);
+  // Own messages still sending stay at the end until the server has them; then the server's copy
+  // (same id) takes the bubble's place: no second bubble, no new element (docs/specs/chat-sending.md).
+  const arrived = new Set(messages.map((message) => message.id));
+  const sending = chat.messages.filter((message) => message.upload && !arrived.has(message.id));
+  const known = chat.messages.filter((message) => !message.upload || arrived.has(message.id));
   if (messages.length !== known.length || messages.some((message, index) => JSON.stringify(known[index]) !== JSON.stringify(message))) {
     const fresh = messages.slice(known.length);
     chat.messages = [...messages, ...sending];
@@ -2167,11 +2169,11 @@ const realBackend: Backend = {
       await core("chat_mute", { id, until });
     },
     read: readChat,
-    async send(id, text, file, replyTo, preview) {
+    async send(id, text, file, replyTo, preview, messageId) {
       // Files are for accounts only (the server refuses guest uploads as well).
       if (file && session.phase !== "signed_in") throw new Error("account_required");
       if (file && file.size > 4 * 1024 * 1024) throw new Error("The attachment is larger than 4 MiB.");
-      await core("chat_send", { id, text, filename: file?.name, reply_to: replyTo, link_preview: preview }, await file?.arrayBuffer());
+      await core("chat_send", { id, text, filename: file?.name, reply_to: replyTo, link_preview: preview, message_id: messageId }, await file?.arrayBuffer());
       // You replied: the wait ends here at once (the server agrees on the next refresh), and the
       // core has ended this chat's manual reminder on every device.
       const chat = demo.conversations.find((entry) => entry.id === id);
@@ -2211,8 +2213,8 @@ const realBackend: Backend = {
       if (chat) chat.waitingSince = null;
       return sent.id;
     },
-    async sendSticker(id, sticker) {
-      await core("chat_send", { id, text: "", sticker: { id: sticker.id, alt: sticker.alt } });
+    async sendSticker(id, sticker, messageId) {
+      await core("chat_send", { id, text: "", sticker: { id: sticker.id, alt: sticker.alt }, message_id: messageId });
       const chat = demo.conversations.find((entry) => entry.id === id);
       if (chat) chat.waitingSince = null;
     },

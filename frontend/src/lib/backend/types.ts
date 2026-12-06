@@ -231,7 +231,8 @@ export interface ChatBackend {
   mute?(id: string, until: string | null): Promise<void>;
   groups?: GroupBackend;
   read(id: string): Promise<void>;
-  send(id: string, text: string, file?: File, replyTo?: string, preview?: import("../types").LinkPreview): Promise<void>;
+  /** `messageId`: the local bubble's id (a UUID v4); the sent message keeps it (docs/specs/chat-sending.md). */
+  send(id: string, text: string, file?: File, replyTo?: string, preview?: import("../types").LinkPreview, messageId?: string): Promise<void>;
   messageAction?(id: string, action: import("../types").MessageAction): Promise<void>;
   forwardMessage?(id: string, message: string, destination: string): Promise<void>;
   download(chatId: string, messageId: string, name: string): Promise<void>;
@@ -241,7 +242,7 @@ export interface ChatBackend {
    */
   sendMedia?(chatId: string, text: string, items: import("../chat-media").ChatItem[], progress: (done: number, total: number) => void, options?: { expiry?: import("../types").ChatMediaPolicy; replyTo?: string }): Promise<string>;
   /** A sticker from the app's packs (its id travels encrypted; each side draws its own artwork). */
-  sendSticker?(chatId: string, sticker: import("../types").MessageSticker): Promise<void>;
+  sendSticker?(chatId: string, sticker: import("../types").MessageSticker, messageId?: string): Promise<void>;
   /** One size of a received photo or video, decrypted (`410` once expired). */
   media?(chatId: string, messageId: string, index: number, part: import("../chat-media").ChatMediaPart): Promise<Blob>;
   /**

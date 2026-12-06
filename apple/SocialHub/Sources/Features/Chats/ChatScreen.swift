@@ -717,6 +717,12 @@ struct ChatMessageLog: View {
 
     static let bottomId = "chat-bottom"
 
+    /// "Sent" goes under the newest own message the server has.
+    private var lastOwnSent: String? {
+        conversation.messages.last { $0.authorId == "me" && $0.system == nil && $0.call == nil
+            && ($0.upload == nil || $0.upload?.phase == .sent) }?.id
+    }
+
     @ViewBuilder private func messageRow(_ message: Message, authorColor: Int?) -> some View {
         let own = message.authorId == "me"
         let groupSender = GroupChats.isGroup(conversation) && !own
@@ -763,6 +769,18 @@ struct ChatMessageLog: View {
                     }
                 }
                 .padding(.leading, groupSender ? 40 : 0)
+            }
+            // Where an own message is (docs/specs/chat-sending.md; web MessageStatus). Photos,
+            // videos and files show their progress and retry in the grid.
+            if own, model.guest.isLive, selection == nil {
+                let phase = message.upload?.phase
+                if phase == .failed, message.media?.isEmpty ?? true {
+                    MessageStatusLine(state: .failed, reason: message.upload?.error) { model.retryLive(message.id, in: conversation.id) }
+                } else if phase == .sending, message.media?.isEmpty ?? true {
+                    MessageStatusLine(state: .sending)
+                } else if phase == nil || phase == .sent, message.id == lastOwnSent {
+                    MessageStatusLine(state: .sent)
+                }
             }
         }
         .contentShape(Rectangle())
@@ -1020,5 +1038,35 @@ struct MessageBubble: View {
                 .background(Capsule().fill(theme.surface.opacity(0.85)))
         }
         .accessibilityIdentifier("sticker-message")
+    }
+}
+
+/// The small line under the sender's own bubble: "Sending…", "Sent", or "Not sent · Retry" with
+/// the reason (docs/specs/chat-sending.md; web MessageStatus).
+struct MessageStatusLine: View {
+    enum State { case sending, sent, failed }
+    @Environment(\.theme) private var theme
+    let state: State
+    var reason: String? = nil
+    var retry: () -> Void = {}
+
+    var body: some View {
+        VStack(alignment: .trailing, spacing: 1) {
+            switch state {
+            case .failed:
+                Button(action: retry) {
+                    Text("Not sent · Retry").font(.lexend(11.5, .bold)).foregroundStyle(theme.accent)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("message-retry")
+                if let reason { Text(reason).font(.lexend(11)).foregroundStyle(theme.muted).multilineTextAlignment(.trailing) }
+            case .sending:
+                Text("Sending…").font(.lexend(11.5)).foregroundStyle(theme.muted).accessibilityIdentifier("message-sending")
+            case .sent:
+                Text("Sent").font(.lexend(11.5)).foregroundStyle(theme.muted).accessibilityIdentifier("message-sent")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .padding(.trailing, 5.6)
     }
 }
