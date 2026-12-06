@@ -30,6 +30,7 @@ pub mod privacy;
 mod private_profile;
 pub mod profile_image_backfill;
 pub mod profile_images;
+pub mod profile_links;
 pub mod provider_health;
 pub mod quota;
 pub mod records;
@@ -70,6 +71,7 @@ pub fn app(state: AppState) -> Router {
         .merge(connection_codes::router())
         .merge(invite_links::router())
         .merge(directory::router())
+        .merge(profile_links::router())
         .merge(message_requests::router())
         .merge(private_profile::router())
         .merge(verification::router())

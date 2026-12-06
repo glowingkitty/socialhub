@@ -353,6 +353,7 @@ async fn packages(
     let a = person(&mut conn, &id).await?;
     if !crate::api::peer_visible(&mut conn, &viewer.id, &id).await?
         && !crate::group_links::asked_to_join_with(&mut conn, &viewer.id, &id).await?
+        && !crate::profile_links::linked_pair(&mut conn, &viewer.id, &id).await?
     {
         paid(&s.settings, &viewer)?;
         paid(&s.settings, &a).map_err(|_| ApiError::unavailable())?;
@@ -444,18 +445,33 @@ async fn check_new_members(
         "SELECT sender_id,recipient_id FROM message_requests WHERE state='accepted' AND sender_id=ANY($1) AND recipient_id=ANY($1)",
     )
     .bind(&ids)
-    .fetch_all(conn)
+    .fetch_all(&mut *conn)
     .await?
     .into_iter()
     .flat_map(|(a, b): (String, String)| [(a.clone(), b.clone()), (b, a)])
     .collect();
+    // A profile link chat (docs/specs/profile-links.md) allows the pair's 1:1 chat, guests
+    // included; it never makes them connected.
+    let linked: HashSet<(String, String)> = if group {
+        HashSet::new()
+    } else {
+        sqlx::query_as(
+            "SELECT sender_id,owner_id FROM link_chats WHERE sender_id=ANY($1) AND owner_id=ANY($1)",
+        )
+        .bind(&ids)
+        .fetch_all(conn)
+        .await?
+        .into_iter()
+        .flat_map(|(a, b): (String, String)| [(a.clone(), b.clone()), (b, a)])
+        .collect()
+    };
     for (i, a) in actors.iter().enumerate() {
         for b in &actors[i + 1..] {
             if added.is_some_and(|id| a.id != id && b.id != id) {
                 continue;
             }
             // Joining through the invite link: the link (made by an admin) vouches for them.
-            if via_link {
+            if via_link || linked.contains(&(a.id.clone(), b.id.clone())) {
                 continue;
             }
             // Groups: the admin who adds someone vouches for them, so only that pair needs the
@@ -592,6 +608,21 @@ async fn chats(
     // Since when others' messages wait for this account's reply (reply reminders, unanswered
     // highlight); null when the account wrote last. Metadata the server already has.
     let waiting = crate::reminders::waiting(&mut conn, &a.id).await?;
+    // 1:1 chats started through a profile link (docs/specs/profile-links.md): "received" when
+    // the other member opened this account's link, "sent" when this account opened theirs.
+    let linked: BTreeMap<String, String> = sqlx::query_as::<_, (String, String)>(
+        "SELECT m.conversation_id, CASE WHEN l.owner_id=$1 THEN 'received' ELSE 'sent' END
+         FROM conversation_members m
+         JOIN conversations c ON c.id=m.conversation_id AND c.kind='direct'
+         JOIN conversation_members o ON o.conversation_id=m.conversation_id AND o.account_id<>$1
+         JOIN link_chats l ON (l.owner_id=$1 AND l.sender_id=o.account_id) OR (l.sender_id=$1 AND l.owner_id=o.account_id)
+         WHERE m.account_id=$1 AND m.active",
+    )
+    .bind(&a.id)
+    .fetch_all(&mut *conn)
+    .await?
+    .into_iter()
+    .collect();
     // Open invite-link join requests, so an online member device adds the joiners.
     let joins = crate::group_links::pending_counts(&mut conn, &a.id).await?;
     // `details`: the active members (public identities, in join order) and the admins of every
@@ -626,6 +657,9 @@ async fn chats(
             }
             if let Some(n) = joins.get(&c.id) {
                 v["join_requests"] = json!(n);
+            }
+            if let Some(link) = linked.get(&c.id) {
+                v["link"] = json!(link);
             }
             if q.details {
                 v["members"] = json!(members.get(&c.id).cloned().unwrap_or_default());
@@ -680,6 +714,18 @@ async fn chat_get(
     if c_group {
         v["invite_link"] = crate::group_links::link_view(&mut conn, &id, s.now()).await?;
         v["join_requests"] = json!(crate::group_links::pending_requests(&mut conn, &id).await?);
+    } else if let Some(other) = people.iter().find(|p| p.id != a.id) {
+        let mine: Option<String> = sqlx::query_scalar(
+            "SELECT CASE WHEN owner_id=$1 THEN 'received' ELSE 'sent' END FROM link_chats
+             WHERE (owner_id=$1 AND sender_id=$2) OR (sender_id=$1 AND owner_id=$2) LIMIT 1",
+        )
+        .bind(&a.id)
+        .bind(&other.id)
+        .fetch_optional(&mut *conn)
+        .await?;
+        if let Some(link) = mine {
+            v["link"] = json!(link);
+        }
     }
     Ok(Json(v))
 }

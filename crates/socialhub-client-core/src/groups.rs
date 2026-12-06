@@ -461,6 +461,9 @@ impl<T: Transport> Client<T> {
             "version": body["version"],
             "members": members, "admins": admins, "owner_id": info["owner_id"],
             "invite_link": info["invite_link"],
+            // A 1:1 chat started through a profile link: "received" or "sent"
+            // (docs/specs/profile-links.md).
+            "link": info["link"],
             "join_requests": info["join_requests"].as_array().map_or_else(|| info["join_requests"].as_u64().unwrap_or(0) as usize, Vec::len),
             "admin": admins.contains(&me),
             "live_state": if self.state["groups"][chat].is_null() {"device_enrollment_pending"} else {"ready"},

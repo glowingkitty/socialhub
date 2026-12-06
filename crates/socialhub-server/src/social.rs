@@ -778,9 +778,12 @@ async fn decline(
     Ok(Json(json!({"id":id,"state":"declined"})))
 }
 /// Two people may exchange peer cards while a request between them is pending (either
-/// direction) or while they are connected.
+/// direction), while they are connected, or once they share a profile link chat
+/// (docs/specs/profile-links.md: the sender's name, and the owner's private profile when they
+/// choose to share it).
 pub(crate) const CARD_RELATION: &str =
     "(EXISTS(SELECT 1 FROM connections WHERE owner_id=$1 AND peer_id=$2 AND active)
+     OR EXISTS(SELECT 1 FROM link_chats WHERE (sender_id=$1 AND owner_id=$2) OR (sender_id=$2 AND owner_id=$1))
      OR EXISTS(SELECT 1 FROM connection_requests WHERE (state='pending'
                AND ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)))
                OR (state='rejected' AND sender_id=$1 AND recipient_id=$2)))";

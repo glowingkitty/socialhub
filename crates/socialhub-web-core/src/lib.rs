@@ -709,18 +709,21 @@ impl<T: Transport + Clone> Session<T> {
                 peer
             }
             "contact_invites_sync" => json!(self.authed(|c| c.sync_contact_invites())?),
-            "invite_link" => self.authed(|c| c.invite_link(args["reset"] == true))?,
-            "invite_link_inspect" => {
-                let r = self.authed(|c| {
-                    c.invite_link_inspect(arg(args, "token")?, arg(args, "fingerprint")?)
-                })?;
-                json!({"peer":r["peer"],"connected":r["connected"],"pending":r["pending"]})
+            // Profile links (docs/specs/profile-links.md).
+            "profile_link" => self.authed(|c| c.profile_link(args["reset"] == true))?,
+            "profile_link_chat" => {
+                let opt = |k: &str| args[k].as_str().filter(|v| !v.is_empty());
+                self.authed(|c| {
+                    c.profile_link_chat(
+                        arg(args, "code")?,
+                        opt("owner_id"),
+                        opt("fingerprint"),
+                        opt("existing"),
+                    )
+                })?
             }
-            "invite_link_request" => {
-                let r = self.authed(|c| {
-                    c.invite_link_request(arg(args, "token")?, arg(args, "fingerprint")?)
-                })?;
-                json!({"id":r["id"],"state":r["state"],"peer":r["peer"]})
+            "share_private_profile" => {
+                self.authed(|c| c.share_private_profile(arg(args, "peer_id")?))?
             }
             "connection_reject" => self.authed(|c| c.reject_connection(arg(args, "id")?))?,
             "connection_restore" => self.authed(|c| c.restore_connection(arg(args, "id")?))?,

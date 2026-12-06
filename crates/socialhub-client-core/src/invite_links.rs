@@ -1,18 +1,14 @@
-//! Personal invite links and sealed introductions (docs/specs/invite-links.md).
+//! Link codes and sealed introductions.
 //!
-//! Link: `<web>/i/<token>#f=<fingerprint>&n=<private name>`.
-//! - `token` = base64url(SHA-256("socialhub/invite-link/v1" ‖ master key ‖ version)), so every
-//!   device of the owner shows the same link without syncing it, and the server, which stores
-//!   only SHA-256(token), cannot produce it. Reset = the next version.
-//! - `f` (fragment, never sent to a server) is the owner's identity fingerprint, the same one the
-//!   rotating QR code carries. The requester checks the identity the server returns against it
-//!   before sealing anything to the owner's receiving key.
-//! - `n` (fragment, optional) is the owner's private name, so the requester sees who they are
-//!   asking. The private profile key is never in the link.
+//! `link_token` derives the profile link's code (docs/specs/profile-links.md, `profile_links.rs`):
+//! base64url(SHA-256("socialhub/invite-link/v1" ‖ master key ‖ version)), so every device of the
+//! owner shows the same link without syncing it, and the server, which stores only
+//! SHA-256(code), cannot produce it. Reset = the next version. (The domain string is kept from
+//! the earlier invite link, so links shared before still lead to the same profile.)
 //!
 //! Introduction: the requester's private name and photo, sealed (HPKE, `grant_wrap`) to the
 //! owner's receiving key with the request's ids as context, padded to 1 KiB steps. It travels
-//! with link requests and QR scans; the server stores the ciphertext only.
+//! with QR scans; the server stores the ciphertext only.
 use crate::{decoded, digest, encoded, identity_fields, purpose, text, uid, Client, Transport};
 use anyhow::{ensure, Context, Result};
 use base64::{engine::general_purpose::URL_SAFE_NO_PAD, Engine};
@@ -91,82 +87,6 @@ impl<T: Transport> Client<T> {
     /// This account's identity fingerprint (what the QR code and the link carry).
     pub fn own_fingerprint(&self) -> Result<String> {
         digest(&identity_fields(&self.own_identity()))
-    }
-
-    /// The current link: `{"token","version","expires_at","fingerprint","name"}`. Creates the first
-    /// one, renews an expired one, and with `reset` replaces it (the old one stops working).
-    pub fn invite_link(&mut self, reset: bool) -> Result<Value> {
-        ensure!(!self.is_anonymous(), "account_required");
-        let master = decoded(&self.master).context("locked")?;
-        let current = self.get("/invite-link")?;
-        let link = &current["link"];
-        let mut version = link["version"].as_u64().unwrap_or(0);
-        let mut expires = link["expires_at"].clone();
-        if reset || link.is_null() || link["active"] != true {
-            let mut attempt = 0;
-            loop {
-                let next = version + 1;
-                let created = self.post_json(
-                    "/invite-link",
-                    json!({"version":next,"token_hash":token_hash(&link_token(&master, next))}),
-                );
-                match created {
-                    Ok(r) => {
-                        version = next;
-                        expires = r["link"]["expires_at"].clone();
-                        break;
-                    }
-                    // Another device created or reset it at the same moment: take theirs.
-                    Err(e) if e.to_string().contains("invite_link_version") && attempt == 0 => {
-                        attempt += 1;
-                        let fresh = self.get("/invite-link")?;
-                        version = fresh["link"]["version"].as_u64().unwrap_or(0);
-                        expires = fresh["link"]["expires_at"].clone();
-                        if !reset && fresh["link"]["active"] == true {
-                            break;
-                        }
-                    }
-                    Err(e) => return Err(e),
-                }
-            }
-        }
-        Ok(json!({
-            "token": link_token(&master, version),
-            "version": version,
-            "expires_at": expires,
-            "fingerprint": self.own_fingerprint()?,
-            "name": self.own_private_name(),
-        }))
-    }
-
-    /// The link's owner, checked against the fingerprint from the link:
-    /// `{"peer","connected","pending"}`.
-    pub fn invite_link_inspect(&mut self, token: &str, fingerprint: &str) -> Result<Value> {
-        let response = self.post_json("/invite-links/inspect", json!({"token":token}))?;
-        ensure!(
-            crate::pq::fingerprint_matches(&response["peer"], fingerprint)?,
-            "verification_failed"
-        );
-        self.pin(&response["peer"])?;
-        Ok(response)
-    }
-
-    /// Send a connection request through a link, with this account's sealed introduction.
-    /// Returns `{"id","state":"pending","peer"}` (also when they asked before).
-    pub fn invite_link_request(&mut self, token: &str, fingerprint: &str) -> Result<Value> {
-        let inspected = self.invite_link_inspect(token, fingerprint)?;
-        let peer = inspected["peer"].clone();
-        ensure!(inspected["connected"] != true, "already_connected");
-        let request_id = uid();
-        let request = self.connection_request_packet(&peer, request_id.clone())?;
-        let intro = self.seal_intro(&peer, &request_id)?;
-        let mut result = self.post_json(
-            "/invite-links/request",
-            json!({"token":token,"request":request,"intro":intro}),
-        )?;
-        self.persist()?;
-        result["peer"] = peer;
-        Ok(result)
     }
 
     /// One transferable, single-use signup link for a particular encrypted contact entry.

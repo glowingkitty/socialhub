@@ -278,11 +278,15 @@ impl<T: Transport> Client<T> {
         // pending-request peers do not. Close-friend status is never part of a card.
         let active = self.active_connection_ids();
         let connected = active.iter().any(|id| id == peer_id);
+        // "Share my private profile" in a profile link chat (docs/specs/profile-links.md): the
+        // private name, photo, background and profile key, but no connection hints or meeting
+        // place (they haven't met).
+        let shared = connected || self.profile_shared_with(peer_id);
         let Some(mut plain) = card_base(
             username.as_deref(),
             private_name.as_deref(),
             version,
-            connected,
+            shared,
         ) else {
             return Ok(false);
         };
@@ -300,6 +304,8 @@ impl<T: Transport> Client<T> {
             if place.is_object() {
                 plain["meeting_place"] = place.clone();
             }
+        }
+        if shared {
             // Connections can refresh the private profile (docs/specs/private-profile.md).
             if let Some(key) = self.own_profile_key() {
                 plain["profile_key"] =
@@ -364,6 +370,10 @@ impl<T: Transport> Client<T> {
                 &r["sender_id"]
             };
             peers.insert(text(other)?.to_owned());
+        }
+        // Profile link chats (best effort: an older server has no such list).
+        if let Ok(linked) = self.link_card_peers() {
+            peers.extend(linked);
         }
         Ok(peers)
     }

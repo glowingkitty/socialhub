@@ -151,7 +151,9 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("calls", "SELECT k.id, k.conversation_id, (k.caller_id=$1) AS you_called, k.media, k.created_at, k.answered_at, k.ended_at, k.end_reason FROM calls k JOIN conversation_members m ON m.conversation_id=k.conversation_id AND m.account_id=$1 ORDER BY k.created_at"),
         ("voip_tokens", "SELECT platform, environment, created_at FROM voip_tokens WHERE account_id=$1"),
         ("alert_tokens", "SELECT platform, environment, created_at FROM alert_tokens WHERE account_id=$1"),
-        ("invite_link", "SELECT version, expires_at, created_at FROM invite_links WHERE owner_id=$1"),
+        ("profile_link", "SELECT version, created_at FROM invite_links WHERE owner_id=$1"),
+        ("link_chats_started", "SELECT owner_id, link_version, created_at FROM link_chats WHERE sender_id=$1"),
+        ("link_chats_received", "SELECT sender_id, link_version, created_at FROM link_chats WHERE owner_id=$1"),
         ("group_join_requests", "SELECT conversation_id, state, created_at FROM group_join_requests WHERE account_id=$1"),
         ("group_invite_links_created", "SELECT conversation_id, version, expires_at, max_joins, joins, created_at FROM group_invite_links WHERE created_by=$1"),
         ("email_settings", "SELECT connection_requests, message_requests, updated_at FROM email_settings WHERE account_id=$1"),
@@ -523,6 +525,10 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
             "DELETE FROM alert_tokens WHERE account_id=$1",
         ),
         ("invite_links", "DELETE FROM invite_links WHERE owner_id=$1"),
+        (
+            "link_chats",
+            "DELETE FROM link_chats WHERE sender_id=$1 OR owner_id=$1",
+        ),
         (
             "group_join_requests",
             "DELETE FROM group_join_requests WHERE account_id=$1",

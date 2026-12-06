@@ -1,16 +1,13 @@
-//! Personal invite links, silent rejects and request notifications
-//! (docs/specs/invite-links.md).
+//! Contact invites, silent rejects and request notifications (docs/specs/invite-links.md).
 //!
-//! - One reusable link per account, valid for [`LINK_DAYS`] days. The token is derived on the
-//!   owner's devices (master key + version); the server stores its SHA-256 hash only. A reset
-//!   stores the next version's hash, so the old link stops working at once.
-//! - Only accounts (not guests, not signed-out visitors) can send a request through a link.
-//!   The request carries the requester's private name and photo sealed to the owner's
-//!   receiving key (`intro`); the server stores the ciphertext only.
-//! - Rejecting is silent: the row becomes `rejected`, the requester keeps seeing `pending`, and
-//!   sending again resolves to the same row until the owner restores it.
-//! - New requests notify the recipient: a web push and an APNs alert that name no one, and an
-//!   email only when the account has no Apple device registered and email is switched on.
+//! The personal invite link became the profile link (docs/specs/profile-links.md,
+//! `profile_links.rs`); its table `invite_links` now holds the profile link code.
+//! - A contact invite is a single-use signup link for one saved contact, valid for
+//!   [`LINK_DAYS`] days.
+//! - Rejecting a connection request is silent: the row becomes `rejected`, the requester keeps
+//!   seeing `pending`, and sending again resolves to the same row until the owner restores it.
+//! - New connection requests notify the recipient: a web push and an APNs alert that name no
+//!   one, and an email only when the account has no Apple device registered and email is on.
 use crate::{
     api::ApiJson,
     error::{ApiError, Result},
@@ -30,7 +27,7 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use sqlx::Row;
 
-/// How long a link works after it was created or reset.
+/// How long a contact invite works after it was created.
 pub const LINK_DAYS: i64 = 7;
 /// Largest sealed introduction (base64 characters of the ciphertext): a 48 KiB photo, the
 /// name and padding.
@@ -40,9 +37,6 @@ pub const EMAIL_SUBJECT: &str = "You have a new connection request";
 
 pub fn router() -> Router<AppState> {
     Router::new()
-        .route("/invite-link", get(own).post(create))
-        .route("/invite-links/inspect", post(inspect))
-        .route("/invite-links/request", post(request))
         .route(
             "/contact-invites",
             get(contact_claims).post(create_contact_invite),
@@ -64,81 +58,11 @@ pub fn router() -> Router<AppState> {
 pub fn token_hash(token: &str) -> String {
     hex::encode(Sha256::digest(token.as_bytes()))
 }
-fn valid_token(token: &str) -> bool {
+pub(crate) fn valid_token(token: &str) -> bool {
     token.len() == 43
         && token
             .bytes()
             .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
-}
-
-async fn own(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
-    let row = sqlx::query("SELECT version, expires_at FROM invite_links WHERE owner_id=$1")
-        .bind(&a.id)
-        .fetch_optional(&s.pool)
-        .await?;
-    Ok(Json(match row {
-        Some(r) => {
-            let expires: chrono::DateTime<chrono::Utc> = r.get("expires_at");
-            json!({"link":{"version":r.get::<i32,_>("version"),"expires_at":expires.to_rfc3339(),"active":expires > s.now()}})
-        }
-        None => json!({"link":null}),
-    }))
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Create {
-    version: i32,
-    token_hash: String,
-}
-/// Store the next link version (a new link, a renewal after expiry, or a reset). `version` must
-/// be the stored version plus one, so two devices resetting at once cannot both win.
-async fn create(
-    State(s): State<AppState>,
-    h: HeaderMap,
-    ApiJson(d): ApiJson<Create>,
-) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
-    if d.token_hash.len() != 64 || !d.token_hash.bytes().all(|b| b.is_ascii_hexdigit()) {
-        return Err(ApiError::invalid("invalid_token_hash"));
-    }
-    limits::check(
-        &s,
-        &[limits::Subject {
-            scope: "invite_link",
-            who: &a.id,
-            window: &s.settings.limits.invite_link_resets,
-        }],
-        "invite_link_rate_limited",
-    )
-    .await?;
-    let mut tx = s.pool.begin().await?;
-    let current: Option<i32> =
-        sqlx::query_scalar("SELECT version FROM invite_links WHERE owner_id=$1 FOR UPDATE")
-            .bind(&a.id)
-            .fetch_optional(&mut *tx)
-            .await?;
-    if d.version != current.unwrap_or(0) + 1 {
-        return Err(ApiError::new(409, "invite_link_version"));
-    }
-    let expires = s.now() + chrono::Duration::days(LINK_DAYS);
-    sqlx::query(
-        "INSERT INTO invite_links(owner_id,version,token_hash,expires_at) VALUES($1,$2,$3,$4)
-         ON CONFLICT (owner_id) DO UPDATE SET version=excluded.version, token_hash=excluded.token_hash,
-         expires_at=excluded.expires_at, created_at=now()",
-    )
-    .bind(&a.id)
-    .bind(d.version)
-    .bind(d.token_hash.to_ascii_lowercase())
-    .bind(expires)
-    .execute(&mut *tx)
-    .await
-    .map_err(|_| ApiError::new(409, "invite_link_version"))?;
-    tx.commit().await?;
-    Ok(Json(
-        json!({"link":{"version":d.version,"expires_at":expires.to_rfc3339(),"active":true}}),
-    ))
 }
 
 #[derive(Deserialize)]
@@ -146,17 +70,12 @@ async fn create(
 struct Inspect {
     token: String,
 }
-/// The owner of a valid, unexpired link (by hash), or `404 invite_link_unavailable`.
-async fn link_owner(s: &AppState, token: &str) -> Result<String> {
-    if !valid_token(token) {
-        return Err(ApiError::new(404, "invite_link_unavailable"));
-    }
-    sqlx::query_scalar("SELECT owner_id FROM invite_links WHERE token_hash=$1 AND expires_at>$2")
-        .bind(token_hash(token))
-        .bind(s.now())
-        .fetch_optional(&s.pool)
-        .await?
-        .ok_or_else(|| ApiError::new(404, "invite_link_unavailable"))
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LinkRequest {
+    token: String,
+    request: SignedPacket,
+    intro: Value,
 }
 /// Guests and devices without an account are asked to sign up first.
 async fn requester(s: &AppState, h: &HeaderMap) -> Result<crate::state::Account> {
@@ -167,38 +86,6 @@ async fn requester(s: &AppState, h: &HeaderMap) -> Result<crate::state::Account>
     Ok(a)
 }
 
-async fn inspect(
-    State(s): State<AppState>,
-    h: HeaderMap,
-    ApiJson(d): ApiJson<Inspect>,
-) -> Result<Json<Value>> {
-    let a = requester(&s, &h).await?;
-    let owner = link_owner(&s, &d.token).await?;
-    if owner == a.id {
-        return Err(ApiError::new(409, "own_invite_link"));
-    }
-    let mut c = s.pool.acquire().await?;
-    let peer = account(&mut c, &owner, false).await?;
-    let connected = crate::social::connected(&mut c, &a.id, &owner).await?;
-    let pending: Option<String> = sqlx::query_scalar(
-        "SELECT id FROM connection_requests WHERE sender_id=$1 AND recipient_id=$2 AND state IN ('pending','rejected') ORDER BY created_at DESC LIMIT 1",
-    )
-    .bind(&a.id)
-    .bind(&owner)
-    .fetch_optional(&mut *c)
-    .await?;
-    Ok(Json(
-        json!({"peer":public(&peer),"connected":connected,"pending":pending}),
-    ))
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct LinkRequest {
-    token: String,
-    request: SignedPacket,
-    intro: Value,
-}
 /// A sealed introduction: the `grant_wrap` shape (`{v:1, enc, ciphertext}`), size-checked.
 pub fn valid_intro(v: &Value) -> bool {
     valid_sealed(v, INTRO_CHARS)
@@ -229,63 +116,6 @@ pub fn valid_sealed(v: &Value, max: usize) -> bool {
             .is_some_and(|c| (24..=max).contains(&c.len()) && b64(c))
 }
 
-async fn request(
-    State(s): State<AppState>,
-    ip: ClientIp,
-    h: HeaderMap,
-    ApiJson(d): ApiJson<LinkRequest>,
-) -> Result<Json<Value>> {
-    let a = requester(&s, &h).await?;
-    let owner = link_owner(&s, &d.token).await?;
-    if owner == a.id {
-        return Err(ApiError::new(409, "own_invite_link"));
-    }
-    if !valid_intro(&d.intro) {
-        return Err(ApiError::invalid("invalid_intro"));
-    }
-    let mut tx = s.pool.begin().await?;
-    let peer = account(&mut tx, &owner, true).await?;
-    let id = validate_request(&d.request, &a, &peer)?.to_owned();
-    // Already asked (pending, or silently rejected): the same row, always "pending" to them.
-    let existing: Option<String> = sqlx::query_scalar(
-        "SELECT id FROM connection_requests WHERE sender_id=$1 AND recipient_id=$2 AND state IN ('pending','rejected') ORDER BY created_at DESC LIMIT 1",
-    )
-    .bind(&a.id)
-    .bind(&owner)
-    .fetch_optional(&mut *tx)
-    .await?;
-    if let Some(existing) = existing {
-        return Ok(Json(json!({"id":existing,"state":"pending"})));
-    }
-    if crate::social::connected(&mut tx, &a.id, &owner).await? {
-        return Err(ApiError::new(409, "already_connected"));
-    }
-    limits::check(
-        &s,
-        &[limits::Subject {
-            scope: "invite_requests",
-            who: &owner,
-            window: &s.settings.limits.invite_link_requests,
-        }],
-        "invite_link_rate_limited",
-    )
-    .await?;
-    crate::social::charge_request(&s, &a, &ip).await?;
-    sqlx::query(
-        "INSERT INTO connection_requests(id,sender_id,recipient_id,signed_request,via,intro) VALUES($1,$2,$3,$4,'link',$5)",
-    )
-    .bind(&id)
-    .bind(&a.id)
-    .bind(&owner)
-    .bind(d.request.value())
-    .bind(&d.intro)
-    .execute(&mut *tx)
-    .await?;
-    tx.commit().await?;
-    notify_request(&s, &owner);
-    Ok(Json(json!({"id":id,"state":"pending"})))
-}
-
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct ContactInvite {
@@ -306,7 +136,7 @@ async fn create_contact_invite(
         &[limits::Subject {
             scope: "contact_invite",
             who: &owner.id,
-            window: &s.settings.limits.invite_link_requests,
+            window: &s.settings.limits.contact_invites,
         }],
         "invite_link_rate_limited",
     )
