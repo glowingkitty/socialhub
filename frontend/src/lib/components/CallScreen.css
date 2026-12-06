@@ -311,7 +311,8 @@
   gap: 0.6rem;
   width: fit-content;
   max-width: 90%;
-  margin: 0.16rem 0;
+  /* The same spacing as message bubbles (MessageBubble.css .message-row), Marco 6 Dec 2026. */
+  margin: 0.4rem 0;
   padding: 0.48rem 0.72rem;
   border-radius: 0.85rem 0.85rem 0.85rem 0.28rem;
   background: var(--surface-strong);

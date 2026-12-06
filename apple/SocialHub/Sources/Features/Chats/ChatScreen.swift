@@ -651,6 +651,8 @@ struct ChatMessageLog: View {
                     ForEach(conversation.messages) { message in
                         if message.call != nil {
                             CallLineView(message: message)
+                                // The same spacing as message bubbles (Marco, 6 Dec 2026; web `.call-line` margin).
+                                .padding(.vertical, 3.2)
                                 .blur(radius: focusedMessage == nil ? 0 : 7)
                         } else if let system = message.system {
                             // Group events and the clear line: a centred line (web `.system-line`).
