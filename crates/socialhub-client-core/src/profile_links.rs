@@ -8,9 +8,9 @@
 //!
 //! Anyone holding the code, guests included, may start a normal 1:1 chat with the owner
 //! ([`Client::profile_link_chat`]). That never makes them connected ("met"). The sender's peer
-//! card (the name they introduced themselves with) goes to the owner; the owner's card, with the
-//! private name and the private profile key, goes to the sender only when the owner taps "Share
-//! my private profile" ([`Client::share_private_profile`]).
+//! card (the name they introduced themselves with) goes to the owner. The owner's private profile
+//! is only for people they've met: "We've met in person" ([`Client::profile_link_met`]) sends the
+//! normal met request, and only an accepted request connects them.
 use crate::{
     decoded,
     invite_links::{link_token, token_hash},
@@ -126,56 +126,56 @@ impl<T: Transport> Client<T> {
         Ok(json!({"chat_id": chat_id, "owner": owner, "new": allowed["new"]}))
     }
 
-    /// The owner of a profile link chat shares their private profile (private name, photo,
-    /// background and the private profile key) with the person who wrote through the link.
-    /// Nothing happens on its own: this is the owner's explicit choice.
-    pub fn share_private_profile(&mut self, peer_id: &str) -> Result<Value> {
+    /// "We've met in person" in a profile link chat: the normal met request to `peer_id`
+    /// (`{"id","state"}`). The other person accepts it like any request ("From your chat"); only
+    /// then are the two connected and see each other's private profiles. Nothing is automatic,
+    /// and a link chat never shares the private profile by itself (owner, 6 Dec 2026).
+    pub fn profile_link_met(&mut self, peer_id: &str) -> Result<Value> {
         let chats = self.get("/profile-links/chats")?;
-        let linked = chats["received"]
+        let linked = ["sent", "received"].iter().any(|side| {
+            chats[*side]
+                .as_array()
+                .is_some_and(|ids| ids.iter().any(|id| id == peer_id))
+        });
+        ensure!(linked, "not_linked");
+        if self.active_connection_ids().iter().any(|id| id == peer_id) {
+            return Ok(json!({"state": "accepted"}));
+        }
+        // Asked already: the same request stays pending until they answer.
+        let me = self.account["id"].clone();
+        let requests = self.get("/connections/requests")?;
+        if let Some(open) = requests["requests"]
             .as_array()
-            .is_some_and(|r| r.iter().any(|id| id == peer_id));
-        ensure!(
-            linked || self.active_connection_ids().iter().any(|id| id == peer_id),
-            "not_linked"
-        );
-        if !self.state["profile_shared"].is_object() {
-            self.state["profile_shared"] = json!({});
+            .into_iter()
+            .flatten()
+            .find(|r| {
+                r["sender_id"] == me && r["recipient_id"] == peer_id && r["state"] == "pending"
+            })
+        {
+            return Ok(json!({"id": open["id"], "state": "pending"}));
         }
-        self.state["profile_shared"][peer_id] = json!(true);
-        if !self.state["profile"]["version"].is_u64() {
-            self.bump_card_version();
-        }
-        // Send the card again even if this version went out before (without the profile).
-        if let Some(sent) = self.state["cards_sent"].as_object_mut() {
-            sent.remove(peer_id);
-        }
-        let published = self.publish_peer_card(peer_id)?;
-        self.persist()?;
-        Ok(json!({"shared": true, "published": published}))
-    }
-
-    /// Whether this account chose to share its private profile with `peer_id` through a link
-    /// chat.
-    pub(crate) fn profile_shared_with(&self, peer_id: &str) -> bool {
-        self.state["profile_shared"][peer_id] == true
+        // The identity pinned when the chat started, else the one the server shows.
+        let pinned = self.state["peers"][peer_id].clone();
+        let person = if pinned["receiving_public_key"].is_string() {
+            pinned
+        } else {
+            self.person(peer_id)?
+        };
+        let packet = self.connection_request_packet(&person, crate::uid())?;
+        self.post_json("/connections/request", packet)
     }
 
     /// Peers that get this device's card because of profile link chats: owners whose link this
-    /// account used, and senders this account shared its private profile with.
+    /// account used, so they see the name it introduced itself with. Never the other way: the
+    /// owner's private profile is only for people they've met.
     pub(crate) fn link_card_peers(&mut self) -> Result<Vec<String>> {
         let chats = self.get("/profile-links/chats")?;
-        let mut peers: Vec<String> = chats["sent"]
+        Ok(chats["sent"]
             .as_array()
             .into_iter()
             .flatten()
             .filter_map(|v| v.as_str().map(str::to_owned))
-            .collect();
-        for id in chats["received"].as_array().into_iter().flatten() {
-            if let Some(id) = id.as_str().filter(|id| self.profile_shared_with(id)) {
-                peers.push(id.to_owned());
-            }
-        }
-        Ok(peers)
+            .collect())
     }
 }
 

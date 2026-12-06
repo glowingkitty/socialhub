@@ -152,10 +152,12 @@ public enum RequestSwipe {
 public enum RequestCopy {
     public static let title = "These people say you’ve met"
 
-    /// How they asked: `qr`, `link`, or a direct request.
+    /// How they asked: `qr`, `chat` ("We've met in person" in a profile link chat), `link` (the
+    /// old invite link), or a direct request.
     public static func via(_ via: String?) -> String {
         switch via {
         case "qr": "Scanned your code"
+        case "chat": "From your chat"
         case "link": "Through your invite link"
         default: "Sent you a request"
         }

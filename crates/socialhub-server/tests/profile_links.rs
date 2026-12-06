@@ -162,14 +162,33 @@ fn a_guest_with_the_code_chats_without_meeting_and_without_an_account() {
     );
     assert_eq!(s.count("SELECT count(*) FROM link_chats"), 1);
 
-    // "Share my private profile": only now does the guest get the private name and key.
-    owner.share_private_profile(&guest_id).unwrap();
+    // Nothing private through the link: not in the profile the link opens, not in a card, and the
+    // private profile itself stays closed (owner, 6 Dec 2026).
+    let (_, opened) = inspect(&s, &code, Some(&owner_id));
+    assert!(!opened.to_string().contains("Marcoprivate"));
+    fail(
+        g.get(&format!("/profile/private/{owner_id}")),
+        "private_profile_not_allowed",
+    );
+
+    // "We've met in person": the normal met request ("From your chat"); nothing until the guest
+    // accepts it, then they are connected and the private name arrives.
+    let asked = owner.profile_link_met(&guest_id).unwrap();
+    assert_eq!(asked["state"], "pending");
+    let again = owner.profile_link_met(&guest_id).unwrap();
+    assert_eq!(again["id"], asked["id"]);
+    assert_eq!(s.count("SELECT count(*) FROM connections"), 0);
+    let request = g.get("/connections/requests").unwrap()["requests"][0].clone();
+    assert_eq!(request["via"], "chat");
+    g.accept_connection(&field(&request, "id")).unwrap();
+    assert_eq!(s.count("SELECT count(*) FROM connections WHERE active"), 2);
+    owner.sync_peer_cards().unwrap();
     g.sync_peer_cards().unwrap();
     assert_eq!(g.peer_private_names()[&owner_id], "Marcoprivate");
-    // Someone the owner never chatted with through the link can't be shared with this way.
+    // Someone the owner never chatted with through the link: no request this way.
     let unrelated = member(&s, "pl_unrelated");
     fail(
-        owner.share_private_profile(&id(&unrelated.account)),
+        owner.profile_link_met(&id(&unrelated.account)),
         "not_linked",
     );
 
