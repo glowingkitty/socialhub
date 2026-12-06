@@ -32,6 +32,19 @@ final class ChatMediaCache {
         expired = expired.filter { !$0.hasPrefix(prefix) }
         failed = failed.filter { !$0.hasPrefix(prefix) }
     }
+    /// Drops the decrypted sizes of messages no longer in their chat (cleared for everyone on
+    /// another device, expired, deleted; web `pruneChatMedia`).
+    func prune(_ conversations: [Conversation]) {
+        let kept = Set(conversations.flatMap { chat in chat.messages.map { "\(chat.id)/\($0.id)" } })
+        // Chats still sending keep everything: their new message may not be listed yet.
+        let busy = Set(sending.values.map(\.chatId))
+        let stale = { (key: String) in
+            let parts = key.split(separator: "/")
+            return !busy.contains(String(parts.first ?? "")) && !kept.contains(parts.prefix(2).joined(separator: "/"))
+        }
+        if data.keys.contains(where: stale) { data = data.filter { !stale($0.key) } }
+        if expired.contains(where: stale) { expired = expired.filter { !stale($0) } }
+    }
     static func key(_ chat: String, _ message: String, _ index: Int, _ part: ChatMediaLogic.Part) -> String {
         "\(chat)/\(message)/\(index)/\(part.rawValue)"
     }

@@ -225,6 +225,11 @@ export interface ChatBackend {
    */
   remove?(id: string): Promise<void>;
   /**
+   * "Clear chat" for everyone in it, on all their devices (core op `chat_clear`,
+   * docs/specs/chat-clear.md): an encrypted clear line up to the newest message here.
+   */
+  clear?(id: string): Promise<void>;
+  /**
    * Mutes the chat on every device and for pushes (core op `chat_mute`): an ISO time, "always",
    * or null to unmute. Accounts only; guests and the demo keep the mute in this browser.
    */

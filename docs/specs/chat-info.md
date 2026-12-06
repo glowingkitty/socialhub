@@ -22,8 +22,9 @@ A full-screen page that replaces the chat, with Back to the chat (web `component
 rules in `lib/chat-info.ts`; Apple `ChatInfoView.swift`, kit `ChatInfoLogic`).
 
 1. The person's picture and name (tap: the profile); groups: group picture, "N members · Group info".
-2. **Clear chat**: the existing confirmation ("Clear this chat for you on all your devices?"); only
-   your copy is cleared. Afterwards the chat shows again.
+2. **Clear chat**: for everyone in the chat, on all their devices, after "Clear this chat for
+   everyone? Messages will be deleted on all devices of everyone in this chat." (docs/specs/chat-clear.md).
+   Afterwards the chat shows again, with the line "You cleared the chat · <time>".
 3. **Block** (one-to-one only), see below; when blocked the row reads "Unblock …".
 4. Tabs **Media**, **Files**, **Voice messages**, **Links**, with counts, newest first. Everything
    comes from the chat history on this device (accounts: decrypted locally by the core); nothing is

@@ -291,6 +291,12 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                          "created_at": "2026-12-06T16:00:00Z", "sequence": .number(Double((messages[args["id"].string ?? ""]?.count ?? 0) + 1))])
                 }
                 return ["id": .string(id)]
+            case "chat_clear":
+                // "Clear chat" for everyone (docs/specs/chat-clear.md): only the clear line is left.
+                let id = args["id"].string ?? ""
+                messages[id] = [["id": "cl1", "sender": "ari", "sender_id": "me1", "text": "", "sequence": 3,
+                                 "created_at": "2026-12-06T17:20:00Z", "system": ["type": "cleared", "through": 2]]]
+                return ["cleared": true, "through": 2]
             case "chat_delete":
                 // The server leaves the chat out of the list; the core drops its reminder.
                 let id = args["id"].string ?? ""

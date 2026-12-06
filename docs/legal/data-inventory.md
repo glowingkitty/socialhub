@@ -157,6 +157,7 @@ can access them. "Guest" = device-origin account (`accounts.device_origin = true
 | `attachments` (legacy chat/contact files) | owner, conversation, purpose, size, digest, status | metadata | object: chat 7 days, other 1 hour, contact photos while referenced; **rows kept after expiry (F12)** |
 | `reply_reminder_settings` | account, reply reminder delay (none = 2 days, NULL = off) | yes (no personal content) | while the account exists |
 | `reply_reminder_state` | account, conversation, reminded/paused up to message sequence | metadata | while the account and conversation exist |
+| `chat_clears` | conversation, cleared up to message sequence, the clear message's sequence, when | metadata | while the conversation exists |
 | `chat_deletions` | account, conversation, deleted up to message sequence, when | metadata | while the account and conversation exist |
 | `reminder_wakes` | random id, account, due time, sent time (the chat is only in the E2EE `chat_reminders` record) | id and time only | 7 days after sending, at most 30 days after due |
 | `push_subscriptions` | random id, account, browser push service URL, browser's public push keys, created/last sent | yes | until sign-out in that browser, the push service reports it gone (404/410), more than 10 per account, or account deletion |

@@ -327,6 +327,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `LiveRemindersTests.testADeletedChatStaysGoneWithoutRemindersUntilSomeoneWritesAgain`. Kit and
   kit tests compiled on Linux (`swift build --build-tests`), not run; app files syntax-checked
   (`swiftc -parse`). No Apple tests on the Mac (owner rule).
+- **Clear chat for everyone** (6 Dec 2026, docs/specs/chat-clear.md): kit `ChatClearTests` (live
+  clear through the core op `chat_clear`, the clear line text and decoding, the demo clear) and
+  `ChatInfoUITests.testClearChatAsksFirstClearsForEveryoneAndLeavesALine` (new copy, "You cleared
+  the chat"); `ChatMediaUITests` copy updated. Kit and kit tests compiled on Linux
+  (`swift build --build-tests`).
 
 - Profile verification, picture change and smaller models (5 Dec 2026, owner request): kit
   `PictureReplacedTests` (4; compiled with `swift build --build-tests`) and UI test
@@ -2955,6 +2960,16 @@ admins-only line, top-line wording, system lines, timer glyph and labels). Remai
   it as a help tag).
 - Watch: timer change lines show through the kit's system text; no picker on the Watch (it has no
   chat info either), and timed messages leave the Watch at its next history read.
+
+## Clear chat for everyone (6 Dec 2026)
+
+Same as web (docs/specs/chat-clear.md): the confirmation "Clear this chat for everyone? Messages
+will be deleted on all devices of everyone in this chat." with "Clear for everyone", the core op
+`chat_clear` for live chats (`LiveSession.messageAction(.clear)`), the line "<name> cleared the
+chat · <time>" (kit `GroupEvent.Kind.cleared`, `GroupChats.systemText`), decrypted media of
+cleared messages dropped from memory (`ChatMediaCache.prune`, web `pruneChatMedia`), the demo
+leaves the same line. Parity pass against web `ChatMessageActions.tsx`, `ChatsPage.tsx`,
+`group-chats.ts`: no differences besides the platform dialog chrome (sheet on Apple, modal on web).
 
 ## Pending web changes
 

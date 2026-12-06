@@ -236,8 +236,8 @@ struct ChatMessageControlSheet: View {
             }
         case .clear:
             title("Clear chat")
-            Text("Clear this chat for you on all your devices?").font(.lexend(14))
-            ChatControlButton(title: "Clear chat") {
+            Text("Clear this chat for everyone? Messages will be deleted on all devices of everyone in this chat.").font(.lexend(14))
+            ChatControlButton(title: "Clear for everyone") {
                 perform { try await submit(.clear(chat.messages.compactMap { $0.details?.sequence }.max() ?? 0)) }
             }.disabled(busy)
         case let .reaction(id, emoji):

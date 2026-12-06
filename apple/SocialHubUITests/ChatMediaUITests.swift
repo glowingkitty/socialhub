@@ -140,7 +140,7 @@ final class ChatMediaUITests: SocialHubUITestCase {
             app.buttons["chat-info-open"].tap()
             waitFor(app.buttons["chat-info-clear"])
             app.buttons["chat-info-clear"].tap()
-            waitFor(app.staticTexts["Clear this chat for you on all your devices?"])
+            waitFor(app.staticTexts["Clear this chat for everyone? Messages will be deleted on all devices of everyone in this chat."])
             snapshot(app, "\(device)-\(appearance)-chat-clear-confirmation")
             app.terminate()
         }

@@ -875,6 +875,11 @@ impl<T: Transport + Clone> Session<T> {
                 let id = arg(args, "id")?.to_owned();
                 self.authed(|c| c.delete_chat(&id))?
             }
+            // "Clear chat" for everyone in it, on all their devices (docs/specs/chat-clear.md).
+            "chat_clear" => {
+                let id = arg(args, "id")?.to_owned();
+                self.authed(|c| c.clear_chat_for_everyone(&id))?
+            }
             "chat_info" => self.authed(|c| c.get(&format!("/chats/{}", arg(args, "id")?)))?,
             "chat_create" => {
                 let peer = arg(args, "peer_id")?.to_owned();

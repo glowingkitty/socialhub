@@ -12,14 +12,20 @@ struct PostsScreen: View {
     var body: some View {
         let sections = model.feedSections
         ScrollView {
-            LazyVStack(alignment: .leading, spacing: 10) {
-                ViewToggle(grid: Binding(get: { model.postsGrid }, set: { model.postsGrid = $0 }))
+            LazyVStack(alignment: .leading, spacing: 6) {
+                let toggle = ViewToggle(grid: Binding(get: { model.postsGrid }, set: { model.postsGrid = $0 }))
+                if sections.latest == nil { toggle.frame(maxWidth: .infinity, alignment: .trailing) }
                 if sections.latest == nil, sections.groups.isEmpty {
                     Text("No posts to show.").font(WatchFont.meta).foregroundStyle(WatchColor.muted).padding(.top, 20)
                 }
                 if let latest = sections.latest {
-                    WatchGroupHeading(heading: ListHeading(title: "Your latest post"))
-                        .accessibilityIdentifier("watch-latest-own-heading")
+                    // Compact, so other people's posts show on the first screen (owner, 6 Dec 2026):
+                    // the heading shares its row with the list/grid toggle.
+                    HStack(alignment: .center, spacing: 4) {
+                        WatchGroupHeading(heading: ListHeading(title: "Your latest post"))
+                            .accessibilityIdentifier("watch-latest-own-heading")
+                        toggle.fixedSize()
+                    }
                     LatestOwnRow(post: latest)
                 }
                 ForEach(sections.groups) { group in
@@ -50,13 +56,12 @@ struct ViewToggle: View {
             option("List", symbol: "rectangle.grid.1x2", on: !grid) { grid = false }
             option("Grid", symbol: "square.grid.2x2", on: grid) { grid = true }
         }
-        .frame(maxWidth: .infinity, alignment: .trailing)
     }
     private func option(_ title: String, symbol: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol).font(.system(size: 13, weight: .semibold))
                 .foregroundStyle(on ? WatchColor.inverse : WatchColor.ink)
-                .frame(width: 38, height: 28)
+                .frame(width: 32, height: 24)
                 .background(Capsule().fill(on ? WatchColor.control : WatchColor.surfaceStrong))
         }
         .buttonStyle(.plain)
@@ -72,14 +77,14 @@ struct WatchGroupHeading: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 1) {
             if let kicker = heading.kicker, !kicker.isEmpty {
-                Text(kicker).font(WatchFont.lexend(12, .medium)).foregroundStyle(WatchColor.muted)
+                Text(kicker).font(WatchFont.lexend(11, .medium)).foregroundStyle(WatchColor.muted)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Text(heading.title).font(WatchFont.lexend(18, .bold)).foregroundStyle(WatchColor.ink)
+            Text(heading.title).font(WatchFont.lexend(15, .bold)).foregroundStyle(WatchColor.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 4)
-        .padding(.top, 6)
+        .padding(.top, 2)
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -98,9 +103,9 @@ struct LatestOwnRow: View {
         let media = model.mediaPath(post) ?? (post.video != nil ? post.image : nil)
         HStack(spacing: 0) {
             NavigationLink(value: WatchRoute.profile) {
-                WatchAvatar(person: model.me, size: 30)
-                    .padding(.leading, 8)
-                    .padding(.trailing, 7)
+                WatchAvatar(person: model.me, size: 26)
+                    .padding(.leading, 6)
+                    .padding(.trailing, 6)
                     .frame(minWidth: 44, minHeight: 44)
                     .frame(maxHeight: .infinity)
                     .contentShape(Rectangle())
@@ -113,19 +118,19 @@ struct LatestOwnRow: View {
             } label: {
                 HStack(spacing: 7) {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(LatestOwnPosts.rowText(post)).font(WatchFont.lexend(13, .semibold)).lineLimit(2)
+                        Text(LatestOwnPosts.rowText(post)).font(WatchFont.lexend(12, .semibold)).lineLimit(1)
                         Text(LatestOwnPosts.meta(post, now: Date())).font(WatchFont.small).foregroundStyle(WatchColor.muted).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                     if let media {
                         WatchPhoto(path: media, name: post.id, initials: false)
-                            .frame(width: 40, height: 40)
+                            .frame(width: 34, height: 34)
                             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
                 }
                 .foregroundStyle(WatchColor.ink)
-                .padding(.vertical, 8)
-                .padding(.trailing, 8)
+                .padding(.vertical, 5)
+                .padding(.trailing, 6)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }

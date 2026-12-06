@@ -80,13 +80,17 @@ test('Media and Links tabs list what was shared; a photo opens the viewer', asyn
   await expect(page.getByRole('dialog', { name: 'Fullscreen chat media' })).toBeVisible();
 });
 
-test('Clear chat asks first and clears for me only', async ({ page }) => {
+test('Clear chat asks first, clears for everyone and leaves a line', async ({ page }) => {
   await openChat(page, 'Christopher');
   await sendText(page, 'Clear me');
   await page.getByRole('button', { name: 'Chat info' }).click();
   await info(page, 'Christopher').getByRole('button', { name: 'Clear chat' }).click();
   const dialog = page.getByRole('dialog', { name: 'Clear chat' });
-  await expect(dialog.getByText('Clear this chat for you on all your devices?')).toBeVisible();
+  await expect(dialog.getByText('Clear this chat for everyone? Messages will be deleted on all devices of everyone in this chat.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Clear for everyone' }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Clear me')).toHaveCount(0);
+  await expect(page.locator('.system-line[data-system="cleared"]')).toContainText('You cleared the chat');
 });
 
 test('Block: confirm, the chat says so (no call, no composer), Settings → Blocked people unblocks', async ({ page }) => {

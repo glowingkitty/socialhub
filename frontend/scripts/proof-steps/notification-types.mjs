@@ -11,8 +11,16 @@ export default async function notificationTypes(page, { caption }) {
     };
   });
   const menu = page.getByRole("dialog", { name: "Settings" });
-  await page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible').first().click();
-  await expect(menu).toBeVisible();
+  const opener = page.locator('button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible');
+  // Phone detail screens show only the back button: step back out first (as tests/settings.ts).
+  for (let i = 0; i < 4 && (await opener.count()) === 0; i++) {
+    await page.keyboard.press("Escape");
+    await page.waitForTimeout(200);
+  }
+  await expect(async () => {
+    if (!(await menu.isVisible())) await opener.first().click();
+    await expect(menu).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
   caption("Settings, Notifications and reminders.");
   await page.waitForTimeout(500);
   await menu.getByRole("button", { name: "Notifications and reminders", exact: true }).click();

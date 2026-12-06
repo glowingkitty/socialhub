@@ -12,6 +12,7 @@ pub mod anonymous;
 pub mod audience;
 pub mod avatar;
 pub mod calls;
+pub mod chat_clear;
 pub mod chat_messages;
 pub mod contact_form;
 pub mod contact_model;
@@ -1831,9 +1832,19 @@ impl<T: Transport> Client<T> {
             .into_iter()
             .map(|m| Ok((text(&m["id"])?.to_owned(), m)))
             .collect::<Result<_>>()?;
+        // Someone cleared the chat for everyone: this device drops what came before, for good.
+        // A clear of messages this device already deleted is no news (no line either).
+        let cleared = chat_clear::cleared_through(&message);
+        if cleared.is_some_and(|through| through <= self.deleted_through(chat_id)) {
+            return Ok(());
+        }
         by_id.insert(text(&message["id"])?.into(), message);
         let mut messages: Vec<Value> = by_id.into_values().collect();
         messages.sort_by_key(|m| m["sequence"].as_u64().unwrap_or(0));
+        if let Some(through) = cleared {
+            self.state["deleted_chats"][chat_id] = json!(through);
+            messages.retain(|m| m["sequence"].as_u64().is_some_and(|seq| seq > through));
+        }
         self.state["history"][chat_id] = json!(messages);
         // Disappearing messages: one whose time is up is never kept.
         self.prune_expired(chat_id);
@@ -1896,11 +1907,29 @@ impl<T: Transport> Client<T> {
                         joined.context("device_enrollment_pending")?["state"].clone();
                     replenish = true;
                 } else if !state.is_null() && m["kind"] != "welcome" {
-                    let received =
-                        self.mls("receive", Some(&state), json!({"message":m["mls_message"]}))?;
-                    self.state["groups"][chat_id] = received["state"].clone();
-                    if !received["plaintext"].is_null() {
-                        self.remember_message(chat_id,json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],"created_at":item["created_at"],"body":decode_json(&received["plaintext"])?}))?;
+                    let body = match self.mls(
+                        "receive",
+                        Some(&state),
+                        json!({"message":m["mls_message"]}),
+                    ) {
+                        Ok(received) => {
+                            self.state["groups"][chat_id] = received["state"].clone();
+                            if received["plaintext"].is_null() {
+                                None
+                            } else {
+                                Some(decode_json(&received["plaintext"])?)
+                            }
+                        }
+                        // A device that was offline while the chat was cleared for everyone
+                        // can be too far behind a sender's ratchet (the server deleted the
+                        // messages in between). The signed archive copy has the same body.
+                        Err(error) if m["kind"] == "application" => {
+                            Some(self.archived_body(chat_id, m).map_err(|_| error)?)
+                        }
+                        Err(error) => return Err(error),
+                    };
+                    if let Some(body) = body {
+                        self.remember_message(chat_id,json!({"id":m["message_id"],"sequence":item["sequence"],"sender":sender["username"],"sender_id":sender["id"],"sender_device_id":m["sender_device_id"],"created_at":item["created_at"],"body":body}))?;
                     }
                 }
             }
@@ -1926,6 +1955,21 @@ impl<T: Transport> Client<T> {
         }
         Ok(
             json!({"sequence":after,"live_state":if self.state["groups"][chat_id].is_null(){"device_enrollment_pending"}else{"ready"}}),
+        )
+    }
+    /// The body of a verified application packet, from its archive copy.
+    fn archived_body(&mut self, chat_id: &str, m: &Value) -> Result<Value> {
+        let epoch_id = text(&m["epoch_id"])?;
+        let key = self.archive_key(chat_id, epoch_id)?;
+        let context = purpose(
+            "chat-archive-message",
+            json!({"conversation_id":chat_id,"message_id":m["message_id"],"epoch_id":epoch_id,"sender_id":m["sender_id"]}),
+        );
+        decode_json(
+            &crypto(
+                json!({"key":key,"envelope":m["archive"],"context":context}),
+                "open",
+            )?["plaintext"],
         )
     }
     pub fn archive_key(&mut self, chat_id: &str, epoch_id: &str) -> Result<Value> {
@@ -2181,8 +2225,23 @@ impl<T: Transport> Client<T> {
     fn send_chat_body_with_retirement(
         &mut self,
         chat_id: &str,
-        mut body: Value,
+        body: Value,
         retirement: Option<Value>,
+    ) -> Result<Value> {
+        let hints = match retirement {
+            Some(retirement) => json!({"media_retirement": retirement}),
+            None => json!({}),
+        };
+        self.send_chat_body_with_hints(chat_id, body, hints)
+    }
+
+    /// Sends `body`; `hints` go next to the packet, outside the encryption, for the server's
+    /// storage routing (`media_retirement`, `clear`).
+    pub(crate) fn send_chat_body_with_hints(
+        &mut self,
+        chat_id: &str,
+        mut body: Value,
+        hints: Value,
     ) -> Result<Value> {
         let chosen = self.next_message_id.take();
         if !self.state["outbox"].is_null() {
@@ -2266,8 +2325,10 @@ impl<T: Transport> Client<T> {
         packet["message"]["message_id"] = json!(id);
         packet["signature"] = self.sign(&packet["message"], false)?;
         let mut request = json!({"expected_sequence":info["sequence"],"packet":packet});
-        if let Some(retirement) = retirement {
-            request["media_retirement"] = retirement;
+        if let Some(hints) = hints.as_object() {
+            for (key, value) in hints {
+                request[key] = value.clone();
+            }
         }
         if let Some(seconds) = expires_in {
             request["expires_in"] = json!(seconds);

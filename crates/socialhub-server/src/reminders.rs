@@ -295,13 +295,14 @@ async fn wake_delete(
 
 /// Per chat of `account`: since when someone else's messages wait for this account's reply
 /// (`None` when the account wrote last). Only chat messages count, not membership changes, and
-/// nothing up to where the account deleted the chat (`chat_deletions`).
+/// nothing up to where the account deleted the chat (`chat_deletions`) or anyone cleared it
+/// for everyone (`chat_clears`, the clear line included).
 pub const WAITING_SQL: &str = "
 SELECT m.account_id, m.conversation_id, o.own_sequence,
   (SELECT min(c.created_at) FROM chat_messages c WHERE c.conversation_id=m.conversation_id AND c.kind='application' AND c.sender_id<>m.account_id AND (c.destination_id IS NULL OR c.destination_id=m.account_id) AND c.sequence>o.own_sequence AND c.expires_at>now()) AS waiting_since,
   (SELECT max(c.sequence) FROM chat_messages c WHERE c.conversation_id=m.conversation_id AND c.kind='application' AND c.sender_id<>m.account_id AND (c.destination_id IS NULL OR c.destination_id=m.account_id) AND c.sequence>o.own_sequence AND c.expires_at>now()) AS last_incoming
 FROM conversation_members m
-CROSS JOIN LATERAL (SELECT greatest(coalesce(max(c.sequence),0),(SELECT coalesce(max(d.through_sequence),0) FROM chat_deletions d WHERE d.account_id=m.account_id AND d.conversation_id=m.conversation_id)) AS own_sequence FROM chat_messages c WHERE c.conversation_id=m.conversation_id AND c.kind='application' AND c.sender_id=m.account_id) o
+CROSS JOIN LATERAL (SELECT greatest(coalesce(max(c.sequence),0),(SELECT coalesce(max(d.through_sequence),0) FROM chat_deletions d WHERE d.account_id=m.account_id AND d.conversation_id=m.conversation_id),(SELECT coalesce(max(k.clear_sequence),0) FROM chat_clears k WHERE k.conversation_id=m.conversation_id)) AS own_sequence FROM chat_messages c WHERE c.conversation_id=m.conversation_id AND c.kind='application' AND c.sender_id=m.account_id) o
 WHERE m.active";
 
 /// `conversation id → waiting since` for one account (the `/chats` list shows it).
