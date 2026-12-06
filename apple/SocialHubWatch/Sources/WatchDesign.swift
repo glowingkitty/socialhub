@@ -414,8 +414,7 @@ struct MapHeader: View {
     @State private var full = false
 
     var body: some View {
-        Button { full = true } label: {
-            ZStack(alignment: .bottomTrailing) {
+        ZStack(alignment: .bottomTrailing) {
                 if points.isEmpty {
                     WatchColor.surfaceStrong.overlay(Text(label).font(WatchFont.small).foregroundStyle(WatchColor.muted))
                 } else {
@@ -426,12 +425,14 @@ struct MapHeader: View {
                     .font(.system(size: 11, weight: .bold)).foregroundStyle(WatchColor.ink)
                     .padding(6).background(Circle().fill(.black.opacity(0.55))).padding(6)
             }
-            .frame(height: height)
-            .frame(maxWidth: .infinity)
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .disabled(points.isEmpty)
+        .frame(height: height)
+        .frame(maxWidth: .infinity)
+        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        // One tap area over the whole card (a Map inside a Button can take the tap itself).
+        .overlay { Color.clear.contentShape(Rectangle()).onTapGesture { if !points.isEmpty { full = true } } }
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { if !points.isEmpty { full = true } }
         .accessibilityLabel(label)
         .accessibilityHint("Opens the map")
         .accessibilityIdentifier("watch-map-header")

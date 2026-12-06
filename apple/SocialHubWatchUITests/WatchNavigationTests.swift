@@ -89,6 +89,21 @@ final class WatchNavigationTests: XCTestCase {
         return app
     }
 
+    /// Waits until an element is gone (a fade-out still counts as there).
+    @discardableResult
+    private func waitGone(_ element: XCUIElement, timeout: TimeInterval = 3) -> Bool {
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: element)
+        return XCTWaiter().wait(for: [gone], timeout: timeout) == .completed
+    }
+
+    /// Scrolls a lazy list until the element is on screen (up, or down with `up: false`).
+    private func reveal(_ element: XCUIElement, in app: XCUIApplication, up: Bool = true, tries: Int = 10) {
+        for _ in 0..<tries {
+            if element.exists, element.frame.minY > 30, element.frame.maxY < app.frame.height - 8 { return }
+            if up { app.swipeUp() } else { app.swipeDown() }
+        }
+    }
+
     private func assertClosed(_ app: XCUIApplication, _ how: String) {
         XCTAssertTrue(element(app, "watch-section-pill").waitForExistence(timeout: 4), "back on Posts after \(how)")
         XCTAssertFalse(element(app, "watch-viewer").exists, "viewer closed after \(how)")
@@ -120,7 +135,7 @@ final class WatchNavigationTests: XCTestCase {
         XCTAssertTrue(text.exists, "the Crown scrolls the text, it does not page away")
         shot(app, "08-viewer-text-crown")
         text.tap()
-        XCTAssertFalse(text.waitForExistence(timeout: 1.5), "a tap hides the text")
+        XCTAssertTrue(waitGone(text), "a tap hides the text")
         shot(app, "08-viewer-text-hidden")
         app.tap()
         XCTAssertTrue(text.waitForExistence(timeout: 3))
@@ -146,9 +161,11 @@ final class WatchNavigationTests: XCTestCase {
         XCTAssertTrue(element(app, "watch-viewer-back").isHittable, "back button above the buttons")
         shot(app, "08-viewer-like-comment")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.9)).tap()
-        XCTAssertFalse(actions.waitForExistence(timeout: 1.5), "a tap beside the buttons hides them")
-        app.press(forDuration: 0.8)
-        XCTAssertTrue(actions.waitForExistence(timeout: 3))
+        XCTAssertTrue(waitGone(actions), "a tap beside the buttons hides them")
+        shot(app, "08-viewer-like-comment-hidden")
+        sleep(1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6)).press(forDuration: 1.0)
+        XCTAssertTrue(actions.waitForExistence(timeout: 3), "press and hold again shows them")
         element(app, "watch-viewer-back").tap()
         assertClosed(app, "back from like and comment")
         shot(app, "08-exit-from-like-comment")
@@ -170,8 +187,7 @@ final class WatchNavigationTests: XCTestCase {
         element(app, "watch-viewer-like").tap()
         XCTAssertTrue(element(app, "watch-viewer-heart").waitForExistence(timeout: 2), "the heart animation plays")
         shot(app, "08-viewer-like-heart")
-        sleep(2)
-        XCTAssertFalse(actions.exists, "the buttons close by themselves")
+        XCTAssertTrue(waitGone(actions, timeout: 4), "the buttons close by themselves")
         XCTAssertTrue(element(app, "watch-viewer-back").isHittable)
         shot(app, "08-viewer-after-like")
     }
@@ -205,13 +221,13 @@ final class WatchNavigationTests: XCTestCase {
         // The author's name opens their profile; the place opens the in-app map.
         app = launch(["-SHTab", "posts"])
         let author = element(app, "watch-post-author-craft-night")
-        for _ in 0..<8 where !author.isHittable { app.swipeUp() }
+        reveal(author, in: app)
         author.tap()
         XCTAssertTrue(element(app, "watch-back").waitForExistence(timeout: 4))
         shot(app, "posts-author-profile")
         element(app, "watch-back").tap()
         let place = element(app, "watch-post-place-craft-night")
-        for _ in 0..<4 where !place.isHittable { app.swipeUp() }
+        reveal(place, in: app)
         place.tap()
         XCTAssertTrue(element(app, "watch-post-place-map").waitForExistence(timeout: 6), "the place on the in-app map")
         shot(app, "posts-place-map")
@@ -248,17 +264,24 @@ final class WatchNavigationTests: XCTestCase {
     // the "+" chooser with New group; hold the mic to record, release to send.
     func testChatCallsMediaVoiceAndRecording() {
         let app = launch(["-SHTab", "chats", "-SHRoute", "chat:christopher", "-SHChatExtras"])
-        XCTAssertTrue(element(app, "watch-call-line").waitForExistence(timeout: 10), "call lines")
+        XCTAssertTrue(element(app, "watch-mic").waitForExistence(timeout: 10))
+        sleep(1)
         shot(app, "chat-voice-and-media")
-        app.swipeDown(); app.swipeDown()
-        shot(app, "chat-calls")
         let photo = element(app, "watch-chat-media-test-photo-0")
-        for _ in 0..<4 where !photo.isHittable { app.swipeUp() }
+        reveal(photo, in: app, up: false)
+        shot(app, "chat-photo-and-video")
+        let call = element(app, "watch-call-line")
+        reveal(call, in: app, up: false)
+        XCTAssertTrue(call.exists, "call lines")
+        shot(app, "chat-calls")
+        reveal(photo, in: app)
         photo.tap()
         XCTAssertTrue(element(app, "watch-chat-media-viewer").waitForExistence(timeout: 4), "the photo opens full screen")
         shot(app, "chat-photo-full")
         element(app, "watch-chat-media-close").tap()
-        XCTAssertTrue(element(app, "watch-voice-transcript").waitForExistence(timeout: 4), "the transcript line")
+        let transcript = element(app, "watch-voice-transcript")
+        reveal(transcript, in: app)
+        XCTAssertTrue(transcript.exists, "the transcript line")
         let voices = app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH 'watch-voice-' AND NOT identifier CONTAINS 'transcript'"))
         let before = voices.count
         let mic = element(app, "watch-mic")
