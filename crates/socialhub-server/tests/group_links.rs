@@ -524,3 +524,48 @@ fn approval_by_default_accept_and_decline_and_a_group_of_one() {
     fail(anna.group_link_approve(&chat, &d), "admin_required");
     fail(anna.group_link_decline(&chat, &d), "admin_required");
 }
+
+/// Owner, 6 Dec 2026: from a group member's profile you can start a one-to-one chat, also with a
+/// guest. Being in the same group vouches for the pair; without a shared group a guest still
+/// needs an in-person connection.
+#[test]
+fn group_members_open_a_one_to_one_chat_with_a_guest() {
+    let s = system();
+    let mut alice = s.user("alice", false);
+    alice.publish_device().unwrap();
+    let mut carol = member(&s, "carol", &mut alice);
+    let chat = alice
+        .create_group("Board games", &[id(&carol.account)], None)
+        .unwrap();
+    carol.sync_chat(&chat).unwrap();
+    let l = alice
+        .group_link_create(&chat, false, None, None, None, Some(false))
+        .unwrap();
+    let (token, key) = (field(&l, "token"), field(&l, "key"));
+    let mut anna = guest(&s, "Anna");
+    join(&s, &mut anna, &mut alice, &chat, &token, &key);
+    // A stranger guest (no shared group) is still refused.
+    let mut stranger = guest(&s, "Stranger");
+    fail(
+        alice.create_chat(&[id(&stranger.account)]),
+        "in_person_connection_required",
+    );
+    let _ = &mut stranger;
+    // Both ways: the account writes to the guest, the guest to the account.
+    let direct = alice.create_chat(&[id(&anna.account)]).unwrap();
+    alice.send_chat(&direct, "hi Anna, one to one").unwrap();
+    anna.sync_chat(&direct).unwrap();
+    assert!(texts(&mut anna, &direct).contains(&"hi Anna, one to one".to_string()));
+    // Carol, in the same group but not connected to Anna, can write her too.
+    carol.sync_chat(&chat).unwrap();
+    carol.create_chat(&[id(&anna.account)]).unwrap();
+    // After the guest is removed from the group, the group no longer vouches.
+    alice.group_remove(&chat, &id(&anna.account)).unwrap();
+    let mut dave = member(&s, "david", &mut alice);
+    alice.group_add(&chat, &[id(&dave.account)]).unwrap();
+    dave.sync_chat(&chat).unwrap();
+    fail(
+        anna.create_chat(&[id(&dave.account)]),
+        "in_person_connection_required",
+    );
+}

@@ -332,19 +332,37 @@ function demoAskToJoin(chatId: string) {
     const chat = demo.conversations.find((entry) => entry.id === chatId);
     const link = chat?.group?.inviteLink;
     if (!chat || !link || !demoLinkActive(link) || chat.personIds.length + 1 >= GROUP_MEMBER_MAX) return;
-    const person = demo.people.find((p) => !isDemoFiller(p) && !chat.personIds.includes(p.id));
+    // A guest asks first (no account: a name, a placeholder picture and "Guest" on their profile).
+    const person = chat.personIds.includes(DEMO_GUEST_ID)
+      ? demo.people.find((p) => !isDemoFiller(p) && !chat.personIds.includes(p.id))
+      : demoGuest();
     if (!person) return;
     link.joins += 1;
-    const request = { id: `request-${crypto.randomUUID()}`, personId: person.id, name: person.name, guest: false, approved: false };
+    const request = { id: `request-${crypto.randomUUID()}`, personId: person.id, name: person.name, guest: !!person.guest, approved: false };
     if (link.approval) chat.group!.joinRequests = [...(chat.group!.joinRequests ?? []), request];
     else addJoiner(chat, request.personId, request.name);
     saveDemo();
   }, DEMO_APPROVAL_MS);
 }
+const DEMO_GUEST_ID = "guest-anna";
+/** The demo's guest: someone without an account who joins by link. */
+function demoGuest(): Person {
+  let guest = demo.people.find((p) => p.id === DEMO_GUEST_ID);
+  if (!guest) {
+    guest = { id: DEMO_GUEST_ID, name: "Anna", handle: "", location: "", tagline: "", about: "", avatar: "", cover: "", connected: false, following: false, mutual: 0, interests: [], guest: true };
+    demo.people.push(guest);
+  }
+  return guest;
+}
 function addJoiner(chat: Conversation, personId: string, name: string) {
   if (chat.personIds.length + 1 >= GROUP_MEMBER_MAX) throw new Error("409: group_full");
   chat.personIds = [...chat.personIds, personId];
   stamp(chat, { type: "joined", via: "link", name }, personId);
+  // The demo's guest says hello, so there's a message whose name and photo open their profile.
+  if (personId === DEMO_GUEST_ID) {
+    const now = new Date();
+    chat.messages.push({ id: crypto.randomUUID(), authorId: personId, text: "Hi all, thanks for having me!", sentAt: now.toISOString(), time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) });
+  }
 }
 const sampleId = (invite: GroupInvite) => `group-link-${invite.token.slice(0, 12)}`;
 const sampleMembers = () => demo.people.filter((person) => !isDemoFiller(person)).slice(0, 4).map((person) => person.id);

@@ -3,6 +3,7 @@ import { matchesSearch } from "#lib/search-text";
 import { chatMeetingLine, chatMetAt } from "#lib/chat-met";
 import { backend, REAL_BACKEND } from "#lib/backend";
 import { friendlyError } from "#lib/backend/errors";
+import { setChatMute } from "#lib/notification-settings";
 import FilterPanel from "#lib/components/FilterPanel";
 import { CHAT_WHO, activeChatFilters, chatFilter, chatFilterLabel, chatMatches } from "#lib/chat-filter";
 import {
@@ -200,6 +201,14 @@ export default function ChatsPage({
   );
   const now = new Date();
 
+  /** Mute or unmute: here at once, and for an account on every device and for pushes. */
+  function saveMute(chat: Conversation, until: string | null, done?: string) {
+    void setChatMute(chat, until).then(
+      () => { if (done) notify(done); },
+      (error: Error) => notify(friendlyError(error, "Couldn’t save the mute. Try again.")),
+    );
+  }
+
   /** One chat action, from a swipe, a revealed button or the menu. */
   function act(chat: Conversation, action: ChatAction) {
     if (remoteChats && !remoteChats.remove && action === "delete") {
@@ -223,7 +232,8 @@ export default function ChatsPage({
         });
       else notify("Chat moved back to your chats");
     } else if (action === "mute" && isMuted(chat, now)) {
-      chat.mutedUntil = null;
+      saveMute(chat, null);
+      return;
     } else {
       state.customReminder = chat.reminder ? toLocalInput(new Date(chat.reminder)) : "";
       state.dialog = { kind: action === "remind" ? "remind" : action === "mute" ? "mute" : "delete", id: chat.id };
@@ -497,6 +507,11 @@ export default function ChatsPage({
       notify("Copied");
       state.checked = null;
     } catch { notify("Couldn’t copy the message."); }
+  }
+  /** Someone's profile (the regular profile page): from a group message's name or photo, or group info. */
+  function openPersonProfile(id: string) {
+    if (panel || inShell) openPanel({ kind: "profile", id });
+    else void goto(sectionHref("people", { query: { person: id, panel: `profile:${id}` } }));
   }
   function openMedia(message: Message, index: number) {
     const chat = selected;
@@ -819,10 +834,8 @@ export default function ChatsPage({
                     type="button"
                     className="sc-chatspage choice"
                     onClick={() => {
-                      dialogChat.mutedUntil = muteUntil(choice.id, new Date());
                       state.dialog = null;
-                      saveDemo();
-                      notify(choice.id === "always" ? "Chat muted" : `Chat muted for ${choice.label}`);
+                      saveMute(dialogChat, muteUntil(choice.id, new Date()), choice.id === "always" ? "Chat muted" : `Chat muted for ${choice.label}`);
                     }}
                   >
                     {choice.label}
@@ -1132,6 +1145,7 @@ export default function ChatsPage({
                         authorName={hasAuthor ? author?.handle || author?.name || "Someone" : undefined}
                         authorAvatar={author?.avatar}
                         authorColor={authorColors?.get(message.authorId)}
+                        onAuthor={author ? () => openPersonProfile(message.authorId) : undefined}
                       ></MessageBubble>
                       {message.attachment && remoteChats ? (
                         <button className="button outline" onClick={() => {
@@ -1425,9 +1439,8 @@ export default function ChatsPage({
           candidates={groupCandidates("", selected.personIds)}
           muted={isMuted(selected, now)}
           onMute={(choice) => {
-            selected!.mutedUntil = choice ? muteUntil(choice, new Date()) : null;
-            saveDemo();
-            notify(!choice ? "Notifications on" : choice === "always" ? "Chat muted" : `Chat muted for ${MUTE_CHOICES.find((c) => c.id === choice)!.label}`);
+            saveMute(selected!, choice ? muteUntil(choice, new Date()) : null,
+              !choice ? "Notifications on" : choice === "always" ? "Chat muted" : `Chat muted for ${MUTE_CHOICES.find((c) => c.id === choice)!.label}`);
           }}
           onAdd={(ids) => groups().add(selected!.id, ids)}
           onRemove={(id) => groups().remove(selected!.id, id)}
@@ -1450,8 +1463,7 @@ export default function ChatsPage({
           }}
           onOpenProfile={(id) => {
             state.groupInfo = false;
-            if (panel || inShell) openPanel({ kind: "profile", id });
-            else void goto(sectionHref("people", { query: { person: id, panel: `profile:${id}` } }));
+            openPersonProfile(id);
           }}
           onClose={() => (state.groupInfo = false)}
         />

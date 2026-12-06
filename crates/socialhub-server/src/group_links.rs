@@ -666,7 +666,24 @@ async fn join(
         .bind(&link.chat)
         .execute(&mut *tx)
         .await?;
+    let admins: Vec<String> = sqlx::query_scalar(
+        "SELECT account_id FROM conversation_members WHERE conversation_id=$1 AND active AND role='admin' AND account_id<>$2",
+    )
+    .bind(&link.chat)
+    .bind(&a.id)
+    .fetch_all(&mut *tx)
+    .await?;
     tx.commit().await?;
+    // Tell the group's admins (docs/specs/push-notifications.md): a push that names no one,
+    // with the chat id so a tap opens this group's requests.
+    for admin in admins {
+        crate::invite_links::notify_with(
+            &s,
+            &admin,
+            crate::invite_links::Notice::GROUP_JOIN,
+            json!({"chat": link.chat}),
+        );
+    }
     Ok(Json(
         json!({"id":request_id,"state":"pending","chat_id":link.chat}),
     ))

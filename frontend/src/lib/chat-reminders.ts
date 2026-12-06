@@ -31,6 +31,7 @@ import {
   waitingSinceOf,
 } from "./reply-reminders";
 import { askPermission, ensurePush, pushState, pushSupport, takeShown, writeSnapshot } from "./web-push";
+import { loadNotificationSwitches } from "./notification-settings";
 import type { Conversation } from "./types";
 
 type Open = (chatId: string) => void;
@@ -126,6 +127,7 @@ async function absorbShown() {
 }
 
 async function signedIn(api: NonNullable<ReturnType<typeof accountApi>>) {
+  void loadNotificationSwitches();
   await api.refresh().catch(() => {});
   await absorbShown();
   try {
@@ -171,6 +173,15 @@ function onWorkerMessage(data: unknown) {
   const message = data as { type?: string; reply?: string[]; remind?: string[]; chat?: string | null };
   if (message?.type === "socialhub-open-chat") {
     if (message.chat) openChat(message.chat);
+    return;
+  }
+  // Someone asked to join a group you admin (docs/specs/push-notifications.md): reload the
+  // chats so the group shows the request, and say so here (the push named no one).
+  if (message?.type === "socialhub-group-join") {
+    const chatId = message.chat ?? null;
+    void backend().chats?.refresh().catch(() => {});
+    const chat = chatId ? demo.conversations.find((entry) => entry.id === chatId) : undefined;
+    notify(chat ? `Someone asked to join ${chat.title}` : "Someone asked to join your group", chatId ? { label: "Open", run: () => openChat(chatId) } : undefined);
     return;
   }
   if (message?.type !== "socialhub-reminders") return;

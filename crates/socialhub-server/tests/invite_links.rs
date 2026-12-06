@@ -110,7 +110,20 @@ fn qr_scans_carry_the_intro_too() {
 
 #[test]
 fn request_email_only_without_a_native_app_and_when_switched_on() {
-    let s = System::configured(|settings| settings.anonymous_pow_bits = 0);
+    // An APNs key is configured (pushes go nowhere here): only then does a registered Apple app
+    // replace the email (docs/specs/push-notifications.md).
+    let s = System::configured(|settings| {
+        settings.anonymous_pow_bits = 0;
+        let group =
+            openssl::ec::EcGroup::from_curve_name(openssl::nid::Nid::X9_62_PRIME256V1).unwrap();
+        let key = openssl::pkey::PKey::from_ec_key(openssl::ec::EcKey::generate(&group).unwrap())
+            .unwrap();
+        settings.apns_key =
+            Some(String::from_utf8(key.private_key_to_pem_pkcs8().unwrap()).unwrap());
+        settings.apns_key_id = Some("KEY1234567".into());
+        settings.apns_team_id = Some("TEAM123456".into());
+        settings.apns_url = Some("http://127.0.0.1:9".into());
+    });
     let mut requester = s.user("mail_requester", false);
     with_name(&mut requester, "Mailrequester");
     let mut ask = |owner: &mut Sdk| {

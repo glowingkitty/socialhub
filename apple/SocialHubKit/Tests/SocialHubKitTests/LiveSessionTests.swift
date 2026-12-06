@@ -25,6 +25,9 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var inviteVersion = 1
     var emailRequests = true
     var nativeApp = false
+    /// The `push_test` answer (PushTestTests).
+    var pushTestResult: JSONValue = ["apns_configured": true, "devices": []]
+    var inspectResult: JSONValue = ["peer": ["id": "p7", "username": "noa"], "connected": false, "pending": .null]
     var connections: [JSONValue] = []
     var names: [String: JSONValue] = [:]
     /// Private names from connections' peer cards (`peer_cards_sync` → `private_names`).
@@ -211,6 +214,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 return [:]
             case "unblock": blocked.removeAll { $0 == args["id"].string }; return [:]
             case "alert_token": nativeApp = true; return [:]
+            case "push_test": return pushTestResult
             case "connections": return .array(connections)
             case "chats": return ["chats": .array(chatList)]
             // The list with each chat's `group_info` inline (docs/specs/chat-list.md); a chat

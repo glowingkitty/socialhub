@@ -173,7 +173,8 @@ export function startSocial(next: SocialSource) {
 }
 /** The service worker relays request pushes (look now) and clicks on their notification. */
 const onWorkerMessage = (event: MessageEvent) => {
-  if (event.data?.type === "socialhub-request") void pollSocial();
+  // A message push while SocialHub is visible: the poll shows its banner (not for the open chat).
+  if (event.data?.type === "socialhub-request" || event.data?.type === "socialhub-message") void pollSocial();
   if (event.data?.type === "socialhub-open-people") window.location.hash = "people";
 };
 export function stopSocial(reset = true) {

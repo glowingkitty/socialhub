@@ -784,6 +784,17 @@ impl<T: Transport + Clone> Session<T> {
                     BTreeMap::new(),
                 )
             })?,
+            // "Send test notification" (docs/specs/push-notifications.md): one push to every
+            // registered device; `apns_token` / `endpoint` mark the calling device.
+            "push_test" => {
+                let mut body = json!({});
+                for key in ["apns_token", "endpoint"] {
+                    if let Some(v) = args[key].as_str().filter(|v| !v.is_empty()) {
+                        body[key] = json!(v);
+                    }
+                }
+                self.authed(|c| c.call("POST", "/push/test", Some(body.clone()), BTreeMap::new()))?
+            }
             "following" => self.authed(|c| c.get("/following"))?,
             "follow" => {
                 let id = arg(args, "id")?;

@@ -68,6 +68,8 @@ pub struct Settings {
     pub apns_key: Option<String>,
     pub apns_key_id: Option<String>,
     pub apns_team_id: Option<String>,
+    /// Tests only: an APNs stand-in base URL (`SOCIALHUB_APNS_URL`); unset means Apple's hosts.
+    pub apns_url: Option<String>,
 }
 impl Default for Settings {
     fn default() -> Self {
@@ -112,6 +114,7 @@ impl Default for Settings {
             turn_secret: None,
             apns_key: None,
             apns_key_id: None,
+            apns_url: None,
             apns_team_id: None,
         }
     }
@@ -162,6 +165,7 @@ impl Settings {
         s.turn_secret = env("SOCIALHUB_TURN_SECRET");
         s.apns_key_id = env("SOCIALHUB_APNS_KEY_ID");
         s.apns_team_id = env("SOCIALHUB_APNS_TEAM_ID");
+        s.apns_url = env("SOCIALHUB_APNS_URL");
         s.apns_key = match env("SOCIALHUB_APNS_KEY_FILE") {
             Some(path) => Some(std::fs::read_to_string(path)?),
             None => env("SOCIALHUB_APNS_KEY"),

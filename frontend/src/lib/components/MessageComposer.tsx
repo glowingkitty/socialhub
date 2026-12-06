@@ -16,6 +16,7 @@ import {
 import { holdOffset, holdOutcome, isTap, HOLD_CANCEL_PX, HOLD_LOCK_PX } from "#lib/voice-hold";
 import { notify } from "#lib/demo";
 import ChatMediaComposer from "./ChatMediaComposer";
+import ChatCamera, { cameraAvailability, type CameraAvailability } from "./ChatCamera";
 import ChatLinkCard from "./ChatLinkCard";
 
 // The emoji/sticker panel loads with its first opening, not with every chat.
@@ -142,6 +143,18 @@ export default function MessageComposer(props: Props) {
   const panelMountedRef = useLocalValue(false);
   const sendingRef = useLocalValue(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const cameraInputRef = useRef<HTMLInputElement>(null);
+  // The camera button (next to the emoji button, left of the microphone): hidden without a camera.
+  const [cameraKind, setCameraKind] = useState<CameraAvailability>("none");
+  const [cameraOpen, setCameraOpen] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void cameraAvailability().then((kind) => { if (active) setCameraKind(kind); }, () => undefined);
+    const devices = navigator.mediaDevices;
+    const refresh = () => void cameraAvailability().then((kind) => { if (active) setCameraKind(kind); }, () => undefined);
+    devices?.addEventListener?.("devicechange", refresh);
+    return () => { active = false; devices?.removeEventListener?.("devicechange", refresh); };
+  }, []);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const sendRef = useRef<HTMLButtonElement>(null);
   const caret = useRef<number | null>(null);
@@ -315,6 +328,10 @@ export default function MessageComposer(props: Props) {
   function attach(event: ChangeEvent<HTMLInputElement>) {
     const files = [...(event.currentTarget.files ?? [])];
     event.currentTarget.value = "";
+    addFiles(files);
+  }
+  /** Chosen or captured files take the same way: tiles, preparation on this device, the media preview. */
+  function addFiles(files: File[]) {
     if (!onSendFile) {
       // The demo without uploads: a local note, as before.
       attachmentRef.current = files[0]?.name ?? "";
@@ -537,6 +554,10 @@ export default function MessageComposer(props: Props) {
           className="file"
           data-component="MessageComposer"
         />
+        {/* Phones without a live camera view: the system camera (photo or video). */}
+        <input ref={cameraInputRef} type="file" accept="image/*,video/*" capture="environment" hidden
+          aria-label="System camera" onChange={attach} data-component="MessageComposer" />
+        {cameraOpen ? <ChatCamera onClose={() => setCameraOpen(false)} onCapture={(file) => addFiles([file])} /> : null}
         <button
           type="button"
           aria-label={onSendFile ? "Attach a file" : "Attach a local file"}
@@ -680,6 +701,25 @@ export default function MessageComposer(props: Props) {
               <Icon name="emoji"></Icon>
             )}
           </button>
+          {onSendFile && cameraKind !== "none" && !voice && !draftRef.current.trim() ? (
+            <button type="button" className="camera" aria-label="Take a photo or video"
+              aria-disabled={attachLockedReason ? true : undefined}
+              aria-describedby={attachLockedReason ? "composer-attach-hint" : undefined}
+              {...hintHover}
+              onClick={() => {
+                if (attachLockedReason) { showHint(); return; }
+                if (panelRef.current) closePanel(false);
+                if (cameraKind === "camera") setCameraOpen(true);
+                else cameraInputRef.current?.click();
+              }}
+              disabled={disabled || sendingRef.current}
+              data-component="MessageComposer">
+              <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M4 8.5A1.5 1.5 0 0 1 5.5 7H8l1.2-2h5.6L16 7h2.5A1.5 1.5 0 0 1 20 8.5v9a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 17.5z" />
+                <circle cx="12" cy="13" r="3.5" />
+              </svg>
+            </button>
+          ) : null}
           {onSendVoice ? (
             <button type="button" className="mic" aria-label="Record a voice message"
               aria-disabled={attachLockedReason ? true : undefined}

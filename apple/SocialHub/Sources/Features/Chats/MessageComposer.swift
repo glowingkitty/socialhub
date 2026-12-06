@@ -36,6 +36,8 @@ struct MessageComposer: View {
     var discardMedia: ((PreparedChatItem) -> Void)? = nil
     var onSendEditedMedia: ((String, [PostAttachSource], [PreparedChatItem], [ChatFileUpload], ChatMediaPolicy?) -> Void)? = nil
     @State private var fullScreenMedia: ChatMediaComposerRequest?
+    /// The camera (web ChatCamera): iPhone and iPad open the system camera, the Mac an in-app one.
+    @State private var cameraRequest: ChatCameraRequest?
 
     @State private var draft = ""
     @State private var linkTask: Task<Void, Never>?
@@ -250,6 +252,11 @@ struct MessageComposer: View {
             attachment = url.lastPathComponent
             attachmentURL = url
         }
+        .coverPresentation(item: $cameraRequest) { _ in
+            ChatCameraView(onPhoto: { data in add([.photo(data)]) },
+                           onVideo: { url in add([.videoFile(url)]) },
+                           onClose: { cameraRequest = nil })
+        }
         .coverPresentation(item: $fullScreenMedia) { request in
             ChatMediaComposer(chatName: voiceChat?.title ?? "chat", sources: request.sources, caption: draft,
                               limit: ChatMediaLogic.maxItems - fileItems.count, canExpire: fileItems.isEmpty,
@@ -338,12 +345,57 @@ struct MessageComposer: View {
                 .accessibilityLabel("Message")
                 .accessibilityIdentifier("message-field")
             emojiToggle
+            if showsCamera { cameraButton }
             }
             if onSendVoice != nil { micButton }
         }
         .padding(3.2)
         .background(RoundedRectangle(cornerRadius: 20.8, style: .continuous).fill(theme.surfaceSoft))
         .overlay(RoundedRectangle(cornerRadius: 20.8, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+    }
+
+    // MARK: Camera
+
+    /// Photos and videos can be sent, a camera exists, and nothing is being typed or recorded
+    /// (Signal: the camera steps aside for text; web `cameraKind`).
+    private var showsCamera: Bool {
+        (onSendMedia != nil || onSendEditedMedia != nil) && ChatCameraAccess.available
+            && live == nil && voice == nil && draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    private var cameraButton: some View {
+        Button(action: openCamera) {
+            Image(systemName: "camera")
+                .font(.system(size: 18, weight: .regular))
+                .foregroundStyle(theme.accent)
+                .frame(width: 34, height: 37.6)
+                .contentShape(Rectangle())
+                .opacity(attachLockedReason == nil ? 1 : 0.45)
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityLabel("Take a photo or video")
+        .accessibilityHint(attachLockedReason ?? "")
+        .accessibilityIdentifier("chat-camera-button")
+    }
+
+    private func openCamera() {
+        if attachLockedReason != nil {
+            animate(reduced, Motion.small(reduced:)) { attachHint = true }
+            return
+        }
+        focused = false
+        panelOpen = false
+        // UI tests: a synthetic photo (the simulator has no camera), like `-SHTestChatMedia`.
+        if ProcessInfo.processInfo.arguments.contains("-SHTestChatCamera") {
+            add([.testPhoto])
+            return
+        }
+        // Refused earlier: say where to turn it on instead of showing a black camera.
+        if ChatCameraAccess.denied {
+            fileError = ChatCameraAccess.deniedText
+            return
+        }
+        cameraRequest = ChatCameraRequest()
     }
 
     // MARK: Voice messages

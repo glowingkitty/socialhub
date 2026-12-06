@@ -1,0 +1,325 @@
+// The camera button in the chat composer (Signal's layout: emoji/sticker · camera · microphone).
+// iPhone and iPad open the system camera straight away (photo and video, front/back, flash: an
+// OS-owned flow, the same one the post composer uses). The Mac has no system camera sheet, so it
+// gets this in-app camera: shutter (tap for a photo, hold or Video mode for a recording), a
+// switch between the cameras it has (no flash on a Mac). The result goes into the normal media
+// preview and the end-to-end encrypted send path; nothing is stored or uploaded here.
+//
+// Web counterpart: frontend/src/lib/components/ChatCamera.tsx
+@preconcurrency import AVFoundation
+import SwiftUI
+import UniformTypeIdentifiers
+import SocialHubKit
+
+struct ChatCameraRequest: Identifiable {
+    let id = UUID()
+}
+
+enum ChatCameraAccess {
+    /// A camera to open: the iPhone's or iPad's, a Mac's built-in or connected one. The simulator
+    /// has none (UI tests pass `-SHTestChatCamera`).
+    static var available: Bool {
+        if ProcessInfo.processInfo.arguments.contains("-SHTestChatCamera") { return true }
+        #if os(iOS)
+        return UIImagePickerController.isSourceTypeAvailable(.camera)
+        #else
+        return AVCaptureDevice.default(for: .video) != nil
+            || !AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external], mediaType: .video, position: .unspecified).devices.isEmpty
+        #endif
+    }
+
+    static var denied: Bool {
+        let status = AVCaptureDevice.authorizationStatus(for: .video)
+        return status == .denied || status == .restricted
+    }
+
+    #if os(iOS)
+    static let deniedText = "Camera access is off for SocialHub. Turn it on in Settings > SocialHub to take photos and videos."
+    #else
+    static let deniedText = "Camera access is off for SocialHub. Turn it on in System Settings > Privacy & Security > Camera."
+    #endif
+}
+
+#if os(iOS)
+import UIKit
+
+/// iPhone and iPad: the system camera (photo and video, front/back, flash). The microphone is
+/// asked for by the system when a video starts; refused, the video is recorded without sound.
+struct ChatCameraView: View {
+    let onPhoto: (Data) -> Void
+    let onVideo: (URL) -> Void
+    let onClose: () -> Void
+
+    var body: some View {
+        SystemPostCamera(onPhoto: onPhoto, onVideo: onVideo, onClose: onClose)
+            .ignoresSafeArea()
+            .accessibilityIdentifier("chat-camera")
+    }
+}
+#elseif os(macOS)
+import AppKit
+
+@MainActor
+private final class MacCameraSession: NSObject, ObservableObject, AVCapturePhotoCaptureDelegate, AVCaptureFileOutputRecordingDelegate {
+    private let session = AVCaptureSession()
+    let preview: AVCaptureVideoPreviewLayer
+    private let queue = DispatchQueue(label: "dev.socialhub.chat-camera")
+    private let photoOutput = AVCapturePhotoOutput()
+    private let movieOutput = AVCaptureMovieFileOutput()
+    private var videoInput: AVCaptureDeviceInput?
+    private var audioInput: AVCaptureDeviceInput?
+    private var onPhoto: ((Data) -> Void)?
+    private var onVideo: ((URL) -> Void)?
+    @Published var ready = false
+    @Published var recording = false
+    @Published var silent = false
+    @Published var error = ""
+    @Published var cameras: [AVCaptureDevice] = []
+    @Published var current: AVCaptureDevice?
+
+    override init() {
+        preview = AVCaptureVideoPreviewLayer(session: session)
+        super.init()
+        preview.videoGravity = .resizeAspectFill
+    }
+
+    func start() async {
+        guard await AVCaptureDevice.requestAccess(for: .video) else {
+            error = ChatCameraAccess.deniedText
+            return
+        }
+        cameras = AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera, .external], mediaType: .video, position: .unspecified).devices
+        guard let device = AVCaptureDevice.default(for: .video) ?? cameras.first else {
+            error = "No camera was found on this Mac."
+            return
+        }
+        guard !Task.isCancelled else { return }
+        select(device)
+        guard session.canAddOutput(photoOutput) else { error = "The camera couldn’t be opened."; return }
+        session.beginConfiguration()
+        session.addOutput(photoOutput)
+        if session.canAddOutput(movieOutput) { session.addOutput(movieOutput) }
+        session.commitConfiguration()
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            queue.async { [session] in
+                session.startRunning()
+                continuation.resume()
+            }
+        }
+        ready = session.isRunning && videoInput != nil
+        if !ready, error.isEmpty { error = "The camera couldn’t be opened. It may be in use by another app." }
+    }
+
+    func select(_ device: AVCaptureDevice) {
+        guard !recording, let input = try? AVCaptureDeviceInput(device: device) else {
+            if videoInput == nil { error = "The camera couldn’t be opened. It may be in use by another app." }
+            return
+        }
+        session.beginConfiguration()
+        if let old = videoInput { session.removeInput(old) }
+        if session.canAddInput(input) { session.addInput(input); videoInput = input; current = device }
+        session.commitConfiguration()
+    }
+
+    func flip() {
+        guard cameras.count > 1, let current, let index = cameras.firstIndex(where: { $0.uniqueID == current.uniqueID }) else { return }
+        select(cameras[(index + 1) % cameras.count])
+    }
+
+    func photo(_ done: @escaping (Data) -> Void) {
+        guard ready, !recording, onPhoto == nil, let connection = photoOutput.connection(with: .video), connection.isActive else { return }
+        onPhoto = done
+        photoOutput.capturePhoto(with: AVCapturePhotoSettings(), delegate: self)
+    }
+
+    nonisolated func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: Error?) {
+        let bytes = photo.fileDataRepresentation()
+        Task { @MainActor in
+            let callback = onPhoto
+            onPhoto = nil
+            if let bytes, error == nil { callback?(bytes) } else { self.error = "Couldn’t take the photo. Try again." }
+        }
+    }
+
+    /// Sound is asked for only now; refused, the video is recorded without it and the camera says so.
+    func startVideo(_ done: @escaping (URL) -> Void) async {
+        guard ready, !recording, session.outputs.contains(movieOutput) else { return }
+        if await AVCaptureDevice.requestAccess(for: .audio), let mic = AVCaptureDevice.default(for: .audio),
+           let input = try? AVCaptureDeviceInput(device: mic), audioInput == nil, session.canAddInput(input) {
+            session.beginConfiguration()
+            session.addInput(input)
+            session.commitConfiguration()
+            audioInput = input
+            silent = false
+        } else if audioInput == nil {
+            silent = true
+        }
+        onVideo = done
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("mov")
+        movieOutput.maxRecordedDuration = CMTime(seconds: Double(PostMediaLimits.maxVideoSeconds), preferredTimescale: 1)
+        movieOutput.startRecording(to: file, recordingDelegate: self)
+        recording = true
+    }
+
+    func finishVideo() {
+        if movieOutput.isRecording { movieOutput.stopRecording() }
+    }
+
+    nonisolated func fileOutput(_ output: AVCaptureFileOutput, didFinishRecordingTo outputFileURL: URL,
+                                from connections: [AVCaptureConnection], error: Error?) {
+        // The recording ending at the time limit reports an error too, with the file intact.
+        let saved = (error as NSError?)?.userInfo[AVErrorRecordingSuccessfullyFinishedKey] as? Bool ?? (error == nil)
+        Task { @MainActor in
+            recording = false
+            let callback = onVideo
+            onVideo = nil
+            if saved { callback?(outputFileURL) } else { self.error = "Couldn’t record the video. Try again." }
+        }
+    }
+
+    func stop() {
+        ready = false
+        onPhoto = nil
+        if movieOutput.isRecording { onVideo = nil; movieOutput.stopRecording() }
+        queue.async { [session] in if session.isRunning { session.stopRunning() } }
+    }
+}
+
+private struct MacCameraSurface: NSViewRepresentable {
+    let layer: AVCaptureVideoPreviewLayer
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        view.wantsLayer = true
+        view.layer?.addSublayer(layer)
+        return view
+    }
+    func updateNSView(_ view: NSView, context: Context) { layer.frame = view.bounds }
+}
+
+/// The Mac's in-app camera: photo and video.
+struct ChatCameraView: View {
+    @Environment(\.theme) private var theme
+    @StateObject private var camera = MacCameraSession()
+    @State private var video = false
+    @State private var elapsed = 0
+    @State private var holdTask: Task<Void, Never>?
+    @State private var held = false
+    let onPhoto: (Data) -> Void
+    let onVideo: (URL) -> Void
+    let onClose: () -> Void
+    private let ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if camera.error.isEmpty {
+                MacCameraSurface(layer: camera.preview).ignoresSafeArea()
+            } else {
+                VStack(spacing: 12) {
+                    Text(camera.error).font(.lexend(15)).foregroundStyle(.white).multilineTextAlignment(.center)
+                        .accessibilityIdentifier("chat-camera-error")
+                }.padding(24)
+            }
+            VStack {
+                HStack {
+                    control("xmark", "Close camera", id: "chat-camera-close") { onClose() }.disabled(camera.recording)
+                    Spacer()
+                    if camera.recording {
+                        Text("● \(String(format: "%d:%02d", elapsed / 60, elapsed % 60))")
+                            .font(.lexend(14, .semibold)).monospacedDigit().foregroundStyle(.white)
+                            .padding(.horizontal, 10).padding(.vertical, 4).background(Capsule().fill(.black.opacity(0.55)))
+                            .accessibilityLabel("Recording time").accessibilityIdentifier("chat-camera-timer")
+                    }
+                    Spacer()
+                    Color.clear.frame(width: 44, height: 44)
+                }
+                Spacer()
+                if camera.silent && camera.recording {
+                    Text("Microphone is off: this video has no sound.").font(.lexend(13)).foregroundStyle(.white)
+                        .padding(.horizontal, 12).padding(.vertical, 6).background(Capsule().fill(.black.opacity(0.55)))
+                }
+                HStack(spacing: 8) {
+                    mode("Photo", on: !video) { video = false }
+                    mode("Video", on: video) { video = true }
+                }.disabled(camera.recording)
+                HStack {
+                    Color.clear.frame(width: 44, height: 44)
+                    Spacer()
+                    shutter
+                    Spacer()
+                    if camera.cameras.count > 1 {
+                        control("arrow.triangle.2.circlepath.camera", "Switch camera", id: "chat-camera-flip") { camera.flip() }
+                            .disabled(camera.recording)
+                    } else { Color.clear.frame(width: 44, height: 44) }
+                }.padding(.horizontal, 24)
+            }
+            .padding(16)
+        }
+        .task { await camera.start() }
+        .onDisappear { holdTask?.cancel(); camera.stop() }
+        .onReceive(ticker) { _ in elapsed = camera.recording ? elapsed + 1 : 0 }
+        .accessibilityIdentifier("chat-camera")
+    }
+
+    private var shutter: some View {
+        ZStack {
+            Circle().strokeBorder(.white, lineWidth: 4).frame(width: 72, height: 72)
+            RoundedRectangle(cornerRadius: camera.recording ? 6 : 27)
+                .fill(video || camera.recording ? Color(red: 0.9, green: 0.22, blue: 0.3) : .white)
+                .frame(width: camera.recording ? 26 : 54, height: camera.recording ? 26 : 54)
+        }
+        .opacity(camera.ready ? 1 : 0.5)
+        .contentShape(Circle())
+        // A tap takes a photo (Video mode: starts or stops a recording); holding records while pressed.
+        .gesture(DragGesture(minimumDistance: 0)
+            .onChanged { _ in
+                guard holdTask == nil, !camera.recording, camera.ready else { return }
+                held = false
+                holdTask = Task { @MainActor in
+                    try? await Task.sleep(for: .milliseconds(350))
+                    guard !Task.isCancelled else { return }
+                    held = true
+                    await camera.startVideo(onVideo)
+                }
+            }
+            .onEnded { _ in
+                let wasHolding = held
+                holdTask?.cancel(); holdTask = nil; held = false
+                if wasHolding { camera.finishVideo(); return }
+                tap()
+            })
+        .accessibilityElement()
+        .accessibilityAddTraits(.isButton)
+        .accessibilityLabel(camera.recording ? "Stop recording" : video ? "Start recording" : "Take a photo")
+        .accessibilityAction { tap() }
+        .accessibilityIdentifier("chat-camera-shutter")
+    }
+
+    private func tap() {
+        guard camera.ready else { return }
+        if camera.recording { camera.finishVideo() }
+        else if video { Task { await camera.startVideo(onVideo) } }
+        else { camera.photo(onPhoto) }
+    }
+
+    private func control(_ symbol: String, _ label: String, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: symbol).font(.system(size: 18, weight: .medium)).foregroundStyle(.white)
+                .frame(width: 44, height: 44).background(Circle().fill(.black.opacity(0.5)))
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(label)
+        .accessibilityIdentifier(id)
+    }
+
+    private func mode(_ title: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(title, action: action)
+            .font(.lexend(14, on ? .semibold : .regular)).foregroundStyle(.white)
+            .padding(.horizontal, 14).padding(.vertical, 5)
+            .background(Capsule().fill(.black.opacity(on ? 0.6 : 0.3)))
+            .buttonStyle(.pressable)
+            .accessibilityAddTraits(on ? .isSelected : [])
+            .accessibilityIdentifier("chat-camera-mode-\(title.lowercased())")
+    }
+}
+#endif

@@ -462,22 +462,67 @@ pub(crate) async fn send_with(
     ttl: u32,
     urgency: &str,
 ) -> anyhow::Result<bool> {
-    let url = webpush::check_endpoint(endpoint, s.settings.development)?;
-    let encrypted = webpush::encrypt(p256dh, auth, &serde_json::to_vec(body)?)?;
-    let authorization = vapid.authorization(&url, s.settings.web_url(), now.timestamp())?;
-    let response = client
-        .post(url)
-        .header("TTL", ttl.to_string())
-        .header("Urgency", urgency)
-        .header("Content-Encoding", "aes128gcm")
-        .header("Content-Type", "application/octet-stream")
-        .header("Authorization", authorization)
-        .body(encrypted)
-        .send()
-        .await?;
-    match response.status().as_u16() {
-        200..=299 => Ok(true),
-        404 | 410 => Ok(false),
-        status => anyhow::bail!("push service answered {status}"),
+    // Every send is logged with its answer and counted on the subscription
+    // (docs/specs/push-notifications.md); the kind is the payload's flag, never its content.
+    let kind = body
+        .as_object()
+        .and_then(|o| o.keys().find(|k| *k != "v").cloned())
+        .unwrap_or_else(|| "?".into());
+    let service = url::Url::parse(endpoint)
+        .ok()
+        .and_then(|u| u.host_str().map(str::to_owned))
+        .unwrap_or_default();
+    let result = async {
+        let url = webpush::check_endpoint(endpoint, s.settings.development)?;
+        let encrypted = webpush::encrypt(p256dh, auth, &serde_json::to_vec(body)?)?;
+        let authorization = vapid.authorization(&url, s.settings.web_url(), now.timestamp())?;
+        let response = client
+            .post(url)
+            .header("TTL", ttl.to_string())
+            .header("Urgency", urgency)
+            .header("Content-Encoding", "aes128gcm")
+            .header("Content-Type", "application/octet-stream")
+            .header("Authorization", authorization)
+            .body(encrypted)
+            .send()
+            .await?;
+        anyhow::Ok(response.status().as_u16())
+    }
+    .await;
+    let (status, error) = match &result {
+        Ok(status) => (Some(*status), None),
+        Err(e) => (None, Some(format!("{e:#}"))),
+    };
+    let gone = matches!(status, Some(404 | 410));
+    let ok = matches!(status, Some(200..=299));
+    eprintln!(
+        "push: web kind={kind} service={service} device={} -> {}{}",
+        crate::apns::short(endpoint),
+        status.map(|c| c.to_string()).unwrap_or_else(|| "-".into()),
+        match (&error, gone) {
+            (Some(e), _) => format!(" {e}"),
+            (None, true) => " (subscription gone)".into(),
+            _ => String::new(),
+        }
+    );
+    if !gone {
+        let reason = error
+            .clone()
+            .or_else(|| (!ok).then(|| format!("push service answered {}", status.unwrap_or(0))));
+        crate::apns::record(
+            s,
+            crate::apns::Health::Web(endpoint),
+            "",
+            "web",
+            ok,
+            reason.as_deref(),
+        )
+        .await;
+    }
+    match (result, ok, gone) {
+        (Err(e), _, _) => Err(e),
+        (Ok(_), true, _) => Ok(true),
+        (Ok(_), _, true) => Ok(false),
+        (Ok(status), _, _) => anyhow::bail!("push service answered {status}"),
     }
 }

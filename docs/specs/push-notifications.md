@@ -1,0 +1,165 @@
+# Push notifications
+
+Status: server, web and Apple (6 Dec 2026). Covers which events push, how sends are logged and
+watched, "Send test notification", and the APNs key the server needs.
+
+## Incident, 6 Dec 2026
+
+An admin of a group was not told about a join request. Two causes:
+
+1. **The server had no APNs key.** `SOCIALHUB_APNS_KEY`, `_KEY_ID` and `_TEAM_ID` were empty in
+   staging (nothing in Vault, and `scripts/staging.sh` did not pass them), and the sender returned
+   early without a log line. So **no Apple push was ever sent**: no VoIP calls while the app was
+   closed, no connection or message request alerts. Request emails were also suppressed because
+   an Apple app was registered ("pushes reach it").
+2. **Group join requests notified no one.** `POST /group-links/join` stored the request and
+   returned; no Web Push, no APNs alert, no email.
+
+Also found: the Apple app only asked for notification permission when a chat reminder was set,
+so alerts could not show even if they had been sent.
+
+## Events that push
+
+| Event | Web Push (browsers) | APNs (Apple) | Email |
+| --- | --- | --- | --- |
+| Connection request (QR, invite link) | `{"v":1,"request":true}` | alert, `kind: connection_request` | only without a reachable Apple app, setting on |
+| Message request | `{"v":1,"message_request":true}` | alert, `kind: message_request` | same, own setting |
+| Group join request (approval or not) | `{"v":1,"group_join_request":true,"chat"}` to every active admin | alert, `kind: group_join_request`, `chat` | none |
+| Incoming call | `call` payload (ringing, missed) | VoIP push (CallKit) | none |
+| Chat reminders | `{"v":1,"reply","remind"}` | none: local notifications on each device | none |
+| Post or comment hidden | strikes payload | none (in-app) | none |
+| Test (Settings) | `{"v":1,"test":true}` | alert, `kind: test` | none |
+
+All texts are fixed and name no one ("Someone asked to join your group"); the apps load what it is
+about themselves. Payloads carry opaque ids only (`chat`).
+
+Not pushed (in-app only, by design so far): new messages, mentions, reactions, being added to a
+group, event invites. New-message pushes need a Notification Service Extension that decrypts
+the end-to-end encrypted payload with the shared core (keys in an App Group keychain) and a
+per-chat mute and "active elsewhere" rule; that is a separate decision (apple/README.md
+"Remote notifications").
+
+## Logging and alerts
+
+- Every send logs one line: `push: apns kind=… type=alert|voip platform=… env=… device=<hash>
+  account=<prefix> -> <status> <reason>` or `push: web kind=… service=<host> device=<hash> ->
+  <status>`. Device tokens and endpoints appear only as an 8-hex SHA-256 prefix.
+- At startup the server logs `push: apns configured (topic …)` or a `WARNING apns not configured`.
+  A push skipped for that reason logs `push: apns NOT CONFIGURED, skipped kind=… devices=N` and
+  the first one per process emails the admin (`SOCIALHUB_ADMIN_EMAIL`).
+- Each APNs token (`alert_tokens`, `voip_tokens`) and Web Push subscription keeps `failures` (in
+  a row), `last_error`, `last_failure_at` and `last_success_at` (migration 0049). The third
+  failure in a row logs `ALERT push: …` and emails the admin once; a delivery resets the count.
+- APNs `410`, `BadDeviceToken`, `DeviceTokenNotForTopic` and `Unregistered` drop the token (the
+  app registers again at its next launch); a push service `404/410` drops the subscription.
+- Request emails count an Apple app as reachable only while an APNs key is configured.
+
+## Send test notification
+
+Settings → Notifications and reminders → **Send test notification** (web and Apple, signed-in
+accounts). `POST /push/test {"apns_token"?, "endpoint"?}` (core op `push_test`) sends one push to
+every Apple device and browser of the account and answers each device's result:
+
+```json
+{"apns_configured": true, "devices": [{"channel": "apns", "platform": "ios",
+  "environment": "production", "this_device": true, "ok": true, "status": 200, "reason": null,
+  "removed": false, "failures": 0, "last_success_at": "…"}]}
+```
+
+The apps list the devices ("This iPhone: delivered", "Mac: failed, BadDeviceToken", "Server: Apple
+pushes are not set up"). The Apple app shows the test push even while it is open. Limit: 5 a
+minute, 30 a day per account.
+
+## APNs key (server)
+
+The server signs APNs requests with a token-based auth key (`.p8`, ES256). Create it once in the
+Apple Developer account: Certificates, Identifiers & Profiles → Keys → **+** → name it, tick
+**Apple Push Notifications service (APNs)**, environment **Sandbox & Production**, Continue,
+Register, Download (`AuthKey_<KEYID>.p8`; it can be downloaded only once). Then store it in Vault
+KV `socialhub/staging`:
+
+- `apns_key`: the file's contents (PEM; `scripts/staging.sh` passes it base64-encoded),
+- `apns_key_id`: the 10-character Key ID,
+- `apns_team_id`: the Team ID (Membership details).
+
+and redeploy the server (`scripts/staging.sh … up`). The topic is the bundle id
+`dev.socialhub.app` (VoIP: `dev.socialhub.app.voip`). Each Apple device registers its token with
+its environment: TestFlight and App Store builds `production`, Xcode debug builds `sandbox`.
+
+## Apple app
+
+- `AlertPushes` registers for remote notifications on every launch and sends the token after each
+  sign-in; a failed registration or upload is kept and shown in Settings.
+- Permission is asked once after sign-in ("so you hear about requests and calls"), not only when
+  a reminder is set.
+- Taps: `connection_request` and `message_request` open People; `group_join_request` opens the
+  group's join requests; `test` does nothing more.
+- Simulator check: `xcrun simctl push <udid> dev.socialhub.app payload.apns` with the payloads
+  above (`apple/scripts/push-samples/`).
+
+## Content notifications (owner request, 6 Dec 2026)
+
+Marco asked for pushes for new 1:1 and group messages, calls (CallKit on iPhone and iPad), likes
+and comments, with content kept end to end, per-type switches and grouped likes. The server never
+sees the text: the **sender's device seals a short preview to each recipient device**, and the
+recipient device opens it (Apple: Notification Service Extension; web: service worker). A device
+that can't open it shows a generic text; nothing is dropped.
+
+### Notification keys (one per device)
+- Each device makes an X25519 key pair for notifications only. The private key never leaves the
+  device. Apple: Keychain, access group `$(AppIdentifierPrefix)dev.socialhub.shared`, readable by
+  the app and the extension (`kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly`). Web: IndexedDB
+  `socialhub-notify`, a non-extractable WebCrypto X25519 key the service worker can use.
+- `PUT /push/notification-key {"public_key": b64url(32 bytes)}` (core op
+  `notification_key_register {public_key}`) stores it for the calling device
+  (`notification_keys(device_id PK, account_id, public_key, created_at)`). Re-registering replaces it.
+- `alert_tokens`, `voip_tokens` and `push_subscriptions` get a `device_id` (set from the calling
+  device when registered), so each push carries the preview sealed to that device.
+- `GET /push/recipient-keys?chat=<id>` → `{"devices":[{"device_id","public_key"}]}`: every
+  active member's devices except the caller's own device (own other devices included). `?post=<id>`:
+  the post's (root post's) author's devices. Callers must be a member / able to see the post.
+
+### Sealed preview
+- HPKE (RFC 9180) Base mode, KEM DHKEM(X25519, HKDF-SHA256) 0x0020, KDF HKDF-SHA256 0x0001, AEAD
+  AES-128-GCM 0x0001, `info` = `"socialhub-notification-v1"`, empty AAD.
+  Wire: `b64url(enc(32) || ciphertext)`.
+- Plaintext JSON, at most 512 bytes before sealing:
+  `{"v":1,"from":"Anna","group":"Climbing crew"|null,"text":"See you at 7?"|null,"post":"…"|null}`.
+  `text` is cut to 140 characters (`…`); media messages use "Photo", "Video", "Voice message",
+  "File", "Sticker"; likes and calls have no `text`; comments carry the comment text.
+- Shared test vectors: `frontend/tests/unit/notification-seal.vectors.json` (made by the Rust
+  core, opened by the Rust core, the web service worker code and the Apple extension code).
+
+### Requests carry the previews
+Optional `"previews": {"<device_id>": "<sealed>"}` (at most 100 entries, 1 KiB each) on:
+`POST /chats/{id}/messages` (application messages only; a sibling of `packet`, outside the
+signature), `POST /posts/{id}/like`, `POST /posts` for a comment, and `POST /calls` (call start).
+The core fills them; a missing preview means the generic text for that device.
+
+### Who gets what
+| Event | Switch (`notification_settings`) | Apple | Web Push payload |
+| --- | --- | --- | --- |
+| Message, 1:1 | `messages` | alert, `mutable-content`, `thread-id` chat, collapse per message | `{"v":1,"message":{"chat","group":false,"sealed"}}` |
+| Message, group | `groups` | same, `"group":true` | same, `"group":true` |
+| Call ringing | `calls` | iPhone/iPad VoIP push `{"c","k","m":"voice"|"video","s":sealed}`; Mac: time-sensitive alert `kind: call` | existing `call` payload + `sealed` |
+| Call missed or cancelled before answer | `calls` | alert `kind: missed_call` `{call, chat, media, sealed}` | existing `missed` + `sealed` |
+| Like on your post | `likes` | alert `kind: like` `{post, count, sealed}`, collapse `like:<post>` | `{"v":1,"like":{"post","count","sealed"}}` |
+| Comment on your post | `comments` | alert `kind: comment` `{post, comment, sealed}` | `{"v":1,"comment":{"post","comment","sealed"}}` |
+
+- No push to the sender, blocked pairs, removed members, own actions (liking your own post), or a
+  chat muted by the recipient. Commits, welcomes and resets never push.
+- Mutes: `PUT /chats/{id}/mute {"until": ISO|"always"|null}` (core op `chat_mute`), stored
+  server-side (`chat_mutes(account_id, conversation_id, until)`), listed in `GET /chats` rows as
+  `muted_until`, so every device and the push sender agree. Muted chats get no push.
+- `GET|PUT /settings/notifications {"messages","groups","calls","likes","comments"}` (all default
+  true; core ops `notification_settings`, `notification_settings_set`).
+- Grouped likes: the first like on a post pushes at once; more likes within the next 10 minutes
+  are counted and one push follows when the window ends (worker), `count` = likes since the last
+  push, `sealed` = the latest liker's preview. Text: "Anna liked your post" /
+  "Anna and 3 others liked your post". Same collapse id, so it replaces the earlier one.
+
+### Texts (both apps)
+- 1:1: title "Anna", body text. Group: title "Climbing crew", body "Anna: text".
+- Generic (can't open): "New message" / "New message in a group", "Incoming call",
+  "Missed call", "Someone liked your post", "New comment on your post".
+- Missed call: "Missed voice call from Anna" / "Missed video call from Anna".

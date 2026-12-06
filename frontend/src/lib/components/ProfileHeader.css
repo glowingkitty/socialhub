@@ -490,3 +490,16 @@ dialog.confirm-sheet[data-component="ProfileHeader"] {
 @media (hover: hover) {
   .name-edit[data-component="ProfileHeader"]:hover { background: #0000000f; }
 }
+/* "Guest" under the name (someone without an account). */
+.profile-tag[data-component] {
+  justify-self: center;
+  margin: 0.15rem auto 0;
+  width: fit-content;
+  padding: 0.15rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}

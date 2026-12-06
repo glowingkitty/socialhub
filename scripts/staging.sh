@@ -62,16 +62,22 @@ if ! docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$vault_container" sh -c
       SOCIALHUB_PHOTODNA_KEY: "photodna_key",
       SOCIALHUB_ARACHNID_USER: "arachnid_user",
       SOCIALHUB_ARACHNID_TOKEN: "arachnid_token",
-      SOCIALHUB_TELEGRAM_BOT_TOKEN: "telegram_bot_token"
+      SOCIALHUB_TELEGRAM_BOT_TOKEN: "telegram_bot_token",
+      SOCIALHUB_APNS_KEY_ID: "apns_key_id",
+      SOCIALHUB_APNS_TEAM_ID: "apns_team_id"
     } | to_entries[]
     | .key as $name | $data[.value] as $value
     | select(($value | type) == "string" and ($value | length) > 0
         and ($value | explode | all(. >= 32 and . != 127 and . != 39 and . != 92)))
-    | $name + "=\u0027" + $value + "\u0027")
+    | $name + "=\u0027" + $value + "\u0027"),
+    # The APNs .p8 key (docs/specs/push-notifications.md) is multi-line PEM: it travels
+    # base64-encoded on one line and the server decodes it.
+    ($data.apns_key | select(type == "string" and length > 0)
+      | "SOCIALHUB_APNS_KEY=\u0027" + (if test("-----BEGIN") then @base64 else . end) + "\u0027")
   ' > "$secrets"; then
   echo "Could not read complete staging credentials from Vault KV socialhub/staging." >&2
   exit 1
 fi
 
-unset POSTGRES_PASSWORD SOCIALHUB_S3_ACCESS_KEY SOCIALHUB_S3_SECRET_KEY SOCIALHUB_BREVO_API_KEY SOCIALHUB_IDENTIFIER_KEY SOCIALHUB_ADMIN_EMAIL SOCIALHUB_TYPESAFE_API_KEY SOCIALHUB_SIGHTENGINE_API_USER SOCIALHUB_SIGHTENGINE_API_SECRET SOCIALHUB_PHOTODNA_KEY SOCIALHUB_ARACHNID_USER SOCIALHUB_ARACHNID_TOKEN SOCIALHUB_TELEGRAM_BOT_TOKEN
+unset POSTGRES_PASSWORD SOCIALHUB_S3_ACCESS_KEY SOCIALHUB_S3_SECRET_KEY SOCIALHUB_BREVO_API_KEY SOCIALHUB_IDENTIFIER_KEY SOCIALHUB_ADMIN_EMAIL SOCIALHUB_TYPESAFE_API_KEY SOCIALHUB_SIGHTENGINE_API_USER SOCIALHUB_SIGHTENGINE_API_SECRET SOCIALHUB_PHOTODNA_KEY SOCIALHUB_ARACHNID_USER SOCIALHUB_ARACHNID_TOKEN SOCIALHUB_TELEGRAM_BOT_TOKEN SOCIALHUB_APNS_KEY SOCIALHUB_APNS_KEY_ID SOCIALHUB_APNS_TEAM_ID
 docker compose --env-file "$config" --env-file "$secrets" -f "$root/compose.staging.yaml" "${command[@]}"

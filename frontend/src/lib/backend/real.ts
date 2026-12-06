@@ -30,7 +30,7 @@ import type { GroupBackend, GroupPhoto } from "./types";
 import type { DiscoverySettings, PublicProfileFields } from "./types";
 import type { PictureVerification } from "./types";
 import type { BufferView, CrosspostProblem, CrosspostResult } from "../crosspost";
-import type { Backend, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, VerificationStatus } from "./types";
+import type { Backend, NotificationSwitches, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, VerificationStatus } from "./types";
 import type { ItemNotice, ItemSave, PublishProgress, PublishResult, ReportAnswer, ReportCategory } from "./types";
 import { isBlocked, syncBlocks } from "../blocks";
 import type { PreparedPostMedia } from "../demo-post-media";
@@ -43,6 +43,7 @@ import { subscribeStore } from "../store";
 import { discardPostDraft } from "../post-draft-store";
 import { discardVoiceDrafts } from "../voice-session";
 import { dropPush } from "../web-push";
+import type { PushTestWire } from "../push-test";
 import { videoMinutes, type PostQuota } from "../post-quota";
 import { shareUrl } from "../share-link";
 import { inviteUrl } from "../invite-link";
@@ -149,10 +150,11 @@ function rememberPerson(person: CorePerson) {
   const id = personId(person.id);
   if (id !== "me") rememberIdentityKey(id, person.signing_public_key);
   if (id !== "me" && !demo.people.some((entry) => entry.id === id)) {
-    demo.people.push({ id, name: peerName(person), handle: person.username ? `@${person.username}` : "", location: "", tagline: "", about: "", avatar: "", cover: "", connected: false, following: false, mutual: 0, interests: fromWire(person.interests) });
+    demo.people.push({ id, name: peerName(person), handle: person.username ? `@${person.username}` : "", location: "", tagline: "", about: "", avatar: "", cover: "", connected: false, following: false, mutual: 0, interests: fromWire(person.interests), guest: person.anonymous === true || undefined });
   } else if (id !== "me") {
     // A newer end-to-end username replaces the shown name (the generated avatar follows the key).
     const entry = demo.people.find((p) => p.id === id)!;
+    if (person.anonymous !== undefined && !!entry.guest !== person.anonymous) entry.guest = person.anonymous || undefined;
     const interests = fromWire(person.interests);
     if (interests.join("\n") !== entry.interests.join("\n")) entry.interests = interests;
     const name = peerName(person);
@@ -676,7 +678,7 @@ const chatUploadsFor = (chat: string) => {
   if (!uploads) chatUploads.set(chat, (uploads = createMediaUploads(core, () => session.phase === "signed_in", chat)));
   return uploads;
 };
-type ChatRow = { id: string; sequence?: number; waiting_since?: string | null; join_requests?: number; post_quantum?: boolean; info?: ChatRecord };
+type ChatRow = { id: string; sequence?: number; waiting_since?: string | null; join_requests?: number; post_quantum?: boolean; muted_until?: string | null; info?: ChatRecord };
 let chatRefresh: Promise<ChatRow[]> | undefined;
 const loadedChats = new Set<string>();
 const lastChatMaintenance = new Map<string, number>();
@@ -749,10 +751,13 @@ async function applyChat(chat: ChatRecord, photo?: string | null) {
 const chatInfo = (id: string) => core<ChatRecord>("group_info", { id });
 
 /** Since when each chat waits for your reply (server metadata; null when you wrote last). */
-function applyWaiting(chats: { id: string; waiting_since?: string | null; post_quantum?: boolean }[]) {
+function applyWaiting(chats: { id: string; waiting_since?: string | null; post_quantum?: boolean; muted_until?: string | null }[]) {
   const local = new Map(demo.conversations.map((chat) => [chat.id, chat]));
-  for (const { id, waiting_since, post_quantum } of chats) {
+  for (const { id, waiting_since, post_quantum, muted_until } of chats) {
     const chat = local.get(id);
+    // Mutes come from the server (`chat_mute`, docs/specs/push-notifications.md); a server
+    // without the field leaves this device's choice alone.
+    if (chat && muted_until !== undefined && (chat.mutedUntil ?? null) !== (muted_until ?? null)) chat.mutedUntil = muted_until ?? null;
     const since = waiting_since ?? null;
     if (chat && chat.waitingSince !== since) chat.waitingSince = since;
     // The encryption label (lib/encryption-label.ts) follows the core's crypto state.
@@ -1566,6 +1571,15 @@ const reminders: RemindersBackend = {
   async unsubscribe(id) {
     await core("push_unsubscribe", { id });
   },
+  async pushTest(endpoint) {
+    return core<PushTestWire>("push_test", endpoint ? { endpoint } : {});
+  },
+  // Content notifications (docs/specs/push-notifications.md "Content notifications").
+  async notificationKey(publicKey) {
+    await core("notification_key_register", { public_key: publicKey });
+  },
+  notificationSettings: () => core<NotificationSwitches>("notification_settings"),
+  setNotificationSettings: (settings) => core<NotificationSwitches>("notification_settings_set", settings),
 };
 
 const realBackend: Backend = {
@@ -2161,6 +2175,11 @@ const realBackend: Backend = {
       demo.conversations = demo.conversations.filter((chat) => chat.id !== id);
       // The core removed the chat's manual reminder from the synced record.
       await refreshReminders().catch(() => {});
+    },
+    // Mutes are kept on the server (`chat_mute`), so every device and the push sender agree.
+    async mute(id, until) {
+      if (session.phase !== "signed_in") return;
+      await core("chat_mute", { id, until });
     },
     read: readChat,
     async send(id, text, file, replyTo, preview) {

@@ -135,3 +135,32 @@
 .bubble.has-media[data-component="MessageBubble"] {
   padding-top: 0.45rem;
 }
+/* Group chats: the author's photo and name open their profile. */
+.message-author-avatar-button[data-component] {
+  align-self: flex-end;
+  position: sticky;
+  bottom: 0.5rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 50%;
+  cursor: pointer;
+  flex: none;
+}
+.message-author-name[data-component] {
+  display: block;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.message-author-name[data-component]:hover strong,
+.message-author-name[data-component]:focus-visible strong {
+  text-decoration: underline;
+}
+.message-author-avatar-button[data-component] .message-author-avatar {
+  position: static;
+  display: block;
+}

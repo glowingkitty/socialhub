@@ -217,6 +217,13 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `GuestSocialUITests`, `ProfileUITests`, `LiveGuestUITests`. Kit and kit tests compiled on Linux
   (`swift build --build-tests`); app, Watch and UI test files `swiftc -parse` only. No Apple tests
   on the Mac.
+- Push notifications (6 Dec 2026, mirrors web, docs/specs/push-notifications.md). New: kit
+  `PushTestTests` (the shared vectors `frontend/tests/unit/push-test.vectors.json`, the `push_test`
+  op carries this device's token) and `PushTestUITests.testSendTestNotificationListsThisDevice`
+  (screenshot `<device>-light-settings-push-test`; web reference: the `ReminderSettings` preview
+  `tested`). Kit and kit tests compiled on Linux (`swift build --build-tests`); app and UI test files
+  `swiftc -parse` only. No Apple tests on the Mac. Real APNs delivery needs the server key and a
+  TestFlight build.
 - Chat list instantly from an encrypted cache (6 Dec 2026, mirrors web, docs/specs/chat-list.md).
   New: kit `ChatListCacheTests` (one `chat_overview` request, the per-chat fallback for an older
   server, loading never claims "no chats" before a sync, previews in the background, snapshot
@@ -340,6 +347,17 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `group-join-full-preview`, matching the web states in `frontend/scripts/apple-reference.mjs`.
   Not run on the Mac.
 - dSYMs of every TestFlight build are kept on the Mac in `~/SocialHub-dSYMs/<build>/`.
+- Chat camera (6 Dec 2026, owner request; web `ChatCamera.tsx`, `chat-camera.spec.ts`): the composer
+  gets a camera button between the emoji toggle and the microphone (Signal's layout; hidden while
+  typing or recording, hidden without a camera). iPhone and iPad open the system camera (photo,
+  video, front/back, flash; the OS-owned flow the post composer uses), the Mac an in-app camera
+  (`ChatCamera.swift`: tap for a photo, hold or Video mode to record, switch cameras). The result
+  goes into the media composer and the normal encrypted send path; camera or microphone refused:
+  a clear message (a video without microphone is recorded silent, and says so). Tests:
+  `ChatCameraUITests` (`-SHTestChatCamera`: the simulator has no camera). Parity differences, all
+  allowed: system camera UI on iPhone/iPad (OS-owned flow, replaces the web's in-app view); no
+  flash on a Mac (no torch hardware); permission prompts are the system's. Not compiled or run
+  yet: Mac build via the release queue, then a simulator check.
 
 
 - Community spaces and events, honest empty texts (5 Dec 2026, owner request; web `f2da476`,
@@ -2690,6 +2708,21 @@ for "Share profile link" (web: Web Share on touch devices, else copy), the "We'v
 explanation as a sheet (web modal), the Settings reset confirmation as a system confirmation
 dialog (web modal), "Private profile shared" remembered in UserDefaults (web localStorage), haptics
 on share and start. The Watch shows the note only (no actions), like its other chat tops.
+
+## Push notifications fixed (6 Dec 2026)
+
+Marco (iPhone) got no notification for a join request to his group. Causes (docs/specs/push-notifications.md):
+the server had no APNs key, so no Apple push was ever sent (calls, requests), and join requests
+notified no one; the app asked for notification permission only when a reminder was set. Now the
+server pushes every group admin (`kind: group_join_request` + `chat`), logs every send, alerts the
+admin on repeated failures or a missing key, and `staging.sh` passes the key from Vault (needs
+Marco to create it). App: `AlertPushes` asks for permission once after sign-in, keeps registration
+and upload errors, shows the test push while open, opens the group on a join-request tap and shows
+an in-app banner for one while open; Settings > Notifications and reminders > Send test
+notification (`PushTestRow`, kit `PushTest`) lists each device's result. Simulator payloads:
+`apple/scripts/push-samples/*.apns` (`xcrun simctl push <udid> dev.socialhub.app <file>`).
+Parity with web: same row, wording (shared vectors) and taps; allowed differences only: APNs instead
+of Web Push, "This iPhone/iPad/Mac" instead of "This browser", the system permission prompt.
 
 ## Pending web changes
 

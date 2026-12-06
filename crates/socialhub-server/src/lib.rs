@@ -32,6 +32,7 @@ pub mod profile_image_backfill;
 pub mod profile_images;
 pub mod profile_links;
 pub mod provider_health;
+pub mod push_test;
 pub mod quota;
 pub mod records;
 pub mod reminders;
@@ -79,6 +80,7 @@ pub fn app(state: AppState) -> Router {
         .merge(records::router())
         .merge(telegram_stickers::router())
         .merge(reminders::router())
+        .merge(push_test::router())
         .merge(media::router())
         .merge(social::router())
         .merge(crosspost::router())

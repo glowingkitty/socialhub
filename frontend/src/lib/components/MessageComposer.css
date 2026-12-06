@@ -343,6 +343,19 @@ textarea[data-component="MessageComposer"]::placeholder {
   border-radius: 50%;
   color: var(--accent);
 }
+.camera[data-component="MessageComposer"] {
+  width: 2.3rem;
+  min-height: 2.35rem;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  background: none;
+  border-radius: 50%;
+  color: var(--accent);
+}
+.camera[aria-disabled="true"][data-component="MessageComposer"] {
+  opacity: 0.45;
+}
 .mic[aria-disabled="true"][data-component="MessageComposer"] {
   opacity: 0.45;
 }

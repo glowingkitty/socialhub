@@ -640,6 +640,8 @@ private struct HeartWave: View {
         }
         .ignoresSafeArea()
         .onAppear { go = true }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Liked")
         .accessibilityIdentifier("watch-viewer-heart")
     }
 

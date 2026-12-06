@@ -2,10 +2,13 @@
  * Settings → Reply reminders: the delay (Off, 1 hour … 1 week; default 2 days) and what this
  * browser can do while SocialHub is closed. Notification permission is asked only from here
  * ("Allow notifications", or turning reminders on) or when you set your first reminder.
+ * "Send test notification" pushes every device of the account and lists each one's result
+ * (docs/specs/push-notifications.md).
  * The Apple app mirrors this in `ReminderSettingsView.swift`.
  */
 import { DELAY_CHOICES, reminderStatus, type ReminderMode } from "#lib/reply-reminders";
 import type { PushSupport } from "#lib/web-push";
+import type { PushTestView } from "#lib/push-test";
 import "./ReminderSettings.css";
 
 export type { ReminderMode };
@@ -18,6 +21,9 @@ export interface ReminderSettingsProps {
   subscribed: boolean;
   onDelay: (minutes: number | null) => void;
   onAllow: () => void;
+  /** The last "Send test notification" and its per-device result. */
+  test: PushTestView;
+  onTest: () => void;
 }
 
 export default function ReminderSettings(props: ReminderSettingsProps) {
@@ -48,6 +54,39 @@ export default function ReminderSettings(props: ReminderSettingsProps) {
           {"Allow notifications"}
         </button>
       ) : null}
+      <button
+        type="button"
+        className="allow test"
+        onClick={props.onTest}
+        disabled={props.test.state === "sending"}
+        aria-describedby="push-test-result"
+        data-component="ReminderSettings"
+      >
+        {props.test.state === "sending" ? "Sending…" : "Send test notification"}
+      </button>
+      <div id="push-test-result" className="push-test" role="status" aria-live="polite" data-component="ReminderSettings">
+        {props.test.state === "idle" ? (
+          <p className="note" data-component="ReminderSettings">{"Checks that notifications reach each of your devices."}</p>
+        ) : null}
+        {props.test.state === "error" ? (
+          <p className="note failed" data-component="ReminderSettings">{props.test.message}</p>
+        ) : null}
+        {props.test.state === "done" ? (
+          <>
+            {props.test.lines.length ? (
+              <ul data-component="ReminderSettings">
+                {props.test.lines.map((line, index) => (
+                  <li key={`${line.label}-${index}`} className={line.ok ? "ok" : "failed"} data-component="ReminderSettings">
+                    <strong>{line.label}</strong>
+                    <span>{line.status}</span>
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {props.test.note ? <p className="note" data-component="ReminderSettings">{props.test.note}</p> : null}
+          </>
+        ) : null}
+      </div>
     </div>
   );
 }

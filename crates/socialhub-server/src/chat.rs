@@ -462,10 +462,28 @@ async fn check_new_members(
             "SELECT sender_id,owner_id FROM link_chats WHERE sender_id=ANY($1) AND owner_id=ANY($1)",
         )
         .bind(&ids)
-        .fetch_all(conn)
+        .fetch_all(&mut *conn)
         .await?
         .into_iter()
         .flat_map(|(a, b): (String, String)| [(a.clone(), b.clone()), (b, a)])
+        .collect()
+    };
+    // A one-to-one chat with a guest: being in the same group right now vouches for the pair,
+    // as the admin who added them (or the invite link) did for the group (owner, 6 Dec 2026;
+    // docs/specs/group-chats.md "Profiles from a group").
+    let shared: HashSet<(String, String)> = if group {
+        HashSet::new()
+    } else {
+        sqlx::query_as(
+            "SELECT DISTINCT x.account_id, y.account_id FROM conversation_members x
+               JOIN conversation_members y ON y.conversation_id=x.conversation_id AND y.account_id<>x.account_id AND y.active
+               JOIN conversations c ON c.id=x.conversation_id AND c.kind='group'
+              WHERE x.active AND x.account_id=ANY($1) AND y.account_id=ANY($1)",
+        )
+        .bind(&ids)
+        .fetch_all(&mut *conn)
+        .await?
+        .into_iter()
         .collect()
     };
     for (i, a) in actors.iter().enumerate() {
@@ -485,7 +503,10 @@ async fn check_new_members(
             }
             let owner_pair = a.id == owner || b.id == owner;
             let unentitled = paid(settings, a).is_err() || paid(settings, b).is_err();
+            let vouched =
+                (a.anonymous() || b.anonymous()) && shared.contains(&(a.id.clone(), b.id.clone()));
             if (a.anonymous() || b.anonymous() || (owner_pair && unentitled))
+                && !vouched
                 && !edges.contains(&(a.id.clone(), b.id.clone()))
                 && (a.anonymous()
                     || b.anonymous()

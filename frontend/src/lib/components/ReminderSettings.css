@@ -25,6 +25,35 @@
   font-size: 0.75rem;
   font-weight: 600;
 }
+.reminder-settings .test[data-component="ReminderSettings"] {
+  margin-top: 6px;
+}
+.reminder-settings .test[data-component="ReminderSettings"]:disabled {
+  opacity: 0.6;
+}
+.reminder-settings ul[data-component="ReminderSettings"] {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.reminder-settings li[data-component="ReminderSettings"] {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-strong);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  border-left: 3px solid var(--success, var(--accent));
+}
+.reminder-settings li.failed[data-component="ReminderSettings"] {
+  border-left-color: var(--danger, #d93a3a);
+}
+.reminder-settings .note.failed[data-component="ReminderSettings"] {
+  color: var(--danger, #d93a3a);
+}
 .call-relay-toggle[data-component="CallRelaySetting"] {
   display: flex;
   align-items: center;
@@ -33,3 +62,15 @@
 }
 .call-relay-toggle[data-component="CallRelaySetting"] input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
 .call-relay-setting[data-component="CallRelaySetting"] .note { font-size: 0.65rem; line-height: 1.45; color: var(--muted); }
+.notification-types[data-component="NotificationTypeSettings"] { margin-top: 14px; }
+.notification-types .heading[data-component="NotificationTypeSettings"] { margin: 0 0 2px; font-size: 0.75rem; font-weight: 600; }
+.call-relay-toggle[data-component="NotificationTypeSettings"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  font-size: 0.85rem;
+}
+.call-relay-toggle[data-component="NotificationTypeSettings"] input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
+.notification-types .note[data-component="NotificationTypeSettings"] { font-size: 0.65rem; line-height: 1.45; color: var(--muted); }
+.notification-types .note.failed[data-component="NotificationTypeSettings"] { color: var(--danger, #d93a3a); }
