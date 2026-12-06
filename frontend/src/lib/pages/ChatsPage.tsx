@@ -83,7 +83,9 @@ import { blockFromChat, isBlocked, unblockPerson } from "#lib/blocks";
 import type { ChatMediaPolicy, LinkPreview, Message, MessageAction, MessageMention } from "#lib/types";
 import { applyFixtureMessageAction } from "#lib/fixture-messages";
 import { ChatMessageActions, ChatMessageDialog, MediaExpiryTile, Quote } from "#lib/components/ChatMessageActions";
-import { forgetChatMedia, pruneChatMedia } from "#lib/chat-media";
+import { applyMediaRefills, forgetChatMedia, pruneChatMedia, waitingForRefills } from "#lib/chat-media";
+import { dismissKeepNote, keepNote, mediaSync, showsAvailability } from "#lib/media-sync";
+import MediaKeepNote from "#lib/components/MediaKeepNote";
 import { reducedMotion } from "#lib/motion";
 import { senderColorSlots } from "#lib/message-presentation";
 import { chatCandidates } from "#lib/chat-candidates";
@@ -530,6 +532,15 @@ export default function ChatsPage({
   ].filter(id => id !== "me")) : undefined;
   // Messages cleared for everyone (or expired) on another device: their decrypted media goes too.
   if (selected) pruneChatMedia(selected);
+  // Media sync (docs/specs/media-sync.md): refills your other devices sent for items whose server
+  // copy was gone, on opening a chat and every 30 s while some are still awaited.
+  useEffect(() => {
+    if (!chatId) return;
+    void applyMediaRefills();
+    const timer = setInterval(() => { if (waitingForRefills()) void applyMediaRefills(); }, 30_000);
+    return () => clearInterval(timer);
+  }, [chatId]);
+  const keepNoteShown = !!selected && mediaSync.native === false && !keepNote.dismissed && selected.messages.some((message) => showsAvailability(message));
   const checked = selected?.messages.filter(({ id }) => state.checked?.includes(id)) ?? [];
   /** "Sent" goes under the newest own message the server has. */
   const lastOwnSent = [...(selected?.messages ?? [])].reverse().find((m) => m.authorId === "me" && !m.system && !m.call
@@ -1295,6 +1306,7 @@ export default function ChatsPage({
               <Fragment key={selected.id}>
                 {quoted && <div className="chat-reply-draft"><Quote message={quoted} prefix="Reply to " onClick={() => jump(quoted.id)} />
                   <button type="button" className="button outline" aria-label="Dismiss reply" onClick={() => (state.reply = null)}>×</button></div>}
+                {keepNoteShown && !state.checked ? <MediaKeepNote onDismiss={dismissKeepNote} /> : null}
                 {state.checked ? null : selected.request ? (
                   <RequestComposer chat={selected} />
                 ) : !isGroup(selected) && isBlocked(selected.personIds[0]) ? (

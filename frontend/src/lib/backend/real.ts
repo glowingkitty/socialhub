@@ -1224,6 +1224,9 @@ function signedIn(status: CoreStatus) {
   void Promise.all([refreshContacts(), refreshConnections()]).catch((e) => (session.error = String(e.message ?? e)));
   startSyncLoop();
   startSocial(socialSource);
+  // Media sync (docs/specs/media-sync.md): register this browser (the core posts once a day) and
+  // learn whether the account has a native app (the "Get the app to keep it" line).
+  void import("../media-sync").then(({ registerMediaDevice }) => registerMediaDevice()).catch(() => {});
   // Calls (docs/specs/calls.md): ring while this page is open (a guest that is not online yet
   // has no calls; its polls fail quietly until it is).
   void import("../calls/real").then(({ startRealCalls }) =>
@@ -2313,6 +2316,13 @@ const realBackend: Backend = {
       const saved = await core<Record<string, { text?: string; language?: string | null }>>("chat_transcripts", { id: chat });
       return Object.fromEntries(Object.entries(saved ?? {}).filter(([, t]) => t?.text)
         .map(([key, t]) => [key, { text: t.text!, ...(t.language ? { lang: t.language } : {}) }]));
+    },
+    mediaSync: {
+      policy: (args) => core("media_policy", args),
+      deviceSeen: () => core("media_device_seen", { native: false }),
+      requested: async (item) => (await core<{ requested: boolean }>("media_requested", item)).requested,
+      request: async (items) => { await core("media_request", { items }); },
+      refillsApply: () => core("media_refills_apply", {}),
     },
     async media(chat, message, index, part) {
       const bytes = await core<ArrayBuffer>("chat_media", { chat, message, index, part });

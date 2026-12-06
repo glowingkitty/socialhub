@@ -1,0 +1,67 @@
+import { expect, test } from '@playwright/test';
+import { events, listen, preview } from '../helpers';
+
+// Media sync components (docs/specs/media-sync.md) in their bare previews.
+
+test('StorageSettings: per chat largest first, largest files with thumbnails, delete one file or a chat after confirming', async ({ page }) => {
+  await preview(page, 'StorageSettings');
+  await listen(page);
+  const chats = page.getByRole('list', { name: 'Storage by chat' });
+  await expect(chats.locator('li')).toHaveText([/Christopher.*3 files · 3\.\d MB/, /Friday Makers.*2 files/, /Lena.*1 file/]);
+  const largest = page.getByRole('list', { name: 'Largest files' });
+  await expect(largest.locator('li')).toHaveCount(4);
+  await expect(largest.locator('li img')).toHaveCount(3);
+  await expect(largest.locator('li').first()).toContainText(/Christopher\s*1\.2 MB · 27 Nov 2026/);
+  await largest.getByRole('button', { name: /^Delete photo from Friday Makers/ }).click();
+  await chats.getByRole('button', { name: 'Delete media in this chat: Lena' }).click();
+  const confirm = page.getByRole('alertdialog', { name: 'Delete media in this chat?' });
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await chats.getByRole('button', { name: 'Delete media in this chat: Lena' }).click();
+  await confirm.getByRole('button', { name: 'Delete', exact: true }).click();
+  await expect.poll(() => events(page)).toEqual(['file b', 'chat lena']);
+  await expect(page.getByText('Deleting only frees space in this browser. It never affects other people or your other devices.')).toBeVisible();
+});
+
+test('StorageSettings: empty and unavailable states', async ({ page }) => {
+  await preview(page, 'StorageSettings', 'empty');
+  await expect(page.getByText('Nothing kept in this browser yet.')).toBeVisible();
+  await preview(page, 'StorageSettings', 'unavailable');
+  await expect(page.getByText('This browser doesn’t allow keeping media.', { exact: false })).toBeVisible();
+});
+
+test('AutoDownloadSettings: a switch per type and network with the fixed rules', async ({ page }) => {
+  await preview(page, 'AutoDownloadSettings');
+  await listen(page);
+  await expect(page.getByRole('switch')).toHaveCount(8);
+  await expect(page.getByRole('switch', { name: 'Videos on mobile data' })).not.toBeChecked();
+  await page.getByRole('switch', { name: 'Videos on mobile data' }).click();
+  await expect.poll(() => events(page)).toEqual([{ type: 'video', network: 'cellular', on: true }]);
+  await expect(page.getByText('Files over 100 MB always wait for a tap.')).toBeVisible();
+  await expect(page.getByText('Media from people you haven’t accepted never downloads by itself.')).toBeVisible();
+});
+
+test('ChatMediaGrid: unknown sender blurred with Tap to download, gone without the app, web-only line', async ({ page }) => {
+  await preview(page, 'ChatMediaGrid', 'tapToDownload');
+  await expect(page.getByRole('button', { name: 'Tap to download photo 1 of 2, 402 KB' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Tap to download video 2 of 2, 8.0 MB' })).toBeVisible();
+  await expect(page.locator('.cm-tile img')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Tap to download photo/ }).click();
+  // The preview has no server: the tapped photo tries to load and says so.
+  await expect(page.getByRole('button', { name: /^Tap to download photo/ })).toHaveCount(0);
+
+  await preview(page, 'ChatMediaGrid', 'unavailable');
+  await expect(page.getByRole('status')).toHaveText(/Not available on this device\s*Open on your phone/);
+  await expect(page.getByText(/^Expired$/)).toHaveCount(0);
+
+  await preview(page, 'ChatMediaGrid', 'webOnly');
+  await expect(page.getByText('Available for 27 more days · Get the app to keep it')).toBeVisible();
+});
+
+test('MediaKeepNote: the one-time explanation with OK', async ({ page }) => {
+  await preview(page, 'MediaKeepNote');
+  await listen(page);
+  const note = page.getByRole('note', { name: 'Keeping photos and videos' });
+  await expect(note).toHaveText(/Photos and videos are kept on the server for 30 days\. Install the app on your phone to keep them for good\.\s*OK/);
+  await note.getByRole('button', { name: 'OK' }).click();
+  await expect.poll(() => events(page)).toEqual(['dismiss']);
+});

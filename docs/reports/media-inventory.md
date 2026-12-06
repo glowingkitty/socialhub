@@ -112,6 +112,12 @@ The 28 photographs and ten source clips below are provided under the [Pexels Lic
 | `frontend/tests/fixtures/video/iphone-hevc.mov` | HEVC (hvc1) 1920×1080 with 90° display rotation, 1.5 s, AAC sine tone, QuickTime | `tests/flows/iphone-video.spec.ts` | ffmpeg `testsrc2` pattern and `sine`, written by `frontend/scripts/make-video-fixtures.sh` (2026-11-28) | generated-by-project-code | keep |
 | `frontend/tests/fixtures/video/h264.mp4` | H.264 1280×720, 1.5 s, AAC sine tone | same | same script | generated-by-project-code | keep |
 
+### Demo chat photos for media sync (generated at runtime, no files)
+
+| Path | Kind | Where used | Origin | Class | Action |
+| --- | --- | --- | --- | --- | --- |
+| none (drawn on a canvas by `frontend/src/lib/demo-media-sync.ts`) | JPEG gradients with a sun and hills, blurred previews, a WAV sine tone | the demo's media-sync fixtures (`?media-demo`), `tests/flows/media-sync.spec.ts`, `frontend/scripts/proof-steps/media-sync.mjs`; previews in `ChatMediaGrid.preview.ts`, `StorageSettings.preview.ts` (inline SVG gradients) | drawn by this project's code (2026-12-06) | generated-by-project-code | keep |
+
 ## 2. Stickers
 
 | Path(s) | Count | Kind | Where used | Origin + evidence | Class | Action |

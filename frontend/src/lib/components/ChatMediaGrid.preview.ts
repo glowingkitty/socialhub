@@ -18,6 +18,14 @@ const video = item("video", 1920, 1080, "#6b5ca5", "#eddbf4", 42);
 const six = [landscape, portrait, video, item("image", 1200, 1200, "#3f7d4e", "#d8ecd9"), item("image", 1400, 900, "#2f5d8a", "#d6e4f2"), item("image", 800, 1000, "#b4476e", "#f4d6e1")];
 const loading: ChatMedia = { kind: "image", width: 1600, height: 1200, blur: picture(20, 15, "#ae5136", "#f2dfd2"), stored: { thumb: "missing-thumb", feed: "missing-feed", full: "missing-full" } };
 
+// Media sync (docs/specs/media-sync.md): a profile-link chat with someone not met (nothing loads
+// by itself), a photo whose server copy is gone (the demo's 410 fixture), the web-only line.
+const linkChat: Conversation = { id: "preview-link", personIds: ["jonas"], title: "spokeandsteel.cc", unread: 0, messages: [], link: "received" };
+const remote = (kind: "image" | "video", w: number, h: number, a: string, b: string, size: number, duration?: number): ChatMedia =>
+  ({ kind, width: w, height: h, duration, size, blur: picture(20, Math.round((20 * h) / w), a, b) });
+const sentDaysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString();
+const lena: Conversation = { ...chat, id: "lena" };
+
 export default { chat, message: message([landscape]), onOpen };
 export const variants = {
   portrait: { chat, message: message([portrait]), onOpen },
@@ -26,5 +34,8 @@ export const variants = {
   six: { chat, message: message(six), onOpen },
   loading: { chat, message: message([loading]), onOpen },
   uploading: { chat, message: message([landscape, portrait], { authorId: "me", upload: { phase: "uploading", done: 3, total: 8 } }), onOpen },
+  tapToDownload: { chat: linkChat, message: message([remote("image", 1600, 1100, "#3b72a6", "#d6e4f2", 412_000), remote("video", 1280, 720, "#6b5ca5", "#eddbf4", 8_400_000, 14)]), onOpen },
+  unavailable: { chat: lena, message: { ...message([remote("image", 1200, 900, "#3f7d4e", "#d8ecd9", 230_000)]), id: "media-demo-lena-old", sentAt: sentDaysAgo(32) }, onOpen },
+  webOnly: { chat, message: message([landscape], { sentAt: sentDaysAgo(3) }), onOpen, native: false },
   failed: { chat, message: message([video], { authorId: "me", upload: { phase: "failed", done: 0, total: 0, error: "503" } }), onOpen, onRetry: () => onOpen(-1) },
 };

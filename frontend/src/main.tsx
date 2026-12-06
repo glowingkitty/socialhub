@@ -20,6 +20,8 @@ import { installPinchNavigation } from "#lib/pinch-navigation";
 import RenderBoundary from "./RenderBoundary";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { startRealBackend } from "socialhub-real-entry";
+import { mediaDemo } from "#lib/media-sync";
+import { ensureMediaDemo } from "#lib/demo-media-sync";
 
 // Playwright-only flag (playwright.config.ts): finish CSS motion at once under reduced motion.
 if (import.meta.env.VITE_SOCIALHUB_TEST) document.documentElement.dataset.testMotion = "off";
@@ -34,6 +36,8 @@ if (REAL_BACKEND) captureConnectionScan();
 // Restore fictional browser-local data before the first frame. This is not a
 // production client, authentication bootstrap, or shared-core WASM integration.
 initDemo();
+// The demo's media-sync fixtures (`?media-demo`; docs/specs/media-sync.md), off by default.
+if (!REAL_BACKEND && mediaDemo()) void ensureMediaDemo();
 installPinchNavigation();
 // Hidden test build only (VITE_BACKEND_MODE=real): start the WASM core worker. The constant is
 // false in the public demo, where `socialhub-real-entry` is an empty stub (vite.config.ts).

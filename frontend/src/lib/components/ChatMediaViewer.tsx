@@ -14,6 +14,7 @@ import Modal from "#lib/Modal";
 import { useStore } from "#lib/store";
 import { easeInOut, fadeDuration, reducedMotion, smallDuration } from "#lib/motion";
 import { personById, notify } from "#lib/demo";
+import { allowMedia } from "#lib/media-sync";
 import { canShareFiles, chatMediaList, chatMediaUrl, downloadChatMedia, mediaClock, shareChatMedia } from "#lib/chat-media";
 import type { Conversation } from "#lib/types";
 import { useViewerGestures } from "./viewer-gestures";
@@ -122,6 +123,8 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
   const thumb = chatMediaUrl(chat, message, index, "thumb");
   const sender = message.authorId === "me" ? "You" : personById(message.authorId).name;
   const expired = thumb.state === "expired" || full.state === "expired";
+  // Media sync (docs/specs/media-sync.md): waiting for a tap, or gone from the server.
+  const waiting = [thumb.state, full.state].find((state) => state === "tap" || state === "requested" || state === "unavailable");
 
   useLayoutEffect(() => {
     const stage = gesture.stage.current;
@@ -150,7 +153,9 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
       if (action === "download") await downloadChatMedia(chat, message, index);
       else await shareChatMedia(chat, message, index);
     } catch (error) {
-      if ((error as Error).name !== "AbortError") notify(/^410\b|expired/.test((error as Error).message) ? "This has expired." : "That didn’t work. Try again.");
+      const reason = (error as Error).message;
+      if ((error as Error).name !== "AbortError") notify(/requested/.test(reason) ? "Requested from your other device. Try again once it’s there."
+        : /unavailable/.test(reason) ? "Not available on this device. Open on your phone." : /^410\b|expired/.test(reason) ? "This has expired." : "That didn’t work. Try again.");
     } finally {
       setBusy("");
     }
@@ -173,7 +178,13 @@ function Item({ chat, entry, position, count, neighbors, scroll, focused, setFoc
         <div ref={gesture.reel} className="viewer-reel">
           <div className="viewer-media">
             {expired ? (
-              <p className="cmv-expired" data-component="ChatMediaViewer">This {item.kind === "video" ? "video" : item.kind === "file" ? "file" : "photo"} has expired. Photos, videos and files in chats are kept for 7 days.</p>
+              <p className="cmv-expired" data-component="ChatMediaViewer">This {item.kind === "video" ? "video" : item.kind === "file" ? "file" : "photo"} has expired.</p>
+            ) : waiting === "tap" ? (
+              <button type="button" className="cmv-expired cmv-download" onClick={() => allowMedia(chat, message, index)} data-component="ChatMediaViewer">Tap to download</button>
+            ) : waiting === "requested" ? (
+              <p className="cmv-expired" role="status" data-component="ChatMediaViewer">Requested · waiting for your other device</p>
+            ) : waiting === "unavailable" ? (
+              <p className="cmv-expired" role="status" data-component="ChatMediaViewer">Not available on this device. Open on your phone.</p>
             ) : item.kind === "file" ? (
               // A PDF, decrypted on this device and shown by the browser's own PDF viewer. Without
               // one (some browsers, headless ones) the frame would download it under a random name,

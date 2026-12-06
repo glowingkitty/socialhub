@@ -15,7 +15,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import Modal from "#lib/Modal";
 import { useStore } from "#lib/store";
-import { CHAT_MEDIA_DAYS, chatMediaBlob, chatMediaFilename, chatMediaUrl, mediaClock } from "#lib/chat-media";
+import { chatMediaBlob, chatMediaFilename, chatMediaUrl, mediaClock } from "#lib/chat-media";
+import { allowMedia, mediaPolicy } from "#lib/media-sync";
 import { fileKind, fitBars, formatBytes, isPdf, riskyFile, riskyWarning } from "#lib/chat-files";
 import { notify } from "#lib/demo";
 import { ended, paused as pausedNow, playing as playingNow, sameSlot, useVoicePlayback, type VoiceSlot } from "#lib/voice-playback";
@@ -49,6 +50,8 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
   const transcript = useVoiceTranscript(chat, message, index, item);
   // The audio is decrypted when you first press play (the waveform is already in the message).
   const source = wanted ? chatMediaUrl(chat, message, index, "full") : null;
+  // Unknown senders (and the auto-download settings): a download button instead of play.
+  const tap = !wanted && mediaPolicy(chat, message, index) === "tap";
   // The sender's 64 bars, resampled to what fits (3 px bars, 2 px gaps), so the whole message
   // shows on a phone instead of its end being cut off.
   const wave = useRef<HTMLDivElement>(null);
@@ -89,7 +92,7 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
   const current = sameSlot(playback.current, slot);
   useEffect(() => {
     if (!current && playing) audio.current?.pause();
-    if (current && playback.auto && !playing) {
+    if (current && playback.auto && !playing && !tap) {
       root.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
       start();
     }
@@ -102,7 +105,7 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
   }
   function toggle() {
     const element = audio.current;
-    if (!wanted) { setWanted(true); setPlaying(true); playingNow(slot); return; }
+    if (!wanted) { allowMedia(chat, message, index); setWanted(true); setPlaying(true); playingNow(slot); return; }
     if (!element?.src) return;
     if (element.paused) void element.play(); else element.pause();
   }
@@ -123,7 +126,11 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
     if (event.key === "End") { event.preventDefault(); seek(duration); }
   }
   if (source?.state === "expired")
-    return <p className="cf-expired" data-component="ChatFiles">This voice message has expired. Voice messages and files in chats are kept for {CHAT_MEDIA_DAYS} days.</p>;
+    return <p className="cf-expired" data-component="ChatFiles">This voice message has expired.</p>;
+  if (source?.state === "requested")
+    return <p className="cf-expired" role="status" data-component="ChatFiles">Voice message · Requested · waiting for your other device</p>;
+  if (source?.state === "unavailable")
+    return <p className="cf-expired" role="status" data-component="ChatFiles">Voice message not available on this device · Open on your phone</p>;
   const row = (layer: "base" | "played") => (
     <div className="cf-bars" data-layer={layer} aria-hidden={layer === "played" || undefined} data-component="ChatFiles">
       {bars.map((bar, i) => <span key={i} style={{ height: `${12 + (bar / 255) * 88}%` }} data-component="ChatFiles" />)}
@@ -131,8 +138,10 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
   );
   return (
     <div ref={root} className="cf-voice" data-playing={playing || undefined} data-component="ChatFiles">
-      <button type="button" className="cf-play" aria-label={playing ? "Pause voice message" : "Play voice message"} onClick={toggle} data-component="ChatFiles">
+      <button type="button" className="cf-play" aria-label={tap ? `Download voice message${item.size ? `, ${formatBytes(item.size)}` : ""}` : playing ? "Pause voice message" : "Play voice message"}
+        onClick={toggle} data-tap={tap || undefined} data-component="ChatFiles">
         {wanted && source?.state === "loading" ? <span className="cf-spinner" aria-hidden="true" data-component="ChatFiles" />
+          : tap ? <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
           : playing ? <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 5h4v14H7zm6 0h4v14h-4z" /></svg>
           : <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M8 5.5v13l11-6.5z" /></svg>}
       </button>
@@ -228,7 +237,9 @@ export function FileRow({ chat, message, index, item, onOpen }: { chat: Conversa
       link.remove();
       setTimeout(() => URL.revokeObjectURL(href), 1000);
     } catch (error) {
-      notify(/^410\b|expired/.test((error as Error).message) ? `“${name}” has expired. Files in chats are kept for ${CHAT_MEDIA_DAYS} days.` : `“${name}” couldn’t be downloaded. Try again.`);
+      notify(/^410\b|expired/.test((error as Error).message)
+        ? /requested/.test((error as Error).message) ? `Requested “${name}” from your other device. Try again once it’s there.` : `“${name}” isn’t on the server any more. Open it on your phone.`
+        : `“${name}” couldn’t be downloaded. Try again.`);
     } finally {
       setBusy(false);
     }

@@ -136,21 +136,43 @@ copies, and the message stays with "Not available on this device" and the reques
 
 ## 6. Web
 
-- Text and photos are kept in the browser, encrypted: IndexedDB, AES-GCM with a **non-extractable**
-  WebCrypto key generated per browser and stored in IndexedDB (it can't be read out by script).
-  Photos show at once from there on the next visit.
-- Videos and large files are never stored permanently: they stream on tap, with an in-memory cache
-  for the session only.
-- When the server copy is gone, the browser requests the file from the user's native devices (same
-  path as item 4); while none answers it shows **"Open on your phone"**.
-- **Web-only users** (no native app paired): under each photo and video a small line
-  **"Available for N more days · Get the app to keep it"** (N from the object's expiry), and once a
-  short explanation: "Photos and videos are kept on the server for 30 days. Install the app on your
-  phone to keep them for good." The line disappears as soon as a native app is paired.
-- The browser never acknowledges (it isn't a counting device), so it never causes a deletion.
+- Photos (thumb, feed and full size) are kept in the browser, encrypted: IndexedDB
+  `socialhub-media-v1` (`media-store.ts`), AES-GCM per size with a **non-extractable** WebCrypto
+  key generated per browser and stored in IndexedDB (it can't be read out by script). Photos show
+  at once from there on the next visit, also after the server copy is gone. Chat text is not
+  stored a second time: on accounts it already lives in the core's journal, which the core encrypts
+  under the account master key (`backend/core.worker.ts`). Every IndexedDB access is guarded; without
+  IndexedDB the web works as before, loading from the server each time.
+- Videos, voice messages and files are never stored permanently: they load on tap, with an
+  in-memory cache for the session only.
+- Auto-download follows `media_policy` (network from `navigator.connection` where the browser offers
+  it, else Wi-Fi). An item whose policy is "tap" shows its blurred preview with **"Tap to download"**
+  (voice messages: a download button instead of play). The switches are kept per browser
+  (localStorage), defaults from the core.
+- When the server copy is gone (`410`): with a native app on the account (`media_device_seen`'s
+  `native`), the browser writes a `media_request` at once (one record for every item found gone at
+  the same moment) and shows **"Requested · waiting for your other device"**; refills are applied
+  (`media_refills_apply`) when a chat opens and every 30 seconds while some are awaited. Without a
+  native app it shows **"Not available on this device · Open on your phone"**. Never "Expired".
+- **Web-only users** (no native app paired): under each photo and video bubble a small line
+  **"Available for N more days · Get the app to keep it"** (N = 30 − whole days since the message
+  was sent, at least 0; "Available until today" at 0), and once, above the composer, a note
+  "Photos and videos are kept on the server for 30 days. Install the app on your phone to keep them
+  for good." with OK (remembered in this browser). The line disappears as soon as a native app is
+  paired.
+- The browser registers itself once a day after sign-in (`media_device_seen {native: false}`); it
+  never acknowledges (it isn't a counting device), so it never causes a deletion, and it never
+  serves other devices' requests.
+- Storage screen: photos kept in this browser, per chat and largest first; deleting frees space in
+  this browser only (the bubble then loads from the server again while it still has the file).
+- Demo (fixtures build): `?media-demo` (web-only account) or `?media-demo=native` turns on generated
+  fixtures (`demo-media-sync.ts`) that show every state: kept photos for the Storage screen, a
+  profile-link chat from someone not met, a recent photo with the web-only line, and one whose server
+  copy is gone. `?media-demo=off` ends it.
 
 Allowed differences: browser storage and its eviction (web-only list in AGENTS.md); the web Storage
-screen shows what this browser keeps (photos), the native one everything.
+screen shows what this browser keeps (photos), the native one everything; the one-time "kept for
+30 days" note is web-only (native apps keep media).
 
 ## Security notes
 
