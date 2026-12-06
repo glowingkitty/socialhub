@@ -5,6 +5,7 @@ set -euo pipefail
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 units="$HOME/.config/systemd/user"
 install -D -m 755 "$here/oom-prefer.sh" "$HOME/.local/libexec/socialhub-oom-prefer.sh"
+install -D -m 755 "$here/reap-orphan-vite.sh" "$HOME/.local/libexec/socialhub-reap-orphan-vite.sh"
 install -D -m 644 "$here/systemd/socialhub-oom-prefer.service" "$units/socialhub-oom-prefer.service"
 install -D -m 644 "$here/systemd/socialhub-oom-prefer.timer" "$units/socialhub-oom-prefer.timer"
 install -D -m 644 "$here/systemd/10-oom-continue.conf" "$units/scope.d/10-oom-continue.conf"

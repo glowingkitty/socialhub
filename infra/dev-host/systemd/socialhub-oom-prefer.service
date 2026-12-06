@@ -1,6 +1,7 @@
 [Unit]
-Description=Dev host: build tools and dev servers die first under OOM (never the chat sessions)
+Description=Dev host: build tools and dev servers die first under OOM; orphaned Vite servers stop
 
 [Service]
 Type=oneshot
 ExecStart=%h/.local/libexec/socialhub-oom-prefer.sh
+ExecStart=%h/.local/libexec/socialhub-reap-orphan-vite.sh
