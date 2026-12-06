@@ -67,6 +67,13 @@ struct ChatScreen: View {
         let chat = model.conversation(id)
         ScrollView {
             LazyVStack(spacing: 6) {
+                if chat?.enrolling == true || chat?.group?.pending == true {
+                    Label("This watch is still being added to this chat. Messages you write are sent by themselves once it’s added.",
+                          systemImage: "hourglass")
+                        .font(WatchFont.lexend(11, .medium)).foregroundStyle(WatchColor.muted)
+                        .padding(8).watchCard()
+                        .accessibilityIdentifier("watch-chat-enrolling")
+                }
                 // How the chat is encrypted, from the core's `post_quantum` (EncryptionLabel; iPhone
                 // ChatScreen). No upgrade hint here: the watch shows only the state.
                 if model.live != nil, let chat, chat.request == nil {
