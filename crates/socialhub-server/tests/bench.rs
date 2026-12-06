@@ -254,6 +254,153 @@ fn fresh_login(system: &System, name: &str) -> (Sdk, f64) {
     (d, ms(start.elapsed()))
 }
 
+// ---------- chat list (docs/specs/chat-list.md) ----------
+
+/// A small solid JPEG (group photos).
+fn jpeg(w: u32, h: u32, rgb: [u8; 3]) -> Vec<u8> {
+    let img = image::RgbImage::from_pixel(w, h, image::Rgb(rgb));
+    let mut out = std::io::Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgb8(img)
+        .write_to(&mut out, image::ImageFormat::Jpeg)
+        .unwrap();
+    out.into_inner()
+}
+
+/// What opening Chats costs: the app's first poll before the list (names, connections,
+/// requests, contact and invite sync, message requests), then the list itself the old way
+/// (`chats` + one `group_info` per chat + each group photo) and with `chat_overview` (one
+/// request), with and without the group records cached. BENCH_RTT_MS (default 60) is added to
+/// every request, like a phone on a mobile network; the `rtt 0` rows are the local work alone.
+fn chat_list(r: &mut Report, direct: u64, groups: u64) {
+    let system = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.moderation.admin_email = Some("admin@example.test".into());
+        s.ai_detection.provider = "mock".into();
+        s.csam.hash_providers = vec!["mock".into()];
+        s.csam.classifier = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    });
+    let s = "chat_list";
+    let n = direct + groups;
+    let mut owner = system.user("bench_owner", false);
+    owner.publish_device().unwrap();
+    let peers: Vec<Sdk> = (0..direct.max(3))
+        .map(|i| {
+            let mut p = system.user(&format!("bench_peer{i}"), false);
+            connect(&mut owner, &mut p);
+            p.publish_device().unwrap();
+            p
+        })
+        .collect();
+    let peer_ids: Vec<String> = peers.iter().map(|p| id(&p.account)).collect();
+    for (i, peer) in peer_ids.iter().take(direct as usize).enumerate() {
+        let chat = owner.create_chat(std::slice::from_ref(peer)).unwrap();
+        owner.send_chat(&chat, &format!("hello {i}")).unwrap();
+    }
+    let (thumb, large) = (
+        jpeg(480, 360, [90, 150, 210]),
+        jpeg(1280, 960, [235, 215, 180]),
+    );
+    let mut photos = vec![];
+    for g in 0..groups as usize {
+        let members: Vec<String> = (0..3)
+            .map(|k| peer_ids[(g + k) % peer_ids.len()].clone())
+            .collect();
+        let photo = (g % 2 == 0).then_some((thumb.as_slice(), large.as_slice()));
+        let chat = owner
+            .create_group(&format!("Group {g}"), &members, photo)
+            .unwrap();
+        owner.send_chat(&chat, "hi all").unwrap();
+        if photo.is_some() {
+            photos.push(chat);
+        }
+    }
+    drop(peers);
+    let rtt = env_num("BENCH_RTT_MS", 60);
+    for latency in [0, rtt] {
+        owner.transport.latency = Duration::from_millis(latency);
+        let tag = |m: &str| format!("{m} (rtt {latency} ms)");
+        let (_, t, d) = measure(&mut owner, |c| {
+            c.sync_peer_cards().unwrap();
+            c.close_friends().unwrap();
+            c.connections_synced().unwrap();
+            c.get("/connections/requests").unwrap();
+            c.get("/connections/requests").unwrap();
+            c.sync_contacts().unwrap();
+            c.sync_contact_invites().unwrap();
+            c.message_requests(false).unwrap();
+        });
+        r.net(s, n, &tag("app poll before the list"), d, t, None);
+        let legacy = |c: &mut Sdk| {
+            let list = c.chat_list().unwrap();
+            assert_eq!(list["chats"].as_array().unwrap().len() as u64, n);
+            for chat in list["chats"].as_array().unwrap() {
+                c.group_info(chat["id"].as_str().unwrap()).unwrap();
+            }
+            for chat in &photos {
+                c.group_photo(chat, "thumb").unwrap();
+            }
+        };
+        let overview = |c: &mut Sdk| {
+            let list = c.chat_overview().unwrap();
+            let rows = list["chats"].as_array().unwrap();
+            assert_eq!(rows.len() as u64, n);
+            assert!(rows.iter().all(|row| row["info"]["kind"].is_string()));
+            assert_eq!(
+                rows.iter()
+                    .filter(|row| row["info"]["name"].is_string())
+                    .count() as u64,
+                groups
+            );
+            for chat in &photos {
+                c.group_photo(chat, "thumb").unwrap();
+            }
+        };
+        for cached in [false, true] {
+            let label = if cached {
+                "records cached"
+            } else {
+                "records not cached"
+            };
+            if !cached {
+                owner.state["group_records"] = Value::Null;
+            }
+            let (_, t, d) = measure(&mut owner, legacy);
+            r.net(
+                s,
+                n,
+                &tag(&format!("before: list + group_info each, {label}")),
+                d,
+                t,
+                None,
+            );
+            if !cached {
+                owner.state["group_records"] = Value::Null;
+            }
+            let (_, t, d) = measure(&mut owner, overview);
+            r.net(
+                s,
+                n,
+                &tag(&format!("after: chat_overview, {label}")),
+                d,
+                t,
+                None,
+            );
+        }
+    }
+    // The overview matches the per-chat details exactly.
+    owner.transport.latency = Duration::ZERO;
+    let list = owner.chat_overview().unwrap();
+    for row in list["chats"].as_array().unwrap() {
+        let mut one = owner.group_info(row["id"].as_str().unwrap()).unwrap();
+        let mut many = row["info"].clone();
+        // Not in the list rows: the invite link is read when the group's details open.
+        one["invite_link"] = Value::Null;
+        many["invite_link"] = Value::Null;
+        assert_eq!(one, many, "chat_overview differs from group_info");
+    }
+}
+
 // ---------- scenarios ----------
 
 fn crypto_micro(r: &mut Report) {
@@ -1254,6 +1401,15 @@ fn markdown(rows: &[Value]) -> String {
 fn benchmarks() {
     let mut r = Report::default();
     let scales = env_list("BENCH_SCALES", "1000,5000");
+    // BENCH_ONLY=chat_list runs just that scenario (BENCH_CHATS "direct,groups", default 30,10).
+    let only = std::env::var("BENCH_ONLY").unwrap_or_default();
+    let chats = env_list("BENCH_CHATS", "30,10");
+    if only.is_empty() || only == "chat_list" {
+        chat_list(&mut r, chats[0], chats[1]);
+    }
+    if only == "chat_list" {
+        return write_report(&r);
+    }
     crypto_micro(&mut r);
     for n in &scales {
         rotation(&mut r, *n, true);
@@ -1265,6 +1421,9 @@ fn benchmarks() {
     contact_import(&mut r);
     feed(&mut r, env_num("BENCH_AUTHORS", 300));
     media(&mut r, env_num("BENCH_MEDIA_MB", 64));
+    write_report(&r);
+}
+fn write_report(r: &Report) {
     let out = std::path::PathBuf::from(
         std::env::var("BENCH_OUT").unwrap_or_else(|_| "target/bench".into()),
     );

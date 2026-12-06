@@ -833,6 +833,8 @@ impl<T: Transport + Clone> Session<T> {
                 )
             })?,
             "chats" => self.authed(|c| c.chat_list())?,
+            // The chat list with every chat's `group_info` under `info`, in one request.
+            "chat_overview" => self.authed(|c| c.chat_overview())?,
             "chat_delete" => {
                 let id = arg(args, "id")?.to_owned();
                 self.authed(|c| c.delete_chat(&id))?

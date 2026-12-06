@@ -558,7 +558,19 @@ async fn chat_create(
     tx.commit().await?;
     Ok(Json(json!({"id":d.id,"sequence":0})))
 }
-async fn chats(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct ChatsQuery {
+    /// Also each chat's members and admins (what `GET /chats/{id}` returns for display), so a
+    /// device builds its whole chat list in one request instead of one per chat.
+    #[serde(default)]
+    details: bool,
+}
+async fn chats(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    Query(q): Query<ChatsQuery>,
+) -> Result<Json<Value>> {
     let a = security::current_device(&s, &h).await?;
     let mut conn = s.pool.acquire().await?;
     // Deleted chats stay out until another member writes (migration 0047).
@@ -582,6 +594,28 @@ async fn chats(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let waiting = crate::reminders::waiting(&mut conn, &a.id).await?;
     // Open invite-link join requests, so an online member device adds the joiners.
     let joins = crate::group_links::pending_counts(&mut conn, &a.id).await?;
+    // `details`: the active members (public identities, in join order) and the admins of every
+    // listed chat, in two queries. The same metadata `chat_get` returns to a member.
+    let mut members: BTreeMap<String, Vec<Value>> = BTreeMap::new();
+    let mut admins: BTreeMap<String, Vec<String>> = BTreeMap::new();
+    if q.details && !rows.is_empty() {
+        let ids: Vec<String> = rows.iter().map(|c| c.id.clone()).collect();
+        let listed = sqlx::query("SELECT m.conversation_id, m.role, a.* FROM accounts a JOIN conversation_members m ON m.account_id=a.id WHERE m.conversation_id=ANY($1) AND m.active ORDER BY m.conversation_id, m.joined_at, a.id")
+            .bind(&ids)
+            .fetch_all(&mut *conn)
+            .await?;
+        for row in &listed {
+            let chat: String = row.try_get("conversation_id")?;
+            let account = Account::from_row(row)?;
+            if row.try_get::<String, _>("role")? == "admin" {
+                admins
+                    .entry(chat.clone())
+                    .or_default()
+                    .push(account.id.clone());
+            }
+            members.entry(chat).or_default().push(public(&account));
+        }
+    }
     let chats: Vec<Value> = rows
         .iter()
         .map(|c| {
@@ -592,6 +626,10 @@ async fn chats(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
             }
             if let Some(n) = joins.get(&c.id) {
                 v["join_requests"] = json!(n);
+            }
+            if q.details {
+                v["members"] = json!(members.get(&c.id).cloned().unwrap_or_default());
+                v["admins"] = json!(admins.get(&c.id).cloned().unwrap_or_default());
             }
             v
         })

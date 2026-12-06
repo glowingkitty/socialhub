@@ -219,6 +219,34 @@ impl<T: Transport> Client<T> {
     /// (`chat_post_quantum`), never from a hard-coded label.
     pub fn chat_list(&mut self) -> Result<Value> {
         let mut list = self.get("/chats")?;
+        self.annotate_chats(&mut list)?;
+        Ok(list)
+    }
+
+    /// The chat list with each chat's display details (`group_info`'s shape, under `info`) in
+    /// one request: what a device needs to draw its whole chat list (docs/specs/chat-list.md).
+    /// A server without `details` answers the plain list; the details then come per chat.
+    pub fn chat_overview(&mut self) -> Result<Value> {
+        let mut list = self.query("/chats", "details", "true")?;
+        self.annotate_chats(&mut list)?;
+        for chat in list["chats"].as_array_mut().into_iter().flatten() {
+            let Some(id) = chat["id"].as_str().map(str::to_owned) else {
+                continue;
+            };
+            let info = if chat["members"].is_array() {
+                self.group_view(&id, chat)
+            } else {
+                self.group_info(&id)
+            };
+            // One unreadable chat never hides the others: the app loads it on its own later.
+            if let Ok(info) = info {
+                chat["info"] = info;
+            }
+        }
+        Ok(list)
+    }
+
+    fn annotate_chats(&mut self, list: &mut Value) -> Result<()> {
         for chat in list["chats"].as_array_mut().into_iter().flatten() {
             let Some(id) = chat["id"].as_str().map(str::to_owned) else {
                 continue;
@@ -229,6 +257,6 @@ impl<T: Transport> Client<T> {
             let adapter = chat["adapter"].as_str().unwrap_or("openmls").to_owned();
             chat["post_quantum"] = json!(self.chat_post_quantum(&id, &adapter));
         }
-        Ok(list)
+        Ok(())
     }
 }

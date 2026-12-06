@@ -120,8 +120,18 @@ run_suite() {
       fi
       return "$result" ;;
     bench)
-      rust_toolchain; wasm_bindgen
+      # `bench chat_list [RTT_MS]`: only the chat-list scenario (BENCH_ONLY in tests/bench.rs).
+      local only="${1:-}"
+      rust_toolchain
       services  # before browsers: both use apt, which takes a lock
+      if [[ -n "$only" ]]; then
+        step "native benchmark: $only"
+        BENCH_ONLY="$only" BENCH_RTT_MS="${2:-60}" BENCH_OUT="$root/target/bench" \
+          cargo test --release --locked -p socialhub-server --test bench -- --ignored --nocapture --test-threads=1
+        cat target/bench/summary.md
+        return
+      fi
+      wasm_bindgen
       browsers chromium
       step "crypto WASM"; scripts/build-crypto.sh
       step "runner"; echo "$(nproc) vCPU, $(awk '/MemTotal/ {printf "%.1f GiB", $2/1048576}' /proc/meminfo),$(grep -m1 'model name' /proc/cpuinfo | cut -d: -f2)"

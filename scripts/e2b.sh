@@ -18,7 +18,7 @@
 #   rust-lint             cargo fmt --check, clippy -D warnings, wasm32 checks, node --check
 #   rust-test             workspace tests with Postgres, Dragonfly, Garage S3 and 3 browsers
 #   web-core              real-backend e2e: WASM core + server + CLI + Playwright
-#   bench                 scale + media benchmarks (release) and WASM benchmarks
+#   bench [chat_list [RTT_MS]]  scale + media benchmarks (release) and WASM benchmarks; or one scenario
 #   all                   frontend, playwright, motion, rust-lint, rust-test, web-core (not bench)
 #   shell -- <command>    any command from the repo root (after the base setup)
 #

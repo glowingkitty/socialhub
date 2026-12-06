@@ -449,3 +449,57 @@ fn stickers_travel_by_id_in_direct_and_group_chats() {
         .to_string();
     assert!(!stored.contains("hello/thanks") && !stored.contains("Thank you!"));
 }
+
+/// The chat list in one request (docs/specs/chat-list.md): every chat's details come inline and
+/// match `group_info`, and a removed member's list no longer has the group.
+#[test]
+fn chat_overview_lists_every_chat_with_its_details() {
+    let s = system();
+    let mut alice = s.user("alice", false);
+    alice.publish_device().unwrap();
+    let mut bob = member(&s, "bobby", "openmls", &mut alice);
+    let carol = member(&s, "carol", "openmls", &mut alice);
+    let direct = alice.create_chat(&[id(&bob.account)]).unwrap();
+    let group = alice
+        .create_group("Supper club", &[id(&bob.account), id(&carol.account)], None)
+        .unwrap();
+    let mut requests = alice.transport.requests;
+    let list = alice.chat_overview().unwrap();
+    // One request: no `/chats/{id}` per chat (the group record was cached when it was made).
+    assert_eq!(alice.transport.requests - requests, 1);
+    let rows = list["chats"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    for row in rows {
+        let chat = row["id"].as_str().unwrap();
+        let mut one = alice.group_info(chat).unwrap();
+        one["invite_link"] = Value::Null;
+        let mut many = row["info"].clone();
+        many["invite_link"] = Value::Null;
+        assert_eq!(one, many);
+        assert!(row["post_quantum"].is_boolean());
+    }
+    let named = rows.iter().find(|r| r["id"] == group.as_str()).unwrap();
+    assert_eq!(named["info"]["name"], "Supper club");
+    assert_eq!(named["info"]["admin"], true);
+    assert_eq!(named["info"]["members"].as_array().unwrap().len(), 3);
+    let plain = rows.iter().find(|r| r["id"] == direct.as_str()).unwrap();
+    assert_eq!(plain["info"]["kind"], "direct");
+    // Another member's device opens the sealed record once, then reads it from its journal.
+    bob.sync_chat(&group).unwrap();
+    let first = bob.chat_overview().unwrap();
+    let row = first["chats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["id"] == group.as_str())
+        .unwrap()
+        .clone();
+    assert_eq!(row["info"]["name"], "Supper club");
+    assert_eq!(row["info"]["admin"], false);
+    requests = bob.transport.requests;
+    bob.chat_overview().unwrap();
+    assert_eq!(bob.transport.requests - requests, 1);
+    // The server's plain list is unchanged for older clients (no members inline).
+    let plain_list = alice.get("/chats").unwrap();
+    assert!(plain_list["chats"][0]["members"].is_null());
+}

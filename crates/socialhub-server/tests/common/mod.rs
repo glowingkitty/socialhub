@@ -28,6 +28,8 @@ pub struct Http {
     pub bytes_down: u64,
     /// Headers added to every request (e.g. `X-Forwarded-For`).
     pub headers: BTreeMap<String, String>,
+    /// Simulated network round trip added to every request (benchmarks; zero by default).
+    pub latency: std::time::Duration,
 }
 impl Http {
     pub fn new(base: &str) -> Self {
@@ -46,6 +48,7 @@ impl Http {
             bytes_up: 0,
             bytes_down: 0,
             headers: BTreeMap::new(),
+            latency: std::time::Duration::ZERO,
         }
     }
 }
@@ -80,6 +83,9 @@ impl Transport for Http {
             builder = builder.header(key, value);
         }
         self.requests += 1;
+        if !self.latency.is_zero() {
+            std::thread::sleep(self.latency);
+        }
         if let Some(value) = &request.json {
             self.bytes_up += serde_json::to_vec(value)
                 .map(|v| v.len() as u64)
@@ -144,6 +150,10 @@ impl Transport for Http {
                     .and_then(|v| serde_json::to_vec(v).ok())
                     .map(|v| v.len() as u64)
                     .unwrap_or(0);
+        }
+        // Parallel requests share one round trip.
+        if !self.latency.is_zero() && !requests.is_empty() {
+            std::thread::sleep(self.latency);
         }
         let (inner, base, extra) = (&self.inner, &self.base, &self.headers);
         let out = socialhub_client_core::native::parallel_requests(requests, parallel, |request| {

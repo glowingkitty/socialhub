@@ -428,10 +428,17 @@ impl<T: Transport> Client<T> {
     /// whether you are one. Direct chats return `kind: direct` and no name.
     pub fn group_info(&mut self, chat: &str) -> Result<Value> {
         let info = self.get(&format!("/chats/{chat}"))?;
+        self.group_view(chat, &info)
+    }
+
+    /// `group_info` from a chat's server metadata: `GET /chats/{id}` or a row of
+    /// `GET /chats?details=true` (members and admins inline, `join_requests` as a count). The
+    /// sealed name/photo record is opened from the journal cache while it is unchanged (digest).
+    pub(crate) fn group_view(&mut self, chat: &str, info: &Value) -> Result<Value> {
         let me = self.me()?;
         let record = if info["kind"] == "group" {
             // Unreadable (e.g. this device still joining): shown with the members' names.
-            self.current_record(chat, &info).ok().flatten()
+            self.current_record(chat, info).ok().flatten()
         } else {
             None
         };
@@ -453,7 +460,8 @@ impl<T: Transport> Client<T> {
             "photo": !body["photo"].is_null(), "photo_ai": body["photo"]["ai"] == true,
             "version": body["version"],
             "members": members, "admins": admins, "owner_id": info["owner_id"],
-            "invite_link": info["invite_link"], "join_requests": info["join_requests"].as_array().map_or(0, Vec::len),
+            "invite_link": info["invite_link"],
+            "join_requests": info["join_requests"].as_array().map_or_else(|| info["join_requests"].as_u64().unwrap_or(0) as usize, Vec::len),
             "admin": admins.contains(&me),
             "live_state": if self.state["groups"][chat].is_null() {"device_enrollment_pending"} else {"ready"},
         }))
