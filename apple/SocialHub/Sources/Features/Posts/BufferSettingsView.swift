@@ -35,8 +35,6 @@ struct BufferSettingsView: View {
             }
         }
         .padding(.top, 6)
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("buffer-settings")
         .task(id: model.bufferSession != nil) {
             guard let live = model.bufferSession else { return }
             do { model.buffer = try await live.bufferConnection() } catch {

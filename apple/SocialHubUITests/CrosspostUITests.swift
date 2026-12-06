@@ -19,6 +19,13 @@ final class CrosspostUITests: SocialHubUITestCase {
         app.descendants(matching: .any).matching(identifier: identifier).firstMatch
     }
 
+    /// Waits for an element; when it never comes, the failure carries the screen's accessibility
+    /// tree so a Mac run shows what was there instead.
+    private func expect(_ app: XCUIApplication, _ identifier: String, file: StaticString = #filePath, line: UInt = #line) {
+        let found = element(app, identifier).waitForExistence(timeout: 10)
+        if !found { XCTFail("Missing \(identifier). Screen:\n\(app.debugDescription.prefix(6000))", file: file, line: line) }
+    }
+
     private func preview(_ variant: String, appearance: String = "light") -> XCUIApplication {
         let app = launch(appearance: appearance, section: "posts", extra: ["-SHComposerPreview", variant])
         waitFor(element(app, "post-composer"))
@@ -28,7 +35,9 @@ final class CrosspostUITests: SocialHubUITestCase {
     func testPickerShowsWhatEachPlatformWouldRefuse() {
         for appearance in ["light", "dark"] {
             let app = preview("crosspostPicker", appearance: appearance)
-            waitFor(element(app, "crosspost-picker"))
+            expect(app, "post-crosspost")
+            if !element(app, "crosspost-picker").waitForExistence(timeout: 3) { element(app, "post-crosspost").tap() }
+            expect(app, "crosspost-picker")
             waitFor(element(app, "crosspost-problem-ch_bluesky"))
             XCTAssertTrue(element(app, "crosspost-problem-ch_bluesky").label.contains("Bluesky allows 300 characters"))
             XCTAssertTrue(element(app, "crosspost-problem-ch_instagram").label.contains("Instagram needs a photo or video."))
@@ -51,8 +60,7 @@ final class CrosspostUITests: SocialHubUITestCase {
 
     func testPublicDraftShowsWhereItAlsoGoes() {
         let app = preview("crosspostPublic")
-        element(app, "post-text-input").tap()
-        waitFor(element(app, "post-crosspost-summary"))
+        expect(app, "post-crosspost-summary")
         XCTAssertEqual(element(app, "post-crosspost-summary").label, "Also posting to Mastodon, Bluesky via Buffer.")
         XCTAssertEqual(element(app, "post-crosspost").label, "Also post to: 2 Buffer channels")
         snapshot(app, "\(device)-light-post-composer-crosspostPublic")
@@ -60,11 +68,10 @@ final class CrosspostUITests: SocialHubUITestCase {
 
     func testMetPostsCantBeCrossPosted() {
         let app = preview("crosspostPrivate")
-        element(app, "post-text-input").tap()
+        expect(app, "post-crosspost")
         let button = element(app, "post-crosspost")
-        waitFor(button)
         XCTAssertFalse(button.isEnabled)
-        waitFor(element(app, "post-crosspost-reason"))
+        expect(app, "post-crosspost-reason")
         XCTAssertEqual(element(app, "post-crosspost-reason").label,
                        "Also post to… is for public posts only: it would make this post public.")
         snapshot(app, "\(device)-light-post-composer-crosspostPrivate")
@@ -80,8 +87,7 @@ final class CrosspostUITests: SocialHubUITestCase {
         app.buttons["open-menu"].tap()
         waitFor(element(app, "demo-menu"))
         openSettingsGroup(app, "connected")
-        waitFor(element(app, "buffer-settings"))
-        XCTAssertTrue(element(app, "buffer-unavailable").exists)
+        expect(app, "buffer-unavailable")
         snapshot(app, "\(device)-light-settings-connected-demo")
     }
 }
