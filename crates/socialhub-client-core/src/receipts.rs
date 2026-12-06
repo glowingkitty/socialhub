@@ -72,6 +72,11 @@ impl<T: Transport> Client<T> {
         }
         self.receipts
             .insert(chat.to_owned(), json!({"info":info,"raw":raw}));
+        // An admin may have changed the group's setting: the record is opened again only when
+        // it changed (its digest).
+        if info["kind"] == "group" {
+            let _ = self.current_record(chat, info);
+        }
         let _ = self.publish_receipt(chat);
     }
 

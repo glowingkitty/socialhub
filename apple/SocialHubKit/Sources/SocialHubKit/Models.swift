@@ -487,6 +487,8 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var previewPending: Bool? = nil
     /// `messages` holds only the cached last message (not read yet on this device).
     public var previewOnly: Bool? = nil
+    /// Live chats: delivered and read receipts (ChatReceipts.swift; never saved in the cache).
+    public var receipts: ChatReceipts? = nil
 }
 
 public struct SharePreset: Codable, Hashable, Identifiable, Sendable {

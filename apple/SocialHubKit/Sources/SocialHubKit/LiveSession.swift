@@ -143,6 +143,8 @@ public struct LiveChat: Identifiable, Equatable, Sendable {
     /// `messages` is only the last message from this device's chat list cache (not read yet):
     /// reading the chat replaces it, and it never counts as new (unread) messages.
     public var previewOnly: Bool? = nil
+    /// Delivered and read receipts (ChatReceipts.swift).
+    public var receipts: ChatReceipts? = nil
     /// The chat's mute, kept on the server for all devices and the push sender (`muted_until` in
     /// the list: an ISO time, "always" or null; docs/specs/push-notifications.md). `mutedSynced`:
     /// the server said (an older server sends nothing, and this device's choice stays).
@@ -1272,6 +1274,7 @@ public final class LiveSession {
             }
             onChange?()
         }
+        await refreshReceipts(id)
     }
 
     /// Newest message of a chat for the banner (web `socialSource.latest`).
