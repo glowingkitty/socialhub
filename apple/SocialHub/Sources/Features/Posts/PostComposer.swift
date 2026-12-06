@@ -123,6 +123,8 @@ struct PostComposer: View {
     @State private var textOverflows = false
     @State private var items: [PhotosPickerItem] = []
     @State private var frame = CGRect.zero
+    /// Whether the composer is in the scroll view's visible part (see onScrollVisibilityChange).
+    @State private var scrolledIn = true
     @FocusState private var textFocused: Bool
 
     private typealias Picker = PostComposerModel.Picker
@@ -267,8 +269,15 @@ struct PostComposer: View {
         .onChange(of: pageTap) { _, tap in
             if let tap, !frame.contains(tap.point) { leaveInput("tap \(Int(tap.point.x)),\(Int(tap.point.y)) outside \(Int(frame.minY))-\(Int(frame.maxY))") }
         }
+        // Opening a tall picker on a phone briefly reports the composer as scrolled away; only a
+        // composer that stays out of view closes its input and picker.
         .onScrollVisibilityChange(threshold: 0.01) { visible in
-            if !visible { leaveInput("scrolled away") }
+            scrolledIn = visible
+            guard !visible else { return }
+            Task { @MainActor in
+                try? await Task.sleep(for: .milliseconds(500))
+                if !scrolledIn { leaveInput("scrolled away") }
+            }
         }
         .onChange(of: textFocused) { _, focused in
             if focused && composer.standing == nil { Task { await composer.loadStanding() } }
