@@ -55,6 +55,8 @@ struct ChatsScreen: View {
             SectionScroll(identifier: "chats-list", topGap: large ? 0 : 9) {
                 VStack(spacing: 0) {
                     listHeading
+                    // "Notifications are off" after the permission card (NotificationAskCard.swift).
+                    NotificationsOffBanner()
                     filteredHint
                     archiveBar
                     rows(recent, now: now)
@@ -98,6 +100,8 @@ struct ChatsScreen: View {
             }
         }
         .onAppear { ChatReminders.shared.start(model) }
+        // Granted in the system settings meanwhile: the banner goes.
+        .task { await NotificationAskFlow.shared.refreshPermission() }
         // Disappearing messages: expired messages leave the list previews too (web ChatsPage tick).
         .disappearingTick()
         .onAppear(perform: takePendingAdd)

@@ -435,6 +435,11 @@ struct AppShell: View {
                         .zIndex(20)
                         .transition(.opacity)
                 }
+                // Asking for notification permission in context (NotificationAskCard.swift).
+                // Above a toast that shows at the same time ("Your event has been added …").
+                NotificationAskLayer()
+                    .padding(.bottom, model.toast == nil ? 105 : 165)
+                    .zIndex(21)
             }
             .environment(\.postViewportHeight, proxy.size.height)
             .environment(\.screenLayout, screen)

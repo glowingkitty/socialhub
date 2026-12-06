@@ -155,10 +155,12 @@ struct ChatScreen: View {
                                             Haptics.tap()
                                             model.sendChatMedia(text, sources: sources, prepared: prepared, attachments: files, replyTo: reply?.id, in: conversationId)
                                             reply = nil
+                                            askAfterSend()
                                         },
                                         onSendVoice: { voice in
                                             Haptics.tap()
                                             model.sendChatMedia("", sources: [], attachments: [voice], in: conversationId)
+                                            askAfterSend()
                                         },
                                         voiceChat: (id: chat.id, title: chat.title), voiceSession: model.voice,
                                         prepareMedia: { source, progress in try await model.prepareChatItem(source, progress: progress) },
@@ -166,6 +168,7 @@ struct ChatScreen: View {
                                         onSendEditedMedia: { text, sources, prepared, files, expiry in
                                             model.sendChatMedia(text, sources: sources, prepared: prepared, attachments: files, expiry: expiry, replyTo: reply?.id, in: conversationId)
                                             reply = nil
+                                            askAfterSend()
                                         })
                             .id(chat.id)
                             .blur(radius: focusedMessage == nil ? 0 : 7)
@@ -184,7 +187,10 @@ struct ChatScreen: View {
             model.markChatRead(conversationId)
             // A request chat (RequestChats.swift) is not on the server until it is accepted.
             if !RequestChats.isRequestChat(conversationId) { model.setOpenLiveChat(conversationId) }
+            // The `message` moment for notification permission (docs/specs/notification-permission.md).
+            askOnOpen()
         }
+        .onChange(of: conversationId) { _, _ in askOnOpen() }
         .onDisappear {
             if model.guest.live?.openChatId == conversationId { model.setOpenLiveChat(nil) }
         }
@@ -352,6 +358,7 @@ struct ChatScreen: View {
                 model.sendChatMessage(text, in: conversationId, replyTo: reply?.id, linkPreview: preview, mentions: mentions)
             }
             reply = nil
+            askAfterSend()
         }
     }
 
@@ -360,12 +367,25 @@ struct ChatScreen: View {
         Haptics.tap()
         model.sendLive(text, in: conversationId, file: file, replyTo: reply?.id)
         reply = nil
+        askAfterSend()
+    }
+
+    /// A chat showing a message from someone else is the `message` moment for notification permission.
+    private func askOnOpen() {
+        if let chat = model.conversation(conversationId) { NotificationAskFlow.shared.chatOpened(chat, meId: model.state.me.id) }
+    }
+
+    /// The first message sent is the `message` moment for notification permission
+    /// (docs/specs/notification-permission.md; NotificationAskFlow decides whether a card shows).
+    private func askAfterSend() {
+        NotificationAskFlow.shared.messageSent(in: model.conversation(conversationId))
     }
 
     private func sendSticker(_ sticker: MessageSticker) {
         model.guest.require(.chat) {
             Haptics.tap()
             withAnimation(Motion.small(reduced: reduced)) { model.sendSticker(sticker, in: conversationId) }
+            askAfterSend()
         }
     }
 }

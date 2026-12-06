@@ -209,6 +209,8 @@ struct RootView: View {
                 if phase == .active { Task { await model.checkModerationNotices() } }
                 // Cross-posts whose post was published meanwhile (web `visibilitychange` → resumeSoon).
                 if phase == .active { model.resumeCrosspostsSoon() }
+                // Back from the system's notification settings: no card or banner once granted.
+                if phase == .active { Task { await NotificationAskFlow.shared.refreshPermission() } }
                 if phase == .background { Task { await model.checkModerationNotices(background: true) } }
             }
             // Own post links, `/p/<id>`, share links `/s/<token>#k=<key>` (they open the

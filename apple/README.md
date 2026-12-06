@@ -205,6 +205,16 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Notification permission in context (6 Dec 2026, docs/specs/notification-permission.md). New: kit
+  `NotificationAskTests` (every case of `frontend/tests/unit/notification-ask.vectors.json` for
+  `decide` and `banner`, wording, stored state incl. the web's JSON shape; run on Linux in a
+  scratch package with only `NotificationAsk.swift`, 4/4 passed, because the full kit test binary
+  aborts at discovery on Linux on the mixed-`@MainActor` classes `CallTranscribeTests` and
+  `ChatClearTests`); UI `NotificationAskUITests` (nothing at launch; explanation card when a chat
+  with someone else's message opens, Not now → banner, no second card, × closes the banner;
+  reminder card with "Turn on in Settings" when denied; granted shows nothing; screenshots
+  `<device>-light-notification-ask-explain`, `-remind` and `-banner`). Kit compiled on Linux, app
+  and UI test files syntax-checked (`swiftc -parse`) only. No Apple tests on the Mac.
 - Disappearing messages for whole chats (6 Dec 2026, docs/specs/disappearing-messages.md, mirrors
   web `disappearing.spec.ts`). New: kit `DisappearingTests` (options and labels, top line, system
   lines, "Disappears in …", who may change it, demo change/stamp/prune, refused values and
@@ -2964,6 +2974,37 @@ admins-only line, top-line wording, system lines, timer glyph and labels). Remai
   it as a help tag).
 - Watch: timer change lines show through the kit's system text; no picker on the Watch (it has no
   chat info either), and timed messages leave the Watch at its next history read.
+
+## Asking for notification permission in context (6 Dec 2026)
+
+Owner request (docs/specs/notification-permission.md): no permission prompt at launch or sign-in
+(`AlertPushes.sync` only registers the token and the notification key; the bare system prompt on
+the first post in `PostingBackground` is gone). Kit `NotificationAsk.swift`: `decide(moment:
+permission:state:)`, `banner(permission:state:)`, wording and the per-device state in UserDefaults
+`socialhub.notificationAsk.v1` (same JSON as the web's localStorage). App
+`App/NotificationAskFlow.swift` maps `UNAuthorizationStatus` (authorized/provisional/ephemeral →
+granted, notDetermined → default, denied → denied), runs the moments and the buttons;
+`Shell/NotificationAskCard.swift` draws the card (floating above the tab bar, above a toast shown at
+the same time; bell, title, body, "Not now" and the accent primary) and the Chats banner
+("Notifications are off. You won’t hear about new messages.", Turn on, ×) under the list heading.
+Moments: `message` when a chat opens that shows a message from someone else (`ChatScreen`
+onAppear / chat switch) or when you send (text, sticker, file, media, voice); `post` in
+`PostComposerModel.finished` (published or held, every path); `event` after creating one
+(`EventComposer.submit`, not editing; demo `AppModel.addEvent`). "Turn on notifications" →
+`requestAuthorization`, then reminders' permission refresh and `AlertPushes.registerAgain`
+(token and key upload); "Turn on in Settings" → iOS `openNotificationSettingsURLString`, macOS
+System Settings → Notifications → SocialHub. The permission is read again when the app becomes
+active and when Chats appears, so granting in the system hides card and banner. Reminder flows
+(setting a reminder, reply reminders, Send test notification) still ask in context. UI tests see
+the flow only with `-SHNotificationAsk <permission>` (`-SHNotificationAskState <json>`).
+Remaining differences:
+- Allowed (spec): "Turn on in Settings" opens the system settings; the web opens its own Settings
+  → Notifications and reminders.
+- Pending comparison: the web card (`NotificationAskCard`) and Chats banner were not on
+  origin/main when this was written; layout, icon and spacing are to be checked against the web
+  states `notification-ask-explain`, `-remind`, `-banner` once they exist in
+  `frontend/scripts/apple-reference.mjs` (to be added on the web side). Wording is the spec's.
+- Watch: no card (the Watch follows the phone's permission).
 
 ## Clear chat for everyone (6 Dec 2026)
 
