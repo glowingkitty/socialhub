@@ -108,13 +108,20 @@ cmd_status() {
   systemctl --user is-active --quiet socialhub-testflight-batch.service 2>/dev/null && say "a release is running now (log: $dir/current.log)" || true
 }
 
+signing_error() { grep -qE "No profiles for|requires a provisioning profile|Cloud signing permission|doesn't include the .* (capability|entitlement)|Provisioning profile .* doesn't|No signing certificate|errSecInternalComponent|certificate .*expired|has expired" "$1"; }
+
 # Which pending request most likely broke the build: files named in the log, else the newest
 # Apple/core change since the last good build. Prints the request's chat id, or nothing.
 blame() { # log main
   local log="$1" main="$2" base files commits=() c f req best="" best_n=999999 n
   load
   base="${LAST_SHA:-$(git -C "$root" rev-parse "$main~30")}"
-  files="$(grep -oE '(apple|crates|core|scripts)/[A-Za-z0-9_./+-]+\.(swift|rs|yml|plist|h|m|sh|toml)' "$log" | sort -u | head -20 || true)"
+  if signing_error "$log"; then
+    # Signing/provisioning: the cause is a target, capability or entitlement change.
+    files="$(git -C "$root" log --format= --name-only "$base..$main" -- apple/project.yml '*.entitlements' | sort -u || true)"
+  else
+    files="$(grep -oE '(apple|crates|core|scripts)/[A-Za-z0-9_./+-]+\.(swift|rs|yml|plist|h|m|sh|toml)' "$log" | sort -u | head -20 || true)"
+  fi
   for f in $files; do
     c="$(git -C "$root" log -1 --format=%H "$base..$main" -- "$f" 2>/dev/null || true)"
     [[ -n "$c" ]] && commits+=("$c")
@@ -162,7 +169,7 @@ cmd_run() {
   fi
   # The runner worktree is always exactly origin/main (the release builds its HEAD).
   if [[ "$root" != "$runner" ]]; then
-    [[ -e "$runner/.git" ]] || git -C "$main_root" worktree add -q --detach "$runner" "$main"
+    [[ -e "$runner/.git" ]] || { git -C "$main_root" worktree prune; git -C "$main_root" worktree add -q --detach "$runner" "$main"; }
     git -C "$runner" checkout -q --detach --force "$main"
   fi
   LAST_START="$(now)"; save
@@ -185,16 +192,24 @@ cmd_run() {
   else
     FAIL_SHA="$main"; save
     say "release failed (exit $rc); log $log"
-    if [[ "$FAIL_REPORTED" != "$main" ]]; then
+    # Report once per main commit; a signing failure once per distinct error (main keeps moving
+    # while Marco fixes the portal, and the owner should not be woken every hour).
+    local fail_key="$main"
+    signing_error "$log" && fail_key="signing-$(grep -hE "No profiles for|provisioning profile|Cloud signing|doesn't include|has expired" "$log" | sed -E 's/[0-9]{6,}//g' | sort -u | md5sum | cut -c1-12)"
+    if [[ "$FAIL_REPORTED" != "$fail_key" ]]; then
       local owner reason
       reason="$(grep -E 'FAILED|error:|hint' "$log" | tail -3 | tr '\n' ' ' | cut -c1-500)"
       owner="$(blame "$log" "$main")"
-      if [[ -n "$owner" ]]; then
+      if signing_error "$log"; then
+        reason="$(grep -hE "No profiles for|requires a provisioning profile|Cloud signing permission|doesn't include|No signing certificate|has expired" "$log" | sort -u | head -6 | tr '\n' ' ' | cut -c1-700)"
+        [[ -n "$owner" ]] || owner="$(jq -r '[.[] | select(.status == "pending")][0].chat // empty' "$queue")"
+        [[ -n "$owner" ]] && wake "$owner" "tf-batch-${owner:0:8}" "The batched TestFlight release from main ${main:0:12} failed at SIGNING (your target/capability change is the likely cause). This needs Marco in the Apple developer portal: send ONE ask push with the exact steps (App IDs, capabilities, profiles or the API key's cloud-signing access), then wait; the next hourly run retries. Log: $log. Errors: $reason" keep
+      elif [[ -n "$owner" ]]; then
         wake "$owner" "tf-batch-${owner:0:8}" "The batched TestFlight release from main ${main:0:12} FAILED and your change is the likely cause. Fix it on main (the next hourly run retries; you stay queued). Log: $log. Error: $reason" keep
       else
         say "could not tell which change broke it; the next run retries. Error: $reason"
       fi
-      FAIL_REPORTED="$main"; save
+      FAIL_REPORTED="$fail_key"; save
     fi
     return 1
   fi

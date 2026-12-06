@@ -25,6 +25,11 @@ Mac's Xcode lock was also held for hours by per-chat simulator checks while rele
   broke the build: the newest change since the last good build to a file named in the error, else
   the newest Apple/core change. That chat stays queued and fixes main, and the next hourly run
   retries. If no owner is found, the run only logs the error.
+- **Signing or provisioning failures** (missing profiles, capabilities, cloud-signing rights,
+  expired certificates) need Marco in the developer portal, not a code fix. They wake one chat: the
+  newest one that changed `apple/project.yml` or entitlements, else the oldest pending request. That
+  chat sends one `ask` push with the exact steps. Each distinct signing error is reported only once,
+  even while main moves on.
 - **Enforcement**:
   - `scripts/apple-remote-release.sh` refuses any non-`--tests-only` run without
     `SOCIALHUB_TESTFLIGHT_BATCH=1`. `SOCIALHUB_TESTFLIGHT_DIRECT=1` is only for when Marco asks for
