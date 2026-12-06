@@ -36,7 +36,17 @@ final class CrosspostUITests: SocialHubUITestCase {
         for appearance in ["light", "dark"] {
             let app = preview("crosspostPicker", appearance: appearance)
             expect(app, "post-crosspost")
-            if !element(app, "crosspost-picker").waitForExistence(timeout: 3) { element(app, "post-crosspost").tap() }
+            var trace: [String] = ["preview: picker \(element(app, "crosspost-picker").waitForExistence(timeout: 3))"]
+            if !element(app, "crosspost-picker").exists {
+                let button = element(app, "post-crosspost")
+                trace.append("button enabled \(button.isEnabled) hittable \(button.isHittable) frame \(button.frame)")
+                button.tap()
+                for step in 0..<12 {
+                    trace.append("\(step * 250)ms picker \(element(app, "crosspost-picker").exists) summary \(element(app, "post-crosspost-summary").exists)")
+                    Thread.sleep(forTimeInterval: 0.25)
+                }
+            }
+            if !element(app, "crosspost-picker").exists { XCTFail("picker trace: " + trace.joined(separator: "; ")) }
             expect(app, "crosspost-picker")
             waitFor(element(app, "crosspost-problem-ch_bluesky"))
             XCTAssertTrue(element(app, "crosspost-problem-ch_bluesky").label.contains("Bluesky allows 300 characters"))
