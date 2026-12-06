@@ -70,8 +70,9 @@ test('Delivered always; Read only when both have read receipts on; either side t
     const receipts = aliceInfo.getByRole('radiogroup', { name: 'Read receipts' });
     await expect(receipts.getByRole('radio', { name: 'Default (off)' })).toHaveAttribute('aria-checked', 'true');
     await receipts.getByRole('radio', { name: 'On', exact: true }).click();
-    await expect(receipts).toContainText(`They show once`, { timeout: 30_000 });
-    captions.endStep('Alice turns read receipts on for this chat: they show only once Bob turns them on too.');
+    // Bob has them off (his default): neither sees them until he turns them on too.
+    await expect(receipts).toContainText(`${b.username} has read receipts off`, { timeout: 30_000 });
+    captions.endStep('Alice turns read receipts on for this chat: Bob has them off, so neither sees them yet.');
     await page.getByRole('button', { name: /^Back to the chat with/ }).click();
 
     // Bob turns his default on in Settings → Privacy: now Alice sees Read.
@@ -97,7 +98,7 @@ test('Delivered always; Read only when both have read receipts on; either side t
     await page.waitForTimeout(5_000);
     await expect(status(page, 'Read')).toHaveCount(0);
     const again = await chatInfo(page);
-    await expect(again.getByRole('radiogroup', { name: 'Read receipts' })).toContainText(`turned read receipts off`, { timeout: 30_000 });
+    await expect(again.getByRole('radiogroup', { name: 'Read receipts' })).toContainText(`${b.username} has read receipts off`, { timeout: 30_000 });
     captions.endStep('Bob turns them off for this chat: the new message stays “Delivered”, and Alice’s chat info says why.');
   } finally {
     await captions.save();

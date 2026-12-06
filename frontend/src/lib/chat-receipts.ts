@@ -28,7 +28,7 @@ export function readReceiptNote(chat: Conversation, name: string): string {
       : "Nobody in this group sees who read a message. Delivered still shows.";
   }
   if (!setting.mine) return "Off: neither of you sees when the other read a message. Delivered still shows.";
-  if (setting.peer === false) return `${name} turned read receipts off, so neither of you sees them. Delivered still shows.`;
+  if (setting.peer === false) return `${name} has read receipts off, so neither of you sees them. Delivered still shows.`;
   if (setting.peer !== true) return `They show once ${name} turns them on too.`;
   return "On for both of you: each of you sees when the other read a message.";
 }

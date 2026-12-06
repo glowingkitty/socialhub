@@ -8,7 +8,7 @@ Owner decision, 6 Dec 2026. Under the sender's newest message: Sending… → Se
 - **Delivered** is always on: a device that fetched the message says so.
 - **Read** in a one-to-one chat is **reciprocal**: it shows only while both people have read
   receipts on for that chat. If either turns them off, neither sees the other's, and the chat info
-  says who turned them off ("Mika turned read receipts off, so neither of you sees them").
+  says so ("Mika has read receipts off, so neither of you sees them").
 - **Groups**: one setting, on or off for everyone, in the group's signed record; only admins change
   it. A new group starts with its creator's default.
 - **Default: off** (docs/reports/read-receipts-default.md). Settings → Privacy and security →

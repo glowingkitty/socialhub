@@ -45,7 +45,7 @@ final class ChatReceiptsTests: XCTestCase {
     func testNotesExplainTheReciprocalRule() {
         var c = chat(readReceipts: false, others: [])
         c.receipts?.setting = .chat(mine: true, chosen: true, defaultOn: false, peer: false)
-        XCTAssertEqual(ChatReceiptsLogic.note(c, name: "Mika"), "Mika turned read receipts off, so neither of you sees them. Delivered still shows.")
+        XCTAssertEqual(ChatReceiptsLogic.note(c, name: "Mika"), "Mika has read receipts off, so neither of you sees them. Delivered still shows.")
         c.receipts?.setting = .chat(mine: true, chosen: true, defaultOn: false, peer: nil)
         XCTAssertEqual(ChatReceiptsLogic.note(c, name: "Mika"), "They show once Mika turns them on too.")
         c.receipts?.setting = .chat(mine: false, chosen: nil, defaultOn: false, peer: true)
