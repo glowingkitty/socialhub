@@ -30,6 +30,19 @@
   color: var(--muted);
   font-size: 0.875rem;
 }
+/* "Post-quantum end-to-end encrypted" is long for a phone's top bar: smaller, centred lines. */
+.call-top .call-kind {
+  display: block;
+  text-align: center;
+  line-height: 1.3;
+  font-size: 0.8125rem;
+  text-wrap: balance;
+}
+.call-top .call-kind svg {
+  display: inline-block;
+  vertical-align: -2px;
+  margin-right: 5px;
+}
 .call-minimize {
   width: 44px;
   height: 44px;
