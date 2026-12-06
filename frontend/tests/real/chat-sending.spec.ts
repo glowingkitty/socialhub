@@ -43,9 +43,6 @@ async function timedSend(page: Page, text: string) {
     const w = window as unknown as { __tap?: number; __bubble?: number };
     w.__tap = undefined;
     w.__bubble = undefined;
-    document.addEventListener('click', (event) => {
-      if ((event.target as Element).closest('button[aria-label="Send"]') && w.__tap === undefined) w.__tap = performance.now();
-    }, { capture: true });
     const tick = () => {
       if (w.__tap !== undefined && document.querySelector('[role="log"]')?.textContent?.includes(text)) {
         w.__bubble = performance.now();
@@ -56,7 +53,13 @@ async function timedSend(page: Page, text: string) {
     requestAnimationFrame(tick);
   }, text);
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
-  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  const send = page.getByRole('button', { name: 'Send', exact: true });
+  // The tap: the first click on this very button (capture, before the app's own handler).
+  await send.evaluate((button) => button.addEventListener('click', () => {
+    const w = window as unknown as { __tap?: number };
+    if (w.__tap === undefined) w.__tap = performance.now();
+  }, { capture: true, once: true }));
+  await send.click();
   await expect(bubbles(page, text)).toBeVisible({ timeout: 45_000 });
   await expect.poll(() => page.evaluate(() => (window as unknown as { __bubble?: number }).__bubble !== undefined)).toBe(true);
   return page.evaluate(() => {
