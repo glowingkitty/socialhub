@@ -46,7 +46,7 @@ members). The record body:
 ## Code
 
 - Server: `crates/socialhub-server/src/chat.rs` (`receipt_write`, receipts in `chat_messages`),
-  `migrations/0051_chat_receipts.sql`.
+  `migrations/0053_chat_receipts.sql`.
 - Core: `crates/socialhub-client-core/src/receipts.rs`; group flag in `groups.rs` (`group_record`,
   `group_set_read_receipts`); ops `chat_receipts`, `chat_mark_read`, `read_receipts_set`,
   `read_receipts_settings` (`socialhub-web-core`).
