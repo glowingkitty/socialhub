@@ -428,6 +428,8 @@ manual_watch_profile=0
 manual_options() { # $1 label (iOS|macOS) -> path of the manual ExportOptions plist
   local name="SocialHub $1 App Store release $build" file="$out/ExportOptions-manual-$1.plist" installer="" watch=""
   [[ "$1" == macOS ]] && installer="<key>installerSigningCertificate</key><string>3rd Party Mac Developer Installer</string>"
+  # The Notification Service Extension (docs/specs/push-notifications.md) has its own App ID.
+  local extension="<key>dev.socialhub.app.notifications</key><string>SocialHub Notifications $1 App Store release $build</string>"
   if [[ "$1" == iOS && -n "${watch_app:-}" ]]; then
     watch="<key>dev.socialhub.app.watchkitapp</key><string>SocialHub watchOS App Store release $build</string>"
   fi
@@ -441,7 +443,7 @@ manual_options() { # $1 label (iOS|macOS) -> path of the manual ExportOptions pl
   <key>signingStyle</key><string>manual</string>
   <key>signingCertificate</key><string>Apple Distribution</string>
   ${installer}
-  <key>provisioningProfiles</key><dict><key>dev.socialhub.app</key><string>${name}</string>${watch}</dict>
+  <key>provisioningProfiles</key><dict><key>dev.socialhub.app</key><string>${name}</string>${watch}${extension}</dict>
   <key>manageAppVersionAndBuildNumber</key><false/>
   <key>uploadSymbols</key><true/>
 </dict></plist>
@@ -460,6 +462,9 @@ export_upload() { # $1 archive name, $2 label
       xcrun swiftc -O -o apple/build/asc-release-profiles apple/scripts/asc-release-profiles.swift > "$out/asc-release-profiles.log" 2>&1 \
         && SOCIALHUB_RELEASE_BUILD="$build" apple/build/asc-release-profiles --bundle-id dev.socialhub.app >> "$out/asc-release-profiles.log" 2>&1 \
         || { sed 's/^/[testflight]   /' "$out/asc-release-profiles.log" | tail -5; die "could not refresh the release profiles (see $out/asc-release-profiles.log)"; }
+      SOCIALHUB_RELEASE_BUILD="$build" apple/build/asc-release-profiles --bundle-id dev.socialhub.app.notifications \
+        --register --name "SocialHub Notifications" >> "$out/asc-release-profiles.log" 2>&1 \
+        || { sed 's/^/[testflight]   /' "$out/asc-release-profiles.log" | tail -5; die "could not refresh the notification extension's release profiles (see $out/asc-release-profiles.log)"; }
       manual_profiles=1
     fi
     if [[ "$2" == iOS && -n "${watch_app:-}" && "$manual_watch_profile" == 0 ]]; then

@@ -9,6 +9,10 @@
 // Apple Distribution identity in the build keychain. Xcode 16 and later loads the profiles
 // from ~/Library/Developer/Xcode/UserData/Provisioning Profiles. Prints name, type and UUID.
 // Auth: ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH (.p8); the key, its ids and the token are never printed.
+// Extensions (the Notification Service Extension): `--bundle-id dev.socialhub.app.notifications
+// --register --name "SocialHub Notifications"` registers the App ID when it is missing (no extra
+// capabilities: Keychain sharing needs none) and names the profiles "<name> <platform> App Store
+// release <build>".
 // Exit: 0 both installed; 2 key rejected or no permission; 1 anything else.
 import CryptoKit
 import Foundation
@@ -22,12 +26,16 @@ let keyPath = (env["ASC_KEY_PATH"] ?? "").replacingOccurrences(of: "~", with: NS
 guard !keyID.isEmpty, !issuerID.isEmpty, !keyPath.isEmpty else { fail(1, "ASC_KEY_ID, ASC_ISSUER_ID and ASC_KEY_PATH are required") }
 var bundleIdentifier = ""
 var watchOnly = false
+var register = false
+var profilePrefix = "SocialHub"
 var args = Array(CommandLine.arguments.dropFirst())
 while !args.isEmpty {
     let arg = args.removeFirst()
     switch arg {
     case "--bundle-id": bundleIdentifier = args.isEmpty ? "" : args.removeFirst()
     case "--watch-only": watchOnly = true
+    case "--register": register = true
+    case "--name": profilePrefix = args.isEmpty ? "" : args.removeFirst()
     default: fail(1, "unknown option \(arg)")
     }
 }
@@ -103,10 +111,26 @@ func request(_ method: String, _ path: String, query: [(String, String)] = [], b
     }
 }
 
+guard !profilePrefix.isEmpty else { fail(1, "--name needs a value") }
 let (_, bundles) = await request("GET", "/v1/bundleIds", query: [("filter[identifier]", bundleIdentifier)])
-guard let bundle = ((bundles["data"] as? [JSON]) ?? []).first(where: {
+let foundBundle = ((bundles["data"] as? [JSON]) ?? []).first(where: {
     (($0["attributes"] as? JSON)?["identifier"] as? String) == bundleIdentifier
-})?["id"] as? String else { fail(1, "no App ID \(bundleIdentifier)") }
+})?["id"] as? String
+let bundle: String
+if let foundBundle {
+    bundle = foundBundle
+} else if register {
+    let body: JSON = ["data": ["type": "bundleIds", "attributes": [
+        "identifier": bundleIdentifier, "name": profilePrefix, "platform": "UNIVERSAL"]]]
+    let (status, created) = await request("POST", "/v1/bundleIds", body: body)
+    guard status == 201, let id = (created["data"] as? JSON)?["id"] as? String else {
+        fail(status == 409 ? 1 : 2, "could not register the App ID \(bundleIdentifier): \(status) \(errorText(created))")
+    }
+    say("registered the App ID \(bundleIdentifier)")
+    bundle = id
+} else {
+    fail(1, "no App ID \(bundleIdentifier)")
+}
 let fingerprints = localDistributionFingerprints()
 guard !fingerprints.isEmpty else { fail(1, "the build keychain has no valid Apple Distribution certificate with its private key") }
 let (certificateStatus, certificates) = await request("GET", "/v1/certificates", query: [("filter[certificateType]", "DISTRIBUTION"), ("limit", "50")])
@@ -131,7 +155,7 @@ do {
 let profileTypes = watchOnly ? [("watchOS", "IOS_APP_STORE", "mobileprovision")] :
     [("iOS", "IOS_APP_STORE", "mobileprovision"), ("macOS", "MAC_APP_STORE", "provisionprofile")]
 for (label, type, ext) in profileTypes {
-    let name = "SocialHub \(label) App Store release \(build)"
+    let name = "\(profilePrefix) \(label) App Store release \(build)"
     let (lookupStatus, found) = await request("GET", "/v1/profiles", query: [
         ("filter[name]", name), ("filter[profileType]", type), ("filter[profileState]", "ACTIVE"),
         ("include", "bundleId,certificates")

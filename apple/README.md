@@ -2873,7 +2873,11 @@ kept end to end (docs/specs/push-notifications.md "Content notifications"). Appl
   local mute.
 Simulator payloads: `apple/scripts/push-samples/{message,like,comment,missed-call}.apns` (generic
 text, as their `sealed` is not for the simulator). Developer portal: automatic signing registers the
-App ID `dev.socialhub.app.notifications`; Keychain sharing needs no capability.
+App ID `dev.socialhub.app.notifications`; Keychain sharing needs no capability. The release's manual
+export fallback (`scripts/apple-testflight.sh`) registers that App ID through the API when it is
+missing and makes its own App Store profiles ("SocialHub Notifications iOS/macOS App Store release
+<build>"); build 202612062010 failed without them ("SocialHubNotifications.appex requires a
+provisioning profile").
 Parity with web (`353a389d`): same switches, note, error text, wording, taps and mute sync; allowed
 differences: APNs + Notification Service Extension + Keychain instead of Web Push + service worker
 + IndexedDB ("On this device" instead of "In this browser"), CallKit on iPhone and iPad, the Watch
