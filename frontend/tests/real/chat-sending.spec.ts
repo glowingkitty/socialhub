@@ -37,7 +37,7 @@ async function networkDelay(context: BrowserContext, ms: number) {
   });
 }
 
-/** Tap Send and measure, in the page, until the bubble with `text` is in the chat. */
+/** Tap Send and measure, in the page, until the bubble with `text` is in the chat (checked every frame). */
 async function timedSend(page: Page, text: string) {
   await page.evaluate((text) => {
     const w = window as unknown as { __tap?: number; __bubble?: number };
@@ -46,17 +46,19 @@ async function timedSend(page: Page, text: string) {
     document.addEventListener('click', (event) => {
       if ((event.target as Element).closest('button[aria-label="Send"]') && w.__tap === undefined) w.__tap = performance.now();
     }, { capture: true });
-    const seen = () => [...document.querySelectorAll('[role="log"] *')].some((el) => el.childElementCount === 0 && el.textContent === text);
-    new MutationObserver((_, observer) => {
-      if (w.__tap !== undefined && seen()) {
+    const tick = () => {
+      if (w.__tap !== undefined && document.querySelector('[role="log"]')?.textContent?.includes(text)) {
         w.__bubble = performance.now();
-        observer.disconnect();
+        return;
       }
-    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+      requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
   }, text);
   await page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
   await page.getByRole('button', { name: 'Send', exact: true }).click();
   await expect(bubbles(page, text)).toBeVisible({ timeout: 45_000 });
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __bubble?: number }).__bubble !== undefined)).toBe(true);
   return page.evaluate(() => {
     const w = window as unknown as { __tap?: number; __bubble?: number };
     return Math.round((w.__bubble ?? NaN) - (w.__tap ?? NaN));
