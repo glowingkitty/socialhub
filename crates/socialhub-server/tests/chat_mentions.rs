@@ -122,9 +122,9 @@ fn mentions_travel_encrypted_in_direct_and_group_chats() {
         .find(|m| m["id"] == reply.as_str())
         .cloned()
         .unwrap();
-    assert_eq!(edited["text"], "Never mind");
+    assert_eq!(edited["body"]["text"], "Never mind");
     assert!(socialhub_client_core::mentions::attached_to(
-        edited["text"].as_str().unwrap(),
+        edited["body"]["text"].as_str().unwrap(),
         &edited["body"]["mentions"]
     )
     .is_empty());
