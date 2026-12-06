@@ -61,7 +61,7 @@ export const fixtureBackend: Backend = {
     async chat() {
       throw new Error("Profile links open in the live app.");
     },
-    async shareProfile() {
+    async met() {
     },
   },
   // Requests are fixtures (lib/demo-requests.ts).

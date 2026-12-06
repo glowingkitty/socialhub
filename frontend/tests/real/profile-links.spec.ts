@@ -1,5 +1,5 @@
 import { expect, test, type Browser, type BrowserContext, type Page } from '@playwright/test';
-import { account, opened, skipProfilePhotos, startSignUp } from './backend';
+import { acceptRequest, account, opened, skipProfilePhotos, startSignUp } from './backend';
 import { editAbout, openOwnAbout } from './own-about';
 import { proofCaptions } from './proof';
 
@@ -8,8 +8,10 @@ import { proofCaptions } from './proof';
 // account opens it straight onto the profile (no sign-up wall), taps Message, gives a name and
 // accepts the terms in the bottom sheet, and chats end-to-end encrypted as a guest; a signed-up
 // person with the link chats at once. The owner gets normal chats marked "via your profile link"
-// with "Share my private profile" and "We've met in person". Without the code, only signed-up
-// people can send a quiet message request, which waits in People until accepted or ignored.
+// and one action, "We've met in person" (the normal met request; connected only once the other
+// person accepts). The link shows only public data: the private name stays for people Marco has
+// met. Without the code, only signed-up people can send a quiet message request, which waits in
+// People until accepted or ignored.
 
 const proof = process.env.SOCIALHUB_EXPORT_PROOF === '1';
 
@@ -49,16 +51,17 @@ async function send(page: Page, text: string) {
   await expect(page.locator('[data-component=MessageBubble]').filter({ hasText: text }).first()).toBeVisible({ timeout: 30_000 });
 }
 
-test('profile link: a guest without an account and a signed-up person message at once; the owner sees two actions; requests without the code are quiet', async ({ page, browser }) => {
+test('profile link: a guest without an account and a signed-up person message at once; only public data until they have met; requests without the code are quiet', async ({ page, browser }) => {
   test.setTimeout(600_000);
   const captions = proofCaptions(test.info());
   const suffix = Math.random().toString(36).slice(2, 6).replace(/[0-9]/g, 'q');
-  const ownerName = `Marco ${suffix}`, guestName = `Anna ${suffix}`, friendName = `Bo ${suffix}`, askName = `Cy ${suffix}`;
+  const ownerName = `Marco ${suffix}`, privateName = `Privatemarco ${suffix}`, guestName = `Anna ${suffix}`, friendName = `Bo ${suffix}`, askName = `Cy ${suffix}`;
   const wire: string[] = [];
 
   // The owner signs up, names their public profile and copies the profile link from Share.
+  // The private name (for people he has met) differs from the public one, so a leak would show.
   await startSignUp(page, account('plowner'));
-  await skipProfilePhotos(page, ownerName);
+  await skipProfilePhotos(page, privateName);
   await openOwnAbout(page);
   await editAbout(page, 'name-public', ownerName);
   await editAbout(page, 'city-public', 'Aarhus');
@@ -88,6 +91,8 @@ test('profile link: a guest without an account and a signed-up person message at
   await expect.poll(() => guest.page.url()).not.toContain('#c=');
   expect(guest.page.url()).not.toContain(code);
   await expect(guest.page.getByRole('button', { name: 'Get SocialHub' })).toBeVisible();
+  // Only public data: never the private name (the link can be forwarded).
+  await expect(guest.page.getByText(privateName)).toHaveCount(0);
   await guest.page.screenshot({ path: test.info().outputPath('1-guest-opens-link.png') });
   captions.endStep('Opened in a private window: Marco’s public profile, no sign-up wall');
 
@@ -123,30 +128,43 @@ test('profile link: a guest without an account and a signed-up person message at
   // Accounts don't see the guest card.
   await expect(friend.page.getByRole('complementary', { name: 'This is SocialHub' })).toHaveCount(0);
   await send(friend.page, `Hey ${suffix}, got your link from Lea`);
+  await expect(friend.page.getByText(privateName)).toHaveCount(0);
   captions.endStep('A signed-up friend with the same link: Message opens the chat at once');
 
-  // Marco: two normal chats (not requests), each "via your profile link" with two actions.
+  // Marco: two normal chats (not requests), each "via your profile link" with one action.
   await chat(page, new RegExp(`^Open conversation with ${guestName}`));
   const top = page.locator('[data-component=LinkChatTop]').first();
   await expect(top).toContainText('wrote via your profile link', { timeout: 30_000 });
   await expect(top).toContainText('You haven’t met in person');
   // The guest's name from their end-to-end encrypted card, not "Someone".
   await expect(top).toContainText(guestName, { timeout: 60_000 });
+  await expect(top.getByRole('button')).toHaveText(['We’ve met in person']);
   await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== 'running'));
   await expect(page.locator('[data-component=MessageBubble]').filter({ hasText: 'climbing gym' }).first()).toBeVisible({ timeout: 60_000 });
-  await page.screenshot({ path: test.info().outputPath('4-owner-two-actions.png') });
-  captions.endStep('Marco gets a normal chat marked “via your profile link”, with two actions');
-  // "We've met in person" follows the met rule: it explains the in-person code instead.
+  await page.screenshot({ path: test.info().outputPath('4-owner-met-button.png') });
+  captions.endStep('Marco gets a normal chat marked “via your profile link”, with one action: We’ve met in person');
+  // "We've met in person": confirm, then the normal met request; nothing private yet.
   await top.getByRole('button', { name: 'We’ve met in person' }).click();
-  const met = page.getByRole('dialog', { name: `Met ${guestName} in person?` });
-  await expect(met).toContainText('scan each other’s code in person');
-  await met.getByRole('button', { name: 'Not now' }).click();
-  // Share my private profile: only now does the guest get his private name.
-  await top.getByRole('button', { name: 'Share my private profile' }).click();
-  await expect(top.getByRole('button', { name: 'Private profile shared' })).toBeDisabled({ timeout: 30_000 });
-  captions.endStep('“We’ve met in person” needs the QR code; sharing the private profile is a tap');
+  const met = page.getByRole('dialog', { name: 'Met Anna in person?' });
+  await expect(met).toContainText('Only if you really have');
+  await met.getByRole('button', { name: 'Yes, we’ve met' }).click();
+  await expect(top.getByRole('button', { name: 'Waiting for Anna to confirm' })).toBeDisabled({ timeout: 30_000 });
+  captions.endStep('“We’ve met in person” sends the normal met request; Anna has to confirm');
   await send(page, 'Hey Anna!');
   await expect(guest.page.locator('[data-component=MessageBubble]').filter({ hasText: 'Hey Anna!' }).first()).toBeVisible({ timeout: 60_000 });
+  await expect(guest.page.getByText(privateName)).toHaveCount(0);
+  // Anna confirms in People ("From your chat"): now they have met, and only now does she see
+  // Marco's private name; his chat top goes away.
+  await guest.page.goto('/#people');
+  await opened(guest.page);
+  const request = guest.page.getByTestId('request-card').first();
+  await expect(request).toContainText('From your chat', { timeout: 60_000 });
+  await guest.page.screenshot({ path: test.info().outputPath('5-guest-confirms-met.png') });
+  await acceptRequest(guest.page, ownerName, 60_000);
+  await guest.page.goto('/#chats');
+  await expect(guest.page.getByRole('button', { name: new RegExp(`^Open conversation with ${privateName}`) })).toBeVisible({ timeout: 90_000 });
+  await expect(top).toHaveCount(0, { timeout: 90_000 });
+  captions.endStep('Anna confirms: they have met, and only now does she see Marco’s private profile');
   await page.goto('/#chats');
   await expect(page.getByRole('button', { name: /^Open conversation with/ })).toHaveCount(2, { timeout: 60_000 });
 
@@ -169,7 +187,7 @@ test('profile link: a guest without an account and a signed-up person message at
   await opened(page);
   await expect(page.getByTestId('message-request-card')).toBeVisible({ timeout: 60_000 });
   await expect(page.getByRole('region', { name: 'Notifications' }).getByText('wants to message you')).toHaveCount(0);
-  await page.screenshot({ path: test.info().outputPath('5-quiet-request.png') });
+  await page.screenshot({ path: test.info().outputPath('6-quiet-request.png') });
   captions.endStep('The request waits quietly in People: no push, no banner');
   // Ignored: nothing happens; there is no chat until Marco accepts.
   await page.goto('/#chats');

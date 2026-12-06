@@ -1,11 +1,12 @@
 /**
- * Profile link chats (docs/specs/profile-links.md): which people you shared your private profile
- * with from this browser, so the chat's top shows "Private profile shared". The share itself is
- * an end-to-end encrypted peer card sent by the core; this is only the button's memory.
+ * Profile link chats (docs/specs/profile-links.md): the people you asked "We've met in person"
+ * from this browser, so the chat's top says it is waiting for them to confirm. The request
+ * itself is the normal met request; this is only the button's memory. Once they accept, you're
+ * connected and the top goes away.
  */
 import { observable } from "./store";
 
-const STORAGE = "socialhub-profile-shared";
+const STORAGE = "socialhub-link-met-asked";
 
 function load(): Record<string, true> {
   try {
@@ -16,12 +17,12 @@ function load(): Record<string, true> {
   }
 }
 
-export const profileShared = observable({ with: load() });
+export const metAsked = observable({ of: load() });
 
-export function markProfileShared(personId: string) {
-  profileShared.with = { ...profileShared.with, [personId]: true };
+export function markMetAsked(personId: string) {
+  metAsked.of = { ...metAsked.of, [personId]: true };
   try {
-    localStorage.setItem(STORAGE, JSON.stringify(profileShared.with));
+    localStorage.setItem(STORAGE, JSON.stringify(metAsked.of));
   } catch {
   }
 }

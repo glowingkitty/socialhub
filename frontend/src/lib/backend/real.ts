@@ -2038,8 +2038,8 @@ const realBackend: Backend = {
       await applyChat(await chatInfo(started.chat_id));
       return started.chat_id;
     },
-    async shareProfile(id) {
-      await core("share_private_profile", { peer_id: id.slice(AUTHOR_PREFIX.length) });
+    async met(id) {
+      await core("profile_link_met", { peer_id: id.slice(AUTHOR_PREFIX.length) });
     },
   },
   connectionCodes: {

@@ -735,8 +735,11 @@ export interface ProfileLinksBackend {
    * device gets a guest identity first (the name sheet has already asked for name and consent).
    */
   chat(personId: string, link: import("../profile-link").ProfileLink): Promise<string>;
-  /** In a chat that came through your link: share your private profile with them. */
-  shareProfile(personId: string): Promise<void>;
+  /**
+   * In a chat that came through your link, "We've met in person": the normal met request. They
+   * are connected (and see private profiles) only once the other person accepts it.
+   */
+  met(personId: string): Promise<void>;
 }
 
 /** Request handling and contact invites (docs/specs/invite-links.md). */
