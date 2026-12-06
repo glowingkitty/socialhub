@@ -31,6 +31,7 @@ pub mod items;
 pub mod link_preview;
 pub mod links;
 pub mod media;
+pub mod media_sync;
 pub mod meeting_places;
 pub mod mentions;
 pub mod message_requests;
@@ -198,6 +199,9 @@ pub struct Client<T: Transport> {
     /// The id the next sent message takes (`chat_send`'s `message_id`): the app shows the bubble
     /// under it at once and the server's copy replaces it in place (docs/specs/chat-sending.md).
     next_message_id: Option<String>,
+    /// While set, uploaded chat objects are an own-device copy for this device only
+    /// (`media_sync::media_refill`; the server waits for that device's acknowledgement alone).
+    pub media_for_device: Option<String>,
     /// Per chat: the last `GET /chats/{id}` and its sealed receipts (receipts.rs).
     receipts: BTreeMap<String, Value>,
     /// Opened receipts by `chat/account/device`: the sealed digest and the verified body.
@@ -250,6 +254,7 @@ impl<T: Transport> Client<T> {
             notify_keys: BTreeMap::new(),
             view_once_open: None,
             next_message_id: None,
+            media_for_device: None,
             receipts: BTreeMap::new(),
             opened_receipt: BTreeMap::new(),
             receipt_prefs: None,
@@ -2151,8 +2156,13 @@ impl<T: Transport> Client<T> {
             );
             &chat_messages::find(&self.state["history"][chat_id], message_id)?["body"]
         };
-        let item = &body["media"][index];
+        let mut item = body["media"][index].clone();
         ensure!(!item.is_null(), "message_not_found");
+        // An own-device refill (docs/specs/media-sync.md) replaces the expired original here.
+        if let Some(file) = self.media_override(chat_id, message_id, index) {
+            item["file"] = file;
+        }
+        let item = &item;
         check_chat_media(chat_id, item)?;
         let file = &item["file"];
         let manifest = match part {

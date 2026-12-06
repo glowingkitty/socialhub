@@ -18,7 +18,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::Row;
 
-const PURPOSES: [&str; 10] = [
+const PURPOSES: [&str; 12] = [
     "contact",
     "contact_invite",
     "private_profile",
@@ -37,6 +37,11 @@ const PURPOSES: [&str; 10] = [
     // Voice message transcripts the receiver made on their own device (docs/specs/chat-files.md):
     // one record per voice message, readable only by this account.
     "transcript",
+    // Media sync between this account's own devices (docs/specs/media-sync.md): a device asks
+    // for files it lacks (`media_request`); another answers with fresh encrypted copies
+    // (`media_refill`). Both are sealed with the account key; the server sees opaque envelopes.
+    "media_request",
+    "media_refill",
 ];
 const MAX_OBJECT_REFS: usize = 4;
 const MAX_BATCH: usize = 100;

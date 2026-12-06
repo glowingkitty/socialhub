@@ -74,6 +74,9 @@ pub struct Session<T: Transport + Clone> {
     /// Posts opened by share link on this device: post id → link token (their media come from
     /// the link's route; the content key stays in the core like every other key).
     shared_links: BTreeMap<String, String>,
+    /// Sizes of an own-device refill collected until its `full` size arrives
+    /// (`(to_device@chat/message/index, part)` → plaintext).
+    refill_parts: BTreeMap<(String, String), Vec<u8>>,
 }
 
 /// Replace the manifests (with keys) of every post in a page by plain descriptors and keep
@@ -113,6 +116,21 @@ fn strings(values: &[Value]) -> Vec<String> {
         .filter_map(|v| v.as_str().map(str::to_owned))
         .collect()
 }
+/// `{chat, message, index}` of one media item.
+fn media_item_args(args: &Value) -> Result<(String, String, usize)> {
+    Ok((
+        arg(args, "chat")?.to_owned(),
+        arg(args, "message")?.to_owned(),
+        args["index"].as_u64().context("missing_index")? as usize,
+    ))
+}
+/// `{have: [...]}` item keys a platform already stores.
+fn have_args(args: &Value) -> BTreeSet<String> {
+    args["have"]
+        .as_array()
+        .map(|v| strings(v).into_iter().collect())
+        .unwrap_or_default()
+}
 fn opt<'a>(args: &'a Value, key: &str) -> Option<&'a str> {
     args[key].as_str().filter(|s| !s.is_empty())
 }
@@ -136,6 +154,7 @@ impl<T: Transport + Clone> Session<T> {
             ai_media: BTreeSet::new(),
             post_media: BTreeMap::new(),
             shared_links: BTreeMap::new(),
+            refill_parts: BTreeMap::new(),
         })
     }
     /// The platform guests register with (see `platform`).
@@ -2066,6 +2085,95 @@ impl<T: Transport + Clone> Session<T> {
                 self.shared_links.insert(id, token);
                 page["posts"][0].take()
             }
+            // ---- Media sync (docs/specs/media-sync.md) ----------------------------------------
+            // `{kind, size, network, settings, known}` → `{policy: "auto"|"tap"}` (no sign-in).
+            "media_policy" => {
+                let size = args["size"].as_u64().unwrap_or(0);
+                let policy = socialhub_client_core::media_sync::media_policy(
+                    args["kind"].as_str().unwrap_or("file"),
+                    size,
+                    args["network"].as_str().unwrap_or("wifi"),
+                    &args["settings"],
+                    args["known"].as_bool().unwrap_or(false),
+                );
+                json!({"policy": policy, "defaults": socialhub_client_core::media_sync::default_settings()})
+            }
+            // `{native, force?}`: register this device; `{native, native_devices, devices}`.
+            "media_device_seen" => {
+                let native = args["native"].as_bool().unwrap_or(false);
+                let force = args["force"].as_bool().unwrap_or(false);
+                self.authed(|c| c.media_device_seen(native, force))?
+            }
+            "media_devices" => self.authed(|c| c.media_devices())?,
+            // `{chat?}`: every media item of the local history, newest first.
+            "media_items" => {
+                self.signed_in()?;
+                self.client.media_items(opt(args, "chat"))?
+            }
+            // `{chat, message, index}`: this native device stored the item.
+            "media_ack" => {
+                let (chat, message, index) = media_item_args(args)?;
+                self.authed(|c| c.media_ack(&chat, &message, index))?
+            }
+            // `{items: [{chat, message, index}]}`: ask the account's other devices.
+            "media_request" => {
+                let mut items = vec![];
+                for item in args["items"].as_array().context("missing_items")? {
+                    items.push(media_item_args(item)?);
+                }
+                json!({"requests": self.authed(|c| c.media_request(&items, None))?})
+            }
+            "media_requested" => {
+                self.signed_in()?;
+                let (chat, message, index) = media_item_args(args)?;
+                json!({"requested": self.client.media_requested(&chat, &message, index)})
+            }
+            "media_requests" => self.authed(|c| c.media_requests())?,
+            // `{to_device, chat, message, index, part}` with the bytes of one size; sizes other
+            // than `full` are kept until `full` arrives, which uploads them all.
+            "media_refill" => {
+                let (chat, message, index) = media_item_args(args)?;
+                let to = arg(args, "to_device")?.to_owned();
+                let part = arg(args, "part")?.to_owned();
+                ensure!(socialhub_client_core::media_sync::PARTS.contains(&part.as_str()), "invalid_media_part");
+                let key = format!("{to}@{chat}/{message}/{index}");
+                let data = bytes.context("missing_bytes")?.to_vec();
+                if self.refill_parts.keys().any(|(k, _)| k != &key) {
+                    self.refill_parts.retain(|(k, _), _| k == &key);
+                }
+                self.refill_parts.insert((key.clone(), part.clone()), data);
+                if part != "full" {
+                    json!({"pending": true})
+                } else {
+                    let parts: BTreeMap<String, Vec<u8>> = std::mem::take(&mut self.refill_parts)
+                        .into_iter()
+                        .filter(|((k, _), _)| k == &key)
+                        .map(|((_, p), v)| (p, v))
+                        .collect();
+                    self.authed(|c| c.media_refill(&to, &chat, &message, index, &parts))?
+                }
+            }
+            "media_refills_apply" => self.authed(|c| c.media_refills_apply())?,
+            // `{have: ["chat/message/index", …]}`: items this device already stores.
+            "media_transfer_start" => {
+                let have = have_args(args);
+                self.authed(|c| c.media_transfer_start(&have))?
+            }
+            "media_transfer_status" => {
+                let have = have_args(args);
+                self.authed(|c| c.media_transfer_status(&have))?
+            }
+            "media_transfer_finish" => {
+                self.authed(|c| c.media_transfer_finish())?;
+                json!({})
+            }
+            "history_requests" => self.authed(|c| c.history_requests())?,
+            "history_export" => {
+                let request = arg(args, "request")?.to_owned();
+                let to = arg(args, "to_device")?.to_owned();
+                self.authed(|c| c.history_export(&request, &to))?
+            }
+            "history_import" => self.authed(|c| c.history_import())?,
             _ => bail!("unknown_op"),
         })
     }

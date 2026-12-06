@@ -179,6 +179,14 @@ impl<T: Transport> Client<T> {
         if let Some(seconds) = self.attachment_expiry(manifest["conversation_id"].as_str(), scope) {
             body["expires_in"] = json!(seconds);
         }
+        // Media sync (docs/specs/media-sync.md): the uploading device keeps its original; an
+        // own-device copy names the one device it is for.
+        if matches!(scope, "chat" | "chat_file") && !self.device_id.is_empty() {
+            body["device_id"] = json!(self.device_id);
+            if let Some(device) = &self.media_for_device {
+                body["for_device"] = json!(device);
+            }
+        }
         body
     }
 

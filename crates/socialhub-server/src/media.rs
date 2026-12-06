@@ -34,12 +34,14 @@ use sqlx::{FromRow, PgConnection};
 /// Largest encrypted object: 2 GiB of plaintext plus chunk tags. Daily upload allowances
 /// (1/4/10 GiB for free/basic/creator) still apply on top.
 pub const MAX_PLAINTEXT: i64 = 2 * 1024 * 1024 * 1024;
-pub const CHAT_RETENTION_DAYS: i64 = 7;
+/// Longest a chat object waits for devices that never fetch it (docs/specs/media-sync.md); it is
+/// deleted sooner once every counting device acknowledged it (`media_sync`).
+pub const CHAT_RETENTION_DAYS: i64 = 30;
 /// Disappearing messages: time added to an attachment's `expires_in` hint, because the object
 /// is created (and uploaded) before its message is sent and the message's timer starts then.
 pub const DISAPPEARING_UPLOAD_GRACE_SECS: i64 = 3600;
 
-/// Expiry of a chat attachment created now: the 7-day chat retention, or sooner with a
+/// Expiry of a chat attachment created now: the 30-day chat retention, or sooner with a
 /// disappearing-messages hint (`expires_in` seconds plus the upload grace). `invalid_expiry`
 /// for a hint outside 1..=30 days.
 pub fn chat_expiry(now: DateTime<Utc>, expires_in: Option<i64>) -> Result<DateTime<Utc>> {
@@ -71,6 +73,11 @@ pub fn router() -> Router<AppState> {
     Router::new()
         .route("/media", post(create))
         .route("/media/ai-check", post(ai_check))
+        .route(
+            "/media/devices",
+            post(crate::media_sync::seen).get(crate::media_sync::devices),
+        )
+        .route("/media/acks", post(crate::media_sync::acks))
         .route("/media/{id}", get(status).delete(discard))
         .route("/media/{id}/complete", post(complete))
         .route("/media/{id}/chunks/{index}", put(upload).get(download))
@@ -88,17 +95,23 @@ struct MediaCreate {
     /// Chat media of a disappearing message: its timer in seconds (see `chat_expiry`).
     #[serde(default)]
     expires_in: Option<i64>,
+    /// The uploading device (`media_sync`): it keeps the original, so it counts as acknowledged.
+    #[serde(default)]
+    device_id: Option<String>,
+    /// An own-device copy (refill or transfer) for this one device of the owner.
+    #[serde(default)]
+    for_device: Option<String>,
 }
 #[derive(FromRow)]
-struct Media {
-    id: String,
-    owner_id: String,
-    purpose: String,
-    conversation_id: Option<String>,
-    size: i64,
-    chunk_count: i32,
-    status: String,
-    expires_at: Option<DateTime<Utc>>,
+pub(crate) struct Media {
+    pub(crate) id: String,
+    pub(crate) owner_id: String,
+    pub(crate) purpose: String,
+    pub(crate) conversation_id: Option<String>,
+    pub(crate) size: i64,
+    pub(crate) chunk_count: i32,
+    pub(crate) status: String,
+    pub(crate) expires_at: Option<DateTime<Utc>>,
 }
 fn chunk_storage_key(id: &str, index: i32) -> String {
     format!("media-{id}-{index:06}")
@@ -114,7 +127,7 @@ fn expected_chunks(size: i64) -> Option<i32> {
     }
     i32::try_from(count.max(1)).ok()
 }
-async fn media(conn: &mut PgConnection, id: &str, lock: bool) -> Result<Media> {
+pub(crate) async fn media(conn: &mut PgConnection, id: &str, lock: bool) -> Result<Media> {
     opaque_id(id)?;
     let sql = if lock {
         "SELECT * FROM media_objects WHERE id=$1 FOR UPDATE"
@@ -129,7 +142,7 @@ async fn media(conn: &mut PgConnection, id: &str, lock: bool) -> Result<Media> {
 }
 /// Who may read: the owner, current chat members, or readers of a published private post that
 /// references the object (the post's own audience rule).
-async fn readable(
+pub(crate) async fn readable(
     conn: &mut PgConnection,
     m: &Media,
     viewer: &crate::state::Account,
@@ -230,6 +243,12 @@ async fn create(
     if d.expires_in.is_some() && !matches!(d.purpose.as_str(), "chat" | "chat_file") {
         return Err(ApiError::invalid("invalid_expiry"));
     }
+    for device in [&d.device_id, &d.for_device].into_iter().flatten() {
+        opaque_id(device)?;
+    }
+    if d.for_device.is_some() && !matches!(d.purpose.as_str(), "chat" | "chat_file") {
+        return Err(ApiError::invalid("invalid_request"));
+    }
     let mut tx = s.pool.begin().await?;
     let expiry = match d.purpose.as_str() {
         "chat" | "chat_file" => {
@@ -305,8 +324,8 @@ async fn create(
         &[(crate::limits::Metric::UploadBytes, d.size as u64)],
     )
     .await?;
-    sqlx::query("INSERT INTO media_objects(id,owner_id,purpose,conversation_id,size,chunk_count,expires_at)VALUES($1,$2,$3,$4,$5,$6,$7)")
-        .bind(&d.id).bind(&a.id).bind(&d.purpose).bind(&d.conversation_id).bind(d.size).bind(d.chunk_count).bind(expiry)
+    sqlx::query("INSERT INTO media_objects(id,owner_id,purpose,conversation_id,size,chunk_count,expires_at,owner_device,for_device)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)")
+        .bind(&d.id).bind(&a.id).bind(&d.purpose).bind(&d.conversation_id).bind(d.size).bind(d.chunk_count).bind(expiry).bind(&d.device_id).bind(&d.for_device)
         .execute(&mut *tx).await?;
     tx.commit().await?;
     Ok(Json(
@@ -620,6 +639,7 @@ pub(crate) async fn attach_to_post(
 /// media after one day, and delete their chunk objects. Returns the number of expired objects.
 pub(crate) async fn expire(state: &AppState, tx: &mut PgConnection) -> Result<usize> {
     crate::chat_media_retirement::expire(tx).await?;
+    crate::media_sync::relayed(tx).await?;
     let ids: Vec<(String, i32)> = sqlx::query_as(
         "SELECT m.id, m.chunk_count FROM media_objects m WHERE m.status<>'expired' AND (m.expires_at<=now() OR (m.status='uploading' AND m.created_at<now()-interval '1 day') OR (m.purpose='post' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM post_media p WHERE p.object_id=m.id) AND NOT EXISTS (SELECT 1 FROM rejected_posts r WHERE m.id=ANY(r.object_refs))) OR (m.purpose='profile' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM profile_images i WHERE m.id=ANY(i.objects))) OR (m.purpose='group' AND m.status='ready' AND m.completed_at<now()-interval '1 day' AND NOT EXISTS (SELECT 1 FROM conversations c WHERE m.id=ANY(c.photo_objects)))) FOR UPDATE OF m SKIP LOCKED",
     )

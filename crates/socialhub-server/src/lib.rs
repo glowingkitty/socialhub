@@ -22,6 +22,7 @@ pub mod invite_links;
 pub mod key_release;
 pub mod limits;
 pub mod media;
+mod media_sync;
 pub mod message_requests;
 pub mod moderation;
 pub mod moderation_flow;
