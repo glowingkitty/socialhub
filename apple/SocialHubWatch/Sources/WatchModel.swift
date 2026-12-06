@@ -119,6 +119,11 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
     var fixturePrompt: ProfileReason?
     @ObservationIgnored private var fixtureWaiting: [CheckedContinuation<Bool, Never>] = []
     @ObservationIgnored private var saveTask: Task<Void, Never>?
+    /// The sealed chat list (docs/specs/chat-list.md; Core/ChatListVault.swift): shown before the
+    /// core opens, saved after each confirmed change.
+    @ObservationIgnored private let chatListVault: ChatListVault = WatchModel.testing ? MemoryChatListVault() : SealedChatListVault.standard()
+    @ObservationIgnored private var chatListSaved: ChatListSnapshot?
+    @ObservationIgnored private var cachedChatAccount: String?
     @ObservationIgnored private var ownIdentityLoaded = false
 
     override init() {
@@ -245,7 +250,21 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         live = session
         session.onChange = { [weak self] in self?.mirrorLive() }
         session.onAccountDeleted = { [weak self] in self?.forgetAccount() }
+        // The chats of the last visit at once, before the core opens (the phone does the same).
+        if let plain = chatListVault.load(), let snapshot = ChatListSnapshot.decoded(plain),
+           let rows = session.restoreChatList(snapshot, expectedAccount: nil) {
+            cachedChatAccount = snapshot.account
+            chatListSaved = snapshot
+            state.conversations = state.conversations.filter { $0.request != nil } + rows
+            mirrorLive()
+        }
         await session.start()
+        if let cached = cachedChatAccount, session.phase != .starting, session.chatListAccount != cached {
+            session.dropCachedChats()
+            chatListVault.clear()
+            cachedChatAccount = nil
+            chatListSaved = nil
+        }
         if let account = session.status?.accountId, session.isSignedIn, let cached = EncryptedWatchCache.read(account: account) {
             state = cached
         }
@@ -258,8 +277,9 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         guard let live else { return }
         do {
             if live.phase != .signedOut {
-                try await live.refreshConnections()
+                // The chat list first (one request): the screen most opened on the watch.
                 _ = try await live.refreshChats()
+                try await live.refreshConnections()
             }
             if live.isSignedIn {
                 try await live.refreshFeed()
@@ -313,6 +333,22 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
                          fixtures: repository.loadState().posts.filter { $0.authorId != me }, to: &next)
         LiveMirror.apply(events: live.isSignedIn ? (live.events ?? []) : nil, fixtures: repository.loadState().events, to: &next)
         if next != state { state = next }
+        saveChatList()
+    }
+
+    /// Chats shows a loading state, not "No chats yet.", until a sync confirmed the list.
+    var chatListLoading: Bool {
+        guard let live else { return false }
+        return live.chatListLoading && state.conversations.allSatisfy { $0.request != nil }
+    }
+
+    private func saveChatList() {
+        guard let live, live.chatsSynced, !live.chatsFromCache,
+              var snapshot = live.chatListSnapshot(conversations: state.conversations) else { return }
+        snapshot.savedAt = chatListSaved?.savedAt ?? snapshot.savedAt
+        guard snapshot != chatListSaved, (try? chatListVault.save(snapshot.encoded())) != nil else { return }
+        chatListSaved = snapshot
+        cachedChatAccount = snapshot.account
     }
 
     private func scheduleSave() {
@@ -1008,6 +1044,9 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
 
     private func forgetAccount() {
         EncryptedWatchCache.clear()
+        chatListVault.clear()
+        chatListSaved = nil
+        cachedChatAccount = nil
         ownIdentityLoaded = false
         state = repository.loadState()
         state.posts.removeAll { $0.authorId == state.me.id }

@@ -245,6 +245,12 @@ final class AppModel: DemoStateHolder {
     @ObservationIgnored lazy var stickerLibrary = StickerLibraryModel.make(
         live: guest.live, guestActive: { [weak self] in self?.guest.active ?? true })
     @ObservationIgnored private var saveTask: Task<Void, Never>?
+    /// The encrypted chat list cache (Features/Chats/AppModel+ChatListCache.swift).
+    @ObservationIgnored var chatListSaveTask: Task<Void, Never>?
+    @ObservationIgnored var chatListSaved: ChatListSnapshot?
+    @ObservationIgnored var cachedChatAccount: String?
+    @ObservationIgnored let launchedAt = Date()
+    @ObservationIgnored var loggedFirstChatSync = false
     @ObservationIgnored private var toastTask: Task<Void, Never>?
     @ObservationIgnored private var publishedPostTask: Task<Void, Never>?
 
@@ -282,6 +288,8 @@ final class AppModel: DemoStateHolder {
         }
         // Deleted on another device: clear this one too (Features/Privacy/AppModel+Privacy.swift).
         live?.onAccountDeleted = { [weak self] in self?.wipeDeletedElsewhere() }
+        // Chats shows the list of the last visit at once, before the core opens (docs/specs/chat-list.md).
+        restoreChatListCache()
         voice.notify = { [weak self] message in self?.notify(message) }
         if Self.stickerFixtureRequested { Task { await self.seedStickerFixture() } }
         // On-device voice transcripts: the model (downloaded automatically) and the sender's
@@ -298,6 +306,7 @@ final class AppModel: DemoStateHolder {
     func startLive() async {
         guard let live = guest.live else { return }
         await live.start()
+        checkChatListAccount()
         if let notice = live.notice {
             live.notice = nil
             notify(notice)
@@ -359,6 +368,7 @@ final class AppModel: DemoStateHolder {
         let added = state.conversations.filter { $0.enrolling == true }.map(\.id)
             .filter { id in next.conversations.first(where: { $0.id == id })?.enrolling != true }
         if next != state { state = next }
+        scheduleChatListSave()
         // This device was just added to a chat: what failed while it waited is sent now.
         for id in added { retryAfterEnrollment(in: id) }
         syncRequestChats()

@@ -13,7 +13,12 @@ struct ChatsScreen: View {
         let chats = model.chats
         ScrollView {
             LazyVStack(spacing: 10) {
-                if chats.isEmpty {
+                if chats.isEmpty && model.chatListLoading {
+                    // Never "No chats yet." before a sync confirmed it (docs/specs/chat-list.md).
+                    ProgressView("Loading chats…")
+                        .font(WatchFont.meta).foregroundStyle(WatchColor.muted).padding(.top, 16)
+                        .accessibilityIdentifier("watch-chats-loading")
+                } else if chats.isEmpty {
                     Text(model.live != nil && !model.hasProfile
                          ? "Connect with someone you’ve met to start chatting. Share your QR code from the menu."
                          : "No chats yet.")

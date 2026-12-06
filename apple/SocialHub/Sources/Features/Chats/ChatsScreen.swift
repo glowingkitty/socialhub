@@ -62,7 +62,8 @@ struct ChatsScreen: View {
                         olderHeading
                         rows(earlier, now: now)
                     }
-                    if all.isEmpty { emptyState }
+                    // No rows yet and no sync confirmed the list: skeleton rows, never "no chats".
+                    if model.chatListLoading { ChatListSkeleton(large: large) } else if all.isEmpty { emptyState }
                 }
                 // A tap on empty list space closes an open row (web: a tap anywhere else).
                 .background(Color.clear.contentShape(Rectangle()).onTapGesture { closeOpenRow() })
@@ -452,13 +453,20 @@ struct ChatListItem: View {
                     .lineLimit(1)
                     .fixedSize()
             }
-            Text(ChatList.preview(conversation) { model.person($0)?.name ?? "Someone" })
-                .font(.lexend(16))
-                .foregroundStyle(theme.muted)
-                .lineLimit(2)
-                .multilineTextAlignment(.leading)
-                .padding(.trailing, 6.4)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            if ChatList.previewLoading(conversation) {
+                SkeletonBar(width: 0.8, height: 12.8)
+                    .padding(.top, 3.2)
+                    .accessibilityLabel("Loading the last message")
+                    .accessibilityIdentifier("chat-preview-loading")
+            } else {
+                Text(ChatList.preview(conversation) { model.person($0)?.name ?? "Someone" })
+                    .font(.lexend(16))
+                    .foregroundStyle(theme.muted)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.leading)
+                    .padding(.trailing, 6.4)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -723,5 +731,51 @@ struct NewChatChooser: View {
         .buttonStyle(.pressable)
         .accessibilityLabel("Chat with \(person.name)")
         .accessibilityIdentifier("chooser-\(person.id)")
+    }
+}
+
+/// The chat list while the first sync runs and this device has no cached list yet
+/// (docs/specs/chat-list.md; web ChatListSkeleton): rows with the real rows' footprint.
+struct ChatListSkeleton: View {
+    @Environment(\.theme) private var theme
+    var large = false
+    var rows = 6
+
+    var body: some View {
+        LazyVStack(spacing: 11.2) {
+            ForEach(0..<rows, id: \.self) { index in
+                HStack(spacing: 12) {
+                    Circle().fill(theme.muted.opacity(0.2)).frame(width: large ? 80.4 : 67, height: large ? 80.4 : 67)
+                    VStack(alignment: .leading, spacing: 9.6) {
+                        SkeletonBar(width: 0.44 + Double((index * 17) % 30) / 100, height: 15.2)
+                        SkeletonBar(width: 0.62 + Double((index * 23) % 30) / 100, height: 13.6)
+                    }
+                }
+                .padding(.vertical, large ? 14 : 12)
+                .padding(.horizontal, large ? 14 : 13.6)
+                .frame(maxWidth: .infinity, minHeight: large ? 111.6 : 93, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 23, style: .continuous).fill(theme.surface))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Loading your chats…")
+        .accessibilityAddTraits(.updatesFrequently)
+        .accessibilityIdentifier("chats-loading")
+    }
+}
+
+/// A rounded placeholder line, `width` as a share of the space it gets.
+struct SkeletonBar: View {
+    @Environment(\.theme) private var theme
+    var width: Double
+    var height: CGFloat
+
+    var body: some View {
+        GeometryReader { proxy in
+            RoundedRectangle(cornerRadius: height / 2, style: .continuous)
+                .fill(theme.muted.opacity(0.2))
+                .frame(width: proxy.size.width * width, height: height)
+        }
+        .frame(height: height)
     }
 }

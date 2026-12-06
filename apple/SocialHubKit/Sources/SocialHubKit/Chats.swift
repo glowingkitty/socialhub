@@ -35,13 +35,20 @@ public enum ChatList {
     /// The excerpt: the last message, a group event's line, or the empty-chat hint.
     public static func preview(_ chat: Conversation, name: (String) -> String = { $0 }) -> String {
         guard let last = chat.messages.last else {
+            if chat.previewPending == true { return "Loading…" }
             return GroupChats.isGroup(chat) ? "New group. Say hello!" : "Start a conversation. Say hello!"
         }
         return GroupChats.preview(last, name: name)
     }
 
     public static func time(_ chat: Conversation) -> String {
-        chat.messages.last?.time ?? "New"
+        chat.messages.last?.time ?? (chat.previewPending == true ? "" : "New")
+    }
+
+    /// The last message is still loading (docs/specs/chat-list.md): a placeholder line, not the
+    /// "Say hello" hint (web ChatListItem `.excerpt-pending`).
+    public static func previewLoading(_ chat: Conversation) -> Bool {
+        chat.messages.isEmpty && chat.previewPending == true
     }
 
     /// VoiceOver label of a list row, like the web button's aria-label.

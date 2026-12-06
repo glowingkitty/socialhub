@@ -81,6 +81,7 @@ extension AppModel {
     /// Every SocialHub file, setting and key on this device; the app shows sample data again.
     func wipeDevice() {
         voice.discardAll()
+        clearChatListCache()
         for contact in state.contacts { if let id = contact.photoId { ContactPhotoStore.shared.delete(id) } }
         ContactPhotoStore.shared.clearMemory()
         Task { await LiveContactPhotoCache.shared.clear() }
