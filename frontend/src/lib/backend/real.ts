@@ -762,7 +762,8 @@ function refreshChats() {
     // Request chats (lib/request-chats.ts) live on this device until the request is accepted.
     demo.conversations = demo.conversations.filter((chat) => active.has(chat.id) || chat.request);
     applyWaiting(chats);
-    void maintainAll(chats.map(({ id }) => id));
+    const ids = chats.map(({ id }) => id);
+    void enrolPending(ids).then(() => maintainAll(ids));
   })().finally(() => { chatRefresh = undefined; });
   return chatRefresh;
 }
@@ -778,14 +779,42 @@ async function maintainAll(ids: string[]) {
   if (maintaining) return;
   maintaining = true;
   try {
+    let added = false;
     for (const id of ids) {
       const now = Date.now();
       if (now - (lastChatMaintenance.get(id) ?? 0) < 600_000) continue;
       lastChatMaintenance.set(id, now);
-      await core("group_maintain", { id }).catch(() => {});
+      const result = await core<{ changed?: boolean }>("group_maintain", { id }).catch(() => null);
+      if (result?.changed) added = true;
+    }
+    // A device was just added: a new device has more key packages by the next minute, so every
+    // chat is checked again then instead of in 10 minutes (Apple LiveEnrolment.swift).
+    if (added) {
+      const soon = Date.now() - 540_000;
+      for (const id of ids) lastChatMaintenance.set(id, Math.min(lastChatMaintenance.get(id) ?? soon, soon));
     }
   } finally {
     maintaining = false;
+  }
+}
+
+/**
+ * This device's side (a newly signed-in or paired device): join every chat it was added to and
+ * keep a free key package per chat it still waits for, so the next pass of a device already in
+ * it adds it everywhere at once (Marco's watch, 6 Dec 2026; tests/device_enrolment.rs). About
+ * every 20 s; a device in every chat makes no request. Waiting chats say so (`enrolling`).
+ */
+let lastEnrolPass = 0;
+async function enrolPending(ids: string[]) {
+  if (Date.now() - lastEnrolPass < 20_000) return;
+  lastEnrolPass = Date.now();
+  const result = await core<{ pending?: string[] }>("chats_enrol", { ids }).catch(() => null);
+  if (!result) return;
+  const pending = new Set(result.pending ?? []);
+  for (const chat of demo.conversations) {
+    if (!ids.includes(chat.id)) continue;
+    const waiting = pending.has(chat.id) || undefined;
+    if (chat.enrolling !== waiting) chat.enrolling = waiting;
   }
 }
 
