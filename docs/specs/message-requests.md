@@ -96,10 +96,12 @@ ops in `crates/socialhub-web-core/src/lib.rs` (also used by the Apple bridge). W
 - Limits (`limits.rs`): `message_requests` per sender (2/min, 10/h, 20/day); one open request per
   pair (a request the other way gives `409 message_request_waiting`); one request per sender and
   recipient ever (no re-sending after a decline).
-- Notifications like connection requests: in-app banner "Someone wants to message you", web push
-  and APNs alert that name no one ("You have a new message request"), email only when no native
-  app is registered and Settings → Notifications → Email → New message requests is on (default
-  on), at most one per hour.
+- **Quiet** (owner, 6 Dec 2026): no in-app banner, no web push, no APNs alert and no email. A
+  request waits at the top of People until it is accepted; an ignored request just stays there.
+  (The "New message requests" email setting is gone.)
+- With someone's **profile link** (the code in their share link) anyone, guests included,
+  messages them at once in a normal chat instead ([profile links](profile-links.md)); requests
+  are for people found without it (People, search, posts).
 
 ## Block
 

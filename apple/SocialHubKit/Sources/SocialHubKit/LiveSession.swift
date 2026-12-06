@@ -113,6 +113,9 @@ public struct LiveMessage: Identifiable, Equatable, Sendable {
     /// Only on the sender's device until the server's copy is read back: sending, sent or failed
     /// (docs/specs/chat-sending.md).
     public var upload: MessageUpload? = nil
+    /// Disappearing messages: when it vanishes (core history `expires_at`, RFC 3339;
+    /// docs/specs/disappearing-messages.md).
+    public var expiresAt: String? = nil
 
     /// Bubble text: the message and, for a file, its name.
     public var displayText: String {
@@ -145,11 +148,17 @@ public struct LiveChat: Identifiable, Equatable, Sendable {
     public var previewOnly: Bool? = nil
     /// Delivered and read receipts (ChatReceipts.swift).
     public var receipts: ChatReceipts? = nil
+    /// Direct chats started through a profile link: "received" or "sent" (Conversation.link).
+    public var link: String? = nil
     /// The chat's mute, kept on the server for all devices and the push sender (`muted_until` in
     /// the list: an ISO time, "always" or null; docs/specs/push-notifications.md). `mutedSynced`:
     /// the server said (an older server sends nothing, and this device's choice stays).
     public var mutedUntil: String? = nil
     public var mutedSynced: Bool = false
+    /// Disappearing messages (core `chat_disappearing`; docs/specs/disappearing-messages.md):
+    /// the chat's setting in seconds (0: off) and whether this account may change it.
+    public var disappearing: Int = 0
+    public var disappearingCanChange: Bool? = nil
 
     /// The flag from one chat list row (missing or not `true`: classical, never overclaim).
     public static func postQuantum(from row: JSONValue) -> Bool { row["post_quantum"] == .bool(true) }
@@ -709,14 +718,10 @@ public final class LiveSession {
             }
             incoming = nextIncoming
             outgoing = nextOutgoing
-            // Message requests (accounts only): a banner for each new one, like web social.ts.
+            // Message requests (accounts only) arrive quietly (owner, 6 Dec 2026): no banner and no
+            // push; they wait at the top of People until accepted or ignored (web social.ts).
             if isSignedIn, let list = try? await messageRequests() {
-                let pending = list.pendingIncoming
-                if ready {
-                    let known = Set(messageIncoming.map(\.id))
-                    for request in pending where !known.contains(request.id) { push(.messageRequest(request)) }
-                }
-                messageIncoming = pending
+                messageIncoming = list.pendingIncoming
                 messageOutgoing = list.outgoing
             }
             if let active = try? await refreshChats() {
@@ -761,6 +766,8 @@ public final class LiveSession {
     /// End-to-end usernames (peer cards); a changed name renames people and chat titles.
     func syncNames() async throws {
         let result = try await call("peer_cards_sync")
+        // A contact entry linked to a connection took the newer "where we met" from them.
+        if result["contacts_changed"] == .bool(true) { onContactsChanged?() }
         if let revisions = result["private_image_versions"].object?.compactMapValues(\.text),
            revisions != peerPrivateImageVersions {
             peerPrivateImageVersions = revisions
@@ -1178,12 +1185,15 @@ public final class LiveSession {
         }
         let name = group?.name ?? ""
         let title = name.isEmpty ? (personIds.isEmpty ? "Group" : title(for: personIds)) : name
+        // A direct chat that started through a profile link (docs/specs/profile-links.md).
+        let link = group == nil ? info["link"].string.flatMap { ["received", "sent"].contains($0) ? $0 : nil } : nil
         if let index = chats.firstIndex(where: { $0.id == id }) {
+            if chats[index].link != link { chats[index].link = link }
             if chats[index].personIds != personIds { chats[index].personIds = personIds }
             if chats[index].title != title { chats[index].title = title }
             if chats[index].group != group { chats[index].group = group }
         } else {
-            chats.append(LiveChat(id: id, personIds: personIds, title: title, messages: [], group: group))
+            chats.append(LiveChat(id: id, personIds: personIds, title: title, messages: [], group: group, link: link))
         }
     }
 
@@ -1229,7 +1239,7 @@ public final class LiveSession {
             if let kind = message["system"]["type"].string.flatMap(GroupEvent.Kind.init(rawValue:)) {
                 system = GroupEvent(type: kind, ids: message["system"]["ids"].array?.compactMap { $0.text.map(personId) },
                                     name: message["system"]["name"].text, admin: message["system"]["admin"].bool,
-                                    via: message["system"]["via"].string)
+                                    via: message["system"]["via"].string, seconds: message["system"]["seconds"].int)
             }
             let media: [ChatMedia] = (message["media"].array ?? []).compactMap { m in
                 guard let kind = m["kind"].string.flatMap(ChatMedia.Kind.init(rawValue:)) else { return nil }
@@ -1250,8 +1260,13 @@ public final class LiveSession {
                                ownSticker: Stickers.receivedSticker(message["sticker"]),
                                call: CallRecord.received(message["call"], selfId: status?.accountId),
                                callTranscript: CallTranscriptRecord.received(message["call_transcript"], personId: personId),
-                               details: ChatMessageDetails(wire: message, personId: personId))
+                               details: ChatMessageDetails(wire: message, personId: personId),
+                               expiresAt: message["expires_at"].string)
         }
+        // Disappearing messages: the chat's setting (first load, or after a new change line).
+        let known = Set(chats[index].messages.map(\.id))
+        let timerChanged = !loadedChats.contains(id)
+            || messages.contains { $0.system?.type == .timer && !known.contains($0.id) }
         loadedChats.insert(id)
         // Own messages on their way stay at the end until the server's copy (same id) is here,
         // which then takes their place (LiveSending.swift); texts waiting for this device to be
@@ -1274,7 +1289,48 @@ public final class LiveSession {
             }
             onChange?()
         }
+        if timerChanged { try? await readDisappearing(id) }
         await refreshReceipts(id)
+    }
+
+    // MARK: Disappearing messages (docs/specs/disappearing-messages.md; web real.ts `readDisappearing`)
+
+    /// The chat's setting from the core: `chat_disappearing` {chat} → {seconds, can_change}.
+    public func readDisappearing(_ id: String) async throws {
+        let timer = try await call("chat_disappearing", ["chat": .string(id)])
+        guard let index = chats.firstIndex(where: { $0.id == id }) else { return }
+        let seconds = timer["seconds"].int ?? 0
+        let canChange = timer["can_change"].bool
+        guard chats[index].disappearing != seconds || chats[index].disappearingCanChange != canChange else { return }
+        chats[index].disappearing = seconds
+        chats[index].disappearingCanChange = canChange
+        onChange?()
+    }
+
+    /// Sends the change to every member (`set_chat_disappearing` {chat, seconds}; the core refuses
+    /// an unknown value with `invalid_disappearing_timer`, a non-admin in a group with
+    /// `403: admin_required`), then reads the system line and the new setting.
+    public func setChatDisappearing(_ id: String, seconds: Int) async throws {
+        _ = try await call("set_chat_disappearing", ["chat": .string(id), "seconds": .number(Double(seconds))])
+        try await readChat(id)
+        try await readDisappearing(id)
+    }
+
+    /// Drops messages whose time is up from this device's copy (the core leaves them out of the
+    /// next history read too). True when something went.
+    @discardableResult
+    public func pruneExpired(now: Date = Date()) -> Bool {
+        var changed = false
+        for index in chats.indices {
+            let kept = chats[index].messages.filter { message in
+                DisappearingTimer.parseExpiry(message.expiresAt).map { $0 > now } ?? true
+            }
+            if kept.count != chats[index].messages.count {
+                chats[index].messages = kept
+                changed = true
+            }
+        }
+        return changed
     }
 
     /// Newest message of a chat for the banner (web `socialSource.latest`).
@@ -1502,7 +1558,7 @@ public final class LiveSession {
     /// anything is encrypted or sent ("Sending…"), under the id it is sent with; the server's copy
     /// takes its place. Throws (and the bubble says "Not sent · Retry") when it couldn't be sent.
     public func send(_ text: String, in chatId: String, file: (name: String, bytes: Data)? = nil,
-                     replyTo: String? = nil, linkPreview: ChatLinkPreview? = nil,
+                     replyTo: String? = nil, linkPreview: ChatLinkPreview? = nil, mentions: [ChatMention] = [],
                      messageId: String = LiveSession.newMessageId()) async throws {
         if let file {
             // Guests never reach the core with a file (the server refuses them as well).
@@ -1517,7 +1573,15 @@ public final class LiveSession {
             details.linkPreview = linkPreview
             message.details = details
         }
-        try await begin(PendingSend(chatId: chatId, message: message, file: file, replyTo: replyTo, linkPreview: linkPreview))
+        // Spaces and events named with "@": only inside the encrypted message (docs/specs/chat-mentions.md).
+        let mentions = file == nil ? mentions : []
+        if !mentions.isEmpty {
+            var details = message.details ?? ChatMessageDetails()
+            details.mentions = mentions
+            message.details = details
+        }
+        try await begin(PendingSend(chatId: chatId, message: message, file: file, replyTo: replyTo, linkPreview: linkPreview,
+                                    mentions: mentions))
     }
 
     public func messageAction(_ action: ChatMessageAction, in chatId: String) async throws {

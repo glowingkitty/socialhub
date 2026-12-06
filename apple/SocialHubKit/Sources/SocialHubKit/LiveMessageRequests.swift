@@ -65,11 +65,6 @@ extension LiveSession {
         return DiscoverySettings(try await call("discovery_settings_set", .object(args)))
     }
 
-    /// Settings → Notifications → Email → New message requests.
-    public func setEmailSettings(messageRequests: Bool) async throws -> EmailSettings {
-        EmailSettings(try await call("email_settings_set", ["message_requests": .bool(messageRequests)]))
-    }
-
     // MARK: Message requests
 
     /// The request you sent to this person (`acct:<id>`, `public-preview:<id>` or the id).

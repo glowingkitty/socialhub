@@ -76,7 +76,9 @@ import { notificationSwitches, setNotificationSwitch } from "#lib/notification-s
 import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
 import MessageRequestSettings from "./MessageRequestSettings";
 import ReadReceiptSettings from "./ReadReceiptSettings";
+import ProfileLinkSettings from "./ProfileLinkSettings";
 import InviteSheet from "./InviteSheet";
+import ProfileLinkSheet from "./ProfileLinkSheet";
 import GroupJoinSheet from "./GroupJoinSheet";
 import SettingsMenu, { SettingsSubpage } from "./SettingsMenu";
 import BufferSettings from "./BufferSettings";
@@ -89,6 +91,7 @@ import SpacesPage from "#lib/pages/SpacesPage";
 import ChatsPage from "#lib/pages/ChatsPage";
 import PeoplePage from "#lib/pages/PeoplePage";
 import { panels, openPanel, closePanel, panelFromUrl, historyBackLabel, setPanelNamer, type Panel } from "#lib/panels";
+import { openAuthorPosts } from "#lib/author-profile";
 import { errorCode, friendlyError } from "#lib/backend/errors";
 import type { ProfileReason } from "#lib/local-profile";
 import { ownPostTarget } from "#lib/own-post-route";
@@ -219,7 +222,8 @@ export default function AppShell({
   // A shared profile link (/u/…): open that public profile, or say it isn't available.
   useEffect(() => startProfileVisit(), []);
   useEffect(() => {
-    if (profileVisit.phase === "missing") notify("This profile isn’t available.");
+    if (profileVisit.phase === "missing") notify(profileVisit.problem || "This profile isn’t available.");
+    else if (profileVisit.phase === "ready" && profileVisit.problem) notify(profileVisit.problem);
   }, [profileVisit.phase]);
   useEffect(() => {
     void section;
@@ -838,6 +842,7 @@ export default function AppShell({
                     <CallRelaySetting onChange={(value) => void import("#lib/calls/real").then(({ setAlwaysRelay }) => setAlwaysRelay(value))} />
                     <RejectedRequests />
                     <BlockedPeople />
+                    <ProfileLinkSettings />
                     <MessageRequestSettings />
                     <ReadReceiptSettings />
                   </>,
@@ -1199,6 +1204,7 @@ export default function AppShell({
         <NotificationBanners />
         <InviteSheet />
         <GroupJoinSheet />
+        <ProfileLinkSheet />
         <CallLayer />
         <VoiceRecordingPill />
         <ConnectionScanSheet />
@@ -1328,7 +1334,7 @@ export default function AppShell({
                         post={(guestAccount ? undefined : demo.posts.find((post) => post.id === panel.id && canViewPost(post, personById(post.authorId), demo.me.id))) ?? fillerPostById(panel.id)}
                         backLabel={detailBackLabel}
                         onBack={closePanel}
-                        onAuthor={(id) => openPanel({ kind: "profile", id }, { preserveParent: true })}
+                        onAuthor={(id) => void openAuthorPosts(id, { preserveParent: true })}
                       />
                     ) : panel.kind === "event" ? (
                       <>

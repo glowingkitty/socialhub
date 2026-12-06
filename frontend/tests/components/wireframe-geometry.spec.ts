@@ -15,7 +15,7 @@ test('share mobile preserves edge-crossing circles, QR, portrait and actions',as
  await geometry(page.locator('.bottom-circle'),{x:-98.5,y:738,width:587,height:587});
  // One column (docs/specs/invite-links.md): the QR code and photo share the height that is left.
  await geometry(page.locator('.qr-card'),{x:84,y:98.6,width:221.8,height:221.8});
- await geometry(page.getByRole('button',{name:'Share invite link',exact:true}),{y:333.5,height:40});
+ await geometry(page.getByRole('button',{name:'Share profile link',exact:true}),{y:333.5,height:40});
  await geometry(page.locator('.portrait-wrap'),{x:118.4,y:389.5,width:153.3,height:153.3});
  await geometry(page.locator('h1'),{y:550.8});await geometry(page.locator('.contact-methods'),{y:591.8});
  await geometry(page.getByRole('button',{name:'Select what to share',exact:true}),{y:649.8});

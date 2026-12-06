@@ -205,6 +205,66 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Disappearing messages for whole chats (6 Dec 2026, docs/specs/disappearing-messages.md, mirrors
+  web `disappearing.spec.ts`). New: kit `DisappearingTests` (options and labels, top line, system
+  lines, "Disappears in …", who may change it, demo change/stamp/prune, refused values and
+  non-admins, live `expires_at`); UI `DisappearingMessagesUITests` (top line and chat info set the
+  timer with a system line each, light and dark, screenshots `<device>-<appearance>-chat-disappearing-picker`
+  and `-chat-disappearing-on` matching the web states of the same names in
+  `frontend/scripts/apple-reference.mjs`; a 30 s message shows the timer and vanishes, older ones
+  stay, still gone after a relaunch; a group admin sets 1 week). Kit and kit tests compiled on
+  Linux (`swift build --build-tests`), app and UI test files syntax-checked (`swiftc -parse`) only.
+  No Apple tests on the Mac.
+- QR met connection heal (6 Dec 2026, docs/specs/private-profile.md "QR connect and self-heal",
+  "Where we met"). The fixes live in the shared Rust core (vault refresh, picture keys, card heal,
+  met-key grants, last-edit-wins "where we met", QR key kept at preview), tested against a real
+  server in `crates/socialhub-server/tests/met_connection.rs`. Apple: `refreshPeerInterests`
+  retries a failed read after 30 s (web parity), `syncNames` reloads contacts on
+  `contacts_changed`, an online guest loads a connection's posts through the core
+  (`LiveSession.authorPosts`, `AppModel.loadAuthorPosts`; web `real.ts authorPosts`), and the scan
+  sheet shows who was scanned (QR photo, private name, "Connecting…") while the connection is made
+  (web `ConnectionScanSheet.tsx .connection-scan-person`, identifier `connection-scan-person`).
+  The private picture and background keys come with the QR record (core). New kit test
+  `InterestsTests.testAFailedPrivateProfileReadIsRetriedAfterThirtySeconds`; compiled on Linux,
+  not run (the kit test binary crashes at start on Linux). Parity: same core ops and texts on web
+  and Apple; the Watch runs its own `LiveSession` on the same core (own device and vault), so it
+  gets the vault refresh, card heal and agreed place (`WatchPeopleViews` "Where you met") with no
+  Watch code.
+
+- Post author picture opens the Posts tab (6 Dec 2026, mirrors web `posts-avatar.spec.ts`). New UI
+  `PostAvatarTapUITests` (feed picture after About me was chosen → Posts tab, screenshot
+  `<device>-light-post-avatar-profile-posts`; "Your latest post" picture → own profile Posts tab,
+  `<device>-light-latest-own-avatar-profile`; the rest of the row opens the post) and Watch
+  `WatchNavigationTests.testPostPicturesOpenProfilesAndTheRowOpensThePost`. No Apple tests on the Mac.
+- Space and event mentions in chats (6 Dec 2026, docs/specs/chat-mentions.md). New: kit
+  `ChatMentionsTests` (query detection, insertion, yours-first ranking with past events last,
+  filtering order, mentions kept only while named, text runs, wire round trip and date labels);
+  UI `ChatMentionsUITests` (picker yours first, filtering, pick and send, card opens the event,
+  e-mail addresses and no-match text, "not available" through `-SHOpenEvent`; screenshots
+  `<device>-<appearance>-chat-mention-picker`, `-chat-mention-received`, web states of the same
+  names in `frontend/scripts/apple-reference.mjs`). Kit and kit tests compiled on Linux
+  (`swift build --build-tests`); app, Watch and UI test files not compiled here. No Apple tests on
+  the Mac.
+- Profile links (6 Dec 2026, mirrors web, docs/specs/profile-links.md). New: kit
+  `ProfileLinksTests` (format and old `/i/` links, owner matching for `acct:`/`public-preview:`,
+  inspect request with the code in the body only, problems and copy) and `LiveProfileLinksTests`
+  (own link stable and reset, a guest registers the device then starts a chat with no connection,
+  the chat reopens with `existing`, share private profile); UI `ProfileLinksUITests` (screenshots
+  `<device>-light-guest-opens-link`, `-name-sheet`, `-guest-info-card`, `-owner-two-actions`,
+  `-settings-profile-link`; web proof states of the same names in
+  `frontend/tests/real/profile-links.spec.ts`), updated `InviteLinksUITests` (profile link pill and
+  copy, contact invites only), `MessageRequestsUITests` (no email toggle: requests are quiet),
+  `GuestSocialUITests`, `ProfileUITests`, `LiveGuestUITests`. Kit and kit tests compiled on Linux
+  (`swift build --build-tests`); app, Watch and UI test files `swiftc -parse` only. No Apple tests
+  on the Mac.
+- Ways to reach me, every form saves (6 Dec 2026, Marco: a Signal username link said "Couldn’t
+  save. Try again."). Cause: `PrivateProfile.coreAccount` stored the local `id`, which the core's
+  `contact_model::validate_account` refuses (`invalid_account`), so no account messenger could be
+  saved with a live account (the demo skips the core). New kit tests
+  `PrivateMessengersTests.testEverySignalFormSavesAsSignal` and
+  `testStoredAccountsHoldOnlyTheKeysTheCoreAccepts`, updated `ContactLinksTests` (signal.me
+  without a scheme, `http://`, `sgnl://`). Web: `tests/real/own-about.spec.ts` "every messenger
+  form saves". Parity: none.
 - Content notifications (6 Dec 2026, docs/specs/push-notifications.md "Content notifications").
   New: kit `ContentNotificationsTests` (the texts for opened and unopened previews, payload and
   thread parsing, the switches, the ops' arguments `notification_key_register`,
@@ -2729,6 +2789,28 @@ toast for texts; the bubble says it. Parity with web: same states, texts, order 
 allowed exception needed. Delivered/Read: see the next section.
 Details and before/after timing: docs/specs/chat-sending.md.
 
+## Profile links (6 Dec 2026)
+
+Marco: a share link must never open with a sign-up or login wall. The share link is now your
+public profile with one stable secret code (`/u/<id>#c=<code>&f=<fingerprint>`; old `/i/` links
+lead to the same profile; contact invites keep `a=1`). Opening it (universal link, any viewer)
+goes straight to the profile in People; Message starts a normal chat at once, after the name
+sheet (`Features/Profile/ProfileLinkSheet.swift`: name and terms, slides up over the blurred
+profile, no account) on a device without an identity. The owner's chat is marked "via your
+profile link" with "Share my private profile" and "We've met in person" (`LinkChatTop.swift`;
+"met" still needs the in-person QR, so it explains and offers Show my code / Scan their code);
+the guest sees the SocialHub card with Sign up. Share → "Share profile link" + copy; Settings →
+Privacy and security → Your profile link (copy, reset). Message requests (found in People without
+the code) are quiet: no push, banner or email toggle. Watch: the link note on the chat. The core
+does the work (`profile_link`, `profile_link_chat`, `share_private_profile`); the inspect call is a
+plain POST with the code in the body.
+
+Parity with web: same flows, copy and states. Allowed differences only: the system share sheet
+for "Share profile link" (web: Web Share on touch devices, else copy), the "We've met in person"
+explanation as a sheet (web modal), the Settings reset confirmation as a system confirmation
+dialog (web modal), "Private profile shared" remembered in UserDefaults (web localStorage), haptics
+on share and start. The Watch shows the note only (no actions), like its other chat tops.
+
 ## Push notifications fixed (6 Dec 2026)
 
 Marco (iPhone) got no notification for a join request to his group. Causes (docs/specs/push-notifications.md):
@@ -2813,6 +2895,63 @@ iPhone).
 Parity with web: same entry points, copy, guest card, rules and demo; allowed differences only:
 the avatar is a separate tap target hidden from VoiceOver like the web's `aria-hidden` avatar
 button, haptics on tap, and macOS presents the report dialog as a sheet.
+
+## Post author picture opens the Posts tab (6 Dec 2026)
+
+Owner: in Posts, tapping a post author's picture (or name) opens that person's profile with the
+Posts tab selected, never the post; the rest of the "Your latest post" row still opens the post.
+Web `frontend/src/lib/author-profile.ts` (`openAuthorPosts`), iOS/iPadOS/macOS
+`AppModel.openPostAuthor` (selects `.posts` in the remembered `profileViews`), `LatestOwnRow` is
+now two buttons side by side (`latest-own-author`, ≥44pt, "Open your profile"; `latest-own-row`
+opens the post). Watch: `LatestOwnRow` split the same way (picture → own profile with your posts);
+feed cards already had the picture and name as their own links, now labelled "Open <name>’s
+profile"; a person's Watch profile always opens on Posts. Grid tiles show no author picture on any
+platform, so there is nothing separate to tap there. Parity: same targets, copy and behaviour;
+allowed differences only (haptics on the iOS press style).
+
+## Space and event mentions (6 Dec 2026)
+
+Owner request: mention a community space or an event in a chat with "@". Web first (core
+`mentions.rs`, `chat_send` `mentions`, web `chat-mentions.ts`, `MentionPicker`, `MentionCard`,
+`GatheringUnavailable`), then iOS, iPadOS and macOS (kit `ChatMentions.swift`, `MentionViews.swift`,
+`MessageComposer` `mentionCandidates`/`onSendMentions`, `MessageBubble` inline runs and cards,
+`GatheringUnavailable` in `GatheringDetailParts.swift`) and watchOS (received mentions as chips in
+`WatchChatViews.swift`; "isn't available … on this watch" for ids the Watch doesn't hold).
+Parity pass against the web states `chat-mention-picker` and `chat-mention-received` (proof
+`frontend/scripts/proof-steps/chat-mentions.mjs`): same sections, order, badges, copy, cards, inline
+highlight, tap targets and "not available" copy. Remaining differences:
+- Allowed: haptics on pick and on opening a mention; Mac/iPad hardware keyboards use the same
+  arrows, Enter/Tab and Escape as the web.
+- Allowed (native keyboard behaviour): the Apple picker follows the "@" at the end of the draft;
+  the web also follows the caret when you go back and type "@" in the middle of a draft.
+- Watch: no "@" picker: the Watch writes through the system text entry (`TextFieldLink`), which
+  returns the finished text, so there is no typing to follow; received mentions are chips.
+
+## Disappearing messages (6 Dec 2026)
+
+Owner decision: a disappearing-messages timer per chat (one-to-one and groups), like Signal. Web
+first (`disappearing.ts`, `DisappearingPicker`, chat info row, top line, timer glyph, 1 s expiry
+tick), then iOS, iPadOS and macOS: kit `Disappearing.swift` (`DisappearingTimer`: the 8 options and
+labels, top line, note, admins-only text, system text, "Disappears in …", demo stamping and
+pruning, `DemoState.setDemoDisappearing`/`tickDisappearing`), `GroupEvent` kind `timer`
+(`seconds`), `Message.expiresAt`, `Conversation.disappearing`/`disappearingCanChange`;
+`DisappearingPickerView.swift` (picker, `MessageTimerGlyph`, `DisappearingGlyph`),
+`AppModel+Disappearing.swift` (set and the 1 s tick in `ChatScreen` and `ChatsScreen`), the row in
+`ChatInfoView` (`chat-disappearing`, after Clear chat, before Block, groups too) and the top line in
+`ChatMessageLog` (`disappearing-top`, hidden for request chats). Accounts go through the shared core
+like the web: `chat_disappearing` {chat} → {seconds, can_change} on the first read of a chat and
+after a new timer line, `set_chat_disappearing` {chat, seconds}, and history `expires_at`
+(`LiveSession.readDisappearing`/`setChatDisappearing`/`pruneExpired`; the chat-list cache keeps
+`expiresAt` so a cached preview vanishes on time too). Parity pass against the web states
+`chat-disappearing-picker` and `chat-disappearing-on` (same options, order, check mark, note,
+admins-only line, top-line wording, system lines, timer glyph and labels). Remaining differences:
+- Allowed (system sheets / platform conventions): the picker is a sheet (iPhone and iPad medium
+  detent, macOS window sheet) where the web shows a centred modal; Escape closes it on both.
+- Allowed (platform conventions): the timer glyph's "Disappears in …" label is read by VoiceOver
+  as part of the bubble (the web reads it as an image label and shows it as a tooltip; macOS shows
+  it as a help tag).
+- Watch: timer change lines show through the kit's system text; no picker on the Watch (it has no
+  chat info either), and timed messages leave the Watch at its next history read.
 
 ## Pending web changes
 

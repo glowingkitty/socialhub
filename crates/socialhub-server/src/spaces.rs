@@ -7,7 +7,7 @@
 use crate::{
     api::{ApiJson, ApiQuery as Query},
     error::{ApiError, Result},
-    security::{current, opaque_id},
+    security::{current, current_device, opaque_id},
     social::{body, fetch_post, published},
     state::{paid, AppState},
 };
@@ -108,7 +108,7 @@ async fn likes(
     h: HeaderMap,
     Query(q): Query<LikeQuery>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     let ids: Vec<&str> = q.ids.split(',').filter(|i| !i.is_empty()).collect();
     if ids.is_empty() || ids.len() > MAX_LIKE_IDS {
         return Err(ApiError::invalid("invalid_ids"));

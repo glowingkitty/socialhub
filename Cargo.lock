@@ -4777,6 +4777,7 @@ dependencies = [
  "socialhub-client-core",
  "socialhub-crypto",
  "socialhub-media-meta",
+ "socialhub-web-core",
  "sqlx",
  "subtle",
  "tempfile",

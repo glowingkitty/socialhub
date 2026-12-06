@@ -2,9 +2,9 @@
 // registers for remote notifications at every launch and, for a signed-in account, sends the
 // APNs device token to the core (`alert_token`, platform ios|macos, environment sandbox for
 // debug builds and production for TestFlight/App Store). The server pushes fixed texts that
-// name no one: connection requests (`kind: connection_request`), message requests
-// (`message_request`), join requests to groups you admin (`group_join_request` + `chat`) and
-// Settings → "Send test notification" (`test`).
+// name no one: connection requests (`kind: connection_request`), join requests to groups you
+// admin (`group_join_request` + `chat`) and Settings → "Send test notification" (`test`). Message requests (docs/specs/message-requests.md)
+// arrive quietly, with no push (owner, 6 Dec 2026).
 // Notification permission is asked once after sign-in (and from settings), so these alerts can
 // show at all; before 6 Dec 2026 it was asked only when a chat reminder was set.
 // A failed registration or token upload is kept and shown in settings instead of dropped.

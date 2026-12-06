@@ -122,10 +122,19 @@ final class ContactLinksTests: XCTestCase {
         XCTAssertTrue(username?.note?.contains("doesn't reveal") == true)
         expectParsed("https://signal.me/#eu/CiAx9Qs0rQZgJk7zWmWJ8Lp2b_m8yJp4h0mX7aV1yT2nRBAB", kind: "username-link")
         expectParsed("https://signal.me/#p/+49123456", kind: "phone", phone: "+49123456")
-        for link in ["http://signal.me/#p/+1", "https://user@signal.me/#p/+1", "https://signal.me:443/#p/+1", "https://signal.me/", "signal.me/#eu/x"] {
+        for link in ["https://user@signal.me/#p/+1", "https://signal.me:443/#p/+1", "https://signal.me/"] {
             XCTAssertFalse(ContactLinks.isCoreSignalLink(link), link)
             XCTAssertNotEqual(ContactLinks.parse(link)?.platform, .signal, link)
         }
+        // The same link without a scheme, with http:// or with Signal's sgnl:// is read as its
+        // https link (core `signal_https`), long #eu/ hashes included.
+        let hash = "Zq3n0wW1g8yVb7Hc2mKx5pLr9tUaE4sDjQf6Nh-_iYoBvTzCkGlXuSe1RdA0Ow2JrjWhp528GHd66K6gLGm5AhKSrzpZ3xS9g"
+        for link in ["signal.me/#eu/\(hash)", "http://signal.me/#eu/\(hash)", "sgnl://signal.me/#eu/\(hash)", " https://signal.me/#eu/\(hash)\n"] {
+            expectParsed(link, platform: .signal, kind: "username-link", href: "https://signal.me/#eu/\(hash)")
+        }
+        expectParsed("signal.me/#p/+491512345678", platform: .signal, kind: "phone", phone: "+491512345678",
+                     href: "https://signal.me/#p/+491512345678")
+        XCTAssertFalse(ContactLinks.isCoreSignalLink("http://signal.me/#p/+1"))
         XCTAssertEqual(ContactLinks.parse("https://evil.test/#p/+1")?.platform, .link)
         XCTAssertNil(ContactLinks.parse("https://evil.test/#p/+1")?.phone)
         XCTAssertTrue(ContactLinks.isCoreSignalLink("https://signal.me/#p/+49123456"))
@@ -152,10 +161,12 @@ final class ContactLinksTests: XCTestCase {
         expectParsed("https://example.org/robin", platform: .link, label: "example.org/robin", href: "https://example.org/robin")
         expectParsed("mailto:robin@example.org", platform: .link, href: "mailto:robin@example.org")
         expectParsed("tel:+4930123456", platform: .link, href: "tel:+4930123456")
-        for raw in ["javascript:alert(1)", "data:text/html,<script>alert(1)</script>", "file:///etc/passwd", "sgnl://signal.me/#eu/x"] {
+        for raw in ["javascript:alert(1)", "data:text/html,<script>alert(1)</script>", "file:///etc/passwd", "sgnl://example.org/#eu/x"] {
             XCTAssertNotNil(ContactLinks.parse(raw), raw)
             XCTAssertNil(ContactLinks.parse(raw)?.href, raw)
         }
+        // Signal's own app scheme becomes its https link, never a sgnl:// href.
+        XCTAssertEqual(ContactLinks.parse("sgnl://signal.me/#eu/x")?.href, "https://signal.me/#eu/x")
         expectParsed("BEGIN:VCARD\nVERSION:3.0\nFN:Robin Lee\nEND:VCARD", platform: .text, href: .some(nil))
         expectParsed("Hello, find me at the bar", platform: .text, href: .some(nil))
         let padded = expectParsed("  https://t.me/durov\n", platform: .telegram, handle: "durov")

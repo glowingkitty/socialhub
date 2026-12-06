@@ -28,7 +28,7 @@ All endpoints take the device's bearer token (guest device or account).
 
 ### Server export sections
 
-`identity` (kind, id, email, username, created_at, plan, profile_status, public_profile, share_met_history, public_keys, key_bundle), `sessions`, `passkeys`, `authenticator`, `devices`, `key_releases`, `encrypted_records`, `connections`, `connection_requests`, `connection_codes`, `peer_removals`, `peer_cards_sent`, `peer_cards_received`, `following`, `followers_count`, `audiences`, `posts` (with `media` object ids and the moderation verdict), `likes`, `hidden_posts`, `events`, `event_attendance`, `spaces`, `space_saves`, `media`, `attachments`, `conversations`, `chat_messages_on_server` (metadata of own queued messages), `reports_filed`, `reports_about_you` (never the reporter or their note, Art. 15(4)), `daily_usage`, `signup_allowlist`, `metadata_kept` (plain-language list), and, when the moderation tables exist, `strikes`, `restrictions`, `rejected_posts`, `profile_images`, `image_checks`, `quota_usage`, `launch_promo`.
+`identity` (kind, id, email, username, created_at, plan, profile_status, public_profile, share_met_history, public_keys, key_bundle), `sessions`, `passkeys`, `authenticator`, `devices`, `key_releases`, `encrypted_records`, `connections`, `connection_requests`, `connection_codes`, `peer_removals`, `peer_cards_sent`, `peer_cards_received`, `following`, `followers_count`, `audiences`, `posts` (with `media` object ids and the moderation verdict), `likes`, `hidden_posts`, `events`, `event_attendance`, `spaces`, `space_saves`, `media`, `attachments`, `conversations`, `chat_messages_on_server` (metadata of own queued messages), `reports_filed`, `reports_about_you` (never the reporter or their note, Art. 15(4)), `daily_usage`, `profile_link`, `link_chats_started`, `link_chats_received`, `signup_allowlist`, `metadata_kept` (plain-language list), and, when the moderation tables exist, `strikes`, `restrictions`, `rejected_posts`, `profile_images`, `image_checks`, `quota_usage`, `launch_promo`.
 
 ## Erasure (`privacy::erase`)
 
@@ -36,7 +36,7 @@ One transaction, idempotent (an absent identity returns `{kind: "absent"}`):
 
 1. Queue storage objects in `object_deletions`: own media chunks (`media-<id>-<index>`), own attachments, everything in conversations the identity created, public profile images.
 2. Conversations the identity created close: their archive grants, messages, media, attachments, members, epochs.
-3. Elsewhere: its queued messages (`sender_id`), welcomes to it, its memberships and archive grants, its group join requests ([group invite links](group-invite-links.md)); group invite links it made stay for the group with `created_by = NULL`.
+3. Elsewhere: its queued messages (`sender_id`), welcomes to it, its memberships and archive grants, its group join requests ([group invite links](group-invite-links.md)); group invite links it made stay for the group with `created_by = NULL`; its profile link code and every profile link chat row it is part of ([profile links](profile-links.md)).
 4. Devices and keys: key packages, pairings, challenges, sessions (hashes kept in `revoked_sessions` until they expire), passkeys, authenticator, key-release log.
 5. Posts: others' replies keep existing with `parent_id = NULL`; own posts, their media links, likes and hides go; then own media objects (chunks cascade).
 6. Audiences: own epochs and all grants to or from the identity.

@@ -193,11 +193,6 @@ extension AppModel {
         return demoDiscovery
     }
 
-    func setEmailSettings(messageRequests on: Bool) async throws -> EmailSettings {
-        if let live = guest.live { return try await live.setEmailSettings(messageRequests: on) }
-        demoEmailMessageRequests = on
-        return EmailSettings(connectionRequests: demoEmailRequests, nativeApp: true, messageRequests: on)
-    }
 
     /// Edit profile → Public profile: the public name and city (the city's centre from the
     /// device's city lookup; the server keeps it at about 1 km). People re-sorts around it.

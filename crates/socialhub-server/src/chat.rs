@@ -353,8 +353,11 @@ async fn packages(
     adapter(&q.adapter)?;
     let mut conn = s.pool.acquire().await?;
     let a = person(&mut conn, &id).await?;
-    if !crate::api::peer_visible(&mut conn, &viewer.id, &id).await?
+    // A device may always list its own account's packages (to keep spares for profile links).
+    if viewer.id != id
+        && !crate::api::peer_visible(&mut conn, &viewer.id, &id).await?
         && !crate::group_links::asked_to_join_with(&mut conn, &viewer.id, &id).await?
+        && !crate::profile_links::linked_pair(&mut conn, &viewer.id, &id).await?
     {
         paid(&s.settings, &viewer)?;
         paid(&s.settings, &a).map_err(|_| ApiError::unavailable())?;
@@ -393,6 +396,7 @@ async fn package_claim(
         && !via_link
         && !active_member(&mut tx, &chat, &peer.id).await?
         && !crate::social::connected(&mut tx, &a.id, &peer.id).await?
+        && !crate::profile_links::linked_pair(&mut tx, &a.id, &peer.id).await?
     {
         return Err(ApiError::new(403, "in_person_connection_required"));
     }
@@ -451,6 +455,21 @@ async fn check_new_members(
     .into_iter()
     .flat_map(|(a, b): (String, String)| [(a.clone(), b.clone()), (b, a)])
     .collect();
+    // A profile link chat (docs/specs/profile-links.md) allows the pair's 1:1 chat, guests
+    // included; it never makes them connected.
+    let linked: HashSet<(String, String)> = if group {
+        HashSet::new()
+    } else {
+        sqlx::query_as(
+            "SELECT sender_id,owner_id FROM link_chats WHERE sender_id=ANY($1) AND owner_id=ANY($1)",
+        )
+        .bind(&ids)
+        .fetch_all(&mut *conn)
+        .await?
+        .into_iter()
+        .flat_map(|(a, b): (String, String)| [(a.clone(), b.clone()), (b, a)])
+        .collect()
+    };
     // A one-to-one chat with a guest: being in the same group right now vouches for the pair,
     // as the admin who added them (or the invite link) did for the group (owner, 6 Dec 2026;
     // docs/specs/group-chats.md "Profiles from a group").
@@ -475,7 +494,7 @@ async fn check_new_members(
                 continue;
             }
             // Joining through the invite link: the link (made by an admin) vouches for them.
-            if via_link {
+            if via_link || linked.contains(&(a.id.clone(), b.id.clone())) {
                 continue;
             }
             // Groups: the admin who adds someone vouches for them, so only that pair needs the
@@ -615,6 +634,21 @@ async fn chats(
     // Since when others' messages wait for this account's reply (reply reminders, unanswered
     // highlight); null when the account wrote last. Metadata the server already has.
     let waiting = crate::reminders::waiting(&mut conn, &a.id).await?;
+    // 1:1 chats started through a profile link (docs/specs/profile-links.md): "received" when
+    // the other member opened this account's link, "sent" when this account opened theirs.
+    let linked: BTreeMap<String, String> = sqlx::query_as::<_, (String, String)>(
+        "SELECT m.conversation_id, CASE WHEN l.owner_id=$1 THEN 'received' ELSE 'sent' END
+         FROM conversation_members m
+         JOIN conversations c ON c.id=m.conversation_id AND c.kind='direct'
+         JOIN conversation_members o ON o.conversation_id=m.conversation_id AND o.account_id<>$1
+         JOIN link_chats l ON (l.owner_id=$1 AND l.sender_id=o.account_id) OR (l.sender_id=$1 AND l.owner_id=o.account_id)
+         WHERE m.account_id=$1 AND m.active",
+    )
+    .bind(&a.id)
+    .fetch_all(&mut *conn)
+    .await?
+    .into_iter()
+    .collect();
     // Open invite-link join requests, so an online member device adds the joiners.
     let joins = crate::group_links::pending_counts(&mut conn, &a.id).await?;
     // Muted chats (docs/specs/push-notifications.md): the same on every device.
@@ -652,6 +686,9 @@ async fn chats(
             }
             if let Some(n) = joins.get(&c.id) {
                 v["join_requests"] = json!(n);
+            }
+            if let Some(link) = linked.get(&c.id) {
+                v["link"] = json!(link);
             }
             if q.details {
                 v["members"] = json!(members.get(&c.id).cloned().unwrap_or_default());
@@ -706,6 +743,18 @@ async fn chat_get(
     if c_group {
         v["invite_link"] = crate::group_links::link_view(&mut conn, &id, s.now()).await?;
         v["join_requests"] = json!(crate::group_links::pending_requests(&mut conn, &id).await?);
+    } else if let Some(other) = people.iter().find(|p| p.id != a.id) {
+        let mine: Option<String> = sqlx::query_scalar(
+            "SELECT CASE WHEN owner_id=$1 THEN 'received' ELSE 'sent' END FROM link_chats
+             WHERE (owner_id=$1 AND sender_id=$2) OR (sender_id=$1 AND owner_id=$2) LIMIT 1",
+        )
+        .bind(&a.id)
+        .bind(&other.id)
+        .fetch_optional(&mut *conn)
+        .await?;
+        if let Some(link) = mine {
+            v["link"] = json!(link);
+        }
     }
     Ok(Json(v))
 }
@@ -738,7 +787,14 @@ struct ChatWrite {
     /// reactions, call records, group events).
     #[serde(default, skip_serializing)]
     previews: Option<crate::notifications::Previews>,
+    /// Disappearing messages (docs/specs/disappearing-messages.md): the message's timer in
+    /// seconds (application messages only). The row is kept `min(expires_in, 30 days)` instead
+    /// of the 30-day default. Part of the idempotency hash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    expires_in: Option<i64>,
 }
+/// Longest timer a disappearing message or attachment hint may carry (30 days).
+pub const MAX_EXPIRES_IN: i64 = 2_592_000;
 async fn chat_send(
     State(s): State<AppState>,
     ip: ClientIp,
@@ -755,6 +811,11 @@ async fn chat_send(
         g.validate()?;
     }
     crate::notifications::check_previews(d.previews.as_ref())?;
+    if d.expires_in
+        .is_some_and(|v| !(1..=MAX_EXPIRES_IN).contains(&v))
+    {
+        return Err(ApiError::invalid("invalid_expiry"));
+    }
     let mut tx = s.pool.begin().await?;
     let mut c = member(&mut tx, &id, &a.id, true).await?;
     let m = &d.packet.message;
@@ -784,6 +845,9 @@ async fn chat_send(
         )
     {
         return Err(ApiError::invalid("invalid_message"));
+    }
+    if d.expires_in.is_some() && m["kind"] != "application" {
+        return Err(ApiError::invalid("invalid_expiry"));
     }
     let message_id = opaque_id(string(m, "message_id")?)?;
     opaque_id(string(m, "sender_device_id")?)?;
@@ -1048,7 +1112,7 @@ async fn chat_send(
         .execute(&mut *tx)
         .await?;
     sqlx::query("INSERT INTO chat_messages(id,conversation_id,sequence,sender_id,kind,epoch_id,destination_id,packet,request_hash,created_at,expires_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)")
-        .bind(message_id).bind(&c.id).bind(c.sequence).bind(&a.id).bind(string(m,"kind")?).bind(m["epoch_id"].as_str()).bind(if hidden { Some(a.id.as_str()) } else { m["destination_id"].as_str() }).bind(d.packet.value()).bind(request_hash).bind(created).bind(created+Duration::days(30)).execute(&mut *tx).await?;
+        .bind(message_id).bind(&c.id).bind(c.sequence).bind(&a.id).bind(string(m,"kind")?).bind(m["epoch_id"].as_str()).bind(if hidden { Some(a.id.as_str()) } else { m["destination_id"].as_str() }).bind(d.packet.value()).bind(request_hash).bind(created).bind(created+d.expires_in.map_or(Duration::days(30), Duration::seconds)).execute(&mut *tx).await?;
     sqlx::query("INSERT INTO outbox(topic,object_id) VALUES('chat.message',$1)")
         .bind(message_id)
         .execute(&mut *tx)
@@ -1418,6 +1482,9 @@ struct AttachmentCreate {
     conversation_id: Option<String>,
     size: i64,
     digest: String,
+    /// A file of a disappearing message: its timer in seconds (`media::chat_expiry`).
+    #[serde(default)]
+    expires_in: Option<i64>,
 }
 #[derive(FromRow)]
 struct Attachment {
@@ -1444,6 +1511,9 @@ async fn attachment_create(
     // `contact` (contact photos) and `sticker` (the owner's sticker library artwork) are
     // owner-only objects without a conversation and without expiry.
     let library = matches!(d.purpose.as_str(), "contact" | "sticker");
+    if d.expires_in.is_some() && d.purpose != "chat" {
+        return Err(ApiError::invalid("invalid_expiry"));
+    }
     if !matches!(
         d.purpose.as_str(),
         "chat" | "contact" | "history_relay" | "sticker"
@@ -1473,14 +1543,11 @@ async fn attachment_create(
             .filter(|v| !v.is_empty())
             .ok_or_else(|| ApiError::invalid("conversation_required"))?;
         member(&mut tx, id, &a.id, false).await?;
-        Some(
-            Utc::now()
-                + if d.purpose == "chat" {
-                    Duration::days(7)
-                } else {
-                    Duration::hours(1)
-                },
-        )
+        Some(if d.purpose == "chat" {
+            crate::media::chat_expiry(Utc::now(), d.expires_in)?
+        } else {
+            Utc::now() + Duration::hours(1)
+        })
     };
     let old: Option<Attachment> = sqlx::query_as("SELECT * FROM attachments WHERE id=$1")
         .bind(&d.id)

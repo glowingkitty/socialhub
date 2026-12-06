@@ -345,14 +345,17 @@ public struct MessageSticker: Codable, Hashable, Identifiable, Sendable {
 public struct GroupEvent: Codable, Hashable, Sendable {
     /// `joined`: the joiner's own line after an invite link (`via: "link"`; `name` is the name
     /// they gave, for members who don't know them; docs/specs/group-invite-links.md).
-    public enum Kind: String, Codable, Sendable { case created, added, removed, left, renamed, photo, photo_removed, admin, joined }
+    /// `timer`: the chat's disappearing-messages setting changed (`seconds`, 0 = off; one-to-one
+    /// chats too; docs/specs/disappearing-messages.md, Disappearing.swift).
+    public enum Kind: String, Codable, Sendable { case created, added, removed, left, renamed, photo, photo_removed, admin, joined, timer }
     public var type: Kind
     public var ids: [String]?
     public var name: String?
     public var admin: Bool?
     public var via: String?
-    public init(type: Kind, ids: [String]? = nil, name: String? = nil, admin: Bool? = nil, via: String? = nil) {
-        self.type = type; self.ids = ids; self.name = name; self.admin = admin; self.via = via
+    public var seconds: Int?
+    public init(type: Kind, ids: [String]? = nil, name: String? = nil, admin: Bool? = nil, via: String? = nil, seconds: Int? = nil) {
+        self.type = type; self.ids = ids; self.name = name; self.admin = admin; self.via = via; self.seconds = seconds
     }
 }
 
@@ -440,6 +443,9 @@ public struct Message: Codable, Hashable, Identifiable, Sendable {
     /// A call's transcript sections (CallTranscribe.swift), shown instead of the text.
     public var callTranscript: CallTranscriptRecord?
     public var details: ChatMessageDetails?
+    /// Disappearing messages (docs/specs/disappearing-messages.md): when this message vanishes on
+    /// every device (accounts: the core's `expires_at`; demo: stamped while the chat's timer is on).
+    public var expiresAt: Date? = nil
     public init(id: String, authorId: String, text: String, time: String, sticker: MessageSticker? = nil, sentAt: Date? = nil,
                 system: GroupEvent? = nil, media: [ChatMedia]? = nil, upload: MessageUpload? = nil) {
         self.id = id; self.authorId = authorId; self.text = text; self.time = time; self.sticker = sticker; self.sentAt = sentAt
@@ -487,6 +493,14 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     public var previewPending: Bool? = nil
     /// `messages` holds only the cached last message (not read yet on this device).
     public var previewOnly: Bool? = nil
+    /// Direct chats that started through a profile link (docs/specs/profile-links.md; web
+    /// `Conversation.link`): "received" (they wrote via your link) or "sent" (you wrote via theirs).
+    public var link: String? = nil
+    /// Disappearing messages (docs/specs/disappearing-messages.md; web `Conversation.disappearing`):
+    /// seconds after sending that new messages vanish for everyone (nil or 0: off). Accounts: from
+    /// the core (`chat_disappearing`), with `disappearingCanChange` (groups: admins only).
+    public var disappearing: Int? = nil
+    public var disappearingCanChange: Bool? = nil
     /// Live chats: delivered and read receipts (ChatReceipts.swift; never saved in the cache).
     public var receipts: ChatReceipts? = nil
 }

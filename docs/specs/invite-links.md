@@ -15,34 +15,24 @@ Code: server `crates/socialhub-server/src/invite_links.rs` (+ `connection_codes.
 - "Scan this code to connect" and the rotating, signed QR code stay.
 - No username under the QR code. The screen shows the **private** photo and **private** name
   (how you introduce yourself), never the public username.
-- Signed-in accounts only: a pill button under the QR code, share icon, "Share invite link" (the
-  system share sheet on phones, else copy). A small reset button next to it opens "Reset your
-  invite link?". Guests and signed-out visitors see only the QR code.
+- Signed-in accounts only: a pill button under the QR code, share icon, "Share profile link" (the
+  system share sheet on phones, else copy), and a small "Copy profile link" button. Reset is in
+  Settings → Privacy and security → Your profile link ([profile links](profile-links.md)). Guests
+  and signed-out visitors see only the QR code.
 - The screen fits the viewport at every size without scrolling: one centred column whose QR code
   and photo share the height left after the fixed parts (container-height units on web).
 - The bottom circle appears only while requests are pending; it reads "N people say you've met"
   and opens People.
 
-## Invite link
+## Invite link (replaced 6 Dec 2026)
 
-`<web>/i/<token>#f=<fingerprint>&n=<private name>`
-
-- One personal, reusable link per account. It works for **7 days** after it is created; opening
-  Share after that makes a new one. **Reset link** replaces it at once; the old one stops working.
-- `token` = base64url(SHA-256("socialhub/invite-link/v1" ‖ master key ‖ version)). Every device
-  of the account computes the same link; the server stores only SHA-256(token), the version and
-  the expiry, and cannot produce the link. Reset stores the next version (the server accepts
-  only "current + 1", so two devices cannot both win a race).
-- The fragment (never sent to a server) carries the owner's identity fingerprint (the same one
-  the QR code carries) and their private name, so the visitor sees who invited them. The private
-  profile key is **not** in the link.
-- The web app reads the link at startup, keeps it in memory (and this tab's sessionStorage while
-  signing up) and replaces the address with People, so it doesn't stay in the address bar or
-  history.
-- **Only accounts** can send a request through a link. A signed-out visitor or a guest gets "Sign
-  up to send them a connection request" (with Log in) and no request; in person they can still
-  scan the QR code. After signing up, the same sheet offers to send the request.
-- Every request needs the owner's approval.
+The personal invite link and its "invited you to connect / Sign up" sheet are gone. The share link
+is now the **profile link** (`/u/<id>#c=<code>&f=<fingerprint>`, [profile links](profile-links.md)):
+it opens the public profile straight away and anyone with it, guests included, can message at
+once. The code is derived like the old token (same domain string), so old `/i/<token>` links open
+the same profile. Requests made through the old link before then still show in People ("Through
+your invite link") and can be accepted or rejected. Contact invites (`/i/<token>#…&a=1`, single
+use, for a saved contact) are unchanged.
 
 ## Requests and their introduction
 
@@ -54,8 +44,8 @@ Code: server `crates/socialhub-server/src/invite_links.rs` (+ `connection_codes.
 - The server stores the ciphertext (`connection_requests.intro`), `via` (`link`, `qr` or none)
   and the usual routing metadata. It never sees the name or photo.
 - Link and QR requests need no paid plan.
-- Rate limits: the requester's own `connection_requests` limit, plus `invite_link_requests` per
-  link owner (10/min, 60/h, 200/day) and `invite_link_resets` per account (5/min, 20/h, 50/day).
+- Rate limits: the requester's own `connection_requests` limit; contact invites per account
+  `contact_invites` (10/min, 60/h, 200/day).
 
 ## People: "These people say you've met"
 
@@ -93,17 +83,10 @@ Code: server `crates/socialhub-server/src/invite_links.rs` (+ `connection_codes.
 
 ## API
 
-- `GET /invite-link` → `{"link":{"version","expires_at","active"}|null}` (accounts).
-- `POST /invite-link {"version","token_hash"}` → creates, renews or resets (`409
-  invite_link_version` if not current + 1).
-- `POST /invite-links/inspect {"token"}` → `{"peer","connected","pending"}`; `403
-  signup_required` for guests, `404 invite_link_unavailable`, `409 own_invite_link`.
-- `POST /invite-links/request {"token","request","intro"}` → `{"id","state":"pending"}`.
 - `POST /connections/{id}/reject`, `POST /connections/{id}/restore` (recipient only).
 - `GET|PUT /settings/email {"connection_requests"}` → plus `"native_app"`.
 - `PUT|DELETE /push/apns-alert {"token","platform","environment"}`.
-- Core ops: `invite_link {reset}`, `invite_link_inspect {token,fingerprint}`,
-  `invite_link_request {token,fingerprint}`, `connection_reject`, `connection_restore`,
+- Core ops: `connection_reject`, `connection_restore`,
   `connection_requests {rejected?}` (rows carry `intro`, `via`), `email_settings`,
   `email_settings_set`, `alert_token`.
 

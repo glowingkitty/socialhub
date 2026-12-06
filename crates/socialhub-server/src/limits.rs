@@ -200,13 +200,12 @@ pub struct Limits {
     /// Voice and video calls (docs/specs/calls.md): calls started, signals, ringing time,
     /// group call sizes.
     pub calls: crate::calls::CallLimits,
-    /// Invite links created or reset per account (docs/specs/invite-links.md).
-    #[serde(default = "default_invite_link_resets")]
-    pub invite_link_resets: Window,
-    /// Connection requests arriving through one person's invite link (all requesters together);
-    /// each requester's own `connection_requests` limit applies as well.
-    #[serde(default = "default_invite_link_requests")]
-    pub invite_link_requests: Window,
+    /// Contact invites (single-use signup links for a saved contact) created per account.
+    #[serde(default = "default_contact_invites")]
+    pub contact_invites: Window,
+    /// Profile links (docs/specs/profile-links.md): resets, opens and new chats.
+    #[serde(default)]
+    pub profile_links: ProfileLinkLimits,
     /// Message requests one account sends to people it hasn't met (docs/specs/message-requests.md).
     /// One request per pair is enforced by the database; this caps how many people per day.
     #[serde(default = "default_message_requests")]
@@ -221,6 +220,38 @@ pub struct Limits {
     /// on the post within this many seconds are counted into one push when it ends.
     #[serde(default = "default_like_push_window")]
     pub like_push_window_seconds: i64,
+}
+
+/// Profile links: one stable code per account; anyone holding it may start a chat.
+///
+/// New chats are capped per sender (guests also per address) and per link owner, so a leaked
+/// link cannot flood someone with new chats. Messages inside a chat keep their usual limits.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
+pub struct ProfileLinkLimits {
+    /// Codes created or reset per account.
+    pub resets: Window,
+    /// Links opened per client address (no session needed).
+    pub inspects: Window,
+    /// New link chats one guest starts (any links); `guest_chats_per_ip` per address as well.
+    pub guest_chats: Window,
+    pub guest_chats_per_ip: Window,
+    /// New link chats one account starts (any links).
+    pub account_chats: Window,
+    /// New link chats one link owner receives (all senders together).
+    pub chats_per_owner: Window,
+}
+impl Default for ProfileLinkLimits {
+    fn default() -> Self {
+        Self {
+            resets: Window::new(Some(5), Some(20), Some(50)),
+            inspects: Window::new(Some(30), Some(300), Some(1000)),
+            guest_chats: Window::new(Some(2), Some(5), Some(10)),
+            guest_chats_per_ip: Window::new(Some(5), Some(15), Some(40)),
+            account_chats: Window::new(Some(3), Some(10), Some(30)),
+            chats_per_owner: Window::new(Some(5), Some(20), Some(60)),
+        }
+    }
 }
 
 /// Group invite links: who may join how fast, and how large such a group may get.
@@ -274,10 +305,7 @@ fn default_like_push_window() -> i64 {
 fn default_directory() -> Window {
     Window::new(Some(60), Some(600), Some(3000))
 }
-fn default_invite_link_resets() -> Window {
-    Window::new(Some(5), Some(20), Some(50))
-}
-fn default_invite_link_requests() -> Window {
+fn default_contact_invites() -> Window {
     Window::new(Some(10), Some(60), Some(200))
 }
 fn default_chat_file_bytes() -> u64 {
@@ -384,8 +412,8 @@ impl Default for Limits {
             chat_file_bytes: default_chat_file_bytes(),
             transcripts: default_transcripts(),
             calls: crate::calls::CallLimits::default(),
-            invite_link_resets: default_invite_link_resets(),
-            invite_link_requests: default_invite_link_requests(),
+            contact_invites: default_contact_invites(),
+            profile_links: ProfileLinkLimits::default(),
             message_requests: default_message_requests(),
             directory: default_directory(),
             group_links: GroupLinkLimits::default(),

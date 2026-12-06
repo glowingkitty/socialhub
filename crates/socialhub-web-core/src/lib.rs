@@ -376,7 +376,12 @@ impl<T: Transport + Clone> Session<T> {
                 let result = self.authed(|c| c.redeem_connection_code(
                     arg(args, "ticket")?, arg(args, "token")?, &args["peer"],
                 ))?;
-                let _ = self.authed(|c| c.sync_peer_cards());
+                // Only the new connection's card here (one round trip); the next card sync
+                // grants this account's audience keys and republishes to everyone else (the
+                // server accepted the scan; no `accept` runs on either device).
+                if let Some(peer) = args["peer"]["id"].as_str() {
+                    let _ = self.authed(|c| c.publish_new_connection_card(peer));
+                }
                 result
             }
             "connection_scan" => {
@@ -616,6 +621,11 @@ impl<T: Transport + Clone> Session<T> {
                     photo.as_deref(),
                     args["remove_photo"] == true,
                 )?;
+                // A contact linked to a connection shares an edited "where we met" with them.
+                if !self.client.token.is_null() {
+                    let _ = self.client.reconcile_meeting_places(Some(&id));
+                    let _ = self.client.persist();
+                }
                 self.client.contact_show(&id)?
             }
             "contact_refresh_shared" => {
@@ -709,18 +719,21 @@ impl<T: Transport + Clone> Session<T> {
                 peer
             }
             "contact_invites_sync" => json!(self.authed(|c| c.sync_contact_invites())?),
-            "invite_link" => self.authed(|c| c.invite_link(args["reset"] == true))?,
-            "invite_link_inspect" => {
-                let r = self.authed(|c| {
-                    c.invite_link_inspect(arg(args, "token")?, arg(args, "fingerprint")?)
-                })?;
-                json!({"peer":r["peer"],"connected":r["connected"],"pending":r["pending"]})
+            // Profile links (docs/specs/profile-links.md).
+            "profile_link" => self.authed(|c| c.profile_link(args["reset"] == true))?,
+            "profile_link_chat" => {
+                let opt = |k: &str| args[k].as_str().filter(|v| !v.is_empty());
+                self.authed(|c| {
+                    c.profile_link_chat(
+                        arg(args, "code")?,
+                        opt("owner_id"),
+                        opt("fingerprint"),
+                        opt("existing"),
+                    )
+                })?
             }
-            "invite_link_request" => {
-                let r = self.authed(|c| {
-                    c.invite_link_request(arg(args, "token")?, arg(args, "fingerprint")?)
-                })?;
-                json!({"id":r["id"],"state":r["state"],"peer":r["peer"]})
+            "share_private_profile" => {
+                self.authed(|c| c.share_private_profile(arg(args, "peer_id")?))?
             }
             "connection_reject" => self.authed(|c| c.reject_connection(arg(args, "id")?))?,
             "connection_restore" => self.authed(|c| c.restore_connection(arg(args, "id")?))?,
@@ -922,6 +935,12 @@ impl<T: Transport + Clone> Session<T> {
                     message["link_preview"] = json!(socialhub_client_core::link_preview::attached_to(
                         message["text"].as_str().unwrap_or_default(), &message["body"]["link_preview"],
                     ));
+                    // Space and event mentions (docs/specs/chat-mentions.md): only those still
+                    // named in the (possibly edited) text.
+                    let mentions = socialhub_client_core::mentions::attached_to(
+                        message["text"].as_str().unwrap_or_default(), &message["body"]["mentions"],
+                    );
+                    message["mentions"] = if mentions.is_empty() { Value::Null } else { json!(mentions) };
                     message["reply_to"] = message["body"]["reply_to"].clone();
                     message["forwarded"] = message["body"]["forwarded"].clone();
                     message["message_request"] = message["body"]["message_request"].clone();
@@ -1066,6 +1085,15 @@ impl<T: Transport + Clone> Session<T> {
                 json!({"id":self.authed(|c| c.create_group(&name, &members, photo))?})
             }
             "group_info" => self.authed(|c| c.group_info(arg(args, "id")?))?,
+            // Disappearing messages (docs/specs/disappearing-messages.md): the chat's timer
+            // `{seconds, can_change}`, and changing it (0 = Off; admins only in groups).
+            "chat_disappearing" => self.authed(|c| c.chat_disappearing(arg(args, "chat")?))?,
+            "set_chat_disappearing" => {
+                let seconds = args["seconds"]
+                    .as_u64()
+                    .context("invalid_disappearing_timer")?;
+                self.authed(|c| c.set_chat_disappearing(arg(args, "chat")?, seconds))?
+            }
             // Group invite links (docs/specs/group-invite-links.md). `group_link_create` and
             // `group_link_preview` take the preview's small JPEG as `bytes` (optional).
             "group_link" => self.authed(|c| c.group_link(arg(args, "id")?))?,
@@ -1256,6 +1284,8 @@ impl<T: Transport + Clone> Session<T> {
                     self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_sticker(id, &sticker_id, &alt) })
                 } else if let Some(bytes) = bytes {
                     self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_file(id, body, bytes, arg(args, "filename")?) })
+                } else if args["mentions"].is_array() {
+                    self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_text(id, body, args["reply_to"].as_str(), &args["link_preview"], &args["mentions"]) })
                 } else if !args["link_preview"].is_null() {
                     self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_link(id, body, args["reply_to"].as_str(), &args["link_preview"]) })
                 } else if let Some(reply) = args["reply_to"].as_str() {

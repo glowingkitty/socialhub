@@ -80,7 +80,6 @@ async function onPush(event) {
   if (data && data.like && typeof data.like === "object") return onActivityPush("like", data.like);
   if (data && data.comment && typeof data.comment === "object") return onActivityPush("comment", data.comment);
   if (data && data.request === true) return onRequestPush();
-  if (data && data.message_request === true) return onRequestPush(true);
   if (data && data.group_join_request === true) return onGroupJoinPush(data.chat);
   if (data && data.test === true) return onTestPush();
   if (data && data.moderation && typeof data.moderation === "object") return onModerationPush(data.moderation);
@@ -240,14 +239,14 @@ async function onActivityPush(kind, push) {
  * A new connection request (docs/specs/invite-links.md). The push names no one; an open page
  * loads the request itself and shows its in-app banner.
  */
-async function onRequestPush(message = false) {
+// Message requests arrive quietly (owner, 6 Dec 2026): the server sends no push for them.
+async function onRequestPush() {
   const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
   for (const client of windows) client.postMessage({ type: "socialhub-request" });
   if (windows.some((client) => client.visibilityState === "visible")) return;
-  // A message request (docs/specs/message-requests.md): also nameless; People shows who it is.
-  await self.registration.showNotification(message ? "New message request" : "New connection request", {
-    body: message ? "Someone wants to message you. Open People to read it." : "Someone says you’ve met. Open People to see who it is.",
-    tag: message ? "message-request" : "connection-request",
+  await self.registration.showNotification("New connection request", {
+    body: "Someone says you’ve met. Open People to see who it is.",
+    tag: "connection-request",
     data: { people: true },
   });
 }

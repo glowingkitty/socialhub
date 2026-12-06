@@ -55,7 +55,7 @@ fn is(e: &anyhow::Error, code: &str) -> bool {
 }
 
 impl<T: Transport> Client<T> {
-    fn contacts(&mut self) -> &mut Value {
+    pub(crate) fn contacts(&mut self) -> &mut Value {
         let s = &mut self.state["contacts"];
         if s.is_null() {
             *s = json!({"cursor":0,"clock":Clock::default(),"known":{},"pending":{},"uploads":{},"conflicts":[]});
@@ -78,7 +78,7 @@ impl<T: Transport> Client<T> {
         Ok(())
     }
     /// Local view of one contact: last synced server copy merged with queued edits.
-    fn contact_doc(&mut self, id: &str) -> Result<Option<ContactDoc>> {
+    pub(crate) fn contact_doc(&mut self, id: &str) -> Result<Option<ContactDoc>> {
         let s = self.contacts();
         let known = &s["known"][id];
         let pending = &s["pending"][id];
@@ -92,7 +92,7 @@ impl<T: Transport> Client<T> {
             doc_of(&known["doc"])?.merge(&doc_of(&pending["doc"])?),
         ))
     }
-    fn visible_ids(&mut self) -> Vec<String> {
+    pub(crate) fn visible_ids(&mut self) -> Vec<String> {
         let s = self.contacts();
         let mut ids: BTreeSet<String> = BTreeSet::new();
         for k in ["known", "pending"] {

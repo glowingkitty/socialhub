@@ -15,6 +15,8 @@ struct BufferSettingsView: View {
     @State private var key = ""
     @State private var busy = ""
     @State private var status = ""
+    /// The key "Paste" just filled in, so its format note isn't cleared by the change it causes.
+    @State private var pasted = ""
     @State private var error = ""
     @State private var confirm = false
 
@@ -24,7 +26,7 @@ struct BufferSettingsView: View {
                 .font(.lexend(15.2, .bold))
                 .foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
-            if model.bufferSession == nil {
+            if model.bufferSession == nil && !Self.formPreview {
                 note(Crosspost.unavailableIntro)
                 note(model.guest.live == nil ? Crosspost.notInDemo : Crosspost.needsAccount)
                     .accessibilityIdentifier("buffer-unavailable")
@@ -47,7 +49,6 @@ struct BufferSettingsView: View {
 
     private var connect: some View {
         let working = busy == "connect"
-        let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
         return VStack(alignment: .leading, spacing: 8) {
             note(Crosspost.intro)
             VStack(alignment: .leading, spacing: 4) {
@@ -69,24 +70,35 @@ struct BufferSettingsView: View {
             }
             noticeBox
             Text("Buffer API key").font(.lexend(13.6)).foregroundStyle(theme.muted)
+            SecureField("Paste your key", text: $key)
+                .font(.lexend(16))
+                .textFieldStyle(.plain)
+                .autocorrectionDisabled()
+                #if os(iOS)
+                .textInputAutocapitalization(.never)
+                .textContentType(nil)
+                #endif
+                .disabled(working)
+                .padding(.vertical, 11).padding(.horizontal, 12)
+                .background(RoundedRectangle(cornerRadius: 12).fill(theme.surface))
+                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(error.isEmpty ? theme.line : theme.accent, lineWidth: 1))
+                .onChange(of: key) { _, value in if value != pasted { error = ""; status = "" } }
+                .onSubmit { submit(Crosspost.cleanKey(key)) }
+                .accessibilityLabel("Buffer API key")
+                .accessibilityIdentifier("buffer-key")
             HStack(spacing: 8) {
-                SecureField("Paste your key", text: $key)
-                    .font(.lexend(16))
-                    .textFieldStyle(.plain)
-                    .autocorrectionDisabled()
-                    #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    .textContentType(nil)
-                    #endif
-                    .disabled(working)
-                    .padding(.vertical, 11).padding(.horizontal, 12)
-                    .background(RoundedRectangle(cornerRadius: 12).fill(theme.surface))
-                    .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(error.isEmpty ? theme.line : theme.accent, lineWidth: 1))
-                    .onChange(of: key) { _, _ in error = "" }
-                    .onSubmit { submit(trimmed) }
-                    .accessibilityLabel("Buffer API key")
-                    .accessibilityIdentifier("buffer-key")
-                Button { submit(trimmed) } label: {
+                // The system paste button (web "Paste from clipboard"): one tap, no paste prompt.
+                PasteButton(payloadType: String.self) { strings in
+                    guard let text = strings.first else { return }
+                    Task { @MainActor in fill(text) }
+                }
+                .buttonBorderShape(.capsule)
+                .labelStyle(.titleAndIcon)
+                .tint(theme.ink)
+                .disabled(working)
+                .accessibilityIdentifier("buffer-paste")
+                Spacer(minLength: 0)
+                Button { submit(Crosspost.cleanKey(key)) } label: {
                     Text(working ? "Checking…" : "Connect")
                         .font(.lexend(14.4, .semibold))
                         .foregroundStyle(theme.accent)
@@ -95,15 +107,36 @@ struct BufferSettingsView: View {
                         .background(Capsule().fill(theme.surfaceStrong))
                 }
                 .buttonStyle(.pressable)
-                .disabled(trimmed.isEmpty || working)
+                .disabled(Crosspost.cleanKey(key).isEmpty || working)
                 .accessibilityIdentifier("buffer-connect")
             }
             errorLine
+            if !status.isEmpty {
+                note(status).accessibilityIdentifier("buffer-status")
+            }
         }
     }
 
+    /// A pasted key, cleaned (whitespace, quotes) and checked at once (web `fill`).
+    private func fill(_ text: String) {
+        let clean = Crosspost.cleanKey(text)
+        pasted = clean
+        key = clean
+        status = ""
+        error = Crosspost.keyProblem(clean)
+    }
+
+    /// UI tests only (`-SHBufferForm`): the connect form without an account, so the key field, Paste
+    /// and the format check can be tried in the simulator. Connect then only checks the format.
+    static let formPreview = ProcessInfo.processInfo.arguments.contains("-SHUITest")
+        && ProcessInfo.processInfo.arguments.contains("-SHBufferForm")
+
     private func submit(_ trimmed: String) {
-        guard !trimmed.isEmpty, busy.isEmpty, let live = model.bufferSession else { return }
+        guard !trimmed.isEmpty, busy.isEmpty else { return }
+        let problem = Crosspost.keyProblem(trimmed)
+        guard problem.isEmpty else { error = problem; return }
+        if Self.formPreview, model.bufferSession == nil { status = "Key format OK."; return }
+        guard let live = model.bufferSession else { return }
         run("connect", done: "Buffer connected.") { try await live.connectBuffer(key: trimmed) } after: { ok in
             if ok { key = "" }
         }

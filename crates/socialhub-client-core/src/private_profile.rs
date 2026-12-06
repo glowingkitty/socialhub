@@ -184,8 +184,14 @@ pub fn normalize_shared(input: &Value) -> Result<Value> {
 }
 
 /// The padded canonical plaintext of one version.
-fn plaintext(owner_id: &str, version: u64, shared: &Value) -> Result<Vec<u8>> {
+fn plaintext(owner_id: &str, version: u64, shared: &Value, media: &Value) -> Result<Vec<u8>> {
     let mut plain = json!({"v":1,"owner_id":owner_id,"version":version,"shared":shared,"pad":""});
+    // The private picture and background manifests (keys included) beside `shared`: whoever
+    // scans the QR can show them the moment the connection is redeemed, before the owner's peer
+    // card arrives (Marco, 6 Dec 2026). Older clients read only `shared` and ignore this.
+    if media.as_object().is_some_and(|m| !m.is_empty()) {
+        plain["media"] = media.clone();
+    }
     let base = canonical(&plain)?.len();
     let padded = base.div_ceil(PAD_BLOCK).max(1) * PAD_BLOCK;
     plain["pad"] = json!(" ".repeat(padded - base));
@@ -196,10 +202,21 @@ fn plaintext(owner_id: &str, version: u64, shared: &Value) -> Result<Vec<u8>> {
 
 /// Seal shared fields under `key`, bound to the owner and version.
 pub fn seal(key: &[u8], owner_id: &str, version: u64, shared: &Value) -> Result<Value> {
+    seal_with_media(key, owner_id, version, shared, &Value::Null)
+}
+
+/// `seal` plus the private picture and background manifests (`{"image","background"}`).
+pub fn seal_with_media(
+    key: &[u8],
+    owner_id: &str,
+    version: u64,
+    shared: &Value,
+    media: &Value,
+) -> Result<Value> {
     let shared = normalize_shared(shared)?;
     socialhub_crypto::seal_bytes(
         key,
-        &plaintext(owner_id, version, &shared)?,
+        &plaintext(owner_id, version, &shared, media)?,
         &envelope_context(owner_id, version),
     )
 }
@@ -208,6 +225,17 @@ pub fn seal(key: &[u8], owner_id: &str, version: u64, shared: &Value) -> Result<
 /// A wrong key, a tampered envelope or one moved to another owner or version fails with
 /// `private_profile_undecryptable`.
 pub fn open(key: &[u8], owner_id: &str, version: u64, envelope: &Value) -> Result<Value> {
+    Ok(open_with_media(key, owner_id, version, envelope)?.0)
+}
+
+/// `open` plus the valid private picture and background manifests the record carries
+/// (`{"image"?, "background"?}`; invalid entries are dropped).
+pub fn open_with_media(
+    key: &[u8],
+    owner_id: &str,
+    version: u64,
+    envelope: &Value,
+) -> Result<(Value, Value)> {
     let plain = socialhub_crypto::open_bytes(key, envelope, &envelope_context(owner_id, version))
         .map_err(|_| anyhow::anyhow!("private_profile_undecryptable"))?;
     let plain: Value =
@@ -216,7 +244,14 @@ pub fn open(key: &[u8], owner_id: &str, version: u64, envelope: &Value) -> Resul
         plain["v"] == 1 && plain["owner_id"] == owner_id && plain["version"] == version,
         "invalid_private_profile"
     );
-    normalize_shared(&plain["shared"])
+    let mut media = Map::new();
+    if crate::profile_image::valid_private_image(&plain["media"]["image"]) {
+        media.insert("image".into(), plain["media"]["image"].clone());
+    }
+    if crate::profile_image::valid_private_background(&plain["media"]["background"]) {
+        media.insert("background".into(), plain["media"]["background"].clone());
+    }
+    Ok((normalize_shared(&plain["shared"])?, Value::Object(media)))
 }
 
 fn key_bytes(v: &Value) -> Option<Zeroizing<Vec<u8>>> {
@@ -229,6 +264,37 @@ fn key_bytes(v: &Value) -> Option<Zeroizing<Vec<u8>>> {
 impl<T: Transport> Client<T> {
     fn own_private(&self) -> &Value {
         &self.state["private_profile"]
+    }
+
+    /// The private picture and background manifests the QR record carries (what connections
+    /// get in the peer card).
+    fn qr_media(&self) -> Value {
+        let mut media = Map::new();
+        for (field, value) in [
+            ("image", self.card_image()),
+            ("background", self.card_background()),
+        ] {
+            if !value.is_null() {
+                media.insert(field.into(), value);
+            }
+        }
+        Value::Object(media)
+    }
+
+    /// Republish the QR record when the private picture or background changed since it was
+    /// sealed (checked before every code; a no-op otherwise).
+    pub(crate) fn sync_qr_media(&mut self) -> Result<()> {
+        let p = self.own_private();
+        let sealed = if p["media"].is_object() {
+            p["media"].clone()
+        } else {
+            json!({})
+        };
+        if p["key"].is_null() || sealed == self.qr_media() {
+            return Ok(());
+        }
+        self.change_shared(Ok)?;
+        Ok(())
     }
 
     /// The owner's shared fields (no key): `{"shared":{…},"shared_version":n|null,
@@ -310,7 +376,7 @@ impl<T: Transport> Client<T> {
             )
             .map_err(|_| anyhow::anyhow!("private_profile_undecryptable"))?;
             ensure!(key.len() == 32, "invalid_private_profile");
-            let shared = open(&key, &me, remote, &m["envelope"])?;
+            let (shared, media) = open_with_media(&key, &me, remote, &m["envelope"])?;
             let key = encoded(&*key);
             let local = self.own_private().clone();
             let key_changed = local["key"] != key.as_str();
@@ -319,7 +385,7 @@ impl<T: Transport> Client<T> {
                 self.state["private_profile"]["key"] = json!(key);
             } else {
                 self.state["private_profile"] = json!({
-                    "key":key,"shared":shared,"version":remote,"published":true
+                    "key":key,"shared":shared,"version":remote,"published":true,"media":media
                 });
             }
             self.state["private_profile"]["remote_version"] = json!(remote);
@@ -339,8 +405,9 @@ impl<T: Transport> Client<T> {
         let remote = p["remote_version"].as_u64().unwrap_or(0);
         let local = p["version"].as_u64().unwrap_or(0);
         let version = (local.max(remote) + 1).max((self.wall_clock)());
+        let media = self.qr_media();
         let next = json!({"key":key,"shared":shared,"version":version,"published":false,
-            "remote_version":remote,"synced_at":p["synced_at"]});
+            "remote_version":remote,"synced_at":p["synced_at"],"media":media});
         if self.token.is_null() {
             self.state["private_profile"] = next;
             return Ok(());
@@ -351,7 +418,7 @@ impl<T: Transport> Client<T> {
         let message = json!({
             "v":1, "purpose":"private-profile", "owner_id":me, "version":version,
             "previous":remote,
-            "envelope":seal(&k, &me, version, &shared)?,
+            "envelope":seal_with_media(&k, &me, version, &shared, &media)?,
             "owner_key":socialhub_crypto::seal_bytes(&master, &k, &owner_key_context(&me, version))?,
         });
         let packet = self.packet(message, false)?;
@@ -390,7 +457,12 @@ impl<T: Transport> Client<T> {
     /// they are published with the next connection code.
     pub fn set_private_profile(&mut self, shared: &Value) -> Result<Value> {
         let shared = normalize_shared(shared)?;
-        plaintext(text(&self.account["id"])?, u64::MAX, &shared)?;
+        plaintext(
+            text(&self.account["id"])?,
+            u64::MAX,
+            &shared,
+            &self.qr_media(),
+        )?;
         self.change_shared(|_| Ok(shared.clone()))
     }
 
@@ -481,6 +553,7 @@ impl<T: Transport> Client<T> {
         // newly paired watch still receiving the account's keys) still shows its code.
         if !self.is_anonymous() {
             let _ = self.sync_qr_photo();
+            let _ = self.sync_qr_media();
         }
         let key = self.private_profile_qr_key()?;
         let mut code = self.connection_code()?;
@@ -500,7 +573,7 @@ impl<T: Transport> Client<T> {
         Ok(json!({"profile_key":qr_key(&key),"version":self.own_private()["version"]}))
     }
 
-    fn remember_peer_profile_key(&mut self, peer_id: &str, key: &[u8]) {
+    pub(crate) fn remember_peer_profile_key(&mut self, peer_id: &str, key: &[u8]) {
         if !self.state["peer_profile_keys"].is_object() {
             self.state["peer_profile_keys"] = json!({});
         }

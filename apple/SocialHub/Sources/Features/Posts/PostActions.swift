@@ -216,8 +216,10 @@ extension AppModel {
     /// Live mode: loads one person's posts page for their profile (own posts include their
     /// moderation state).
     func loadAuthorPosts(_ personId: String) async {
-        if personId.hasPrefix(PublicPreviewAPI.personPrefix) || PublicPreviewAPI.isPublicAuthor(personId)
-            || guest.live?.isSignedIn != true {
+        // An online guest reads a connection's met posts through the core like an account
+        // (Marco, 6 Dec 2026); an offline guest sees the public posts.
+        let reads = guest.live?.isSignedIn == true || guest.live?.status?.guestOnline == true
+        if personId.hasPrefix(PublicPreviewAPI.personPrefix) || PublicPreviewAPI.isPublicAuthor(personId) || !reads {
             guard let list = await publicAuthorPosts(personId) else { return }
             authorPosts[personId] = list
             return

@@ -14,6 +14,19 @@ export CI=1 CARGO_TERM_COLOR=always CARGO_INCREMENTAL=0 PW_WORKERS="${PW_WORKERS
 export PNPM_HOME="$HOME/.local/share/pnpm" PATH="$HOME/.local/wasm-bindgen:$HOME/.cargo/bin:$PATH"
 suite="${1:?suite}"; shift
 
+# With --proof-dir (SOCIALHUB_EXPORT_PROOF=1), stream .e2b-out back to the dev server.
+export_out_dir() {
+  [[ "${SOCIALHUB_EXPORT_PROOF:-}" == 1 && -d "$root/.e2b-out" ]] || return 0
+  [[ -n "$(find "$root/.e2b-out" -type f -print -quit)" ]] || return 0
+  local archive
+  archive="$(mktemp)"
+  tar -czf "$archive" -C "$root/.e2b-out" .
+  printf 'SOCIALHUB_PROOF_BEGIN\n'
+  base64 -w 120 "$archive"
+  printf 'SOCIALHUB_PROOF_END\n'
+  rm -f "$archive"
+}
+
 # Corepack resolves pnpm from the package.json in the current directory: always run it in frontend/.
 pn() { (cd "$root/frontend" && corepack pnpm "$@"); }
 step() { printf '\n=== %s ===\n' "$*"; }
@@ -152,10 +165,34 @@ run_suite() {
         bash "$root/scripts/e2b/suite.sh" "$s" || failed+=("$s")  # own process: keeps set -e
       done
       [[ ${#failed[@]} -eq 0 ]] || { echo "failed suites: ${failed[*]}"; return 1; } ;;
+    proof)
+      # `proof <proof-capture.mjs args>`: Playwright proof recording of the fixture demo app
+      # (owner rule, 6 Dec 2026: no proof recordings on the dev server). Without --base the
+      # sandbox's own Vite dev server on 127.0.0.1:5187 is used. Files come back with --proof-dir.
+      frontend_deps
+      browsers chromium webkit
+      step "ffmpeg"
+      command -v ffmpeg >/dev/null || sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg >/dev/null
+      if [[ " $* " != *" --base "* ]]; then
+        step "Vite dev server (fixtures)"
+        (cd frontend && SOCIALHUB_VITE_IDLE_MINUTES=0 corepack pnpm exec vite dev --port 5187 --strictPort > /tmp/vite.log 2>&1 &)
+        timeout 120 bash -c 'until curl -fs http://127.0.0.1:5187/ >/dev/null; do sleep 1; done' || { tail -50 /tmp/vite.log; return 1; }
+      fi
+      step "proof capture $*"
+      node frontend/scripts/proof-capture.mjs "$@"
+      mkdir -p "$root/.e2b-out"
+      cp -r frontend/test-results/discord-proof/. "$root/.e2b-out/"
+      export_out_dir ;;
     shell)
       [[ "${1:-}" == -- ]] && shift
       [[ $# -gt 0 ]] || { echo "shell: supply a command after --" >&2; return 2; }
-      "$@" ;;
+      # Files the command writes to $SOCIALHUB_OUT (e.g. a rendered PDF) come back with --proof-dir.
+      export SOCIALHUB_OUT="$root/.e2b-out"
+      mkdir -p "$SOCIALHUB_OUT"
+      local result=0
+      "$@" || result=$?
+      export_out_dir
+      return "$result" ;;
     *) echo "unknown suite: $name" >&2; return 2 ;;
   esac
 }

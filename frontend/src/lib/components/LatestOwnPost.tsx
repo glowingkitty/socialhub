@@ -3,7 +3,8 @@
  * style as the city heading below it.
  * - List view: one compact row, only slightly taller than a post's profile circle: the avatar,
  *   the text cut to two lines with the time and place in small text, and a square thumbnail when
- *   the post has media. Tapping it opens that post right here (PostsOverview decides how).
+ *   the post has media. Tapping it opens that post right here (PostsOverview decides how); the
+ *   picture is a separate button that opens your profile on its Posts tab.
  * - Grid view: one row of the latest own photo or video posts, as many as the grid has columns
  *   (CSS hides the rest), text-only posts skipped. Own posts never appear in the others' grid.
  * Native: LatestOwnPost.swift.
@@ -31,7 +32,7 @@ function Heading({ id }: { id: string }) {
 }
 
 /** `collapsed`: shown in place of the row (the AI filter hides the post's media). */
-export function LatestOwnRow({ post, onOpen, collapsed }: { post: Post; onOpen: () => void; collapsed?: ReactNode }) {
+export function LatestOwnRow({ post, onOpen, onAuthor, collapsed }: { post: Post; onOpen: () => void; onAuthor: (id: string) => void; collapsed?: ReactNode }) {
   const id = useId();
   const now = usePostClock();
   const created = postCreatedAt(post);
@@ -45,23 +46,30 @@ export function LatestOwnRow({ post, onOpen, collapsed }: { post: Post; onOpen: 
   return (
     <section className="latest-own-post" aria-labelledby={id} data-latest-own="list" data-component="LatestOwnPost">
       <Heading id={id} />
-      {collapsed ?? <button type="button" className="latest-own-row" data-pinned-post data-post-id={post.id} data-author-id={post.authorId}
+      {collapsed ?? <div className="latest-own-row" data-pinned-post data-post-id={post.id} data-author-id={post.authorId}
         data-has-media={media || undefined}
         data-post-highlight={post.id === ui.publishedPostId || undefined}
-        aria-label={`Open your latest post${post.text ? `: ${post.text}` : ""}`}
-        onClick={onOpen} data-component="LatestOwnPost">
-        <img className="latest-own-avatar" src={avatarSrc(author)} alt="" width={47} height={47} data-component="LatestOwnPost" />
-        <span className="latest-own-body" data-component="LatestOwnPost">
-          <span className="latest-own-text" data-component="LatestOwnPost">{text}</span>
-          {meta ? <small className="latest-own-meta" data-component="LatestOwnPost">{meta}</small> : null}
-        </span>
-        {media ? (
-          <span className="latest-own-thumb" data-latest-thumb data-component="LatestOwnPost">
-            <img src={gridImageSrc(post)} alt="" width={47} height={47} loading="lazy" decoding="async" />
-            {video ? <svg className="latest-own-play" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M5 2.5v11l8-5.5z" /></svg> : null}
+        data-component="LatestOwnPost">
+        {/* The picture is its own tap target: your profile on its Posts tab (owner, 6 Dec 2026). */}
+        <button type="button" className="latest-own-author" aria-label="Open your profile"
+          onClick={() => onAuthor(post.authorId)} data-component="LatestOwnPost">
+          <img className="latest-own-avatar" src={avatarSrc(author)} alt="" width={47} height={47} data-component="LatestOwnPost" />
+        </button>
+        <button type="button" className="latest-own-open"
+          aria-label={`Open your latest post${post.text ? `: ${post.text}` : ""}`}
+          onClick={onOpen} data-component="LatestOwnPost">
+          <span className="latest-own-body" data-component="LatestOwnPost">
+            <span className="latest-own-text" data-component="LatestOwnPost">{text}</span>
+            {meta ? <small className="latest-own-meta" data-component="LatestOwnPost">{meta}</small> : null}
           </span>
-        ) : null}
-      </button>}
+          {media ? (
+            <span className="latest-own-thumb" data-latest-thumb data-component="LatestOwnPost">
+              <img src={gridImageSrc(post)} alt="" width={47} height={47} loading="lazy" decoding="async" />
+              {video ? <svg className="latest-own-play" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M5 2.5v11l8-5.5z" /></svg> : null}
+            </span>
+          ) : null}
+        </button>
+      </div>}
     </section>
   );
 }

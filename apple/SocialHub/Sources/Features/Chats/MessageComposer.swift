@@ -4,7 +4,10 @@
 // fade, 200 ms) and eases out (160 ms). Reduce Motion: no movement. Guests see the attach
 // button dimmed; tapping it shows "Create an account to send files".
 //
-// Web counterparts: frontend/src/lib/components/MessageComposer.tsx, MessageComposer.css
+// "@" opens the space and event picker above the field (docs/specs/chat-mentions.md, MentionViews.swift).
+//
+// Web counterparts: frontend/src/lib/components/MessageComposer.tsx, MessageComposer.css,
+// frontend/src/lib/chat-mentions.ts
 import AVFoundation
 import Combine
 import PhotosUI
@@ -17,6 +20,10 @@ struct MessageComposer: View {
     @Environment(\.reducedMotion) private var reduced
     let onSend: (String, ChatLinkPreview?) -> Void
     let onSticker: (MessageSticker) -> Void
+    /// Spaces and events for the "@" picker, searched on this device; nil: no picker (requests).
+    var mentionCandidates: ((String) -> (spaces: [ChatMentionCandidate], events: [ChatMentionCandidate]))? = nil
+    /// A text naming spaces or events (web `onSend` with `mentions`).
+    var onSendMentions: ((String, ChatLinkPreview?, [ChatMention]) -> Void)? = nil
     /// Files are for accounts only: the attach button stays visible but dimmed and explains why.
     var attachLockedReason: String? = nil
     /// Live accounts: the picked file is sent with the text (instead of the local note).
@@ -40,6 +47,18 @@ struct MessageComposer: View {
     @State private var cameraRequest: ChatCameraRequest?
 
     @State private var draft = ""
+    // "@" mentions: what was picked, the highlighted row, and the draft the picker was closed for.
+    @State private var chosenMentions: [ChatMention] = []
+    @State private var mentionActive = 0
+    @State private var mentionDismissed: String?
+    private var mentionQuery: (prefix: String, query: String)? {
+        guard mentionCandidates != nil, mentionDismissed != draft, live == nil, voice == nil else { return nil }
+        return ChatMentions.query(in: draft, picked: chosenMentions.map(\.name))
+    }
+    private var mentionResults: (spaces: [ChatMentionCandidate], events: [ChatMentionCandidate])? {
+        mentionQuery.flatMap { query in mentionCandidates?(query.query) }
+    }
+    private var mentionRows: [ChatMentionCandidate] { mentionResults.map { $0.spaces + $0.events } ?? [] }
     @State private var linkTask: Task<Void, Never>?
     @State private var richLink: (url: URL, preview: ChatLinkPreview)?
     @State private var linkFailed = false
@@ -106,6 +125,24 @@ struct MessageComposer: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if let query = mentionQuery, let results = mentionResults {
+                MentionPicker(query: query.query, spaces: results.spaces, events: results.events,
+                              active: min(mentionActive, max(0, results.spaces.count + results.events.count - 1)),
+                              onPick: pickMention)
+                    .padding(.bottom, 7.2)
+                    .transition(.opacity)
+            } else if !draftMentions.isEmpty {
+                // The picked spaces and events (web `.mention-composer-chips`).
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 5.6) {
+                        ForEach(draftMentions) { MentionCard(mention: $0).fixedSize() }
+                    }
+                }
+                .padding(.bottom, 7.2)
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel("Mentioned")
+                .accessibilityIdentifier("mention-draft")
+            }
             if let url = draftLink { draftLinkControls(url).padding(.bottom, 7.2) }
             if !mediaItems.isEmpty || !fileItems.isEmpty {
                 mediaRow.padding(.bottom, 8)
@@ -336,12 +373,26 @@ struct MessageComposer: View {
                 .padding(.vertical, 8.8)
                 .padding(.horizontal, 9.6)
                 .frame(minHeight: 37.6)
-                .onKeyPress(keys: [.return], phases: .down) { press in
+                .onKeyPress(keys: [.return, .tab], phases: .down) { press in
+                    // The "@" picker: Enter or Tab picks the highlighted row.
+                    if mentionQuery != nil, !mentionRows.isEmpty, !press.modifiers.contains(.shift) {
+                        pickMention(mentionRows[min(mentionActive, mentionRows.count - 1)])
+                        return .handled
+                    }
+                    if press.key == .tab { return .ignored }
                     // Hardware keyboards: Enter sends, Shift + Enter makes a new line.
                     if press.modifiers.contains(.shift) { return .ignored }
                     submit()
                     return .handled
                 }
+                .onKeyPress(keys: [.upArrow, .downArrow, .escape], phases: .down) { press in
+                    guard mentionQuery != nil else { return .ignored }
+                    if press.key == .escape { mentionDismissed = draft; return .handled }
+                    guard !mentionRows.isEmpty else { return .ignored }
+                    mentionActive = (mentionActive + (press.key == .downArrow ? 1 : -1) + mentionRows.count) % mentionRows.count
+                    return .handled
+                }
+                .onChange(of: draft) { _, _ in mentionActive = 0 }
                 .accessibilityLabel("Message")
                 .accessibilityIdentifier("message-field")
             emojiToggle
@@ -850,14 +901,38 @@ struct MessageComposer: View {
             onSendFile(draft.trimmingCharacters(in: .whitespacesAndNewlines), attachmentURL)
         } else {
             guard let text = ChatMessages.compose(draft: draft, attachment: attachment) else { return }
-            onSend(text, richLink?.url == draftLink ? richLink?.preview : nil)
+            let mentions = ChatMentions.inText(text, chosenMentions)
+            if let onSendMentions, !mentions.isEmpty {
+                onSendMentions(text, richLink?.url == draftLink ? richLink?.preview : nil, mentions)
+            } else {
+                onSend(text, richLink?.url == draftLink ? richLink?.preview : nil)
+            }
         }
+        chosenMentions = []
+        mentionDismissed = nil
         clearLinkPreview()
         draft = ""
         attachment = nil
         attachmentURL = nil
         // With the panel open, stay in the panel (no keyboard jump).
         if !panelOpen { focused = true }
+    }
+
+    // MARK: "@" mentions
+
+    private var draftMentions: [ChatMention] {
+        mentionCandidates == nil ? [] : ChatMentions.inText(draft, chosenMentions)
+    }
+
+    /// Replaces "@query" with "@Name " and remembers the snapshot for sending.
+    private func pickMention(_ candidate: ChatMentionCandidate) {
+        guard let query = mentionQuery else { return }
+        Haptics.tap()
+        chosenMentions.removeAll { $0.key == candidate.mention.key }
+        chosenMentions.append(candidate.mention)
+        draft = ChatMentions.insert(candidate.mention.name, prefix: query.prefix)
+        mentionActive = 0
+        focused = true
     }
 
     // MARK: Chosen photos and videos

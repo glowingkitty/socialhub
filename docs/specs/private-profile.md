@@ -244,6 +244,69 @@ web `lib/about-story.ts`, `components/OwnStory.tsx`, `components/StoryView.tsx`,
 `crates/socialhub-server/tests/about_story.rs`, `frontend/tests/flows/about-story.spec.ts`,
 `frontend/tests/real/about-story.spec.ts`, `AboutStoryTests.swift`, `AboutStoryUITests.swift`.
 
+## QR connect and self-heal (Marco, 6 Dec 2026)
+
+A real QR connect left both people with half a profile: the scanner had the name (from the QR key)
+but no picture or About me, and the code owner saw "Someone 19d8". Causes and fixes:
+
+- **Stale vault after the PQ identity**: an account gets its post-quantum identity on one device;
+  its other devices kept opening their journal with the vault from before, so every hybrid (v2)
+  card or grant to the account failed to open, silently. The first card sync of every app start
+  now re-reads the bundle and reopens the vault with the master key
+  (`Client::refresh_pq_vault`); an account still without a PQ identity gets one there.
+- **Stale own picture keys**: the same start-up heal re-reads the own private picture and
+  background from the encrypted owner record (another device may have replaced them).
+- **One fresh card per heal generation** (`CARD_HEAL` in peer_cards.rs): every device sends each
+  peer a new card once after updating, because a peer that could not open an earlier card can't
+  ask for one. Receivers reopen every stored card on each sync, so existing connections heal
+  without reconnecting.
+- **QR key kept at preview**: `connection_preview` (the app's scan) keeps the profile key like
+  `private_profile_fetch`, so About me opens right after the scan. Apple retries a failed read
+  after 30 s (web already did).
+- **Met keys**: see posting.md "Connecting".
+- **Guests read what is shared with them** (Marco: the guest scanner saw the generated placeholder
+  instead of the private picture): the media route refused every guest read except chat media,
+  and every post route needed an account. Guests now read like accounts, under the same per-object
+  rules: a private picture or background only for an active connection of its owner, a post only
+  with a current audience grant (`media.rs readable`, `social.rs` post reads and `/posts/likes`).
+  Guests still cannot upload, post, comment or like.
+- **Picture keys in the QR record**: the record sealed under `K` carries, beside `shared`, the
+  private picture and background manifests (`media`, the same manifests the peer card carries;
+  older apps read only `shared`). The scanner keeps them at preview, so the picture and
+  background decrypt the moment the scan is redeemed, before the owner's peer card arrives. The
+  owner's app reseals the record before every code when the picture changed
+  (`sync_qr_media`). Anyone holding `K` already sees the QR photo; the full-size bytes still
+  need an active connection on the server.
+- **The share (profile) link stays public**: someone who arrives by profile link and starts a
+  chat is not a connection, so none of the above applies to them (no private name, About me,
+  picture, background or met posts) until the owner uses "Share my private profile".
+- **Fast connect**: `connection_redeem` sends a card to the new connection only (one round trip)
+  instead of a full card sync; grants and cards to everyone else follow on the next sync, within
+  seconds. The scan sheet shows who was scanned (QR photo and private name) as soon as the preview
+  decrypts, with "Connecting…", on web and Apple. Timings (`tests/connect_timing.rs`, release,
+  local server plus 120 ms per round trip, a new guest scanning an account): until the profile
+  opens 2.2 s → 1.7 s (redeem 6 → 3 round trips); before, About me, picture, background and met
+  posts never showed for a guest; now About me, picture and background show at once and met posts
+  after the owner's next poll (≤ 3 s, the owner's device wraps the met key).
+- Tests: `crates/socialhub-server/tests/met_connection.rs` (guest → account and account →
+  account: name, picture, background, About me, met posts and "where we met" on both sides; the
+  share-link guest sees public data only; the stale-vault device), `tests/connect_timing.rs`,
+  web `frontend/tests/real/met-connection.spec.ts`,
+  Apple `InterestsTests.testAFailedPrivateProfileReadIsRetriedAfterThirtySeconds`.
+
+## Where we met (shared between the two people)
+
+Owner decision, 6 Dec 2026: "where we met" (place, address, city, date) is shared between the two
+connected people, end to end in the pairwise peer card (`meeting_place` plus `meeting_place_at`,
+the edit time in ms). Either side may set or edit it; the latest edit wins (equal times keep the
+local value). A card from an older app (no time) only fills in a place this side never set.
+`peer_cards_sync` returns the agreed place per connection (`meeting_places`), and the contact entry
+linked to that connection (`socialhub-profile` account) follows it: a newer edit from the person
+updates the contact (`contacts_changed: true` tells the apps to reload contacts), and an edit of
+the contact's place is shared with the person. Places saved on contacts before a device ran this
+version stay private notes until edited. Code: `peer_cards.rs` (`merge_meeting_place`),
+`meeting_places.rs`.
+
 ## Revocation
 
 Anyone who ever scanned a QR code (or saw one) keeps `K` and can read every version published

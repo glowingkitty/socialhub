@@ -39,43 +39,63 @@ struct LatestOwnRow: View {
     var body: some View {
         let media = LatestOwnPosts.hasMedia(post)
         let author = model.person(post.authorId)
-        Button {
-            if media { present(post) } else { openText() }
-        } label: {
-            HStack(spacing: 10) {
+        // Two tap targets side by side, together covering the row (web LatestOwnPost.tsx, owner
+        // 6 Dec 2026): the picture opens your profile on its Posts tab, the rest opens the post.
+        HStack(spacing: 0) {
+            Button {
+                model.openPostAuthor(post.authorId)
+            } label: {
                 Avatar(path: author?.avatar, size: Self.avatar, id: author?.id, name: author?.name)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(LatestOwnPosts.rowText(post))
-                        .font(.lexend(14, .medium))
-                        .lineSpacing(0)
-                        .foregroundStyle(theme.ink)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.leading)
-                        .accessibilityIdentifier("latest-own-text")
-                    // Small enough that two lines of text and this one fit the avatar's height.
-                    Text(LatestOwnPosts.meta(post, now: Date()))
-                        .font(.lexend(11))
-                        .foregroundStyle(theme.muted)
-                        .lineLimit(1)
-                        .truncationMode(.tail)
-                        .accessibilityIdentifier("latest-own-meta")
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if media { thumbnail }
+                    .padding(.leading, 9)
+                    .padding(.vertical, 6)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .frame(maxHeight: .infinity)
+                    .contentShape(Rectangle())
             }
-            .padding(.horizontal, 9)
-            .padding(.vertical, 6)
-            .frame(minHeight: Self.avatar + 14)
-            .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(theme.surface))
-            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
-            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
-            .contentShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .buttonStyle(.pressable)
+            .accessibilityLabel("Open your profile")
+            .accessibilityHint("Shows your posts")
+            .accessibilityIdentifier("latest-own-author")
+            Button {
+                if media { present(post) } else { openText() }
+            } label: {
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(LatestOwnPosts.rowText(post))
+                            .font(.lexend(14, .medium))
+                            .lineSpacing(0)
+                            .foregroundStyle(theme.ink)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                            .accessibilityIdentifier("latest-own-text")
+                        Text(LatestOwnPosts.meta(post, now: Date()))
+                            .font(.lexend(11))
+                            .foregroundStyle(theme.muted)
+                            .lineLimit(1)
+                            .truncationMode(.tail)
+                            .accessibilityIdentifier("latest-own-meta")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if media { thumbnail }
+                }
+                .padding(.leading, 10)
+                .padding(.trailing, 9)
+                .padding(.vertical, 6)
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel("Open your latest post" + (post.text.isEmpty ? "" : ": " + post.text))
+            .accessibilityValue(LatestOwnPosts.meta(post, now: Date()))
+            .accessibilityIdentifier("latest-own-row")
         }
-        .buttonStyle(.pressable)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(minHeight: Self.avatar + 14)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+        .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
         .modifier(OwnPostHighlight(active: model.publishedPostID == post.id, radius: 18))
-        .accessibilityLabel("Open your latest post" + (post.text.isEmpty ? "" : ": " + post.text))
-        .accessibilityValue(LatestOwnPosts.meta(post, now: Date()))
-        .accessibilityIdentifier("latest-own-row")
+        .accessibilityElement(children: .contain)
         .postViewerPresentation(item: $viewing) { item in
             PostMediaViewer(posts: [item], initialIndex: 0, close: { present(nil) })
                 .environment(model)

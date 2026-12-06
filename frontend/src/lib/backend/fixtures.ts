@@ -5,7 +5,7 @@ import { putPhoto } from "../photo-store";
 import { fixtureQuota } from "../post-quota";
 import { curatedFor, demoTagCheck, normalizeTag, splitInterests } from "../interests";
 import { shareUrl } from "../share-link";
-import { inviteUrl } from "../invite-link";
+import { profileLinkUrl } from "../profile-link";
 import { demoRejected, rejectDemoRequest, restoreDemoRequest } from "../demo-requests";
 import { shortPostLink } from "../post-share-route";
 import { demoShareToken } from "../shared-post";
@@ -50,23 +50,23 @@ export const fixtureBackend: Backend = {
   get profileBackgrounds() { return testProfileMediaEnabled() ? testProfileBackgrounds : undefined; },
   savedWhere: "in this browser",
   deletedWhere: "from this browser",
-  // Demo invite link on a reserved example domain; requests are fixtures (lib/demo-requests.ts).
+  // Demo profile link on a reserved example domain (docs/specs/profile-links.md).
+  profileLinks: {
+    available: () => true,
+    async own(reset = false) {
+      if (reset) demoInvite.version += 1;
+      const code = `demo${String(demoInvite.version).padStart(39, "0")}`;
+      return profileLinkUrl({ id: "~me", code, fingerprint: "" }, "https://socialhub.example");
+    },
+    async chat() {
+      throw new Error("Profile links open in the live app.");
+    },
+    async shareProfile() {
+    },
+  },
+  // Requests are fixtures (lib/demo-requests.ts).
   invites: {
     available: () => true,
-    async link(reset = false) {
-      if (reset) demoInvite.version += 1;
-      const token = `demo${String(demoInvite.version).padStart(39, "0")}`;
-      return {
-        url: inviteUrl({ token, fingerprint: "0".repeat(64), name: demo.me.privateName || demo.me.name.split(" ")[0] }, "https://socialhub.example"),
-        expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(),
-      };
-    },
-    async inspect() {
-      throw new Error("Invite links open in the live app.");
-    },
-    async send() {
-      throw new Error("Invite links open in the live app.");
-    },
     async reject(id) {
       rejectDemoRequest(id);
     },

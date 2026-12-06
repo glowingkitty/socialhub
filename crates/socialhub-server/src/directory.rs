@@ -56,7 +56,7 @@ pub fn router() -> Router<AppState> {
 }
 
 /// The signed-in or guest device behind the request, if it sent a session.
-async fn viewer(s: &AppState, h: &HeaderMap) -> Result<Option<Account>> {
+pub(crate) async fn viewer(s: &AppState, h: &HeaderMap) -> Result<Option<Account>> {
     if h.get("authorization").is_none() {
         return Ok(None);
     }
@@ -271,6 +271,27 @@ async fn one(
         .fetch_optional(&s.pool)
         .await?;
     Ok(Json(row.ok_or_else(ApiError::unavailable)?.view(true)))
+}
+
+/// A person's public profile reached through their profile link (docs/specs/profile-links.md):
+/// like [`one`], with the receiving keys, but also when they hide from People discovery (the link
+/// is their own choice to share). Blocks either way, suspended and synthetic accounts (for
+/// real viewers) still give `None`. No rate limit here: the caller checks its own.
+pub(crate) async fn linked(s: &AppState, viewer: Option<&str>, id: &str) -> Result<Option<Value>> {
+    let query = SELECT.replacen(
+        "AND a.discovery_listed",
+        "AND (a.discovery_listed OR a.id = $5)",
+        1,
+    );
+    let row: Option<Row> = sqlx::query_as(&format!("{query} WHERE entry.id = $5"))
+        .bind(viewer)
+        .bind(None::<f64>)
+        .bind(None::<f64>)
+        .bind(s.now())
+        .bind(id)
+        .fetch_optional(&s.pool)
+        .await?;
+    Ok(row.map(|r| r.view(true)))
 }
 
 fn own_view(a: &Account) -> Value {

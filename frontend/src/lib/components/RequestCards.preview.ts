@@ -8,7 +8,7 @@ const record = (kind: string) => (request: { id: string }) => {
 };
 const photo = avatarSrc(people.find((p) => p.id === 'amina')!);
 const requests = [
-  { id: 'r1', personId: 'acct:a1', name: 'Amina', avatar: photo, photo, via: 'link' },
+  { id: 'r1', personId: 'acct:a1', name: 'Amina', avatar: photo, photo, via: 'qr' },
   { id: 'r2', personId: 'acct:a2', name: 'Mika', avatar: '', via: 'qr' },
   { id: 'r3', personId: 'acct:a3', name: 'Sam', avatar: '' },
 ];

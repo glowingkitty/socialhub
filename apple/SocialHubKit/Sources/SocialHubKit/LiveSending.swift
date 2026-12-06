@@ -16,10 +16,12 @@ struct PendingSend: Equatable, Sendable {
     var replyTo: String?
     var linkPreview: ChatLinkPreview?
     var sticker: MessageSticker?
+    /// Spaces and events named with "@" (docs/specs/chat-mentions.md).
+    var mentions: [ChatMention] = []
 
     static func == (a: PendingSend, b: PendingSend) -> Bool {
         a.chatId == b.chatId && a.message == b.message && a.file?.name == b.file?.name && a.file?.bytes == b.file?.bytes
-            && a.replyTo == b.replyTo && a.linkPreview == b.linkPreview && a.sticker == b.sticker
+            && a.replyTo == b.replyTo && a.linkPreview == b.linkPreview && a.sticker == b.sticker && a.mentions == b.mentions
     }
 }
 
@@ -70,6 +72,7 @@ extension LiveSession {
         if case .object(var object) = args {
             if let file = pending.file { object["filename"] = .string(file.name) }
             if let sticker = pending.sticker { object["sticker"] = ["id": .string(sticker.id), "alt": .string(sticker.alt)] }
+            if !pending.mentions.isEmpty { object["mentions"] = .array(pending.mentions.map(\.wire)) }
             args = .object(object)
         }
         do {
@@ -79,7 +82,8 @@ extension LiveSession {
             // Not an error for the person: it goes out (same id) once this device was added.
             pendingSends.removeAll { $0.message.id == id }
             if let index = chats.firstIndex(where: { $0.id == chatId }) { chats[index].messages.removeAll { $0.id == id } }
-            queueSend(pending.message.text, in: chatId, replyTo: pending.replyTo, linkPreview: pending.linkPreview, id: id)
+            queueSend(pending.message.text, in: chatId, replyTo: pending.replyTo, linkPreview: pending.linkPreview,
+                      mentions: pending.mentions, id: id)
             return
         } catch {
             setUpload(id, MessageUpload(phase: .failed, error: CoreErrors.message(error, fallback: "Couldn’t send the message.")))

@@ -10,6 +10,7 @@
 //!   gives `409 message_request_waiting`.
 //! - Recipients who turned requests off, who blocked the sender or were blocked by them, and
 //!   suspended recipients all answer the same `403 message_requests_off`.
+//! - They arrive quietly: no push, no email and no in-app banner (owner, 6 Dec 2026).
 //! - Accepting does not connect the two; it allows their 1:1 chat ([`accepted_pair`]).
 //! - Blocking ends a connection between the two (like a disconnect, with key rotation),
 //!   silently declines pending requests either way, keeps the blocked person's 1:1 messages and
@@ -18,7 +19,6 @@
 use crate::{
     api::ApiJson,
     error::{ApiError, Result},
-    invite_links::Notice,
     limits::{self, ClientIp},
     security::{current, current_device, opaque_id},
     state::AppState,
@@ -35,7 +35,6 @@ use sqlx::PgConnection;
 
 /// Largest sealed message (base64 characters): 500 characters of text, padded, fit easily.
 pub const MESSAGE_CHARS: usize = 4096;
-pub const SUBJECT: &str = "You have a new message request";
 
 pub fn router() -> Router<AppState> {
     Router::new()
@@ -46,24 +45,6 @@ pub fn router() -> Router<AppState> {
         .route("/message-requests/{id}/chat", put(chat))
         .route("/blocks", get(blocks).post(block))
         .route("/blocks/{id}", delete(unblock))
-}
-
-pub const NOTICE: Notice = Notice {
-    push_flag: "message_request",
-    apns_kind: "message_request",
-    subject: SUBJECT,
-    email_column: "message_requests",
-    email_body,
-};
-/// The email names no one.
-pub fn email_body(product: &str, web_url: &str) -> String {
-    format!(
-        "Someone you haven't met wants to message you on {product}.\n\nOpen People to read their \
-         first message and accept or decline it: {web}/#people\n\nYou get this email because no \
-         {product} app is installed on your devices. You can turn these emails off in Settings → \
-         Email notifications, and message requests in Settings → Privacy and security.\n",
-        web = web_url.trim_end_matches('/')
-    )
 }
 
 /// Whether the pair has an accepted message request (either direction): their 1:1 chat is
@@ -195,7 +176,8 @@ async fn send(
         e => e.into(),
     })?;
     tx.commit().await?;
-    crate::invite_links::notify(&s, &d.recipient_id, NOTICE);
+    // Requests arrive quietly (owner, 6 Dec 2026): no push, no email, no banner; they wait at
+    // the top of People until the recipient accepts or ignores them.
     Ok(Json(json!({"id": d.id, "state": "pending"})))
 }
 
@@ -467,16 +449,4 @@ async fn blocks(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
     .fetch_all(&s.pool)
     .await?;
     Ok(Json(json!({"blocked": ids})))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_email_names_no_one() {
-        let body = email_body("SocialHub", "https://app.example.org/");
-        assert!(body.contains("https://app.example.org/#people"));
-        assert!(!SUBJECT.contains("from"));
-    }
 }

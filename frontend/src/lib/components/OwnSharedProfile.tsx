@@ -4,6 +4,7 @@ import { notify, type ContactDraft } from "#lib/demo";
 import { MESSENGER_FIELDS, messengerCaption, messengerEntries, withMessenger, withoutMessenger, type MessengerEntry, type MessengerField } from "#lib/private-messengers";
 import type { CoreAccount, PublicLink, SharedProfile } from "#lib/backend/types";
 import type { LinkedAccount } from "#lib/types";
+import { socialProfilePlatform } from "#lib/contact-links";
 import { isPublic, publicLinkOf, type OwnProfileApi } from "#lib/own-profile";
 import { ownPublic } from "#lib/public-directory";
 import { useStore } from "#lib/store";
@@ -16,12 +17,17 @@ const icon = (field: MessengerField): IconPlatform =>
 const fieldLabel = (field: MessengerField) => MESSENGER_FIELDS.find(({ id }) => id === field)!.label;
 
 const toLinked = (accounts: CoreAccount[] = []): LinkedAccount[] => accounts.map((account, index) => ({
-  id: account.id ?? `own-${index}`, platform: account.platform as LinkedAccount["platform"], kind: account.kind ?? "", raw: account.raw,
+  id: account.id ?? `own-${index}`,
+  // Bluesky, Mastodon, LinkedIn and TikTok are stored as `link` with their kind (see `toCore`).
+  platform: (account.platform === "link" ? socialProfilePlatform(account.kind ?? "") ?? "link" : account.platform) as LinkedAccount["platform"],
+  kind: account.kind ?? "", raw: account.raw,
   href: account.href ?? null, label: account.label ?? account.raw, addedAt: "", via: "typed",
   ...(account.handle ? { handle: account.handle } : {}), ...(account.phone ? { phone: account.phone } : {}),
 }));
+// The core knows only its own platforms (contact_model::validate_account): a Bluesky, Mastodon,
+// LinkedIn or TikTok profile is stored as `link` with its kind, like saved contacts.
 const toCore = (accounts: LinkedAccount[]): CoreAccount[] => accounts.map(({ platform, kind, raw, href, label, handle, phone }) =>
-  Object.fromEntries(Object.entries({ platform, kind, raw, href: href ?? undefined, label, handle, phone }).filter(([, value]) => value !== undefined)) as unknown as CoreAccount);
+  Object.fromEntries(Object.entries({ platform: socialProfilePlatform(kind) ? "link" : platform, kind, raw, href: href ?? undefined, label, handle, phone }).filter(([, value]) => value !== undefined)) as unknown as CoreAccount);
 
 /** Links open in a new tab; tel:, mailto: and app links in place. */
 const external = (href: string) => /^https?:/i.test(href);

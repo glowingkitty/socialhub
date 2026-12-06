@@ -187,13 +187,21 @@ final class AppModel: DemoStateHolder {
     /// `verification.replaced`); a restore is running (web `verification.restoring`).
     var verificationPictureReplaced = false
     var restoringPreviousPicture = false
-    /// An invite link the app opened (docs/specs/invite-links.md): kept in memory only, never
-    /// logged; the invite sheet shows while it is set (Features/Guest/InviteSheet.swift).
     var connectionScan: ConnectionQR.Code?
     var contactMedia: ContactMediaSelection?
     var visibleProfileMedia: VisibleProfileMedia?
     var profilePictureOrigin: CGRect?
+    /// A contact invite link the app opened (docs/specs/invite-links.md): kept in memory only,
+    /// never logged; the invite sheet shows while it is set (Features/Guest/InviteSheet.swift).
     var inviteLink: InviteLink?
+    /// A profile link the app opened (docs/specs/profile-links.md): its code stays in memory only,
+    /// never logged; the profile opens and Message starts a chat at once
+    /// (Features/Profile/AppModel+ProfileLinks.swift).
+    var profileLink: ProfileLink?
+    /// The name sheet for Message on that profile without an identity on this device (person id).
+    var profileLinkSheet: String?
+    /// Bumped when you share your private profile from a link chat (its button reads UserDefaults).
+    var profileSharedVersion = 0
     /// A group invite link the app opened (docs/specs/group-invite-links.md): kept in memory only,
     /// never logged; the join sheet shows over Chats while it is set
     /// (Features/Chats/GroupJoinSheet.swift).
@@ -201,7 +209,7 @@ final class AppModel: DemoStateHolder {
     /// UI tests: a fixed join-sheet state (`-SHGroupJoinPreview signedIn|waiting|expired`;
     /// web GroupJoinPanel preview variants).
     var groupJoinPreview: String?
-    /// The fixture demo's invite link version and email setting (web fixtures.ts `demoInvite`).
+    /// The fixture demo's profile link version and email setting (web fixtures.ts `profileLinks`).
     var demoInviteVersion = 1
     var demoEmailRequests = true
     /// The public People directory (docs/specs/message-requests.md; Features/People/AppModel+Directory.swift):
@@ -218,7 +226,6 @@ final class AppModel: DemoStateHolder {
     /// (Features/People/AppModel+MessageRequests.swift).
     var demoMessageOutgoing: [MessageRequest] = []
     var demoDiscovery = DiscoverySettings()
-    var demoEmailMessageRequests = true
     /// Live mode: one person's posts page (web ProfilePage `authorPosts`), by person id.
     var authorPosts: [String: [Post]] = [:]
     /// Events and projects (Features/Events/AppModel+Items.swift): covers and photos of items
@@ -474,7 +481,14 @@ final class AppModel: DemoStateHolder {
             if section != .chats { select(.chats) }
             return
         }
-        // `/i/<token>#f=<fingerprint>&n=<name>`: someone's invite link (docs/specs/invite-links.md);
+        // `/u/<id>#c=<code>&f=<fingerprint>` (and old `/i/<code>` links): someone's profile link
+        // (docs/specs/profile-links.md); their public profile opens in People, no sign-up wall
+        // (web captureProfileLink + startProfileVisit).
+        if let link = ProfileLinks.parse(url) {
+            openProfileLinkURL(link)
+            return
+        }
+        // `/i/<token>#f=<fingerprint>&n=<name>&a=1`: a contact invite (docs/specs/invite-links.md);
         // the invite sheet opens over People (web captureInviteLink → `/#people`).
         if let link = InviteLinks.parse(url) {
             inviteLink = link

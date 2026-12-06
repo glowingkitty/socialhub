@@ -47,6 +47,7 @@ import type { PushTestWire } from "../push-test";
 import { videoMinutes, type PostQuota } from "../post-quota";
 import { shareUrl } from "../share-link";
 import { inviteUrl } from "../invite-link";
+import { profileLinkUrl } from "../profile-link";
 import { sharedAuthor } from "../shared-post";
 import { localProfile, requireLocalProfile, setLocalName, setLocalUsername, type ProfileReason } from "../local-profile";
 import { displayName, pollSocial, social, startSocial, stopSocial, type MessageRequest, type PendingRequest } from "../social";
@@ -118,8 +119,11 @@ const publicName = (id: string) => {
   const key = personId(id);
   return demo.people.find((p) => p.id === key && p.publicDirectory && !p.connected)?.name || requestNames.get(key);
 };
+// Names from end-to-end encrypted peer cards (social.names, from `peer_cards_sync`): a chat's
+// member list doesn't carry them, so someone who wrote through your profile link (not a
+// connection) would otherwise show as "Someone".
 const peerName = (person: CorePerson) =>
-  person.private_name || displayName(person.id, person.card_name || publicName(person.id) || person.username || person.group_name);
+  person.private_name || displayName(person.id, person.card_name || social.names[person.id] || publicName(person.id) || person.username || person.group_name);
 
 function displayPerson(person: CorePerson) {
   rememberIdentityKey(personId(person.id), person.signing_public_key);
@@ -646,11 +650,17 @@ export async function refreshFeed() {
 type ChatRecord = {
   id: string; kind?: "direct" | "group"; members: CorePerson[]; name?: string | null; photo?: boolean; photo_ai?: boolean;
   version?: number | null; admins?: string[]; owner_id?: string; live_state?: string;
+  /** Profile link chats (docs/specs/profile-links.md). */
+  link?: "received" | "sent" | null;
 };
 type ChatMessage = {
   id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string; system?: GroupEvent | null;
+  /** Disappearing messages (docs/specs/disappearing-messages.md): when it vanishes (RFC 3339). */
+  expires_at?: string | null;
   sequence?: number; reply_to?: string; forwarded?: boolean; message_request?: boolean; edited?: boolean; edited_at?: number; deleted?: boolean; pinned_at?: number;
   link_preview?: import("../types").LinkPreview | null;
+  /** Spaces and events named with "@" (core snapshot, snake_case). */
+  mentions?: { kind: "space" | "event"; id: string; name: string; starts_at?: string; area?: string }[] | null;
   can_edit?: boolean; can_delete?: boolean; reactions?: import("../types").MessageReaction[]; media_expiry?: import("../types").MessageExpiry;
   call?: { media: "audio" | "video"; outcome: CallRecord["outcome"]; seconds: number; caller: string } | null;
   /** A call's transcript (core `call_transcript_ok`): speakers are account ids. */
@@ -731,14 +741,16 @@ async function applyChat(chat: ChatRecord, photo?: string | null) {
     }
     : undefined;
   const title = group?.name || peers.map(peerName).join(", ") || "Group";
+  const link = chat.kind !== "group" && (chat.link === "received" || chat.link === "sent") ? chat.link : undefined;
   const existing = demo.conversations.find((entry) => entry.id === chat.id);
   if (existing) {
+    if (existing.link !== link) existing.link = link;
     if (existing.personIds.join() !== personIds.join()) existing.personIds = personIds;
     if (existing.title !== title) existing.title = title;
     if (JSON.stringify(existing.group) !== JSON.stringify(group)) existing.group = group;
     return;
   }
-  demo.conversations.push({ id: chat.id, personIds, title, unread: 0, messages: [], ...(group ? { group } : {}) });
+  demo.conversations.push({ id: chat.id, personIds, title, unread: 0, messages: [], ...(group ? { group } : {}), ...(link ? { link } : {}) });
 }
 const chatInfo = (id: string) => core<ChatRecord>("group_info", { id });
 
@@ -933,6 +945,8 @@ async function readChat(id: string) {
     sequence: message.sequence,
     replyTo: message.reply_to ?? undefined,
     linkPreview: message.link_preview ?? undefined,
+    ...(message.mentions?.length ? { mentions: message.mentions.map((m) => ({ kind: m.kind, id: m.id, name: m.name,
+      ...(m.starts_at ? { startsAt: m.starts_at } : {}), ...(m.area ? { area: m.area } : {}) })) } : {}),
     forwarded: message.forwarded ?? undefined,
     messageRequest: message.message_request ?? undefined,
     edited: message.edited ?? undefined,
@@ -957,6 +971,7 @@ async function readChat(id: string) {
       })),
     } : {}),
     ...(message.created_at ? { sentAt: message.created_at } : {}),
+    ...(message.expires_at ? { expiresAt: message.expires_at } : {}),
     ...(message.sticker && (ownSticker(message.sticker) ?? stickerById(message.sticker.id)) ? { sticker: ownSticker(message.sticker) ?? stickerById(message.sticker.id) } : {}),
     ...(message.call ? { call: { media: message.call.media, outcome: message.call.outcome, seconds: message.call.seconds ?? 0, outgoing: message.call.caller === session.status?.account?.id } } : {}),
     ...(message.call_transcript ? {
@@ -984,6 +999,9 @@ async function readChat(id: string) {
     // A rename, photo, membership or role change: refresh the group's details.
     if (chat.group && fresh.some((message) => message.system)) await applyChat(await chatInfo(id)).catch(() => {});
   }
+  // Disappearing messages: the chat's setting (first load, or after a change line).
+  if (!loadedChats.has(id) || messages.some((message) => message.system?.type === "timer" && !known.some((old) => old.id === message.id)))
+    await readDisappearing(id).catch(() => {});
   loadedChats.add(id);
   await readReceipts(chat).catch(() => {});
 }
@@ -1006,6 +1024,15 @@ async function readReceipts(chat: Conversation) {
     others: (wire.others ?? []).map((o) => ({ id: personId(o.id), delivered: o.delivered, read: o.read })),
   };
   if (JSON.stringify(chat.receipts) !== JSON.stringify(next)) chat.receipts = next;
+}
+
+/** Disappearing messages (docs/specs/disappearing-messages.md): the setting from the core. */
+async function readDisappearing(id: string) {
+  const chat = demo.conversations.find((entry) => entry.id === id);
+  if (!chat) return;
+  const timer = await core<{ seconds: number; can_change: boolean }>("chat_disappearing", { chat: id });
+  if ((chat.disappearing ?? 0) !== timer.seconds) chat.disappearing = timer.seconds || undefined;
+  if (chat.disappearingCanChange !== timer.can_change) chat.disappearingCanChange = timer.can_change;
 }
 
 // ---- group chats (docs/specs/group-chats.md): the core does the MLS and the sealing ---------
@@ -1322,7 +1349,7 @@ function requestView(row: CoreRequest): PendingRequest {
   return { id: row.id, personId: id, name, avatar: photo || avatarSrc({ id, name, avatar: known?.avatar ?? "" }), photo: photo || undefined, via: row.via ?? undefined };
 }
 type CoreEmail = { connection_requests: boolean; message_requests?: boolean; native_app: boolean };
-const emailView = (r: CoreEmail) => ({ connectionRequests: r.connection_requests, messageRequests: r.message_requests ?? true, nativeApp: r.native_app });
+const emailView = (r: CoreEmail) => ({ connectionRequests: r.connection_requests, nativeApp: r.native_app });
 
 /** A core `message_requests` row as presentation state (docs/specs/message-requests.md). */
 interface CoreMessageRequest {
@@ -1360,7 +1387,9 @@ const socialSource = {
     };
   },
   async names() {
-    const synced = await core<{ names: Record<string, string>; private_names?: Record<string, string>; mutuals?: Record<string, string[]>; meeting_places?: Record<string, import("../types").MeetingPlace>; private_image_versions?: Record<string, string> }>("peer_cards_sync");
+    const synced = await core<{ names: Record<string, string>; private_names?: Record<string, string>; mutuals?: Record<string, string[]>; meeting_places?: Record<string, import("../types").MeetingPlace>; private_image_versions?: Record<string, string>; contacts_changed?: boolean }>("peer_cards_sync");
+    // A contact entry linked to a connection took the newer "where we met" from them.
+    if (synced.contacts_changed) await refreshContacts();
     if (session.phase === "signed_in" && await core<boolean>("contact_invites_sync").catch(() => false)) {
       await refreshContacts();
       void syncNow();
@@ -1388,6 +1417,8 @@ const socialSource = {
     if (JSON.stringify(names) !== before) {
       social.names = names;
       await refreshConnections();
+      // Chat titles use the card names too (profile link chats).
+      void refreshChats().catch(() => {});
     }
     return names;
   },
@@ -1817,7 +1848,10 @@ const realBackend: Backend = {
     async authorPosts(personId) {
       const author = personId === "me" ? session.status?.account?.id : personId.startsWith(AUTHOR_PREFIX) ? personId.slice(AUTHOR_PREFIX.length) : undefined;
       if (!author) return [];
-      if (session.phase !== "signed_in") {
+      // A guest who met them by QR reads their met posts too (Marco, 6 Dec 2026); the server
+      // checks the connection and the audience grant per post.
+      const guestOnline = session.phase === "guest" && !!session.status?.guest_online;
+      if (session.phase !== "signed_in" && !guestOnline) {
         // Without an account (a post opened by share link): the author's public posts only.
         const response = await fetch(`${API_URL}/public/authors/${encodeURIComponent(author)}/posts`);
         if (!response.ok) throw new Error("Public posts couldn’t load.");
@@ -2013,20 +2047,6 @@ const realBackend: Backend = {
       await refreshConnections();
       void pollSocial();
     },
-    async link(reset = false) {
-      const link = await core<{ token: string; fingerprint: string; name?: string | null; expires_at: string }>("invite_link", { reset });
-      return { url: inviteUrl({ token: link.token, fingerprint: link.fingerprint, name: link.name ?? demo.me.privateName ?? "" }), expiresAt: link.expires_at };
-    },
-    async inspect(link) {
-      const { peer, connected, pending } = await core<{ peer: CorePerson; connected: boolean; pending: string | null }>("invite_link_inspect", { token: link.token, fingerprint: link.fingerprint });
-      const id = personId(peer.id);
-      rememberIdentityKey(id, peer.signing_public_key);
-      return { personId: id, avatar: avatarSrc({ id, name: link.name, avatar: "" }), connected, pending: !!pending };
-    },
-    async send(link) {
-      await core("invite_link_request", { token: link.token, fingerprint: link.fingerprint });
-      void pollSocial();
-    },
     async reject(id) {
       await core("connection_reject", { id });
       social.incoming = social.incoming.filter((request) => request.id !== id);
@@ -2044,8 +2064,27 @@ const realBackend: Backend = {
     async setEmail(on) {
       return emailView(await core<CoreEmail>("email_settings_set", { connection_requests: on }));
     },
-    async setMessageEmail(on) {
-      return emailView(await core<CoreEmail>("email_settings_set", { message_requests: on }));
+  },
+  profileLinks: {
+    available: () => session.phase === "signed_in",
+    async own(reset = false) {
+      return profileLinkUrl(await core<{ id: string; code: string; fingerprint: string }>("profile_link", { reset }));
+    },
+    async chat(id, link) {
+      // A visitor without an identity gets a guest identity now (name and consent came first).
+      await connectDevice("chat");
+      const existing = demo.conversations.find((chat) => !chat.group && !chat.request && chat.personIds.length === 1 && chat.personIds[0] === id);
+      const started = await core<{ chat_id: string }>("profile_link_chat", {
+        code: link.code,
+        owner_id: link.ownerId ?? id.slice(AUTHOR_PREFIX.length),
+        fingerprint: link.fingerprint,
+        existing: existing?.id ?? "",
+      });
+      await applyChat(await chatInfo(started.chat_id));
+      return started.chat_id;
+    },
+    async shareProfile(id) {
+      await core("share_private_profile", { peer_id: id.slice(AUTHOR_PREFIX.length) });
     },
   },
   connectionCodes: {
@@ -2159,6 +2198,11 @@ const realBackend: Backend = {
   async unblock(id) {
     await core("unblock", { id: id.slice(AUTHOR_PREFIX.length) });
   },
+  async setDisappearing(chatId, seconds) {
+    await core("set_chat_disappearing", { chat: chatId, seconds });
+    await readChat(chatId);
+    await readDisappearing(chatId);
+  },
   chats: {
     refresh: () => refreshChats().then(() => {}),
     async create(id) {
@@ -2190,11 +2234,14 @@ const realBackend: Backend = {
       await core("chat_mute", { id, until });
     },
     read: readChat,
-    async send(id, text, file, replyTo, preview, messageId) {
+    async send(id, text, file, replyTo, preview, mentions, messageId) {
       // Files are for accounts only (the server refuses guest uploads as well).
       if (file && session.phase !== "signed_in") throw new Error("account_required");
       if (file && file.size > 4 * 1024 * 1024) throw new Error("The attachment is larger than 4 MiB.");
-      await core("chat_send", { id, text, filename: file?.name, reply_to: replyTo, link_preview: preview, message_id: messageId }, await file?.arrayBuffer());
+      // Mentions go only inside the encrypted message (docs/specs/chat-mentions.md).
+      const wireMentions = !file && mentions?.length
+        ? mentions.map((m) => ({ kind: m.kind, id: m.id, name: m.name, starts_at: m.startsAt, area: m.area })) : undefined;
+      await core("chat_send", { id, text, filename: file?.name, reply_to: replyTo, link_preview: preview, mentions: wireMentions, message_id: messageId }, await file?.arrayBuffer());
       // You replied: the wait ends here at once (the server agrees on the next refresh), and the
       // core has ended this chat's manual reminder on every device.
       const chat = demo.conversations.find((entry) => entry.id === id);

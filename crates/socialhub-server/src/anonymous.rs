@@ -257,7 +257,7 @@ async fn upgrade(
     let mut tx = s.pool.begin().await?;
     let actor = sqlx::query_as::<_, Account>(
         "UPDATE accounts SET email=$2,username=$3,bundle=$4,revision=revision+1,
-                pq_identity=coalesce(pq_identity,$5)
+                pq_identity=coalesce(pq_identity,$5),share_met_history=true
          WHERE id=$1 AND email IS NULL RETURNING *",
     )
     .bind(&device.id)

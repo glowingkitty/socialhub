@@ -1,0 +1,244 @@
+// Space and event mentions in chats (docs/specs/chat-mentions.md).
+// Web counterpart: frontend/src/lib/chat-mentions.ts; core: crates/socialhub-client-core/src/mentions.rs.
+//
+// Typing "@" in a chat's composer opens a picker of spaces and events searched only on this device.
+// The chosen item becomes "@Name" in the text plus a snapshot (id, name, date or area) that travels
+// inside the encrypted message.
+import Foundation
+
+public struct ChatMention: Codable, Hashable, Identifiable, Sendable {
+    public enum Kind: String, Codable, Sendable { case space, event }
+    public var kind: Kind
+    public var id: String
+    public var name: String
+    /// Events: ISO 8601 start.
+    public var startsAt: String?
+    /// Spaces: city or district; events: the venue.
+    public var area: String?
+
+    public init(kind: Kind, id: String, name: String, startsAt: String? = nil, area: String? = nil) {
+        self.kind = kind; self.id = id; self.name = name; self.startsAt = startsAt; self.area = area
+    }
+
+    /// From the core's projection (`mentions` items, snake_case).
+    public init?(wire: JSONValue) {
+        guard let kind = wire["kind"].text.flatMap(Kind.init(rawValue:)),
+              let id = wire["id"].text, !id.isEmpty,
+              let name = wire["name"].text, !name.isEmpty else { return nil }
+        self.init(kind: kind, id: id, name: name, startsAt: wire["starts_at"].text, area: wire["area"].text)
+    }
+
+    public var wire: JSONValue {
+        var value: [String: JSONValue] = ["kind": .string(kind.rawValue), "id": .string(id), "name": .string(name)]
+        if let startsAt { value["starts_at"] = .string(startsAt) }
+        if let area { value["area"] = .string(area) }
+        return .object(value)
+    }
+
+    /// Stable key for lists (a space and an event may share an id).
+    public var key: String { "\(kind.rawValue):\(id)" }
+}
+
+public struct ChatMentionCandidate: Hashable, Identifiable, Sendable {
+    public var mention: ChatMention
+    /// Saved, going or interested, or been there.
+    public var mine: Bool
+    /// Events that have ended.
+    public var past: Bool
+    /// "Saved", "Been there", "Going", "Interested" or "Ended".
+    public var badge: String?
+    /// Under the name: date and venue (events) or category and area (spaces).
+    public var detail: String
+    public var id: String { mention.key }
+}
+
+public enum ChatMentions {
+    /// At most this many mentions per message (the core drops the rest).
+    public static let maxMentions = 10
+    /// Results per section once something is typed (3 before).
+    public static let pickerLimit = 6
+
+    /// The "@query" being typed at the end of the text: the text before "@" and the query.
+    /// "@" starts a word; the query has no line break and at most 40 characters; typing on after a
+    /// picked "@Name " is ordinary text again.
+    public static func query(in text: String, picked: [String] = []) -> (prefix: String, query: String)? {
+        guard let at = text.lastIndex(of: "@") else { return nil }
+        if at > text.startIndex {
+            let before = text[text.index(before: at)]
+            guard before.isWhitespace || "(“\"'".contains(before) else { return nil }
+        }
+        let query = String(text[text.index(after: at)...])
+        guard query.count <= 40, !query.contains("\n"), !query.contains("@"),
+              !(query.first?.isWhitespace ?? false), !query.hasSuffix("  ") else { return nil }
+        if picked.contains(where: { query.count > $0.count && query.hasPrefix($0) }) { return nil }
+        return (String(text[..<at]), query)
+    }
+
+    /// The text with the "@query" at its end replaced by "@Name ".
+    public static func insert(_ name: String, prefix: String) -> String { prefix + "@" + name + " " }
+
+    /// The chosen mentions still named in the text, without duplicates.
+    public static func inText(_ text: String, _ chosen: [ChatMention]) -> [ChatMention] {
+        var kept: [ChatMention] = []
+        for mention in chosen where text.contains("@" + mention.name) && !kept.contains(where: { $0.key == mention.key }) {
+            kept.append(mention)
+            if kept.count == maxMentions { break }
+        }
+        return kept
+    }
+
+    /// 0 name starts with it, 1 a word does, 2 the name contains it, 3 another field does.
+    static func matchRank(_ query: String, name: String, others: [String?]) -> Int? {
+        let needle = SearchText.fold(query.trimmingCharacters(in: .whitespaces))
+        if needle.isEmpty { return 0 }
+        let folded = SearchText.fold(name)
+        if folded.hasPrefix(needle) { return 0 }
+        let separators = CharacterSet(charactersIn: " -–·,/&")
+        if folded.components(separatedBy: separators).contains(where: { $0.hasPrefix(needle) }) { return 1 }
+        if folded.contains(needle) { return 2 }
+        return others.contains(where: { ($0.map(SearchText.fold) ?? "").contains(needle) }) ? 3 : nil
+    }
+
+    private static func isoFormatter(fractional: Bool = false) -> ISO8601DateFormatter {
+        let formatter = ISO8601DateFormatter()
+        if fractional { formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds] }
+        return formatter
+    }
+
+    public static func date(_ value: String?) -> Date? {
+        guard let value else { return nil }
+        if let date = isoFormatter().date(from: value) ?? isoFormatter(fractional: true).date(from: value) { return date }
+        if value.range(of: #"^\d{4}-\d{2}-\d{2}$"#, options: .regularExpression) != nil {
+            return isoFormatter().date(from: value + "T00:00:00Z")
+        }
+        return nil
+    }
+
+    /// "Fri 11 Dec, 18:00", or "Fri 11 Dec" for a date (web `mentionDate`, en-GB).
+    public static func dateLabel(_ startsAt: String?, fallback: String = "", timeZone: TimeZone = .current) -> String {
+        guard let startsAt, let at = date(startsAt) else { return fallback }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.dateFormat = "EEE d MMM"
+        formatter.timeZone = startsAt.count == 10 ? TimeZone(identifier: "UTC") : timeZone
+        let day = formatter.string(from: at)
+        if startsAt.count == 10 { return day }
+        formatter.dateFormat = "HH:mm"
+        return "\(day), \(formatter.string(from: at))"
+    }
+
+    /// What a mention card shows under the name: the date and venue (events) or the area (spaces).
+    public static func detail(_ mention: ChatMention) -> String {
+        if mention.kind == .space { return mention.area ?? "Space" }
+        let parts = [dateLabel(mention.startsAt), mention.area ?? ""].filter { !$0.isEmpty }
+        return parts.isEmpty ? "Event" : parts.joined(separator: " · ")
+    }
+
+    static func spaceArea(_ space: SpaceItem) -> String? {
+        let parts = space.address.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        let area = parts.count >= 2 ? parts.suffix(2).joined(separator: ", ") : (space.city ?? parts.first)
+        return area?.isEmpty == false ? area : nil
+    }
+
+    /// Sample events carry only labels ("Fri, Oct 23", "18:00–21:00"): their start this year.
+    static func labelStart(_ event: EventItem, now: Date) -> String? {
+        let year = Calendar(identifier: .gregorian).component(.year, from: now)
+        let time = event.time.range(of: #"^\d{1,2}:\d{2}"#, options: .regularExpression).map { String(event.time[$0]) } ?? "00:00"
+        let parser = DateFormatter()
+        parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.dateFormat = "EEE, MMM d yyyy HH:mm"
+        guard let at = parser.date(from: "\(event.date) \(year) \(time)") else { return nil }
+        return isoFormatter().string(from: at)
+    }
+
+    /// The snapshot sent for a space.
+    public static func mention(_ space: SpaceItem) -> ChatMention {
+        ChatMention(kind: .space, id: space.id, name: space.title.trimmingCharacters(in: .whitespaces), area: spaceArea(space))
+    }
+
+    /// The snapshot sent for an event.
+    public static func mention(_ event: EventItem, now: Date = Date()) -> ChatMention {
+        let area = event.venue.isEmpty ? event.address.split(separator: ",").last.map { $0.trimmingCharacters(in: .whitespaces) } : event.venue
+        return ChatMention(kind: .event, id: event.id, name: event.title.trimmingCharacters(in: .whitespaces),
+                           startsAt: event.startsAt ?? labelStart(event, now: now), area: area?.isEmpty == false ? area : nil)
+    }
+
+    private struct Ranked {
+        var candidate: ChatMentionCandidate
+        var tier: Int, match: Int, distance: Double, when: Double, name: String
+        static func before(_ a: Ranked, _ b: Ranked) -> Bool {
+            if a.tier != b.tier { return a.tier < b.tier }
+            if a.match != b.match { return a.match < b.match }
+            if a.distance != b.distance { return a.distance < b.distance }
+            if a.when != b.when { return a.when < b.when }
+            return a.name.localizedCompare(b.name) == .orderedAscending
+        }
+    }
+
+    /// The picker's results per section: yours first (saved, going or interested, been there),
+    /// then by how well the name matches, by distance from `here`, events by date; past events last.
+    public static func candidates(_ query: String, spaces: [SpaceItem], events: [EventItem], meId: String,
+                                  here: GeoPoint? = nil, now: Date = Date(), limit: Int? = nil)
+        -> (spaces: [ChatMentionCandidate], events: [ChatMentionCandidate]) {
+        let limit = limit ?? (query.trimmingCharacters(in: .whitespaces).isEmpty ? 3 : pickerLimit)
+        func distance(_ latitude: Double?, _ longitude: Double?) -> Double {
+            guard let here, let latitude, let longitude else { return .greatestFiniteMagnitude }
+            return PrivateProfile.metres(here, GeoPoint(latitude: latitude, longitude: longitude))
+        }
+        var seen = Set<String>()
+        var rankedSpaces: [Ranked] = []
+        for space in spaces where !space.title.trimmingCharacters(in: .whitespaces).isEmpty && !seen.contains("s:" + space.id) {
+            guard let match = matchRank(query, name: space.title, others: [space.category, space.address, space.city]) else { continue }
+            seen.insert("s:" + space.id)
+            let been = space.visitors.contains(meId)
+            let mine = space.saved || been
+            let mention = mention(space)
+            let detail = [space.category, mention.area ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+            rankedSpaces.append(Ranked(
+                candidate: .init(mention: mention, mine: mine, past: false, badge: space.saved ? "Saved" : been ? "Been there" : nil, detail: detail),
+                tier: mine ? 0 : 1, match: match, distance: distance(space.latitude, space.longitude), when: 0, name: space.title))
+        }
+        var rankedEvents: [Ranked] = []
+        for event in events where !event.title.trimmingCharacters(in: .whitespaces).isEmpty && !seen.contains("e:" + event.id) {
+            guard let match = matchRank(query, name: event.title, others: [event.venue, event.category, event.address]) else { continue }
+            seen.insert("e:" + event.id)
+            let end = date(event.endsAt).map { $0.timeIntervalSince1970 }
+                ?? date(event.startsAt).map { $0.timeIntervalSince1970 + 3 * 3600 }
+            let past = end.map { $0 < now.timeIntervalSince1970 } ?? false
+            let status = event.rsvp?.mine ?? (event.going ? .going : nil)
+            let mine = !past && (status == .going || status == .interested)
+            let mention = mention(event, now: now)
+            let fallback = [event.date, event.time.components(separatedBy: "–").first ?? ""].filter { !$0.isEmpty }.joined(separator: ", ")
+            let detail = [dateLabel(mention.startsAt, fallback: fallback), event.venue].filter { !$0.isEmpty }.joined(separator: " · ")
+            let start = date(event.startsAt)?.timeIntervalSince1970
+            rankedEvents.append(Ranked(
+                candidate: .init(mention: mention, mine: mine, past: past,
+                                 badge: mine ? (status == .interested ? "Interested" : "Going") : past ? "Ended" : nil, detail: detail),
+                tier: past ? 2 : mine ? 0 : 1, match: match, distance: distance(event.latitude, event.longitude),
+                when: start.map { past ? -$0 : $0 } ?? 0, name: event.title))
+        }
+        return (rankedSpaces.sorted(by: Ranked.before).prefix(limit).map(\.candidate),
+                rankedEvents.sorted(by: Ranked.before).prefix(limit).map(\.candidate))
+    }
+
+    /// Message text split into plain runs and "@Name" mentions, for the bubble.
+    public static func parts(_ text: String, _ mentions: [ChatMention]) -> [(text: String, mention: ChatMention?)] {
+        guard !mentions.isEmpty else { return [(text, nil)] }
+        let sorted = mentions.sorted { $0.name.count > $1.name.count }
+        var parts: [(text: String, mention: ChatMention?)] = []
+        var rest = Substring(text)
+        while !rest.isEmpty {
+            var best: (range: Range<Substring.Index>, mention: ChatMention)?
+            for mention in sorted {
+                if let range = rest.range(of: "@" + mention.name), best.map({ range.lowerBound < $0.range.lowerBound }) ?? true {
+                    best = (range, mention)
+                }
+            }
+            guard let best else { parts.append((String(rest), nil)); break }
+            if best.range.lowerBound > rest.startIndex { parts.append((String(rest[..<best.range.lowerBound]), nil)) }
+            parts.append((String(rest[best.range]), best.mention))
+            rest = rest[best.range.upperBound...]
+        }
+        return parts
+    }
+}

@@ -86,13 +86,61 @@ final class LiveGuestUITests: SocialHubUITestCase {
         waitFor(qr, timeout: 30)
         XCTAssertEqual(qr.label, "Your SocialHub connection QR code")
         XCTAssertEqual(qr.value as? String, "Code 1")
-        // No username under the QR (docs/specs/invite-links.md); a guest has no invite link.
+        // No username under the QR (docs/specs/invite-links.md); a guest has no profile link.
         XCTAssertFalse(any(app, "share-connection-name").exists)
-        XCTAssertFalse(app.buttons["share-invite-link"].exists)
+        XCTAssertFalse(app.buttons["share-profile-link"].exists)
         snapshot(app, "\(device)-light-live-guest-share")
         // The server-signed code rotates after `refresh_in_ms` (well under two minutes).
         let refreshed = XCTNSPredicateExpectation(predicate: NSPredicate(format: "value == %@", "Code 2"), object: qr)
         XCTAssertEqual(XCTWaiter().wait(for: [refreshed], timeout: 150), .completed, "the connection QR never refreshed")
+    }
+
+    /// Marco's bug (6 Dec 2026): a pasted Signal username link said "Couldn’t save. Try again."
+    /// with a live account (the app stored a key the core refuses). Every Signal form and the other
+    /// messengers save through the live core and server; a real mistake gets its own sentence.
+    /// Web counterpart: frontend/tests/real/own-about.spec.ts "every messenger form saves".
+    func testEveryMessengerFormSavesLive() {
+        let app = liveApp()
+        app.buttons["my-profile"].tap()
+        acceptConsent(app, name: username)
+        waitFor(any(app, "own-profile"), timeout: 20)
+        let tab = app.buttons["profile-tab-About me"]
+        waitFor(tab)
+        tab.tap()
+        waitFor(any(app, "own-shared-messengers"), timeout: 20)
+        let hash = "Zq3n0wW1g8yVb7Hc2mKx5pLr9tUaE4sDjQf6Nh-_iYoBvTzCkGlXuSe1RdA0Ow2JrjWhp528GHd66K6gLGm5AhKSrzpZ3xS9g"
+        let forms: [(String, String)] = [
+            ("signal", "signal.me/#eu/\(hash)"), ("signal", "name.01"), ("signal", "+49 151 2345678"),
+            ("whatsapp", "https://wa.me/4915123456789"), ("telegram", "https://t.me/forms_example"),
+            ("instagram", "@forms.example"), ("bluesky", "@forms.bsky.social"),
+            ("mastodon", "@forms@mastodon.social"), ("phone", "+49 30 1234567"),
+            ("email", "forms@example.org"), ("other", "https://example.org/forms"),
+        ]
+        for (index, (field, value)) in forms.enumerated() {
+            // A guest may change its profile 5 times a minute (server `profile_updates`): pause
+            // after every 4 saves so the check is about the formats, not the limit.
+            if index > 0 && index % 4 == 0 { Thread.sleep(forTimeInterval: 62) }
+            let add = app.buttons["private-add"]
+            waitFor(add, timeout: 20)
+            add.tap()
+            app.buttons["private-type-\(field)"].tap()
+            typeText(into: app.textFields["private-input"], value)
+            app.buttons["private-save"].tap()
+            let status = any(app, "own-shared-status")
+            let saved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label BEGINSWITH %@", "Saved."), object: status)
+            XCTAssertEqual(XCTWaiter().wait(for: [saved], timeout: 30), .completed, "\(field) \(value): \(status.label)")
+            XCTAssertFalse(any(app, "private-error").exists, "\(field) \(value)")
+            if index == 0 { snapshot(app, "\(device)-light-live-signal-link-saved") }
+        }
+        // A real mistake: its own sentence, never "Couldn’t save. Try again."
+        app.buttons["private-add"].tap()
+        app.buttons["private-type-signal"].tap()
+        typeText(into: app.textFields["private-input"], "robin")
+        app.buttons["private-save"].tap()
+        let error = any(app, "private-error")
+        waitFor(error)
+        XCTAssertTrue(error.label.contains("name.42"), error.label)
+        snapshot(app, "\(device)-light-live-signal-mistake")
     }
 
     func testTermsAndPrivacyOpenFromTheConsentSheetAndTheMenu() {

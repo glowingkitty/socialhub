@@ -13,6 +13,54 @@ final class PrivateMessengersTests: XCTestCase {
         XCTAssertEqual(saved.accounts.first?.href, url)
         XCTAssertNotNil(PrivateMessengers.with(ContactDraft(), .signal, "https://t.me/robin_example").error)
     }
+    /// Every Signal form Marco can paste or type saves as Signal (web private-and-mutual.spec.ts).
+    func testEverySignalFormSavesAsSignal() throws {
+        let hash = "Zq3n0wW1g8yVb7Hc2mKx5pLr9tUaE4sDjQf6Nh-_iYoBvTzCkGlXuSe1RdA0Ow2JrjWhp528GHd66K6gLGm5AhKSrzpZ3xS9g"
+        func signal(_ text: String) throws -> LinkedAccount {
+            try XCTUnwrap(ok(PrivateMessengers.with(ContactDraft(), .signal, text)).accounts.last)
+        }
+        for text in ["https://signal.me/#eu/\(hash)", "signal.me/#eu/\(hash)", "sgnl://signal.me/#eu/\(hash)",
+                     "My Signal: https://signal.me/#eu/\(hash)"] {
+            let account = try signal(text)
+            XCTAssertEqual(account.platform, .signal, text)
+            XCTAssertEqual(account.kind, "username-link", text)
+            XCTAssertEqual(account.href, "https://signal.me/#eu/\(hash)", text)
+        }
+        XCTAssertEqual(try signal("name.01").handle, "name.01")
+        XCTAssertEqual(try signal("+49 151 2345678").phone, "+491512345678")
+        // A real mistake gets its own sentence, never "try again".
+        XCTAssertTrue(PrivateMessengers.with(ContactDraft(), .signal, "robin").error?.contains("name.42") == true)
+    }
+
+    /// What the app stores holds only the keys the core accepts (`contact_model::validate_account`):
+    /// a local `id` made every live save fail with `invalid_account` ("Couldn’t save. Try again.").
+    func testStoredAccountsHoldOnlyTheKeysTheCoreAccepts() throws {
+        let allowed: Set<String> = ["platform", "kind", "raw", "href", "label", "handle", "phone", "note", "added_at", "via"]
+        var next = ContactDraft()
+        for (field, text) in [(PrivateMessengers.Field.signal, "https://signal.me/#eu/abc"), (.signal, "name.01"),
+                              (.whatsapp, "+49 151 2345678"), (.telegram, "@robin_example"), (.instagram, "@robin.example"),
+                              (.bluesky, "@robin.bsky.social"), (.mastodon, "@robin@mastodon.social"),
+                              (.other, "https://example.org/robin")] {
+            next = try ok(PrivateMessengers.with(next, field, text))
+        }
+        let shared = PrivateProfile.sharedObject([:], with: next)
+        let accounts = try XCTUnwrap(shared["accounts"].array)
+        XCTAssertEqual(accounts.count, 8)
+        for account in accounts {
+            let keys = Set(try XCTUnwrap(account.object).keys)
+            XCTAssertTrue(keys.isSubset(of: allowed), "\(keys.subtracting(allowed))")
+            // Only the core's platforms (`links::PLATFORMS`): Bluesky and Mastodon go as `link`.
+            XCTAssertTrue(["instagram", "whatsapp", "signal", "telegram", "link", "text"].contains(account["platform"].string ?? ""),
+                          "\(account["platform"].string ?? "")")
+        }
+        // Read back, they are Bluesky and Mastodon again.
+        let fields = PrivateProfile.ownEntries(shared).map(\.field)
+        XCTAssertTrue(fields.contains(.bluesky))
+        XCTAssertTrue(fields.contains(.mastodon))
+        XCTAssertEqual(OwnAbout.errorText(CoreError("422: invalid_account")),
+                       "That way to reach you can’t be saved. Check the username, number or link.")
+    }
+
     func draft() -> ContactDraft {
         var value = ContactDraft()
         value.name = "Lena"

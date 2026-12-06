@@ -127,6 +127,34 @@ impl<T: Transport> Client<T> {
         Ok(false)
     }
 
+    /// Self-heal for a device whose saved vault is older than the account's PQ identity (Marco,
+    /// 6 Dec 2026): another device (or a sign-in) gave the account its PQ keys, but this device
+    /// keeps opening its journal with the old vault, so it can't open any hybrid (v2) grant sent
+    /// to the account — peer cards, audience keys — and silently shows "Someone …". Re-read the
+    /// bundle and reopen the vault with the master key; an account still without a PQ identity
+    /// gets one now instead of at the next sign-in. Returns whether the vault holds PQ keys.
+    pub fn refresh_pq_vault(&mut self) -> Result<bool> {
+        if self.is_anonymous() || self.master.is_null() || self.token.is_null() {
+            return Ok(self.vault["receiving_pq"].is_object());
+        }
+        if self.vault["receiving_pq"].is_object() && self.bundle["pq"].is_object() {
+            return Ok(true);
+        }
+        let me = self.get("/me")?;
+        if me["bundle"]["pq"].is_object() {
+            let master = self.master.clone();
+            self.unlock(&me["bundle"], None, Some(&master))?;
+            self.revision = me["revision"].clone();
+            self.account["pq"] = self.bundle["pq"].clone();
+            if let Some(state) = self.state.as_object_mut() {
+                state.remove("pq_migration_pending");
+            }
+            self.persist()?;
+            return Ok(true);
+        }
+        self.ensure_pq_identity()
+    }
+
     /// The key to seal to `person` and whether it must be post-quantum: the pinned PQ key, a
     /// verified PQ key from `person`, or (only for someone without a PQ identity) the classical
     /// key. For the account itself it is the own bundle's key.

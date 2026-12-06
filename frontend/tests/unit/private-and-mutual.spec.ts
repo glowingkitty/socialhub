@@ -72,3 +72,15 @@ test('mutual connections: only real connections on both sides, never filler, emp
   expect(mutualConnections(peer, [peer, friend('acct:c', true), friend('acct:m', false)]).map((item) => item.id)).toEqual(['acct:c', 'acct:m']);
   expect(mutualConnections({ ...peer, mutualIds: [] }, [friend('acct:c', true)])).toEqual([]);
 });
+
+test('every Signal form saves as Signal: username link, pasted share text, username, phone', () => {
+  const hash = 'Zq3n0wW1g8yVb7Hc2mKx5pLr9tUaE4sDjQf6Nh-_iYoBvTzCkGlXuSe1RdA0Ow2JrjWhp528GHd66K6gLGm5AhKSrzpZ3xS9g';
+  const signal = (text: string) => ok(withMessenger(draft(), 'signal', text)).accounts.at(-1)!;
+  for (const text of [`https://signal.me/#eu/${hash}`, `signal.me/#eu/${hash}`, `sgnl://signal.me/#eu/${hash}`, `My Signal: https://signal.me/#eu/${hash}`]) {
+    expect(signal(text), text).toMatchObject({ platform: 'signal', kind: 'username-link', href: `https://signal.me/#eu/${hash}` });
+  }
+  expect(signal('name.01')).toMatchObject({ platform: 'signal', kind: 'username', handle: 'name.01' });
+  expect(signal('+49 151 2345678')).toMatchObject({ platform: 'signal', kind: 'phone', phone: '+491512345678' });
+  // A real mistake gets its own sentence, never "try again".
+  expect(withMessenger(draft(), 'signal', 'robin')).toEqual({ error: expect.stringMatching(/name\.42/) });
+});

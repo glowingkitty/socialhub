@@ -68,14 +68,6 @@ public struct MessageRequest: Identifiable, Equatable, Sendable {
     public var isPending: Bool { state == "pending" }
 }
 
-extension InAppBanner {
-    /// A new message request (web social.ts): "<name> wants to message you".
-    public static func messageRequest(_ request: MessageRequest) -> InAppBanner {
-        InAppBanner(id: "message-request-\(request.id)", kind: .request, title: MessageRequestCopy.banner(request.name),
-                    body: MessageRequestCopy.bannerDetail, avatar: request.avatar, target: .requests, personId: request.personId)
-    }
-}
-
 /// `message_requests`: incoming (shown in People or, with `declined`, in Settings) and outgoing.
 public struct MessageRequestList: Equatable, Sendable {
     public var incoming: [MessageRequest]
@@ -219,11 +211,6 @@ public enum MessageRequestCopy {
     public static func undoLabel(_ name: String) -> String { "Undo decline: \(name)" }
     public static func restored(_ name: String) -> String { "\(name) is back in your requests in People." }
 
-    // Notifications
-    public static let emailSetting = "New message requests"
-    public static func banner(_ name: String) -> String { "\(name) wants to message you" }
-    public static let bannerDetail = "Tap to read their first message in People"
-    public static let push = "New message request"
     /// The chat's first message when it came from an accepted request.
     public static let chatLabel = "Message request"
 

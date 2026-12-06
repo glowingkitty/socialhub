@@ -53,6 +53,9 @@ pub fn mutual_hints<'a>(
 /// The `mutual` field of a card for one recipient: a fresh salt and the hints of every active
 /// connection except the recipient. Random bytes come from a fresh 32-byte key, expanded with
 /// SHA-256 (it never leaves the device).
+/// Raise to make every device send each peer one fresh card at its next start (self-heal).
+const CARD_HEAL: u64 = 1;
+
 fn mutual_field<'a>(ids: impl IntoIterator<Item = &'a str>) -> Result<Value> {
     let seed = decoded(&crypto(json!({}), "random_key")?["key"])?;
     let mut counter = 0u64;
@@ -127,6 +130,8 @@ struct OpenedCard {
     background: Value,
     profile_key: Value,
     meeting_place: Value,
+    /// When the sender last set or edited the place (ms); `None` from older apps.
+    meeting_place_at: Option<u64>,
 }
 
 /// The card plaintext without the connection-only extras: the username when the person has one
@@ -231,17 +236,84 @@ impl<T: Transport> Client<T> {
 
     /// When the set of active connections changed since the last card publication, bump the
     /// profile version so every peer gets a card with fresh mutual-connection hints.
-    fn bump_version_on_connection_change(&mut self) -> Result<()> {
+    /// Returns whether the set changed.
+    fn bump_version_on_connection_change(&mut self) -> Result<bool> {
         let ids = self.active_connection_ids();
         let digest = crate::digest(&json!(ids))?;
         if self.state["profile_connections_digest"] == digest.as_str() {
-            return Ok(());
+            return Ok(false);
         }
         if let Some(previous) = self.state["profile"]["version"].as_u64() {
             self.state["profile"]["version"] = json!((previous + 1).max((self.wall_clock)()));
         }
         self.state["profile_connections_digest"] = json!(digest);
-        Ok(())
+        Ok(true)
+    }
+
+    /// Once per app start, before cards are published or opened: repair what a device that
+    /// lived through older versions may hold stale (each step best effort, never failing the
+    /// sync). The PQ vault (else hybrid cards and grants to this account don't open), the own
+    /// private picture and background keys (another device may have replaced them; the old
+    /// objects are gone), and one fresh card to every peer per heal generation, since a peer
+    /// that could not open an earlier card can't ask for a new one.
+    fn heal_device(&mut self) {
+        if self.device_healed || self.token.is_null() {
+            return;
+        }
+        self.device_healed = true;
+        self.state["meeting_places_due"] = json!(true);
+        if !self.is_anonymous() {
+            let _ = self.refresh_pq_vault();
+            let _ = self.restore_profile_image();
+        }
+        if self.state["card_heal"].as_u64() != Some(CARD_HEAL) {
+            if let Some(previous) = self.state["profile"]["version"].as_u64() {
+                self.state["profile"]["version"] = json!((previous + 1).max((self.wall_clock)()));
+            }
+            self.state["card_heal"] = json!(CARD_HEAL);
+        }
+    }
+
+    /// Grant the met (and close-friends decoy) keys to connections that lack them. A QR scan
+    /// activates the connection on the server without an `accept` on either device, so this is
+    /// where both people's apps hand out their audience keys: when the set of connections
+    /// changed, once per app start (self-heal for connections made before this existed or
+    /// while a grant failed), and again after a failure (backing off a minute, doubling up to an
+    /// hour). Guests have no audiences of their own. Never fails the card sync.
+    fn heal_audiences(&mut self) {
+        if self.is_anonymous() || self.token.is_null() || self.master.is_null() {
+            return;
+        }
+        let now = (self.wall_clock)();
+        let due = self.state["audiences_due"] == true || !self.audiences_checked;
+        if !due
+            || self.state["audiences_retry_at"]
+                .as_u64()
+                .is_some_and(|at| at > now)
+        {
+            return;
+        }
+        self.audiences_checked = true;
+        // Only missing grants: a required rotation stays lazy (the next private post), as for
+        // close-friend changes.
+        match self.share_audiences_with(false) {
+            Ok(_) => {
+                if let Some(o) = self.state.as_object_mut() {
+                    o.remove("audiences_due");
+                    o.remove("audiences_retry_at");
+                    o.remove("audiences_backoff_ms");
+                }
+            }
+            Err(_) => {
+                let backoff = self.state["audiences_backoff_ms"]
+                    .as_u64()
+                    .map(|b| (b * 2).min(3_600_000))
+                    .unwrap_or(60_000);
+                self.state["audiences_due"] = json!(true);
+                self.state["audiences_backoff_ms"] = json!(backoff);
+                self.state["audiences_retry_at"] = json!(now + backoff);
+            }
+        }
     }
 
     /// Check a username for signup: `{"valid","available","suggestions"}`.
@@ -263,6 +335,25 @@ impl<T: Transport> Client<T> {
     }
 
     /// Seal and publish this device's card to one peer if it has not seen the current version.
+    /// Right after a QR redeem (Marco, 6 Dec 2026: the Connecting screen was slow): refresh the
+    /// connection rows and send this device's card to the new connection only, so it sees the
+    /// private name, picture and where we met at once. Republishing to every other connection
+    /// (new mutual hints), audience grants and fetching cards follow on the next card sync,
+    /// which the apps run within seconds.
+    pub fn publish_new_connection_card(&mut self, peer_id: &str) -> Result<bool> {
+        if self.state["profile"]["username"].is_null() && self.own_private_name().is_none() {
+            return Ok(false);
+        }
+        if !self.state["profile"]["version"].is_u64() {
+            self.bump_card_version();
+        }
+        self.connections_synced()?;
+        self.state["audiences_due"] = json!(true);
+        let sent = self.publish_peer_card(peer_id)?;
+        self.persist()?;
+        Ok(sent)
+    }
+
     pub fn publish_peer_card(&mut self, peer_id: &str) -> Result<bool> {
         let Some(version) = self.state["profile"]["version"].as_u64() else {
             return Ok(false);
@@ -278,11 +369,15 @@ impl<T: Transport> Client<T> {
         // pending-request peers do not. Close-friend status is never part of a card.
         let active = self.active_connection_ids();
         let connected = active.iter().any(|id| id == peer_id);
+        // "Share my private profile" in a profile link chat (docs/specs/profile-links.md): the
+        // private name, photo, background and profile key, but no connection hints or meeting
+        // place (they haven't met).
+        let shared = connected || self.profile_shared_with(peer_id);
         let Some(mut plain) = card_base(
             username.as_deref(),
             private_name.as_deref(),
             version,
-            connected,
+            shared,
         ) else {
             return Ok(false);
         };
@@ -300,6 +395,12 @@ impl<T: Transport> Client<T> {
             if place.is_object() {
                 plain["meeting_place"] = place.clone();
             }
+            // Also for a cleared place, so the other side clears it too.
+            if let Some(at) = self.state["meeting_places_at"][peer_id].as_u64() {
+                plain["meeting_place_at"] = json!(at);
+            }
+        }
+        if shared {
             // Connections can refresh the private profile (docs/specs/private-profile.md).
             if let Some(key) = self.own_profile_key() {
                 plain["profile_key"] =
@@ -365,6 +466,10 @@ impl<T: Transport> Client<T> {
             };
             peers.insert(text(other)?.to_owned());
         }
+        // Profile link chats (best effort: an older server has no such list).
+        if let Ok(linked) = self.link_card_peers() {
+            peers.extend(linked);
+        }
         Ok(peers)
     }
 
@@ -372,18 +477,22 @@ impl<T: Transport> Client<T> {
     /// incoming cards. Returns `{"names":{peer_id: username}, "mutuals":{peer_id: [account_id]}}`
     /// (see [`Self::mutual_connections`]).
     pub fn sync_peer_cards(&mut self) -> Result<Value> {
+        self.heal_device();
         if self.state["profile"]["username"].is_string() || self.own_private_name().is_some() {
             if !self.state["profile"]["version"].is_u64() {
                 // A guest that only has a private name: its first card version.
                 self.bump_card_version();
             }
             let peers = self.card_peers()?;
-            self.bump_version_on_connection_change()?;
+            if self.bump_version_on_connection_change()? {
+                self.state["audiences_due"] = json!(true);
+            }
             for peer in peers {
                 // One unreachable peer (e.g. a deleted account) must not block the others.
                 let _ = self.publish_peer_card(&peer);
             }
         }
+        self.heal_audiences();
         let me = self.account["id"].clone();
         let response = self.get("/connections/cards")?;
         for card in response["cards"].as_array().context("invalid_cards")? {
@@ -398,6 +507,7 @@ impl<T: Transport> Client<T> {
                 background,
                 profile_key,
                 meeting_place,
+                meeting_place_at,
             }) = self.open_peer_card(&me, &from, &card["packet"])
             {
                 self.peer_card_profile_key(&from, &profile_key);
@@ -423,9 +533,7 @@ impl<T: Transport> Client<T> {
                 };
                 self.state["peer_images"][&from] = image;
                 self.state["peer_backgrounds"][&from] = background;
-                if meeting_place.is_object() {
-                    self.state["peer_meeting_places"][&from] = meeting_place;
-                }
+                self.merge_meeting_place(&from, meeting_place, meeting_place_at);
                 let stored = self.state["peer_mutuals"]
                     .as_object_mut()
                     .context("invalid_state")?;
@@ -435,8 +543,24 @@ impl<T: Transport> Client<T> {
                 };
             }
         }
+        // The contact entry linked to a connection follows the agreed "where we met" (and an
+        // edit of it is shared), checked after a change and once per start.
+        let mut contacts_changed = false;
+        if self.state["meeting_places_due"] == true {
+            let before = self.contacts()["pending"].clone();
+            if self.reconcile_meeting_places(None).is_ok() {
+                if let Some(o) = self.state.as_object_mut() {
+                    o.remove("meeting_places_due");
+                }
+            }
+            contacts_changed = self.contacts()["pending"] != before;
+        }
         self.persist()?;
-        Ok(json!({"names":self.peer_names(),"mutuals":self.mutual_connections()}))
+        let mut out = json!({"names":self.peer_names(),"mutuals":self.mutual_connections()});
+        if contacts_changed {
+            out["contacts_changed"] = json!(true);
+        }
+        Ok(out)
     }
 
     pub fn share_meeting_place(&mut self, peer_id: &str, place: Value) -> Result<()> {
@@ -446,11 +570,21 @@ impl<T: Transport> Client<T> {
             "not_connected"
         );
         crate::contact_model::validate_field("met", &place)?;
-        if !self.state["shared_meeting_places"].is_object() {
-            self.state["shared_meeting_places"] = json!({});
+        for key in ["shared_meeting_places", "meeting_places_at"] {
+            if !self.state[key].is_object() {
+                self.state[key] = json!({});
+            }
         }
-        if self.state["shared_meeting_places"][peer_id] != place {
+        if self.state["shared_meeting_places"][peer_id] != place
+            || !self.state["meeting_places_at"][peer_id].is_u64()
+        {
+            // Last edit wins between the two people: the edit time travels with the place.
+            let previous = self.state["meeting_places_at"][peer_id]
+                .as_u64()
+                .unwrap_or(0);
+            let at = (previous + 1).max((self.wall_clock)());
             self.state["shared_meeting_places"][peer_id] = place;
+            self.state["meeting_places_at"][peer_id] = json!(at);
             self.bump_card_version();
             self.persist()?;
         }
@@ -458,20 +592,50 @@ impl<T: Transport> Client<T> {
         self.persist()
     }
 
+    /// Where this device's account met each active connection: the value both people agreed
+    /// on by last edit (either side may set or edit it), else what an older app sent.
     pub fn peer_meeting_places(&self) -> Value {
         let map: Map<String, Value> = self
             .active_connection_ids()
             .into_iter()
             .filter_map(|id| {
-                self.state["peer_meeting_places"][&id].as_object().map(|_| {
-                    (
-                        id.clone(),
-                        crate::contact_model::place_view(&self.state["peer_meeting_places"][&id]),
-                    )
-                })
+                let place = if self.state["meeting_places_at"][&id].is_u64() {
+                    &self.state["shared_meeting_places"][&id]
+                } else {
+                    &self.state["peer_meeting_places"][&id]
+                };
+                place
+                    .as_object()
+                    .map(|_| (id.clone(), crate::contact_model::place_view(place)))
             })
             .collect();
         Value::Object(map)
+    }
+
+    /// A place from `from`'s card: newer than what this side holds (by edit time) replaces it,
+    /// so both people end up with the latest edit. A card from an older app (no time) only fills
+    /// in a place this side never set. Equal times keep this side's value (deterministic: both
+    /// sides then already hold the same edit).
+    fn merge_meeting_place(&mut self, from: &str, place: Value, at: Option<u64>) {
+        for key in [
+            "peer_meeting_places",
+            "shared_meeting_places",
+            "meeting_places_at",
+        ] {
+            if !self.state[key].is_object() {
+                self.state[key] = json!({});
+            }
+        }
+        if place.is_object() {
+            self.state["peer_meeting_places"][from] = place.clone();
+        }
+        let Some(at) = at else { return };
+        let local = self.state["meeting_places_at"][from].as_u64().unwrap_or(0);
+        if at > local {
+            self.state["shared_meeting_places"][from] = place;
+            self.state["meeting_places_at"][from] = json!(at);
+            self.state["meeting_places_due"] = json!(true);
+        }
     }
 
     /// Mutual connections by peer: for every active connection that sent hints, the viewer's
@@ -530,6 +694,7 @@ impl<T: Transport> Client<T> {
             } else {
                 Value::Null
             },
+            meeting_place_at: plain["meeting_place_at"].as_u64(),
         })
     }
 

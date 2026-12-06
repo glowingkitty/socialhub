@@ -180,3 +180,46 @@ struct GatheringMissing: View {
             .padding(.vertical, 44)
     }
 }
+
+/// A space or event opened by id (a chat mention) that this account can't see: a private event,
+/// a removed space. The list loads once first, in case it simply wasn't yet
+/// (docs/specs/chat-mentions.md; web GatheringUnavailable.tsx, GatheringUnavailable.css).
+struct GatheringUnavailable: View {
+    @Environment(\.theme) private var theme
+    @Environment(AppModel.self) private var model
+    let kind: GatheringKind
+    @State private var loading = true
+
+    var body: some View {
+        Group {
+            if loading {
+                Text("Loading the \(noun)…").font(.lexend(16)).foregroundStyle(theme.muted)
+                    .frame(maxWidth: .infinity).padding(.vertical, 44)
+            } else {
+                VStack(spacing: 6.4) {
+                    Text("This \(noun) isn’t available").font(.lexend(17.6, .semibold)).foregroundStyle(theme.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    Text(kind == .event ? "It may be private, cancelled or deleted, or it isn’t shared with you."
+                                        : "It may have been removed, or it isn’t listed for you.")
+                        .font(.lexend(14.4)).foregroundStyle(theme.muted).multilineTextAlignment(.center)
+                }
+                .padding(20)
+                .frame(maxWidth: .infinity)
+                .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .strokeBorder(theme.line, style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                .padding(16)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("gathering-unavailable")
+            }
+        }
+        .task {
+            if kind == .event { model.refreshEvents() } else { model.refreshSpaces() }
+            // The refresh runs in its own task; give it a moment before saying it isn't there.
+            try? await Task.sleep(for: .seconds(model.guest.isLive ? 2.5 : 0))
+            loading = false
+        }
+    }
+
+    private var noun: String { kind == .event ? "event" : "space" }
+}

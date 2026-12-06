@@ -8,6 +8,7 @@
  * Creating groups is for accounts (and the demo); guests join groups they're added to and send
  * text only. The Apple app mirrors this in `GroupChats.swift`.
  */
+import { disappearingSystemText } from "./disappearing";
 import { backend } from "./backend";
 import type { GroupBackend } from "./backend/types";
 import { relationOf } from "./circle-order";
@@ -105,6 +106,8 @@ export function systemText(event: GroupEvent, authorId: string): string {
       const known = authorId === "me" ? "You" : personById(authorId).connected ? personById(authorId).name : event.name?.trim() || personById(authorId).name;
       return `${known} joined via invite link`;
     }
+    // Disappearing messages (docs/specs/disappearing-messages.md), in one-to-one chats too.
+    case "timer": return disappearingSystemText(who, event.seconds);
   }
 }
 /** Chat list excerpt and banner text of a message. */

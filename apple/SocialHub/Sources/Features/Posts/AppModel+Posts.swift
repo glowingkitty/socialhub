@@ -89,8 +89,11 @@ extension AppModel {
         return LatestOwnPosts.gridRow(AiMediaFilter.split(visible, hide: hideAiMedia).kept, userID: state.me.id, columns: columns)
     }
 
-    /// Open an author: your own posts go to your profile, everyone else's profile slides in.
+    /// Open an author: your own posts go to your profile, everyone else's profile slides in, on
+    /// its Posts tab (owner, 6 Dec 2026; web lib/author-profile.ts `openAuthorPosts`).
     func openPostAuthor(_ id: String) {
+        let key = id == state.me.id ? "me" : id
+        if profileViews[key] != nil { profileViews[key]?.tab = .posts }
         if id == state.me.id || id == "me" {
             openOwnProfile()
         } else if topRoute != .person(id) {

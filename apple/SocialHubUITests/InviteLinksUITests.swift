@@ -1,12 +1,11 @@
-// Invite links and connection requests (docs/specs/invite-links.md) in the fixture demo: the
-// share screen (no username, private name and photo, "Share invite link" + reset, fits without
-// scrolling, the pending circle), "These people say you've met" cards on People (buttons, drag,
-// VoiceOver actions, "N more requests"), accept → "where you met", silent reject → Settings →
-// Undo, the email setting, and an invite link opened in the app.
+// Connection requests and the share screen (docs/specs/invite-links.md, profile-links.md) in the
+// fixture demo: the share screen (no username, private name and photo, "Share profile link" +
+// copy, fits without scrolling, the pending circle), "These people say you've met" cards on People
+// (buttons, drag, VoiceOver actions, "N more requests"), accept → "where you met", silent reject →
+// Settings → Undo, the email setting, and a contact invite opened in the app.
 // Named screenshots (same state ids as the web flows in frontend/tests/flows/invite-links.spec.ts):
-// share-invite, share-invite-reset, people-request-cards, request-card-lean-accept,
-// request-accepted-where-you-met, settings-rejected-requests, settings-email-notifications,
-// invite-sheet-demo.
+// share-invite, people-request-cards, request-card-lean-accept, request-accepted-where-you-met,
+// settings-rejected-requests, settings-email-notifications, invite-sheet-demo.
 //
 // Written but unrun (owner rule, 28 Nov 2026: Apple tests are not run on the Mac); listed in
 // apple/README.md "Written but unrun". Never in the cloud or on the dev server.
@@ -35,12 +34,13 @@ final class InviteLinksUITests: SocialHubUITestCase {
         for appearance in ["light", "dark"] {
             let app = launch(appearance: appearance)
             openShare(app)
-            // No username under the QR, the invite pill and reset, nothing below the screen edge.
+            // No username under the QR, the profile link pill and copy, nothing below the screen edge.
             XCTAssertFalse(app.buttons["share-copy-link"].exists)
             XCTAssertFalse(any(app, "share-connection-name").exists)
-            let pill = app.buttons["share-invite-link"]
+            let pill = app.buttons["share-profile-link"]
             waitFor(pill)
-            XCTAssertEqual(app.buttons["share-invite-reset"].label, "Reset invite link")
+            XCTAssertEqual(pill.label, "Share profile link")
+            XCTAssertEqual(app.buttons["share-profile-link-copy"].label, "Copy profile link")
             let window = app.windows.firstMatch.frame
             for id in ["share-qr", "share-name", "share-select"] {
                 XCTAssertLessThanOrEqual(any(app, id).frame.maxY, window.maxY, "\(id) fits without scrolling")
@@ -55,20 +55,11 @@ final class InviteLinksUITests: SocialHubUITestCase {
         }
     }
 
-    func testResetAsksFirstAndPendingCircleOpensPeople() {
+    func testCopyProfileLinkAndPendingCircleOpensPeople() {
         let app = launch()
         openShare(app)
-        app.buttons["share-invite-reset"].tap()
-        waitFor(any(app, "invite-reset-dialog"))
-        waitFor(app.staticTexts["Reset your invite link?"])
-        XCTAssertTrue(any(app, "invite-reset-message").label.hasPrefix("The link you shared stops working right away."))
-        snapshot(app, "\(device)-light-share-invite-reset")
-        app.buttons["invite-reset-cancel"].tap()
-        XCTAssertTrue(any(app, "invite-reset-dialog").waitForNonExistence(timeout: 3))
-        app.buttons["share-invite-reset"].tap()
-        app.buttons["invite-reset-confirm"].tap()
-        waitFor(any(app, "share-status"))
-        XCTAssertEqual(any(app, "share-status").label, "Invite link reset. The old link no longer works.")
+        app.buttons["share-profile-link-copy"].tap()
+        waitFor(app.staticTexts["Profile link copied. Anyone you send it to can message you."])
 
         app.buttons["share-pending-requests"].tap()
         waitFor(any(app, "request-card"))
@@ -181,13 +172,13 @@ final class InviteLinksUITests: SocialHubUITestCase {
         snapshot(app, "\(device)-light-settings-email-notifications")
     }
 
-    func testInviteLinkOpensTheInviteSheetOverPeople() {
+    func testContactInviteOpensTheInviteSheetOverPeople() {
         let token = String(repeating: "A", count: 43)
         let fingerprint = String(repeating: "0a", count: 32)
-        let app = launch(section: "posts", extra: ["-SHOpenURL", "https://socialhub.glowingkitty.com/i/\(token)#f=\(fingerprint)&n=Ari"])
+        let app = launch(section: "posts", extra: ["-SHOpenURL", "https://socialhub.glowingkitty.com/i/\(token)#f=\(fingerprint)&n=Ari&a=1"])
         waitFor(any(app, "invite-sheet"))
         XCTAssertTrue(app.buttons["tab-people"].isSelected)
-        // The fixture demo has no server: the live app sends the request.
+        // The fixture demo has no server: the live app connects.
         waitFor(any(app, "invite-error"))
         XCTAssertEqual(any(app, "invite-error").label, "Invite links open in the live app.")
         snapshot(app, "\(device)-light-invite-sheet-demo")
@@ -195,15 +186,13 @@ final class InviteLinksUITests: SocialHubUITestCase {
         XCTAssertTrue(any(app, "invite-sheet").waitForNonExistence(timeout: 3))
     }
 
-    func testInviteLinkAsksAGuestToSignUp() {
+    func testContactInviteAsksAGuestToSignUp() {
         let token = String(repeating: "A", count: 43)
         let fingerprint = String(repeating: "0a", count: 32)
-        let app = launch(extra: ["-SHGuestPreview", "-SHOpenURL", "https://socialhub.glowingkitty.com/i/\(token)#f=\(fingerprint)&n=Ari"])
+        let app = launch(extra: ["-SHGuestPreview", "-SHOpenURL", "https://socialhub.glowingkitty.com/i/\(token)#f=\(fingerprint)&n=Ari&a=1"])
         waitFor(any(app, "invite-sheet"))
-        waitFor(app.staticTexts["Ari invited you to connect"])
-        waitFor(app.staticTexts["Sign up to send Ari a connection request. Ari decides whether you’ve met."])
-        waitFor(app.staticTexts["Without an account you can still connect in person: scan their code when you meet."])
-        XCTAssertFalse(app.buttons["invite-send"].exists, "no request without an account")
+        waitFor(app.staticTexts["Ari invited you to SocialHub"])
+        waitFor(app.staticTexts["Create an account to connect with Ari."])
         snapshot(app, "\(device)-light-invite-sheet-signed-out")
     }
 }

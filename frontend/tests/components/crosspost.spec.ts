@@ -41,6 +41,43 @@ test('Settings: a wrong key is explained, a right one shows the channels, defaul
   await expect(section).toHaveAttribute('data-state', 'disconnected');
 });
 
+test('Settings: "Paste from clipboard" fills in the key, trimmed, and a wrong format is caught before sending', async ({ page }) => {
+  await preview(page, 'BufferSettings');
+  const section = page.locator('[data-component=BufferSettings]');
+  const key = section.getByLabel('Buffer API key');
+  const paste = section.getByRole('button', { name: 'Paste from clipboard' });
+  const setClipboard = (text: string | null) => page.evaluate((value) => {
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { readText: async () => { if (value === null) throw new Error('denied'); return value; } },
+    });
+  }, text);
+  // Copied with a line break and spaces around it: one tap, cleaned, ready to connect.
+  await setClipboard('  "buf_synthetic_key_9b2c"\n');
+  await paste.click();
+  await expect(key).toHaveValue('buf_synthetic_key_9b2c');
+  await expect(section.getByRole('alert')).toHaveCount(0);
+  await expect(section.getByRole('button', { name: 'Connect' })).toBeEnabled();
+  // A whole sentence is not a key: said at once, nothing is sent.
+  await setClipboard('my key is buf_synthetic_key_9b2c');
+  await paste.click();
+  await expect(section.getByRole('alert')).toContainText('has spaces or line breaks');
+  await section.getByRole('button', { name: 'Connect' }).click();
+  await expect(section).toHaveAttribute('data-state', 'disconnected');
+  // A browser that refuses: the reason, and the field is ready for a normal paste.
+  await setClipboard(null);
+  await paste.click();
+  await expect(section.getByRole('status')).toContainText('Paste into the field instead');
+  await expect(key).toBeFocused();
+  // Typing into the field still works and keeps focus.
+  await key.fill('');
+  await key.pressSequentially('buf_typed_key_1234');
+  await expect(key).toBeFocused();
+  await expect(key).toHaveValue('buf_typed_key_1234');
+  await section.getByRole('button', { name: 'Connect' }).click();
+  await expect(section).toHaveAttribute('data-state', 'connected');
+});
+
 test('Settings: guests and the demo are told Buffer needs an account', async ({ page }) => {
   await preview(page, 'BufferSettings', 'guest');
   await expect(page.locator('[data-component=BufferSettings]')).toHaveAttribute('data-state', 'unavailable');

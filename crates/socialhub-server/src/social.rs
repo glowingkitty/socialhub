@@ -783,9 +783,12 @@ async fn decline(
     Ok(Json(json!({"id":id,"state":"declined"})))
 }
 /// Two people may exchange peer cards while a request between them is pending (either
-/// direction) or while they are connected.
+/// direction), while they are connected, or once they share a profile link chat
+/// (docs/specs/profile-links.md: the sender's name, and the owner's private profile when they
+/// choose to share it).
 pub(crate) const CARD_RELATION: &str =
     "(EXISTS(SELECT 1 FROM connections WHERE owner_id=$1 AND peer_id=$2 AND active)
+     OR EXISTS(SELECT 1 FROM link_chats WHERE (sender_id=$1 AND owner_id=$2) OR (sender_id=$2 AND owner_id=$1))
      OR EXISTS(SELECT 1 FROM connection_requests WHERE (state='pending'
                AND ((sender_id=$1 AND recipient_id=$2) OR (sender_id=$2 AND recipient_id=$1)))
                OR (state='rejected' AND sender_id=$1 AND recipient_id=$2)))";
@@ -1422,7 +1425,7 @@ async fn grants(
     h: HeaderMap,
     Query(q): Query<GrantQuery>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     let ids: Vec<_> = q.epoch_ids.split(',').collect();
     if ids.len() > 100 {
         return Err(ApiError::invalid("invalid_batch"));
@@ -1669,7 +1672,7 @@ async fn post_get(
     h: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     opaque_id(&id)?;
     let mut c = s.pool.acquire().await?;
     let p = fetch_post(&mut c, &id)
@@ -1692,7 +1695,7 @@ async fn replies(
     Path(id): Path<String>,
     Query(q): Query<Page>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     if !(1..=100).contains(&q.limit) {
         return Err(ApiError::invalid("invalid_page"));
     }
@@ -1817,7 +1820,7 @@ async fn feed(
     h: HeaderMap,
     Query(q): Query<Page>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     let mut c = s.pool.acquire().await?;
     Ok(Json(roots(&mut c, &a.id, None, "post", &q).await?))
 }
@@ -1828,7 +1831,7 @@ async fn author_posts(
     Path(id): Path<String>,
     Query(q): Query<Page>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     opaque_id(&id)?;
     let mut c = s.pool.acquire().await?;
     Ok(Json(roots(&mut c, &a.id, Some(&id), "post", &q).await?))
@@ -2572,7 +2575,7 @@ async fn author_epochs(
     Path(author): Path<String>,
     Query(q): Query<KindQuery>,
 ) -> Result<Json<Value>> {
-    let a = current(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
     opaque_id(&author)?;
     if !["met", "close"].contains(&q.kind.as_str()) {
         return Err(ApiError::invalid("invalid_audience"));

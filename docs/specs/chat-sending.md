@@ -60,12 +60,13 @@ the encrypted chat list cache never saves a message that is still on its way.
 
 Tap to bubble, measured in the page from the Send click to the bubble's text being in the chat
 (`frontend/tests/real/chat-sending.spec.ts`, real server and WASM core in E2B; per-request delay
-added with Playwright routing to stand in for a phone network):
+added with Playwright routing to stand in for a phone network; before: commit 8c7a2095, the old
+send path with this test's timing; after: 27256934):
 
 | Added delay per request | Before | After |
 |---|---|---|
-| 0 ms | BEFORE_0 | AFTER_0 |
-| 150 ms | BEFORE_150 | AFTER_150 |
+| 0 ms | 241 ms | 13 ms |
+| 150 ms | 1826 ms | 9 ms |
 
 Apple uses the same order (bubble before the core call), so the bubble shows on the next frame;
 os log is not used for it, and it was not measured in the simulator (no Apple runs from the dev

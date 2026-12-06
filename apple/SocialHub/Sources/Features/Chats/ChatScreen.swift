@@ -11,7 +11,7 @@
 // Web counterparts: frontend/src/lib/pages/ChatsPage.tsx (conversation section, panel-only
 // layout), ChatsPage.css, frontend/src/lib/components/MessageBubble.tsx, MessageBubble.css,
 // frontend/src/lib/components/RequestComposer.tsx, RequestComposer.css,
-// frontend/src/lib/components/ChatInfo.tsx
+// frontend/src/lib/components/ChatInfo.tsx, frontend/src/lib/disappearing.ts (top line, timer glyph)
 import SwiftUI
 import SocialHubKit
 #if canImport(UIKit)
@@ -29,6 +29,9 @@ struct ChatScreen: View {
     @State private var groupInfoOpen = false
     /// Chat info (ChatInfoView.swift), "…" in the header: in place of the chat.
     @State private var infoOpen = false
+    /// Disappearing messages picker (DisappearingPickerView.swift): from chat info or the line
+    /// at the top of the chat.
+    @State private var disappearingOpen = false
     /// The full-screen viewer of a chat photo or video (ChatMediaViews.swift).
     @State private var viewer: ChatMediaViewerTarget?
     @State private var privateViewer: String?
@@ -107,7 +110,7 @@ struct ChatScreen: View {
             VStack(spacing: 0) {
                 if infoOpen, let chat = model.conversation(conversationId) {
                     ChatInfoView(chat: chat, back: closeInfo, openProfile: viewProfile, openMedia: openMedia,
-                                 clear: { controls = .clear })
+                                 clear: { controls = .clear }, disappearing: { disappearingOpen = true })
                         .transition(.opacity)
                 } else if let chat = model.conversation(conversationId) {
                     ChatHeader(conversation: chat, partner: model.chatPartner(chat), backTitle: model.breadcrumbTitle,
@@ -122,7 +125,8 @@ struct ChatScreen: View {
                                    showActions: { message in if chat.request == nil { controls = .actions(message.id) } },
                                    showReaction: showReaction, expireMedia: expireMedia,
                                    selection: selection, focusedMessage: focusedMessage, onSelect: toggleSelected,
-                                   jumpId: jumpId, jumpCount: jumpCount, jump: jump)
+                                   jumpId: jumpId, jumpCount: jumpCount, jump: jump,
+                                   openDisappearing: { disappearingOpen = true })
                         .onPinchClose(enabled: true, back)
                     if let reply {
                         HStack(spacing: 8) {
@@ -140,6 +144,11 @@ struct ChatScreen: View {
                         ChatBlockedNote(chat: chat)
                     } else if selection == nil {
                         MessageComposer(onSend: send, onSticker: sendSticker,
+                                        mentionCandidates: { query in
+                                            ChatMentions.candidates(query, spaces: model.catalogSpaces, events: model.catalogEvents,
+                                                                    meId: model.state.me.id, here: model.hereCenter)
+                                        },
+                                        onSendMentions: { text, preview, mentions in send(text, preview: preview, mentions: mentions) },
                                         attachLockedReason: model.guest.active ? "Create a free account to send photos and files" : nil,
                                         onSendFile: model.guest.isLive ? sendFile : nil,
                                         onSendMedia: { text, sources, prepared, files in
@@ -182,6 +191,9 @@ struct ChatScreen: View {
         .postViewerPresentation(item: $viewer, onDismiss: closeViewer) { target in
             ChatMediaViewer(chatId: conversationId, start: target, close: closeViewer)
         }
+        .disappearingPicker(isPresented: $disappearingOpen, chat: model.conversation(conversationId), model: model, theme: theme)
+        // Disappearing messages: stamp (demo) and drop expired messages once a second.
+        .disappearingTick()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("chat-screen")
     }
@@ -331,11 +343,13 @@ struct ChatScreen: View {
         }
     }
 
-    private func send(_ text: String, preview: ChatLinkPreview?) {
+    private func send(_ text: String, preview: ChatLinkPreview?) { send(text, preview: preview, mentions: []) }
+
+    private func send(_ text: String, preview: ChatLinkPreview?, mentions: [ChatMention]) {
         model.guest.require(.chat) {
             Haptics.tap()
             withAnimation(Motion.small(reduced: reduced)) {
-                model.sendChatMessage(text, in: conversationId, replyTo: reply?.id, linkPreview: preview)
+                model.sendChatMessage(text, in: conversationId, replyTo: reply?.id, linkPreview: preview, mentions: mentions)
             }
             reply = nil
         }
@@ -558,6 +572,8 @@ struct ChatMessageLog: View {
     var jumpId: String? = nil
     var jumpCount = 0
     var jump: (String) -> Void = { _ in }
+    /// Disappearing messages: the line at the top of the history opens the picker.
+    var openDisappearing: () -> Void = {}
     @State private var highlighted: String?
     @State private var nearBottom = true
     @State private var showLatest = false
@@ -609,10 +625,23 @@ struct ChatMessageLog: View {
                             .padding(.bottom, 16)
                             .accessibilityIdentifier("chat-enrolling")
                     }
+                    // A chat that started through a profile link (LinkChatTop.swift; web ChatsPage):
+                    // the owner's two actions, or for a guest the SocialHub card.
+                    if conversation.group == nil, !conversation.personIds.isEmpty,
+                       conversation.link == "received" || (conversation.link == "sent" && model.guest.active) {
+                        LinkChatTop(conversation: conversation)
+                            .padding(.horizontal, 12).padding(.bottom, 16)
+                            .blur(radius: focusedMessage == nil ? 0 : 7)
+                    }
                     // Admins: "Invite people" and join requests at the top of the history (GroupChatTop.swift).
                     if conversation.group != nil, GroupChats.isAdmin(conversation) {
                         GroupChatTop(conversation: conversation)
                             .padding(.horizontal, 12).padding(.bottom, 16)
+                            .blur(radius: focusedMessage == nil ? 0 : 7)
+                    }
+                    // Disappearing messages (docs/specs/disappearing-messages.md; web `.disappearing-top`).
+                    if conversation.request == nil {
+                        disappearingTop
                             .blur(radius: focusedMessage == nil ? 0 : 7)
                     }
                     if conversation.messages.isEmpty {
@@ -723,6 +752,40 @@ struct ChatMessageLog: View {
             && ($0.upload == nil || $0.upload?.phase == .sent) }?.id
     }
 
+    /// The small centred line at the top of the history: the current setting with a tap to
+    /// change it, or read-only with "Only admins can change this." for group members who aren't
+    /// admins (web ChatsPage `.disappearing-top`).
+    @ViewBuilder private var disappearingTop: some View {
+        let on = (conversation.disappearing ?? 0) != 0
+        let line = DisappearingTimer.topLine(conversation.disappearing)
+        if DisappearingTimer.canChange(conversation) {
+            Button(action: openDisappearing) {
+                (Text(line + " ") + Text(DisappearingTimer.tapToChange).fontWeight(.semibold).foregroundStyle(theme.accent))
+                    .font(.lexend(11.5))
+                    .foregroundStyle(on ? theme.ink : theme.muted)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 12.8).padding(.vertical, 4.8)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.pressableFlat)
+            .frame(maxWidth: .infinity)
+            .padding(.top, 3.2).padding(.bottom, 9.6)
+            .accessibilityLabel("\(line) \(DisappearingTimer.tapToChange)")
+            .accessibilityValue(on ? "on" : "off")
+            .accessibilityIdentifier("disappearing-top")
+        } else {
+            Text("\(line) \(DisappearingTimer.adminsOnly)")
+                .font(.lexend(11.5))
+                .foregroundStyle(on ? theme.ink : theme.muted)
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 12.8).padding(.vertical, 4.8)
+                .frame(maxWidth: .infinity)
+                .padding(.top, 3.2).padding(.bottom, 9.6)
+                .accessibilityValue(on ? "on" : "off")
+                .accessibilityIdentifier("disappearing-top")
+        }
+    }
+
     @ViewBuilder private func messageRow(_ message: Message, authorColor: Int?) -> some View {
         let own = message.authorId == "me"
         let groupSender = GroupChats.isGroup(conversation) && !own
@@ -737,7 +800,8 @@ struct ChatMessageLog: View {
                               chat: conversation, openMedia: { openMedia(message, $0) }, quote: quote,
                               jump: { if let id = message.details?.replyTo { jump(id) } },
                               expire: { expireMedia(message.id) },
-                              onAuthor: groupSender ? { openAuthor(message.authorId) } : nil)
+                              onAuthor: groupSender ? { openAuthor(message.authorId) } : nil,
+                              onMention: { openMention($0) })
                     .allowsHitTesting(selection == nil)
                 if !own { selectionCheck(message) }
             }
@@ -800,6 +864,14 @@ struct ChatMessageLog: View {
 
     /// A group member's name or photo: their regular profile, as Group info opens it (web
     /// ChatsPage `openPersonProfile`; docs/specs/group-chats.md "Profiles from a group").
+    /// A space or event named in a message (docs/specs/chat-mentions.md): its page, which says
+    /// "not available" when this account can't see it.
+    private func openMention(_ mention: ChatMention) {
+        guard selection == nil else { return }
+        Haptics.tap()
+        animate(reduced, Motion.page(reduced:)) { model.push(mention.kind == .space ? .space(mention.id) : .event(mention.id)) }
+    }
+
     private func openAuthor(_ id: String) {
         guard id != "me", selection == nil else { return }
         Haptics.tap()
@@ -865,6 +937,8 @@ struct MessageBubble: View {
     var expire: () -> Void = {}
     /// Group chats: the author's name opens their profile (web MessageBubble `onAuthor`).
     var onAuthor: (() -> Void)? = nil
+    /// A mentioned space or event opens its page (docs/specs/chat-mentions.md).
+    var onMention: ((ChatMention) -> Void)? = nil
     private static let authorLight: [UInt32] = [0x9a4233, 0x126568, 0x855116, 0x6352a0, 0x346e42, 0x2f5d91, 0x9c3d66, 0x75501d]
     private static let authorDark: [UInt32] = [0xffa28f, 0x77d6d4, 0xffc776, 0xc0aeff, 0x95d8a2, 0x9fc9ff, 0xf8a5cc, 0xeac395]
 
@@ -877,6 +951,11 @@ struct MessageBubble: View {
             if !own { Spacer(minLength: 0) }
         }
         .environment(\.openURL, OpenURLAction { url in
+            // "@Name" runs are links to socialhub-mention://space/<id> (see `messageText`).
+            if url.scheme == Self.mentionScheme {
+                if let mention = mentions.first(where: { Self.mentionURL($0) == url }) { onMention?(mention) }
+                return .handled
+            }
             guard SharedPostLink.postID(from: url) != nil || ShareLinks.target(url) != nil
                     || PublicProfileShare.personId(url) != nil else { return .systemAction }
             model.openPostURL(url)
@@ -967,9 +1046,23 @@ struct MessageBubble: View {
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
+                // Mentioned spaces and events: a compact card each (web `.mention-cards`).
+                if !mentions.isEmpty {
+                    GridRow {
+                        VStack(spacing: 5.6) {
+                            ForEach(mentions) { mention in MentionCard(mention: mention, onOpen: onMention) }
+                        }
+                        .frame(maxWidth: min(300, maxWidth * 0.82))
+                        .padding(.top, 6.4).padding(.bottom, 1.6)
+                    }
+                }
             }
             GridRow {
-                Text(ChatMessages.editLabel(message))
+                HStack(spacing: 4) {
+                    // Disappearing messages (docs/specs/disappearing-messages.md): the timer glyph.
+                    if let expiresAt = message.expiresAt { MessageTimerGlyph(expiresAt: expiresAt) }
+                    Text(ChatMessages.editLabel(message))
+                }
                     .font(.lexend(11.2))
                     .foregroundStyle(theme.muted)
                     .padding(.top, 2.4)
@@ -1009,14 +1102,40 @@ struct MessageBubble: View {
     }
 
     private var messageText: AttributedString {
-        ChatMessages.textParts(message.text).reduce(into: AttributedString()) { text, part in
-            var segment = AttributedString(part.text)
-            if let url = part.url {
-                segment.link = url
-                segment.underlineStyle = .single
+        ChatMentions.parts(message.text, mentions).reduce(into: AttributedString()) { text, run in
+            if let mention = run.mention {
+                // "@Name": highlighted and tappable (web `.mention-inline`).
+                var segment = AttributedString(run.text)
+                segment.font = .lexend(16, .semibold)
+                segment.backgroundColor = theme.accent.opacity(0.14)
+                if onMention != nil { segment.link = Self.mentionURL(mention) }
+                text += segment
+                return
             }
-            text += segment
+            for part in ChatMessages.textParts(run.text) {
+                var segment = AttributedString(part.text)
+                if let url = part.url {
+                    segment.link = url
+                    segment.underlineStyle = .single
+                }
+                text += segment
+            }
         }
+    }
+
+    /// Only mentions still named in the (possibly edited) text count.
+    private var mentions: [ChatMention] {
+        guard message.details?.deleted != true, message.sticker == nil else { return [] }
+        return ChatMentions.inText(message.text, message.details?.mentions ?? [])
+    }
+
+    static let mentionScheme = "socialhub-mention"
+    static func mentionURL(_ mention: ChatMention) -> URL? {
+        var components = URLComponents()
+        components.scheme = mentionScheme
+        components.host = mention.kind.rawValue
+        components.path = "/" + mention.id
+        return components.url
     }
 
     private var linkAddress: URL? {
@@ -1032,7 +1151,10 @@ struct MessageBubble: View {
     private func stickerView(_ sticker: MessageSticker) -> some View {
         VStack(alignment: .trailing, spacing: 2.4) {
             StickerMessageView(sticker: sticker, messageId: message.id, chatId: chat?.id, own: own)
-            Text(message.time)
+            HStack(spacing: 4) {
+                if let expiresAt = message.expiresAt { MessageTimerGlyph(expiresAt: expiresAt) }
+                Text(message.time)
+            }
                 .font(.lexend(11.2))
                 .foregroundStyle(theme.muted)
                 .padding(.vertical, 1.6).padding(.horizontal, 7.2)

@@ -64,8 +64,6 @@ final class MessageRequestsTests: XCTestCase {
         let own = OwnPublicProfile(["name": "Ari", "city": "Berlin", "city_point": [.number(52.52), .number(13.4)], "username": "ari_b"])
         XCTAssertEqual(own.cityPoint, GeoPoint(latitude: 52.52, longitude: 13.4))
         XCTAssertNil(OwnPublicProfile(["name": .null, "city": "", "city_point": .null]).city)
-        XCTAssertTrue(EmailSettings([:]).messageRequests)
-        XCTAssertFalse(EmailSettings(["message_requests": false]).messageRequests)
     }
 
     // MARK: Wording
@@ -83,14 +81,12 @@ final class MessageRequestsTests: XCTestCase {
         XCTAssertEqual(MessageRequestCopy.allowSetting, "Allow message requests from people you haven’t met")
         XCTAssertEqual(MessageRequestCopy.hideSetting, "Hide me from People discovery")
         XCTAssertEqual(MessageRequestCopy.declinedList, "Declined message requests")
-        XCTAssertEqual(MessageRequestCopy.emailSetting, "New message requests")
         XCTAssertEqual(MessageRequestCopy.error("403: message_requests_off"), "They don’t take message requests right now.")
         XCTAssertEqual(MessageRequestCopy.error("429: message_requests_rate_limited"), "You sent many message requests today. Try again tomorrow.")
         XCTAssertEqual(MessageRequestCopy.error("something_else"), "Couldn’t send it. Try again.")
         XCTAssertEqual(MessageRequestCopy.accept, "Reply", "the web's accept caption")
         XCTAssertEqual(MessageRequestCopy.blockConfirm("Mika"),
                        "Mika can’t send you message requests or see you in People anymore. They aren’t told.")
-        XCTAssertEqual(MessageRequestCopy.banner("Mika"), "Mika wants to message you")
         let request = MessageRequest(id: "r", text: "Hi", person: .init(id: "a1", username: "mika", name: "Mika", city: "Berlin"))
         XCTAssertEqual(MessageRequestCopy.detail(request), "Message request · Berlin")
         XCTAssertEqual(MessageRequestCopy.cardLabel(request.name), "Mika wants to message you.")
@@ -128,16 +124,9 @@ final class MessageRequestsTests: XCTestCase {
         XCTAssertEqual(MessageRequestCopy.chatLabel, "Message request")
     }
 
-    func testReportKindAndBanner() {
+    func testReportKind() {
         XCTAssertEqual(ReportKind.messageRequest.rawValue, "message_request")
         XCTAssertEqual(ReportCopy.title(.messageRequest), "Report message request")
-        let request = MessageRequest(id: "r1", text: "Hi", person: .init(id: "a1", username: "mika", name: "Mika"))
-        let banner = InAppBanner.messageRequest(request)
-        XCTAssertEqual(banner.id, "message-request-r1")
-        XCTAssertEqual(banner.title, "Mika wants to message you")
-        XCTAssertEqual(banner.body, "Tap to read their first message in People")
-        XCTAssertEqual(banner.target, .requests)
-        XCTAssertEqual(MessageRequestCopy.push, "New message request")
     }
 }
 
@@ -225,7 +214,7 @@ final class LiveMessageRequestsTests: XCTestCase {
         XCTAssertTrue(bridge.blocked.isEmpty)
     }
 
-    func testDiscoveryPublicProfileAndEmailSettings() async throws {
+    func testDiscoveryAndPublicProfile() async throws {
         let (session, bridge) = try await signedIn()
         var discovery = try await session.discoverySettings()
         XCTAssertEqual(discovery, DiscoverySettings(listed: true, messageRequests: true))
@@ -244,10 +233,5 @@ final class LiveMessageRequestsTests: XCTestCase {
         own = try await session.setPublicProfile(name: "", city: nil, cityPoint: nil)
         XCTAssertEqual(bridge.args(of: "public_profile_set"), ["name": .null, "city": .null, "city_point": .null], "empty clears")
         XCTAssertNil(own.name)
-
-        let email = try await session.setEmailSettings(messageRequests: false)
-        XCTAssertEqual(bridge.args(of: "email_settings_set"), ["message_requests": false])
-        XCTAssertFalse(email.messageRequests)
-        XCTAssertTrue(email.connectionRequests, "the other email setting stays")
     }
 }

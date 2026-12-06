@@ -1,0 +1,19 @@
+/* Disappearing messages picker (DisappearingPicker.tsx). */
+.disappearing-picker[data-component] { width: min(26rem, calc(100vw - 2rem)); padding: 0; }
+.dp-body[data-component] { display: grid; gap: 0.75rem; padding: 1.4rem 1.25rem 1.25rem; }
+.dp-body[data-component] h2 { margin: 0; font-size: 1.2rem; }
+.dp-note[data-component] { margin: 0; color: var(--muted); font-size: 0.8rem; line-height: 1.4; }
+.dp-admins[data-component] { color: var(--ink); font-weight: 600; }
+.dp-options[data-component] { display: grid; border-radius: 1rem; overflow: hidden; background: var(--surface-soft); }
+.dp-options[data-component] button {
+  display: flex; align-items: center; justify-content: space-between;
+  min-height: 2.9rem; padding: 0.6rem 1rem; border: 0; border-bottom: 1px solid var(--line);
+  background: none; color: var(--ink); font: inherit; font-size: 0.9rem; text-align: left; cursor: pointer;
+}
+.dp-options[data-component] button:last-child { border-bottom: 0; }
+.dp-options[data-component] button:hover:not(:disabled) { background: var(--surface-strong); }
+.dp-options[data-component] button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.dp-options[data-component] button[aria-checked="true"] { font-weight: 600; color: var(--accent); }
+.dp-options[data-component] button:disabled { cursor: default; }
+.dp-options[data-component] button:disabled:not([aria-checked="true"]) { color: var(--muted); }
+.dp-done[data-component] { justify-self: stretch; }

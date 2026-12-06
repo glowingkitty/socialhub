@@ -96,3 +96,9 @@
   align-self: flex-end;
   background: color-mix(in srgb, var(--accent) 30%, var(--page));
 }
+/* Message through a profile link: the profile stays visible behind the sheet, blurred. */
+.profile-link-sheet::backdrop {
+  background: rgb(0 0 0 / 0.2);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}

@@ -46,6 +46,8 @@ public struct ChatListSnapshot: Codable, Equatable, Sendable {
         public var enrolling: Bool?
         public var postQuantum: Bool
         public var listSequence: Int?
+        /// Started through a profile link: "received" or "sent" (Conversation.link).
+        public var link: String? = nil
         /// The last message (preview line), as the row showed it.
         public var last: CachedMessage?
         /// The row's local state and position.
@@ -67,6 +69,8 @@ public struct ChatListSnapshot: Codable, Equatable, Sendable {
         public var media: [ChatMedia]?
         public var stickerId: String?
         public var call: CallRecord?
+        /// Disappearing messages: a cached preview vanishes on time too (docs/specs/disappearing-messages.md).
+        public var expiresAt: String?
     }
 
     public struct CachedPerson: Codable, Equatable, Sendable {
@@ -114,14 +118,14 @@ extension LiveSession {
             let last = chat.messages.last(where: { $0.upload == nil }).map {
                 ChatListSnapshot.CachedMessage(id: $0.id, authorId: $0.authorId, sender: $0.sender, text: $0.text, createdAt: $0.createdAt,
                                                attachment: $0.attachment, system: $0.system, media: $0.media, stickerId: $0.stickerId,
-                                               call: $0.call)
+                                               call: $0.call, expiresAt: $0.expiresAt)
             }
             var group = chat.group
             group?.joinRequests = nil
             group?.inviteLink = nil
             return ChatListSnapshot.CachedChat(id: chat.id, personIds: chat.personIds, title: chat.title, waitingSince: chat.waitingSince,
                                                group: group, groupPhotoVersion: groupPhotos[chat.id]?.version, enrolling: chat.enrolling,
-                                               postQuantum: chat.postQuantum, listSequence: chat.listSequence, last: last,
+                                               postQuantum: chat.postQuantum, listSequence: chat.listSequence, link: chat.link, last: last,
                                                unread: row?.unread ?? 0, pinned: row?.pinned, archived: row?.archived,
                                                mutedUntil: row?.mutedUntil, reminder: row?.reminder)
         }
@@ -152,12 +156,13 @@ extension LiveSession {
             if let photo = cached.group?.photo { groupPhotos[cached.id] = (cached.groupPhotoVersion ?? 0, photo) }
             let last = cached.last.map {
                 LiveMessage(id: $0.id, authorId: $0.authorId, sender: $0.sender, text: $0.text, createdAt: $0.createdAt,
-                            attachment: $0.attachment, system: $0.system, media: $0.media, stickerId: $0.stickerId, call: $0.call)
+                            attachment: $0.attachment, system: $0.system, media: $0.media, stickerId: $0.stickerId, call: $0.call,
+                            expiresAt: $0.expiresAt)
             }
             return LiveChat(id: cached.id, personIds: cached.personIds, title: cached.title, messages: last.map { [$0] } ?? [],
                             waitingSince: cached.waitingSince, group: cached.group, enrolling: cached.enrolling,
                             postQuantum: cached.postQuantum, listSequence: cached.listSequence,
-                            previewOnly: last == nil ? nil : true)
+                            previewOnly: last == nil ? nil : true, link: cached.link)
         }
         chatsFromCache = true
         chatsCachedAt = Date()
@@ -165,7 +170,7 @@ extension LiveSession {
         return snapshot.chats.map { cached in
             Conversation(id: cached.id, personIds: cached.personIds, title: cached.title, unread: cached.unread, messages: [],
                          pinned: cached.pinned, archived: cached.archived, mutedUntil: cached.mutedUntil, reminder: cached.reminder,
-                         waitingSince: cached.waitingSince, serverWaiting: true)
+                         waitingSince: cached.waitingSince, serverWaiting: true, link: cached.link)
         }
     }
 

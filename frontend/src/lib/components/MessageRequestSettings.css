@@ -26,3 +26,12 @@
 .message-request-settings .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .message-request-settings .button { min-height: 36px; padding: 6px 14px; }
 .message-request-settings h4 { font-size: .9rem; margin: 10px 0 0; }
+.profile-link-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.profile-link-reset-sheet {
+  display: grid;
+  gap: 14px;
+}

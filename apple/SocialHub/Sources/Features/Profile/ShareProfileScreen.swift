@@ -1,7 +1,9 @@
-// Share your profile (docs/specs/invite-links.md): "Scan this code to connect" and the QR code
-// (CoreImage; live: the rotating, server-signed connection code), the PRIVATE photo and PRIVATE
-// name (how you introduce yourself; never the username), and for accounts a "Share invite link"
-// pill (the system share sheet) with a small reset button that asks "Reset your invite link?".
+// Share your profile (docs/specs/invite-links.md, profile-links.md): "Scan this code to connect"
+// and the QR code (CoreImage; live: the rotating, server-signed connection code, unchanged: it
+// proves you met), the PRIVATE photo and PRIVATE name (how you introduce yourself; never the
+// username), and for accounts a "Share profile link" pill (the system share sheet; your public
+// profile with its stable secret code, so anyone can message you) with a small copy button.
+// Reset lives in Settings → Privacy and security (ProfileLinkSettingsView.swift).
 // Guests and signed-out visitors see only the QR code. One centred column that fits every height
 // without scrolling (iPhone SE and up, iPad, a Mac window): the QR code and the photo share the
 // height left after the fixed parts (SocialHubKit `ShareLayout`, the web's container-height
@@ -48,12 +50,11 @@ struct ShareProfileScreen: View {
     @State private var channel = ""
     @State private var status = ""
     @State private var settingsOpen = false
-    @State private var resetOpen = false
     @State private var qr: CGImage?
     /// Live codes shown on this visit (the QR's accessibility value; UI tests wait for a refresh).
     @State private var codeCount = 0
-    /// The own invite link (loaded when Share opens; nil until then or after a failure).
-    @State private var invite: OwnInviteLink?
+    /// The own profile link (loaded when Share opens; nil until then or after a failure).
+    @State private var invite: String?
     @State private var inviteBusy = false
 
     private var person: Person { model.person(personId) ?? model.state.me }
@@ -61,7 +62,7 @@ struct ShareProfileScreen: View {
     /// The device's connection code instead of the demo profile link (web `live`): a guest's,
     /// and in live mode an account's too.
     private var live: Bool { own && (model.guest.active || model.guest.isLive) }
-    /// Accounts only (the demo plays one): the invite link pill and reset.
+    /// Accounts only (the demo plays one): the profile link pill and copy.
     private var canInvite: Bool { own && model.invitesAvailable }
     /// Requests waiting in People (the bottom circle).
     private var pending: Int { own ? model.requestCards.count : 0 }
@@ -92,14 +93,13 @@ struct ShareProfileScreen: View {
             guard live, let session = model.guest.live else { return }
             await session.runConnectionCodes()
         }
-        // The invite link is ready before the pill is tapped (the share sheet needs the URL).
+        // The profile link is ready before the pill is tapped (the share sheet needs the URL).
         .task(id: canInvite) {
             guard canInvite, invite == nil else { return }
-            invite = try? await model.ownInviteLink()
+            invite = try? await model.ownProfileLink()
         }
         .overlay { dialogs }
         .animation(Motion.fade, value: settingsOpen)
-        .animation(Motion.fade, value: resetOpen)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("share-profile-page")
     }
@@ -206,7 +206,7 @@ struct ShareProfileScreen: View {
         if !live {
             demoExtras(methods)
         }
-        if !status.isEmpty && !settingsOpen && !resetOpen {
+        if !status.isEmpty && !settingsOpen {
             Text(status)
                 .font(.lexend(11.2))
                 .foregroundStyle(theme.accent)
@@ -275,14 +275,14 @@ struct ShareProfileScreen: View {
         }
     }
 
-    // MARK: Invite link
+    // MARK: Profile link
 
     private var inviteRow: some View {
         HStack(spacing: 8) {
             Group {
-                if let invite, let url = URL(string: invite.url) {
+                if let invite, let url = URL(string: invite) {
                     // The system share sheet (Messages, Mail, Copy, …): an OS-owned flow.
-                    ShareLink(item: url, subject: Text(InviteLinks.shareTitle), message: Text(InviteLinks.shareText)) {
+                    ShareLink(item: url, subject: Text(ProfileLinks.shareTitle), message: Text(ProfileLinks.shareText)) {
                         invitePillLabel
                     }
                 } else {
@@ -291,19 +291,20 @@ struct ShareProfileScreen: View {
                 }
             }
             .buttonStyle(.pressable)
-            .accessibilityLabel("Share invite link")
-            .accessibilityHint("It works for 7 days, for anyone you send it to.")
-            .accessibilityIdentifier("share-invite-link")
+            .accessibilityLabel(ProfileLinks.shareButton)
+            .accessibilityHint("Anyone you send it to can message you.")
+            .accessibilityIdentifier("share-profile-link")
 
-            Button { resetOpen = true } label: {
-                StrokeGlyph(path: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7", size: 18, lineWidth: 2)
+            Button { Task { await copyInvite() } } label: {
+                StrokeGlyph(path: "M9 9h10v10H9zM5 15V5h10", size: 18, lineWidth: 2)
                     .foregroundStyle(theme.muted)
                     .frame(width: 40, height: 40)
                     .contentShape(Circle())
             }
             .buttonStyle(.pressable)
-            .accessibilityLabel("Reset invite link")
-            .accessibilityIdentifier("share-invite-reset")
+            .disabled(inviteBusy)
+            .accessibilityLabel(ProfileLinks.copyButton)
+            .accessibilityIdentifier("share-profile-link-copy")
         }
         .frame(height: 40)
     }
@@ -311,7 +312,7 @@ struct ShareProfileScreen: View {
     private var invitePillLabel: some View {
         HStack(spacing: 8) {
             StrokeGlyph(path: "M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7", size: 18, lineWidth: 2)
-            Text("Share invite link").font(.lexend(13.6, .semibold))
+            Text(ProfileLinks.shareButton).font(.lexend(13.6, .semibold))
         }
         .foregroundStyle(theme.ink)
         .padding(.horizontal, 18)
@@ -327,24 +328,26 @@ struct ShareProfileScreen: View {
         inviteBusy = true
         defer { inviteBusy = false }
         do {
-            invite = try await model.ownInviteLink()
-            status = "Your invite link is ready. Tap Share invite link."
+            invite = try await model.ownProfileLink()
+            status = "Your profile link is ready. Tap Share profile link."
         } catch {
-            status = CoreErrors.message(error, fallback: "Couldn’t get your invite link. Try again.")
+            status = CoreErrors.message(error, fallback: "Couldn’t get your profile link. Try again.")
         }
     }
 
-    private func resetInvite() async {
+    private func copyInvite() async {
         inviteBusy = true
         defer { inviteBusy = false }
         do {
-            invite = try await model.ownInviteLink(reset: true)
+            let url: String
+            if let invite { url = invite } else { url = try await model.ownProfileLink() }
+            invite = url
+            Pasteboard.copy(url)
             Haptics.success()
-            status = InviteLinks.resetDone
+            status = ProfileLinks.copied
         } catch {
-            status = CoreErrors.message(error, fallback: "Couldn’t reset your invite link. Try again.")
+            status = CoreErrors.message(error, fallback: "Couldn’t copy your profile link. Try again.")
         }
-        resetOpen = false
         AccessibilityNotification.Announcement(status).post()
     }
 
@@ -480,23 +483,6 @@ struct ShareProfileScreen: View {
         if settingsOpen {
             ShareSettingsDialog(personId: personId, presetId: $presetId, status: $status, shareURL: shareURL,
                                 switchPreset: switchPreset, copy: copy, close: { settingsOpen = false })
-        } else if resetOpen {
-            ProfileDialog(label: InviteLinks.resetTitle, maxWidth: 420, onClose: { resetOpen = false }) {
-                Text(InviteLinks.resetTitle)
-                    .font(.lexend(18.4, .bold)).foregroundStyle(theme.ink)
-                    .accessibilityAddTraits(.isHeader)
-                Text(InviteLinks.resetMessage(expiry: invite.flatMap { InviteExpiry.display($0.expiresAt) }))
-                    .font(.lexend(14.4)).foregroundStyle(theme.muted)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("invite-reset-message")
-                ProfileButton(title: "Reset link", kind: .primary, identifier: "invite-reset-confirm") {
-                    Task { await resetInvite() }
-                }
-                .disabled(inviteBusy)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                ProfileButton(title: "Cancel", kind: .outline, identifier: "invite-reset-cancel") { resetOpen = false }
-            }
-            .accessibilityIdentifier("invite-reset-dialog")
         }
     }
 }

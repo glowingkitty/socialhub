@@ -119,7 +119,11 @@ export function withMessenger(draft: ContactDraft, field: MessengerField, text: 
     if (!EMAIL.test(value)) return { error: "Type an email address, e.g. name@example.org." };
     return { ...next, email: value };
   }
-  const link = parseContactLink(value);
+  // A pasted share text ("My Signal: https://signal.me/#eu/…") counts as its link.
+  const token = /\s/.test(value)
+    ? value.split(/\s+/).find((word) => { const found = parseContactLink(word); return found?.platform === field && !!found.href; })
+    : undefined;
+  const link = parseContactLink(token ?? value);
   const parsed = field === "other" || (link?.platform === field && link.href) ? link : typedAccount(field, value);
   if (!parsed || "error" in parsed) return { error: parsed?.error ?? "Type a value first." };
   // "Other": any safe link (a pasted messenger link keeps its platform).

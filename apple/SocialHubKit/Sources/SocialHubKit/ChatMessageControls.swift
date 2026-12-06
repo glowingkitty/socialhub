@@ -50,6 +50,8 @@ public struct ChatMessageDetails: Codable, Hashable, Sendable {
     public var sequence: Int?
     public var replyTo: String?
     public var linkPreview: ChatLinkPreview?
+    /// Spaces and events named with "@" (docs/specs/chat-mentions.md).
+    public var mentions: [ChatMention]?
     public var edited: Bool?
     public var editedAt: Int?
     public var deleted: Bool?
@@ -69,6 +71,8 @@ public struct ChatMessageDetails: Codable, Hashable, Sendable {
         sequence = wire["sequence"].int
         replyTo = wire["reply_to"].text
         linkPreview = ChatLinkPreview(wire: wire["link_preview"])
+        let mentions = (wire["mentions"].array ?? []).compactMap(ChatMention.init(wire:))
+        self.mentions = mentions.isEmpty ? nil : mentions
         edited = wire["edited"].bool
         editedAt = wire["edited_at"].int
         deleted = wire["deleted"].bool

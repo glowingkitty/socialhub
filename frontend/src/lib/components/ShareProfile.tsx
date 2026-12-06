@@ -39,8 +39,7 @@ export default function ShareProfile(props: Props) {
     statusRef = useLocalValue(""),
     channelRef = useLocalValue("");
   let settingsRef = useLocalValue(false),
-    resetOpenRef = useLocalValue(false),
-    inviteRef = useLocalValue<{ url: string; expiresAt: string } | null>(null);
+    inviteRef = useLocalValue<string>("");
   const [inviteBusy, setInviteBusy] = useState(false);
   let selectedRef = useLocalValue(["Public profile"]),
     presetRef = useLocalValue("Just saying hello");
@@ -57,9 +56,10 @@ export default function ShareProfile(props: Props) {
     ? person.privateName || person.name
     : person.id === "me" ? active.displayName : person.name.split(" ")[0];
   const photo = avatarSrc(person);
-  const invites = backend().invites;
-  // Signed-in accounts only: guests and signed-out visitors connect by the QR code alone.
-  const canInvite = person.id === "me" && !!invites?.available();
+  const profileLinks = backend().profileLinks;
+  // Your profile link (docs/specs/profile-links.md), accounts only: guests and signed-out visitors
+  // connect by the QR code alone. Reset lives in Settings → Privacy and security.
+  const canInvite = person.id === "me" && !!profileLinks?.available();
   const pending = person.id === "me" ? (REAL_BACKEND ? social.incoming.length : demoRequests().length) : 0;
   function switchPreset(id: string) {
     demo.activeSharePreset = id;
@@ -209,43 +209,40 @@ export default function ShareProfile(props: Props) {
     onClose();
     void goto(sectionHref("people", { preservePanel: false }));
   }
-  async function invite(reset = false) {
-    if (!invites) throw new Error("Invite links aren’t available.");
-    const link = await invites.link(reset);
-    inviteRef.current = link;
-    return link;
+  async function link() {
+    if (!profileLinks) throw new Error("Profile links aren’t available.");
+    inviteRef.current ||= await profileLinks.own();
+    return inviteRef.current;
   }
   /** The share sheet where there is one (phones), else copy: one link for everyone. */
   async function shareInvite() {
     setInviteBusy(true);
     try {
-      const { url } = inviteRef.current ?? (await invite());
-      const text = `Let’s connect on SocialHub. Open this link to send me a request:`;
+      const url = await link();
+      const text = "Message me on SocialHub:";
       if (typeof navigator.share === "function" && matchMedia("(pointer: coarse)").matches) {
         try {
-          await navigator.share({ title: "Connect on SocialHub", text, url });
+          await navigator.share({ title: "SocialHub", text, url });
           return;
         } catch (error) {
           if ((error as DOMException)?.name === "AbortError") return;
         }
       }
       await navigator.clipboard.writeText(url);
-      statusRef.current = "Invite link copied. It works for 7 days, for anyone you send it to.";
+      statusRef.current = "Profile link copied. Anyone you send it to can message you.";
     } catch (error) {
-      statusRef.current = friendlyError(error, "Couldn’t get your invite link. Try again.");
+      statusRef.current = friendlyError(error, "Couldn’t get your profile link. Try again.");
     } finally {
       setInviteBusy(false);
     }
   }
-  async function resetInvite() {
+  async function copyInvite() {
     setInviteBusy(true);
     try {
-      await invite(true);
-      resetOpenRef.current = false;
-      statusRef.current = "Invite link reset. The old link no longer works.";
+      await navigator.clipboard.writeText(await link());
+      statusRef.current = "Profile link copied. Anyone you send it to can message you.";
     } catch (error) {
-      statusRef.current = friendlyError(error, "Couldn’t reset your invite link. Try again.");
-      resetOpenRef.current = false;
+      statusRef.current = friendlyError(error, "Couldn’t copy your profile link. Try again.");
     } finally {
       setInviteBusy(false);
     }
@@ -307,10 +304,10 @@ export default function ShareProfile(props: Props) {
               <div className="invite-row" data-component="ShareProfile">
                 <button type="button" className="invite-pill" onClick={() => void shareInvite()} disabled={inviteBusy} data-component="ShareProfile">
                   <svg viewBox="0 0 24 24" aria-hidden="true" data-component="ShareProfile"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-                  Share invite link
+                  Share profile link
                 </button>
-                <button type="button" className="invite-reset" aria-label="Reset invite link" title="Reset invite link" onClick={() => (resetOpenRef.current = true)} data-component="ShareProfile">
-                  <svg viewBox="0 0 24 24" aria-hidden="true" data-component="ShareProfile"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                <button type="button" className="invite-reset" aria-label="Copy profile link" title="Copy profile link" onClick={() => void copyInvite()} disabled={inviteBusy} data-component="ShareProfile">
+                  <svg viewBox="0 0 24 24" aria-hidden="true" data-component="ShareProfile"><path d="M9 9h10v10H9zM5 15V5h10" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 </button>
               </div>
             ) : null}
@@ -372,17 +369,6 @@ export default function ShareProfile(props: Props) {
           </p>
         </div>
       </section>
-      {resetOpenRef.current ? (
-        <Modal aria-label={"Reset invite link"} onClose={() => (resetOpenRef.current = false)} className="modal invite-reset-sheet" data-component="ShareProfile">
-          <h2 data-component="ShareProfile">Reset your invite link?</h2>
-          <p data-component="ShareProfile">
-            The link you shared stops working right away. Requests people already sent stay in People.
-            {inviteRef.current ? ` Your current link works until ${new Date(inviteRef.current.expiresAt).toLocaleDateString()}.` : " Links work for 7 days."}
-          </p>
-          <button type="button" className="button primary" disabled={inviteBusy} onClick={() => void resetInvite()} data-component="ShareProfile">Reset link</button>
-          <button type="button" className="button outline" onClick={() => (resetOpenRef.current = false)} data-component="ShareProfile">Cancel</button>
-        </Modal>
-      ) : null}
       {settingsRef.current ? (
         <>
           <Modal

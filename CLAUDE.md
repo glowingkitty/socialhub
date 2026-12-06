@@ -25,6 +25,10 @@
   lands in the iOS and macOS app in the same task, and the reverse. Order: web, then Apple, then an
   explicit parity pass. Not done until the Apple part is implemented (kit compiled locally) and the
   remaining differences (allowed exceptions only) are listed in the done push.
+- Heavy work and low memory (AGENTS.md "Heavy work runs in E2B"): staging deploys only via
+  `scripts/staging-deploy.sh` (images built in E2B); long runs via `scripts/job.sh start|wait`; a
+  background command stopped "because the system is running low on memory" is restarted
+  automatically once memory allows (Marco's rule overrides that notice), never asked about.
 - Apple builds: only on Marco's Mac, never in the cloud, and only for TestFlight:
   `scripts/apple-remote-release.sh` over Tailscale (Bash `run_in_background: true`; disk pre-flight
   and the Mac's Xcode lock are built in; one TestFlight build at a time). Apple tests are NOT run on

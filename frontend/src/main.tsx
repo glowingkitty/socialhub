@@ -13,6 +13,7 @@ import "#lib/test-motion.css";
 import { initDemo } from "#lib/demo";
 import { captureShareLink } from "#lib/share-link";
 import { captureInviteLink } from "#lib/invite-link";
+import { captureProfileLink } from "#lib/profile-link";
 import { captureGroupInvite } from "#lib/group-invite";
 import App from "./App";
 import { installPinchNavigation } from "#lib/pinch-navigation";
@@ -26,6 +27,7 @@ if (import.meta.env.VITE_SOCIALHUB_TEST) document.documentElement.dataset.testMo
 // First: a share link's key leaves the address bar before anything else reads the URL.
 captureShareLink();
 captureInviteLink();
+captureProfileLink();
 captureGroupInvite();
 if (REAL_BACKEND) captureConnectionScan();
 

@@ -25,7 +25,9 @@ import { useStore } from "#lib/store";
 import { useAction } from "#lib/react-utils";
 import Modal from "#lib/Modal";
 import { useGuestAccount } from "#lib/backend/guest";
-import { localProfile } from "#lib/local-profile";
+import { hasLocalProfile, localProfile } from "#lib/local-profile";
+import { linkFor, profileLinkProblem, profileLinkSheet } from "#lib/profile-link";
+import { startLinkChat } from "#lib/components/ProfileLinkSheet";
 import { friendlyError } from "#lib/backend/errors";
 import {
   useMutableState,
@@ -151,6 +153,8 @@ export default function ProfilePage({
     mediaSheet: null as ProfileMediaKind | null,
   }));
   const guestAccount = useGuestAccount();
+  // This profile was opened through its owner's profile link (with the code).
+  const viaLink = !!linkFor(personId);
   // Own profile: the verification state for the recommendation card and the badge.
   useEffect(() => {
     if (personId === "me") void refreshVerification();
@@ -346,6 +350,16 @@ export default function ProfilePage({
     }
     // A request chat (lib/request-chats.ts) is not a chat yet: Message reopens it below.
     const existing = demo.conversations.find((c) => !c.group && !c.request && c.personIds.length === 1 && c.personIds[0] === person.id);
+    // Opened through their profile link (docs/specs/profile-links.md): a normal chat at once,
+    // for accounts and guests alike. Without an identity on this device, the name sheet first.
+    if (viaLink && !person.connected && !existing) {
+      if (guestAccount && !hasLocalProfile()) {
+        profileLinkSheet.personId = person.id;
+        return;
+      }
+      void startLinkChat(person.id).catch((error) => notify(profileLinkProblem(error)));
+      return;
+    }
     // A guest you share a group with (or, as a guest, someone in your group): a one-to-one chat
     // right away; the group vouches for the pair (owner, 6 Dec 2026).
     const direct = backend().chats;
@@ -496,7 +510,7 @@ export default function ProfilePage({
           hideMeet={!!guestAccount || !!displayPerson.publicDirectory || guestPerson}
           tag={guestPerson ? "Guest" : undefined}
           onFollow={guestPerson ? undefined : follow}
-          onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false ? undefined : message}
+          onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false && !viaLink ? undefined : message}
           onMeet={sendMeetingRequest}
           onWithdraw={withdrawMeetingRequest}
           onRelation={setRelation}
@@ -517,6 +531,11 @@ export default function ProfilePage({
             ? () => { pictureOrigin.current = null; state.mediaSheet = "background"; } : undefined}
           mediaEditable={!!(mediaContact || ownMediaEditable)}
         ></ProfileHeader>
+        {viaLink && guestAccount && !hasLocalProfile() ? (
+          <p className="get-socialhub-hint">
+            New here? <button type="button" className="button outline" onClick={() => guestAccount("signup")}>Get SocialHub</button>
+          </p>
+        ) : null}
         {guestPerson ? (
           <div className="sc-profilepage page-content narrow guest-card" data-guest-card>
             <p>{displayPerson.name} joined without an account. Guests can send text and stickers, not photos or files, and have no public profile.</p>

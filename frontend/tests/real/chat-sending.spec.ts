@@ -92,7 +92,8 @@ test('a sent message is in the chat at once, then Sent; a failed one says Not se
     for (const delay of [0, 150]) {
       await networkDelay(page.context(), delay);
       timings[`rtt ${delay} ms`] = await timedSend(page, `Timing ${delay}`);
-      await expect(log(page).getByText('Sent', { exact: true })).toBeVisible({ timeout: 45_000 }).catch(() => {});
+      // Wait until it is on the server (nothing left "Sending…") before the next one.
+      await expect(log(page).getByText('Sending…', { exact: true })).toHaveCount(0, { timeout: 45_000 });
     }
     console.log(`[chat-send timing] tap to bubble: ${JSON.stringify(timings)}`);
     captions.endStep('Tap Send: the message is in the chat at once, “Sending…” under it, then “Sent”.');
