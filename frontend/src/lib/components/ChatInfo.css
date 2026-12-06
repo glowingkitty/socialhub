@@ -231,3 +231,13 @@
 }
 .ci-encryption svg { display: inline-block; vertical-align: -2px; margin-right: 5px; }
 .ci-encryption small { display: block; font-size: inherit; opacity: 0.85; }
+
+/* Read receipts (docs/specs/chat-receipts.md). */
+.ci-receipts { display: grid; gap: 8px; margin: 4px 0 14px; padding: 12px 14px; border-radius: 14px; background: var(--surface); }
+.ci-receipts > strong { font-size: .9rem; }
+.ci-receipts > small, .ci-receipts > span { color: var(--muted); font-size: .8rem; line-height: 1.45; }
+.ci-segments { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 3px; border-radius: 999px; background: var(--surface-strong, rgba(0,0,0,.06)); }
+.ci-segments button { min-height: 36px; border: 0; border-radius: 999px; background: transparent; color: var(--ink); font: inherit; font-size: .82rem; cursor: pointer; }
+.ci-segments button[aria-checked="true"] { background: var(--bg, #fff); font-weight: 700; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+.ci-toggle { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .9rem; }
+.ci-toggle input { width: 20px; height: 20px; accent-color: var(--accent); }

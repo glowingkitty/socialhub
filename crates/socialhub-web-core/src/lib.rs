@@ -1133,6 +1133,7 @@ impl<T: Transport + Clone> Session<T> {
             "chat_mark_read" => self.authed(|c| {
                 c.chat_mark_read(arg(args, "id")?, args["through"].as_u64().context("invalid_through")?)
             })?,
+            "read_receipts_settings" => self.authed(|c| Ok(c.read_receipt_settings()))?,
             "read_receipts_set" => self.authed(|c| {
                 c.set_read_receipts(arg(args, "scope")?, args["id"].as_str(), args["on"].as_bool())
             })?,

@@ -86,6 +86,7 @@ import { encryptionSentence, UPGRADE_HINT } from "#lib/encryption-label";
 import { chatListLoading } from "#lib/chat-list-status";
 import ChatListSkeleton from "#lib/components/ChatListSkeleton";
 import MessageStatus from "#lib/components/MessageStatus";
+import { receiptLabel } from "#lib/chat-receipts";
 
 /** Prepared items of the sender's own messages still sending (for Retry), by message id. */
 const sendingMedia = new Map<string, { chatId: string; text: string; items: ChatItem[]; expiry?: ChatMediaPolicy; replyTo?: string }>();
@@ -573,8 +574,14 @@ export default function ChatsPage({
       busy = true;
       try {
         // A request chat (lib/request-chats.ts) is not on the server until it is accepted.
-        if (chatId && !chatId.startsWith(REQUEST_CHAT_PREFIX)) await remoteChats.read(chatId);
-        else await remoteChats.refresh();
+        if (chatId && !chatId.startsWith(REQUEST_CHAT_PREFIX)) {
+          await remoteChats.read(chatId);
+          // Open and on screen: read up to the newest message (a read receipt only while read
+          // receipts are on for everyone in the chat; docs/specs/chat-receipts.md).
+          const shown = demo.conversations.find((c) => c.id === chatId)?.messages;
+          const through = Math.max(0, ...(shown ?? []).map((m) => m.sequence ?? 0));
+          if (through && document.visibilityState === "visible") await remoteChats.markRead?.(chatId, through).catch(() => {});
+        } else await remoteChats.refresh();
         // An accepted request hands over once its real chat has arrived.
         syncRequestChats();
       } catch (error) {
@@ -946,6 +953,14 @@ export default function ChatsPage({
               }}
               onOpenMedia={(message, index) => openMedia(message, index)}
               onClear={() => (state.messageDialog = { kind: "clear", messages: [] })}
+              onReadReceipts={remoteChats?.setReadReceipts ? async (on) => {
+                const scope = isGroup(selected!) ? "group" : "chat";
+                try {
+                  await remoteChats.setReadReceipts!(scope, selected!.id, on);
+                } catch (error) {
+                  notify(friendlyError(error, "Couldn’t change read receipts. Try again."));
+                }
+              } : undefined}
               onBlock={async () => {
                 const person = personById(selected!.personIds[0]);
                 try {
@@ -1168,7 +1183,9 @@ export default function ChatsPage({
                           return <MessageStatus state="failed" reason={message.upload?.error} onRetry={() => void deliver(message.id)} />;
                         }
                         if (phase === "sending" && !message.media?.length) return <MessageStatus state="sending" />;
-                        if ((!phase || phase === "sent") && message.id === lastOwnSent) return <MessageStatus state="sent" />;
+                        if ((!phase || phase === "sent") && message.id === lastOwnSent) {
+                          return <MessageStatus state="sent" label={phase ? "Sent" : receiptLabel(selected, message)} />;
+                        }
                         return null;
                       })() : null}
                       {message.attachment && remoteChats ? (

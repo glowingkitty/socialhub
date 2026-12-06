@@ -341,6 +341,13 @@ impl<T: Transport> Client<T> {
         Ok(json!({"ok":true}))
     }
 
+    /// The read-receipt default and the one-to-one chats with their own choice.
+    pub fn read_receipt_settings(&mut self) -> Value {
+        let settings = self.receipt_settings();
+        json!({"default":settings[SETTING].as_bool().unwrap_or(READ_RECEIPTS_DEFAULT),
+               "chats":settings[CHAT_SETTING].as_object().cloned().unwrap_or_default()})
+    }
+
     fn store_receipt_setting(&mut self, key: &str, value: Value) -> Result<()> {
         if self.is_anonymous() {
             self.state["receipt_settings"][key] = value;

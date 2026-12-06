@@ -75,6 +75,7 @@ import NotificationTypeSettings from "./NotificationTypeSettings";
 import { notificationSwitches, setNotificationSwitch } from "#lib/notification-settings";
 import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
 import MessageRequestSettings from "./MessageRequestSettings";
+import ReadReceiptSettings from "./ReadReceiptSettings";
 import InviteSheet from "./InviteSheet";
 import GroupJoinSheet from "./GroupJoinSheet";
 import SettingsMenu, { SettingsSubpage } from "./SettingsMenu";
@@ -838,6 +839,7 @@ export default function AppShell({
                     <RejectedRequests />
                     <BlockedPeople />
                     <MessageRequestSettings />
+                    <ReadReceiptSettings />
                   </>,
                 },
                 {

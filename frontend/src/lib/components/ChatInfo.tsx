@@ -21,6 +21,7 @@ import "./ProfileHeader.css";
 import "./ChatFiles.css";
 import "./ChatInfo.css";
 import { encryptionSentence, UPGRADE_HINT } from "#lib/encryption-label";
+import { readReceiptNote } from "#lib/chat-receipts";
 
 interface Props {
   chat: Conversation;
@@ -37,9 +38,14 @@ interface Props {
   initialTab?: ChatInfoTab;
   /** Account chats: say how the chat is encrypted (lib/encryption-label.ts); demo chats: no. */
   live?: boolean;
+  /**
+   * Live chats: change read receipts (docs/specs/chat-receipts.md). One-to-one: true/false for
+   * this chat, null to follow the default; groups (admins): true/false for everyone.
+   */
+  onReadReceipts?: (on: boolean | null) => Promise<void>;
 }
 
-export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfile, onOpenMedia, onClear, onBlock, onUnblock, initialTab = "media", live = false }: Props) {
+export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfile, onOpenMedia, onClear, onBlock, onUnblock, initialTab = "media", live = false, onReadReceipts }: Props) {
   useStore();
   const [tab, setTab] = useState<ChatInfoTab>(initialTab);
   const [asking, setAsking] = useState(false);
@@ -83,6 +89,8 @@ export default function ChatInfo({ chat, canBlock, blocked, onBack, onOpenProfil
             </span>
           </p>
         ) : null}
+
+        {live && chat.receipts ? <ReadReceipts chat={chat} name={first} onChange={onReadReceipts} /> : null}
 
         <div className="ci-actions" data-component="ChatInfo">
           <button type="button" className="ci-action" disabled={!chat.messages.length} onClick={onClear} data-component="ChatInfo">
@@ -190,3 +198,47 @@ function metaLine(message: Message) {
 }
 
 
+
+/** Read receipts for this chat (docs/specs/chat-receipts.md; Apple `ChatReadReceiptsSection`). */
+function ReadReceipts({ chat, name, onChange }: { chat: Conversation; name: string; onChange?: (on: boolean | null) => Promise<void> }) {
+  const [busy, setBusy] = useState(false);
+  const setting = chat.receipts!.setting;
+  async function change(on: boolean | null) {
+    if (!onChange) return;
+    setBusy(true);
+    try { await onChange(on); } finally { setBusy(false); }
+  }
+  const note = readReceiptNote(chat, name);
+  if (setting.scope === "group") {
+    return (
+      <div className="ci-receipts" role="group" aria-labelledby="ci-receipts-title" data-component="ChatInfo">
+        <strong id="ci-receipts-title" data-component="ChatInfo">Read receipts</strong>
+        {setting.canChange ? (
+          <label className="ci-toggle" data-component="ChatInfo">
+            <input type="checkbox" checked={setting.on} disabled={busy || !onChange} onChange={(e) => void change(e.currentTarget.checked)} data-component="ChatInfo" />
+            <span data-component="ChatInfo">For everyone in this group</span>
+          </label>
+        ) : <span data-component="ChatInfo">{setting.on ? "On for everyone" : "Off for everyone"} · admins can change this</span>}
+        <small data-component="ChatInfo">{note}</small>
+      </div>
+    );
+  }
+  const value = setting.chosen === null ? "default" : setting.chosen ? "on" : "off";
+  const options: { id: string; label: string; on: boolean | null }[] = [
+    { id: "default", label: `Default (${setting.default ? "on" : "off"})`, on: null },
+    { id: "on", label: "On", on: true },
+    { id: "off", label: "Off", on: false },
+  ];
+  return (
+    <div className="ci-receipts" role="radiogroup" aria-labelledby="ci-receipts-title" data-component="ChatInfo">
+      <strong id="ci-receipts-title" data-component="ChatInfo">Read receipts</strong>
+      <div className="ci-segments" data-component="ChatInfo">
+        {options.map((option) => (
+          <button key={option.id} type="button" role="radio" aria-checked={value === option.id} disabled={busy || !onChange}
+            onClick={() => value !== option.id && void change(option.on)} data-component="ChatInfo">{option.label}</button>
+        ))}
+      </div>
+      <small data-component="ChatInfo">{note}</small>
+    </div>
+  );
+}

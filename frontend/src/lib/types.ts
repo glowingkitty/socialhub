@@ -142,8 +142,23 @@ export interface Message { id: string; /** The first message of an accepted mess
  */
 export interface GroupMeta { name: string; photo?: string; photoAi?: boolean; admins: string[]; creatorId: string; /** This device waits for another device or an admin to add it. */ pending?: boolean; /** Demo only: the group's invite link (accounts: from the core). */ joinRequests?: import("./group-invite").GroupJoinRequest[];
   inviteLink?: import("./group-invite").GroupInviteLink }
+/**
+ * Delivered and read receipts of a live chat (docs/specs/chat-receipts.md): per other member how
+ * far the chat reached their devices and, while read receipts are on for everyone, how far they
+ * read it (server sequences); and the setting with where it comes from.
+ */
+export interface ChatReceipts {
+  readReceipts: boolean;
+  setting:
+    | { scope: "chat"; mine: boolean; chosen: boolean | null; default: boolean; peer: boolean | null }
+    | { scope: "group"; on: boolean; canChange: boolean };
+  others: { id: string; delivered: number | null; read: number | null }[];
+}
+
 export interface Conversation {
   id: string; personIds: string[]; title: string; unread: number; messages: Message[];
+  /** Live chats: delivered and read receipts. */
+  receipts?: ChatReceipts;
   /** Group chats only. */
   group?: GroupMeta;
   /**

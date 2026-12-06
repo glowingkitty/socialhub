@@ -243,6 +243,14 @@ export interface ChatBackend {
   sendMedia?(chatId: string, text: string, items: import("../chat-media").ChatItem[], progress: (done: number, total: number) => void, options?: { expiry?: import("../types").ChatMediaPolicy; replyTo?: string }): Promise<string>;
   /** A sticker from the app's packs (its id travels encrypted; each side draws its own artwork). */
   sendSticker?(chatId: string, sticker: import("../types").MessageSticker, messageId?: string): Promise<void>;
+  /** This device showed the chat up to `through` (a server sequence): the read receipt, while on. */
+  markRead?(chatId: string, through: number): Promise<void>;
+  /**
+   * Read receipts (docs/specs/chat-receipts.md): "default" for one-to-one chats without their own
+   * choice, "chat" for one one-to-one chat (null: follow the default), "group" (admins).
+   */
+  setReadReceipts?(scope: "default" | "chat" | "group", chatId: string | undefined, on: boolean | null): Promise<void>;
+  readReceiptDefault?(): Promise<boolean>;
   /** One size of a received photo or video, decrypted (`410` once expired). */
   media?(chatId: string, messageId: string, index: number, part: import("../chat-media").ChatMediaPart): Promise<Blob>;
   /**

@@ -18,7 +18,7 @@ import type { GroupJoinRequest } from "../group-invite";
 import { refreshVerification } from "../verification/state";
 import { ownPictureSizes } from "../profile-picture-sizes";
 import { forgetBackgrounds, profileBackgrounds, refreshOwnBackgrounds, refreshPeerBackgrounds } from "./real-backgrounds";
-import type { CallRecord, Conversation, GroupEvent, GroupMeta, MessageSticker, OwnMessageSticker, Post, PostLocation, PostStatus, SavedContact } from "../types";
+import type { CallRecord, ChatReceipts, Conversation, GroupEvent, GroupMeta, MessageSticker, OwnMessageSticker, Post, PostLocation, PostStatus, SavedContact } from "../types";
 import { GROUP_MEMBER_MAX, groupAvatar, messagePreview } from "../group-chats";
 import { STICKER_PACKS } from "../stickers";
 import { isMuted } from "../chat-actions";
@@ -985,6 +985,27 @@ async function readChat(id: string) {
     if (chat.group && fresh.some((message) => message.system)) await applyChat(await chatInfo(id)).catch(() => {});
   }
   loadedChats.add(id);
+  await readReceipts(chat).catch(() => {});
+}
+
+interface WireReceipts {
+  known: boolean; read_receipts?: boolean;
+  setting?: { scope: "chat"; mine: boolean; chosen: boolean | null; default: boolean; peer: boolean | null } | { scope: "group"; on: boolean; can_change: boolean };
+  others?: { id: string; delivered: number | null; read: number | null }[];
+}
+
+/** Delivered and read receipts (docs/specs/chat-receipts.md); the core opens the sealed records. */
+async function readReceipts(chat: Conversation) {
+  const wire = await core<WireReceipts>("chat_receipts", { id: chat.id });
+  if (!wire.known || !wire.setting) return;
+  const setting = wire.setting.scope === "group"
+    ? { scope: "group" as const, on: wire.setting.on, canChange: wire.setting.can_change }
+    : wire.setting;
+  const next: ChatReceipts = {
+    readReceipts: !!wire.read_receipts, setting,
+    others: (wire.others ?? []).map((o) => ({ id: personId(o.id), delivered: o.delivered, read: o.read })),
+  };
+  if (JSON.stringify(chat.receipts) !== JSON.stringify(next)) chat.receipts = next;
 }
 
 // ---- group chats (docs/specs/group-chats.md): the core does the MLS and the sealing ---------
@@ -2212,6 +2233,19 @@ const realBackend: Backend = {
       const chat = demo.conversations.find((entry) => entry.id === id);
       if (chat) chat.waitingSince = null;
       return sent.id;
+    },
+    async markRead(id, through) {
+      await core("chat_mark_read", { id, through });
+    },
+    async setReadReceipts(scope, id, on) {
+      await core("read_receipts_set", { scope, id, on });
+      if (id) {
+        const chat = demo.conversations.find((entry) => entry.id === id);
+        if (chat) await readReceipts(chat);
+      }
+    },
+    async readReceiptDefault() {
+      return (await core<{ default: boolean }>("read_receipts_settings", {})).default;
     },
     async sendSticker(id, sticker, messageId) {
       await core("chat_send", { id, text: "", sticker: { id: sticker.id, alt: sticker.alt }, message_id: messageId });

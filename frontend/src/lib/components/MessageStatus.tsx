@@ -1,6 +1,6 @@
 import "./MessageStatus.css";
 
-/** Where an own message is (docs/specs/chat-sending.md). "delivered"/"read" wait for receipts. */
+/** Where an own message is (docs/specs/chat-sending.md, chat-receipts.md). */
 export type MessageState = "sending" | "failed" | "sent";
 
 interface Props {
@@ -8,13 +8,15 @@ interface Props {
   /** Why it failed (a short reason under the retry), if known. */
   reason?: string;
   onRetry?: () => void;
+  /** Sent messages: "Sent", "Delivered", "Read by 2 of 4" or "Read" (lib/chat-receipts.ts). */
+  label?: string;
 }
 
 /**
  * The small line under the sender's own bubble: "Sending…" from the tap, "Sent" once the server
- * has it (under the newest own message only), or "Not sent · Retry". Apple `MessageStatusLine`.
+ * has it (under the newest own message only), then "Delivered" and "Read" (receipts), or "Not sent · Retry". Apple `MessageStatusLine`.
  */
-export default function MessageStatus({ state, reason, onRetry }: Props) {
+export default function MessageStatus({ state, reason, onRetry, label }: Props) {
   if (state === "failed") {
     return (
       <p className="message-status failed" role="status" data-component="MessageStatus">
@@ -25,7 +27,7 @@ export default function MessageStatus({ state, reason, onRetry }: Props) {
   }
   return (
     <p className={`message-status ${state}`} data-component="MessageStatus">
-      {state === "sending" ? "Sending…" : "Sent"}
+      {state === "sending" ? "Sending…" : label ?? "Sent"}
     </p>
   );
 }
