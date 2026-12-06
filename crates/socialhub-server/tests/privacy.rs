@@ -75,6 +75,11 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("group_invite_links", "created_by"),
     ("email_settings", "account_id"),
     ("alert_tokens", "account_id"),
+    // Content notifications (push-notifications.md): keys, switches, mutes, grouped likes.
+    ("notification_keys", "account_id"),
+    ("notification_settings", "account_id"),
+    ("chat_mutes", "account_id"),
+    ("like_pushes", "author_id"),
     ("rejected_attempts", "account_id"),
     ("moderation_notices", "account_id"),
     ("image_checks", "account_id"),

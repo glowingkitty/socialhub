@@ -227,39 +227,64 @@ struct PersonScreen: View {
                         .overlay(alignment: .bottomTrailing) { if person?.verified != nil { VerifiedBadge().offset(x: 6, y: 4) } }
                         .padding(.top, 2)
                 }
-                Text(person.map(DisplayName.username) ?? "").font(WatchFont.lexend(20, .bold)).foregroundStyle(WatchColor.ink)
+                // Guests have no username: their guest name.
+                Text(person.map { $0.guest == true ? $0.name : DisplayName.username($0) } ?? "")
+                    .font(WatchFont.lexend(20, .bold)).foregroundStyle(WatchColor.ink)
                     .lineLimit(1).minimumScaleFactor(0.7)
-                if let text = description(person), !text.isEmpty {
-                    Text(text).font(WatchFont.lexend(13, .medium)).foregroundStyle(WatchColor.ink).multilineTextAlignment(.center)
-                }
-                PrimaryButton(title: "We have met", filled: false, identifier: "watch-we-have-met") { model.path.append(.share) }
-                HStack {
-                    Button(person?.following == true ? "Following" : "Follow") { model.toggleFollow(id) }
-                        .accessibilityIdentifier("watch-follow")
-                    Spacer()
-                    messageButton(person)
-                }
-                .font(WatchFont.lexend(15, .semibold))
-                .foregroundStyle(WatchColor.ink)
-                .buttonStyle(.plain)
-                .padding(.horizontal, 10)
-                HStack(spacing: 16) {
-                    tab("Posts", selected: !about) { about = false }
-                    tab("About me", selected: about) { about = true }
-                }
-                if about {
-                    aboutMe(person)
+                if let person, person.guest == true {
+                    guestCard(person)
                 } else {
-                    let posts = model.posts(by: id)
-                    if posts.isEmpty {
-                        Text("No posts yet.").font(WatchFont.meta).foregroundStyle(WatchColor.muted)
-                    }
-                    ForEach(posts) { PostCard(post: $0) }
+                    details(person)
                 }
             }
         }
         .ignoresSafeArea(edges: .top)
         .backHeader("People")
+    }
+
+    /// A guest (joined a group by link without an account): name, placeholder picture, "Guest"
+    /// and the guest card; no tabs, follow or "We have met" (Kit GroupProfiles, iOS ProfilePage).
+    @ViewBuilder private func guestCard(_ person: Person) -> some View {
+        Text(GroupProfiles.guestTag)
+            .font(WatchFont.lexend(12, .semibold)).foregroundStyle(WatchColor.muted)
+            .padding(.vertical, 2).padding(.horizontal, 9)
+            .background(Capsule().fill(WatchColor.surfaceStrong))
+            .accessibilityIdentifier("watch-profile-tag")
+        Text(GroupProfiles.guestCard(person.name))
+            .font(WatchFont.lexend(13, .medium)).foregroundStyle(WatchColor.muted).multilineTextAlignment(.center)
+            .padding(10)
+            .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(WatchColor.surfaceStrong))
+            .accessibilityIdentifier("watch-guest-card")
+    }
+
+    @ViewBuilder private func details(_ person: Person?) -> some View {
+        if let text = description(person), !text.isEmpty {
+            Text(text).font(WatchFont.lexend(13, .medium)).foregroundStyle(WatchColor.ink).multilineTextAlignment(.center)
+        }
+        PrimaryButton(title: "We have met", filled: false, identifier: "watch-we-have-met") { model.path.append(.share) }
+        HStack {
+            Button(person?.following == true ? "Following" : "Follow") { model.toggleFollow(id) }
+                .accessibilityIdentifier("watch-follow")
+            Spacer()
+            messageButton(person)
+        }
+        .font(WatchFont.lexend(15, .semibold))
+        .foregroundStyle(WatchColor.ink)
+        .buttonStyle(.plain)
+        .padding(.horizontal, 10)
+        HStack(spacing: 16) {
+            tab("Posts", selected: !about) { about = false }
+            tab("About me", selected: about) { about = true }
+        }
+        if about {
+            aboutMe(person)
+        } else {
+            let posts = model.posts(by: id)
+            if posts.isEmpty {
+                Text("No posts yet.").font(WatchFont.meta).foregroundStyle(WatchColor.muted)
+            }
+            ForEach(posts) { PostCard(post: $0) }
+        }
     }
 
     private func description(_ person: Person?) -> String? {

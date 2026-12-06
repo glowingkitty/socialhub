@@ -1,6 +1,7 @@
 # Push notifications
 
-Status: server, web and Apple (6 Dec 2026). Covers which events push, how sends are logged and
+Status: server, web and Apple (6 Dec 2026); content notifications: server and shared core done,
+web and Apple in progress. Covers which events push, how sends are logged and
 watched, "Send test notification", and the APNs key the server needs.
 
 ## Incident, 6 Dec 2026
@@ -33,11 +34,9 @@ so alerts could not show even if they had been sent.
 All texts are fixed and name no one ("Someone asked to join your group"); the apps load what it is
 about themselves. Payloads carry opaque ids only (`chat`).
 
-Not pushed (in-app only, by design so far): new messages, mentions, reactions, being added to a
-group, event invites. New-message pushes need a Notification Service Extension that decrypts
-the end-to-end encrypted payload with the shared core (keys in an App Group keychain) and a
-per-chat mute and "active elsewhere" rule; that is a separate decision (apple/README.md
-"Remote notifications").
+New messages, calls, likes and comments push with sealed previews: see "Content notifications"
+below. Not pushed (in-app only): mentions, reactions, edits, being added to a group, event
+invites.
 
 ## Logging and alerts
 
@@ -163,3 +162,47 @@ The core fills them; a missing preview means the generic text for that device.
 - Generic (can't open): "New message" / "New message in a group", "Incoming call",
   "Missed call", "Someone liked your post", "New comment on your post".
 - Missed call: "Missed voice call from Anna" / "Missed video call from Anna".
+
+### Wire details (server and core, 6 Dec 2026)
+Clarifications made while implementing; they refine the contract above.
+- **Which device is calling**: sessions don't know their device, so requests name it.
+  `PUT /push/notification-key {"public_key", "device_id"}` (a device id registered by another
+  account is refused, `409 device_id_taken`; an account keeps its newest 20 keys).
+  `PUT /push/apns-alert`, `PUT /devices/voip-token` and `PUT /push/subscriptions/{id}` take an
+  optional `device_id` (the core ops `alert_token`, `voip_token`, `push_subscribe` fill it in).
+  `GET /push/recipient-keys?chat=…|post=…&device=<own id>`; each entry also has `account_id`
+  (the core skips its own account's devices: the server never pushes the sender).
+- **Which messages push**: a send with `previews` (even `{}`) pushes; one without pushes nothing.
+  The core leaves it out for edits, reactions and other controls, group events, call records and
+  call transcripts, and for empty text. So the server learns only "this message notifies".
+- **Previews**: keys are device ids (UUID v4), values base64url (`=` tolerated), ≤ 1 KiB, ≤ 100;
+  anything else is `400 invalid_previews` / `too_many_previews`. They are outside the message
+  signature and the idempotency hash (a retry may seal again) and are never stored, except a
+  ringing call's (`calls.push_previews`, dropped when it is answered or ends, or after the missed
+  push) and the latest liker's while likes are grouped (`like_pushes.previews`, dropped when sent).
+- **`sealed` is left out** of a push when the sender had no preview for that device. Web call
+  payloads carry it inside `call`: `{"v":1,"call":{"id","chat","media","state","sealed"}}`.
+- **Preview text**: the core sends `from` = own private name, else the username; `group` = the
+  group's name; `post` is `null` for now (likes and comments don't decrypt the post).
+- **Apple payloads** (all alerts: `sound: default`, `mutable-content: 1`, generic text in
+  `aps.alert.body`, the device's preview in `sealed`):
+  - message: `kind: message`, `chat`, `group`; `thread-id` = chat, collapse id = message id.
+  - like: `kind: like`, `post`, `count`; `thread-id` = post, collapse `like:<post>`.
+  - comment: `kind: comment`, `post` (root), `comment`; `thread-id` = post, collapse = comment id.
+  - Mac ringing: `kind: call`, `call`, `chat`, `media` (`audio`|`video`), `interruption-level:
+    time-sensitive`, expiring after the ring time, collapse `call:<id>`; only `macos` alert
+    tokens. VoIP pushes go to `ios` VoIP tokens only (`"m": "voice"|"video"`, `"s"` sealed).
+  - missed or cancelled: `kind: missed_call`, `call`, `chat`, `media`, collapse `call:<id>` (it
+    replaces the Mac's ringing alert), every alert token.
+- **Mutes and switches** are checked when each push is sent; a muted chat also gets no call
+  pushes (ringing or missed). `PUT /settings/notifications` changes only the switches it names.
+  `PUT /chats/{id}/mute` answers `{"muted_until": "always"|ISO|null}`; a time in the past unmutes.
+- **Grouped likes**: the window is `limits.like_push_window_seconds` (`SOCIALHUB_LIMITS`, default
+  600). The worker (`worker::maintain`) sends due groups (`"likes": {"grouped_likes": n}`).
+- **Core ops** (web worker and Apple bridge): `notification_key_register {public_key}`,
+  `notification_settings`, `notification_settings_set {messages?, groups?, calls?, likes?,
+  comments?}`, `chat_mute {id, until}`. Recipient keys are cached for 60 s per chat/post.
+- **Test vectors**: `frontend/tests/unit/notification-seal.vectors.json` has `suite`, and `cases`
+  with `name`, `private_key` and `public_key` (raw 32-byte X25519, base64url), `sealed`,
+  `plaintext` (the exact UTF-8 JSON to compare) and `preview` (the same, parsed). Regenerate with
+  `SOCIALHUB_WRITE_VECTORS=1 cargo test -p socialhub-crypto --test notification_vectors`.

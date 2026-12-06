@@ -1,8 +1,13 @@
 // Incoming and outgoing calls in the system (docs/specs/calls.md), iOS only: CallKit shows the
 // system call screen, also on the lock screen and while the app is closed; PushKit wakes the
-// app for an incoming call with a content-free VoIP push (`{"c": call id, "k": chat id}`).
-// iOS requires a CallKit call for every VoIP push, so the call is reported at once as
-// "SocialHub call" and named after the device fetched and opened the call's signals.
+// app for an incoming call with a VoIP push `{"c": call id, "k": chat id, "m": "voice"|"video",
+// "s": sealed preview}` (docs/specs/push-notifications.md "Content notifications").
+// iOS requires a CallKit call for every VoIP push, so the call is reported at once: named after
+// the caller from the preview sealed to this device (opened with the notification key,
+// NotificationKeychain), else "SocialHub call", and with video when `m` says so. A push without
+// a call id, or for a call that is gone (cancelled, answered elsewhere) by the time the app
+// polled, is reported and ended at once. Missed calls come as a separate `missed_call` alert from
+// the server (AlertPushes); CallKit keeps no recents, so nothing shows twice.
 // WebRTC's audio runs in manual mode: CallKit activates the audio session.
 //
 // Calls are not added to the phone's recent calls (`includesCallsInRecents = false`): the
@@ -131,6 +136,14 @@ final class CallKitController: NSObject {
 
     private func callId(_ uuid: UUID) -> String? { uuids.first { $0.value == uuid }?.key }
 
+    /// A reported call the engine doesn't know: ended right away.
+    private func endUnknown(_ callId: String, reason: CXCallEndedReason) {
+        guard let uuid = uuids[callId] else { return }
+        provider.reportCall(with: uuid, endedAt: Date(), reason: reason)
+        uuids[callId] = nil
+        reported.remove(callId)
+    }
+
     /// Pushes to TestFlight and App Store builds use the production APNs environment.
     static var environment: String {
         #if DEBUG
@@ -152,21 +165,34 @@ extension CallKitController: PKPushRegistryDelegate {
 
     nonisolated func pushRegistry(_ registry: PKPushRegistry, didReceiveIncomingPushWith payload: PKPushPayload,
                                   for type: PKPushType, completion: @escaping () -> Void) {
-        let callId = payload.dictionaryPayload["c"] as? String ?? UUID().uuidString
+        var fields: [String: JSONValue] = [:]
+        for (key, value) in payload.dictionaryPayload {
+            if let key = key as? String, let value = value as? String { fields[key] = .string(value) }
+        }
+        fields["kind"] = "call"
+        let info = NotificationPayload(.object(fields))
+        let known = payload.dictionaryPayload["c"] as? String
+        let callId = known ?? UUID().uuidString
         MainActor.assumeIsolated {
-            // Report at once (iOS requirement), then fetch and open the call's signals.
+            // Report at once (iOS requirement), then fetch and open the call's signals. The caller's
+            // name comes from the preview sealed to this device, when it opens.
+            let preview = info.sealed.flatMap(NotificationKeychain.open).flatMap { NotificationPreview(data: $0) }
+            let title = preview.map { $0.group ?? $0.from } ?? "SocialHub call"
             let placeholder = CallView(id: callId, chatId: payload.dictionaryPayload["k"] as? String ?? "",
-                                       personId: "", title: "SocialHub call", incoming: true, phase: .incoming)
+                                       personId: "", title: title, incoming: true, phase: .incoming,
+                                       media: info.video ? .video : .audio)
             if !reported.contains(callId) { reportIncoming(placeholder) }
             completion()
+            // No call id, or no live session to ring with: nothing can be answered; end it now.
+            guard known != nil, let engine = self.engine else {
+                endUnknown(callId, reason: .failed)
+                return
+            }
             Task {
-                await self.engine?.poll()
-                // The call ended before this device could fetch it: stop the system ringing.
-                if self.engine?.current?.id != callId, let uuid = self.uuids[callId] {
-                    self.provider.reportCall(with: uuid, endedAt: Date(), reason: .unanswered)
-                    self.uuids[callId] = nil
-                    self.reported.remove(callId)
-                }
+                await engine.poll()
+                // The call ended (cancelled, missed, answered elsewhere) before this device could
+                // fetch it: stop the system ringing.
+                if engine.current?.id != callId { self.endUnknown(callId, reason: .unanswered) }
             }
         }
     }

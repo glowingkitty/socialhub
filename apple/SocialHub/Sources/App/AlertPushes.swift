@@ -12,10 +12,19 @@
 // Notifications while the app is open stay silent (the in-app banner shows instead), except the
 // test push, which always shows.
 //
+// Content notifications (docs/specs/push-notifications.md "Content notifications"): after sign-in
+// the app also registers this device's notification public key (NotificationKeychain; op
+// `notification_key_register`), so other devices can seal previews to it. The Notification
+// Service Extension opens them (SocialHubNotifications/NotificationService.swift). Taps: `message`
+// and `missed_call` open the chat, `like` and `comment` open the post, `call` (Mac, no CallKit)
+// opens the chat and rings in the app. While the app is open: nothing for the chat on screen;
+// other messages come as the in-app message banner (the poll), likes, comments and missed calls
+// as a toast with "Open".
+//
 // The web uses a service-worker web push instead (an allowed difference: APNs on Apple).
 //
-// Web counterparts: frontend/static/reminder-sw.js (request, group join and test pushes and their
-// clicks), frontend/src/lib/social.ts (onWorkerMessage → People), frontend/src/lib/push-test.ts,
+// Web counterparts: frontend/static/reminder-sw.js (request, group join, test and content pushes
+// and their clicks), frontend/src/lib/social.ts (onWorkerMessage → People), frontend/src/lib/push-test.ts,
 // frontend/src/lib/chat-reminders.ts (socialhub-group-join)
 import SwiftUI
 import UserNotifications
@@ -40,7 +49,7 @@ final class AlertPushes: NSObject {
     /// Settings → "Send test notification".
     private(set) var test: PushTestView = .idle
     /// A tap on a push that arrived before the model was attached.
-    @ObservationIgnored private var pendingTap: (kind: String, chat: String?)?
+    @ObservationIgnored private var pendingTap: (payload: NotificationPayload, action: String)?
     /// UI tests never trigger the system permission alert.
     @ObservationIgnored private let enabled = !ProcessInfo.processInfo.arguments.contains("-SHUITest")
 
@@ -49,6 +58,13 @@ final class AlertPushes: NSObject {
     func start(_ model: AppModel) {
         self.model = model
         UNUserNotificationCenter.current().delegate = self
+        // The Mac's incoming-call alert: Answer and Decline (set by the Notification Service Extension).
+        UNUserNotificationCenter.current().setNotificationCategories([
+            UNNotificationCategory(identifier: NotificationPayload.callCategory, actions: [
+                UNNotificationAction(identifier: NotificationPayload.answerAction, title: "Answer", options: [.foreground]),
+                UNNotificationAction(identifier: NotificationPayload.declineAction, title: "Decline", options: [.destructive]),
+            ], intentIdentifiers: [], options: []),
+        ])
         #if canImport(UIKit)
         UIApplication.shared.registerForRemoteNotifications()
         #elseif canImport(AppKit)
@@ -56,7 +72,7 @@ final class AlertPushes: NSObject {
         #endif
         if let tap = pendingTap {
             pendingTap = nil
-            route(kind: tap.kind, chat: tap.chat)
+            route(tap.payload, action: tap.action)
         }
     }
 
@@ -76,6 +92,7 @@ final class AlertPushes: NSObject {
     func sync() async {
         guard let live = model?.guest.live, live.isSignedIn else { return }
         if enabled { ChatReminders.shared.askPermission() }
+        await registerNotificationKey(live)
         guard let token else { return }
         do {
             try await live.registerAlertToken(token, platform: Self.platform, environment: Self.environment)
@@ -83,6 +100,17 @@ final class AlertPushes: NSObject {
         } catch {
             uploadError = String(describing: error)
             print("push: token upload failed: \(error)")
+        }
+    }
+
+    /// This device's notification public key, so other devices seal message, like, comment and
+    /// call previews to it (made the first time; registering again replaces it on the server).
+    private func registerNotificationKey(_ live: LiveSession) async {
+        guard enabled, let key = NotificationKeychain.publicKey() else { return }
+        do {
+            try await live.registerNotificationKey(key)
+        } catch {
+            print("push: notification key upload failed: \(error)")
         }
     }
 
@@ -163,17 +191,52 @@ final class AlertPushes: NSObject {
         #endif
     }
 
-    fileprivate func route(kind: String, chat: String?) {
-        guard let model else { pendingTap = (kind, chat); return }
-        switch kind {
+    fileprivate func route(_ payload: NotificationPayload, action: String = UNNotificationDefaultActionIdentifier) {
+        guard let model else { pendingTap = (payload, action); return }
+        switch NotificationKind(rawValue: payload.kind) {
         // Connection requests and message requests: both open People, where their cards are.
-        case "connection_request":
+        case .connectionRequest, .messageRequest:
             model.openRequests(reduced: false)
         // A join request to a group you admin: open the group; its requests are on top.
-        case "group_join_request":
-            if let chat { model.openChat(chat) }
+        // A message or a missed call: open the chat.
+        case .groupJoinRequest, .message, .missedCall:
+            if let chat = payload.chat { model.openChat(chat) }
+        // A like or a comment on your post: open the post.
+        case .like, .comment:
+            if let post = payload.post { openPost(post) }
+        // The Mac's incoming call alert (no CallKit there): open the chat and ring in the app;
+        // Answer and Decline act on the call once the engine has it.
+        case .call:
+            if action == NotificationPayload.declineAction {
+                ringInApp { engine in if engine.current?.id == payload.call, engine.current?.phase == .incoming { await engine.decline() } }
+                return
+            }
+            if let chat = payload.chat { model.openChat(chat) }
+            if action == NotificationPayload.answerAction {
+                ringInApp { engine in
+                    if engine.current?.id == payload.call, engine.current?.phase == .incoming { await engine.accept(video: payload.video) }
+                }
+            } else {
+                ringInApp()
+            }
         default:
             break
+        }
+    }
+
+    /// The post page (like a shared post link; AppModel.openPostURL).
+    private func openPost(_ id: String) {
+        guard let model else { return }
+        if model.section != .posts { model.select(.posts) }
+        if model.topRoute != .post(id) { model.push(.post(id)) }
+    }
+
+    /// The call engine looks for ringing calls now instead of at its next poll, then `then`.
+    private func ringInApp(then: (@MainActor (CallEngine) async -> Void)? = nil) {
+        guard let engine = model?.calls as? CallEngine else { return }
+        Task {
+            await engine.poll()
+            await then?(engine)
         }
     }
 }
@@ -193,20 +256,59 @@ extension AlertPushes: UNUserNotificationCenterDelegate {
             let chat = info["chat"] as? String
             Task { @MainActor in AlertPushes.shared.joinRequestWhileOpen(chat: chat) }
         }
+        // Content notifications while the app is open: the app's own banner or toast instead
+        // (nothing for the chat on screen).
+        let payload = NotificationPayload(userInfo: info)
+        // The extension's text: the sentence is the title when there is one ("Missed video call
+        // from Anna", "Anna commented on your post"), else the body ("Anna liked your post").
+        let content = notification.request.content
+        let text = content.title.isEmpty ? content.body : content.title
+        if let shown = NotificationKind(rawValue: payload.kind), [.message, .like, .comment, .missedCall, .call].contains(shown) {
+            Task { @MainActor in AlertPushes.shared.contentWhileOpen(payload, text: text) }
+        }
         completionHandler([])
     }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
                                             withCompletionHandler completionHandler: @escaping () -> Void) {
-        let info = response.notification.request.content.userInfo
-        let kind = info["kind"] as? String ?? ""
-        let chat = info["chat"] as? String
-        Task { @MainActor in AlertPushes.shared.route(kind: kind, chat: chat) }
+        let payload = NotificationPayload(userInfo: response.notification.request.content.userInfo)
+        let action = response.actionIdentifier
+        Task { @MainActor in AlertPushes.shared.route(payload, action: action) }
         completionHandler()
     }
 }
 
 extension AlertPushes {
+    /// A message, like, comment or call push while the app is open. Messages: the poll raises the
+    /// in-app message banner (it skips the open chat and muted chats). Likes, comments and missed
+    /// calls: a toast with the opened text (the extension already set it) and "Open". Mac calls:
+    /// the call engine rings in the app.
+    fileprivate func contentWhileOpen(_ payload: NotificationPayload, text: String) {
+        guard let model else { return }
+        let onScreen = payload.chat != nil && model.guest.live?.openChatId == payload.chat
+        switch NotificationKind(rawValue: payload.kind) {
+        case .message:
+            if let live = model.guest.live { Task { await live.poll() } }
+        case .call:
+            ringInApp()
+        case .missedCall:
+            guard !onScreen else { return }
+            let shown = text.isEmpty ? (NotificationTexts.generic(payload)?.body ?? "Missed call") : text
+            if let chat = payload.chat {
+                model.notify(shown, action: ToastAction(title: "Open") { model.openChat(chat) })
+            } else {
+                model.notify(shown)
+            }
+        case .like, .comment:
+            guard let post = payload.post, model.topRoute != .post(post) else { return }
+            let shown = text.isEmpty ? (NotificationTexts.generic(payload)?.body ?? "") : text
+            guard !shown.isEmpty else { return }
+            model.notify(shown, action: ToastAction(title: "Open") { [weak self] in self?.openPost(post) })
+        default:
+            break
+        }
+    }
+
     /// The web's `socialhub-group-join` message: refresh the chats and say so in the app.
     fileprivate func joinRequestWhileOpen(chat: String?) {
         guard let model else { return }

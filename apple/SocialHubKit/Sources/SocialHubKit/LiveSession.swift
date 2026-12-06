@@ -84,6 +84,8 @@ public struct LivePerson: Identifiable, Equatable, Sendable {
     public var background: ProfileBackground? = nil
     /// When you connected (`connections` row `connected_at`, ISO); nil when not connected or unknown.
     public var connectedAt: String? = nil
+    /// A guest: joined a group by link without an account (the core's person `anonymous`).
+    public var anonymous = false
 }
 
 public struct LiveMessage: Identifiable, Equatable, Sendable {
@@ -140,6 +142,11 @@ public struct LiveChat: Identifiable, Equatable, Sendable {
     public var previewOnly: Bool? = nil
     /// Direct chats started through a profile link: "received" or "sent" (Conversation.link).
     public var link: String? = nil
+    /// The chat's mute, kept on the server for all devices and the push sender (`muted_until` in
+    /// the list: an ISO time, "always" or null; docs/specs/push-notifications.md). `mutedSynced`:
+    /// the server said (an older server sends nothing, and this device's choice stays).
+    public var mutedUntil: String? = nil
+    public var mutedSynced: Bool = false
 
     /// The flag from one chat list row (missing or not `true`: classical, never overclaim).
     public static func postQuantum(from row: JSONValue) -> Bool { row["post_quantum"] == .bool(true) }
@@ -817,10 +824,13 @@ public final class LiveSession {
             ?? displayName(coreId, fallback: cardName ?? requestNames[coreId] ?? (username.isEmpty ? json["group_name"].text : username))
         // Public interests, when this result carries the public profile (connections, people).
         let interests = json["interests"].isNull ? nil : Interests.fromWire(json["interests"])
+        // Guests (joined a group by link without an account): the server's person `anonymous`.
+        let anonymous = json["anonymous"].bool == true
         if let index = people.firstIndex(where: { $0.id == id }) {
             if !username.isEmpty { people[index].username = username }
             if cardName != nil { people[index].cardName = cardName }
             if let interests, people[index].interests != interests { people[index].interests = interests }
+            if anonymous { people[index].anonymous = true }
             if people[index].name != name {
                 people[index].name = name
                 for chat in chats.indices where chats[chat].personIds.contains(id) {
@@ -832,7 +842,7 @@ public final class LiveSession {
                                      name: name, connected: false, closeFriend: false,
                                      mutualIds: mutuals.map { ($0[coreId] ?? []).map(personId) },
                                      picture: peerImages[coreId]?.path, pictureAi: peerImages[coreId]?.ai ?? false,
-                                     interests: interests ?? []))
+                                     interests: interests ?? [], anonymous: anonymous))
         }
         return id
     }
@@ -1035,6 +1045,14 @@ public final class LiveSession {
             // The encryption label follows the core's crypto state (web real.ts `applyWaiting`).
             let pq = LiveChat.postQuantum(from: row)
             if chats[index].postQuantum != pq { chats[index].postQuantum = pq }
+            // The mute on every device (server `muted_until`), when the server lists it.
+            if row.object?.keys.contains("muted_until") == true {
+                let muted = row["muted_until"].text
+                if chats[index].mutedUntil != muted || !chats[index].mutedSynced {
+                    chats[index].mutedUntil = muted
+                    chats[index].mutedSynced = true
+                }
+            }
             // A newer message than the preview shows (or none loaded yet): read below.
             let sequence = row["sequence"].int ?? 0
             if sequence != chats[index].listSequence {

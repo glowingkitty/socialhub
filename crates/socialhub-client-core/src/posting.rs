@@ -166,7 +166,10 @@ impl<T: Transport> Client<T> {
             None
         };
         let id = uid();
-        let request = self.seal_post(&id, Some(parent), &json!(root_id), &payload, seal, 0)?;
+        let mut request = self.seal_post(&id, Some(parent), &json!(root_id), &payload, seal, 0)?;
+        // The root post's author gets the comment's text sealed to each of their devices.
+        request["previews"] =
+            self.sealed_previews("post", &root_id, None, payload["text"].as_str());
         self.post_json("/posts", request)
     }
 

@@ -79,6 +79,11 @@ struct PostCreate {
     /// close-friends posts carry the label inside their encrypted body instead.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     paid_partnership: Option<bool>,
+    /// Comments: the commenter's preview sealed to each of the root post author's devices
+    /// (docs/specs/push-notifications.md). Outside the signature and the idempotency hash; never
+    /// stored.
+    #[serde(default, skip_serializing)]
+    previews: Option<crate::notifications::Previews>,
 }
 #[derive(Deserialize, Serialize, Default, Clone, Copy)]
 #[serde(deny_unknown_fields)]
@@ -199,7 +204,7 @@ pub(crate) struct Post {
     pub(crate) sequence: i64,
     pub(crate) author_id: String,
     pub(crate) parent_id: Option<String>,
-    root_id: String,
+    pub(crate) root_id: String,
     pub(crate) epoch_id: Option<String>,
     pub(crate) visibility: String,
     pub(crate) header: Value,
@@ -1510,6 +1515,7 @@ async fn post_create(
         return Err(ApiError::invalid("invalid_request"));
     }
     if !d.header["parent_id"].is_null() {
+        crate::notifications::check_previews(d.previews.as_ref())?;
         return comment_create(s, ip, a, d).await;
     }
     let mut tx = s.pool.begin().await?;
@@ -2139,12 +2145,27 @@ async fn comment_create(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    // The root post's author hears about a comment once others can see it.
+    let notify = |status: &str| {
+        if matches!(status, "published" | "development_fixture") {
+            crate::notifications::comment(
+                &s,
+                &root.id,
+                &root.author_id,
+                &a.id,
+                &p.id,
+                d.previews.clone().unwrap_or_default(),
+            );
+        }
+    };
     if p.status == "pending_moderation" {
         let (status, moderation) = crate::moderation_flow::moderate_post(&s, &p.id).await?;
+        notify(status.as_str());
         return Ok(Json(
             json!({"id":p.id,"status":status,"moderation":moderation,"created_at":timestamp(p.created_at)}),
         ));
     }
+    notify(p.status.as_str());
     Ok(Json(
         json!({"id":p.id,"status":p.status,"created_at":timestamp(p.created_at)}),
     ))

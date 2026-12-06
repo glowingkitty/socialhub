@@ -437,22 +437,10 @@ struct MapHeader: View {
         .accessibilityHint("Opens the map")
         .accessibilityIdentifier("watch-map-header")
         .fullScreenCover(isPresented: $full) {
-            NavigationStack {
-                Map { markers(limit: 200) }
-                    .ignoresSafeArea(edges: .bottom)
-                    .toolbar {
-                        ToolbarItem(placement: .topBarLeading) {
-                            Button { full = false } label: {
-                                Image(systemName: "chevron.left.circle.fill").font(.system(size: 18, weight: .semibold))
-                                    .symbolRenderingMode(.palette).foregroundStyle(Color.black, Color.white)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("Close the map")
-                            .accessibilityIdentifier("watch-map-close")
-                        }
-                    }
-            }
-            .accessibilityIdentifier("watch-map-full")
+            // watchOS gives the cover its ✕ close button.
+            Map { markers(limit: 200) }
+                .ignoresSafeArea(edges: .bottom)
+                .accessibilityIdentifier("watch-map-full")
         }
     }
 

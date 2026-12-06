@@ -55,6 +55,35 @@ extension AppModel {
     }
 
     /// Edit the shared display name or channels of a share preset (own profile).
+    // MARK: Profiles from a group (docs/specs/group-chats.md "Profiles from a group")
+
+    /// Signed in as a guest who joined a group by link (no account; the core's `anonymous`).
+    var viewerIsLinkGuest: Bool { guest.live?.status?.signedIn == true && guest.live?.status?.anonymous == true }
+
+    /// A one-to-one chat with a guest from a shared group (or, as a guest, with a member): the
+    /// core creates it at once, the server lets the shared group vouch for it (web ProfilePage
+    /// `message()` → `chats.create`). Not gated by the guest-preview sign-up prompt: a link guest
+    /// may write to the people in their group.
+    func openGroupGuestChat(_ personId: String) {
+        guard let live = guest.live else { return profileMessage(personId) }
+        Task { @MainActor in
+            do {
+                let id = try await live.createChat(with: personId)
+                mirrorLive()
+                push(.chat(id))
+            } catch {
+                notify(CoreErrors.message(error))
+            }
+        }
+    }
+
+    /// Report someone's profile (kind `profile`; web ProfilePage → `posts.report`). The demo has
+    /// no reviewers, so only live accounts send it.
+    func reportProfile(_ personId: String, reason: ReportReason, note: String) async throws {
+        guard let live = guest.live, personId.hasPrefix(LiveMirror.personPrefix) else { return }
+        _ = try await live.report(ReportRequest(kind: .profile, id: personId, reason: reason, note: note))
+    }
+
     func profileUpdatePreset(_ id: String, _ change: (inout SharePreset) -> Void) {
         guard let index = state.sharePresets.firstIndex(where: { $0.id == id }) else { return }
         change(&state.sharePresets[index])

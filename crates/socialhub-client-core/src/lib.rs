@@ -30,6 +30,7 @@ pub mod link_preview;
 pub mod links;
 pub mod media;
 pub mod message_requests;
+pub mod notifications;
 /// Metadata removal and the AI marker for photos and videos (`socialhub-media-meta`).
 pub use socialhub_media_meta as media_meta;
 #[cfg(feature = "native")]
@@ -184,6 +185,9 @@ pub struct Client<T: Transport> {
     /// Push contact changes in batches (`POST /records/batch`); `false` sends one request each.
     pub contact_batch: bool,
     audience_cache: BTreeMap<String, Value>,
+    /// Recipient notification keys by `chat:<id>` / `post:<id>`, with when they were fetched
+    /// (wall clock ms); reused for `notifications::KEY_CACHE_MS`.
+    notify_keys: BTreeMap<String, (u64, Value)>,
     view_once_open: Option<(String, String)>,
     poisoned: bool,
 }
@@ -222,6 +226,7 @@ impl<T: Transport> Client<T> {
             media_check: None,
             contact_batch: true,
             audience_cache: BTreeMap::new(),
+            notify_keys: BTreeMap::new(),
             view_once_open: None,
             poisoned: false,
         })
@@ -2179,6 +2184,11 @@ impl<T: Transport> Client<T> {
         let mut request = json!({"expected_sequence":info["sequence"],"packet":packet});
         if let Some(retirement) = retirement {
             request["media_retirement"] = retirement;
+        }
+        // Content notifications: a preview sealed to each recipient device; messages that
+        // should not notify (controls, group events, call records) carry none.
+        if let Some(previews) = self.message_previews(chat_id, &info, &body) {
+            request["previews"] = previews;
         }
         self.publish_transition(chat_id, request, result["state"].clone(), None, Some(body))
     }

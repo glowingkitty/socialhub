@@ -34,6 +34,7 @@ extension LivePerson {
         person.background = background
         person.meetingPlace = meetingPlace
         person.connectedAt = connectedAt
+        person.guest = anonymous ? true : nil
         return person
     }
 }
@@ -85,7 +86,7 @@ public enum LiveMirror {
             let sending = old?.messages.filter { $0.upload != nil } ?? []
             return Conversation(id: chat.id, personIds: chat.personIds, title: chat.title, unread: unread,
                                 messages: messages + sending, pinned: old?.pinned, archived: old?.archived,
-                                mutedUntil: old?.mutedUntil,
+                                mutedUntil: chat.mutedSynced ? chat.mutedUntil : old?.mutedUntil,
                                 reminder: reminders.map { $0[chat.id] } ?? old?.reminder,
                                 waitingSince: chat.waitingSince, serverWaiting: true,
                                 replyRemindedFor: old?.replyRemindedFor, group: chat.group, enrolling: chat.enrolling,

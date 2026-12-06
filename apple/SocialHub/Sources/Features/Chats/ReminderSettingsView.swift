@@ -3,7 +3,8 @@
 // ("Allow notifications", or turning reminders on) or when you set your first reminder.
 // For an account the delay is the same on all its devices (server setting).
 // "Send test notification" pushes every device of the account and lists each one's result
-// (docs/specs/push-notifications.md; AlertPushes.sendTest, SocialHubKit PushTest).
+// (docs/specs/push-notifications.md; AlertPushes.sendTest, SocialHubKit PushTest). Above it, the
+// per-type switches for content notifications (NotificationTypeSettingsView).
 //
 // Web counterparts: frontend/src/lib/components/ReminderSettings.tsx (+ .css),
 // frontend/src/lib/reply-reminders.ts (DELAY_CHOICES, reminderStatus), frontend/src/lib/push-test.ts
@@ -38,6 +39,8 @@ struct ReminderSettingsView: View {
                 .buttonStyle(.pressable)
                 .accessibilityIdentifier("reply-reminders-allow")
             }
+            // Which pushes come at all: messages, group messages, calls, likes, comments.
+            NotificationTypeSettingsView()
             PushTestRow()
         }
     }

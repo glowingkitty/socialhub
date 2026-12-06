@@ -92,6 +92,9 @@ struct Subscription {
     endpoint: String,
     p256dh: String,
     auth: String,
+    /// The subscribing device (picks its sealed previews, docs/specs/push-notifications.md).
+    #[serde(default)]
+    device_id: Option<String>,
 }
 async fn subscribe(
     State(s): State<AppState>,
@@ -104,6 +107,7 @@ async fn subscribe(
     webpush::check_endpoint(&d.endpoint, s.settings.development)
         .map_err(|_| ApiError::invalid("invalid_endpoint"))?;
     webpush::check_keys(&d.p256dh, &d.auth).map_err(|_| ApiError::invalid("invalid_keys"))?;
+    let device = crate::notifications::device_label(d.device_id.as_deref())?;
     let mut tx = s.pool.begin().await?;
     // A browser that subscribed again (new keys, or now for another account) replaces its row.
     sqlx::query("DELETE FROM push_subscriptions WHERE (endpoint=$1 OR id=$2)")
@@ -112,13 +116,14 @@ async fn subscribe(
         .execute(&mut *tx)
         .await?;
     sqlx::query(
-        "INSERT INTO push_subscriptions(id,account_id,endpoint,p256dh,auth) VALUES($1,$2,$3,$4,$5)",
+        "INSERT INTO push_subscriptions(id,account_id,endpoint,p256dh,auth,device_id) VALUES($1,$2,$3,$4,$5,$6)",
     )
     .bind(&id)
     .bind(&a.id)
     .bind(&d.endpoint)
     .bind(&d.p256dh)
     .bind(&d.auth)
+    .bind(device)
     .execute(&mut *tx)
     .await?;
     // Keep the newest few browsers per account.

@@ -1,0 +1,268 @@
+//! Content notifications (docs/specs/push-notifications.md "Content notifications").
+//!
+//! Before a message, like, comment or call goes out, the sender's device fetches the recipient
+//! devices' notification keys (cached briefly) and seals a short preview to each
+//! (`socialhub_crypto::notify`): `{"v":1,"from","group","text","post"}`. The server only passes
+//! each device its own preview inside the push. Building previews never blocks the action: on
+//! any failure the request carries no (or fewer) previews and those devices show a generic text.
+use crate::{text, Client, Transport};
+use anyhow::{ensure, Result};
+use serde_json::{json, Map, Value};
+use std::collections::BTreeMap;
+
+/// How long fetched recipient keys are reused.
+pub const KEY_CACHE_MS: u64 = 60_000;
+/// Most previews on one request (the server's limit).
+pub const MAX_PREVIEWS: usize = 100;
+
+/// What a chat message's preview says, or `None` when the message should not notify (edits,
+/// reactions and other controls, group events, call records and transcripts).
+pub fn message_text(body: &Value) -> Option<String> {
+    if !body["control"].is_null()
+        || !body["system"].is_null()
+        || !body["call"].is_null()
+        || !body["call_transcript"].is_null()
+    {
+        return None;
+    }
+    if body["sticker"].is_object() {
+        return Some("Sticker".into());
+    }
+    let caption = body["text"].as_str().unwrap_or("").trim();
+    let label = if let Some(first) = body["media"].as_array().and_then(|m| m.first()) {
+        Some(match first["kind"].as_str() {
+            Some("video") => "Video",
+            Some("audio") => "Voice message",
+            Some("file") => "File",
+            _ => "Photo",
+        })
+    } else if body["attachment"].is_object() {
+        Some("File")
+    } else {
+        None
+    };
+    match (caption.is_empty(), label) {
+        (false, _) => Some(caption.to_owned()),
+        (true, Some(label)) => Some(label.to_owned()),
+        // An empty text message: nothing to show, nothing to notify.
+        (true, None) => None,
+    }
+}
+
+impl<T: Transport> Client<T> {
+    /// How this account names itself in previews: the private name, else the username.
+    pub fn notification_name(&self) -> String {
+        self.own_private_name()
+            .filter(|n| !n.trim().is_empty())
+            .or_else(|| {
+                self.account["username"]
+                    .as_str()
+                    .filter(|n| !n.is_empty())
+                    .map(str::to_owned)
+            })
+            .unwrap_or_else(|| "Someone".into())
+    }
+
+    /// Registers this device's notification public key (b64url X25519, made and kept by the
+    /// platform: Keychain on Apple, IndexedDB on the web).
+    pub fn notification_key_register(&mut self, public_key: &str) -> Result<Value> {
+        ensure!(
+            socialhub_crypto::notify::valid_public_key(public_key),
+            "invalid_public_key"
+        );
+        let device = self.device_id.clone();
+        self.call(
+            "PUT",
+            "/push/notification-key",
+            Some(json!({"public_key": public_key, "device_id": device})),
+            BTreeMap::new(),
+        )
+    }
+
+    /// The account's notification switches: `{messages, groups, calls, likes, comments}`.
+    pub fn notification_settings(&mut self) -> Result<Value> {
+        self.get("/settings/notifications")
+    }
+    /// Changes the given switches (others stay); answers all five.
+    pub fn notification_settings_set(&mut self, changes: &Value) -> Result<Value> {
+        let o = changes.as_object().cloned().unwrap_or_default();
+        let mut body = json!({});
+        for key in ["messages", "groups", "calls", "likes", "comments"] {
+            if let Some(on) = o.get(key).and_then(Value::as_bool) {
+                body[key] = json!(on);
+            }
+        }
+        self.call(
+            "PUT",
+            "/settings/notifications",
+            Some(body),
+            BTreeMap::new(),
+        )
+    }
+    /// Mutes a chat on every device of the account: `until` an ISO time, `"always"`, or null
+    /// to unmute. Answers `{"muted_until"}`.
+    pub fn chat_mute(&mut self, chat: &str, until: &Value) -> Result<Value> {
+        ensure!(until.is_null() || until.is_string(), "invalid_until");
+        self.call(
+            "PUT",
+            &format!("/chats/{chat}/mute"),
+            Some(json!({"until": until})),
+            BTreeMap::new(),
+        )
+    }
+
+    /// The recipient devices' keys for `scope` (`("chat", id)` or `("post", id)`), without this
+    /// device and without the account's own devices (the server never pushes the sender).
+    fn recipient_keys(&mut self, scope: &str, id: &str) -> Result<Vec<(String, String)>> {
+        let cache_key = format!("{scope}:{id}");
+        let now = (self.wall_clock)();
+        let cached = self
+            .notify_keys
+            .get(&cache_key)
+            .filter(|(at, _)| now.saturating_sub(*at) < KEY_CACHE_MS)
+            .map(|(_, v)| v.clone());
+        let devices = match cached {
+            Some(v) => v,
+            None => {
+                let query = BTreeMap::from([
+                    (scope.to_owned(), id.to_owned()),
+                    ("device".to_owned(), self.device_id.clone()),
+                ]);
+                let r = self.call("GET", "/push/recipient-keys", None, query)?;
+                let devices = r["devices"].clone();
+                if self.notify_keys.len() > 200 {
+                    self.notify_keys.clear();
+                }
+                self.notify_keys.insert(cache_key, (now, devices.clone()));
+                devices
+            }
+        };
+        let me = self.account["id"].clone();
+        Ok(devices
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|d| d["account_id"] != me && d["device_id"] != self.device_id.as_str())
+            .filter_map(|d| {
+                Some((
+                    d["device_id"].as_str()?.to_owned(),
+                    d["public_key"].as_str()?.to_owned(),
+                ))
+            })
+            .take(MAX_PREVIEWS)
+            .collect())
+    }
+
+    /// Previews sealed to every recipient device of `scope`: `{device_id: sealed}`. Empty when
+    /// the keys can't be fetched (the recipients then see the generic text).
+    pub(crate) fn sealed_previews(
+        &mut self,
+        scope: &str,
+        id: &str,
+        group: Option<&str>,
+        text: Option<&str>,
+    ) -> Value {
+        let plaintext =
+            socialhub_crypto::notify::preview(&self.notification_name(), group, text, None);
+        let devices = self.recipient_keys(scope, id).unwrap_or_default();
+        let mut out = Map::new();
+        for (device, key) in devices {
+            if let Ok(sealed) = socialhub_crypto::notify::seal(&key, &plaintext) {
+                out.insert(device, json!(sealed));
+            }
+        }
+        Value::Object(out)
+    }
+
+    /// The previews of a chat message, or `None` when it should not notify.
+    pub(crate) fn message_previews(
+        &mut self,
+        chat: &str,
+        info: &Value,
+        body: &Value,
+    ) -> Option<Value> {
+        let text = message_text(body)?;
+        let group = if info["kind"] == "group" {
+            self.current_record(chat, info)
+                .ok()
+                .flatten()
+                .and_then(|r| r["body"]["name"].as_str().map(str::to_owned))
+        } else {
+            None
+        };
+        Some(self.sealed_previews("chat", chat, group.as_deref(), Some(&text)))
+    }
+
+    /// The previews of a call start (no text; voice or video travels in the push itself).
+    pub(crate) fn call_previews(&mut self, chat: &str) -> Value {
+        self.sealed_previews("chat", chat, None, None)
+    }
+}
+
+/// The opened preview of a sealed string (tests and tools; the platforms open with their own
+/// crypto).
+pub fn open_preview(private_key: &str, sealed: &str) -> Result<Value> {
+    let plain = socialhub_crypto::notify::open(private_key, sealed)?;
+    let v: Value = serde_json::from_slice(&plain)?;
+    ensure!(v["v"] == 1 && text(&v["from"]).is_ok(), "invalid_preview");
+    Ok(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn message_texts_follow_the_body_kind() {
+        assert_eq!(message_text(&json!({"text":"Hi"})).as_deref(), Some("Hi"));
+        assert_eq!(
+            message_text(&json!({"text":"Sticker: cat","sticker":{"id":"a/b"}})).as_deref(),
+            Some("Sticker")
+        );
+        assert_eq!(
+            message_text(&json!({"text":"","media":[{"kind":"image"}]})).as_deref(),
+            Some("Photo")
+        );
+        assert_eq!(
+            message_text(&json!({"text":"","media":[{"kind":"video"}]})).as_deref(),
+            Some("Video")
+        );
+        assert_eq!(
+            message_text(&json!({"text":"","media":[{"kind":"audio"}]})).as_deref(),
+            Some("Voice message")
+        );
+        assert_eq!(
+            message_text(&json!({"text":"","media":[{"kind":"file"}]})).as_deref(),
+            Some("File")
+        );
+        assert_eq!(
+            message_text(&json!({"text":"","attachment":{}})).as_deref(),
+            Some("File")
+        );
+        assert_eq!(
+            message_text(&json!({"text":"Look","media":[{"kind":"image"}]})).as_deref(),
+            Some("Look")
+        );
+        for silent in [
+            json!({"control":{"kind":"react"}}),
+            json!({"text":"","system":{"kind":"joined"}}),
+            json!({"text":"Voice call · 4 min","call":{}}),
+            json!({"text":"Call transcript","call_transcript":{}}),
+            json!({"text":"  "}),
+        ] {
+            assert_eq!(message_text(&silent), None, "{silent}");
+        }
+    }
+
+    #[test]
+    fn previews_seal_and_open() {
+        let (private, public) = socialhub_crypto::notify::keypair();
+        let plain = socialhub_crypto::notify::preview("Anna", Some("Crew"), Some("Hi"), None);
+        let sealed = socialhub_crypto::notify::seal(&public, &plain).unwrap();
+        let v = open_preview(&private, &sealed).unwrap();
+        assert_eq!(
+            v,
+            json!({"v":1,"from":"Anna","group":"Crew","text":"Hi","post":null})
+        );
+    }
+}

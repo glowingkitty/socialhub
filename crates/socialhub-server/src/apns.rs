@@ -146,11 +146,14 @@ pub struct Device {
     pub token: String,
     pub platform: String,
     pub environment: String,
+    /// The device that registered the token (picks its sealed preview); none for tokens
+    /// registered before notification keys existed.
+    pub device_id: Option<String>,
 }
 
 async fn devices(s: &AppState, table: Table, account: &str) -> Result<Vec<Device>> {
     Ok(sqlx::query(&format!(
-        "SELECT token, platform, environment FROM {} WHERE account_id=$1 ORDER BY created_at DESC",
+        "SELECT token, platform, environment, device_id FROM {} WHERE account_id=$1 ORDER BY created_at DESC",
         table.name()
     ))
     .bind(account)
@@ -161,6 +164,7 @@ async fn devices(s: &AppState, table: Table, account: &str) -> Result<Vec<Device
         token: r.get("token"),
         platform: r.get("platform"),
         environment: r.get("environment"),
+        device_id: r.get("device_id"),
     })
     .collect())
 }
@@ -407,7 +411,23 @@ pub async fn push_all(
     account: &str,
     push: &Push<'_>,
 ) -> Result<Vec<(Device, Outcome)>> {
-    let devices = devices(s, table, account).await?;
+    push_each(s, table, account, push, |_| Some(push.payload.clone())).await
+}
+
+/// [`push_all`] with a payload per device (each carries its own sealed preview); devices
+/// `payload_for` answers `None` for get nothing. `push.payload` is unused.
+pub async fn push_each(
+    s: &AppState,
+    table: Table,
+    account: &str,
+    push: &Push<'_>,
+    payload_for: impl Fn(&Device) -> Option<Value>,
+) -> Result<Vec<(Device, Outcome)>> {
+    let devices: Vec<(Device, Value)> = devices(s, table, account)
+        .await?
+        .into_iter()
+        .filter_map(|d| payload_for(&d).map(|p| (d, p)))
+        .collect();
     if devices.is_empty() {
         return Ok(vec![]);
     }
@@ -415,7 +435,7 @@ pub async fn push_all(
         unconfigured(s, push.kind, devices.len()).await;
         return Ok(devices
             .into_iter()
-            .map(|d| {
+            .map(|(d, _)| {
                 (
                     d,
                     Outcome {
@@ -442,16 +462,35 @@ pub async fn push_all(
     };
     let client = client(s)?;
     let mut out = Vec::with_capacity(devices.len());
-    for device in devices {
-        let outcome = send_one(s, &client, &jwt, table, account, &device, push).await;
+    for (device, payload) in devices {
+        let one = Push {
+            kind: push.kind,
+            push_type: push.push_type,
+            topic: push.topic,
+            payload: &payload,
+            expiration: push.expiration,
+            collapse: push.collapse,
+        };
+        let outcome = send_one(s, &client, &jwt, table, account, &device, &one).await;
         out.push((device, outcome));
     }
     Ok(out)
 }
 
-pub async fn voip_pushes(s: &AppState, account: &str, call: &str, chat: &str) -> Result<()> {
-    let payload = json!({"c": call, "k": chat});
-    push_all(
+/// The VoIP push that rings an iPhone or iPad (CallKit): `{"c": call, "k": chat, "m":
+/// "voice"|"video", "s": sealed}` with the preview sealed to that device (left out when the
+/// caller had none for it). Macs have no CallKit and get a time-sensitive alert instead
+/// (`notifications::call_alert`), so their VoIP tokens are skipped.
+pub async fn voip_pushes(
+    s: &AppState,
+    account: &str,
+    call: &str,
+    chat: &str,
+    media: &str,
+    previews: &crate::notifications::Previews,
+) -> Result<()> {
+    let media = if media == "video" { "video" } else { "voice" };
+    push_each(
         s,
         Table::Voip,
         account,
@@ -459,9 +498,20 @@ pub async fn voip_pushes(s: &AppState, account: &str, call: &str, chat: &str) ->
             kind: "call",
             push_type: "voip",
             topic: &s.settings.calls.apns_topic,
-            payload: &payload,
+            payload: &Value::Null,
             expiration: Some("0"),
             collapse: None,
+        },
+        |d| {
+            if d.platform == "macos" {
+                return None;
+            }
+            let mut payload = json!({"c": call, "k": chat, "m": media});
+            if let Some(sealed) = crate::notifications::sealed_for(previews, d.device_id.as_deref())
+            {
+                payload["s"] = json!(sealed);
+            }
+            Some(payload)
         },
     )
     .await?;

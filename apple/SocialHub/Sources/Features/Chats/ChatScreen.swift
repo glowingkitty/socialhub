@@ -738,7 +738,8 @@ struct ChatMessageLog: View {
                               authorColorSlot: authorColor, maxWidth: bubbleWidth,
                               chat: conversation, openMedia: { openMedia(message, $0) }, quote: quote,
                               jump: { if let id = message.details?.replyTo { jump(id) } },
-                              expire: { expireMedia(message.id) })
+                              expire: { expireMedia(message.id) },
+                              onAuthor: groupSender ? { openAuthor(message.authorId) } : nil)
                     .allowsHitTesting(selection == nil)
                 if !own { selectionCheck(message) }
             }
@@ -748,9 +749,17 @@ struct ChatMessageLog: View {
                         let frame = proxy.frame(in: .named("chat-message-log"))
                         let bottom = viewportHeight > 0 ? min(frame.maxY, viewportHeight - 8) : frame.maxY
                         let center = max(16, bottom - frame.minY - 16)
-                        ChatSenderAvatar(person: author, id: message.authorId).position(x: 16, y: center)
+                        // The photo opens their profile too (web `.message-author-avatar-button`,
+                        // hidden from assistive tech: the name is the accessible control).
+                        Button { openAuthor(message.authorId) } label: {
+                            ChatSenderAvatar(person: author, id: message.authorId)
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityHidden(true)
+                        .accessibilityIdentifier("message-author-avatar")
+                        .position(x: 16, y: center)
                     }
-                    .allowsHitTesting(false)
+                    .allowsHitTesting(selection == nil)
                 }
             }
             if let reactions = message.details?.reactions, !reactions.isEmpty, selection == nil {
@@ -776,6 +785,14 @@ struct ChatMessageLog: View {
         .accessibilityAction(named: Text("Message actions")) {
             if selection == nil && message.upload == nil { showActions(message) }
         }
+    }
+
+    /// A group member's name or photo: their regular profile, as Group info opens it (web
+    /// ChatsPage `openPersonProfile`; docs/specs/group-chats.md "Profiles from a group").
+    private func openAuthor(_ id: String) {
+        guard id != "me", selection == nil else { return }
+        Haptics.tap()
+        animate(reduced, Motion.page(reduced:)) { model.push(.person(id)) }
     }
 
     @ViewBuilder private func selectionCheck(_ message: Message) -> some View {
@@ -835,6 +852,8 @@ struct MessageBubble: View {
     var quote: Message? = nil
     var jump: () -> Void = {}
     var expire: () -> Void = {}
+    /// Group chats: the author's name opens their profile (web MessageBubble `onAuthor`).
+    var onAuthor: (() -> Void)? = nil
     private static let authorLight: [UInt32] = [0x9a4233, 0x126568, 0x855116, 0x6352a0, 0x346e42, 0x2f5d91, 0x9c3d66, 0x75501d]
     private static let authorDark: [UInt32] = [0xffa28f, 0x77d6d4, 0xffc776, 0xc0aeff, 0x95d8a2, 0x9fc9ff, 0xf8a5cc, 0xeac395]
 
@@ -854,7 +873,7 @@ struct MessageBubble: View {
         })
         // Keep links and media controls independently reachable.
         .accessibilityElement(children: message.sticker == nil && linkAddress == nil && message.callTranscript == nil
-                              && !messageText.runs.contains(where: { $0.link != nil }) ? .combine : .contain)
+                              && onAuthor == nil && !messageText.runs.contains(where: { $0.link != nil }) ? .combine : .contain)
         .accessibilityIdentifier(own ? "message-own" : "message")
     }
 
@@ -863,7 +882,7 @@ struct MessageBubble: View {
         if let sticker = message.sticker {
             VStack(alignment: own ? .trailing : .leading, spacing: 4) {
                 if let authorName, !own {
-                    Text(authorName).font(.lexend(11.2, .bold)).foregroundStyle(authorColor)
+                    authorLabel(authorName)
                 }
                 stickerView(sticker)
             }
@@ -876,9 +895,7 @@ struct MessageBubble: View {
         Grid(alignment: .leading, horizontalSpacing: 0, verticalSpacing: 0) {
             if let authorName, !own {
                 GridRow {
-                    Text(authorName)
-                        .font(.lexend(11.2, .bold))
-                        .foregroundStyle(authorColor)
+                    authorLabel(authorName)
                         .padding(.bottom, 4)
                 }
             }
@@ -953,6 +970,19 @@ struct MessageBubble: View {
         .padding(.bottom, 5.6)
         .background(bubbleShape.fill(own ? theme.accentSoft : theme.surface))
         .shadow(color: theme.ink.opacity(0.08), radius: 0.5, x: 0, y: 1)
+    }
+
+    /// The author's name; in a group a button to their profile (web `.message-author-name`).
+    @ViewBuilder private func authorLabel(_ name: String) -> some View {
+        let label = Text(name).font(.lexend(11.2, .bold)).foregroundStyle(authorColor)
+        if let onAuthor {
+            Button(action: onAuthor) { label.contentShape(Rectangle()) }
+                .buttonStyle(.pressableFlat)
+                .accessibilityLabel(GroupProfiles.openProfileLabel(name))
+                .accessibilityIdentifier("message-author-name")
+        } else {
+            label
+        }
     }
 
     private var authorColor: Color {

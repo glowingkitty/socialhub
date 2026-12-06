@@ -1,0 +1,8 @@
+{
+  "Simulator Target Bundle": "dev.socialhub.app",
+  "aps": {"alert": {"body": "New comment on your post"}, "sound": "default", "mutable-content": 1},
+  "kind": "comment",
+  "post": "00000000-0000-4000-8000-000000000002",
+  "comment": "00000000-0000-4000-8000-000000000003",
+  "sealed": "not-sealed-to-this-device"
+}

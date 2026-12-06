@@ -363,13 +363,22 @@ public extension DemoState {
     @discardableResult
     mutating func demoAskToJoin(_ id: String, now: Date = Date()) -> Bool {
         guard let index = conversations.firstIndex(where: { $0.id == id }), var link = conversations[index].group?.inviteLink,
-              Self.demoLinkActive(link, now: now), conversations[index].personIds.count + 1 < GroupChats.memberMax,
-              let person = people.first(where: { !DemoFiller.isDemoFiller($0) && !conversations[index].personIds.contains($0.id) })
+              Self.demoLinkActive(link, now: now), conversations[index].personIds.count + 1 < GroupChats.memberMax
         else { return false }
+        // The first to ask is the demo's guest, Anna (no account); then the demo's people.
+        let person: Person
+        if !conversations[index].personIds.contains(GroupProfiles.demoGuestId) {
+            person = demoGuest()
+        } else if let next = people.first(where: { !DemoFiller.isDemoFiller($0) && !conversations[index].personIds.contains($0.id) }) {
+            person = next
+        } else {
+            return false
+        }
         link.joins += 1
         conversations[index].group?.inviteLink = link
         if link.approval {
-            let request = GroupJoinRequest(id: "request-\(UUID().uuidString)", personId: person.id, name: person.name)
+            let request = GroupJoinRequest(id: "request-\(UUID().uuidString)", personId: person.id, name: person.name,
+                                           guest: person.guest == true)
             let open = conversations[index].group?.joinRequests ?? []
             conversations[index].group?.joinRequests = open + [request]
         } else {
@@ -382,6 +391,20 @@ public extension DemoState {
         conversations[index].personIds.append(personId)
         conversations[index].messages.append(Message(id: UUID().uuidString, authorId: personId, text: "", time: ChatMessages.clock(date),
                                                      sentAt: date, system: GroupEvent(type: .joined, name: name, via: "link")))
+        // The demo's guest says hello, so there's a message whose name and photo open their profile.
+        if personId == GroupProfiles.demoGuestId {
+            conversations[index].messages.append(Message(id: UUID().uuidString, authorId: personId, text: GroupProfiles.demoGuestHello,
+                                                         time: ChatMessages.clock(date), sentAt: date))
+        }
+    }
+
+    /// The demo's guest: someone without an account who joins by link (web `demoGuest`).
+    private mutating func demoGuest() -> Person {
+        if let found = people.first(where: { $0.id == GroupProfiles.demoGuestId }) { return found }
+        var guest = Person.live(id: GroupProfiles.demoGuestId, name: "Anna", handle: "")
+        guest.guest = true
+        people.append(guest)
+        return guest
     }
 
     /// Admins accept a join request (web `approveJoin`): the person is added with the joined line.

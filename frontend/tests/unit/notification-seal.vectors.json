@@ -1,51 +1,116 @@
 {
-  "suite": "HPKE Base, DHKEM(X25519, HKDF-SHA256), HKDF-SHA256, AES-128-GCM",
-  "info": "socialhub-notification-v1",
-  "aad": "",
-  "wire": "b64url(enc || ciphertext)",
-  "note": "Interim vectors made by the web side; the Rust core replaces this file with its own.",
   "cases": [
     {
-      "name": "message 1:1",
-      "recipient_private_key": "cDMyEkJl0FySvTB4yeX8cA0nqMk0e1i8mLagnjymhFY",
-      "recipient_public_key": "ogHJpOrI4gAfbTFEyOTxBRBAfbCGjaSH3aIrmY9LmAw",
-      "plaintext": "{\"v\":1,\"from\":\"Anna\",\"group\":null,\"text\":\"See you at 7?\",\"post\":null}",
-      "sealed": "eRj-seMkVU5ABk2wiFp6bE9zKAnxi8pLyF9d60r2hGrNtdznvuC4H4n6GqoNoU2ag1vHGt0IlSs2on6uMpQccGeiSlSyzcp0q8djY_8grlpD4NOSBcdcNfVs8dSz__p7PQeBTw8G5lUXI3TPPkiVMPP0QIYT"
+      "name": "direct message",
+      "plaintext": "{\"from\":\"Anna\",\"group\":null,\"post\":null,\"text\":\"See you at 7?\",\"v\":1}",
+      "preview": {
+        "from": "Anna",
+        "group": null,
+        "post": null,
+        "text": "See you at 7?",
+        "v": 1
+      },
+      "private_key": "qDcSacaWrD7EXt1v0G5Ustx13RYMCvj40vtoUWYwh5M",
+      "public_key": "yn0gsLUNtwLjbEAw4la-P-GOd48L8K2VuVx60MExxwg",
+      "sealed": "etikAfizyut4Qaskb-4NzuzhV-ycugZuWYDQ31_SsmA-Jpt0-tEpxR8UX_LZ7Pz1GL69LCuLO-KjJAdMrMwKJMW923uKygs3O2CmukF88wfxtTjlQpW5mJHPglYbwdkhlwZZvad4P-Wah46I4KaUbkcLVtt8"
     },
     {
-      "name": "message group",
-      "recipient_private_key": "6He5OLMKZUuNKivS2rVfQfhC-dafsmxq1ujXYazRcGE",
-      "recipient_public_key": "4tpyx58gjr4vHdpyoi7riEHE5E7WsBgCKhAXbvSPrUM",
-      "plaintext": "{\"v\":1,\"from\":\"Anna\",\"group\":\"Climbing crew\",\"text\":\"Who brings the rope?\",\"post\":null}",
-      "sealed": "AJhHOPCb2rDL1egIqPy_bjyn_fMMBJftNowuU-7Uj1CeoY3bJ3PhiF_r9fFmTZI7Hmn34XRvDy1u1Rmf4Mn6oRKtH2bkTIFEanBNPCvpP0J637MPvY02KbzmIfq8nsXO-bzS7fMaygEpmdMkYa-jQNiONFsm1URj9mzzLTd0PWMQtJmNrp6t"
+      "name": "group message",
+      "plaintext": "{\"from\":\"Anna\",\"group\":\"Climbing crew\",\"post\":null,\"text\":\"Rope is in my car\",\"v\":1}",
+      "preview": {
+        "from": "Anna",
+        "group": "Climbing crew",
+        "post": null,
+        "text": "Rope is in my car",
+        "v": 1
+      },
+      "private_key": "9VxHzLoL1tEKhSXfd0V82twOwaiMFDADIXcnCaXhT0E",
+      "public_key": "vW9L8zV1acPX0u_ktxVImleiAvOMJtO5Y-aS6YhHiUI",
+      "sealed": "AhGoQ4MLoAWY6kDOABoBCLddJHo42hzXk1vM36b_xBnEmVAa87wKkIZHo9c9XmsSSfGuWO7DNFtVrkhZQbSI3VCWGhyj4ZNgfSh56w2IDpQRXflJ55NgjJWMYMCdRRB3AXnt-JTpFktD24OdXL09594RFjpjNPiFleEuLlT0qGflLbHR"
     },
     {
-      "name": "photo message",
-      "recipient_private_key": "aMqdEpCCTjKPeJO8VZNayjGasvp54W9QpPBGTL3AzHI",
-      "recipient_public_key": "S-KeYJH4v7oIvBcWqFhzK7uAX5cQV4GjZx4bD_d5azk",
-      "plaintext": "{\"v\":1,\"from\":\"Ben\",\"group\":null,\"text\":\"Photo\",\"post\":null}",
-      "sealed": "515F_8vXFNEEBuQVWFrlR4p3Oo9pc42FUpnQOGGj6yY7Zflxp99snSmJA0kBgSlxGeC3DMfEkP5ds3Feo1eHpzzLLaZVmWspXvMR2JUPyspnQXJWc7x8vrS_bTKzrnSu21NcsySLWd_OxB-t"
+      "name": "long text cut to 140 characters",
+      "plaintext": "{\"from\":\"Jörg Müller\",\"group\":null,\"post\":null,\"text\":\"Wir treffen uns um sieben am Eingang der Kletterhalle, bring bitte das zweite Seil und die Expressen mit, ich habe meine im Auto vergessen.…\",\"v\":1}",
+      "preview": {
+        "from": "Jörg Müller",
+        "group": null,
+        "post": null,
+        "text": "Wir treffen uns um sieben am Eingang der Kletterhalle, bring bitte das zweite Seil und die Expressen mit, ich habe meine im Auto vergessen.…",
+        "v": 1
+      },
+      "private_key": "iAt45KcYkVGA7JifAWvi2ssALARhHDF6qgXSNnSvIGA",
+      "public_key": "glI6DlfRn95jAJNgHORUl5R4039gTWyQHwCBJgGosWg",
+      "sealed": "jY0z_nV0Hc3N9Pg-USC4gjY2pihy9OKo0hq3rC-uIH0eRqof7W13iH7sFaGsa26jU9FGskMgHS5kw8divE-V2HGyv3j_UvfNdHLcvdSxCi1hauk6Et7Qb_rPfbKGSElaSSluiWU43V_z8mFVDrXoAancR0UDhb5v9M520xWpoEaVXJnds_YpEVOkG79ytDirg5c8bHs3OthnLcL7_0ewtvsm0r_9LDzBNHoubMaupkukaV4Um_F8LiE0ZG2ILfgQXRtVcndfnQ6OA44EpVq6HwcAhMH-3A5-1thddX3fjLtN159ogvDQtomMbsylQuh44OODiPePzwKB6-kiTo4U"
+    },
+    {
+      "name": "photo",
+      "plaintext": "{\"from\":\"Lena 🌿\",\"group\":null,\"post\":null,\"text\":\"Photo\",\"v\":1}",
+      "preview": {
+        "from": "Lena 🌿",
+        "group": null,
+        "post": null,
+        "text": "Photo",
+        "v": 1
+      },
+      "private_key": "xtrVCAFYYJonRCX3s3y0T5C1LJza3mbtzvANOs0cX1k",
+      "public_key": "fuo14Zihy6e7M1RpCv24JbA0GHICuasS7MCvjtOyuRY",
+      "sealed": "en0xH1fRNwOBuItLjs-nGI_r-3LRX89IWtkclk6sH01UUboHMPNCHYua3oa2IRBJaVDxFUT_Qkz1mD2w75QRm71uLJkXM7EQR16euLWF_uNqHJGycVYc_XOQ5B37hUYskV0PiqbFYXOUmEzIsNW_bCin"
     },
     {
       "name": "like",
-      "recipient_private_key": "MFcjBz6MQiOtf4IdU3DtxAAn9S2kPSPX4FQNa2Icrl8",
-      "recipient_public_key": "u94e7n6J4LTYmicHWOgltl_IneI2xjOIQz7LDR6u9wo",
-      "plaintext": "{\"v\":1,\"from\":\"Anna\",\"group\":null,\"text\":null,\"post\":null}",
-      "sealed": "fF68Y5GeZWD907HEkkVkqXPauCaZQChDPHzKcFjBNRVD4R42e_HIdPUD-Kqr2c3qSwniHmZY447WL2gvUXOlahMHkJQ_Mg1gXgEyhey-AKY7si7HdRKd5hXra1j_VGDS9mfqKGRv0DwlaA"
+      "plaintext": "{\"from\":\"Anna\",\"group\":null,\"post\":null,\"text\":null,\"v\":1}",
+      "preview": {
+        "from": "Anna",
+        "group": null,
+        "post": null,
+        "text": null,
+        "v": 1
+      },
+      "private_key": "nviq-Nq6Af-hXXUjQJAH9iowggnR9qvxXJZBQbWOz2s",
+      "public_key": "cYy4sz0V9sDMwBK5XBT1o8cCjaRqazgOIaRwNTWJvSs",
+      "sealed": "qfxhc2r9lyQS698-UTtpz5BH_YT2I9kxJCAFefsfDmpOeU4neREVx1L9AEj0PQle5uFQYdvIpOfghIuLSC1nwfeT2-yVJ5fIQi-w-r6oeZHf6_vHh2XGuNGHZxBnIViJv-XRdrrEU-eHeg"
     },
     {
       "name": "comment",
-      "recipient_private_key": "aCZPcMdVs_R5dbj06sVO3bvxtkMdTCzRzN8UobxlEE8",
-      "recipient_public_key": "31Xv6nK35g1JCTLN-mwoh0xstZFpXbfQi3qLc3M3K3A",
-      "plaintext": "{\"v\":1,\"from\":\"Chris\",\"group\":null,\"text\":\"Lovely view! Where was this taken?\",\"post\":null}",
-      "sealed": "CvkqpvCb1_g2c9I0QQJS96cjxHhV0qfaKmFP9xTXRQ8c5z3x6CWVMFrNGczNgCMVxeFHtObG95LQ8x9AjoqvZHemJyNmoKlFqQsf0fT9b6Sr-47lrXSYkIQbAZdGxkzR_RAfkFkF0wN3OybkRQ4eo8_oayKcC8aYA9CopoSAuVxGOvba5j38zsii9w"
+      "plaintext": "{\"from\":\"Ben\",\"group\":null,\"post\":null,\"text\":\"Looks great! Where was this?\",\"v\":1}",
+      "preview": {
+        "from": "Ben",
+        "group": null,
+        "post": null,
+        "text": "Looks great! Where was this?",
+        "v": 1
+      },
+      "private_key": "5FJ96PpgBjDCuAzEyG2CaA2b2LFNAKTxvlI_9qOo0ZA",
+      "public_key": "FKn3B-H00m6riUH49qIzwxJCtTqZ6YK625RmsXg9elI",
+      "sealed": "mVdZcffdSl1mfAHgOH8CmBuZnvUZA4W8o0jcu8_gmE0JqSBbt3w2w0FmwDC2GJuKN4LIQUdgn5LcKeWG_6OJNT42YTHFW-wI1Kb5Nr4upUc1h0I8BvW7kKofI1ZnT9SRPxO3fh9zgPZB8zhIICk3oTliHgIDhVddasc5G_XqUpe9odw"
     },
     {
-      "name": "unicode name and long text",
-      "recipient_private_key": "WNCNJaVMOHv6PhIL4fQgrau-F_67d6kQNG00dkJgbVE",
-      "recipient_public_key": "nuDEP8Nau3AsNu31J7ZZ3ELI2_3tRCQcPQO80HTRIyc",
-      "plaintext": "{\"v\":1,\"from\":\"Zoë 🌿\",\"group\":\"Café Ünïcode\",\"text\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…\",\"post\":null}",
-      "sealed": "Bb17Cj49HkYyYo2j1ga7TN7SmRa_5WKlg2ItGFiRVSBdUjd0wwFv6j86DoCEVICjt4cjH9mI7ECgDZ2jrRBdXo0ZfxFw6ORQdK_4g1F48xGxkcGdcra7HMog5BuDVm4-06Hgsp3fE_eq9L2tOLmwTUZeYJCEY-pis4bDgycU6oNaM35wGfalnl6vD8TkYVrYl299N0HN-N-y8H8ZYpL6oln2ZZDtVX87t7nFpK1mA8Ed4tvIfEkwo0B4P2hpod16fNxkPaChjlcCT8pivpzhQr9KOnG3ks_SFC3jcUreyOSMkOPO8rtgngzfJvk0dGtlE2fD3Zi1ef5h4hVEjbHLSwdapGCcy2it"
+      "name": "call",
+      "plaintext": "{\"from\":\"Anna\",\"group\":null,\"post\":null,\"text\":null,\"v\":1}",
+      "preview": {
+        "from": "Anna",
+        "group": null,
+        "post": null,
+        "text": null,
+        "v": 1
+      },
+      "private_key": "xmRk_-VdULPZ8BAxUhHEVrGuICMKCqG7c1_NJOaI7lo",
+      "public_key": "2vbQmC2jy-FW_t0sGMKQOqxFJ8Q4VK9T-sOsymMuxzc",
+      "sealed": "Kid3Af3kzg7zAAhBH8HYA8iO0YQc6hykzhln3P2w5GUAQKtK0nVgGVZMZ_KN4eElL5bnncK_DzK0jdIQDrmt-J2_DP9_N7B57f27O1I2iGevAp3iHTNTUrkVtZTibUDmtZzAZiNp62IWAw"
     }
-  ]
+  ],
+  "description": "Sealed notification previews (docs/specs/push-notifications.md). Made by crates/socialhub-crypto/tests/notification_vectors.rs; open each `sealed` with `private_key` and compare the bytes with `plaintext` (UTF-8 JSON).",
+  "keys": "private_key: raw 32-byte X25519 secret, public_key: raw 32-byte X25519 public key, both base64url without padding",
+  "suite": {
+    "aad": "",
+    "aead": "AES-128-GCM",
+    "aead_id": 1,
+    "info": "socialhub-notification-v1",
+    "kdf": "HKDF-SHA256",
+    "kdf_id": 1,
+    "kem": "DHKEM(X25519, HKDF-SHA256)",
+    "kem_id": 32,
+    "mode": "base"
+  },
+  "wire": "base64url without padding of enc (32 bytes) followed by the AEAD ciphertext and tag"
 }

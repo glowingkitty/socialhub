@@ -168,6 +168,7 @@ extension AppModel {
     func setGroupMuted(_ id: String, _ choice: MuteChoice?) {
         if let choice { muteChat(id, choice) } else {
             state.setChatMuted(id, until: nil)
+            syncChatMute(id, until: nil)
             notify("Notifications on")
         }
     }

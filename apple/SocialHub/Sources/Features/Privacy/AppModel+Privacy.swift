@@ -95,6 +95,10 @@ extension AppModel {
         // The keychain item: removed by the core client on `delete_account` / `sign_out`;
         // removed here too for a guest whose core never started.
         if !ProcessInfo.processInfo.arguments.contains("-SHUITest") { try? KeychainMasterKeyStore().clear() }
+        // This device's notification key (previews sealed to it stop opening; a new one is made
+        // and registered at the next sign-in) and the demo's notification switches.
+        if !ProcessInfo.processInfo.arguments.contains("-SHUITest") { NotificationKeychain.delete() }
+        UserDefaults.standard.removeObject(forKey: AppModel.demoNotificationSwitchesKey)
         URLCache.shared.removeAllCachedResponses()
         shareLinks.forgetAll()
         ChatReminders.shared.withdrawAll()

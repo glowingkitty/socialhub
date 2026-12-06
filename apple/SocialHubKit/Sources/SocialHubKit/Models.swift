@@ -135,6 +135,9 @@ public struct Person: Codable, Hashable, Identifiable, Sendable {
     /// web `Person.connectedAt`). Optional so saved state decodes; the new-chat chooser puts
     /// the newest connections first (ChatCandidates.swift).
     public var connectedAt: String? = nil
+    /// Someone who joined a group by link without an account (the core's person `anonymous`;
+    /// web `Person.guest`): their profile is the guest card (GroupProfiles.swift).
+    public var guest: Bool? = nil
 
     public var isCloseFriend: Bool { connected && closeFriend == true }
 }

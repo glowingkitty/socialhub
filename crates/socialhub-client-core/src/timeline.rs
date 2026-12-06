@@ -169,7 +169,9 @@ impl<T: Transport> Client<T> {
     pub fn like(&mut self, post_id: &str, like: bool) -> Result<Value> {
         let path = format!("/posts/{post_id}/like");
         if like {
-            self.post_json(&path, json!({}))
+            // The author's devices get "Anna liked your post" (docs/specs/push-notifications.md).
+            let previews = self.sealed_previews("post", post_id, None, None);
+            self.post_json(&path, json!({"previews": previews}))
         } else {
             self.call("DELETE", &path, None, BTreeMap::new())
         }

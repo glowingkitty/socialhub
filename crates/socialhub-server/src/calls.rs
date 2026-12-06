@@ -113,6 +113,10 @@ struct Start {
     id: String,
     conversation_id: String,
     media: String,
+    /// The caller's preview sealed to each of the callee's devices
+    /// (docs/specs/push-notifications.md); kept on the call only while it rings.
+    #[serde(default)]
+    previews: Option<crate::notifications::Previews>,
 }
 
 /// The other active members of a chat, and its kind.
@@ -265,6 +269,7 @@ async fn start(
     if !matches!(d.media.as_str(), "audio" | "video") {
         return Err(ApiError::invalid("invalid_media"));
     }
+    crate::notifications::check_previews(d.previews.as_ref())?;
     crate::strikes::check_not_suspended(&s, &a).await?;
     let mut c = s.pool.acquire().await?;
     let (kind, others) = chat_members(&mut c, &d.conversation_id, &a.id).await?;
@@ -313,14 +318,16 @@ async fn start(
     if ringing {
         return Err(ApiError::new(409, "call_in_progress"));
     }
+    let previews = d.previews.clone().unwrap_or_default();
     let inserted = sqlx::query(
-        "INSERT INTO calls(id,conversation_id,caller_id,media,created_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT (id) DO NOTHING",
+        "INSERT INTO calls(id,conversation_id,caller_id,media,created_at,push_previews) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT (id) DO NOTHING",
     )
     .bind(&d.id)
     .bind(&d.conversation_id)
     .bind(&a.id)
     .bind(&d.media)
     .bind(s.now())
+    .bind((!silent && !previews.is_empty()).then(|| json!(previews)))
     .execute(&mut *tx)
     .await?;
     if inserted.rows_affected() == 0 {
@@ -337,7 +344,7 @@ async fn start(
     );
     if !silent {
         tokio::spawn(async move {
-            notify_devices(&push, &callee, &call, &chat, &media, "ringing").await;
+            notify_devices(&push, &callee, &call, &chat, &media, "ringing", &previews).await;
         });
     }
     Ok(Json(json!({
@@ -557,7 +564,7 @@ async fn state(
             }
             let deadline = remaining.map(|seconds| now + Duration::seconds(seconds));
             let done = sqlx::query(
-                "UPDATE calls SET answered_at=$2, answered_by=$3, guest_deadline=$5
+                "UPDATE calls SET answered_at=$2, answered_by=$3, guest_deadline=$5, push_previews=NULL
                  WHERE id=$1 AND answered_at IS NULL AND ended_at IS NULL AND created_at > $4",
             )
             .bind(&id)
@@ -581,7 +588,7 @@ async fn state(
                 return Err(ApiError::invalid("invalid_reason"));
             }
             let done = sqlx::query(
-                "UPDATE calls SET ended_at=$2, end_reason=$3 WHERE id=$1 AND ended_at IS NULL",
+                "UPDATE calls SET ended_at=$2, end_reason=$3, push_previews=NULL WHERE id=$1 AND ended_at IS NULL",
             )
             .bind(&id)
             .bind(now)
@@ -596,6 +603,7 @@ async fn state(
             {
                 let push = s.clone();
                 let media: String = row.get("media");
+                let previews = previews_of(&row);
                 let (call, chat) = (id.clone(), chat.clone());
                 let mut callees = vec![];
                 for callee in others {
@@ -605,7 +613,8 @@ async fn state(
                 }
                 tokio::spawn(async move {
                     for callee in callees {
-                        notify_devices(&push, &callee, &call, &chat, &media, "missed").await;
+                        notify_devices(&push, &callee, &call, &chat, &media, "missed", &previews)
+                            .await;
                     }
                 });
             }
@@ -623,8 +632,10 @@ pub async fn maintain(s: &AppState) -> Result<Value> {
     let l = &s.settings.limits.calls;
     let now = s.now();
     let stale = sqlx::query(
-        "UPDATE calls SET ended_at=$1, end_reason='missed' WHERE ended_at IS NULL AND answered_at IS NULL AND created_at < $2
-          RETURNING id, conversation_id, caller_id, media",
+        "UPDATE calls k SET ended_at=$1, end_reason='missed', push_previews=NULL
+          FROM (SELECT id, push_previews FROM calls WHERE ended_at IS NULL AND answered_at IS NULL AND created_at < $2 FOR UPDATE) old
+          WHERE k.id=old.id
+          RETURNING k.id, k.conversation_id, k.caller_id, k.media, old.push_previews",
     )
     .bind(now)
     .bind(now - Duration::seconds(l.ring_seconds + 15))
@@ -641,6 +652,7 @@ pub async fn maintain(s: &AppState) -> Result<Value> {
         .bind(&caller)
         .fetch_all(&s.pool)
         .await?;
+        let previews = previews_of(row);
         for callee in callees {
             notify_devices(
                 s,
@@ -649,6 +661,7 @@ pub async fn maintain(s: &AppState) -> Result<Value> {
                 &chat,
                 &row.get::<String, _>("media"),
                 "missed",
+                &previews,
             )
             .await;
         }
@@ -672,9 +685,18 @@ pub async fn maintain(s: &AppState) -> Result<Value> {
     Ok(json!({"missed": stale.len(), "expired_signals": signals, "expired_calls": calls}))
 }
 
-/// Content-free pushes to an account's browsers and Apple devices: only the call id, the chat
-/// id, voice or video and ringing or missed. The devices turn them into "Incoming call from
-/// Lena" from their own data.
+/// A call's sealed previews (`push_previews`), kept while it rings.
+fn previews_of(row: &sqlx::postgres::PgRow) -> crate::notifications::Previews {
+    row.try_get::<Option<Value>, _>("push_previews")
+        .ok()
+        .flatten()
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default()
+}
+/// Pushes to an account's browsers and Apple devices: the call id, the chat id, voice or video,
+/// ringing or missed, and the caller's preview sealed to that device (docs/specs/push-
+/// notifications.md). The devices turn them into "Incoming call from Lena" (from the preview or
+/// their own data). Nothing goes out with the `calls` switch off or the chat muted.
 async fn notify_devices(
     s: &AppState,
     account: &str,
@@ -682,15 +704,22 @@ async fn notify_devices(
     chat: &str,
     media: &str,
     state: &str,
+    previews: &crate::notifications::Previews,
 ) {
-    if let Err(e) = web_pushes(s, account, call, chat, media, state).await {
+    if !crate::notifications::call_wanted(s, account, chat).await {
+        return;
+    }
+    if let Err(e) = web_pushes(s, account, call, chat, media, state, previews).await {
         eprintln!("calls: web push failed: {e:#}");
     }
-    if state == "ringing" {
-        if let Err(e) = crate::apns::voip_pushes(s, account, call, chat).await {
-            eprintln!("calls: voip push failed: {e:#}");
-        }
-    }
+    crate::notifications::call_apple(
+        s,
+        account,
+        (call, chat, media),
+        state == "ringing",
+        previews,
+    )
+    .await;
 }
 async fn web_pushes(
     s: &AppState,
@@ -699,9 +728,10 @@ async fn web_pushes(
     chat: &str,
     media: &str,
     state: &str,
+    previews: &crate::notifications::Previews,
 ) -> anyhow::Result<()> {
     let subs = sqlx::query(
-        "SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE account_id=$1",
+        "SELECT id, endpoint, p256dh, auth, device_id FROM push_subscriptions WHERE account_id=$1",
     )
     .bind(account)
     .fetch_all(&s.pool)
@@ -715,7 +745,7 @@ async fn web_pushes(
     let client = crate::http::builder()
         .timeout(std::time::Duration::from_secs(10))
         .build()?;
-    let body = json!({"v": 1, "call": {"id": call, "chat": chat, "media": media, "state": state}});
+    let call_body = json!({"id": call, "chat": chat, "media": media, "state": state});
     let (ttl, urgency) = if state == "ringing" {
         (60, "high")
     } else {
@@ -728,6 +758,12 @@ async fn web_pushes(
             sub.get("p256dh"),
             sub.get("auth"),
         );
+        let device: Option<String> = sub.get("device_id");
+        let mut inner = call_body.clone();
+        if let Some(sealed) = crate::notifications::sealed_for(previews, device.as_deref()) {
+            inner["sealed"] = json!(sealed);
+        }
+        let body = json!({"v": 1, "call": inner});
         match crate::reminders::send_with(
             s,
             &client,
@@ -759,6 +795,9 @@ struct VoipToken {
     token: String,
     platform: String,
     environment: String,
+    /// The registering device (picks its sealed call preview).
+    #[serde(default)]
+    device_id: Option<String>,
 }
 const MAX_VOIP_TOKENS: i64 = 10;
 async fn voip_token(
@@ -776,18 +815,20 @@ async fn voip_token(
     {
         return Err(ApiError::invalid("invalid_platform"));
     }
+    let device = crate::notifications::device_label(d.device_id.as_deref())?;
     let mut tx = s.pool.begin().await?;
     sqlx::query("DELETE FROM voip_tokens WHERE token=$1")
         .bind(&token)
         .execute(&mut *tx)
         .await?;
     sqlx::query(
-        "INSERT INTO voip_tokens(token,account_id,platform,environment) VALUES($1,$2,$3,$4)",
+        "INSERT INTO voip_tokens(token,account_id,platform,environment,device_id) VALUES($1,$2,$3,$4,$5)",
     )
     .bind(&token)
     .bind(&a.id)
     .bind(&d.platform)
     .bind(&d.environment)
+    .bind(device)
     .execute(&mut *tx)
     .await?;
     sqlx::query("DELETE FROM voip_tokens WHERE account_id=$1 AND token NOT IN (SELECT token FROM voip_tokens WHERE account_id=$1 ORDER BY created_at DESC LIMIT $2)")

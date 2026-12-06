@@ -26,7 +26,7 @@ import SwiftUI
 import SocialHubKit
 
 enum ProfilePageSheet: Equatable {
-    case meet, remove, share
+    case meet, remove, share, block
 }
 
 /// Kept while a post, event or project detail covers the profile.
@@ -67,6 +67,8 @@ struct ProfilePage: View {
     @State private var composeTap: PostComposerTap?
     /// The header's name was tapped: About me scrolls to the name field.
     @State private var nameScroll = 0
+    @State private var reporting = false
+    @State private var safetyBusy = false
 
     private var own: Bool { personId == "me" }
     /// This profile's Posts tab as a list (post places open its own map; web ProfilePosts `scope`).
@@ -101,13 +103,22 @@ struct ProfilePage: View {
         ProfileTab.shown(views.tab, in: ProfileTab.order(contact: false, wide: false, hasMutuals: hasMutuals))
     }
     private var hasViewButtons: Bool {
-        guard let person = model.person(personId) else { return false }
+        guard let person = model.person(personId), !guestPerson(person) else { return false }
         switch tab {
         case .posts: return !ProfileInfo.posts(of: person, in: model.profilePosts(person.id), own: own).isEmpty
         case .events: return !model.profileEvents(of: person, own: own).isEmpty
         default: return false
         }
     }
+    /// Someone else's real profile (not yours, a sample or a guest-preview card): Block and Report
+    /// (web ProfilePage `otherPerson`).
+    private func otherPerson(_ person: Person) -> Bool {
+        !own && !model.isFiller(person: person) && !person.id.hasPrefix(PublicPreviewAPI.personPrefix)
+            && !person.id.hasPrefix(PublicPreviewAPI.authorPrefix) && ContactBook.contactId(fromCard: person.id) == nil
+    }
+    /// A guest (joined a group by link without an account): the guest card instead of tabs (web
+    /// ProfilePage `guestPerson`; Kit GroupProfiles).
+    private func guestPerson(_ person: Person) -> Bool { otherPerson(person) && person.guest == true }
     private var mapOpen: Bool { tab == .posts ? views.postsMap : (tab == .events && views.eventsMap) }
 
     var body: some View {
@@ -178,12 +189,17 @@ struct ProfilePage: View {
                             .frame(width: contentWidth)
                             .padding(.bottom, 12)
                     }
-                    ProfileTabBar(tabs: tabs, selected: tab, width: contentWidth, wide: wide) { next in
-                        select(next)
+                    if guestPerson(person) { guestCard(person).frame(width: contentWidth) }
+                    if otherPerson(person) { safetyRow(person).padding(.bottom, 12) }
+                    // A guest has no posts, events or about me: no tabs (web `hidden={guestPerson}`).
+                    if !guestPerson(person) {
+                        ProfileTabBar(tabs: tabs, selected: tab, width: contentWidth, wide: wide) { next in
+                            select(next)
+                        }
+                        .frame(width: contentWidth)
+                        .padding(.bottom, 9)
+                        .id("profile-tabs")
                     }
-                    .frame(width: contentWidth)
-                    .padding(.bottom, 9)
-                    .id("profile-tabs")
                     if own && tab == .posts {
                         PostComposer(focusRequest: composeRequest, pageTap: composeTap) { hasAttachments in
                             if !hasAttachments { preferences.postsGrid.wrappedValue = false }
@@ -193,21 +209,23 @@ struct ProfilePage: View {
                             .padding(.bottom, 12)
                             .id("own-profile-composer")
                     }
-                    ProfileTabContent(person: person, own: own, tab: tab, wide: wide,
-                                      views: views, gridColumns: columns, largeEvents: wide && contentWidth >= 480,
-                                      eventColumns: wide && contentWidth >= 2 * 270 + CollectionLayout.gap ? 2 : 1,
-                                      mapHeight: max(280, min(480, size.height * 0.56)),
-                                      openMapPosts: { showMapPosts($0) },
-                                      expandEventsMap: { preferences.eventsMap.wrappedValue = true },
-                                      destination: destination,
-                                      openProject: { id in
-                                          animate(reduced, Motion.page(reduced:)) { model.push(.project(id)) }
-                                      })
-                        .environment(\.searchHighlight, tab == .posts ? views.postsSearch : tab == .events ? views.eventsSearch : "")
-                        // A post's place opens this tab's own map (web ProfilePosts `scope`).
-                        .environment(\.postListScope, listScope)
-                        .frame(width: tabContentWidth)
-                        .animation(reduced ? nil : Motion.small, value: views.postsGrid)
+                    if !guestPerson(person) {
+                        ProfileTabContent(person: person, own: own, tab: tab, wide: wide,
+                                          views: views, gridColumns: columns, largeEvents: wide && contentWidth >= 480,
+                                          eventColumns: wide && contentWidth >= 2 * 270 + CollectionLayout.gap ? 2 : 1,
+                                          mapHeight: max(280, min(480, size.height * 0.56)),
+                                          openMapPosts: { showMapPosts($0) },
+                                          expandEventsMap: { preferences.eventsMap.wrappedValue = true },
+                                          destination: destination,
+                                          openProject: { id in
+                                              animate(reduced, Motion.page(reduced:)) { model.push(.project(id)) }
+                                          })
+                            .environment(\.searchHighlight, tab == .posts ? views.postsSearch : tab == .events ? views.eventsSearch : "")
+                            // A post's place opens this tab's own map (web ProfilePosts `scope`).
+                            .environment(\.postListScope, listScope)
+                            .frame(width: tabContentWidth)
+                            .animation(reduced ? nil : Motion.small, value: views.postsGrid)
+                    }
                 }
                 .padding(.bottom, scrollBottom)
             }
@@ -409,6 +427,7 @@ struct ProfilePage: View {
         let name = own ? DisplayName.privateName(person) : person.name
         let background = ProfileBackgrounds.shown(for: person) ?? externalBackground
         return ProfileHeaderView(name: name, handle: own ? DisplayName.ownHandleLine(name: name, handle: person.handle) : nil,
+                          tag: guestPerson(person) ? GroupProfiles.guestTag : nil,
                           photo: person.avatar, personId: person.id,
                           dummy: !own && model.isFiller(person: person),
                           badge: own ? model.ownVerifiedBadge : model.verifiedBadge(for: person),
@@ -469,7 +488,8 @@ struct ProfilePage: View {
     /// Share: someone else's public profile, never yours, a sample filler or a saved contact, and
     /// not for guests (web ProfilePage `onShare`).
     private func canShare(_ person: Person) -> Bool {
-        !own && !model.isFiller(person: person) && PublicProfileShare.canShare(person, viewerIsGuest: model.guest.active)
+        !own && !model.isFiller(person: person) && person.guest != true
+            && PublicProfileShare.canShare(person, viewerIsGuest: model.guest.active)
     }
 
     private func openMediaSheet(_ kind: ProfileMediaKind, origin: CGRect? = nil) {
@@ -498,7 +518,8 @@ struct ProfilePage: View {
         } else {
             HStack(alignment: .center, spacing: canShare(person) ? 8 : 10) {
                 // Follow only for people you haven't met: met people's and close friends' posts are already yours to see.
-                if !CircleOrder.isMet(person) {
+                // Not for guests: they have no posts (web `onFollow={guestPerson ? undefined : follow}`).
+                if !CircleOrder.isMet(person) && !guestPerson(person) {
                     ProfileSideAction(label: person.following ? "Following" : "Follow",
                                       glyph: person.following ? .following : .follow,
                                       pressed: person.following, identifier: "profile-follow") {
@@ -545,6 +566,12 @@ struct ProfilePage: View {
                 model.messageViaProfileLink(person.id, reduced: reduced)
                 return
             }
+            // A guest you share a group with (or you're the guest): a one-to-one chat right away,
+            // the shared group vouches for it (web ProfilePage `message()`).
+            if GroupProfiles.directChatWithGuest(person, viewerIsGuest: model.viewerIsLinkGuest, in: model.state.conversations) {
+                animate(reduced, Motion.page(reduced:)) { model.openGroupGuestChat(person.id) }
+                return
+            }
             guard request else {
                 model.guest.require(.chat) {
                     animate(reduced, Motion.page(reduced:)) { model.profileMessage(person.id) }
@@ -574,7 +601,7 @@ struct ProfilePage: View {
                               accessibility: "Request sent. Tap to withdraw your request to \(first)") {
                 model.profileWithdrawMeetingRequest(person.id)
             }
-        } else if !model.guest.active && person.publicDirectory != true
+        } else if !model.guest.active && person.publicDirectory != true && person.guest != true
                     && !person.id.hasPrefix(PublicPreviewAPI.personPrefix) {
             // No "We've met" on a stranger's public profile (web ProfileHeader `hideMeet`).
             ProfileSideAction(label: "We’ve met", glyph: .met, identifier: "profile-we-met") {
@@ -681,6 +708,100 @@ struct ProfilePage: View {
                                  }, onCancel: { sheet = nil })
         } else if sheet == .share {
             ProfileShareSheet(person: person, close: { sheet = nil })
+        } else if sheet == .block {
+            ProfileConfirmDialog(title: ChatInfoLogic.blockQuestion(first), message: ChatInfoLogic.blockBody(first),
+                                 confirm: "Block", danger: true, onConfirm: { block(person) }, onCancel: { sheet = nil })
+        }
+    }
+
+    // MARK: Guest card, Block and Report (docs/specs/group-chats.md "Profiles from a group")
+
+    /// Web ProfilePage `.guest-card`.
+    private func guestCard(_ person: Person) -> some View {
+        Text(GroupProfiles.guestCard(person.name))
+            .font(.lexend(16))
+            .foregroundStyle(theme.muted)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, 12.8).padding(.horizontal, 16)
+            .frame(maxWidth: .infinity)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
+            .padding(.top, 12)
+            .padding(.bottom, 8)
+            .accessibilityIdentifier("profile-guest-card")
+    }
+
+    /// Block (or Unblock) · Report (web ProfilePage `.profile-safety`).
+    private func safetyRow(_ person: Person) -> some View {
+        let blocked = model.isBlocked(person.id)
+        return HStack(spacing: 8) {
+            Button {
+                Haptics.tap()
+                if blocked { unblock(person) } else { sheet = .block }
+            } label: {
+                Text(blocked ? "Unblock" : "Block")
+                    .font(.lexend(13.6, .medium))
+                    .foregroundStyle(blocked ? theme.muted : Color.hex(0xb3261e))
+                    .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.pressableFlat)
+            .disabled(safetyBusy)
+            .accessibilityIdentifier(blocked ? "profile-unblock" : "profile-block")
+            Text("·").font(.lexend(13.6)).foregroundStyle(theme.muted).accessibilityHidden(true)
+            Button {
+                Haptics.tap()
+                reporting = true
+            } label: {
+                Text("Report")
+                    .font(.lexend(13.6, .medium))
+                    .foregroundStyle(theme.muted)
+                    .frame(minHeight: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.pressableFlat)
+            .accessibilityIdentifier("profile-report")
+        }
+        .padding(.top, 4)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("profile-safety")
+        .coverPresentation(isPresented: $reporting) {
+            ReportPostDialog(kind: .profile, encrypted: false, close: { reporting = false }) { reason, note in
+                try await model.reportProfile(person.id, reason: reason, note: note)
+                model.notify(GroupProfiles.reported)
+            }
+            .environment(model)
+            .environment(\.theme, theme)
+            .environment(\.reducedMotion, reduced)
+            .presentationBackground(.clear)
+        }
+    }
+
+    private func block(_ person: Person) {
+        sheet = nil
+        let first = ProfileInfo.firstName(person.name)
+        safetyBusy = true
+        Task { @MainActor in
+            defer { safetyBusy = false }
+            do {
+                try await model.blockFromChat(person.id)
+                Haptics.success()
+                model.notify(ChatInfoLogic.blocked(first))
+            } catch {
+                model.notify(CoreErrors.message(error, fallback: ChatInfoLogic.blockFailed))
+            }
+        }
+    }
+
+    private func unblock(_ person: Person) {
+        let first = ProfileInfo.firstName(person.name)
+        safetyBusy = true
+        Task { @MainActor in
+            defer { safetyBusy = false }
+            do {
+                try await model.unblockPerson(person.id)
+                model.notify(ChatInfoLogic.unblocked(first))
+            } catch {
+                model.notify(CoreErrors.message(error, fallback: ChatInfoLogic.unblockFailed))
+            }
         }
     }
 }

@@ -27,6 +27,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var nativeApp = false
     /// The `push_test` answer (PushTestTests).
     var pushTestResult: JSONValue = ["apns_configured": true, "devices": []]
+    /// Content notifications (ContentNotificationsTests): the switches the server keeps.
+    var notificationSwitches: JSONValue = ["messages": true, "groups": true, "calls": true, "likes": true, "comments": true]
     var inspectResult: JSONValue = ["peer": ["id": "p7", "username": "noa"], "connected": false, "pending": .null]
     var connections: [JSONValue] = []
     var names: [String: JSONValue] = [:]
@@ -215,6 +217,10 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "unblock": blocked.removeAll { $0 == args["id"].string }; return [:]
             case "alert_token": nativeApp = true; return [:]
             case "push_test": return pushTestResult
+            case "notification_key_register": return [:]
+            case "notification_settings": return notificationSwitches
+            case "notification_settings_set": notificationSwitches = args; return args
+            case "chat_mute": return [:]
             case "connections": return .array(connections)
             case "chats": return ["chats": .array(chatList)]
             // The list with each chat's `group_info` inline (docs/specs/chat-list.md); a chat

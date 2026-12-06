@@ -208,6 +208,7 @@ extension AppModel {
             }
         case .mute where ChatActions.isMuted(chat, now: now):
             state.setChatMuted(id, until: nil)
+            syncChatMute(id, until: nil)
         case .mute: return .mute
         case .delete: return .delete
         case .remind: return .remind
@@ -216,8 +217,18 @@ extension AppModel {
     }
 
     func muteChat(_ id: String, _ choice: MuteChoice) {
-        state.setChatMuted(id, until: ChatActions.muteUntil(choice, now: Date()))
+        let until = ChatActions.muteUntil(choice, now: Date())
+        state.setChatMuted(id, until: until)
+        syncChatMute(id, until: until)
         notify(choice == .always ? "Chat muted" : "Chat muted for \(choice.label)")
+    }
+
+    /// An account's mute is kept on the server (op `chat_mute`), so every device and the push
+    /// sender agree: muted chats get no push (docs/specs/push-notifications.md). Demo chats and
+    /// guests keep it on this device.
+    func syncChatMute(_ id: String, until: String?) {
+        guard let live = guest.live, live.isSignedIn, live.chat(id) != nil else { return }
+        Task { try? await live.setChatMute(id, until: until) }
     }
 
     /// Whether deleting this chat reaches all the account's devices (a live chat) or only this
