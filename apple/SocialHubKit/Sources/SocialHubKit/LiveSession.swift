@@ -84,6 +84,8 @@ public struct LivePerson: Identifiable, Equatable, Sendable {
     public var background: ProfileBackground? = nil
     /// When you connected (`connections` row `connected_at`, ISO); nil when not connected or unknown.
     public var connectedAt: String? = nil
+    /// A guest: joined a group by link without an account (the core's person `anonymous`).
+    public var anonymous = false
 }
 
 public struct LiveMessage: Identifiable, Equatable, Sendable {
@@ -824,10 +826,13 @@ public final class LiveSession {
             ?? displayName(coreId, fallback: cardName ?? requestNames[coreId] ?? (username.isEmpty ? json["group_name"].text : username))
         // Public interests, when this result carries the public profile (connections, people).
         let interests = json["interests"].isNull ? nil : Interests.fromWire(json["interests"])
+        // Guests (joined a group by link without an account): the server's person `anonymous`.
+        let anonymous = json["anonymous"].bool == true
         if let index = people.firstIndex(where: { $0.id == id }) {
             if !username.isEmpty { people[index].username = username }
             if cardName != nil { people[index].cardName = cardName }
             if let interests, people[index].interests != interests { people[index].interests = interests }
+            if anonymous { people[index].anonymous = true }
             if people[index].name != name {
                 people[index].name = name
                 for chat in chats.indices where chats[chat].personIds.contains(id) {
@@ -839,7 +844,7 @@ public final class LiveSession {
                                      name: name, connected: false, closeFriend: false,
                                      mutualIds: mutuals.map { ($0[coreId] ?? []).map(personId) },
                                      picture: peerImages[coreId]?.path, pictureAi: peerImages[coreId]?.ai ?? false,
-                                     interests: interests ?? []))
+                                     interests: interests ?? [], anonymous: anonymous))
         }
         return id
     }

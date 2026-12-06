@@ -168,6 +168,8 @@ struct ProfileHeaderView<Actions: View>: View {
     let name: String
     /// The own profile: "@username" small under the private name (web `data-profile-handle`).
     var handle: String? = nil
+    /// A short label under the name, e.g. "Guest" (someone without an account; web ProfileHeader `tag`).
+    var tag: String? = nil
     let photo: String?
     var personId: String? = nil
     /// A saved contact's on-device photo (ContactPhotoStore); wins over `photo`.
@@ -229,6 +231,17 @@ struct ProfileHeaderView<Actions: View>: View {
             }
             .padding(.top, wide ? 18 : 13)
             .padding(.horizontal, 14)
+            if let tag {
+                // Web `.profile-tag`: a small muted pill, 0.8rem semibold.
+                Text(tag)
+                    .font(.lexend(12.8, .semibold))
+                    .foregroundStyle(theme.muted)
+                    .padding(.vertical, 2.4).padding(.horizontal, 10.4)
+                    .background(Capsule().fill(theme.surfaceSoft))
+                    .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
+                    .padding(.top, 2.4)
+                    .accessibilityIdentifier("profile-tag")
+            }
             if let handle {
                 // Web `.profile-handle`: 0.85rem muted, centred, margin -6px 0 8px (8px collapses
                 // with the 6pt above "Lives in", so 2 more here).

@@ -34,6 +34,7 @@ extension LivePerson {
         person.background = background
         person.meetingPlace = meetingPlace
         person.connectedAt = connectedAt
+        person.guest = anonymous ? true : nil
         return person
     }
 }

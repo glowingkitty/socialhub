@@ -215,6 +215,14 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `NotificationTypeSettings` component preview, `demo` variant). Kit and kit tests compiled on Linux (`swift build
   --build-tests`); app, extension and UI test files `swiftc -parse` only. No Apple tests on the
   Mac. Real delivery needs two signed-in devices on a TestFlight build and the server's sealing.
+- Profiles from a group (6 Dec 2026, mirrors web `b47fa766`, docs/specs/group-chats.md "Profiles
+  from a group"). New: kit `GroupProfilesTests` (copy, the guest direct-chat rule, the core's
+  `anonymous` → `Person.guest`, the demo guest Anna asking first and saying hello) and
+  `GroupProfilesUITests` (name and photo open the profile with Block and Report, Anna's guest card
+  and one-to-one chat, Block asks then Unblock; screenshots `<device>-<appearance>-group-member-profile`,
+  `<device>-<appearance>-group-guest-profile`, web reference states of the same names). Kit and kit
+  tests compiled on Linux (`swift build --build-tests`); app, Watch and UI test files `swiftc -parse`
+  only. No Apple tests on the Mac.
 - Push notifications (6 Dec 2026, mirrors web, docs/specs/push-notifications.md). New: kit
   `PushTestTests` (the shared vectors `frontend/tests/unit/push-test.vectors.json`, the `push_test`
   op carries this device's token) and `PushTestUITests.testSendTestNotificationListsThisDevice`
@@ -2745,6 +2753,30 @@ Parity with web (`353a389d`): same switches, note, error text, wording, taps and
 differences: APNs + Notification Service Extension + Keychain instead of Web Push + service worker
 + IndexedDB ("On this device" instead of "In this browser"), CallKit on iPhone and iPad, the Watch
 mirroring the iPhone, iOS showing likes and generic texts as the body (the web uses the title).
+
+## Profiles from a group (6 Dec 2026)
+
+Marco: tapping a participant's name or picture in a group did nothing. Now (web `b47fa766`, iOS,
+iPadOS, macOS): a member's name or photo on their message (`ChatScreen` `MessageBubble.onAuthor`,
+`ChatSenderAvatar` button) pushes `.person(id)`, the same profile Group info opens. Privacy stays
+as before: the private profile only for connections, otherwise the public one. Guests (core person
+`anonymous` → `LivePerson.anonymous` → `Person.guest`) get the guest card on `ProfilePage`: their
+name, the generated placeholder picture, a "Guest" tag (`ProfileHeaderView.tag`) and "<Name> joined
+without an account. Guests can send text and stickers, not photos or files, and have no public
+profile."; no tabs, Follow, share or "We've met" (web `724ea758`: guests have no posts). Message: with a guest you share a group with (or as a
+guest, with a member) the core creates the one-to-one chat at once (`AppModel.openGroupGuestChat`,
+kit `GroupProfiles.directChatWithGuest`; the server lets the shared group vouch for it); otherwise
+the chat or message request as before. Every other person's profile has Block (ChatInfo's
+confirmation) or Unblock, and Report (`ReportPostDialog` kind `profile`, then "Thanks for reporting.
+A person will look at it."). Demo: the first join request is the guest Anna (`guest-anna`), who
+says "Hi all, thanks for having me!" once accepted.
+Watch: a group message's author name opens their profile; a guest's shows the "Guest" tag and the
+guest card instead of Follow, "We have met" and tabs. Watch limitation: no Block, Report or
+one-to-one chat with a guest from the Watch profile (the Watch has no block/report UI; use the
+iPhone).
+Parity with web: same entry points, copy, guest card, rules and demo; allowed differences only:
+the avatar is a separate tap target hidden from VoiceOver like the web's `aria-hidden` avatar
+button, haptics on tap, and macOS presents the report dialog as a sheet.
 
 ## Pending web changes
 

@@ -309,6 +309,20 @@ export const STATES = [
     steps: [{ click: '.chat-pinned-message', waitFor: ".chat-jump-latest" }],
     measure: [".chat-pinned-message", ".chat-jump-latest", ".messages"] },
   { id: "group-info", hash: "chats", click: ['.chat-item[aria-label*="Friday Makers"]', 'role=link[name="Group info for Friday Makers"]'], measure: ["dialog.group-info-dialog", ".gi-photo", ".gi-member", ".gi-option"] },
+  // Profiles from a group (docs/specs/group-chats.md "Profiles from a group"; GroupProfilesUITests):
+  // a member's name opens their profile with Block and Report; the demo's guest Anna (accepted
+  // from a new group's link) has the guest card with "Guest".
+  { id: "group-member-profile", hash: "chats", fresh: true,
+    click: ['.chat-item[aria-label*="Friday Makers"]', 'role=button[name=/^Open christopher’s profile$/i] >> nth=0'],
+    measure: [".profile-header h1", ".profile-safety", ".profile-safety .text-button"] },
+  { id: "group-guest-profile", hash: "chats", fresh: true, click: 'role=button[name="Start a new chat"]', steps: [
+    { click: 'role=button[name=/New group/]' }, { fill: 'role=textbox[name="Group name"]', value: "Board games" },
+    { click: 'role=button[name="Next"]' }, { click: 'role=button[name="Skip"]' },
+    { click: 'role=log[name="Messages"] >> role=button[name=/Invite people/]' },
+    { click: 'role=button[name="Close invite people"]', waitFor: 'role=button[name="Accept Anna"]' },
+    { click: 'role=button[name="Accept Anna"]', waitFor: 'role=button[name="Open Anna’s profile"]' },
+    { click: 'role=button[name="Open Anna’s profile"]', waitFor: "[data-guest-card]" },
+  ], measure: [".profile-header h1", "[data-profile-tag]", "[data-guest-card]", ".profile-safety"] },
   // Group invite links (docs/specs/group-invite-links.md; GroupInviteLinksUITests): "Invite via
   // link" in group info (link, QR, choices) and turned off; the join sheet over the blurred chat
   // for a guest (name and terms), signed in, waiting, and an expired link.

@@ -163,7 +163,18 @@ struct MessageBubble: View {
                 .font(WatchFont.small).foregroundStyle(WatchColor.muted).frame(maxWidth: .infinity)
         } else {
             VStack(alignment: .leading, spacing: 2) {
-                if group, !mine { Text(model.person(message.authorId)?.name ?? "").font(WatchFont.lexend(11, .bold)).foregroundStyle(WatchColor.accent) }
+                if group, !mine {
+                    // A group member's name opens their profile (iOS/web; guests: the guest card).
+                    let author = model.person(message.authorId)
+                    Button {
+                        model.path.append(author.map(PersonLink.route) ?? .person(message.authorId))
+                    } label: {
+                        Text(author?.name ?? "").font(WatchFont.lexend(11, .bold)).foregroundStyle(WatchColor.accent)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(GroupProfiles.openProfileLabel(author?.name ?? "Someone"))
+                    .accessibilityIdentifier("watch-message-author")
+                }
                 if let sticker = message.sticker {
                     StickerImage(sticker: sticker).frame(width: 78, height: 78)
                 }
@@ -196,7 +207,7 @@ struct MessageBubble: View {
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(mine ? WatchColor.accentSoft : WatchColor.surfaceStrong))
             .frame(maxWidth: 160, alignment: mine ? .trailing : .leading)
             .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: group && !mine ? .contain : .combine)
         }
     }
 }
