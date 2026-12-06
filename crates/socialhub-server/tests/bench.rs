@@ -284,7 +284,7 @@ fn chat_list(r: &mut Report, direct: u64, groups: u64) {
     let n = direct + groups;
     let mut owner = system.user("bench_owner", false);
     owner.publish_device().unwrap();
-    let peers: Vec<Sdk> = (0..direct.max(3))
+    let mut peers: Vec<Sdk> = (0..direct.max(3))
         .map(|i| {
             let mut p = system.user(&format!("bench_peer{i}"), false);
             connect(&mut owner, &mut p);
@@ -303,9 +303,12 @@ fn chat_list(r: &mut Report, direct: u64, groups: u64) {
     );
     let mut photos = vec![];
     for g in 0..groups as usize {
-        let members: Vec<String> = (0..3)
-            .map(|k| peer_ids[(g + k) % peer_ids.len()].clone())
-            .collect();
+        let picked: Vec<usize> = (0..3).map(|k| (g + k) % peer_ids.len()).collect();
+        // Each chat takes one key package per member device: publish a fresh one first.
+        for &k in &picked {
+            peers[k].publish_device().unwrap();
+        }
+        let members: Vec<String> = picked.iter().map(|&k| peer_ids[k].clone()).collect();
         let photo = (g % 2 == 0).then_some((thumb.as_slice(), large.as_slice()));
         let chat = owner
             .create_group(&format!("Group {g}"), &members, photo)

@@ -460,6 +460,8 @@ fn chat_overview_lists_every_chat_with_its_details() {
     let mut bob = member(&s, "bobby", "openmls", &mut alice);
     let carol = member(&s, "carol", "openmls", &mut alice);
     let direct = alice.create_chat(&[id(&bob.account)]).unwrap();
+    // The direct chat took Bob's key package: a fresh one for the group.
+    bob.publish_device().unwrap();
     let group = alice
         .create_group("Supper club", &[id(&bob.account), id(&carol.account)], None)
         .unwrap();
