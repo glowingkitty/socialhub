@@ -215,51 +215,94 @@ struct CommentsScreen: View {
 
 // MARK: Full-screen media (frame 08)
 
-/// The picture fills the screen with no text. A tap shows the post text on a scrim; press and
-/// hold shows the large like and comment buttons. Swipe up or down, or the Digital Crown, moves
-/// to the next or previous post, like the iOS full-screen viewer. Videos play with sound.
+/// What the full-screen viewer shows over the picture. Every state can be left: the back button
+/// (a system toolbar button beside the clock, drawn above all content), a tap, or a swipe right.
+enum ViewerOverlay: Equatable { case none, text, actions }
+
+/// The picture fills the screen with no text. A tap shows the author and the post text over a
+/// dark gradient (iOS viewer caption: picture, name, time, text), top left below the back button
+/// and scrollable with the Crown; a tap hides it again. Press and hold shows the large like and
+/// comment buttons. Swipe up or down, or the Crown, moves to the next or previous post (only while
+/// nothing is shown over the picture). A swipe right, or "‹ Posts", closes the viewer.
 struct PostViewer: View {
     @Environment(WatchModel.self) private var model
     let start: String
     @State private var selection: String = ""
+    @State private var overlay: ViewerOverlay = .none
 
     var body: some View {
         let posts = model.feed.filter { model.mediaPath($0) != nil || $0.video != nil }
         let list = posts.contains { $0.id == start } ? posts : (model.post(start).map { [$0] } ?? []) + posts
-        TabView(selection: $selection) {
-            ForEach(list) { post in
-                ViewerPage(post: post, current: selection == post.id).tag(post.id)
-            }
-        }
-        .tabViewStyle(.verticalPage)
-        .ignoresSafeArea()
-        .background(Color.black.ignoresSafeArea())
-        .overlay(alignment: .topLeading) {
-            Button { model.viewer = nil } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "chevron.left.circle.fill").font(.system(size: 18, weight: .semibold))
-                        .symbolRenderingMode(.palette).foregroundStyle(Color.black, Color.white)
-                    Text("Posts").font(WatchFont.lexend(15, .medium)).foregroundStyle(.white)
+        NavigationStack {
+            ZStack {
+                TabView(selection: $selection) {
+                    ForEach(list) { post in
+                        ViewerPage(post: post, current: selection == post.id) { tapped in
+                            overlay = tapped
+                        }
+                        .tag(post.id)
+                    }
                 }
-                .shadow(color: .black.opacity(0.7), radius: 3)
+                .tabViewStyle(.verticalPage)
+                // While text or the buttons show, the Crown scrolls the text instead of paging.
+                .disabled(overlay != .none)
+                .ignoresSafeArea()
+
+                if let post = list.first(where: { $0.id == selection }) ?? model.post(start) {
+                    switch overlay {
+                    case .text:
+                        ViewerText(post: post) { overlay = .none }
+                            .transition(.opacity)
+                    case .actions:
+                        ViewerActions(post: post) { overlay = .none }
+                            .transition(.opacity)
+                    case .none:
+                        EmptyView()
+                    }
+                }
             }
-            .buttonStyle(.plain)
-            .padding(.leading, 8).padding(.top, 4)
-            .accessibilityLabel("Back to Posts")
-            .accessibilityIdentifier("watch-viewer-back")
+            .background(Color.black.ignoresSafeArea())
+            .animation(.easeOut(duration: 0.18), value: overlay)
+            .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button { close() } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: "chevron.left.circle.fill").font(.system(size: 18, weight: .semibold))
+                                .symbolRenderingMode(.palette).foregroundStyle(Color.black, Color.white)
+                            Text("Posts").font(WatchFont.lexend(15, .medium)).foregroundStyle(.white)
+                        }
+                        .shadow(color: .black.opacity(0.7), radius: 3)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Back to Posts")
+                    .accessibilityIdentifier("watch-viewer-back")
+                }
+            }
         }
+        // Swipe right goes back from every state (vertical swipes still page or scroll).
+        .simultaneousGesture(DragGesture(minimumDistance: 24).onEnded { value in
+            let dx = value.translation.width, dy = value.translation.height
+            if dx > 50, abs(dx) > abs(dy) * 1.5 { close() }
+        })
         .onAppear { selection = start }
+        .onChange(of: selection) { _, _ in overlay = .none }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("watch-viewer")
+        .accessibilityAction(.escape) { close() }
+    }
+
+    private func close() {
+        overlay = .none
+        model.viewer = nil
     }
 }
 
+/// One post's picture or video. A tap asks for the text, press and hold for like and comment.
 private struct ViewerPage: View {
     @Environment(WatchModel.self) private var model
     let post: Post
     let current: Bool
-    @State private var showText = false
-    @State private var showActions = false
+    let show: (ViewerOverlay) -> Void
 
     var body: some View {
         ZStack {
@@ -268,47 +311,93 @@ private struct ViewerPage: View {
             } else if let path = model.mediaPath(post) {
                 WatchPhoto(path: path, name: post.id, initials: false)
             }
-            if showText {
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text(model.person(post.authorId)?.name ?? "").font(WatchFont.lexend(14, .bold))
-                        Text(post.text).font(WatchFont.lexend(14, .medium))
-                    }
-                    .foregroundStyle(.white)
-                    .padding(.horizontal, 10).padding(.top, 30)
-                }
-                .background(Color.black.opacity(0.62))
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("watch-viewer-text")
-            }
-            if showActions {
-                Color.black.opacity(0.35)
-                VStack(spacing: 14) {
-                    actionButton(.heart, label: post.liked ? "Unlike" : "Like", tint: post.liked ? WatchColor.accent : WatchColor.inverse) {
-                        model.toggleLike(post.id)
-                    }
-                    actionButton(.comment, label: "Comment", tint: WatchColor.inverse) {
-                        model.viewer = nil
-                        model.path.append(.comments(post.id))
-                    }
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("watch-viewer-actions")
-            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .clipped()
         .ignoresSafeArea()
         .contentShape(Rectangle())
-        .onTapGesture {
-            if showActions { showActions = false } else { showText.toggle() }
-        }
-        .onLongPressGesture(minimumDuration: 0.45) { showText = false; showActions = true }
-        .onChange(of: current) { _, on in if !on { showText = false; showActions = false } }
+        .onTapGesture { show(.text) }
+        .onLongPressGesture(minimumDuration: 0.45) { show(.actions) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(post.imageAlt ?? "Post by \(model.person(post.authorId)?.name ?? "someone")")
-        .accessibilityAction(named: "Show text") { showText.toggle() }
-        .accessibilityAction(named: "Like and comment") { showActions = true }
+        .accessibilityAction(named: "Show text") { show(.text) }
+        .accessibilityAction(named: "Like and comment") { show(.actions) }
+        .accessibilityIdentifier("watch-viewer-page-\(post.id)")
+    }
+}
+
+/// The caption: a dark gradient over the whole picture (darkest at the bottom), and from the top
+/// left, just below the back button: picture, name, how long ago, then the text, which the Crown
+/// scrolls. A tap anywhere hides it.
+private struct ViewerText: View {
+    @Environment(WatchModel.self) private var model
+    let post: Post
+    let hide: () -> Void
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        let author = model.person(post.authorId)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 7) {
+                    WatchAvatar(person: author, size: 28)
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(author.map { DisplayName.postAuthor($0, post: post, own: post.authorId == model.state.me.id) } ?? "SocialHub")
+                            .font(WatchFont.lexend(14, .bold)).lineLimit(1)
+                        Text(PostTime.label(post, now: Date(), compact: true))
+                            .font(WatchFont.small).foregroundStyle(.white.opacity(0.75))
+                    }
+                    Spacer(minLength: 0)
+                }
+                Text(post.text).font(WatchFont.lexend(14, .medium))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(.white)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 4)
+            .padding(.bottom, 16)
+        }
+        .scrollIndicators(.visible)
+        .focusable()
+        .focused($focused)
+        .background {
+            LinearGradient(colors: [.black.opacity(0.62), .black.opacity(0.78), .black.opacity(0.94)],
+                           startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+        }
+        .contentShape(Rectangle())
+        .onTapGesture(perform: hide)
+        .onAppear { focused = true }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("watch-viewer-text")
+        .accessibilityAction(named: "Hide text", hide)
+    }
+}
+
+/// Press and hold: the large like and comment buttons. A tap beside them hides them.
+private struct ViewerActions: View {
+    @Environment(WatchModel.self) private var model
+    let post: Post
+    let hide: () -> Void
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.4).ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture(perform: hide)
+            VStack(spacing: 14) {
+                actionButton(.heart, label: post.liked ? "Unlike" : "Like", tint: post.liked ? WatchColor.accent : WatchColor.inverse) {
+                    model.toggleLike(post.id)
+                }
+                actionButton(.comment, label: "Comment", tint: WatchColor.inverse) {
+                    model.viewer = nil
+                    model.path.append(.comments(post.id))
+                }
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("watch-viewer-actions")
+        .accessibilityAction(named: "Hide", hide)
     }
 
     private func actionButton(_ icon: WatchIcon, label: String, tint: Color, action: @escaping () -> Void) -> some View {

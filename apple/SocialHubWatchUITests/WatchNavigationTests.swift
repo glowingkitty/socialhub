@@ -80,23 +80,82 @@ final class WatchNavigationTests: XCTestCase {
         shot(app, "06-share-qr-full")
     }
 
-    // Frame 08: the picture alone, a tap shows the text, press and hold the like and comment buttons.
-    func testFullScreenMediaAndVideo() {
-        let app = launch(["-SHTab", "posts", "-SHViewer", "craft-night"])
-        let viewer = element(app, "watch-viewer")
-        XCTAssertTrue(viewer.waitForExistence(timeout: 10))
+    // Frame 08: the picture alone, a tap shows the text, press and hold the like and comment
+    // buttons. Every state can be left: the back button, a tap on the text, a swipe right.
+    private func openViewer(_ post: String = "craft-night") -> XCUIApplication {
+        let app = launch(["-SHTab", "posts", "-SHViewer", post])
+        XCTAssertTrue(element(app, "watch-viewer").waitForExistence(timeout: 10))
         sleep(1)
-        shot(app, "08-viewer")
-        app.tap()
-        XCTAssertTrue(element(app, "watch-viewer-text").waitForExistence(timeout: 3))
-        shot(app, "08-viewer-text")
-        app.tap()
-        app.press(forDuration: 0.8)
-        XCTAssertTrue(element(app, "watch-viewer-actions").waitForExistence(timeout: 3))
-        shot(app, "08-viewer-like-comment")
+        return app
+    }
+
+    private func assertClosed(_ app: XCUIApplication, _ how: String) {
+        XCTAssertTrue(element(app, "watch-section-pill").waitForExistence(timeout: 4), "back on Posts after \(how)")
+        XCTAssertFalse(element(app, "watch-viewer").exists, "viewer closed after \(how)")
+    }
+
+    func testViewerStatesAndExits() {
+        // Image only, then back.
+        var app = openViewer()
+        let back = element(app, "watch-viewer-back")
+        XCTAssertTrue(back.isHittable, "back button on the picture")
+        shot(app, "08-viewer-image")
+        back.tap()
+        assertClosed(app, "back from the picture")
+        shot(app, "08-exit-from-image")
         app.terminate()
 
-        let video = launch(["-SHTab", "posts", "-SHViewer", "studio-motion"])
+        // Text shown: the back button stays visible and tappable, a tap on the text hides it.
+        app = openViewer()
+        app.tap()
+        let text = element(app, "watch-viewer-text")
+        XCTAssertTrue(text.waitForExistence(timeout: 3))
+        let backOverText = element(app, "watch-viewer-back")
+        XCTAssertTrue(backOverText.isHittable, "back button above the text")
+        let name = text.staticTexts.firstMatch
+        XCTAssertGreaterThanOrEqual(name.frame.minY, backOverText.frame.maxY - 1, "the text starts below the back button")
+        XCTAssertLessThan(name.frame.minY, app.frame.height * 0.45, "the text starts near the top")
+        shot(app, "08-viewer-text")
+        XCUIDevice.shared.rotateDigitalCrown(delta: 0.5)
+        XCTAssertTrue(text.exists, "the Crown scrolls the text, it does not page away")
+        shot(app, "08-viewer-text-crown")
+        text.tap()
+        XCTAssertFalse(text.waitForExistence(timeout: 1.5), "a tap hides the text")
+        shot(app, "08-viewer-text-hidden")
+        app.tap()
+        XCTAssertTrue(text.waitForExistence(timeout: 3))
+        backOverText.tap()
+        assertClosed(app, "back from the text")
+        shot(app, "08-exit-from-text")
+        app.terminate()
+
+        // Text shown, swipe right.
+        app = openViewer()
+        app.tap()
+        XCTAssertTrue(element(app, "watch-viewer-text").waitForExistence(timeout: 3))
+        app.swipeRight()
+        assertClosed(app, "a swipe right from the text")
+        shot(app, "08-exit-swipe-from-text")
+        app.terminate()
+
+        // Like and comment: back works, and a tap beside the buttons hides them.
+        app = openViewer()
+        app.press(forDuration: 0.8)
+        let actions = element(app, "watch-viewer-actions")
+        XCTAssertTrue(actions.waitForExistence(timeout: 3))
+        XCTAssertTrue(element(app, "watch-viewer-back").isHittable, "back button above the buttons")
+        shot(app, "08-viewer-like-comment")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.9)).tap()
+        XCTAssertFalse(actions.waitForExistence(timeout: 1.5), "a tap beside the buttons hides them")
+        app.press(forDuration: 0.8)
+        XCTAssertTrue(actions.waitForExistence(timeout: 3))
+        element(app, "watch-viewer-back").tap()
+        assertClosed(app, "back from like and comment")
+        shot(app, "08-exit-from-like-comment")
+        app.terminate()
+
+        // A video plays with sound in the viewer.
+        let video = openViewer("studio-motion")
         XCTAssertTrue(element(video, "watch-viewer-video").waitForExistence(timeout: 10), "the video plays in the viewer")
         sleep(2)
         shot(video, "08-viewer-video")
