@@ -177,7 +177,14 @@ public enum PrivateMessengers {
         default:
             break
         }
-        let link = ContactLinks.parse(value)
+        // A pasted share text ("My Signal: https://signal.me/#eu/…") counts as its link (web `withMessenger`).
+        let token = value.contains(where: \.isWhitespace)
+            ? value.split(whereSeparator: \.isWhitespace).map(String.init).first { word in
+                guard let found = ContactLinks.parse(word) else { return false }
+                return found.platform.rawValue == field.rawValue && found.href != nil
+            }
+            : nil
+        let link = ContactLinks.parse(token ?? value)
         let parsed: ParsedContactLink
         if field == .other {
             // Any safe link (a pasted messenger link keeps its platform).

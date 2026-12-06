@@ -52,10 +52,18 @@ test('Signal links follow the core import-signal rule and never invent a number'
   expectParsed('https://signal.me/#eu/CiAx9Qs0rQZgJk7zWmWJ8Lp2b_m8yJp4h0mX7aV1yT2nRBAB', { kind: 'username-link' });
   expectParsed('https://signal.me/#p/+49123456', { kind: 'phone', phone: '+49123456' });
   // Same cases the Rust core rejects: not saved as Signal.
-  for (const link of ['http://signal.me/#p/+1', 'https://user@signal.me/#p/+1', 'https://signal.me:443/#p/+1', 'https://signal.me/', 'signal.me/#eu/x']) {
+  for (const link of ['https://user@signal.me/#p/+1', 'https://signal.me:443/#p/+1', 'https://signal.me/']) {
     expect(isCoreSignalLink(link), link).toBe(false);
     expect(parseContactLink(link)!.platform, link).not.toBe('signal');
   }
+  // The same link pasted without a scheme, with http:// or with Signal's app scheme sgnl:// is
+  // read as its https link (core `signal_https`), long #eu/ hashes included.
+  const hash = 'Zq3n0wW1g8yVb7Hc2mKx5pLr9tUaE4sDjQf6Nh-_iYoBvTzCkGlXuSe1RdA0Ow2JrjWhp528GHd66K6gLGm5AhKSrzpZ3xS9g';
+  for (const link of [`signal.me/#eu/${hash}`, `http://signal.me/#eu/${hash}`, `sgnl://signal.me/#eu/${hash}`, ` https://signal.me/#eu/${hash}\n`]) {
+    expectParsed(link, { platform: 'signal', kind: 'username-link', href: `https://signal.me/#eu/${hash}` });
+  }
+  expectParsed('signal.me/#p/+491512345678', { platform: 'signal', kind: 'phone', phone: '+491512345678', href: 'https://signal.me/#p/+491512345678' });
+  expect(isCoreSignalLink('http://signal.me/#p/+1')).toBe(false);
   expect(parseContactLink('https://evil.test/#p/+1')).toMatchObject({ platform: 'link' });
   expect(parseContactLink('https://evil.test/#p/+1')!.phone).toBeUndefined();
   expect(isCoreSignalLink('https://signal.me/#p/+49123456')).toBe(true);
@@ -83,8 +91,10 @@ test('Other links and text fall back safely', () => {
   expectParsed('mailto:robin@example.org', { platform: 'link', href: 'mailto:robin@example.org' });
   expectParsed('tel:+4930123456', { platform: 'link', href: 'tel:+4930123456' });
   // Unsafe schemes never become tappable links.
-  for (const raw of ['javascript:alert(1)', 'data:text/html,<script>alert(1)</script>', 'file:///etc/passwd', 'sgnl://signal.me/#eu/x'])
+  for (const raw of ['javascript:alert(1)', 'data:text/html,<script>alert(1)</script>', 'file:///etc/passwd', 'sgnl://example.org/#eu/x'])
     expect(parseContactLink(raw)!.href, raw).toBeNull();
+  // Signal's own app scheme becomes its https link, never a sgnl:// href.
+  expect(parseContactLink('sgnl://signal.me/#eu/x')!.href).toBe('https://signal.me/#eu/x');
   expectParsed('BEGIN:VCARD\nVERSION:3.0\nFN:Robin Lee\nEND:VCARD', { platform: 'text', href: null });
   expectParsed('Hello, find me at the bar', { platform: 'text', href: null });
   // QR payloads can carry surrounding whitespace; raw stays untouched, detection still works.

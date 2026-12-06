@@ -217,6 +217,14 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `GuestSocialUITests`, `ProfileUITests`, `LiveGuestUITests`. Kit and kit tests compiled on Linux
   (`swift build --build-tests`); app, Watch and UI test files `swiftc -parse` only. No Apple tests
   on the Mac.
+- Ways to reach me, every form saves (6 Dec 2026, Marco: a Signal username link said "Couldn’t
+  save. Try again."). Cause: `PrivateProfile.coreAccount` stored the local `id`, which the core's
+  `contact_model::validate_account` refuses (`invalid_account`), so no account messenger could be
+  saved with a live account (the demo skips the core). New kit tests
+  `PrivateMessengersTests.testEverySignalFormSavesAsSignal` and
+  `testStoredAccountsHoldOnlyTheKeysTheCoreAccepts`, updated `ContactLinksTests` (signal.me
+  without a scheme, `http://`, `sgnl://`). Web: `tests/real/own-about.spec.ts` "every messenger
+  form saves". Parity: none.
 - Content notifications (6 Dec 2026, docs/specs/push-notifications.md "Content notifications").
   New: kit `ContentNotificationsTests` (the texts for opened and unopened previews, payload and
   thread parsing, the switches, the ops' arguments `notification_key_register`,

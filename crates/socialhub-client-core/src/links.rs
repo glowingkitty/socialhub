@@ -534,6 +534,22 @@ fn whatsapp(raw: &str, url: &url::Url) -> Option<Value> {
     ))
 }
 
+/// A signal.me link as Signal shares it: `https://signal.me/…`. A pasted link without a scheme,
+/// with `http://` or with Signal's app scheme `sgnl://` means the same link.
+fn signal_https(raw: &str) -> String {
+    let link = raw.trim();
+    let lower = link.to_ascii_lowercase();
+    for prefix in ["sgnl://", "http://"] {
+        if lower.starts_with(prefix) {
+            return format!("https://{}", &link[prefix.len()..]);
+        }
+    }
+    if lower.starts_with("signal.me/") || lower.starts_with("signal.me#") {
+        return format!("https://{link}");
+    }
+    link.to_owned()
+}
+
 fn signal(raw: &str, url: &url::Url) -> Option<Value> {
     let host = url.host_str().unwrap_or("").to_ascii_lowercase();
     if host == "signal.group" && url.scheme() == "https" {
@@ -545,7 +561,8 @@ fn signal(raw: &str, url: &url::Url) -> Option<Value> {
     if host != "signal.me" {
         return None;
     }
-    let Ok(core) = crate::contacts::signal_contact(raw.trim(), "") else {
+    let link = signal_https(raw);
+    let Ok(core) = crate::contacts::signal_contact(&link, "") else {
         return Some(with(
             result(
                 raw,
@@ -557,7 +574,7 @@ fn signal(raw: &str, url: &url::Url) -> Option<Value> {
             &[("note", "Doesn't match Signal's https://signal.me/#… link format, so it's saved as a plain link.")],
         ));
     };
-    let href = Some(raw.trim().to_owned());
+    let href = Some(link);
     if let Some(number) = core["signal_number"].as_str() {
         return Some(with(
             result(raw, "signal", "phone", href, number),
@@ -728,7 +745,16 @@ pub fn parse_contact_link(raw: &str) -> Option<Value> {
             &[("note", "Very long text; saved as plain text.")],
         ));
     }
-    if let Some(url) = to_url(value) {
+    // Signal's app scheme (`sgnl://signal.me/…`) is read as its https link.
+    let sgnl = value
+        .get(..16)
+        .is_some_and(|p| p.eq_ignore_ascii_case("sgnl://signal.me"))
+        && value.get(16..).is_some_and(|r| r.starts_with(['/', '#']));
+    if let Some(url) = to_url(&if sgnl {
+        signal_https(value)
+    } else {
+        value.to_owned()
+    }) {
         if let Some(v) = instagram(raw, &url)
             .or_else(|| whatsapp(raw, &url))
             .or_else(|| signal(raw, &url))
@@ -947,6 +973,45 @@ mod tests {
     use super::*;
     fn p(raw: &str) -> Value {
         parse_contact_link(raw).unwrap()
+    }
+
+    /// Every form Signal shares (a username link with its long `#eu/` hash, a phone link, the
+    /// same pasted without a scheme, with `http://` or with the app's `sgnl://`, a typed
+    /// username, a typed number) is a Signal account the private profile stores.
+    #[test]
+    fn every_signal_form_is_a_signal_account_the_profile_stores() {
+        let hash = "Zq3n0wW1g8yVb7Hc2mKx5pLr9tUaE4sDjQf6Nh-_iYoBvTzCkGlXuSe1RdA0Ow2JrjWhp528GHd66K6gLGm5AhKSrzpZ3xS9g";
+        for (raw, kind) in [
+            (format!("https://signal.me/#eu/{hash}"), "username-link"),
+            (format!("signal.me/#eu/{hash}"), "username-link"),
+            (format!("  http://signal.me/#eu/{hash}\n"), "username-link"),
+            (format!("sgnl://signal.me/#eu/{hash}"), "username-link"),
+            ("https://signal.me/#p/+491512345678".into(), "phone"),
+            ("signal.me/#p/+491512345678".into(), "phone"),
+        ] {
+            let parsed = p(&raw);
+            assert_eq!(
+                (parsed["platform"].as_str(), parsed["kind"].as_str()),
+                (Some("signal"), Some(kind)),
+                "{raw}"
+            );
+            let href = parsed["href"].as_str().unwrap();
+            assert!(href.starts_with("https://signal.me/#"), "{href}");
+            crate::contact_model::validate_account(&parsed).unwrap();
+        }
+        for typed in [
+            "name.01",
+            "@name.01",
+            "Robin_42.123",
+            "+49 151 2345678",
+            "0049 151 2345678",
+        ] {
+            let parsed = typed_account("signal", typed).unwrap();
+            assert_eq!(parsed["platform"], "signal", "{typed}");
+            crate::contact_model::validate_account(&parsed).unwrap();
+        }
+        // An explicit port is still not Signal's link format.
+        assert_eq!(p("https://signal.me:443/#p/+1")["platform"], "link");
     }
 
     #[test]

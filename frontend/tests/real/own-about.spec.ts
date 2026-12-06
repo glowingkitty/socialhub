@@ -150,3 +150,55 @@ test('own About me is edited in place; met people see the private text, stranger
   await cPage.screenshot({ path: info.outputPath('stranger-sees-public-about.png') });
   await third.close();
 });
+
+// Marco's bug (6 Dec 2026): a pasted Signal username link ("…#eu/<long hash>") said "Couldn’t
+// save. Try again." Every form of every messenger saves through the real core and server, on
+// both versions of About me, and a real mistake gets its own sentence.
+test('every messenger form saves on both versions; a mistake gets its own sentence', async ({ page }) => {
+  test.setTimeout(240_000);
+  const a = account('about-forms');
+  await signUp(page, a);
+  await page.getByRole('button', { name: 'Your profile', exact: true }).click();
+  await openOwnAbout(page);
+  const ways = page.getByRole('region', { name: 'Shared with people who scan your QR' });
+  const status = ways.getByRole('status');
+  const hash = 'Zq3n0wW1g8yVb7Hc2mKx5pLr9tUaE4sDjQf6Nh-_iYoBvTzCkGlXuSe1RdA0Ow2JrjWhp528GHd66K6gLGm5AhKSrzpZ3xS9g';
+  const add = async (type: string, label: string, value: string) => {
+    await ways.getByRole('button', { name: 'Add a way to reach you' }).click();
+    await ways.getByRole('combobox', { name: 'Type' }).selectOption(type);
+    await ways.getByRole('textbox', { name: label }).fill(value);
+    await ways.getByRole('button', { name: 'Save' }).click();
+    await expect(status, `${type} ${value}`).toContainText('Saved.', { timeout: 30_000 });
+    await expect(page.getByText('Couldn’t save. Try again.')).toHaveCount(0);
+  };
+  await showAudience(page, 'met');
+  for (const [type, label, value] of [
+    ['signal', 'Signal', `signal.me/#eu/${hash}`],
+    ['signal', 'Signal', 'name.01'],
+    ['signal', 'Signal', '+49 151 2345678'],
+    ['whatsapp', 'WhatsApp', 'https://wa.me/4915123456789'],
+    ['telegram', 'Telegram', 'https://t.me/forms_example'],
+    ['instagram', 'Instagram', '@forms.example'],
+    ['bluesky', 'Bluesky', '@forms.bsky.social'],
+    ['mastodon', 'Mastodon', '@forms@mastodon.social'],
+    ['phone', 'Phone', '+49 30 1234567'],
+    ['email', 'Email', 'forms@example.org'],
+    ['other', 'Other link', 'https://example.org/forms'],
+  ] as const) await add(type, label, value);
+  // The same username link pasted as Signal's app link, made public on the Everyone version.
+  await showAudience(page, 'public');
+  await add('signal', 'Signal', `My Signal: sgnl://signal.me/#eu/${hash}x`);
+  // A real mistake: its own sentence, nothing saved.
+  await ways.getByRole('button', { name: 'Add a way to reach you' }).click();
+  await ways.getByRole('combobox', { name: 'Type' }).selectOption('signal');
+  await ways.getByRole('textbox', { name: 'Signal' }).fill('robin');
+  await ways.getByRole('button', { name: 'Save' }).click();
+  await expect(ways.getByText(/Signal usernames look like name\.42/)).toBeVisible();
+  await expect(page.getByText('Couldn’t save. Try again.')).toHaveCount(0);
+  // Kept across a reload: the private profile reads them back.
+  await page.reload();
+  await openOwnAbout(page);
+  await showAudience(page, 'met');
+  await expect(ways.getByRole('button', { name: 'Copy Signal username name.01' })).toBeVisible({ timeout: 30_000 });
+  await expect(ways.getByRole('link', { name: /^Open Signal/ })).toHaveCount(3);
+});

@@ -148,7 +148,9 @@ public enum PrivateProfile {
 
     /// The core account shape of a linked account (web OwnSharedProfile `toCore`).
     public static func coreAccount(_ account: LinkedAccount) -> JSONValue {
-        var object: [String: JSONValue] = ["id": .string(account.id), "platform": .string(account.platform.rawValue),
+        // Only the keys the core accepts (`contact_model::validate_account`); an extra key such as
+        // the local `id` makes the whole save fail with `invalid_account` (web `toCore`).
+        var object: [String: JSONValue] = ["platform": .string(account.platform.rawValue),
                                            "kind": .string(account.kind), "raw": .string(account.raw),
                                            "label": .string(account.label)]
         if let href = account.href { object["href"] = .string(href) }

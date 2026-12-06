@@ -328,19 +328,33 @@ public enum ContactLinks {
             && link.utf16.count <= maxLength
     }
 
+    /// A signal.me link as Signal shares it (`https://signal.me/…`): a pasted link without a
+    /// scheme, with `http://` or with Signal's app scheme `sgnl://` means the same link (core
+    /// `signal_https`, web `signalHttps`).
+    public static func signalHTTPS(_ raw: String) -> String {
+        let link = trimmed(raw)
+        let lower = link.lowercased()
+        for prefix in ["sgnl://", "http://"] where lower.hasPrefix(prefix) {
+            return "https://" + link.dropFirst(prefix.count)
+        }
+        if lower.hasPrefix("signal.me/") || lower.hasPrefix("signal.me#") { return "https://" + link }
+        return link
+    }
+
     static func signal(_ raw: String, _ url: WebURL) -> ParsedContactLink? {
         let host = url.hostname.lowercased()
         if host == "signal.group" && url.protocolText == "https:" {
             return ParsedContactLink(platform: .signal, kind: "group", raw: raw, href: url.href, label: "Group link", note: "Group link, not a person.")
         }
         guard host == "signal.me" else { return nil }
-        if !isCoreSignalLink(raw) {
+        let link = signalHTTPS(raw)
+        if !isCoreSignalLink(link) {
             return ParsedContactLink(platform: .link, kind: "url", raw: raw, href: safeSchemes.contains(url.protocolText) ? url.href : nil,
                                      label: url.hostname,
                                      note: "Doesn't match Signal's https://signal.me/#… link format, so it's saved as a plain link.")
         }
         let fragment = String(url.hash.dropFirst())
-        let href = trimmed(raw)
+        let href = link
         if fragment.hasPrefix("p/") {
             let number = String(fragment.dropFirst(2))
             if matches("^\\+[0-9]+$", number) {
@@ -418,7 +432,9 @@ public enum ContactLinks {
             return ParsedContactLink(platform: .text, kind: "text", raw: raw, href: nil, label: prefix(value, 60) + "…",
                                      note: "Very long text; saved as plain text.")
         }
-        if let url = toURL(value) {
+        // Signal's app scheme (`sgnl://signal.me/…`) is read as its https link.
+        let sgnl = value.lowercased().hasPrefix("sgnl://signal.me/") || value.lowercased().hasPrefix("sgnl://signal.me#")
+        if let url = toURL(sgnl ? signalHTTPS(value) : value) {
             if let parsed = instagram(raw, url) ?? whatsapp(raw, url) ?? signal(raw, url) ?? telegram(raw, url) ?? socialProfile(raw, url) { return parsed }
             if safeSchemes.contains(url.protocolText) {
                 let label: String

@@ -319,6 +319,16 @@ export function isCoreSignalLink(raw: string): boolean {
   );
 }
 
+/** A signal.me link as Signal shares it (`https://signal.me/…`): a pasted link without a scheme,
+ * with `http://` or with Signal's app scheme `sgnl://` means the same link (core `signal_https`). */
+export function signalHttps(raw: string): string {
+  const link = raw.trim();
+  const lower = link.toLowerCase();
+  for (const prefix of ["sgnl://", "http://"]) if (lower.startsWith(prefix)) return `https://${link.slice(prefix.length)}`;
+  if (lower.startsWith("signal.me/") || lower.startsWith("signal.me#")) return `https://${link}`;
+  return link;
+}
+
 function signal(raw: string, url: URL): ParsedContactLink | null {
   const host = url.hostname.toLowerCase();
   if (host === "signal.group" && url.protocol === "https:")
@@ -326,12 +336,13 @@ function signal(raw: string, url: URL): ParsedContactLink | null {
       note: "Group link, not a person.",
     });
   if (host !== "signal.me") return null;
-  if (!isCoreSignalLink(raw))
+  const link = signalHttps(raw);
+  if (!isCoreSignalLink(link))
     return result(raw, "link", "url", SAFE_SCHEMES.has(url.protocol) ? url.href : null, url.hostname, {
       note: "Doesn't match Signal's https://signal.me/#… link format, so it's saved as a plain link.",
     });
   const fragment = url.hash.slice(1);
-  const href = raw.trim();
+  const href = link;
   if (fragment.startsWith("p/")) {
     const number = fragment.slice(2);
     if (/^\+\d+$/.test(number))
@@ -401,7 +412,8 @@ export function parseContactLink(raw: string): ParsedContactLink | null {
     return result(raw, "text", "text", null, `${firstGraphemes(value, 60).join("")}…`, {
       note: "Very long text; saved as plain text.",
     });
-  const url = toUrl(value);
+  // Signal's app scheme (`sgnl://signal.me/…`) is read as its https link.
+  const url = toUrl(/^sgnl:\/\/signal\.me[/#]/i.test(value) ? signalHttps(value) : value);
   if (url) {
     const parsed =
       instagram(raw, url) ?? whatsapp(raw, url) ?? signal(raw, url) ?? telegram(raw, url) ?? socialProfile(raw, url);
