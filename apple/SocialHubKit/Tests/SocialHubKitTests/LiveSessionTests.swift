@@ -152,7 +152,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 let chat = (args["existing"].string).flatMap { $0.isEmpty ? nil : $0 } ?? "link-chat-\(owner)"
                 chatInfo[chat] = ["kind": "direct", "link": "sent", "members": [["id": .string(owner), "username": "noa"]]]
                 return ["chat_id": .string(chat), "owner": ["id": .string(owner), "username": "noa"], "new": true]
-            case "share_private_profile": return ["peer_id": args["peer_id"]]
+            case "profile_link_met": return ["id": "req-met", "state": "pending"]
             case "connection_reject":
                 let id = args["id"].string ?? ""
                 if let row = requests.first(where: { $0["id"].string == id }) { rejectedRequests.append(row) }

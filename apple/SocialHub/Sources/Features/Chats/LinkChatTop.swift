@@ -1,9 +1,9 @@
 // The top of a one-to-one chat that started through a profile link (docs/specs/profile-links.md).
 //
-// - Owner side ("received"): "<name> wrote via your profile link", with "Share my private profile"
-//   and "We've met in person". Neither happens by itself. Someone who came through a link is not
-//   met: "met" needs the in-person QR scan (it proves you were together), so the second action
-//   explains that and offers the QR flow (Show my code, Scan their code) instead of marking anyone.
+// - Owner side ("received"): "<name> wrote via your profile link", with one action, "We've met in
+//   person". It asks to confirm, then sends the normal met request; they are connected (and see
+//   each other's private profiles) only when the other person accepts. Nothing is automatic, and a
+//   link chat never shares the private profile (owner, 6 Dec 2026).
 // - Guest side ("sent", no account): at the very top of the history, what SocialHub is and why to
 //   sign up; the chat comes along when they do.
 //
@@ -15,7 +15,6 @@ import SocialHubKit
 struct LinkChatTop: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
-    @Environment(\.reducedMotion) private var reduced
     let conversation: Conversation
 
     @State private var busy = false
@@ -34,18 +33,22 @@ struct LinkChatTop: View {
 
     // MARK: Owner
 
+    private var first: String { conversation.title.split(separator: " ").first.map(String.init) ?? conversation.title }
+
     private var owner: some View {
-        let shared = model.profileSharedWith.contains(personId)
+        let asked = model.metAsked.contains(personId)
         return VStack(alignment: .leading, spacing: 10) {
             (Text(conversation.title).bold() + Text(" " + ProfileLinks.ChatTop.ownerRest))
                 .font(.lexend(13.6)).foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("link-chat-owner-text")
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) { shareButton(shared); metButton }
-                VStack(alignment: .leading, spacing: 8) { shareButton(shared); metButton }
+            ProfileButton(title: asked ? ProfileLinks.ChatTop.waiting(first) : ProfileLinks.ChatTop.met,
+                          kind: .outline, identifier: "link-chat-met") {
+                error = ""
+                withAnimation(Motion.fade) { metOpen = true }
             }
-            if !error.isEmpty {
+            .disabled(asked)
+            if !error.isEmpty && !metOpen {
                 Text(error).font(.lexend(13.6, .semibold)).foregroundStyle(theme.accent)
                     .accessibilityIdentifier("link-chat-error")
             }
@@ -60,70 +63,51 @@ struct LinkChatTop: View {
             metDialog
                 .environment(model)
                 .environment(\.theme, theme)
-                .presentationDetents([.medium, .large])
+                .presentationDetents([.medium])
                 .presentationBackground(theme.page)
                 .preferredColorScheme(theme.isDark ? .dark : .light)
         }
     }
 
-    private func shareButton(_ shared: Bool) -> some View {
-        ProfileButton(title: shared ? ProfileLinks.ChatTop.shared : busy ? ProfileLinks.ChatTop.sharing : ProfileLinks.ChatTop.share,
-                      kind: .outline, identifier: "link-chat-share") { Task { await share() } }
-            .disabled(busy || shared)
-    }
-
-    private var metButton: some View {
-        ProfileButton(title: ProfileLinks.ChatTop.met, kind: .outline, identifier: "link-chat-met") {
-            withAnimation(Motion.fade) { metOpen = true }
-        }
-    }
-
     private var metDialog: some View {
-        let name = conversation.title
-        return VStack(alignment: .leading, spacing: 12) {
-            Text(ProfileLinks.ChatTop.metTitle(name))
+        VStack(alignment: .leading, spacing: 12) {
+            Text(ProfileLinks.ChatTop.metTitle(first))
                 .font(.lexend(18.4, .bold)).foregroundStyle(theme.ink)
                 .accessibilityAddTraits(.isHeader)
-            Text(ProfileLinks.ChatTop.metBody(name))
+            Text(ProfileLinks.ChatTop.metBody(first))
                 .font(.lexend(14.4)).foregroundStyle(theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("link-chat-met-body")
-            Text(ProfileLinks.ChatTop.metNext)
-                .font(.lexend(14.4)).foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-            ProfileButton(title: ProfileLinks.ChatTop.showCode, kind: .primary, identifier: "link-chat-show-code") {
-                metOpen = false
-                model.guest.require(.share) { model.push(.shareProfile) }
+            if !error.isEmpty {
+                Text(error).font(.lexend(13.6, .semibold)).foregroundStyle(theme.accent)
+                    .accessibilityIdentifier("link-chat-met-error")
             }
-            ProfileButton(title: ProfileLinks.ChatTop.scan, kind: .outline, identifier: "link-chat-scan") {
-                metOpen = false
-                model.prepareSwitch(to: .addContact)
-                animate(reduced, Motion.page(reduced:)) { model.select(.addContact) }
-            }
+            ProfileButton(title: busy ? ProfileLinks.ChatTop.sending : ProfileLinks.ChatTop.metConfirm,
+                          kind: .primary, identifier: "link-chat-met-confirm") { Task { await sendMet() } }
+                .disabled(busy)
             ProfileButton(title: ProfileLinks.ChatTop.notNow, kind: .outline, identifier: "link-chat-met-close") { metOpen = false }
         }
         .padding(22)
         .frame(maxWidth: 460, alignment: .leading)
         .accessibilityElement(children: .contain)
-        .accessibilityLabel(ProfileLinks.ChatTop.metTitle(name))
+        .accessibilityLabel(ProfileLinks.ChatTop.metTitle(first))
         .accessibilityIdentifier("link-chat-met-dialog")
     }
 
-    private func share() async {
+    private func sendMet() async {
         guard !busy else { return }
         busy = true
         error = ""
         defer { busy = false }
         do {
-            try await model.sharePrivateProfile(personId)
+            try await model.profileLinkMet(personId)
             Haptics.success()
-            model.notify(ProfileLinks.ChatTop.shared)
+            metOpen = false
+            model.notify(ProfileLinks.ChatTop.sent(first))
         } catch {
-            self.error = CoreErrors.message(error, fallback: ProfileLinks.ChatTop.shareFailed)
+            self.error = CoreErrors.message(error, fallback: ProfileLinks.ChatTop.metFailed)
         }
     }
-
-    // MARK: Guest
 
     private var guestCard: some View {
         VStack(alignment: .leading, spacing: 8) {

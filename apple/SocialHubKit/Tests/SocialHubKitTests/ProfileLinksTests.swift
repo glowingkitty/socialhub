@@ -75,7 +75,8 @@ final class ProfileLinksTests: XCTestCase {
         XCTAssertFalse(ProfileLinks.isFinal("429: profile_link_rate_limited"))
         XCTAssertEqual(ProfileLinks.Sheet.title("Marco"), "Message Marco")
         XCTAssertEqual(ProfileLinks.ChatTop.owner("Anna"), "Anna wrote via your profile link. You haven’t met in person.")
-        XCTAssertTrue(ProfileLinks.ChatTop.metBody("Anna").contains("scan each other’s code in person"))
+        XCTAssertTrue(ProfileLinks.ChatTop.metBody("Anna").hasPrefix("Only if you really have. Anna gets a request to confirm."))
+        XCTAssertEqual(ProfileLinks.ChatTop.waiting("Anna"), "Waiting for Anna to confirm")
         XCTAssertTrue(ProfileLinks.ChatTop.guestIntro.contains("end-to-end encrypted"))
         XCTAssertTrue(ProfileLinks.demoURL(version: 2).hasPrefix("https://socialhub.example/u/~me#c=demo"))
     }
@@ -127,9 +128,10 @@ final class LiveProfileLinksTests: XCTestCase {
         XCTAssertEqual(bridge.args(of: "profile_link_chat")?["existing"], .string(id))
     }
 
-    func testTheOwnerSharesTheirPrivateProfile() async throws {
+    func testWeveMetSendsTheNormalMetRequest() async throws {
         let (session, bridge) = try await session(signedIn: true)
-        try await session.sharePrivateProfile("acct:g7")
-        XCTAssertEqual(bridge.args(of: "share_private_profile"), ["peer_id": "g7"])
+        try await session.profileLinkMet("acct:g7")
+        XCTAssertEqual(bridge.args(of: "profile_link_met"), ["peer_id": "g7"])
+        XCTAssertNil(bridge.args(of: "share_private_profile"))
     }
 }

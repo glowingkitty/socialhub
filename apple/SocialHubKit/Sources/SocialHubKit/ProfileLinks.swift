@@ -9,7 +9,7 @@
 // signed-up accounts can send a quiet message request.
 //
 // Here: the parser and URL, the inspect request (no session needed), the copy, and the live ops
-// (`profile_link`, `profile_link_chat`, `share_private_profile`), all run in the shared Rust core.
+// (`profile_link`, `profile_link_chat`, `profile_link_met`), all run in the shared Rust core.
 //
 // Web counterparts: frontend/src/lib/profile-link.ts, frontend/src/lib/backend/real.ts
 // (`profileLinks`), frontend/src/lib/components/LinkChatTop.tsx, ProfileLinkPanel.tsx,
@@ -171,18 +171,16 @@ public enum ProfileLinks {
     public enum ChatTop {
         public static let ownerRest = "wrote via your profile link. You haven’t met in person."
         public static func owner(_ name: String) -> String { "\(name) \(ownerRest)" }
-        public static let share = "Share my private profile"
-        public static let sharing = "Sharing…"
-        public static let shared = "Private profile shared"
-        public static let shareFailed = "Couldn’t share your private profile. Try again."
         public static let met = "We’ve met in person"
+        public static func waiting(_ name: String) -> String { "Waiting for \(name) to confirm" }
         public static func metTitle(_ name: String) -> String { "Met \(name) in person?" }
         public static func metBody(_ name: String) -> String {
-            "On SocialHub, “met” means you were together: you scan each other’s code in person. A profile link can’t do that, so \(name) isn’t marked as met."
+            "Only if you really have. \(name) gets a request to confirm. Once they do, you’re connected and see each other’s private profiles."
         }
-        public static let metNext = "Next time you meet, show your code or scan theirs."
-        public static let showCode = "Show my code"
-        public static let scan = "Scan their code"
+        public static let metConfirm = "Yes, we’ve met"
+        public static let sending = "Sending…"
+        public static let metFailed = "Couldn’t send it. Try again."
+        public static func sent(_ name: String) -> String { "Request sent. Waiting for \(name) to confirm." }
         public static let notNow = "Not now"
         public static let guestTitle = "This is SocialHub"
         public static let guestIntro = "A private social network for the people you’ve met in person. Your chats are end-to-end encrypted."
@@ -231,8 +229,10 @@ extension LiveSession {
         return chatId
     }
 
-    /// In a chat that came through your link: share your private profile with them.
-    public func sharePrivateProfile(_ personId: String) async throws {
-        try await call("share_private_profile", ["peer_id": .string(PublicDirectory.accountId(personId))])
+    /// "We’ve met in person" in a chat that came through your link: the normal met request. They
+    /// confirm it like any request ("From your chat"); only then are you connected and see each
+    /// other’s private profiles. A link chat never shares the private profile by itself.
+    public func profileLinkMet(_ personId: String) async throws {
+        try await call("profile_link_met", ["peer_id": .string(PublicDirectory.accountId(personId))])
     }
 }
