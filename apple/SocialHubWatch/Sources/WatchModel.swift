@@ -305,9 +305,9 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
             spaces = list
         } else if let base = URL(string: Self.apiURL),
                   let url = URL(string: base.appendingPathComponent("public").absoluteString + "/" + SpaceViews.publicPath(near: near)),
-                  let (data, response) = try? await URLSession.shared.data(from: url),
-                  (response as? HTTPURLResponse)?.statusCode == 200,
-                  let value = try? JSONDecoder().decode(JSONValue.self, from: data) {
+                  let reply = try? await URLSession.shared.data(from: url),
+                  (reply.1 as? HTTPURLResponse)?.statusCode == 200,
+                  let value = try? JSONDecoder().decode(JSONValue.self, from: reply.0) {
             spaces = (value["spaces"].array ?? []).compactMap(SpaceViews.item)
         }
     }

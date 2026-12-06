@@ -617,37 +617,51 @@ private struct ViewerActions: View {
 private struct HeartWave: View {
     let reduceMotion: Bool
     @State private var go = false
-    private let hearts: [(x: CGFloat, delay: Double, size: CGFloat)] = (0..<14).map { i in
-        (x: CGFloat(i % 7) / 6, delay: Double(i) * 0.045, size: CGFloat(12 + (i * 7) % 14))
+
+    private struct Heart: Identifiable {
+        let id: Int
+        var x: CGFloat { CGFloat(id % 7) / 6 }
+        var delay: Double { Double(id) * 0.045 }
+        var size: CGFloat { CGFloat(12 + (id * 7) % 14) }
     }
+
+    private static let hearts: [Heart] = (0..<14).map { Heart(id: $0) }
 
     var body: some View {
         GeometryReader { proxy in
             ZStack {
                 if !reduceMotion {
-                    ForEach(Array(hearts.enumerated()), id: \.offset) { _, heart in
-                        Image(systemName: "heart.fill")
-                            .font(.system(size: heart.size))
-                            .foregroundStyle(WatchColor.accent)
-                            .position(x: 12 + heart.x * (proxy.size.width - 24),
-                                      y: go ? -20 : proxy.size.height + 20)
-                            .opacity(go ? 0 : 0.95)
-                            .animation(.easeOut(duration: 0.9).delay(heart.delay), value: go)
+                    ForEach(Self.hearts) { heart in
+                        smallHeart(heart, in: proxy.size)
                     }
                 }
-                Image(systemName: "heart.fill")
-                    .font(.system(size: 64))
-                    .foregroundStyle(WatchColor.accent)
-                    .shadow(color: .black.opacity(0.35), radius: 6)
-                    .scaleEffect(go ? 1 : 0.3)
-                    .opacity(go ? 1 : 0)
-                    .animation(.spring(response: 0.3, dampingFraction: 0.55), value: go)
-                    .position(x: proxy.size.width / 2, y: proxy.size.height / 2)
+                bigHeart.position(x: proxy.size.width / 2, y: proxy.size.height / 2)
             }
         }
         .ignoresSafeArea()
         .onAppear { go = true }
         .accessibilityIdentifier("watch-viewer-heart")
+    }
+
+    private func smallHeart(_ heart: Heart, in size: CGSize) -> some View {
+        let x: CGFloat = 12 + heart.x * (size.width - 24)
+        let y: CGFloat = go ? -20 : size.height + 20
+        return Image(systemName: "heart.fill")
+            .font(.system(size: heart.size))
+            .foregroundStyle(WatchColor.accent)
+            .position(x: x, y: y)
+            .opacity(go ? 0 : 0.95)
+            .animation(.easeOut(duration: 0.9).delay(heart.delay), value: go)
+    }
+
+    private var bigHeart: some View {
+        Image(systemName: "heart.fill")
+            .font(.system(size: 64))
+            .foregroundStyle(WatchColor.accent)
+            .shadow(color: .black.opacity(0.35), radius: 6)
+            .scaleEffect(go ? 1 : 0.3)
+            .opacity(go ? 1 : 0)
+            .animation(.spring(response: 0.3, dampingFraction: 0.55), value: go)
     }
 }
 
