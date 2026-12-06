@@ -205,6 +205,14 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Chat list instantly from an encrypted cache (6 Dec 2026, mirrors web, docs/specs/chat-list.md).
+  New: kit `ChatListCacheTests` (one `chat_overview` request, the per-chat fallback for an older
+  server, loading never claims "no chats" before a sync, previews in the background, snapshot
+  round trip with row state, another account's list refused, nothing saved before a sync) and
+  `LiveGuestUITests.testChatsNeverClaimEmptyBeforeTheFirstSync` (screenshot
+  `<device>-light-live-chats-loading`; web reference: the `ChatListSkeleton` component preview and
+  `frontend/tests/real/chat-list-cache.spec.ts`). Kit and kit tests compiled on Linux (`swift build
+  --build-tests`); app, Watch and UI test files `swiftc -parse` only. No Apple tests on the Mac.
 - Post-quantum state in the UI (6 Dec 2026, mirrors web `b833e43b`, docs/reports/post-quantum.md
   §8). New: `EncryptionStateUITests` (incoming call in both states with screenshots
   `call-incoming-pq` / `call-incoming-classical`, the running call and Verify encryption; the

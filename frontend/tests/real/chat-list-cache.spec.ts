@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { proofCaptions } from './proof';
 import { acceptProfileSheet, account, guestName, opened, openAccount, showToCamera, signUp, signedIn, type Account } from './backend';
 
 // Marco, 6 Dec 2026: Chats must never flash "no chats" and must show the list at once. The list
@@ -68,8 +69,9 @@ async function reloadChats(page: Page, a: Account) {
   await signedIn(page, a);
 }
 
-test('the chat list shows from the encrypted cache before the sync answers, and sign-out removes it', async ({ page, browser }) => {
+test('the chat list shows from the encrypted cache before the sync answers, and sign-out removes it', async ({ page, browser }, info) => {
   test.setTimeout(240_000);
+  const captions = proofCaptions(info);
   const a = account('chatcache');
   const friendName = guestName('cachefren');
   const friend = await browser.newPage();
@@ -85,6 +87,7 @@ test('the chat list shows from the encrypted cache before the sync answers, and 
     await reloadChats(page, a);
     await expect(row(page, friendName)).toBeVisible({ timeout: 45_000 });
     await expect(row(page, friendName)).toContainText('Cached hello', { timeout: 45_000 });
+    captions.endStep('An account with a chat: the list syncs once and is sealed on this device.');
 
     // Saved sealed: a non-extractable AES-GCM key; no name or message readable at rest.
     await expect.poll(async () => (await stored(page))?.size ?? 0, { timeout: 15_000 }).toBeGreaterThan(0);
@@ -108,6 +111,7 @@ test('the chat list shows from the encrypted cache before the sync answers, and 
     await expect(row(page, friendName)).toContainText('Cached hello');
     await expect(noChats(page)).toHaveCount(0);
     await expect(skeleton(page)).toHaveCount(0);
+    captions.endStep('Reload with the server held back: the chat and its last message show at once from the encrypted cache.');
     await expect.poll(hold.held, { timeout: 45_000 }).toBeGreaterThan(0);
     hold.release();
     await hold.stop();
@@ -121,13 +125,16 @@ test('the chat list shows from the encrypted cache before the sync answers, and 
     await sheet.getByRole('button', { name: 'Sign out' }).click();
     await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
     expect(await stored(page)).toBeNull();
+    captions.endStep('Sign out: the cached list is gone from this browser.');
   } finally {
+    await captions.save();
     await friend.close();
   }
 });
 
-test('with no cached list: skeleton rows until the sync confirms there are no chats', async ({ page }) => {
+test('with no cached list: skeleton rows until the sync confirms there are no chats', async ({ page }, info) => {
   test.setTimeout(150_000);
+  const captions = proofCaptions(info);
   const a = account('chatskel');
   await signUp(page, a);
   await page.goto('/#chats');
@@ -143,10 +150,13 @@ test('with no cached list: skeleton rows until the sync confirms there are no ch
   await opened(page);
   await expect(skeleton(page)).toBeVisible({ timeout: 30_000 });
   await expect(noChats(page)).toHaveCount(0);
+  captions.endStep('No cached list and the sync held back: skeleton rows, never “No matching conversations.”');
   await expect.poll(hold.held, { timeout: 45_000 }).toBeGreaterThan(0);
   await expect(noChats(page)).toHaveCount(0);
   hold.release();
   await hold.stop();
   await expect(noChats(page)).toBeVisible({ timeout: 45_000 });
   await expect(skeleton(page)).toHaveCount(0);
+  captions.endStep('The sync confirmed there are no chats: now the empty state.');
+  await captions.save();
 });

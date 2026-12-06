@@ -745,7 +745,8 @@ struct ChatListSkeleton: View {
         LazyVStack(spacing: 11.2) {
             ForEach(0..<rows, id: \.self) { index in
                 HStack(spacing: 12) {
-                    Circle().fill(theme.muted.opacity(0.2)).frame(width: large ? 80.4 : 67, height: large ? 80.4 : 67)
+                    Circle().fill(theme.muted.opacity(0.2)).modifier(SkeletonShimmer())
+                        .frame(width: large ? 80.4 : 67, height: large ? 80.4 : 67)
                     VStack(alignment: .leading, spacing: 9.6) {
                         SkeletonBar(width: 0.44 + Double((index * 17) % 30) / 100, height: 15.2)
                         SkeletonBar(width: 0.62 + Double((index * 23) % 30) / 100, height: 13.6)
@@ -754,7 +755,8 @@ struct ChatListSkeleton: View {
                 .padding(.vertical, large ? 14 : 12)
                 .padding(.horizontal, large ? 14 : 13.6)
                 .frame(maxWidth: .infinity, minHeight: large ? 111.6 : 93, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 23, style: .continuous).fill(theme.surface))
+                .background(RoundedRectangle(cornerRadius: 23, style: .continuous).fill(theme.surface)
+                    .shadow(color: theme.shadow, radius: 9, x: 0, y: 5))
             }
         }
         .accessibilityElement(children: .ignore)
@@ -774,8 +776,34 @@ struct SkeletonBar: View {
         GeometryReader { proxy in
             RoundedRectangle(cornerRadius: height / 2, style: .continuous)
                 .fill(theme.muted.opacity(0.2))
+                .modifier(SkeletonShimmer())
                 .frame(width: proxy.size.width * width, height: height)
         }
         .frame(height: height)
+    }
+}
+
+/// The sweep across skeleton shapes (web `@keyframes chat-skeleton`, 1.4 s); none with reduced motion.
+struct SkeletonShimmer: ViewModifier {
+    @Environment(\.theme) private var theme
+    @Environment(\.reducedMotion) private var reduced
+
+    func body(content: Content) -> some View {
+        if reduced {
+            content
+        } else {
+            content.overlay {
+                TimelineView(.animation) { context in
+                    let phase = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1.4) / 1.4
+                    GeometryReader { proxy in
+                        LinearGradient(colors: [.clear, theme.surface.opacity(0.6), .clear], startPoint: .leading, endPoint: .trailing)
+                            .frame(width: proxy.size.width * 0.4)
+                            .offset(x: (phase * 1.4 - 0.4) * proxy.size.width)
+                    }
+                }
+                .mask(content)
+                .allowsHitTesting(false)
+            }
+        }
     }
 }
