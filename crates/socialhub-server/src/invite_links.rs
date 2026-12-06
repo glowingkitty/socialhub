@@ -476,8 +476,12 @@ async fn restore(
     transition(&s, &h, &id, "rejected", "pending").await
 }
 
-/// Whether an Apple app of this account is registered for pushes (calls or alerts).
+/// Whether an Apple app of this account is registered for pushes (calls or alerts) and the
+/// server can reach it (an APNs key is configured): only then do pushes replace the email.
 async fn has_native_app(s: &AppState, account: &str) -> Result<bool> {
+    if !crate::apns::configured(s) {
+        return Ok(false);
+    }
     Ok(sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM voip_tokens WHERE account_id=$1) OR EXISTS(SELECT 1 FROM alert_tokens WHERE account_id=$1)",
     )
@@ -630,18 +634,44 @@ impl Notice {
         email_body,
     };
 }
+impl Notice {
+    /// Someone asked to join a group through its link (docs/specs/group-invite-links.md): every
+    /// active admin gets a push naming no one; the payload carries the chat id so a tap opens
+    /// that group's requests. No email (the admin sees the request in the group).
+    pub const GROUP_JOIN: Notice = Notice {
+        push_flag: "group_join_request",
+        apns_kind: "group_join_request",
+        subject: "Someone asked to join your group",
+        email_column: "",
+        email_body,
+    };
+}
 pub fn notify(s: &AppState, recipient: &str, notice: Notice) {
+    notify_with(s, recipient, notice, Value::Null);
+}
+/// [`notify`] with opaque ids added to the push payloads (`{"chat": …}`).
+pub fn notify_with(s: &AppState, recipient: &str, notice: Notice, extra: Value) {
     let s = s.clone();
     let recipient = recipient.to_owned();
     tokio::spawn(async move {
-        if let Err(e) = deliver(&s, &recipient, notice).await {
+        if let Err(e) = deliver(&s, &recipient, notice, &extra).await {
             eprintln!("requests: notification failed: {e:#}");
         }
     });
 }
-async fn deliver(s: &AppState, recipient: &str, notice: Notice) -> anyhow::Result<()> {
+async fn deliver(
+    s: &AppState,
+    recipient: &str,
+    notice: Notice,
+    extra: &Value,
+) -> anyhow::Result<()> {
     let mut body = json!({"v": 1});
     body[notice.push_flag] = json!(true);
+    if let Some(map) = extra.as_object() {
+        for (k, v) in map {
+            body[k] = v.clone();
+        }
+    }
     let subs = sqlx::query(
         "SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE account_id=$1",
     )
@@ -686,9 +716,12 @@ async fn deliver(s: &AppState, recipient: &str, notice: Notice) -> anyhow::Resul
         }
     }
     if let Err(e) =
-        crate::apns::alert_pushes_kind(s, recipient, notice.subject, notice.apns_kind).await
+        crate::apns::alert_pushes(s, recipient, notice.subject, notice.apns_kind, extra).await
     {
         eprintln!("requests: apns failed: {e:#}");
+    }
+    if notice.email_column.is_empty() {
+        return Ok(());
     }
     if has_native_app(s, recipient)
         .await

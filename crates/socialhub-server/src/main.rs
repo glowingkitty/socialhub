@@ -343,6 +343,7 @@ async fn main() -> anyhow::Result<()> {
             tokio::time::sleep(std::time::Duration::from_secs(interval)).await;
         },
         Command::Serve { host, port } => {
+            eprintln!("{}", socialhub_server::apns::startup_line(&state));
             let listener = tokio::net::TcpListener::bind((host.as_str(), port)).await?;
             axum::serve(
                 listener,
