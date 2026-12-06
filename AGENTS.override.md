@@ -117,7 +117,8 @@ loud "No screenshot or video" line. Modelled on OpenMates' `push_proof.py`, kept
 - Web changes: `node frontend/scripts/proof-capture.mjs --name <flow> --hash <section>
   [--steps frontend/scripts/proof-steps/<flow>.mjs] [--base <preview-url>]` records phone (390×844)
   and desktop (1440×900) screenshots plus H.264 videos of the flow with real motion; it prints the
-  `--attach` arguments. Write a small steps module for the changed interaction.
+  `--attach` arguments. Write a small steps module for the changed interaction. Record it in E2B
+  (`scripts/e2b.sh --proof-dir <dir> proof <same args>`), not on the dev server.
 - Apple changes: attach the web proof of the same flow and name the parity differences in the
   summary (Apple tests and screenshots are not run on the Mac; owner rule, 28 Nov 2026). Earlier
   Mac screens in `.local/apple-release/<build>/screens/` may be attached when they still match.
@@ -179,11 +180,17 @@ triggers and waits. Details and measurements: `docs/handovers/2026-12-06-e2b-hea
   deploy already contains it). Quote its final `STAGING deployed …` line. `scripts/staging.sh …
   build|up`, `docker build` and the old `.local/staging/deploy-*.sh` scripts are blocked by the
   Bash guard. See `docs/specs/staging-deploy.md`.
-- **Builds and suites**: test suites, release builds, workspace-wide cargo builds/clippy, WASM
-  builds, Docker image builds and production web builds run in E2B (`scripts/e2b.sh <suite>` or
-  `scripts/e2b.sh shell -- <command>`). Locally keep to edits, `cargo fmt`, `cargo check -p <crate>`
-  with `CARGO_BUILD_JOBS=4`, `pnpm --dir frontend check`, one targeted spec, and short-lived Vite
-  servers for previews and proof captures: stop the Vite server you started when the capture is done.
+- **Builds and suites**: test suites, release builds, workspace-wide cargo build/check/clippy, WASM
+  builds (`scripts/build-*.sh`) and Docker image builds run in E2B; the Bash guard blocks them
+  locally. Use `scripts/e2b.sh <suite>`, or `scripts/e2b.sh shell -- <command>`. With
+  `--proof-dir DIR`, the files the command writes to `$SOCIALHUB_OUT` come back, for example a
+  rendered PDF, an image or generated WASM. Locally keep to edits, `cargo fmt`, `cargo check|build|test -p <crate>`
+  (the dev host caps cargo at 6 jobs), `pnpm --dir frontend check`, one targeted spec and the Apple kit's `swift build`.
+- **Proof recordings in E2B**: `scripts/e2b.sh --proof-dir .local/proof/<flow> proof --name <flow>
+  --hash <section> [--steps …] [--base <url>]` runs `frontend/scripts/proof-capture.mjs` in the
+  sandbox (its own Vite dev server, Chromium/WebKit, ffmpeg) and brings the screenshots and videos
+  back for `--attach`. Local Vite dev servers stop by themselves after 60 idle minutes, and a dev-host
+  timer stops Vite servers of closed chats (`infra/dev-host/`).
 - **Long runs survive memory pressure**: start long dev-server runs (TestFlight, Mac checks,
   staging deploys) with `scripts/job.sh start <name> [--mac-testflight-idle] -- <command>`, then
   `scripts/job.sh wait <name>` with Bash `run_in_background`. The job is a systemd user unit, so

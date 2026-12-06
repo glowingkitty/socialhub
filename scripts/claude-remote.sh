@@ -22,6 +22,12 @@ DEFAULT_EFFORT="${SOCIALHUB_CLAUDE_EFFORT:-high}"
 export XDG_RUNTIME_DIR="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
 # Tabs inherit the zellij server's environment; put user tool folders first.
 TAB_PATH="$HOME/.npm-global/bin:$HOME/.local/bin:$HOME/.cargo/bin:${PATH:-/usr/bin:/bin}"
+# Owner rule (6 Dec 2026): runs stopped for low memory must not need anyone's go. Claude Code's
+# low-memory reaper stops idle chats' background commands (deploy and TestFlight waiters, E2B waits),
+# which frees little; the host is protected instead by OOMPolicy=continue on chat scopes, the OOM
+# victim preference for build tools (infra/dev-host) and heavy work in E2B. The bridge passes this
+# to the chats it starts.
+TAB_ENV=("PATH=$TAB_PATH" "CLAUDE_CODE_DISABLE_BG_SHELL_PRESSURE_REAP=1")
 # A session or tab started from inside another Claude chat inherits that chat's
 # CLAUDE_CODE_SESSION_ID, CLAUDE_CODE_CHILD_SESSION, CLAUDE_PID and similar. A
 # chat started with them believes it is a child session: it writes no local
@@ -62,7 +68,7 @@ ensure() {
     missing) zj_create ;;
   esac
   zj --session "$SESSION" action new-tab --name remote-control --cwd "$REPO_ROOT" -- \
-    "${SCRUB[@]}" /usr/bin/env "PATH=$TAB_PATH" "$CLAUDE_BIN" remote-control --name "$BRIDGE_NAME" --permission-mode auto
+    "${SCRUB[@]}" /usr/bin/env "${TAB_ENV[@]}" "$CLAUDE_BIN" remote-control --name "$BRIDGE_NAME" --permission-mode auto
 }
 
 launch() {
@@ -74,7 +80,7 @@ launch() {
   fi
   ensure
   zj --session "$SESSION" action new-tab --name "$title" --cwd "$REPO_ROOT" -- \
-    "${SCRUB[@]}" /usr/bin/env "PATH=$TAB_PATH" "$CLAUDE_BIN" --remote-control "$title" \
+    "${SCRUB[@]}" /usr/bin/env "${TAB_ENV[@]}" "$CLAUDE_BIN" --remote-control "$title" \
     --model "$model" --effort "$effort" --permission-mode auto "$prompt"
   echo "$SESSION/$title"
 }

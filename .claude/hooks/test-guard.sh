@@ -36,7 +36,7 @@ while IFS= read -r part; do
   read -ra w <<<"${part//[()\{\}]/ }" || true
   i=0
   while (( i < ${#w[@]} )); do
-    if [[ "${w[i]}" =~ ^[A-Za-z_][A-Za-z0-9_]*= || "${w[i]}" =~ ^(env|nohup|time|nice|exec|xvfb-run|bash|sh|command)$ ]]; then
+    if [[ "${w[i]}" =~ ^[A-Za-z_][A-Za-z0-9_]*= || "${w[i]}" =~ ^(env|nohup|time|nice|ionice|exec|xvfb-run|bash|sh|command|rtk|proxy)$ ]]; then
       i=$((i + 1))
     elif [[ "${w[i]}" == timeout ]]; then
       i=$((i + 2))
@@ -58,6 +58,9 @@ while IFS= read -r part; do
   fi
   if [[ "$head" =~ (^|/)\.local/staging/deploy-[^/]*\.sh$ ]]; then
     block2 "the old per-chat deploy scripts build on the dev server; use scripts/staging-deploy.sh."
+  fi
+  if [[ "$head" =~ (^|/)scripts/build-(web-core|face|crypto|signal-import)\.sh$ ]]; then
+    block2 "WASM builds run in E2B: scripts/e2b.sh --proof-dir <dir> shell -- bash -c 'scripts/${head##*/} && cp -r <generated dir> \"\$SOCIALHUB_OUT\"/' (the suites build WASM themselves)."
   fi
   if [[ "$head" =~ (^|/)scripts/test\.sh$ ]]; then
     block "scripts/test.sh runs the whole Rust + browser suite (run it in E2B)."
@@ -87,6 +90,17 @@ while IFS= read -r part; do
   if [[ "$head" =~ (^|/)(cargo|cargo\.sh)$ ]]; then
     sub="$next"
     [[ "$sub" == +* ]] && sub="${rest[1]:-}"
+    # Heavy compiles run in E2B (owner rule, 6 Dec 2026): locally only one package at a time and
+    # no release builds; the dev host caps cargo at 6 jobs (~/.cargo/config.toml).
+    if [[ "$sub" =~ ^(build|check|clippy|doc|bench|run)$ ]]; then
+      args=" ${rest[*]} "
+      if [[ "$args" =~ [[:space:]](--release|-r|--profile)[[:space:]] ]]; then
+        block2 "release builds run in E2B: scripts/e2b.sh shell -- cargo build --release … (staging: scripts/staging-deploy.sh)."
+      fi
+      if [[ "$sub" != run && ( "$args" =~ [[:space:]](--workspace|--all)[[:space:]] || ! "$args" =~ [[:space:]](-p|--package)[[:space:]] ) ]]; then
+        block2 "workspace-wide cargo $sub runs in E2B (scripts/e2b.sh rust-lint, or scripts/e2b.sh shell -- cargo $sub --workspace …); locally use -p <crate>."
+      fi
+    fi
     if [[ "$sub" =~ ^(test|nextest)$ ]]; then
       args=" ${rest[*]} "
       if [[ "$args" =~ [[:space:]](--workspace|--all)[[:space:]] || ! "$args" =~ [[:space:]](-p|--package)[[:space:]] ]]; then
