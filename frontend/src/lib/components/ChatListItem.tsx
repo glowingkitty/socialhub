@@ -89,13 +89,15 @@ export default function ChatListItem(props: Props) {
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><path d="M6.6 3.5h2.6l1.4 4.1-2 1.5a11.5 11.5 0 0 0 6.3 6.3l1.5-2 4.1 1.4v2.6a2 2 0 0 1-2.2 2A16.4 16.4 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2Z" /></svg>
               </span>
             ) : null}
-            <time data-component="ChatListItem">{latest?.time ?? "New"}</time>
+            <time data-component="ChatListItem">{latest?.time ?? (conversation.previewPending ? "" : "New")}</time>
           </span>
           <span
             className={["excerpt"].filter(Boolean).join(" ")}
             data-component="ChatListItem"
           >
-            {latest ? messagePreview(latest) : isGroup(conversation) ? "New group. Say hello!" : "Start a conversation. Say hello!"}
+            {latest ? messagePreview(latest)
+              : conversation.previewPending ? <span className="excerpt-pending" role="img" aria-label="Loading the last message" data-component="ChatListItem" />
+              : isGroup(conversation) ? "New group. Say hello!" : "Start a conversation. Say hello!"}
           </span>
         </span>
         {conversation.unread ? (

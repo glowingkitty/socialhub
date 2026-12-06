@@ -465,9 +465,11 @@ fn chat_overview_lists_every_chat_with_its_details() {
     let group = alice
         .create_group("Supper club", &[id(&bob.account), id(&carol.account)], None)
         .unwrap();
+    // The first read opens the sealed group record (its archive key); after that one request
+    // lists everything, with no `/chats/{id}` per chat.
+    alice.chat_overview().unwrap();
     let mut requests = alice.transport.requests;
     let list = alice.chat_overview().unwrap();
-    // One request: no `/chats/{id}` per chat (the group record was cached when it was made).
     assert_eq!(alice.transport.requests - requests, 1);
     let rows = list["chats"].as_array().unwrap();
     assert_eq!(rows.len(), 2);

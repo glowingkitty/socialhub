@@ -44,6 +44,10 @@ export function observable<T extends object>(value: T): T {
   proxies.set(proxy, proxy);
   return proxy;
 }
+/** Called (batched, after a microtask) whenever any observable changed. */
+export function subscribeStore(callback: () => void) {
+  return subscribe(callback);
+}
 function subscribe(callback: () => void) {
   listeners.add(callback);
   return () => {

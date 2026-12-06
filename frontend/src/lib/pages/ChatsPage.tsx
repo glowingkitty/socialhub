@@ -82,6 +82,8 @@ import { reducedMotion } from "#lib/motion";
 import { senderColorSlots } from "#lib/message-presentation";
 import { chatCandidates } from "#lib/chat-candidates";
 import { encryptionSentence, UPGRADE_HINT } from "#lib/encryption-label";
+import { chatListLoading } from "#lib/chat-list-status";
+import ChatListSkeleton from "#lib/components/ChatListSkeleton";
 
 /** Prepared items of the sender's own messages still sending (for Retry), by message id. */
 const sendingMedia = new Map<string, { chatId: string; text: string; items: ChatItem[]; expiry?: ChatMediaPolicy; replyTo?: string }>();
@@ -174,6 +176,8 @@ export default function ChatsPage({
   };
 
   const remoteChats = backend().chats;
+  // No rows yet and no sync confirmed the list: skeleton rows, never "no chats".
+  const listLoading = chatListLoading(demo.conversations.filter((chat) => !chat.request).length);
   const meetingLine = selected && chatMeetingLine(selected);
   // Real connections only (no demo filler), the newest not-yet-chatted first (lib/chat-candidates.ts).
   const people = state.chooserOpen
@@ -715,6 +719,7 @@ export default function ChatsPage({
               <span className="sc-chatspage archived-count">{archivedCount}</span>
             </button>
           ) : null}
+          {listLoading ? <ChatListSkeleton /> : null}
           <div
             className={["sc-chatspage", "chat-items"].filter(Boolean).join(" ")}
           >
@@ -740,7 +745,7 @@ export default function ChatsPage({
               </div>
             </>
           ) : null}
-          {!conversations.length ? (
+          {!conversations.length && !listLoading ? (
             <>
               <div
                 className={["sc-chatspage", "empty"].filter(Boolean).join(" ")}

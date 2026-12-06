@@ -37,6 +37,9 @@ import type { PreparedPostMedia } from "../demo-post-media";
 import type { EventItem, ListingSource, Project } from "../types";
 import { itemProjects, linkHost, toEventItem, toProject, type CoreItemView } from "../gatherings";
 import { createMediaUploads } from "./post-uploads";
+import { clearChatList, loadChatList, saveChatList, type CachedChat, type CachedPerson } from "./chat-list-cache";
+import { chatListStatus } from "../chat-list-status";
+import { subscribeStore } from "../store";
 import { discardPostDraft } from "../post-draft-store";
 import { discardVoiceDrafts } from "../voice-session";
 import { dropPush } from "../web-push";
@@ -667,7 +670,8 @@ const chatUploadsFor = (chat: string) => {
   if (!uploads) chatUploads.set(chat, (uploads = createMediaUploads(core, () => session.phase === "signed_in", chat)));
   return uploads;
 };
-let chatRefresh: Promise<void> | undefined;
+type ChatRow = { id: string; sequence?: number; waiting_since?: string | null; join_requests?: number; post_quantum?: boolean; info?: ChatRecord };
+let chatRefresh: Promise<ChatRow[]> | undefined;
 const loadedChats = new Set<string>();
 const lastChatMaintenance = new Map<string, number>();
 /** When this device last looked at a group's invite-link join requests. */
@@ -704,14 +708,18 @@ async function groupPhoto(chat: ChatRecord): Promise<string | undefined> {
   return url;
 }
 
-async function applyChat(chat: ChatRecord) {
+/** A group's photo while it isn't (re)fetched: the one shown now, if any. */
+function shownGroupPhoto(chat: ChatRecord) {
+  return chat.photo ? groupPhotos.get(chat.id)?.url : undefined;
+}
+async function applyChat(chat: ChatRecord, photo?: string | null) {
   const peers = chat.members.filter((member) => personId(member.id) !== "me");
   const personIds = peers.map(rememberPerson);
   const group: GroupMeta | undefined = chat.kind === "group"
     ? {
       // Unreadable on this device yet (still being added): the members' names stand in.
       name: chat.name ?? "",
-      photo: await groupPhoto(chat),
+      photo: photo === undefined ? await groupPhoto(chat) : photo ?? undefined,
       photoAi: !!chat.photo_ai,
       admins: (chat.admins ?? []).map(personId),
       creatorId: chat.owner_id ? personId(chat.owner_id) : "",
@@ -745,15 +753,24 @@ function applyWaiting(chats: { id: string; waiting_since?: string | null; post_q
   }
 }
 
-function refreshChats() {
-  if (session.phase !== "signed_in" && !session.status?.guest_online) return Promise.resolve();
+/**
+ * The chat list with every chat's details in one core call (`chat_overview`, one request),
+ * applied at once; group photos follow in list order (the visible rows first). Returns the
+ * rows (sequence, join requests) for the poll (docs/specs/chat-list.md).
+ */
+function refreshChats(): Promise<ChatRow[]> {
+  if (session.phase !== "signed_in" && !session.status?.guest_online) return Promise.resolve([]);
   chatRefresh ??= (async () => {
-    const { chats } = await core<{ chats: { id: string; waiting_since?: string | null; post_quantum?: boolean }[] }>("chats")
-      .then((list) => ({ chats: withoutDeleting(list.chats) }));
-    const existing = new Set(demo.conversations.map((chat) => chat.id));
+    const chats = withoutDeleting((await core<{ chats: ChatRow[] }>("chat_overview")).chats);
     const active = new Set(chats.map(({ id }) => id));
-    for (const { id } of chats) {
-      if (!existing.has(id)) await applyChat(await chatInfo(id));
+    const photos: ChatRecord[] = [];
+    for (const row of chats) {
+      // A chat whose details the core couldn't read inline loads on its own.
+      const info = row.info ?? await chatInfo(row.id).catch(() => null);
+      if (!info) continue;
+      await applyChat(info, shownGroupPhoto(info) ?? null);
+      if (info.photo && groupPhotos.get(info.id)?.version !== (info.version ?? 0)) photos.push(info);
+      else if (!info.photo && groupPhotos.has(info.id)) void groupPhoto(info);
     }
     // Removed from a group (or it closed): say so once, then drop it from the list.
     for (const chat of demo.conversations) {
@@ -762,10 +779,70 @@ function refreshChats() {
     // Request chats (lib/request-chats.ts) live on this device until the request is accepted.
     demo.conversations = demo.conversations.filter((chat) => active.has(chat.id) || chat.request);
     applyWaiting(chats);
+    // A newer message than the preview shows (or none loaded yet): marked, and read below.
+    const stale: [string, number][] = [];
+    for (const { id, sequence = 0 } of chats) {
+      const chat = demo.conversations.find((entry) => entry.id === id);
+      if (!chat || sequence === (chat.listSequence ?? -1)) continue;
+      const pending = !chat.messages.length && sequence > 0 && !loadedChats.has(id);
+      if (!!chat.previewPending !== pending) chat.previewPending = pending || undefined;
+      stale.push([id, sequence]);
+    }
+    if (!chatListStatus.synced) {
+      chatListStatus.synced = true;
+      chatListStatus.syncMs = Math.round(performance.now());
+      performance.mark("socialhub:chat-list:sync");
+      console.info("[socialhub-chat-list] first sync", { ms: chatListStatus.syncMs, chats: chats.length, fromCache: chatListStatus.fromCache });
+    }
+    chatListStatus.fromCache = false;
+    void loadGroupPhotos(photos);
+    void refreshPreviews(stale);
     const ids = chats.map(({ id }) => id);
     void enrolPending(ids).then(() => maintainAll(ids));
+    return chats;
   })().finally(() => { chatRefresh = undefined; });
   return chatRefresh;
+}
+
+/**
+ * The last message of chats whose preview is out of date, in the list's order (the rows on
+ * screen first): at most the first 12 per pass; later ones refresh when opened or polled.
+ */
+let previewPass: Promise<void> | undefined;
+function refreshPreviews(stale: [string, number][]) {
+  if (previewPass || !stale.length) return previewPass;
+  const order = new Map(chatOrder().map((id, index) => [id, index]));
+  const next = [...stale].sort(([a], [b]) => (order.get(a) ?? 1e9) - (order.get(b) ?? 1e9)).slice(0, 12);
+  previewPass = (async () => {
+    for (const [id, sequence] of next) {
+      const chat = demo.conversations.find((entry) => entry.id === id);
+      if (!chat) continue;
+      await readChat(id).catch(() => {});
+      const current = demo.conversations.find((entry) => entry.id === id);
+      if (!current) continue;
+      current.listSequence = sequence;
+      if (current.previewPending) current.previewPending = undefined;
+    }
+  })().finally(() => { previewPass = undefined; });
+  return previewPass;
+}
+
+/** Group photos in the list's order, so the rows on screen get theirs first. */
+async function loadGroupPhotos(records: ChatRecord[]) {
+  const order = new Map(chatOrder().map((id, index) => [id, index]));
+  records.sort((a, b) => (order.get(a.id) ?? 1e9) - (order.get(b.id) ?? 1e9));
+  for (const record of records) {
+    const url = await groupPhoto(record).catch(() => undefined);
+    const chat = demo.conversations.find((entry) => entry.id === record.id);
+    if (chat?.group && url && chat.group.photo !== url) chat.group.photo = url;
+  }
+}
+/** Chat ids as the list shows them: pinned first, then the latest activity. */
+function chatOrder() {
+  const latest = (chat: Conversation) => Date.parse(chat.messages.at(-1)?.sentAt ?? "") || 0;
+  return [...demo.conversations]
+    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned) || latest(b) - latest(a))
+    .map(({ id }) => id);
 }
 
 /**
@@ -1061,6 +1138,8 @@ function signedIn(status: CoreStatus) {
   session.status = status;
   session.phase = "signed_in";
   session.peopleSearchAllowed = false;
+  // First in the core's queue: the chat list (one request), before profile, people and feed.
+  void refreshChats().catch(() => {});
   void core<{ plan: string; profile_status: string; account?: { interests?: CorePerson["interests"] } }>("me").then((account) => {
     void refreshOwnInterests(account.account ?? {});
     if (session.phase === "signed_in" && session.status?.account?.id === status.account?.id) {
@@ -1149,7 +1228,10 @@ export function adoptStatus(status: CoreStatus) {
     session.status = status;
     session.phase = "guest";
     applyGuestMe();
-    if (status.guest_online) startSocial(socialSource);
+    if (status.guest_online) {
+      void refreshChats().catch(() => {});
+      startSocial(socialSource);
+    } else settleChatList();
   } else signedIn(status);
 }
 
@@ -1282,10 +1364,8 @@ const socialSource = {
     return names;
   },
   async chats() {
-    if (!demo.conversations.length) await refreshChats();
-    const listed = (await core<{ chats: { id: string; sequence?: number; waiting_since?: string | null; join_requests?: number; post_quantum?: boolean }[] }>("chats"))
-      .chats;
-    const chats = withoutDeleting(listed);
+    // The list and every chat's details in one request (also what the Chats tab shows).
+    const chats = await refreshChats();
     // People asking to join through a group's invite link: this device checks and adds them.
     for (const { id, join_requests } of chats) {
       const chat = demo.conversations.find((entry) => entry.id === id);
@@ -1298,8 +1378,6 @@ const socialSource = {
         setJoinRequests(id, []);
       }
     }
-    if (chats.some(({ id }) => !demo.conversations.some((chat) => chat.id === id))) await refreshChats();
-    applyWaiting(chats);
     return chats.map(({ id, sequence }) => ({ id, sequence: sequence ?? 0 }));
   },
   async latest(chatId: string) {
@@ -1331,6 +1409,7 @@ export async function signOut() {
   await discardVoiceDrafts().catch(() => {});
   stopSyncLoop();
   stopSocial();
+  saverStop?.();
   forgetDirectory();
   void import("../crosspost").then(({ bufferState }) => { bufferState.view = null; }).catch(() => {});
   Object.assign(ownPublic, { name: null, city: null, point: null, loaded: false });
@@ -2044,7 +2123,7 @@ const realBackend: Backend = {
     await core("unblock", { id: id.slice(AUTHOR_PREFIX.length) });
   },
   chats: {
-    refresh: refreshChats,
+    refresh: () => refreshChats().then(() => {}),
     async create(id) {
       // One-to-one only: a group with just this person in it is not their chat.
       const existing = demo.conversations.find((chat) => !chat.group && chat.personIds.length === 1 && chat.personIds[0] === id);
@@ -2161,6 +2240,7 @@ export function stopCore() {
 async function deletedElsewhere() {
   if (wiping) return;
   wiping = true;
+  saverStop?.();
   stopCore();
   const { wipeDevice } = await import("../privacy/device-data");
   await wipeDevice();
@@ -2198,6 +2278,7 @@ const privacy: NonNullable<Backend["privacy"]> = {
       }
     }
     // The worker holds the device database open; stop it so the wipe can delete it.
+    saverStop?.();
     stopCore();
   },
 };
@@ -2222,6 +2303,10 @@ type Started = CoreStatus & { locked_elsewhere?: boolean; restore_error?: string
 async function initializeRealBackend() {
   installBackend(realBackend);
   resetStores();
+  // Chats draws from this device's encrypted cache while the core loads (docs/specs/chat-list.md).
+  chatListStatus.synced = false;
+  void restoreChatList();
+  startChatListSaver();
   setPhotoLoader(async (photoId) => {
     const [kind, id] = photoId.split(":");
     const contactId = kind === "core-background" ? `background:${id}` : id;
@@ -2257,11 +2342,13 @@ async function initializeRealBackend() {
   } catch (error) {
     session.phase = "failed";
     session.error = String((error as Error).message ?? error);
+    settleChatList();
   }
 }
 
 function adoptStarted(started: Started) {
   session.timings = started.timings ?? session.timings;
+  checkCachedAccount(started);
   // Calls ring as soon as this device has an online identity (also a guest that goes online later).
   void import("../calls/real").then(({ startRealCalls }) =>
     startRealCalls({ core, self: () => session.status?.account?.id ?? null, refreshChat: readChat, preferences: realBackend.preferences }),
@@ -2280,6 +2367,178 @@ function adoptStarted(started: Started) {
     session.phase = "signed_out";
     applyGuestMe();
   }
+}
+
+
+// ---- the chat list cache (docs/specs/chat-list.md) -------------------------------------------
+
+/** The account the cached rows on screen belong to (null: none shown). */
+let cachedAccount: string | null = null;
+/** The id the cache is kept under: accounts and online guests (offline guests have no chats). */
+const cacheAccount = () => session.status?.account?.id ?? null;
+
+/** Nothing to sync (signed out, an offline guest, another tab has the device): no skeleton. */
+function settleChatList() {
+  dropCachedRows();
+  chatListStatus.synced = true;
+}
+function dropCachedRows() {
+  if (!chatListStatus.fromCache) return;
+  chatListStatus.fromCache = false;
+  cachedAccount = null;
+  demo.conversations = [];
+}
+
+/** The encrypted list of the last visit, on screen until the first sync replaces it. */
+async function restoreChatList() {
+  const snapshot = await loadChatList();
+  if (!snapshot || chatListStatus.synced || demo.conversations.length) return;
+  // The core may already have opened another account, or none.
+  const opened = cacheAccount();
+  if ((session.phase !== "starting" && !opened) || (opened && opened !== snapshot.account)) {
+    void clearChatList();
+    return;
+  }
+  cachedAccount = snapshot.account;
+  for (const person of snapshot.people) {
+    if (demo.people.some(({ id }) => id === person.id)) continue;
+    demo.people.push({
+      id: person.id, name: person.name, handle: person.handle, location: "", tagline: "", about: "",
+      avatar: person.picture ? blobUrl(person.picture) : "", ...(person.pictureAi ? { avatarAi: true } : {}),
+      cover: "", connected: false, following: false, mutual: 0, interests: [],
+    });
+  }
+  demo.conversations = snapshot.chats.map((chat) => {
+    const { group, ...rest } = chat;
+    if (!group) return { ...rest };
+    const { photo, photoVersion, ...meta } = group;
+    let url: string | undefined;
+    if (photo) {
+      url = blobUrl(photo);
+      groupPhotos.set(chat.id, { version: photoVersion ?? 0, url });
+    }
+    return { ...rest, group: { ...meta, ...(url ? { photo: url } : {}) } };
+  });
+  chatListStatus.fromCache = true;
+  chatListStatus.cacheMs = Math.round(performance.now());
+  performance.mark("socialhub:chat-list:cache");
+  console.info("[socialhub-chat-list] from cache", { ms: chatListStatus.cacheMs, chats: snapshot.chats.length });
+}
+const blobUrl = (bytes: Uint8Array) => URL.createObjectURL(new Blob([bytes as BlobPart], { type: "image/jpeg" }));
+
+/** The core opened the device: cached rows of another account (or of none) go at once. */
+function checkCachedAccount(started: Started) {
+  const opened = started.signed_in ? started.account?.id ?? null : null;
+  if (!started.signed_in || started.locked_elsewhere) {
+    settleChatList();
+    if (!started.signed_in && !started.locked_elsewhere) void clearChatList();
+    return;
+  }
+  if (cachedAccount && opened !== cachedAccount) {
+    dropCachedRows();
+    void clearChatList();
+  }
+}
+
+/** Small JPEGs of pictures already decrypted on this device (object URLs), by URL. */
+const thumbs = new Map<string, Uint8Array | null>();
+async function thumbnail(url: string | undefined): Promise<Uint8Array | undefined> {
+  if (!url || !url.startsWith("blob:")) return undefined;
+  if (thumbs.has(url)) return thumbs.get(url) ?? undefined;
+  let bytes: Uint8Array | null = null;
+  try {
+    const bitmap = await createImageBitmap(await (await fetch(url)).blob());
+    const scale = Math.min(1, 160 / Math.max(bitmap.width, bitmap.height));
+    const canvas = new OffscreenCanvas(Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)));
+    canvas.getContext("2d")!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    bytes = new Uint8Array(await (await canvas.convertToBlob({ type: "image/jpeg", quality: 0.8 })).arrayBuffer());
+  } catch {
+    bytes = null;
+  }
+  thumbs.set(url, bytes);
+  return bytes ?? undefined;
+}
+
+/** The last message only, without anything that points at this page's object URLs. */
+function previewMessage(message: Conversation["messages"][number]) {
+  const { upload: _upload, sticker, media, linkPreview: _link, reactions: _reactions, callTranscript: _transcript, ...rest } = message;
+  return {
+    ...rest,
+    ...(sticker ? { sticker: { ...sticker, src: sticker.pack === "own" ? "" : sticker.src } } : {}),
+    ...(media?.length ? { media: media.map(({ kind, width, height, duration, filename }) => ({ kind, width, height, ...(duration ? { duration } : {}), ...(filename ? { filename } : {}) })) } : {}),
+  };
+}
+
+/** What a saved list looks like (cheap): saving waits until it changed. */
+function listSignature() {
+  return JSON.stringify([
+    cacheAccount(),
+    demo.conversations.filter((chat) => !chat.request).map((chat) => {
+      const last = chat.messages.at(-1);
+      return [chat.id, chat.title, chat.personIds, chat.unread, chat.pinned, chat.archived, chat.mutedUntil, chat.reminder,
+        chat.waitingSince, chat.listSequence, chat.group?.name, chat.group?.photo, last?.id, last?.text, last?.deleted];
+    }),
+    demo.people.filter((p) => p.id.startsWith(AUTHOR_PREFIX)).map((p) => [p.id, p.name, p.avatar]),
+  ]);
+}
+async function snapshotChatList(account: string) {
+  const chats: CachedChat[] = [];
+  const partners = new Set<string>();
+  for (const chat of demo.conversations) {
+    if (chat.request) continue;
+    const { group, messages, ...rest } = chat;
+    const last = messages.filter((message) => !message.upload).at(-1);
+    let cachedGroup: CachedChat["group"];
+    if (group) {
+      const { photo, joinRequests: _requests, inviteLink: _link, ...meta } = group;
+      const bytes = await thumbnail(photo);
+      cachedGroup = { ...meta, ...(bytes ? { photo: bytes, photoVersion: groupPhotos.get(chat.id)?.version ?? 0 } : {}) };
+    }
+    for (const id of chat.personIds) partners.add(id);
+    chats.push({ ...rest, ...(cachedGroup ? { group: cachedGroup } : {}), messages: last ? [previewMessage(last)] : [] });
+  }
+  const people: CachedPerson[] = [];
+  for (const person of demo.people) {
+    if (!partners.has(person.id)) continue;
+    const direct = demo.conversations.some((chat) => !chat.group && chat.personIds[0] === person.id);
+    const picture = direct ? await thumbnail(person.avatar) : undefined;
+    people.push({ id: person.id, name: person.name, handle: person.handle, ...(picture ? { picture, pictureAi: !!person.avatarAi } : {}) });
+  }
+  return { account, chats, people };
+}
+
+/** After a sync (and every later change), the list is sealed again, about a second later. */
+let saverStop: (() => void) | null = null;
+function startChatListSaver() {
+  saverStop?.();
+  let saved = "";
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let saving = false;
+  const save = async () => {
+    timer = undefined;
+    const account = cacheAccount();
+    // Only lists the server confirmed, and never while another tab owns the device.
+    if (!account || !chatListStatus.synced || chatListStatus.fromCache || saving || !holdsLock) return;
+    const signature = listSignature();
+    if (signature === saved) return;
+    saving = true;
+    try {
+      await saveChatList(await snapshotChatList(account));
+      saved = signature;
+    } catch {
+      /* Storage blocked or full: the list just loads from the server next time. */
+    } finally {
+      saving = false;
+    }
+  };
+  const unsubscribe = subscribeStore(() => {
+    if (!timer) timer = setTimeout(() => void save(), 1000);
+  });
+  saverStop = () => {
+    unsubscribe();
+    if (timer) clearTimeout(timer);
+  };
 }
 
 // ---- one tab at a time ("Use here") ----------------------------------------------------------
@@ -2308,6 +2567,7 @@ if (typeof BroadcastChannel !== "undefined") {
 /** The worker handed the device to another tab: stop background work and go passive. */
 function becomePassive() {
   holdsLock = false;
+  saverStop?.();
   stopSyncLoop();
   stopSocial();
   void import("../calls/real").then(({ stopRealCalls }) => stopRealCalls());
@@ -2323,6 +2583,8 @@ async function takeOver() {
   try {
     const started = await core<Started>("take_over");
     resetStores();
+    chatListStatus.synced = false;
+    startChatListSaver();
     session.phase = "starting";
     adoptStarted(started);
   } finally {

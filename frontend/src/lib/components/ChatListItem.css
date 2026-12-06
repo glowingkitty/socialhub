@@ -290,3 +290,13 @@ time[data-component="ChatListItem"] {
   flex: 0 1 auto;
   min-width: 0;
 }
+
+/* The last message is still loading (docs/specs/chat-list.md): a calm bar, not "Say hello". */
+.excerpt-pending[data-component="ChatListItem"] {
+  display: block;
+  width: min(14rem, 80%);
+  height: 0.8rem;
+  margin-top: 0.2rem;
+  border-radius: 0.4rem;
+  background: var(--skeleton, color-mix(in srgb, var(--muted) 22%, transparent));
+}

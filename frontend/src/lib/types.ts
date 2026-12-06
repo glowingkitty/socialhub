@@ -163,6 +163,12 @@ export interface Conversation {
    */
   postQuantum?: boolean;
   /**
+   * Account chats (docs/specs/chat-list.md): the server sequence the shown last message belongs
+   * to, and whether that last message is still being loaded (the row shows a placeholder line
+   * instead of "Say hello", which would be wrong for a chat with history).
+   */
+  listSequence?: number; previewPending?: boolean;
+  /**
    * A message request in the regular chat UI (lib/request-chats.ts): `draft` until the first
    * message is sent, then `pending` (waiting for them) until they accept.
    */
