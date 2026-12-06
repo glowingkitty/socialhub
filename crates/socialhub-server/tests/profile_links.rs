@@ -253,7 +253,7 @@ fn new_link_chats_are_capped_per_owner_and_per_guest() {
 }
 
 #[test]
-fn a_blocked_sender_can_not_use_the_link_and_deletion_removes_link_chats() {
+fn a_blocked_person_can_not_use_the_link() {
     let s = system();
     let mut owner = member(&s, "pl_block_owner");
     let owner_id = id(&owner.account);
@@ -273,15 +273,9 @@ fn a_blocked_sender_can_not_use_the_link_and_deletion_removes_link_chats() {
         g3.profile_link_chat(&code, Some(&owner_id), None, None),
         "profile_link_unavailable",
     );
-
-    // Removing the owner's account removes the code and the link chats (the privacy delete
-    // also removes them explicitly).
-    assert!(s.count("SELECT count(*) FROM link_chats") >= 1);
-    s.sql(&format!(
-        "DELETE FROM device_packages WHERE account_id='{owner_id}'; DELETE FROM accounts WHERE id='{owner_id}'"
-    ));
-    assert_eq!(s.count("SELECT count(*) FROM link_chats"), 0);
-    assert_eq!(s.count("SELECT count(*) FROM invite_links"), 0);
+    // The blocked guest's chat stays allowed only as a row; deleting accounts removes it
+    // (covered with the full deletion flow in tests/privacy.rs).
+    assert_eq!(s.count("SELECT count(*) FROM link_chats"), 1);
 }
 
 #[test]

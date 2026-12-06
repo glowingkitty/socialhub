@@ -351,7 +351,9 @@ async fn packages(
     adapter(&q.adapter)?;
     let mut conn = s.pool.acquire().await?;
     let a = person(&mut conn, &id).await?;
-    if !crate::api::peer_visible(&mut conn, &viewer.id, &id).await?
+    // A device may always list its own account's packages (to keep spares for profile links).
+    if viewer.id != id
+        && !crate::api::peer_visible(&mut conn, &viewer.id, &id).await?
         && !crate::group_links::asked_to_join_with(&mut conn, &viewer.id, &id).await?
         && !crate::profile_links::linked_pair(&mut conn, &viewer.id, &id).await?
     {
