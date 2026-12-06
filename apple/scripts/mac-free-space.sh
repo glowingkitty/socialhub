@@ -228,6 +228,20 @@ while IFS= read -r tree; do
       fi
     done
   done
+  # The newest simulator-check folders keep their logs, screens and proof, but not their build
+  # products (DerivedData `dd`, `dd-*`, about 5 GB each): this runs under the Xcode lock, so no
+  # other check is building into them. The calling run's own folder is never touched.
+  for kind in mac-check watch-check; do
+    newest="$({ ls -dt "$tree/apple/build/$kind-"* 2>/dev/null || true; } | head -1)"
+    [[ -n "$newest" && "$newest" != "${SOCIALHUB_CURRENT_RUN_DIR:-}" ]] || continue
+    [[ "${SOCIALHUB_XCODE_LOCK_HELD:-}" == 1 ]] || continue
+    for products in "$newest"/dd "$newest"/dd-*; do
+      [[ -d "$products" ]] || continue
+      if git -C "$tree" check-ignore -q -- "${products#"$tree"/}" 2>/dev/null; then
+        remove "$products" "build products of the finished $kind run"
+      fi
+    done
+  done
 done < "$trees"
 done_early
 

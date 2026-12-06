@@ -712,7 +712,8 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         guard live != nil else { return state.spaces }
         let catalog = spaces ?? []
         let ids = Set(catalog.map(\.id))
-        let own = state.spaces.filter { !ids.contains($0.id) && !fixtures.spaces.contains(where: { f in f.id == $0.id }) }
+        let samples = Set(fixtures.spaces.map(\.id))
+        let own = state.spaces.filter { !ids.contains($0.id) && !samples.contains($0.id) }
         return own + catalog
     }
 
