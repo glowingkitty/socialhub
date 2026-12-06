@@ -67,8 +67,14 @@ impl<T: Transport> Client<T> {
         .map(|link| {
             // Several people may write through the link before this device is online again:
             // keep spare key packages so each of their chats can add it (best effort).
-            let adapter = self.adapter.clone();
-            let _ = self.top_up_packages(&adapter, LINK_PACKAGES);
+            // New chats use the hybrid suite with anyone who has a PQ identity, so keep those too.
+            let mut adapters = vec![self.adapter.clone()];
+            if self.adapter != "openmls-pq" && self.bundle["pq"].is_object() {
+                adapters.push("openmls-pq".into());
+            }
+            for adapter in adapters {
+                let _ = self.top_up_packages(&adapter, LINK_PACKAGES);
+            }
             link
         })
     }
