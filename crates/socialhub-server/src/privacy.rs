@@ -149,6 +149,10 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         ("chat_deletions", "SELECT conversation_id, through_sequence, deleted_at FROM chat_deletions WHERE account_id=$1"),
         // Delivered/read receipts: sealed for the chat, so only when each device last updated one.
         ("chat_receipts", "SELECT conversation_id, device_id, updated_at FROM chat_receipts WHERE account_id=$1 ORDER BY updated_at"),
+        // Media sync (docs/specs/media-sync.md): this account's devices and which chat objects
+        // each one already downloaded.
+        ("media_devices", "SELECT device_id, native, first_seen, last_seen FROM media_devices WHERE account_id=$1 ORDER BY first_seen"),
+        ("media_acks", "SELECT object_id, device_id, acked_at FROM media_acks WHERE account_id=$1 ORDER BY acked_at"),
         ("push_subscriptions", "SELECT id, endpoint, created_at, last_sent_at FROM push_subscriptions WHERE account_id=$1"),
         ("calls", "SELECT k.id, k.conversation_id, (k.caller_id=$1) AS you_called, k.media, k.created_at, k.answered_at, k.ended_at, k.end_reason FROM calls k JOIN conversation_members m ON m.conversation_id=k.conversation_id AND m.account_id=$1 ORDER BY k.created_at"),
         ("voip_tokens", "SELECT platform, environment, created_at FROM voip_tokens WHERE account_id=$1"),
@@ -481,6 +485,22 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         &mut counts,
         "chat_receipts",
         &format!("DELETE FROM chat_receipts WHERE conversation_id IN ({own}) OR account_id=$1"),
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "media_acks",
+        "DELETE FROM media_acks WHERE account_id=$1",
+        id,
+    )
+    .await?;
+    step(
+        c,
+        &mut counts,
+        "media_devices",
+        "DELETE FROM media_devices WHERE account_id=$1",
         id,
     )
     .await?;

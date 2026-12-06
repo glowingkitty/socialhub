@@ -99,6 +99,8 @@ const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("reminder_wakes", "account_id"),
     ("chat_deletions", "account_id"),
     ("chat_receipts", "account_id"),
+    ("media_devices", "account_id"),
+    ("media_acks", "account_id"),
     // Cross-posting settings and results (rows go with the account: ON DELETE CASCADE).
     ("crossposts", "author_id"),
     // Plan quotas and the launch promo.
