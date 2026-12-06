@@ -111,7 +111,7 @@ fn a_guest_with_the_code_chats_without_meeting_and_without_an_account() {
     // Without the code a guest can't start a chat with them.
     let mut stranger = guest(&s, "Stranger");
     stranger.pin(&json!({"id": owner_id})).ok();
-    fail(stranger.create_chat(&[owner_id.clone()]), "");
+    fail(stranger.create_chat(std::slice::from_ref(&owner_id)), "");
 
     // A wrong fingerprint (the server swapped the identity) is refused before anything is sent.
     let mut wary = guest(&s, "Wary");
