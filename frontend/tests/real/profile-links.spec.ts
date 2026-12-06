@@ -157,6 +157,12 @@ test('profile link: a guest without an account and a signed-up person message at
   // Marco's private name; his chat top goes away.
   await guest.page.goto('/#people');
   await opened(guest.page);
+  // Marco's profile (opened from the link) is still the open panel: close it to see People.
+  const pane = guest.page.locator('#context-pane');
+  if (await pane.isVisible()) {
+    await guest.page.keyboard.press('Escape');
+    await expect(pane).toBeHidden();
+  }
   const request = guest.page.getByTestId('request-card').first();
   await expect(request).toContainText('From your chat', { timeout: 60_000 });
   await guest.page.screenshot({ path: test.info().outputPath('5-guest-confirms-met.png') });
