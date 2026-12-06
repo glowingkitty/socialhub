@@ -18,6 +18,11 @@ block() {
   exit 2
 }
 
+block2() { # heavy builds that belong in E2B
+  printf 'BLOCKED: %s\nSee "Heavy work runs in E2B" in AGENTS.md.\n' "$1" >&2
+  exit 2
+}
+
 check_playwright() { # $@: arguments after `playwright test`
   local args=" $* " specs
   [[ "$args" =~ [[:space:]]--list[[:space:]] ]] && return 0
@@ -44,6 +49,16 @@ while IFS= read -r part; do
   rest=("${w[@]:i+1}")
   next="${rest[0]:-}"
 
+  # Staging images are built in E2B (owner rule, 6 Dec 2026): never compile them on the dev server.
+  if [[ "$head" =~ (^|/)scripts/staging\.sh$ && "${rest[1]:-}" =~ ^(build|up)$ ]]; then
+    block2 "staging images are built in E2B. Deploy with scripts/staging-deploy.sh (Bash run_in_background); staging.sh keeps check/migrate/deploy and the account commands."
+  fi
+  if [[ "$head" == docker && ( "$next" == build || ( "$next" =~ ^(compose|buildx|image)$ && " ${rest[*]} " =~ [[:space:]]build[[:space:]] ) ) ]]; then
+    block2 "Docker image builds run in E2B, not on the dev server (staging: scripts/staging-deploy.sh; anything else: scripts/e2b.sh shell -- …)."
+  fi
+  if [[ "$head" =~ (^|/)\.local/staging/deploy-[^/]*\.sh$ ]]; then
+    block2 "the old per-chat deploy scripts build on the dev server; use scripts/staging-deploy.sh."
+  fi
   if [[ "$head" =~ (^|/)scripts/test\.sh$ ]]; then
     block "scripts/test.sh runs the whole Rust + browser suite (run it in E2B)."
   fi

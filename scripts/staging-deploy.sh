@@ -65,6 +65,8 @@ git -C "$root" merge-base --is-ancestor "$sha" origin/main \
 # Build arguments (public values; the team id is not printed).
 envval() { sed -n "s/^$1=//p" "$env_file" | tail -1 | sed "s/^['\"]//; s/['\"]$//"; }
 export SOCIALHUB_BUILD_REV="$sha"
+# The staging host's platform (the dev server is arm64; E2B sandboxes are x86_64).
+export SOCIALHUB_TARGET_PLATFORM="linux/$(docker version -f '{{.Server.Arch}}')"
 export SOCIALHUB_ORIGIN="$(envval SOCIALHUB_ORIGIN)" SOCIALHUB_PUBLIC_API_URL="$(envval SOCIALHUB_PUBLIC_API_URL)"
 team="$(set -a; source "$HOME/.config/socialhub/apple-remote.env" >/dev/null 2>&1; printf %s "${DEVELOPMENT_TEAM:-}")"
 export SOCIALHUB_APPLE_APP_IDS="${team:+$team.dev.socialhub.app}"
@@ -79,7 +81,7 @@ if [[ ! -s "$archive" ]]; then
     set +e
     "$python" "$root/scripts/e2b/fetch_run.py" --repo "$root" --revision "$sha" --label "staging-build" \
       --sandbox-root /home/user/src --timeout 3000 \
-      --env SOCIALHUB_BUILD_REV --env SOCIALHUB_ORIGIN --env SOCIALHUB_PUBLIC_API_URL --env SOCIALHUB_APPLE_APP_IDS \
+      --env SOCIALHUB_BUILD_REV --env SOCIALHUB_TARGET_PLATFORM --env SOCIALHUB_ORIGIN --env SOCIALHUB_PUBLIC_API_URL --env SOCIALHUB_APPLE_APP_IDS \
       --fetch "/home/user/out/images.tar.zst=$archive" \
       -- bash -c "$(cat "$root/scripts/e2b/staging-build.sh")" staging-build "$parts" /home/user/out/images.tar.zst \
       > "$build_log" 2>&1
@@ -123,6 +125,12 @@ for part in ${parts//,/ }; do
 done
 zstd -dc "$archive" | docker load
 for part in ${parts//,/ }; do docker image tag "socialhub-staging-$part:latest" "socialhub-staging-$part:$short"; done
+# The images were cross-built elsewhere: prove they run here before anything restarts.
+if has server && ! docker run --rm "socialhub-staging-server:$short" --help >/dev/null 2>&1; then
+  echo "staging-deploy: the new server image does not start on this host; nothing restarted" >&2
+  for part in ${parts//,/ }; do docker image tag "socialhub-staging-$part:before-$short" "socialhub-staging-$part:latest" 2>/dev/null || true; done
+  finish "failed(image)"; exit 1
+fi
 staging() { "$root/scripts/staging.sh" "$env_file" "$@"; }
 host="$(envval SOCIALHUB_RP_ID)" port="$(envval SOCIALHUB_STAGING_WEB_PORT)"; port="${port:-18017}"
 health() {

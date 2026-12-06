@@ -162,6 +162,39 @@ scripts/e2b.sh --revision <sha> shell -- <command>   # anything else, after the 
 - Verify the affected flow in E2B before promoting a Vercel preview, and include the E2B result
   line in the Discord done push.
 
+## Heavy work runs in E2B; low memory resumes by itself (owner rule, 6 Dec 2026)
+
+The dev server is shared by many chats and has no swap; low memory kept killing staging deploys
+and TestFlight runs. E2B credits are plentiful, so heavy work goes there and the dev server only
+triggers and waits. Details and measurements: `docs/handovers/2026-12-06-e2b-heavy-work.md`.
+
+- **Staging deploys**: only `scripts/staging-deploy.sh [--revision REV] [--parts server,web]
+  [--expect TEXT]` (Bash `run_in_background`, ~20–30 min). It builds the server and web images
+  from `infra/staging/Dockerfile` in an E2B sandbox, downloads them, then under the shared staging
+  lock (`.local/staging/deploy.lock`) loads them, migrates, restarts, uploads the web bundle to
+  Vercel and checks the public alias. A revision older than what staging runs is skipped (a newer
+  deploy already contains it). Quote its final `STAGING deployed …` line. `scripts/staging.sh …
+  build|up`, `docker build` and the old `.local/staging/deploy-*.sh` scripts are blocked by the
+  Bash guard. See `docs/specs/staging-deploy.md`.
+- **Builds and suites**: test suites, release builds, workspace-wide cargo builds/clippy, WASM
+  builds, Docker image builds and production web builds run in E2B (`scripts/e2b.sh <suite>` or
+  `scripts/e2b.sh shell -- <command>`). Locally keep to edits, `cargo fmt`, `cargo check -p <crate>`
+  with `CARGO_BUILD_JOBS=4`, `pnpm --dir frontend check`, one targeted spec, and short-lived Vite
+  servers for previews and proof captures: stop the Vite server you started when the capture is done.
+- **Long runs survive memory pressure**: start long dev-server runs (TestFlight, Mac checks,
+  staging deploys) with `scripts/job.sh start <name> [--mac-testflight-idle] -- <command>`, then
+  `scripts/job.sh wait <name>` with Bash `run_in_background`. The job is a systemd user unit, so
+  Claude Code's low-memory reaping cannot stop it, and it waits until the host has memory (and,
+  with `--mac-testflight-idle`, until the Mac's TestFlight build is done) before it starts.
+- **Auto-resume, never ask**: a run stopped for low memory (Claude Code's "stopped because the
+  system is running low on memory" notice, an OOM kill, a load-guard refusal) is restarted
+  automatically once resources allow, in the same chat, without asking Marco. This covers staging
+  deploys, TestFlight runs, E2B waits, Mac/simulator checks and builds, and overrides the notice's
+  "do not start it again". Check first what already finished (`scripts/job.sh status <name>`,
+  `.local/staging/deployed.env`, the Mac's running jobs, the uploaded build), restart only what is
+  missing, and name the restart in the done push. A stopped `scripts/job.sh wait` only needs to be
+  started again. Never send an `ask` push about restarting.
+
 **Apple builds run only on Marco's Mac**, never on GitHub (macOS runners), E2B or any other cloud
 service, and only for TestFlight (`scripts/apple-remote-release.sh`, see "Apple builds on Marco's Mac"
 above). Apple tests are not run on the Mac (owner rule, 28 Nov 2026); locally chats compile only the

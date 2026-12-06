@@ -75,7 +75,7 @@ Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
 - **Disk-space pre-flight**: the release agent owns disk recovery over Tailscale. Never ask Marco
   to free disk space. Under the Xcode lock, the queue runs `apple/scripts/mac-free-space.sh` below
   30 GiB free, aims for 40 GiB and requires at least 10 GiB to build. The cleanup can remove
-  DerivedData, tool caches, old archives (keep the newest per app and platform), stale device
+  DerivedData, Xcode's leftover export temp folders, tool caches, old archives (keep the newest per app and platform), stale device
   support, ignored build output, fully saved worktrees and unavailable simulator devices. It can
   remove idle runtime images if still below the minimum. Preserve the selected Xcode's iOS
   and watchOS platform runtimes, live workloads, personal files and unsaved work. Use
@@ -84,6 +84,15 @@ Details: `apple/README.md` "Build and test on the Mac" and "TestFlight release".
   default. Don't pass `--with-tests` or `--tests-only` (the script refuses them unless
   `SOCIALHUB_APPLE_MAC_TESTS=1`, which is only for when Marco asks for a Mac test run in that chat),
   and never ask Marco about running or skipping tests.
+- **Simulator first, no real devices** (owner rule, 5 Dec 2026, standing): a requested Apple check
+  (a flow on iPhone or iPad, a crash repro) runs in the iOS/iPadOS **Simulator on the build Mac**,
+  always first and for now only there, under the Mac's Xcode lock (`xcodebuild test` against a
+  simulator UDID; record with `xcrun simctl io <udid> recordVideo`). No checks on Marco's cabled
+  iPad or iPhone until Marco asks for a real-device check. The TestFlight release still runs no
+  test suites (rule above).
+- **Busy is not broken** (owner rule, 5 Dec 2026, standing): if a simulator, device, the Xcode lock or
+  the TestFlight queue is busy or locked by another run, don't diagnose it as broken and don't
+  restart or reset it: check the shared queue and the lock first, back off, and retry later.
 - **Command** (start with Bash `run_in_background: true`; build, archive and upload take about 30–60 min):
   ```sh
   scripts/apple-remote-release.sh       # Rust, xcodegen, archive, sign, upload iOS + macOS to
@@ -155,6 +164,39 @@ scripts/e2b.sh --revision <sha> shell -- <command>   # anything else, after the 
   (`SOCIALHUB_ALLOW_LOCAL_SUITE=1` only when Marco asks in that chat).
 - Verify the affected flow in E2B before promoting a Vercel preview, and include the E2B result
   line in the Discord done push.
+
+## Heavy work runs in E2B; low memory resumes by itself (owner rule, 6 Dec 2026)
+
+The dev server is shared by many chats and has no swap; low memory kept killing staging deploys
+and TestFlight runs. E2B credits are plentiful, so heavy work goes there and the dev server only
+triggers and waits. Details and measurements: `docs/handovers/2026-12-06-e2b-heavy-work.md`.
+
+- **Staging deploys**: only `scripts/staging-deploy.sh [--revision REV] [--parts server,web]
+  [--expect TEXT]` (Bash `run_in_background`, ~20–30 min). It builds the server and web images
+  from `infra/staging/Dockerfile` in an E2B sandbox, downloads them, then under the shared staging
+  lock (`.local/staging/deploy.lock`) loads them, migrates, restarts, uploads the web bundle to
+  Vercel and checks the public alias. A revision older than what staging runs is skipped (a newer
+  deploy already contains it). Quote its final `STAGING deployed …` line. `scripts/staging.sh …
+  build|up`, `docker build` and the old `.local/staging/deploy-*.sh` scripts are blocked by the
+  Bash guard. See `docs/specs/staging-deploy.md`.
+- **Builds and suites**: test suites, release builds, workspace-wide cargo builds/clippy, WASM
+  builds, Docker image builds and production web builds run in E2B (`scripts/e2b.sh <suite>` or
+  `scripts/e2b.sh shell -- <command>`). Locally keep to edits, `cargo fmt`, `cargo check -p <crate>`
+  with `CARGO_BUILD_JOBS=4`, `pnpm --dir frontend check`, one targeted spec, and short-lived Vite
+  servers for previews and proof captures: stop the Vite server you started when the capture is done.
+- **Long runs survive memory pressure**: start long dev-server runs (TestFlight, Mac checks,
+  staging deploys) with `scripts/job.sh start <name> [--mac-testflight-idle] -- <command>`, then
+  `scripts/job.sh wait <name>` with Bash `run_in_background`. The job is a systemd user unit, so
+  Claude Code's low-memory reaping cannot stop it, and it waits until the host has memory (and,
+  with `--mac-testflight-idle`, until the Mac's TestFlight build is done) before it starts.
+- **Auto-resume, never ask**: a run stopped for low memory (Claude Code's "stopped because the
+  system is running low on memory" notice, an OOM kill, a load-guard refusal) is restarted
+  automatically once resources allow, in the same chat, without asking Marco. This covers staging
+  deploys, TestFlight runs, E2B waits, Mac/simulator checks and builds, and overrides the notice's
+  "do not start it again". Check first what already finished (`scripts/job.sh status <name>`,
+  `.local/staging/deployed.env`, the Mac's running jobs, the uploaded build), restart only what is
+  missing, and name the restart in the done push. A stopped `scripts/job.sh wait` only needs to be
+  started again. Never send an `ask` push about restarting.
 
 **Apple builds run only on Marco's Mac**, never on GitHub (macOS runners), E2B or any other cloud
 service, and only for TestFlight (`scripts/apple-remote-release.sh`, see "Apple builds on Marco's Mac"
@@ -250,12 +292,19 @@ a Claude sub-agent, use the Codex equivalents:
   lands in the iOS and macOS app in the same task, and the reverse. Order: web, then Apple, then an
   explicit parity pass. Not done until the Apple part is implemented (kit compiled locally) and the
   remaining differences (allowed exceptions only) are listed in the done push.
+- Heavy work and low memory (AGENTS.md "Heavy work runs in E2B"): staging deploys only via
+  `scripts/staging-deploy.sh` (images built in E2B); long runs via `scripts/job.sh start|wait`; a
+  background command stopped "because the system is running low on memory" is restarted
+  automatically once memory allows (Marco's rule overrides that notice), never asked about.
 - Apple builds: only on Marco's Mac, never in the cloud, and only for TestFlight:
   `scripts/apple-remote-release.sh` over Tailscale (Bash `run_in_background: true`; disk pre-flight
   and the Mac's Xcode lock are built in; one TestFlight build at a time). Apple tests are NOT run on
   the Mac (owner rule, 28 Nov 2026): the script skips them by default; never pass `--with-tests` or
   `--tests-only` and never ask Marco about tests. If the Mac is unreachable or needs a login, send an
   `ask` push.
+- Apple checks: in the iOS/iPadOS Simulator on the build Mac only (owner rule, 5 Dec 2026), never on
+  Marco's real iPad or iPhone unless he asks. A busy or locked simulator, device or Xcode lock is
+  not broken: check the queue/lock, back off and retry; never restart a device for it.
 - Proof: done pushes attach screenshots and a short recording (`--attach`, AGENTS.md "Proof on
   Discord"): `frontend/scripts/proof-capture.mjs` for web (also the proof for Apple parity work,
   since Apple tests and screenshots are not run on the Mac).

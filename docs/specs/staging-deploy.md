@@ -14,6 +14,12 @@ The runner uploads one Git archive to a fresh E2B sandbox. Postgres 16, Dragonfl
 
 ## Shared-host staging
 
+Where it runs (checked 6 Dec 2026): the API, worker, Postgres, Dragonfly, Garage and coturn run
+in Docker on the dev server (Compose project `socialhub-staging`), reached at
+`socialhub-api.glowingkitty.com` through the host's Caddy. The web app at
+`socialhub.glowingkitty.com` is served by Vercel (DNS points there); the dev server's web
+container on port 18017 serves the same bundle and proxies `/api`.
+
 Deploy `compose.staging.yaml` as its own Compose project. Its services use a
 separate Docker network and persistent volumes. The web container listens on
 loopback port 18017. The host's Caddy serves HTTPS and forwards the staging
@@ -31,17 +37,34 @@ hostname to that port. The hostname and signup domain are deployment settings.
    `infra/staging/vault-policy.hcl` and keep it in a private host file.
    The staging script reads Vault through the host's Vault container and removes
    its temporary Compose credentials file on exit.
-3. From the reviewed revision, validate and start the staging stack.
+3. Deploy with `scripts/staging-deploy.sh` (owner rule, 6 Dec 2026: images are never built on
+   the dev server). It builds `infra/staging/Dockerfile` (targets `server` and `web`) in a fresh
+   E2B sandbox with Docker, downloads the saved images, and then, under the staging lock
+   `.local/staging/deploy.lock` shared by all chats and worktrees, loads them, runs the
+   migrations, restarts `server`, `worker` and `web` with `scripts/staging.sh … deploy` (no build),
+   uploads the web container's `/srv` prebuilt to the Vercel project `socialhub-staging`, promotes it
+   and checks that the public alias serves the new bundle.
 
 ```sh
-export SOCIALHUB_VAULT_TOKEN_FILE=/path/to/private/vault-token
-scripts/staging.sh /path/to/staging.env check
-scripts/staging.sh /path/to/staging.env build server
-scripts/staging.sh /path/to/staging.env migrate
+scripts/staging-deploy.sh                          # origin/main, server and web
+scripts/staging-deploy.sh --parts web --expect "a string the change adds"
+scripts/staging-deploy.sh --revision <sha> --parts server
 scripts/staging.sh /path/to/staging.env signup-access allow tester@example.test
-scripts/staging.sh /path/to/staging.env up
 curl --fail -H "Host: ${staging_host}" http://127.0.0.1:18017/api/health
 ```
+
+   Deploy order: each finished deploy records its revision in `.local/staging/deployed.env`.
+   A revision that is already contained in the deployed one is skipped; one that diverged from
+   it needs `--force`. The images that ran before are tagged
+   `socialhub-staging-{server,web}:before-<sha12>` for a rollback
+   (`docker image tag … :latest` and `scripts/staging.sh … deploy <service>`). Build arguments
+   (`SOCIALHUB_ORIGIN`, `SOCIALHUB_PUBLIC_API_URL`, `SOCIALHUB_APPLE_APP_IDS`) come from the host
+   config; the Vercel project link lives in `~/.config/socialhub-staging/vercel-project.json`.
+   The script prints `STAGING deployed|skipped|failed(…) <parts> <sha12> <time>` last; exit 75
+   means E2B was unavailable after six tries (restart it later, without asking).
+   The dev server needs no registry: the sandbox's `docker save` archive is loaded directly
+   (`docker load`), which is the same as pulling. A registry such as GHCR would need a token
+   with `write:packages`, which the dev server does not have.
 
 4. Have the host administrator install a Caddy drop-in based on
    `infra/staging/site.caddy.example`, with the chosen hostname and loopback
