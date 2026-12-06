@@ -461,7 +461,7 @@ export default function ProfileHeader(props: Props) {
         ) : person ? (
           <>
             {/* Follow only for people you haven't met: met people's and close friends' posts are already yours to see. */}
-            {!met ? (
+            {!met && onFollow ? (
               <SideAction label={person.following ? "Following" : "Follow"} pressed={person.following} onClick={onFollow}>
                 {person.following ? icons.following : icons.follow}
               </SideAction>

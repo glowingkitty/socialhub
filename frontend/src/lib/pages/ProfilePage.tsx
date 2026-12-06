@@ -495,7 +495,7 @@ export default function ProfilePage({
           pendingMessage={social.messageOutgoing.some((request) => request.personId === person.id && request.state === "pending")}
           hideMeet={!!guestAccount || !!displayPerson.publicDirectory || guestPerson}
           tag={guestPerson ? "Guest" : undefined}
-          onFollow={follow}
+          onFollow={guestPerson ? undefined : follow}
           onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false ? undefined : message}
           onMeet={sendMeetingRequest}
           onWithdraw={withdrawMeetingRequest}

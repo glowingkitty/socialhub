@@ -51,6 +51,7 @@ test('a guest’s profile: name, placeholder picture, "Guest", a one-to-one chat
   await expect(page.locator('[data-component="ProfileHeader"] img').first()).toHaveAttribute('src', /^data:image\/svg/);
   // No posts or events tabs for a guest, no share or meet.
   await expect(page.getByRole('tablist', { name: 'Profile sections' })).toBeHidden();
+  await expect(page.getByRole('button', { name: /^Follow/ })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Report', exact: true })).toBeVisible();
 
   // Message: a one-to-one chat with the guest.
