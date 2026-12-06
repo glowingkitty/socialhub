@@ -159,7 +159,7 @@ test('profile link: a guest without an account and a signed-up person message at
   await askProfile.getByRole('button', { name: 'Message', exact: true }).click();
   await expect(asker.page.getByTestId('request-chat-hint')).toBeVisible({ timeout: 30_000 });
   await send(asker.page, `Hi ${suffix}, found you in People`);
-  await expect(asker.page.getByTestId('request-chat-status')).toBeVisible({ timeout: 30_000 });
+  await expect(asker.page.getByTestId('request-chat-waiting')).toBeVisible({ timeout: 30_000 });
   captions.endStep('Found in People without the link: a signed-up person can only send a request');
   // Quiet: no banner for Marco; the request waits at the top of People.
   await page.goto('/#people');
