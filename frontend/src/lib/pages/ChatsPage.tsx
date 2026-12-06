@@ -80,6 +80,7 @@ import { ChatMessageActions, ChatMessageDialog, MediaExpiryTile, Quote } from "#
 import { forgetChatMedia } from "#lib/chat-media";
 import { reducedMotion } from "#lib/motion";
 import { senderColorSlots } from "#lib/message-presentation";
+import { chatCandidates } from "#lib/chat-candidates";
 
 /** Prepared items of the sender's own messages still sending (for Retry), by message id. */
 const sendingMedia = new Map<string, { chatId: string; text: string; items: ChatItem[]; expiry?: ChatMediaPolicy; replyTo?: string }>();
@@ -173,11 +174,10 @@ export default function ChatsPage({
 
   const remoteChats = backend().chats;
   const meetingLine = selected && chatMeetingLine(selected);
-  let people = demo.people.filter((person) =>
-    (!remoteChats || (person.id.startsWith("acct:") && person.connected)) && `${person.name} ${person.handle}`
-      .toLowerCase()
-      .includes(state.peopleSearch.toLowerCase()),
-  );
+  // Real connections only (no demo filler), the newest not-yet-chatted first (lib/chat-candidates.ts).
+  const people = state.chooserOpen
+    ? chatCandidates(demo.people, demo.conversations, { search: state.peopleSearch, live: !!remoteChats })
+    : [];
 
   // Pinned chats first; archived ones only in the "Archived chats" view.
   const archivedCount = conversations.filter((chat) => chat.archived).length;

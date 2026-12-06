@@ -1255,6 +1255,11 @@ Differences to iOS (allowed: native platform limits; defects have follow-ups):
   fix on the way: `ProfileBackgrounds.swift` imports CoreGraphics on Darwin, where `.zero` and
   `CGRect(x:y:width:height:)` live). Export/upload fails on the same App ID capabilities
   (Associated Domains, Push Notifications, cloud signing): Marco.
+- New-chat chooser parity (6 Dec 2026; web `ChatsPage` chooser vs. `NewChatChooser`): both use the
+  same rule (`chatCandidates` / `ChatCandidates.order`, same vectors in
+  `tests/unit/chat-candidates.spec.ts` and `ChatCandidatesTests.swift`): real connections only, no
+  filler, the newest not-yet-chatted first, regular chats last; `connectedAt` comes from the core's
+  `connections` rows on both. The Watch picker uses the same kit function. No differences.
 - Call transcription parity pass (5 Dec 2026; web `CallScreen` transcribe toggle, prompt, status
   and `CallTranscript` vs. Apple `CallTranscriptionViews.swift`): same states, wording and order
   (toggle before End call; prompt or status line above the controls; "Transcribing" tag on the

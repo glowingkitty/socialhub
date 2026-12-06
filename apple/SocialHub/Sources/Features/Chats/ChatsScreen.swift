@@ -595,9 +595,11 @@ struct NewChatChooser: View {
     var newGroup: (() -> Void)? = nil
     @State private var query = ""
 
+    /// Real connections only (no demo filler), the newest not-yet-chatted first (ChatCandidates.swift,
+    /// web lib/chat-candidates.ts).
     private var people: [Person] {
-        let needle = query.lowercased()
-        return model.state.people.filter { needle.isEmpty || "\($0.name) \($0.handle)".lowercased().contains(needle) }
+        ChatCandidates.order(model.state.people, chats: model.state.conversations, search: query,
+                             live: model.guest.isLive, now: Date())
     }
 
     var body: some View {

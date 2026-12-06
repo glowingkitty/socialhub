@@ -131,6 +131,10 @@ public struct Person: Codable, Hashable, Identifiable, Sendable {
     /// yourself, the private ones with their anchors (web `Person.publicStory` / `privateStory`).
     public var publicStory: [StoryItem]? = nil
     public var privateStory: [StoryItem]? = nil
+    /// Live accounts: when you connected (the core's `connections` row `connected_at`, ISO;
+    /// web `Person.connectedAt`). Optional so saved state decodes; the new-chat chooser puts
+    /// the newest connections first (ChatCandidates.swift).
+    public var connectedAt: String? = nil
 
     public var isCloseFriend: Bool { connected && closeFriend == true }
 }

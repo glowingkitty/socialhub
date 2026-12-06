@@ -82,6 +82,8 @@ public struct LivePerson: Identifiable, Equatable, Sendable {
     /// The background this viewer sees: a connection's private one, else their public one; nil
     /// for none (LiveProfileBackgrounds.swift).
     public var background: ProfileBackground? = nil
+    /// When you connected (`connections` row `connected_at`, ISO); nil when not connected or unknown.
+    public var connectedAt: String? = nil
 }
 
 public struct LiveMessage: Identifiable, Equatable, Sendable {
@@ -802,16 +804,19 @@ public final class LiveSession {
         guard online else { return }
         let rows = try await call("connections").array ?? []
         var connected: [String: Bool] = [:]
+        var connectedAt: [String: String] = [:]
         var interests: [String: [String]] = [:]
         for row in rows {
             let id = remember(row["peer"])
             connected[id] = row["close"].bool ?? false
+            connectedAt[id] = row["connected_at"].string
             // A connection without public interests has none (the field is left out then).
             interests[id] = Interests.fromWire(row["peer"]["interests"])
         }
         for index in people.indices {
             people[index].connected = connected[people[index].id] != nil
             people[index].closeFriend = connected[people[index].id] ?? false
+            if people[index].connectedAt != connectedAt[people[index].id] { people[index].connectedAt = connectedAt[people[index].id] }
             if let keys = interests[people[index].id], people[index].interests != keys { people[index].interests = keys }
         }
         onChange?()

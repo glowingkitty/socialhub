@@ -33,6 +33,7 @@ extension LivePerson {
         person.verified = picture != nil ? verified : nil
         person.background = background
         person.meetingPlace = meetingPlace
+        person.connectedAt = connectedAt
         return person
     }
 }

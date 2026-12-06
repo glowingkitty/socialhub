@@ -24,6 +24,13 @@ Code: `crates/socialhub-server/src/chat.rs` (routes, rules), migration
   friends (name, private name or username), or **Skip** to start the group with only you
   (Marco, 5 Dec 2026). No new top-level UI. Admins find **Invite people** (link, QR, join
   requests) at the top of the group's chat ([group invite links](group-invite-links.md)).
+- **The plus chooser** ("Say hello to someone", Marco, 6 Dec 2026; web, iOS/iPadOS/macOS and Watch
+  alike): **New group** on top, then a search (name or username) and only real people you're
+  connected with, never demo filler (the pure demo shows its connected sample people). People you
+  haven't chatted with yet, or not in the last 14 days (direct chat), come first, the newest
+  connection first (the core's `connected_at`; demo: the meeting date; undated after dated, then
+  by name); people you chat with regularly go last, the least recently chatted first. One rule:
+  `frontend/src/lib/chat-candidates.ts` and `SocialHubKit/ChatCandidates.swift` (same vectors).
 - **Group info** (tap the group's name in the chat): photo, name, members with "Admin" /
   "Creator · admin", **Mute** (the chat list's mute choices), **Leave group**. Admins also
   **Rename**, **Add/Change/Remove photo**, **Add people**, **Remove** someone, **Make admin** /

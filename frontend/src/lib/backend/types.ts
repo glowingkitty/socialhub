@@ -174,6 +174,8 @@ export interface CorePerson {
 export interface CoreConnection {
   peer: CorePerson;
   close: boolean;
+  /** When the connection was made (ISO), if the server sent it. */
+  connected_at?: string | null;
 }
 /** A group photo, prepared on this device (`prepareProfilePhoto`): ≈480 px and ≈1280 px. */
 export interface GroupPhoto { thumb: Blob; large: Blob }

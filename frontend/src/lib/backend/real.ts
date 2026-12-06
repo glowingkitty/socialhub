@@ -164,11 +164,15 @@ export async function refreshConnections() {
   ]);
   const following = new Set(people.map(rememberPerson));
   const connections = new Map(rows.map(({ peer, close }) => [rememberPerson(peer), close]));
+  const connectedAt = new Map(rows.map(({ peer, connected_at }) => [personId(peer.id), connected_at ?? undefined]));
   for (const person of demo.people) {
     if (!person.id.startsWith(AUTHOR_PREFIX)) continue;
     person.following = following.has(person.id);
     person.connected = connections.has(person.id);
     person.closeFriend = connections.get(person.id) ?? false;
+    // The chooser puts the newest connections first (lib/chat-candidates.ts).
+    const at = connectedAt.get(person.id);
+    if (person.connectedAt !== at) person.connectedAt = at;
   }
   void refreshPeerImages();
   void refreshPeerBackgrounds();
