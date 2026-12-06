@@ -9,8 +9,8 @@
 # `start` runs the command as a transient systemd user unit (socialhub-job-NAME) in the current
 # directory, so it is NOT a child of the chat: Claude Code's low-memory reaping of idle background
 # shells cannot stop it. Before the command starts, the unit waits (checking every 60 s) until the
-# dev server has at least --min-mem-gib GiB available (default 3), the host load guard
-# (OpenMates' host_load_guard.py, if present) reports no overload and, with --mac-testflight-idle,
+# dev server has at least --min-mem-gib GiB available (default 3) and memory pressure is low
+# (PSI some avg10 <= 10; CPU load is ignored, the heavy part runs elsewhere) and, with --mac-testflight-idle,
 # until no TestFlight build is running on the Mac. Output goes to .local/jobs/NAME.log in the main
 # checkout. The chat then runs `scripts/job.sh wait NAME` with Bash run_in_background (a tiny
 # process); if that waiter is reaped, the chat simply starts `wait` again, without asking anyone.
@@ -66,10 +66,9 @@ case "$action" in
         while :; do
           reason=""
           (( $(avail) >= min_mem )) || reason="dev server has $(avail) GiB available (< $min_mem GiB)"
-          # The dev host'"'"'s shared load gate (memory pressure, load), when installed.
-          guard="$HOME/projects/OpenMates/scripts/host_load_guard.py"
-          [[ -z "$reason" && -f "$guard" ]] && ! python3 -I -S "$guard" check >/dev/null 2>&1 \
-            && reason="the host load guard reports an overloaded host"
+          # Memory pressure (PSI "some avg10"): tasks stalled on memory more than 10 % of the time.
+          psi="$(awk -F"avg10=" "/^some/ { split(\$2, a, \" \"); printf \"%d\", a[1] }" /proc/pressure/memory 2>/dev/null || echo 0)"
+          [[ -z "$reason" ]] && (( ${psi:-0} > 10 )) && reason="memory pressure ${psi} % (> 10 %)"
           [[ -z "$reason" ]] && mac_busy && reason="a TestFlight build is running on the Mac"
           [[ -z "$reason" ]] && break
           [[ "$reason" != "$said" ]] && { echo "job: waiting: $reason ($(date -u +%T))"; said="$reason"; }
