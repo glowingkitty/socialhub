@@ -21,7 +21,11 @@ fn last(client: &mut Sdk, chat: &str) -> Value {
 fn mentions_travel_encrypted_in_direct_and_group_chats() {
     use socialhub_client_core::chat_messages::MessageAction;
 
-    let s = System::new();
+    // Group names go through the moderation check; the mock provider answers it.
+    let s = System::configured(|s| {
+        s.moderation.provider = "mock".into();
+        s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    });
     let mut alice = s.user("alice", true);
     let mut bob = s.user("bobby", true);
     let mut carol = s.user("carol", true);
