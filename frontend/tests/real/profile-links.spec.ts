@@ -130,6 +130,9 @@ test('profile link: a guest without an account and a signed-up person message at
   const top = page.locator('[data-component=LinkChatTop]').first();
   await expect(top).toContainText('wrote via your profile link', { timeout: 30_000 });
   await expect(top).toContainText('You haven’t met in person');
+  // The guest's name from their end-to-end encrypted card, not "Someone".
+  await expect(top).toContainText(guestName, { timeout: 60_000 });
+  await page.waitForFunction(() => document.getAnimations().every((animation) => animation.playState !== 'running'));
   await expect(page.locator('[data-component=MessageBubble]').filter({ hasText: 'climbing gym' }).first()).toBeVisible({ timeout: 60_000 });
   await page.screenshot({ path: test.info().outputPath('4-owner-two-actions.png') });
   captions.endStep('Marco gets a normal chat marked “via your profile link”, with two actions');

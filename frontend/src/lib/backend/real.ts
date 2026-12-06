@@ -118,8 +118,11 @@ const publicName = (id: string) => {
   const key = personId(id);
   return demo.people.find((p) => p.id === key && p.publicDirectory && !p.connected)?.name || requestNames.get(key);
 };
+// Names from end-to-end encrypted peer cards (social.names, from `peer_cards_sync`): a chat's
+// member list doesn't carry them, so someone who wrote through your profile link (not a
+// connection) would otherwise show as "Someone".
 const peerName = (person: CorePerson) =>
-  person.private_name || displayName(person.id, person.card_name || publicName(person.id) || person.username || person.group_name);
+  person.private_name || displayName(person.id, person.card_name || social.names[person.id] || publicName(person.id) || person.username || person.group_name);
 
 function displayPerson(person: CorePerson) {
   rememberIdentityKey(personId(person.id), person.signing_public_key);
@@ -1365,6 +1368,8 @@ const socialSource = {
     if (JSON.stringify(names) !== before) {
       social.names = names;
       await refreshConnections();
+      // Chat titles use the card names too (profile link chats).
+      void refreshChats().catch(() => {});
     }
     return names;
   },
