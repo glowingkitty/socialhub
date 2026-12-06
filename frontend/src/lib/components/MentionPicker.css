@@ -1,0 +1,76 @@
+.mention-picker[data-component="MentionPicker"] {
+  max-height: min(18rem, 42vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  margin-block-end: 0.45rem;
+  padding: 0.35rem;
+  border: 1px solid var(--line);
+  border-radius: 0.9rem;
+  background: var(--surface);
+  box-shadow: var(--button-shadow);
+}
+.mention-heading[data-component="MentionPicker"] {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.3rem 0.45rem 0.2rem;
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+.mention-heading svg { width: 0.9rem; height: 0.9rem; }
+.mention-option[data-component="MentionPicker"] {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 2.9rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.6rem;
+  cursor: pointer;
+  transition: background-color 120ms ease, transform 120ms ease;
+}
+.mention-option[data-component="MentionPicker"][aria-selected="true"],
+.mention-option[data-component="MentionPicker"]:hover { background: var(--surface-soft); }
+.mention-option[data-component="MentionPicker"]:active { transform: scale(0.98); }
+.mention-option.past[data-component="MentionPicker"] { opacity: 0.6; }
+.mention-mark[data-component="MentionPicker"] {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 0.55rem;
+  background: var(--surface-strong);
+  color: var(--accent);
+}
+.mention-option[data-kind="event"] .mention-mark { color: var(--ink); }
+.mention-mark svg { width: 1.1rem; height: 1.1rem; }
+.mention-text[data-component="MentionPicker"] { flex: 1; min-width: 0; }
+.mention-name, .mention-detail {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.mention-name { font-size: 0.92rem; font-weight: 600; }
+.mention-detail { font-size: 0.78rem; color: var(--muted); }
+.mention-badge[data-component="MentionPicker"] {
+  flex: none;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: var(--surface-strong);
+  color: var(--accent);
+}
+.mention-badge.past[data-component="MentionPicker"] { color: var(--muted); }
+.mention-empty[data-component="MentionPicker"] {
+  margin: 0;
+  padding: 0.6rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mention-option[data-component="MentionPicker"] { transition: none; }
+}

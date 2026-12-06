@@ -375,6 +375,34 @@ impl<T: Transport> Client<T> {
         self.send_chat_body(chat, body)
     }
 
+    /// A text message with any of: a reply, a link preview, space and event mentions
+    /// (docs/specs/chat-mentions.md). Mentions travel only inside the encrypted body; the ones
+    /// whose "@Name" isn't in the text are dropped.
+    pub fn send_chat_text(
+        &mut self,
+        chat: &str,
+        text: &str,
+        reply: Option<&str>,
+        preview: &Value,
+        mentions: &Value,
+    ) -> Result<Value> {
+        let mut body = json!({"text": text});
+        if !preview.is_null() {
+            let preview =
+                crate::link_preview::attached_to(text, preview).context("invalid_link_preview")?;
+            body["link_preview"] = json!(preview);
+        }
+        let mentions = crate::mentions::attached_to(text, mentions);
+        if !mentions.is_empty() {
+            body["mentions"] = json!(mentions);
+        }
+        if let Some(reply) = reply {
+            check_reply(&self.history(chat)?, reply)?;
+            body["reply_to"] = json!(reply);
+        }
+        self.send_chat_body(chat, body)
+    }
+
     pub fn message_action(&mut self, chat: &str, action: MessageAction) -> Result<Value> {
         if let MessageAction::CloseMedia { message } = &action {
             ensure!(

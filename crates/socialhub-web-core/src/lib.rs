@@ -932,6 +932,12 @@ impl<T: Transport + Clone> Session<T> {
                     message["link_preview"] = json!(socialhub_client_core::link_preview::attached_to(
                         message["text"].as_str().unwrap_or_default(), &message["body"]["link_preview"],
                     ));
+                    // Space and event mentions (docs/specs/chat-mentions.md): only those still
+                    // named in the (possibly edited) text.
+                    let mentions = socialhub_client_core::mentions::attached_to(
+                        message["text"].as_str().unwrap_or_default(), &message["body"]["mentions"],
+                    );
+                    message["mentions"] = if mentions.is_empty() { Value::Null } else { json!(mentions) };
                     message["reply_to"] = message["body"]["reply_to"].clone();
                     message["forwarded"] = message["body"]["forwarded"].clone();
                     message["message_request"] = message["body"]["message_request"].clone();
@@ -1252,6 +1258,8 @@ impl<T: Transport + Clone> Session<T> {
                     self.authed(|c| c.send_chat_sticker(id, &sticker_id, &alt))?
                 } else if let Some(bytes) = bytes {
                     self.authed(|c| c.send_chat_file(id, body, bytes, arg(args, "filename")?))?
+                } else if args["mentions"].is_array() {
+                    self.authed(|c| c.send_chat_text(id, body, args["reply_to"].as_str(), &args["link_preview"], &args["mentions"]))?
                 } else if !args["link_preview"].is_null() {
                     self.authed(|c| c.send_chat_link(id, body, args["reply_to"].as_str(), &args["link_preview"]))?
                 } else if let Some(reply) = args["reply_to"].as_str() {

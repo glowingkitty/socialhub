@@ -22,6 +22,7 @@ Status: ten-question interview completed. Last updated: 2026-10-20. Question 9 s
 | [Account recovery](account-recovery.md) | Auth review findings, recovery key, forgotten-password matrix and open decisions |
 | [Media](media.md) | Chunked, seekable, resumable E2EE images/videos for chats and private posts (implemented; analysis hook open) |
 | [Chat reminders](chat-reminders.md) | Manual and reply reminders on web (content-free Web Push, service worker) and Apple (local notifications); what the server learns |
+| [Space and event mentions in chats](chat-mentions.md) | "@" picker for spaces and events (yours first), the snapshot inside the encrypted message, cards in bubbles, "not available" for items the reader can't see |
 | [Stickers](stickers.md) | Private sticker libraries: built-in packs, own packs from images, Telegram import (Bot API helper, all three formats), sending, limits, legal. |
 | [Group chats](group-chats.md) | Creating and managing end-to-end encrypted groups (MLS epochs on every add/removal, sealed name and photo, admins, leaving, multi-device, guests text-only, limits) and what the server sees |
 | [Photos and videos in chats](chat-media.md) | Thumbnails and sizes made on the sender's device, each encrypted with its own key; bubble grid without layout jumps, upload progress and retry, the full-screen viewer with download/share, expiry |

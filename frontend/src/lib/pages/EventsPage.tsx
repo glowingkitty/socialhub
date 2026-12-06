@@ -22,6 +22,7 @@ import { postMedia } from "#lib/demo-post-store";
 import type { Post } from "#lib/types";
 import Icon from "#lib/components/Icon";
 import { sectionHref } from "#lib/navigation";
+import GatheringUnavailable from "#lib/components/GatheringUnavailable";
 import { panels, openPanel, closePanel } from "#lib/panels";
 import { goto } from "#lib/router";
 import { demo, ui, personById, saveDemo } from "#lib/demo";
@@ -171,6 +172,10 @@ export default function EventsPage({
     saveDemo();
     goto(sectionHref("spaces", { query: { panel: `space:${id}` } }));
   }
+
+  // Opened by id (a chat mention) but not in this account's list: say so instead of a list.
+  if (panel && initialSelectedId && !selected)
+    return <GatheringUnavailable kind="event" backLabel={backLabel} onBack={onClose || closePanel} />;
 
   return (
     <>

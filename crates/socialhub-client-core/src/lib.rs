@@ -30,6 +30,7 @@ pub mod link_preview;
 pub mod links;
 pub mod media;
 pub mod meeting_places;
+pub mod mentions;
 pub mod message_requests;
 pub mod notifications;
 /// Metadata removal and the AI marker for photos and videos (`socialhub-media-meta`).

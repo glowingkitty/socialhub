@@ -32,6 +32,7 @@ import {
 import "./SpacesPage.css";
 import Icon from "#lib/components/Icon";
 import { sectionHref } from "#lib/navigation";
+import GatheringUnavailable from "#lib/components/GatheringUnavailable";
 import { panels, openPanel, closePanel } from "#lib/panels";
 import { demo, ui, toggleSpace, personById, saveDemo } from "#lib/demo";
 import GatheringCard from "#lib/components/GatheringCard";
@@ -122,6 +123,10 @@ export default function SpacesPage({
     else demo.selectedSpace = id;
     saveDemo();
   }
+
+  // Opened by id (a chat mention) but not in this account's list: say so instead of a list.
+  if (panel && initialSelectedId && !selected)
+    return <GatheringUnavailable kind="space" backLabel={backLabel} onBack={onClose || closePanel} />;
 
   return (
     <>

@@ -78,7 +78,7 @@ import ChatFiles from "#lib/components/ChatFiles";
 import ChatCallButton from "#lib/components/ChatCallButton";
 import ChatInfo from "#lib/components/ChatInfo";
 import { blockFromChat, isBlocked, unblockPerson } from "#lib/blocks";
-import type { ChatMediaPolicy, LinkPreview, Message, MessageAction } from "#lib/types";
+import type { ChatMediaPolicy, LinkPreview, Message, MessageAction, MessageMention } from "#lib/types";
 import { applyFixtureMessageAction } from "#lib/fixture-messages";
 import { ChatMessageActions, ChatMessageDialog, MediaExpiryTile, Quote } from "#lib/components/ChatMessageActions";
 import { forgetChatMedia } from "#lib/chat-media";
@@ -321,17 +321,17 @@ export default function ChatsPage({
   }
 
   // A sticker is its own message; its text ("Sticker: …") is what chat previews show.
-  function send(text: string, sticker?: import("#lib/types").MessageSticker, linkPreview?: LinkPreview) {
+  function send(text: string, sticker?: import("#lib/types").MessageSticker, linkPreview?: LinkPreview, mentions?: MessageMention[]) {
     if (!selected) return;
-    appendFixtureMessage(selected, text, sticker, undefined, sticker ? undefined : state.reply?.id, linkPreview);
+    appendFixtureMessage(selected, text, sticker, undefined, sticker ? undefined : state.reply?.id, linkPreview, mentions);
     if (!sticker) state.reply = null;
     saveDemo();
   }
 
-  async function sendRemote(text: string, file?: File, linkPreview?: LinkPreview) {
+  async function sendRemote(text: string, file?: File, linkPreview?: LinkPreview, mentions?: MessageMention[]) {
     if (!selected || !remoteChats) return;
     try {
-      await remoteChats.send(selected.id, text, file, state.reply?.id, linkPreview);
+      await remoteChats.send(selected.id, text, file, state.reply?.id, linkPreview, mentions);
       state.reply = null;
     } catch (error) {
       notify(friendlyError(error, (error as Error).message));
@@ -509,6 +509,11 @@ export default function ChatsPage({
     } catch { notify("Couldn’t copy the message."); }
   }
   /** Someone's profile (the regular profile page): from a group message's name or photo, or group info. */
+  /** A space or event named in a message (docs/specs/chat-mentions.md). */
+  function openMention(mention: MessageMention) {
+    if (panel || inShell) openPanel({ kind: mention.kind, id: mention.id });
+    else void goto(sectionHref(mention.kind === "space" ? "spaces" : "events", { query: { panel: `${mention.kind}:${mention.id}` } }));
+  }
   function openPersonProfile(id: string) {
     if (panel || inShell) openPanel({ kind: "profile", id });
     else void goto(sectionHref("people", { query: { person: id, panel: `profile:${id}` } }));
@@ -1146,6 +1151,7 @@ export default function ChatsPage({
                         authorAvatar={author?.avatar}
                         authorColor={authorColors?.get(message.authorId)}
                         onAuthor={author ? () => openPersonProfile(message.authorId) : undefined}
+                        onMention={openMention}
                       ></MessageBubble>
                       {message.attachment && remoteChats ? (
                         <button className="button outline" onClick={() => {
@@ -1207,8 +1213,8 @@ export default function ChatsPage({
                         (error) => notify(friendlyError(error, "Couldn’t unblock them. Try again.")));
                     }}>Unblock</button>
                   </div>
-                ) : <MessageComposer onSend={(text, preview) =>
-                  remoteChats ? sendRemote(text, undefined, preview) : send(text, undefined, preview)}
+                ) : <MessageComposer mentions onSend={(text, preview, mentions) =>
+                  remoteChats ? sendRemote(text, undefined, preview, mentions) : send(text, undefined, preview, mentions)}
                   onSendFile={sendFiles} onSendVoice={sendVoice} voiceChat={{ id: selected.id, title: selected.title }}
                   mediaSettings={{ canExpire: !remoteChats || !!remoteChats.messageAction }}
                   prepareMedia={(file, progress) => prepareChatMedia([file], progress).then(([item]) => item)}
