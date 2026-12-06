@@ -9,9 +9,13 @@
 // without one, the receiver's automatic fallback.
 // Files: an icon for the type, the name and size, and Save or share (the system share sheet);
 // PDFs open in Quick Look (the system viewer); apps, scripts and archives warn first.
+// Media sync (docs/specs/media-sync.md): voice messages and files are kept on this device; one
+// whose server copy is gone shows "Not available on this device" with "Request from your other
+// device" (then "Requested · waiting for your other device"); an unknown sender's voice message
+// shows a download button instead of play and never loads by itself.
 //
-// Web counterparts: frontend/src/lib/components/ChatFiles.tsx (+ .css). The web has no
-// transcription (browsers' speech recognition sends audio away); it shows a note instead.
+// Web counterparts: frontend/src/lib/components/ChatFiles.tsx (+ .css), frontend/src/lib/media-sync.ts.
+// The web has no transcription (browsers' speech recognition sends audio away); it shows a note instead.
 import AVFoundation
 import Combine
 import QuickLook
@@ -115,6 +119,8 @@ struct VoiceMessageView: View {
     @State private var speed: Float = 1
     @State private var loading = false
     @State private var expired = false
+    /// Media sync: "unavailable" or "requested".
+    @State private var syncState: String?
     @State private var showAll = false
     @State private var finish = VoicePlayerFinish()
     private let tick = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
@@ -125,25 +131,38 @@ struct VoiceMessageView: View {
     private var bars: [Int] { (item.waveform?.isEmpty == false ? item.waveform : nil) ?? Array(repeating: 40, count: 48) }
     private var received: Bool { message.authorId != "me" }
     private var store: TranscriptStore { TranscriptStore.shared }
+    private var itemKey: String { MediaSyncLogic.itemKey(chat: chat.id, message: message.id, index: index) }
+    /// An unknown sender's voice message that isn't here yet: a download button, no autoload.
+    private var needsTap: Bool {
+        received && message.details?.expiry == nil && !model.mediaKnown(chat)
+            && !ChatMediaCache.shared.tapped.contains(itemKey)
+            && model.mediaStore.parts(chat.id, message.id, index).isEmpty
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             if expired {
-                Text("This voice message has expired. Voice messages and files in chats are kept for \(ChatMediaLogic.retentionDays) days.")
-                    .font(.lexend(12)).foregroundStyle(theme.muted)
+                // View-once and timed voice messages only.
+                Text("Media expired").font(.lexend(12)).foregroundStyle(theme.muted)
+            } else if let syncState {
+                ChatFileUnavailable(requested: syncState == "requested") { model.requestMedia(chat.id, message.id, index) }
             } else {
                 HStack(spacing: 8) {
-                    Button(action: toggle) {
+                    Button {
+                        if needsTap { model.allowMediaDownload(chat.id, message.id, index) }
+                        toggle()
+                    } label: {
                         ZStack {
                             Circle().fill(theme.accent)
                             if loading { ProgressView().tint(theme.inverse) }
+                            else if needsTap { Image(systemName: "arrow.down").font(.system(size: 15, weight: .semibold)).foregroundStyle(theme.inverse) }
                             else { Image(systemName: playing ? "pause.fill" : "play.fill").font(.system(size: 15)).foregroundStyle(theme.inverse) }
                         }
                         .frame(width: 38, height: 38)
                     }
                     .buttonStyle(.pressable)
-                    .accessibilityLabel(playing ? "Pause voice message" : "Play voice message")
-                    .accessibilityIdentifier("voice-play")
+                    .accessibilityLabel(needsTap ? "Download voice message" : playing ? "Pause voice message" : "Play voice message")
+                    .accessibilityIdentifier(needsTap ? "voice-download" : "voice-play")
                     waveform
                     Text(ChatMediaLogic.clock(playing || time > 0 ? time : duration))
                         .font(.lexend(11.2)).monospacedDigit().foregroundStyle(theme.muted)
@@ -181,7 +200,20 @@ struct VoiceMessageView: View {
         }
         .onDisappear { player?.stop(); playing = false; playback.paused(slot) }
         // Received without a transcript: transcribed on this device automatically (no tap).
-        .onAppear { model.ensureTranscript(for: message, index: index) }
+        // Never for an unknown sender's voice message nobody tapped (nothing decodes by itself).
+        .onAppear { if !needsTap { model.ensureTranscript(for: message, index: index) } }
+        // Requested: it arrived from another device (or was deleted here).
+        .task(id: ChatMediaCache.shared.revisions[itemKey] ?? 0) { await refreshSyncState() }
+    }
+
+    /// "Not available" / "Requested" from what is known about this item (no download).
+    private func refreshSyncState() async {
+        if model.mediaStore.isComplete(chat.id, message.id, index, kind: .audio) { syncState = nil; return }
+        if model.mediaStore.isRemoved(itemKey) || ChatMediaCache.shared.unavailable.contains(itemKey) {
+            syncState = await model.mediaRequested(chat.id, message.id, index) ? "requested" : "unavailable"
+        } else {
+            syncState = nil
+        }
     }
 
     /// The sender's 64 bars resampled to what fits (3 pt bars, 2 pt gaps), like the web. Drawing
@@ -316,7 +348,10 @@ struct VoiceMessageView: View {
             } catch {
                 playing = false
                 playback.paused(slot)
-                if ChatMediaLogic.isExpired(error) { expired = true } else { model.notify("The voice message couldn’t be played. Try again.") }
+                let next = await ChatMediaTile.state(for: error, chat: chat, message: message, index: index, model: model)
+                if next == "expired" { expired = true }
+                else if next == "unavailable" || next == "requested" { syncState = next }
+                else if next != "tap" { model.notify("The voice message couldn’t be played. Try again.") }
             }
         }
     }
@@ -350,11 +385,33 @@ struct FileRowView: View {
     @State private var busy = false
     @State private var warning = false
     @State private var preview: URL?
+    /// Media sync: "unavailable" or "requested".
+    @State private var syncState: String?
 
+    private var itemKey: String { MediaSyncLogic.itemKey(chat: chat.id, message: message.id, index: index) }
     private var name: String { item.filename ?? ChatMediaLogic.filename(message, index: index, mime: item.mime) }
     private var isPdf: Bool { ChatFilesLogic.isPdf(item) }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            row
+            if let syncState {
+                ChatFileUnavailable(requested: syncState == "requested") { model.requestMedia(chat.id, message.id, index) }
+            }
+        }
+        .task(id: ChatMediaCache.shared.revisions[itemKey] ?? 0) { await refreshSyncState() }
+    }
+
+    private func refreshSyncState() async {
+        if model.mediaStore.isComplete(chat.id, message.id, index, kind: .file) { syncState = nil; return }
+        if model.mediaStore.isRemoved(itemKey) || ChatMediaCache.shared.unavailable.contains(itemKey) {
+            syncState = await model.mediaRequested(chat.id, message.id, index) ? "requested" : "unavailable"
+        } else {
+            syncState = nil
+        }
+    }
+
+    private var row: some View {
         HStack(spacing: 10) {
             Button { if isPdf { open(preview: true) } } label: {
                 HStack(spacing: 10) {
@@ -404,19 +461,54 @@ struct FileRowView: View {
         .quickLookPreview($preview)
     }
 
-    /// Decrypt and name the file: Quick Look for a PDF, else the share sheet button.
+    /// Decrypt and name the file: Quick Look for a PDF, else the share sheet button. The tap is
+    /// also the download an unknown sender's file waits for.
     private func open(preview show: Bool) {
         busy = true
+        if message.authorId != "me", !model.mediaKnown(chat) { ChatMediaCache.shared.tapped.insert(itemKey) }
         Task { @MainActor in
             defer { busy = false }
             do {
                 let url = try await model.chatMediaExport(chat, message, index: index)
                 if show { preview = url } else { exportURL = url }
             } catch {
-                model.notify(ChatMediaLogic.isExpired(error) ? "“\(name)” has expired. Files in chats are kept for \(ChatMediaLogic.retentionDays) days."
-                             : "“\(name)” couldn’t be downloaded. Try again.")
+                let next = await ChatMediaTile.state(for: error, chat: chat, message: message, index: index, model: model)
+                if next == "unavailable" || next == "requested" {
+                    syncState = next
+                } else {
+                    model.notify(next == "expired" ? "“\(name)” has expired." : "“\(name)” couldn’t be downloaded. Try again.")
+                }
             }
         }
+    }
+}
+
+/// A voice message or file that isn't on this device and gone from the server
+/// (docs/specs/media-sync.md §4): never "expired".
+struct ChatFileUnavailable: View {
+    @Environment(\.theme) private var theme
+    let requested: Bool
+    let request: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(MediaSyncLogic.Copy.notAvailable).font(.lexend(12.8, .semibold)).foregroundStyle(theme.ink)
+                .accessibilityIdentifier("chat-file-not-available")
+            if requested {
+                Text(MediaSyncLogic.Copy.requested).font(.lexend(12)).foregroundStyle(theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("chat-file-requested")
+            } else {
+                Button(action: request) {
+                    Text(MediaSyncLogic.Copy.request).font(.lexend(12, .semibold)).foregroundStyle(theme.inverse)
+                        .padding(.horizontal, 12).padding(.vertical, 7)
+                        .background(Capsule().fill(theme.accent))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("chat-file-request")
+            }
+        }
+        .accessibilityElement(children: .contain)
     }
 }
 

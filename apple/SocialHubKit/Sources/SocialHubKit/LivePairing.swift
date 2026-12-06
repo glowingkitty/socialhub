@@ -46,6 +46,7 @@ extension LiveSession {
         let status = try await call("pairing_finish", ["password": .string(UUID().uuidString + UUID().uuidString)])
         adopt(CoreStatus(status))
         guard isSignedIn else { throw CoreError("pairing_failed") }
+        newDeviceSignIn = true
         // The account's private name, about and pictures on this new device (a paired watch
         // showed the username and an initial).
         await refreshOwnInterests()

@@ -1,9 +1,14 @@
 // Photos and videos in chats (docs/specs/chat-media.md): sending (prepared on this device with
 // the post pipeline, a pending bubble with progress and Retry), the decrypted sizes for bubbles and
-// the viewer (cached in memory; expired media reported), and saving or sharing the full file.
+// the viewer, and saving or sharing the full file. Sizes are read from this device's media store
+// first (ChatMediaStore.swift, docs/specs/media-sync.md), then memory, then the core; what the
+// core decrypts is kept in the store. The sender's prepared sizes move into the store after
+// sending (they were deleted before, so every relaunch downloaded again until the server's copy
+// expired: the grey "Expired" photo of 6 Dec 2026).
 //
 // Web counterparts: frontend/src/lib/pages/ChatsPage.tsx (sendFiles, upload), frontend/src/lib/
-// chat-media.ts (prepareChatMedia, chatMediaUrl, downloadChatMedia, shareChatMedia)
+// chat-media.ts (prepareChatMedia, chatMediaUrl, downloadChatMedia, shareChatMedia),
+// frontend/src/lib/media-store.ts
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -15,7 +20,8 @@ import os
 /// Send failures (error codes only, never content) for Console and sysdiagnose.
 private let chatSendLog = Logger(subsystem: "dev.socialhub.app", category: "chat-send")
 
-/// The sizes decrypted so far (memory only) and media that expired on the server.
+/// Small sizes decrypted in this launch (memory; the store keeps them across launches), view-once
+/// and timed media that expired, and the media sync states per item (`chat/message/index`).
 @MainActor
 @Observable
 final class ChatMediaCache {
@@ -23,6 +29,34 @@ final class ChatMediaCache {
     var data: [String: Data] = [:]
     var expired: Set<String> = []
     var failed: Set<String> = []
+    /// Not on this device and the server copy is gone: "Not available on this device".
+    var unavailable: Set<String> = []
+    /// Asked the account's other devices: "Requested · waiting for your other device".
+    var requested: Set<String> = []
+    /// Unknown senders' items the person chose to download ("Tap to download").
+    var tapped: Set<String> = []
+    /// Bumped per item when it arrived, was requested or was deleted here: its views reload.
+    var revisions: [String: Int] = [:]
+
+    func bump(_ item: String) { revisions[item, default: 0] += 1 }
+    /// Signed out or deleted: nothing of the account's media stays in memory.
+    func forgetAll() {
+        data = [:]; expired = []; failed = []; unavailable = []; requested = []; tapped = []
+        revisions = revisions.mapValues { $0 + 1 }
+    }
+    /// Every needed size is in the store now (downloaded, refilled, or the demo's answer).
+    func arrive(_ item: String) {
+        unavailable.remove(item)
+        requested.remove(item)
+        failed = failed.filter { !$0.hasPrefix(item + "/") }
+        bump(item)
+    }
+    /// Deleted on this device (Storage & data).
+    func removed(_ item: String) {
+        data = data.filter { !$0.key.hasPrefix(item + "/") }
+        unavailable.insert(item)
+        bump(item)
+    }
     /// Prepared items of the sender's own messages still sending (Retry), by pending message id.
     var sending: [String: (chatId: String, text: String, items: [(PreparedPostMedia, blur: String?, filename: String?)],
                            attachments: [ChatFileUpload], expiry: ChatMediaPolicy?, replyTo: String?)] = [:]
@@ -221,21 +255,11 @@ extension AppModel {
                     $0.upload = MessageUpload(phase: total > 0 && done >= total ? .sending : .uploading, done: done, total: total)
                 }
             }
-            // Keep showing this device's copies for the sent message (no second decrypt).
-            for (index, item) in job.items.enumerated() {
-                for part in job.expiry == nil ? [ChatMediaLogic.Part.thumb, .feed, .poster] : [] {
-                    let piece: PreparedPart = part == .thumb ? .thumb : part == .full ? .full : part == .poster && item.0.hasPoster ? .poster : .feed
-                    let file = chatMediaDrafts.exists(item.0, piece) ? piece : .thumb
-                    if let data = try? chatMediaDrafts.data(item.0, file) {
-                        ChatMediaCache.shared.data[ChatMediaCache.key(job.chatId, id, index, part)] = data
-                    }
-                }
-                chatMediaDrafts.remove(item.0.id)
-            }
-            // Voice messages and files: keep this device's bytes for the sent message.
-            for (offset, item) in job.attachments.enumerated() {
-                ChatMediaCache.shared.data[ChatMediaCache.key(job.chatId, id, job.items.count + offset, .full)] = item.data
-            }
+            // The sender keeps its original (docs/specs/media-sync.md): the prepared sizes and the
+            // voice/file bytes move into this device's media store under the real message id,
+            // then they are acknowledged. View-once and timed media are never kept.
+            await keepSentMedia(job.chatId, message: id, items: job.items.map(\.0), attachments: job.attachments,
+                                keep: job.expiry == nil)
             ChatMediaCache.shared.sending[pendingId] = nil
             removeMessage(job.chatId, pendingId)
             mirrorLive()
@@ -248,27 +272,122 @@ extension AppModel {
         }
     }
 
-    /// One size of a chat photo or video: this device's file, the demo folder, or the core
-    /// (decrypted, cached in memory). Throws when expired (`410`).
+    /// One size of a chat photo, video, voice message or file: this device's pending file or the
+    /// demo folder, the media store, memory, or the core (decrypted, then kept in the store).
+    /// Throws `tap_to_download` for an unknown sender's media nobody tapped yet, and the core's
+    /// error (`410`/`404`: not available any more) when the server copy is gone.
     func chatMediaData(_ chat: Conversation, _ message: Message, index: Int, part: ChatMediaLogic.Part) async throws -> Data {
         if let expiry = message.details?.expiry, message.upload == nil {
             guard expiry.status == .opened, !expiry.expired(at: Date()) else { throw CoreError("410: expired") }
         }
         guard let item = message.media?[safe: index] else { throw CoreError("404: media_not_found") }
+        let itemKey = MediaSyncLogic.itemKey(chat: chat.id, message: message.id, index: index)
+        // View-once and timed media are never kept; everything else is.
+        let keeps = message.details?.expiry == nil && message.upload == nil
+        let store = mediaStore
+        let stored = keeps ? store.parts(chat.id, message.id, index) : []
+        // Unknown senders: nothing is fetched or decoded without a tap (docs/specs/media-sync.md §1).
+        if keeps, stored.isEmpty, message.authorId != "me", !mediaKnown(chat), !ChatMediaCache.shared.tapped.contains(itemKey) {
+            throw CoreError("tap_to_download")
+        }
         if let url = ChatMediaLogic.localURL(item, part, storedIn: chatMediaFolder) {
             return try await Task.detached { try Data(contentsOf: url) }.value
         }
         let key = ChatMediaCache.key(chat.id, message.id, index, part)
         if let data = ChatMediaCache.shared.data[key] { return data }
-        guard let live = guest.live else { throw CoreError("404: media_not_found") }
+        if keeps, !stored.isEmpty {
+            let kind = item.kind
+            if let data = await Task.detached(priority: .userInitiated, operation: {
+                store.read(chat.id, message.id, index, part, kind: kind)
+            }).value {
+                if part != .full { ChatMediaCache.shared.data[key] = data }
+                return data
+            }
+        }
+        // Deleted on this device: not fetched again until "Request from your other device".
+        if keeps, store.isRemoved(itemKey) { throw CoreError("404: removed_on_this_device") }
+        // The fixture demo: only its media sync fixtures have a stand-in server.
+        guard guest.live != nil || MediaSyncDemo.isDemoMessage(message.id) else { throw CoreError("404: media_not_found") }
         do {
-            let data = try await live.chatMedia(chat.id, message: message.id, index: index, part: part)
-            if message.details?.expiry == nil { ChatMediaCache.shared.data[key] = data }
+            let data: Data
+            if let live = guest.live {
+                data = try await live.chatMedia(chat.id, message: message.id, index: index, part: part)
+            } else {
+                data = try await demoMediaFetch(chat.id, message.id, index, part)
+            }
+            if keeps {
+                if part != .full { ChatMediaCache.shared.data[key] = data }
+                await storeMediaPart(data, chat: chat.id, message: message.id, index: index, part: part,
+                                     kind: item.kind, at: message.sentAt ?? Date())
+            }
             ChatMediaCache.shared.failed.remove(key)
             return data
         } catch {
-            if ChatMediaLogic.isExpired(error) { ChatMediaCache.shared.expired.insert(key) } else { ChatMediaCache.shared.failed.insert(key) }
+            if !keeps, ChatMediaLogic.isExpired(error) {
+                ChatMediaCache.shared.expired.insert(key)
+            } else if keeps, MediaSyncLogic.isGone(error) {
+                ChatMediaCache.shared.unavailable.insert(itemKey)
+            } else {
+                ChatMediaCache.shared.failed.insert(key)
+            }
             throw error
+        }
+    }
+
+    /// The sender's prepared sizes and attachments into the store (or, for view-once and timed
+    /// media, deleted as before), then acknowledged.
+    private func keepSentMedia(_ chatId: String, message id: String, items: [PreparedPostMedia],
+                               attachments: [ChatFileUpload], keep: Bool) async {
+        let files = chatMediaDrafts
+        let store = mediaStore
+        let now = Date()
+        let kept = await Task.detached(priority: .utility) { () -> [Int] in
+            var complete: [Int] = []
+            for (index, prepared) in items.enumerated() {
+                defer { files.remove(prepared.id) }
+                guard keep else { continue }
+                let kind: ChatMedia.Kind = prepared.kind == .video ? .video : .image
+                // Copies of the thumb (a missing feed or poster) before the thumb itself moves.
+                var pieces: [(ChatMediaLogic.Part, PreparedPart)] = [(.feed, files.exists(prepared, .feed) ? .feed : .thumb)]
+                if kind == .video { pieces.append((.poster, prepared.hasPoster ? .poster : .thumb)) }
+                pieces += [(.thumb, .thumb), (.full, .full)]
+                var ok = true
+                for (part, piece) in pieces {
+                    let source = files.url(prepared, piece)
+                    do {
+                        // The thumb stands in for a missing feed or poster: copied, not moved.
+                        if piece == .thumb && part != .thumb {
+                            try store.write(try Data(contentsOf: source), chat: chatId, message: id, index: index,
+                                            part: part, kind: kind, at: now)
+                        } else {
+                            try store.move(source, chat: chatId, message: id, index: index, part: part, kind: kind, at: now)
+                        }
+                    } catch {
+                        ok = false
+                    }
+                }
+                if ok { complete.append(index) }
+            }
+            guard keep else { return complete }
+            for (offset, item) in attachments.enumerated() {
+                let index = items.count + offset
+                let kind: ChatMedia.Kind = item.kind == .audio ? .audio : .file
+                if (try? store.write(item.data, chat: chatId, message: id, index: index, part: .full, kind: kind, at: now)) != nil {
+                    complete.append(index)
+                }
+            }
+            return complete
+        }.value
+        guard !kept.isEmpty else { return }
+        mediaSync.storeRevision += 1
+        guard let live = guest.live, live.isSignedIn else { return }
+        Task { @MainActor [weak self] in
+            for index in kept {
+                // The message must be in the local history first (it is, once the send finished).
+                if (try? await live.mediaAck(chat: chatId, message: id, index: index)) != nil {
+                    self?.mediaStore.markAcked(MediaSyncLogic.itemKey(chat: chatId, message: id, index: index))
+                }
+            }
         }
     }
 
@@ -276,12 +395,7 @@ extension AppModel {
     /// Save Video to Photos, Save to Files, AirDrop …).
     func chatMediaExport(_ chat: Conversation, _ message: Message, index: Int) async throws -> URL {
         guard message.details?.expiry == nil else { throw CoreError("media_export_unavailable") }
-        let data: Data
-        if let live = guest.live, message.upload == nil {
-            data = try await live.chatMedia(chat.id, message: message.id, index: index, part: .full)
-        } else {
-            data = try await chatMediaData(chat, message, index: index, part: .full)
-        }
+        let data = try await chatMediaData(chat, message, index: index, part: .full)
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("ChatMediaExport-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let url = folder.appendingPathComponent(ChatMediaLogic.filename(message, index: index))

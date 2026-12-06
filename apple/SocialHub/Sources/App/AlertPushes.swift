@@ -329,6 +329,8 @@ final class SocialHubAppDelegate: NSObject, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool {
         // Become the delegate before a launch-by-tap response is delivered.
         UNUserNotificationCenter.current().delegate = AlertPushes.shared
+        // Media sync's background app refresh: registered before launching finishes.
+        MediaSyncBackground.shared.register()
         return true
     }
 

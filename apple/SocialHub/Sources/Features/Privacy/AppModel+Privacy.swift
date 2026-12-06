@@ -87,6 +87,10 @@ extension AppModel {
         Task { await LiveContactPhotoCache.shared.clear() }
         try? postMedia.reset()
         try? repository.reset()
+        // Chat media kept on this device (docs/specs/media-sync.md): files, index and states.
+        mediaStore.removeAll()
+        mediaSync.transfer = nil
+        ChatMediaCache.shared.forgetAll()
         if let support = Self.applicationSupport {
             DeviceWipe.wipe(applicationSupport: support, temporary: FileManager.default.temporaryDirectory)
         } else {

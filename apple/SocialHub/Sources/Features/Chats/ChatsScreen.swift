@@ -6,10 +6,12 @@
 // active filter shows "Filtered: … · Clear" above the list and a count on the filter button
 // (Shell/FloatingButtons.swift). The add button opens the "Say hello to someone" chooser.
 // Chat list actions: swipe rows (ChatSwipeRow), the "⋯" / long-press menu,
-// delete/mute/remind dialogs, pinned first, "Archived chats".
+// delete/mute/remind dialogs, pinned first, "Archived chats". On a new device the transfer banner
+// "Transferring chats and media from your other device · 34 %" sits at the top (media sync).
 //
 // Web counterparts: frontend/src/lib/pages/ChatsPage.tsx, ChatsPage.css,
-// frontend/src/lib/chat-filter.ts, frontend/src/lib/components/ChatListItem.tsx, ChatListItem.css
+// frontend/src/lib/chat-filter.ts, frontend/src/lib/components/ChatListItem.tsx, ChatListItem.css,
+// frontend/src/lib/components/MediaTransferBanner.tsx (transfer banner)
 // (filter panel: Common/FilterPanel.swift ↔ components/FilterPanel.tsx, FilterPanel.css)
 import SwiftUI
 import SocialHubKit
@@ -54,6 +56,8 @@ struct ChatsScreen: View {
         ZStack(alignment: .bottomLeading) {
             SectionScroll(identifier: "chats-list", topGap: large ? 0 : 9) {
                 VStack(spacing: 0) {
+                    // A new device or reinstall: the transfer from the other device (media sync).
+                    if let transfer = model.mediaSync.transfer, transfer.active { MediaTransferBanner(status: transfer) }
                     listHeading
                     filteredHint
                     archiveBar
@@ -372,6 +376,38 @@ struct ChatsScreen: View {
 // MARK: - List item
 
 /// One conversation card (web `ChatListItem`).
+/// The new device's transfer (docs/specs/media-sync.md §3): text and a progress bar; it carries
+/// on in the background and goes when the core says the transfer is done.
+struct MediaTransferBanner: View {
+    @Environment(\.theme) private var theme
+    let status: MediaTransferStatus
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(status.text).font(.lexend(13.6, .medium)).foregroundStyle(theme.ink)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("media-transfer-text")
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(theme.line)
+                    Capsule().fill(theme.accent).frame(width: max(6, proxy.size.width * CGFloat(status.percent) / 100))
+                }
+            }
+            .frame(height: 6)
+            .accessibilityHidden(true)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+        .padding(.bottom, 12)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(status.text)
+        .accessibilityValue("\(status.percent) percent")
+        .accessibilityIdentifier("media-transfer-banner")
+    }
+}
+
 struct ChatListItem: View {
     @Environment(\.theme) private var theme
     @Environment(AppModel.self) private var model

@@ -205,6 +205,20 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Media sync (6 Dec 2026, docs/specs/media-sync.md, mirrors web `media-sync.spec.ts` and
+  `settings-menu.spec.ts`). New: kit `MediaSyncLogicTests` (paths, needed/read/refill order,
+  known senders, gone errors, settings defaults and storage, usage, copy), `LiveMediaSyncTests`
+  (core op arguments and results through a stubbed bridge: policy, items, ack, request, requests,
+  refill, history, transfer), `MediaSyncDemoTests` (the web's demo seeds and stand-in server);
+  changed `SettingsGroupsTests` (Storage & data before Data). UI `MediaSyncUITests` (not available
+  → request → requested → photo; unknown sender tap; Storage & data defaults, notes, usage, delete
+  file and chat with confirmation; transfer banner), screenshots
+  `<device>-<appearance>-chat-media-not-available`, `-chat-media-requested`,
+  `-chat-media-unknown-sender`, `-settings-storage`, `-chats-media-transfer` (web reference states
+  still to add in `frontend/scripts/apple-reference.mjs`); changed `ChatMediaUITests` ("Kept in the
+  chat"), `SettingsMenuUITests`, `ShellUITests` (storage group). Kit and kit tests compiled on
+  Linux (`swift build --build-tests`; `swift test` crashes at test discovery on Linux, existing),
+  app and UI test files syntax-checked (`swiftc -parse`) only. No Apple tests on the Mac.
 - Disappearing messages for whole chats (6 Dec 2026, docs/specs/disappearing-messages.md, mirrors
   web `disappearing.spec.ts`). New: kit `DisappearingTests` (options and labels, top line, system
   lines, "Disappears in …", who may change it, demo change/stamp/prune, refused values and
@@ -2974,6 +2988,51 @@ chat · <time>" (kit `GroupEvent.Kind.cleared`, `GroupChats.systemText`), decryp
 cleared messages dropped from memory (`ChatMediaCache.prune`, web `pruneChatMedia`), the demo
 leaves the same line. Parity pass against web `ChatMessageActions.tsx`, `ChatsPage.tsx`,
 `group-chats.ts`: no differences besides the platform dialog chrome (sheet on Apple, modal on web).
+
+## Media sync (6 Dec 2026)
+
+Same contract as web (docs/specs/media-sync.md); the native app keeps every kind of chat media.
+- `ChatMediaStore` (Application Support/SocialHub/ChatMedia, file protection "until first unlock",
+  excluded from backup, `index.json`): every decrypted size of photos, videos, voice messages and
+  files. Read first by `chatMediaData`; the sender's prepared sizes move in after sending and are
+  acknowledged.
+- `AppModel+MediaSync`: a pass after new messages (2 s debounce) and every 30 s while active, and
+  a `BGAppRefreshTask` (`dev.socialhub.app.media-sync`, iPhone/iPad): registers the device
+  (`media_device_seen`), applies refills, downloads new items the core's `media_policy` allows
+  (settings × `NWPathMonitor` network, known senders only, two at a time, view-once/timed skipped),
+  acknowledges (`media_ack`) only once every needed size is stored, answers other devices'
+  `media_requests` with `media_refill` (thumb/feed/poster first, full last), exports and imports
+  history, and drives the transfer after a log in, pairing or passkey log in when the account has
+  another native device (`media_transfer_start/status/finish`).
+- Bubbles: normal media never says "Expired": "Not available on this device" with "Request from
+  your other device", then "Requested · waiting for your other device". View-once and timed media
+  keep "Viewed" / "Media expired". Unknown senders: blurred preview with "Tap to download";
+  voice messages and files a download button. Composer: "Kept in the chat" (was "Kept for 7 days").
+- Settings → Storage & data (before Data: export and import): auto-download per type for Wi-Fi
+  and Mobile data (defaults: voice and photos always, videos and files on Wi-Fi), "Files over 100
+  MB always wait for a tap.", "Media from people you haven’t accepted never downloads by itself.",
+  "These choices are for this device."; "Storage on this device": "<size> used by N files", per
+  chat with "Delete media in this chat" (confirmation "Delete media in this chat?"), largest files
+  with Delete; "Deleting only frees space on this device. It never affects other people or your
+  other devices." Deleted items don't download again by themselves.
+- Chats: "Transferring chats and media from your other device · N %" at the top while a transfer
+  runs.
+- Demo: `-SHMediaSyncPreview` (web `?media-demo=native`, the same seeds in kit `MediaSyncDemo`,
+  pictures drawn by the app's own code), `-SHMediaTransferPreview` (banner at 34 %).
+
+Parity pass against web `StorageAndData.tsx`, `StorageSettings.tsx`, `AutoDownloadSettings.tsx`,
+`ChatMediaGrid.tsx`, `media-sync.ts`, `demo-media-sync.ts`. Differences:
+- Web keeps photos only (browser storage) and says "Open on your phone" for the rest; the app keeps
+  all kinds and asks "Request from your other device" (allowed: browser storage).
+- The per-chat delete confirmation sits inside the settings card instead of a modal (custom UI
+  primitives; same copy and buttons).
+- Background download (iPhone/iPad background refresh) has no web counterpart (allowed: platform).
+- Demo states start with a launch argument instead of a URL parameter (allowed: URL routing).
+- Known chats still load thumbnails lazily on screen as before; the auto-download policy applies
+  to the background pass and the tap rule to unknown senders, like web.
+- Not done: removing stored files of messages deleted later (the store keeps them until the chat's
+  media is deleted or sign-out); the five web reference states in
+  `frontend/scripts/apple-reference.mjs` (frontend/ was out of scope).
 
 ## Pending web changes
 

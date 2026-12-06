@@ -23,7 +23,7 @@ final class ChatMediaUITests: SocialHubUITestCase {
         app.buttons["attach-media"].tap()
         waitFor(app.descendants(matching: .any)["chat-media-composer"])
         waitFor(app.buttons["Preview attachment 3"])
-        waitFor(app.staticTexts["Kept for 7 days"])
+        waitFor(app.staticTexts["Kept in the chat"])
         let field = app.descendants(matching: .any)["chat-media-caption"]
         field.tap()
         typeText(into: field, caption)
@@ -85,7 +85,7 @@ final class ChatMediaUITests: SocialHubUITestCase {
             let caption = app.descendants(matching: .any)["chat-media-caption"]
             caption.tap()
             typeText(into: caption, "A colour study from my sketchbook.")
-            waitFor(app.staticTexts["Kept for 7 days"])
+            waitFor(app.staticTexts["Kept in the chat"])
             snapshot(app, "\(device)-\(appearance)-chat-media-composer")
             app.buttons["Crop and rotate"].tap()
             waitFor(app.buttons["Done"])

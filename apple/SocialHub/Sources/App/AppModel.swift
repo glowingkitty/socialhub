@@ -78,6 +78,10 @@ final class AppModel: DemoStateHolder {
     /// The voice message being recorded, kept at app level so it runs on while you move around
     /// (Features/Chats/VoiceSession.swift; web voice-session.ts).
     let voice: VoiceSession
+    /// Chat media kept on this device and the media sync state (docs/specs/media-sync.md;
+    /// Features/Chats/ChatMediaStore.swift, AppModel+MediaSync.swift).
+    let mediaStore: ChatMediaStore
+    let mediaSync = MediaSyncState()
     /// Bumped when the draft was discarded elsewhere (signed out): open composers clear.
     var postDraftDiscarded = 0
     /// Bumped when a live post's feed size, full photo or video arrived (images reload).
@@ -278,6 +282,7 @@ final class AppModel: DemoStateHolder {
         let draft = DataMode.live && !testing ? PostDraftStore.standard() : PostDraftStore.temporary()
         draft.pruneOrphans()
         self.postDraft = draft
+        self.mediaStore = ChatMediaStore.standard(live: DataMode.live && !testing)
         let voiceFolder = DataMode.live && !testing ? Self.applicationSupport?.appendingPathComponent("VoiceDrafts", isDirectory: true) : nil
         self.voice = VoiceSession(folder: voiceFolder ?? FileManager.default.temporaryDirectory
             .appendingPathComponent("SocialHubVoiceDrafts-" + UUID().uuidString, isDirectory: true))
@@ -320,6 +325,8 @@ final class AppModel: DemoStateHolder {
         }
         await loadLiveContacts()
         mirrorLive()
+        // Media sync: register this device, keep media on arrival, serve the other devices.
+        startMediaSync()
     }
 
     /// Adds a passkey to the account through the OS passkey sheet (web AccountGate "Add a passkey").
@@ -381,6 +388,8 @@ final class AppModel: DemoStateHolder {
         for id in added { retryAfterEnrollment(in: id) }
         syncRequestChats()
         loadLiveMedia()
+        // New messages may carry media: download what the settings allow (docs/specs/media-sync.md).
+        scheduleMediaPass()
     }
 
     func markPostPublished(_ id: String) {

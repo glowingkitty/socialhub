@@ -1,12 +1,15 @@
 // Photos and videos in chats (docs/specs/chat-media.md): the bubble grid (final shape at once,
 // the blurred preview until the decrypted thumb arrives, play icon and duration on videos, "+N",
-// upload progress and "Not sent · Retry", "Expired" with the 7-day note) and the full-screen
-// viewer (pinch and double-tap zoom, swipe up and down through every photo and video of the chat;
+// upload progress and "Not sent · Retry"; media sync, docs/specs/media-sync.md: "Not available on
+// this device" with "Request from your other device", then "Requested · waiting for your other
+// device"; an unknown sender's photo or video blurred with "Tap to download"; view-once and timed
+// media keep "Expired") and the full-screen viewer (pinch and double-tap zoom, swipe up and down through every photo and video of the chat;
 // past either end or a swipe to the right closes it, like the post viewer; videos play with sound,
 // and the share sheet with Save Image/Video to Photos and Save to Files).
 //
 // Web counterparts: frontend/src/lib/components/ChatMediaGrid.tsx (+ .css),
-// frontend/src/lib/components/ChatMediaViewer.tsx (+ .css, PostMediaViewer.css)
+// frontend/src/lib/components/ChatMediaViewer.tsx (+ .css, PostMediaViewer.css),
+// frontend/src/lib/media-sync.ts (copy)
 import AVKit
 import SwiftUI
 import SocialHubKit
@@ -108,6 +111,9 @@ struct ChatMediaTile: View {
 
     private var item: ChatMedia? { message.media?[safe: index] }
 
+    private var itemKey: String { MediaSyncLogic.itemKey(chat: chat.id, message: message.id, index: index) }
+    private var cache: ChatMediaCache { ChatMediaCache.shared }
+
     var body: some View {
         Group {
             if state == "expired" {
@@ -115,6 +121,16 @@ struct ChatMediaTile: View {
                     .frame(maxWidth: .infinity, minHeight: 96, maxHeight: .infinity)
                     .background(theme.surfaceStrong)
                     .accessibilityLabel("\(label), expired")
+            } else if state == "unavailable" || state == "requested" {
+                ChatMediaUnavailable(blur: item?.blur, requested: state == "requested", compact: tileSize.width < 150) {
+                    model.requestMedia(chat.id, message.id, index)
+                }
+                .accessibilityIdentifier(identifier.map { "\($0)-unavailable" } ?? "chat-media-unavailable-\(index)")
+            } else if state == "tap" {
+                Button { model.allowMediaDownload(chat.id, message.id, index) } label: { tapContent }
+                    .buttonStyle(.pressableFlat)
+                    .accessibilityLabel("\(label). \(MediaSyncLogic.Copy.tapToDownload)")
+                    .accessibilityIdentifier("chat-media-tap-\(index)")
             } else {
                 Button(action: open) { content }
                     .buttonStyle(.pressableFlat)
@@ -125,9 +141,35 @@ struct ChatMediaTile: View {
             }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { tileSize = $0 }
-        .task(id: "\(message.id)/\(index)/\(requestedPixels)/\(preferredPart.rawValue)/\(item?.local?["thumb"] ?? "")") {
+        .task(id: "\(message.id)/\(index)/\(requestedPixels)/\(preferredPart.rawValue)/\(item?.local?["thumb"] ?? "")/\(cache.revisions[itemKey] ?? 0)") {
             await load()
         }
+    }
+
+    /// An unknown sender's photo or video: only the blurred preview inside the message, the size
+    /// and "Tap to download" (docs/specs/media-sync.md §1).
+    private var tapContent: some View {
+        ZStack {
+            theme.surfaceStrong
+            if let blur = PlatformImage.image(ChatMediaImaging.data(item?.blur)) {
+                blur.resizable().aspectRatio(contentMode: .fill).blur(radius: 14)
+            }
+            VStack(spacing: 4) {
+                HStack(spacing: 6) {
+                    Image(systemName: "arrow.down").font(.system(size: 13, weight: .semibold))
+                    Text(MediaSyncLogic.Copy.tapToDownload).font(.lexend(12.8, .semibold))
+                }
+                if let size = item?.size, size > 0 {
+                    Text(MediaSyncLogic.format(size)).font(.lexend(11)).opacity(0.85)
+                }
+            }
+            .foregroundStyle(.white)
+            .padding(.horizontal, 12).padding(.vertical, 7)
+            .background(Capsule().fill(.black.opacity(0.5)))
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .clipped()
+        .contentShape(Rectangle())
     }
 
     private var label: String {
@@ -189,6 +231,8 @@ struct ChatMediaTile: View {
         if item?.kind == .image, item?.local?["full"] != nil || item?.stored?["full"] != nil || ChatMediaCache.shared.data[full] != nil {
             return .full
         }
+        // Kept on this device: the stored feed (or full) at once, no network.
+        if item?.kind == .image, message.upload == nil, model.mediaStore.has(chat.id, message.id, index, .feed) { return .feed }
         let rasterRatio = item.map { Double(max($0.width, $0.height)) / Double(max(1, min($0.width, $0.height))) } ?? 1
         let extra = (message.media?.count ?? 1) > 1 ? rasterRatio : 1
         return Double(requestedPixels) * extra > Double(PostImageVariant.thumb.maxEdge) ? .feed : .thumb
@@ -217,8 +261,72 @@ struct ChatMediaTile: View {
             guard !Task.isCancelled else { return }
             withAnimation(reduced ? nil : .easeOut(duration: 0.25)) { thumb = decoded.image; state = "ready" }
         } catch {
-            if !Task.isCancelled { state = ChatMediaLogic.isExpired(error) ? "expired" : "failed" }
+            guard !Task.isCancelled else { return }
+            state = await Self.state(for: error, chat: chat, message: message, index: index, model: model)
         }
+    }
+
+    /// The tile's state after a failed load: view-once/timed media "expired"; kept media gone from
+    /// the server "unavailable" (or "requested"); an unknown sender's "tap"; else "failed" (retry).
+    static func state(for error: Error, chat: Conversation, message: Message, index: Int, model: AppModel) async -> String {
+        if CoreErrors.code(error) == "tap_to_download" { return "tap" }
+        if message.details?.expiry != nil { return ChatMediaLogic.isExpired(error) ? "expired" : "failed" }
+        guard MediaSyncLogic.isGone(error) else { return "failed" }
+        return await model.mediaRequested(chat.id, message.id, index) ? "requested" : "unavailable"
+    }
+}
+
+/// Not on this device and gone from the server (docs/specs/media-sync.md §4): never "Expired".
+/// "Not available on this device" with "Request from your other device", then "Requested ·
+/// waiting for your other device". Over the blurred preview when the message has one.
+struct ChatMediaUnavailable: View {
+    @Environment(\.theme) private var theme
+    let blur: String?
+    let requested: Bool
+    var compact = false
+    /// The viewer: white text on black.
+    var dark = false
+    let request: () -> Void
+
+    var body: some View {
+        ZStack {
+            if !dark {
+                theme.surfaceStrong
+                if let image = PlatformImage.image(ChatMediaImaging.data(blur)) {
+                    image.resizable().aspectRatio(contentMode: .fill).blur(radius: 14).opacity(0.55)
+                }
+            }
+            VStack(spacing: compact ? 6 : 9) {
+                Text(MediaSyncLogic.Copy.notAvailable)
+                    .font(.lexend(compact ? 11.5 : 12.8, .semibold))
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(dark ? .white : theme.ink)
+                    .accessibilityIdentifier("chat-media-not-available")
+                if requested {
+                    Text(MediaSyncLogic.Copy.requested)
+                        .font(.lexend(compact ? 10.5 : 11.5))
+                        .multilineTextAlignment(.center)
+                        .foregroundStyle(dark ? .white.opacity(0.8) : theme.muted)
+                        .accessibilityIdentifier("chat-media-requested")
+                } else {
+                    Button(action: request) {
+                        Text(MediaSyncLogic.Copy.request)
+                            .font(.lexend(compact ? 10.5 : 12, .semibold))
+                            .multilineTextAlignment(.center)
+                            .foregroundStyle(dark ? .black : theme.inverse)
+                            .padding(.horizontal, compact ? 8 : 12).padding(.vertical, compact ? 5 : 7)
+                            .background(Capsule().fill(dark ? Color.white : theme.accent))
+                    }
+                    .buttonStyle(.pressable)
+                    .accessibilityIdentifier("chat-media-request")
+                }
+            }
+            .minimumScaleFactor(0.8)
+            .padding(compact ? 6 : 12)
+        }
+        .frame(maxWidth: .infinity, minHeight: 96, maxHeight: .infinity)
+        .clipped()
+        .accessibilityElement(children: .contain)
     }
 }
 
@@ -488,7 +596,8 @@ struct ChatMediaViewer: View {
             do {
                 exportURL = try await model.chatMediaExport(chat, entry.message, index: entry.index)
             } catch {
-                model.notify(ChatMediaLogic.isExpired(error) ? "This has expired." : "That didn’t work. Try again.")
+                model.notify(entry.message.details?.expiry == nil && MediaSyncLogic.isGone(error) ? MediaSyncLogic.Copy.notAvailable
+                             : ChatMediaLogic.isExpired(error) ? "This has expired." : "That didn’t work. Try again.")
             }
         }
     }
@@ -515,6 +624,8 @@ private struct ChatMediaPage: View {
     @State private var player: AVPlayer?
     @State private var videoFile: URL?
     @State private var expired = false
+    /// Media sync: "unavailable", "requested" or "tap" (ChatMediaTile.state).
+    @State private var syncState: String?
     @State private var scale: CGFloat = 1
     @GestureState private var pinch: CGFloat = 1
     @State private var offset: CGSize = .zero
@@ -525,8 +636,23 @@ private struct ChatMediaPage: View {
     var body: some View {
         ZStack {
             if expired {
-                Text("This \(item?.kind == .video ? "video" : "photo") has expired. Photos and videos in chats are kept for \(ChatMediaLogic.retentionDays) days.")
-                    .font(.lexend(14.4)).foregroundStyle(.white).multilineTextAlignment(.center).padding(24)
+                // View-once and timed media only.
+                Text("Media expired").font(.lexend(14.4)).foregroundStyle(.white).multilineTextAlignment(.center).padding(24)
+            } else if syncState == "unavailable" || syncState == "requested" {
+                ChatMediaUnavailable(blur: nil, requested: syncState == "requested", dark: true) {
+                    model.requestMedia(chat.id, message.id, index)
+                }
+                .padding(24)
+            } else if syncState == "tap" {
+                Button { model.allowMediaDownload(chat.id, message.id, index) } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "arrow.down").font(.system(size: 14, weight: .semibold))
+                        Text(MediaSyncLogic.Copy.tapToDownload).font(.lexend(14.4, .semibold))
+                    }
+                    .foregroundStyle(.black).padding(.horizontal, 16).frame(minHeight: 42).background(Capsule().fill(.white))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("chat-media-viewer-tap")
             } else if item?.kind == .video, let player {
                 VideoPlayer(player: player)
                     .onDisappear { player.pause() }
@@ -576,7 +702,7 @@ private struct ChatMediaPage: View {
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .task(id: "\(message.id)/\(index)") { await load() }
+        .task(id: "\(message.id)/\(index)/\(ChatMediaCache.shared.revisions[MediaSyncLogic.itemKey(chat: chat.id, message: message.id, index: index)] ?? 0)") { await load() }
         .onAppear { if startScale > 1 { scale = startScale } }
         .onChange(of: scale > 1) { _, value in zoomChanged(value) }
         .onChange(of: current) { _, now in
@@ -608,6 +734,7 @@ private struct ChatMediaPage: View {
 
     private func load() async {
         guard let item else { return }
+        syncState = nil
         do {
             preview = try await model.chatMediaData(chat, message, index: index, part: item.kind == .video ? .poster : .feed)
             let data = try await model.chatMediaData(chat, message, index: index, part: .full)
@@ -621,7 +748,10 @@ private struct ChatMediaPage: View {
                 full = data
             }
         } catch {
-            expired = ChatMediaLogic.isExpired(error)
+            guard !Task.isCancelled else { return }
+            let next = await ChatMediaTile.state(for: error, chat: chat, message: message, index: index, model: model)
+            expired = next == "expired"
+            syncState = ["unavailable", "requested", "tap"].contains(next) ? next : nil
         }
     }
 }

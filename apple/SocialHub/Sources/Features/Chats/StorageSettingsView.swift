@@ -1,0 +1,282 @@
+// Settings → Storage & data (docs/specs/media-sync.md §1 and §5): auto-download per type (Voice
+// messages, Photos, Videos, Files) for Wi-Fi and mobile data, the notes on files over 100 MB and
+// unknown senders, and the media this device keeps: the total, per chat (largest first, with file
+// counts; "Delete media in this chat" with its confirmation), and the largest files (thumbnail,
+// chat, size, date; Delete). Deleting frees space on this device only; the message then shows
+// "Not available on this device" with "Request from your other device". The fixture demo lists
+// its media sync fixtures (`-SHMediaSyncPreview`, the web's `?media-demo`).
+//
+// Web counterparts: frontend/src/lib/components/StorageAndData.tsx, StorageSettings.tsx (+ .css),
+// AutoDownloadSettings.tsx, frontend/src/lib/components/SettingsMenu.tsx, frontend/src/lib/media-store.ts
+import SwiftUI
+import SocialHubKit
+
+struct StorageSettingsView: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    @State private var usage = MediaSyncLogic.usage([])
+    /// The chat whose "Delete media in this chat" is showing.
+    @State private var openChat: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            autoDownload
+            storage
+        }
+        .task(id: model.mediaSync.storeRevision) { await reload() }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("storage-settings")
+    }
+
+    private func reload() async {
+        let files = model.storedMediaFiles()
+        usage = await Task.detached(priority: .userInitiated) { MediaSyncLogic.usage(files) }.value
+    }
+
+    // MARK: Auto-download
+
+    private var autoDownload: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(MediaSyncLogic.Copy.autoDownload).font(.lexend(15.2, .bold)).foregroundStyle(theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            HStack {
+                Spacer()
+                Text(MediaSyncLogic.Copy.wifi).frame(width: 78)
+                Text(MediaSyncLogic.Copy.cellular).frame(width: 78)
+            }
+            .font(.lexend(11.2, .semibold)).foregroundStyle(theme.muted)
+            .accessibilityHidden(true)
+            ForEach(MediaSyncLogic.MediaType.allCases) { type in
+                HStack(spacing: 0) {
+                    Text(type.label).font(.lexend(14.4)).foregroundStyle(theme.ink)
+                    Spacer(minLength: 8)
+                    box(type, .wifi)
+                    box(type, .cellular)
+                }
+                .frame(minHeight: 40)
+                .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
+            }
+            Text(MediaSyncLogic.Copy.bigFileNote)
+                .font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 4)
+                .accessibilityIdentifier("storage-big-file-note")
+            Text(MediaSyncLogic.Copy.unknownNote)
+                .font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("storage-unknown-note")
+            Text(MediaSyncLogic.Copy.choicesNote)
+                .font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("storage-choices-note")
+        }
+    }
+
+    private func box(_ type: MediaSyncLogic.MediaType, _ network: MediaSyncLogic.Network) -> some View {
+        let on = model.mediaSync.settings.isOn(type, network)
+        let name = network == .wifi ? MediaSyncLogic.Copy.wifi : MediaSyncLogic.Copy.cellular
+        return Button { model.mediaSync.settings.set(type, network, !on) } label: {
+            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                .fill(on ? theme.accent : theme.page)
+                .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(on ? theme.accent : theme.muted, lineWidth: 1.5))
+                .overlay { if on { StrokeGlyph(path: "M5 12.5l4.5 4.5L19 7.5", size: 16, lineWidth: 3).foregroundStyle(theme.inverse) } }
+                .frame(width: 20, height: 20)
+                .frame(width: 78, height: 40)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityLabel("\(type.label) on \(name)")
+        .accessibilityValue(on ? "On" : "Off")
+        .accessibilityAddTraits(on ? [.isToggle, .isSelected] : [.isToggle])
+        .accessibilityIdentifier("auto-download-\(type.rawValue)-\(network.rawValue)")
+    }
+
+    // MARK: Storage
+
+    @ViewBuilder private var storage: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(MediaSyncLogic.Copy.storage).font(.lexend(15.2, .bold)).foregroundStyle(theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text(MediaSyncLogic.Copy.storageNote)
+                .font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
+            if usage.isEmpty {
+                Text(MediaSyncLogic.Copy.empty).font(.lexend(14.4)).foregroundStyle(theme.ink)
+                    .accessibilityIdentifier("storage-empty")
+            } else {
+                let count = usage.chats.reduce(0) { $0 + $1.files }
+                (Text(MediaSyncLogic.format(usage.total)).bold() + Text(" used by \(MediaSyncLogic.Copy.files(count))"))
+                    .font(.lexend(14.4)).foregroundStyle(theme.ink)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(MediaSyncLogic.Copy.total(usage.total, files: count))
+                    .accessibilityIdentifier("storage-total")
+                usageBar
+                Text(MediaSyncLogic.Copy.byChat).font(.lexend(12, .semibold)).foregroundStyle(theme.muted).padding(.top, 4)
+                    .accessibilityAddTraits(.isHeader)
+                VStack(spacing: 0) {
+                    ForEach(usage.chats) { chat in chatRow(chat) }
+                }
+                Text(MediaSyncLogic.Copy.largest).font(.lexend(12, .semibold)).foregroundStyle(theme.muted).padding(.top, 6)
+                    .accessibilityAddTraits(.isHeader)
+                VStack(spacing: 0) {
+                    ForEach(usage.largest.prefix(10)) { item in fileRow(item) }
+                }
+            }
+            Text(MediaSyncLogic.Copy.deleteNote)
+                .font(.lexend(12.8)).foregroundStyle(theme.muted).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("storage-delete-note")
+        }
+    }
+
+    /// Each chat's share of the total, largest first (a quiet stacked bar).
+    private var usageBar: some View {
+        GeometryReader { proxy in
+            HStack(spacing: 2) {
+                ForEach(Array(usage.chats.prefix(5).enumerated()), id: \.element.id) { offset, chat in
+                    Capsule().fill(theme.accent.opacity(1 - Double(offset) * 0.17))
+                        .frame(width: max(4, proxy.size.width * CGFloat(chat.size) / CGFloat(max(1, usage.total)) - 2))
+                }
+                Spacer(minLength: 0)
+            }
+        }
+        .frame(height: 8)
+        .background(Capsule().fill(theme.surfaceSoft))
+        .accessibilityHidden(true)
+    }
+
+    private func chatRow(_ chat: MediaSyncLogic.ChatUsage) -> some View {
+        let title = model.mediaChatTitle(chat.chat)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink).lineLimit(1)
+                    Text("\(MediaSyncLogic.Copy.files(chat.files)) · \(MediaSyncLogic.format(chat.size))")
+                        .font(.lexend(12)).foregroundStyle(theme.muted).monospacedDigit()
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("storage-chat-\(chat.chat)")
+                Spacer(minLength: 8)
+                Button { withAnimation(Motion.fade) { openChat = chat.chat } } label: {
+                    Text(MediaSyncLogic.Copy.deleteChat).font(.lexend(12, .semibold)).foregroundStyle(Color.hex(0xB3261E))
+                        .multilineTextAlignment(.trailing)
+                        .padding(.horizontal, 10).frame(minHeight: 32)
+                        .background(Capsule().fill(theme.surfaceSoft))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel("\(MediaSyncLogic.Copy.deleteChat): \(title)")
+                .accessibilityIdentifier("storage-delete-chat-\(chat.chat)")
+            }
+            .frame(minHeight: 52)
+            if openChat == chat.chat { confirm(chat, title: title) }
+        }
+        .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
+    }
+
+    /// "Delete media in this chat?" (web: a small dialog; here inside the settings card).
+    private func confirm(_ chat: MediaSyncLogic.ChatUsage, title: String) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(MediaSyncLogic.Copy.deleteChatTitle).font(.lexend(14.4, .bold)).foregroundStyle(theme.ink)
+                .accessibilityAddTraits(.isHeader)
+            Text(MediaSyncLogic.Copy.deleteChatBody(files: chat.files, bytes: chat.size, title: title))
+                .font(.lexend(12.8)).foregroundStyle(theme.ink).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("storage-confirm-body")
+            HStack(spacing: 8) {
+                Spacer(minLength: 0)
+                Button { withAnimation(Motion.fade) { openChat = nil } } label: {
+                    Text(MediaSyncLogic.Copy.cancel).font(.lexend(13.3, .semibold)).foregroundStyle(theme.ink)
+                        .padding(.horizontal, 14).frame(minHeight: 36)
+                        .background(Capsule().fill(theme.surface))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("storage-confirm-cancel")
+                Button {
+                    openChat = nil
+                    model.deleteStoredChatMedia(chat.chat)
+                } label: {
+                    Text(MediaSyncLogic.Copy.deleteFile).font(.lexend(13.3, .semibold)).foregroundStyle(.white)
+                        .padding(.horizontal, 14).frame(minHeight: 36)
+                        .background(Capsule().fill(Color.hex(0xB3261E)))
+                }
+                .buttonStyle(.pressable)
+                .accessibilityIdentifier("storage-confirm-delete")
+            }
+        }
+        .padding(12)
+        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.surfaceSoft))
+        .padding(.bottom, 10)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("storage-confirm")
+    }
+
+    private func fileRow(_ item: MediaSyncLogic.UsageItem) -> some View {
+        HStack(spacing: 10) {
+            StoredMediaThumb(item: item)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(model.mediaChatTitle(item.chat)).font(.lexend(13.6, .semibold)).foregroundStyle(theme.ink).lineLimit(1)
+                Text("\(MediaSyncLogic.format(item.size)) · \(SharedFormatters.string(item.at, .template("dMMMyyyy")))")
+                    .font(.lexend(11.2)).foregroundStyle(theme.muted).monospacedDigit()
+            }
+            Spacer(minLength: 6)
+            Button { model.deleteStoredMedia(item) } label: {
+                Text(MediaSyncLogic.Copy.deleteFile).font(.lexend(12.8, .semibold)).foregroundStyle(Color.hex(0xB3261E))
+                    .padding(.horizontal, 10).frame(minHeight: 32)
+                    .background(Capsule().fill(theme.surfaceSoft))
+            }
+            .buttonStyle(.pressable)
+            .accessibilityLabel("\(MediaSyncLogic.Copy.deleteFile) \(kindName(item.kind)) from \(model.mediaChatTitle(item.chat)), \(MediaSyncLogic.format(item.size))")
+            .accessibilityIdentifier("storage-delete-file")
+        }
+        .frame(minHeight: 54)
+        .overlay(alignment: .bottom) { Rectangle().fill(theme.line).frame(height: 1) }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("storage-file")
+    }
+
+    private func kindName(_ kind: ChatMedia.Kind) -> String {
+        switch kind {
+        case .image: "photo"
+        case .video: "video"
+        case .audio: "voice message"
+        case .file: "file"
+        }
+    }
+}
+
+/// A stored file's picture: the stored thumb of a photo or video, else an icon for the type.
+private struct StoredMediaThumb: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let item: MediaSyncLogic.UsageItem
+    @State private var image: CGImage?
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 8, style: .continuous).fill(theme.surfaceSoft)
+            if let image {
+                Image(decorative: image, scale: 1).resizable().aspectRatio(contentMode: .fill)
+            } else {
+                Image(systemName: icon).font(.system(size: 16)).foregroundStyle(theme.accent)
+            }
+        }
+        .frame(width: 44, height: 44)
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .accessibilityHidden(true)
+        .task(id: item.id) {
+            guard item.kind == .image || item.kind == .video else { return }
+            let store = model.mediaStore
+            let item = item
+            let decoded = await Task.detached(priority: .utility) { () -> StoredThumbImage in
+                guard let data = store.read(item.chat, item.message, item.index, .thumb, kind: item.kind) else { return StoredThumbImage(image: nil) }
+                return StoredThumbImage(image: ContactPhotoImaging.thumbnail(data, maxPixels: 120))
+            }.value
+            image = decoded.image
+        }
+    }
+
+    private var icon: String {
+        switch item.kind {
+        case .image: "photo"
+        case .video: "video"
+        case .audio: "waveform"
+        case .file: "doc"
+        }
+    }
+}
+
+private struct StoredThumbImage: @unchecked Sendable { let image: CGImage? }
