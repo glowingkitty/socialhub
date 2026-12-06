@@ -20,6 +20,8 @@ fn system() -> System {
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
         // A real account's many groups, made within a minute here.
         s.limits.account.groups = socialhub_server::limits::Window::new(None, None, None);
+        // Each new group's name is checked too.
+        s.limits.account.group_checks = socialhub_server::limits::Window::new(None, None, None);
     })
 }
 
