@@ -6,10 +6,10 @@
  * never shown again, only its last four characters.
  * Native: BufferSettingsView.swift.
  */
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useStore } from "#lib/store";
 import {
-  BUFFER_KEY_URL, bufferError, bufferState, channelName, crosspostApi, serviceName, usable,
+  BUFFER_KEY_URL, bufferError, cleanKey, keyProblem, bufferState, channelName, crosspostApi, serviceName, usable,
   type BufferChannel, type BufferView, type CrosspostBackend, type CrosspostMode,
 } from "#lib/crosspost";
 import "./BufferSettings.css";
@@ -50,6 +50,27 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
   const [status, setStatus] = useState("");
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
+  const keyInput = useRef<HTMLInputElement>(null);
+
+  /** A pasted key, cleaned (whitespace, quotes) and checked at once. */
+  function fill(text: string) {
+    const clean = cleanKey(text);
+    setKey(clean);
+    setStatus("");
+    setError(keyProblem(clean));
+  }
+
+  /** "Paste from clipboard": one tap where the browser allows reading it, otherwise the field. */
+  async function pasteKey() {
+    try {
+      const text = await navigator.clipboard?.readText?.();
+      if (text?.trim()) { fill(text); return; }
+      setStatus("The clipboard is empty. Copy the key in Buffer first.");
+    } catch {
+      setStatus("This browser didn’t let SocialHub read the clipboard. Paste into the field instead (long-press, or Ctrl+V / ⌘V).");
+    }
+    keyInput.current?.focus();
+  }
 
   useEffect(() => {
     if (initial || !api || !account) return;
@@ -106,15 +127,26 @@ export default function BufferSettings({ api = crosspostApi(), account, initial 
         <BufferNotice />
         <form className="buffer-connect" onSubmit={(event) => {
           event.preventDefault();
-          if (!key.trim() || working) return;
-          void run("connect", () => api.connect(key.trim()), "Buffer connected.").then(() => setKey(""));
+          const clean = cleanKey(key);
+          if (!clean || working) return;
+          const problem = keyProblem(clean);
+          if (problem) { setError(problem); return; }
+          void run("connect", () => api.connect(clean), "Buffer connected.").then((ok) => { if (ok) setKey(""); });
         }}>
           <label htmlFor={id + "-key"}>Buffer API key</label>
-          <input id={id + "-key"} type="password" autoComplete="off" spellCheck={false} value={key} disabled={working}
+          <input id={id + "-key"} ref={keyInput} type="password" autoComplete="off" spellCheck={false} value={key} disabled={working}
             aria-invalid={!!error || undefined} aria-describedby={error ? id + "-error" : undefined}
-            onChange={(event) => { setKey(event.currentTarget.value); setError(""); }} placeholder="Paste your key" />
-          <button type="submit" className="button primary" disabled={!key.trim() || working}>{working ? "Checking…" : "Connect"}</button>
+            onChange={(event) => { setKey(event.currentTarget.value); setError(""); setStatus(""); }}
+            onPaste={(event) => {
+              const text = event.clipboardData?.getData("text");
+              if (!text) return;
+              event.preventDefault();
+              fill(text);
+            }} placeholder="Paste your key" />
+          <button type="button" className="button outline buffer-paste" disabled={working} onClick={() => void pasteKey()}>Paste from clipboard</button>
+          <button type="submit" className="button primary" disabled={!cleanKey(key) || working}>{working ? "Checking…" : "Connect"}</button>
         </form>
+        {status ? <p className="note" role="status">{status}</p> : null}
         {error ? <p id={id + "-error"} className="buffer-error" role="alert">{error}</p> : null}
       </section>
     );

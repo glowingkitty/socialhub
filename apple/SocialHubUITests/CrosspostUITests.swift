@@ -8,6 +8,7 @@
 // Web counterparts: frontend/tests/components/crosspost.spec.ts,
 // frontend/src/lib/components/PostComposer.preview.ts (crosspost*), BufferSettings.preview.ts (demo)
 // These run on simulators only on Marco's Mac, never in the cloud or on the dev server.
+import UIKit
 import XCTest
 
 final class CrosspostUITests: SocialHubUITestCase {
@@ -101,5 +102,45 @@ final class CrosspostUITests: SocialHubUITestCase {
         openSettingsGroup(app, "connected")
         expect(app, "buffer-unavailable")
         snapshot(app, "\(device)-light-settings-connected-demo")
+    }
+
+    /// Owner bug (TestFlight): tapping the key field opened the keyboard and closed it at once. The
+    /// field keeps focus while the keyboard takes space, typing works, and Paste fills a cleaned key.
+    func testKeyFieldKeepsTheKeyboardAndPasteFillsTheKey() {
+        let app = launch(section: "posts", extra: ["-SHBufferForm"])
+        app.buttons["open-menu"].tap()
+        waitFor(element(app, "demo-menu"))
+        openSettingsGroup(app, "connected")
+        let field = element(app, "buffer-key")
+        expect(app, "buffer-key")
+        field.tap()
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 5), "the keyboard opens")
+        // Still there once it has taken its space (the menu no longer swaps its page).
+        Thread.sleep(forTimeInterval: 1.5)
+        XCTAssertTrue(app.keyboards.firstMatch.exists, "the keyboard stays open")
+        XCTAssertEqual(field.value(forKey: "hasKeyboardFocus") as? Bool, true)
+        field.typeText("buf_typed_key_1234")
+        XCTAssertTrue(app.keyboards.firstMatch.exists)
+        snapshot(app, "\(device)-light-settings-buffer-key-typing")
+        XCTAssertTrue(element(app, "buffer-connect").isEnabled)
+        element(app, "buffer-connect").tap()
+        expect(app, "buffer-status")
+        XCTAssertEqual(element(app, "buffer-status").label, "Key format OK.")
+
+        // Paste: copied with quotes and a line break, filled in cleaned in one tap.
+        UIPasteboard.general.string = "  \"buf_synthetic_key_9b2c\"\n"
+        let paste = element(app, "buffer-paste")
+        expect(app, "buffer-paste")
+        paste.tap()
+        XCTAssertFalse(element(app, "buffer-error").waitForExistence(timeout: 2))
+        element(app, "buffer-connect").tap()
+        expect(app, "buffer-status")
+        XCTAssertEqual(element(app, "buffer-status").label, "Key format OK.")
+        // A sentence instead of a key is caught before anything is sent.
+        UIPasteboard.general.string = "my key is buf_synthetic_key_9b2c"
+        paste.tap()
+        expect(app, "buffer-error")
+        XCTAssertTrue(element(app, "buffer-error").label.contains("spaces or line breaks"))
+        snapshot(app, "\(device)-light-settings-buffer-paste-wrong")
     }
 }
