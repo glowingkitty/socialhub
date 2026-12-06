@@ -125,18 +125,9 @@ export async function pollSocial() {
     social.direct = direct;
     const messages = await source.messageRequests?.().catch(() => null);
     if (messages) {
+      // Message requests arrive quietly (owner, 6 Dec 2026): no banner, no push; they wait at
+      // the top of People until accepted or ignored.
       const pendingIn = messages.incoming.filter(({ state }) => state === "pending");
-      if (social.ready) {
-        const known = new Set(social.messageIncoming.map(({ id }) => id));
-        for (const request of pendingIn) {
-          if (!known.has(request.id))
-            pushBanner({
-              id: `message-request-${request.id}`, kind: "message-request", title: `${request.name} wants to message you`,
-              body: "Tap to read their first message in People", avatar: request.avatar,
-              href: sectionHref("people", { preservePanel: false, query: { requests: "1" } }),
-            });
-        }
-      }
       for (const request of [...messages.incoming, ...messages.outgoing]) {
         if (request.chatId && request.name && social.messageChatNames[request.chatId]?.name !== request.name)
           social.messageChatNames[request.chatId] = { personId: request.personId, name: request.name };

@@ -14,6 +14,7 @@ import { openPanel } from "./panels";
 import { observable } from "./store";
 import type { Person } from "./types";
 import { profileSharePath } from "./profile-share-route";
+import { clearProfileLink, inspectProfileLink, profileLink, profileLinkProblem, setLinkOwner } from "./profile-link";
 
 export { profileSharePath };
 
@@ -31,13 +32,45 @@ export function profileShareUrl(person: Pick<Person, "id">, origin = location.or
   return new URL(`/u/${encodeURIComponent(id)}`, origin).href;
 }
 
-export const profileVisit = observable({ phase: "none" as "none" | "loading" | "ready" | "missing" });
+export const profileVisit = observable({
+  phase: "none" as "none" | "loading" | "ready" | "missing",
+  /** Why a profile link didn't open (shown instead of "This profile isn't available."). */
+  problem: "",
+});
 let started = false;
 
 /** A page opened from a profile link: load the public profile and open it (once per visit). */
 export function startProfileVisit(pathname = location.pathname) {
+  if (started) return;
+  // Your profile link with its code (lib/profile-link.ts): the profile opens also when the owner
+  // hides from People discovery, and Message starts a chat at once.
+  const link = profileLink.link;
+  if (link) {
+    started = true;
+    profileVisit.phase = "loading";
+    void inspectProfileLink(link).then(
+      (opened) => {
+        setLinkOwner(opened.ownerId);
+        profileVisit.phase = "ready";
+        if (opened.own || !opened.profile) {
+          clearProfileLink();
+          profileVisit.problem = profileLinkProblem(new Error("own_profile_link"));
+          void openPanel({ kind: "profile", id: "me" });
+          return;
+        }
+        const person = directoryPerson(opened.profile, "public");
+        void openPanel({ kind: "profile", id: person.id });
+      },
+      (error) => {
+        clearProfileLink();
+        profileVisit.problem = profileLinkProblem(error);
+        profileVisit.phase = "missing";
+      },
+    );
+    return;
+  }
   const id = profileSharePath(pathname);
-  if (!id || started) return;
+  if (!id) return;
   started = true;
   if (!id.startsWith(ACCOUNT_PREFIX)) {
     const known = demo.people.some((person) => person.id === id && !person.dummy);

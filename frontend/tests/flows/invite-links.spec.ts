@@ -2,9 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { healthy } from "../helpers";
 import { openSettings } from "../settings";
 
-// Share screen, invite link and connection requests in the fixtures demo
-// (docs/specs/invite-links.md). The live two- and three-browser flows are in
-// tests/real/invite-links.spec.ts.
+// Share screen, profile link and connection requests in the fixtures demo
+// (docs/specs/invite-links.md, docs/specs/profile-links.md). The live flows are in
+// tests/real/profile-links.spec.ts and tests/real/invite-links.spec.ts.
 
 async function openShare(page: Page) {
   await page.getByRole("button", { name: "Share your profile" }).first().click();
@@ -21,7 +21,7 @@ for (const [width, height] of [[390, 664], [320, 568], [390, 844], [768, 1024], 
     const share = await openShare(page);
     // Nothing below the fold: the column and every control end inside the screen.
     const screen = (await share.boundingBox())!;
-    for (const locator of [share.locator(".qr-card"), share.getByRole("button", { name: "Share invite link" }), share.locator(".portrait-wrap"), share.locator("h1"), share.getByRole("button", { name: "Select what to share" })]) {
+    for (const locator of [share.locator(".qr-card"), share.getByRole("button", { name: "Share profile link" }), share.locator(".portrait-wrap"), share.locator("h1"), share.getByRole("button", { name: "Select what to share" })]) {
       const box = (await locator.boundingBox())!;
       expect(box.y + box.height, await locator.evaluate((node) => node.className)).toBeLessThanOrEqual(screen.y + screen.height - 4);
       expect(box.height).toBeGreaterThan(10);
@@ -37,26 +37,33 @@ for (const [width, height] of [[390, 664], [320, 568], [390, 844], [768, 1024], 
   });
 }
 
-test("the invite link is copied, stays the same until Reset, and Reset replaces it", async ({ page, context }, info) => {
+test("the profile link is copied, stays the same, and Reset in Settings replaces it", async ({ page, context }, info) => {
   test.skip(info.project.name !== "phone");
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await page.goto("/people");
   const share = await openShare(page);
-  const pill = share.getByRole("button", { name: "Share invite link" });
+  const pill = share.getByRole("button", { name: "Share profile link" });
   await pill.click();
-  await expect(share.getByRole("status")).toContainText("Invite link copied");
+  await expect(share.getByRole("status")).toContainText("Profile link copied");
   const first = await page.evaluate(() => navigator.clipboard.readText());
-  expect(first).toMatch(/^https:\/\/socialhub\.example\/i\/[A-Za-z0-9_-]{43}#f=[0-9a-f]{64}&n=/);
-  await pill.click();
+  // The public profile link with the secret code in the fragment (never sent to a server).
+  expect(first).toMatch(/^https:\/\/socialhub\.example\/u\/~me#c=[A-Za-z0-9_-]{43}$/);
+  await share.getByRole("button", { name: "Copy profile link" }).click();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(first);
-  await share.getByRole("button", { name: "Reset invite link" }).click();
-  const dialog = page.getByRole("dialog", { name: "Reset invite link" });
-  await expect(dialog).toContainText("stops working right away");
+  await share.getByRole("button", { name: "Close share profile" }).click();
+
+  // Reset lives in Settings → Privacy and security.
+  const menu = await openSettings(page, "Privacy and security");
+  const group = menu.getByRole("group", { name: "Your profile link" });
+  await group.getByRole("button", { name: "Reset link" }).click();
+  const dialog = page.getByRole("dialog", { name: "Reset your profile link?" });
+  await expect(dialog).toContainText("stop working right away");
   await dialog.getByRole("button", { name: "Reset link" }).click();
-  await expect(share.getByRole("status")).toHaveText("Invite link reset. The old link no longer works.");
-  await pill.click();
+  await expect(group.getByRole("status")).toHaveText("Profile link reset. Links you shared before no longer work.");
+  await group.getByRole("button", { name: "Copy link" }).click();
   const second = await page.evaluate(() => navigator.clipboard.readText());
   expect(second).not.toBe(first);
+  expect(second).toMatch(/\/u\/~me#c=/);
 });
 
 test("requests: accept opens where you met, reject is undone in Settings, the circle follows the count", async ({ page }, info) => {

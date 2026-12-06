@@ -13,7 +13,7 @@ function view(id: string): PendingRequest | null {
   const person = demo.people.find((entry) => entry.id === id);
   if (!person) return null;
   const name = person.privateName || person.name.split(" ")[0];
-  return { id: `demo-request-${id}`, personId: id, name, avatar: avatarSrc(person), photo: person.avatar ? avatarSrc(person) : undefined, via: "link" };
+  return { id: `demo-request-${id}`, personId: id, name, avatar: avatarSrc(person), photo: person.avatar ? avatarSrc(person) : undefined, via: "qr" };
 }
 const personOf = (requestId: string) => requestId.replace(/^demo-request-/, "");
 

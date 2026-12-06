@@ -221,10 +221,6 @@ h1[data-component="ShareProfile"] {
 .feedback[data-component="ShareProfile"]:empty {
   display: none;
 }
-.invite-reset-sheet[data-component="ShareProfile"] {
-  display: grid;
-  gap: 14px;
-}
 .presets[data-component="ShareProfile"] {
   display: flex;
   gap: 8px;

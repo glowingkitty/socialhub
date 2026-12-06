@@ -1,10 +1,10 @@
 /**
- * Personal invite links (docs/specs/invite-links.md): `/i/<token>#f=<fingerprint>&n=<name>`.
+ * Contact invites (docs/specs/invite-links.md): `/i/<token>#f=<fingerprint>&n=<name>&a=1`, a
+ * single-use sign-up link for one saved contact. (`/i/` links without `a=1` are profile links
+ * shared before 6 Dec 2026: lib/profile-link.ts opens them as the owner's profile.)
  *
- * The token names the owner's current link (the server knows only its hash). The fragment, which
- * browsers never send to a server, carries the owner's identity fingerprint (the requester checks
- * the server's answer against it before sealing their introduction to the owner) and the owner's
- * private name, so the visitor sees who invited them.
+ * The token names the invite (the server knows only its hash). The fragment, which browsers never
+ * send to a server, carries the owner's identity fingerprint and private name.
  *
  * `captureInviteLink` runs first thing on page load: it keeps the link in memory (and in this
  * tab's sessionStorage, so signing up in between keeps it) and replaces the address with People,
@@ -32,8 +32,9 @@ export function parseInviteLink(pathname: string, hash: string): InviteLink | nu
   const params = new URLSearchParams(hash.replace(/^#/, ""));
   const fingerprint = params.get("f") ?? "";
   if (!FINGERPRINT.test(fingerprint)) return null;
+  if (params.get("a") !== "1") return null;
   const name = (params.get("n") ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60);
-  return { token: match[1], fingerprint, name, forContact: params.get("a") === "1" };
+  return { token: match[1], fingerprint, name, forContact: true };
 }
 
 export function inviteUrl(link: InviteLink, origin = location.origin): string {
@@ -64,7 +65,7 @@ export function captureInviteLink(location: Location = window.location, history:
   }
   try {
     const saved = JSON.parse(sessionStorage.getItem(STORAGE) ?? "null") as InviteLink | null;
-    if (saved && /^[A-Za-z0-9_-]{43}$/.test(saved.token) && FINGERPRINT.test(saved.fingerprint)) invite.link = { ...saved, name: String(saved.name ?? "") };
+    if (saved?.forContact && /^[A-Za-z0-9_-]{43}$/.test(saved.token) && FINGERPRINT.test(saved.fingerprint)) invite.link = { ...saved, name: String(saved.name ?? "") };
   } catch {
   }
   return invite.link;

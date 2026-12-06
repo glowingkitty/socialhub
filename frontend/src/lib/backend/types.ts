@@ -517,8 +517,10 @@ export interface Backend {
      */
     setName(name: string): Promise<SharedProfile>;
   };
-  /** Invite links, silent rejects and email notifications (docs/specs/invite-links.md). */
+  /** Silent rejects, contact invites and email notifications (docs/specs/invite-links.md). */
   invites?: InvitesBackend;
+  /** Your profile link and chats started through one (docs/specs/profile-links.md). */
+  profileLinks?: ProfileLinksBackend;
   /** Guests: open the name and consent sheet if needed, then create the device identity. */
   ensureIdentity?: (reason: import("../local-profile").ProfileReason) => Promise<void>;
   /** Files in chats are for accounts only. */
@@ -704,18 +706,27 @@ export interface VerificationBackend {
   restorePrevious?(): Promise<VerificationStatus>;
 }
 
-/** Invite links and request handling (docs/specs/invite-links.md). */
+/** Profile links (docs/specs/profile-links.md). */
+export interface ProfileLinksBackend {
+  /** Accounts have a profile link; guests share their in-person code only. */
+  available(): boolean;
+  /** Your link (made on first use). `reset` gives a new code: old links stop working at once. */
+  own(reset?: boolean): Promise<string>;
+  /**
+   * Start (or reopen) the chat with a link's owner and return its id. Without an identity the
+   * device gets a guest identity first (the name sheet has already asked for name and consent).
+   */
+  chat(personId: string, link: import("../profile-link").ProfileLink): Promise<string>;
+  /** In a chat that came through your link: share your private profile with them. */
+  shareProfile(personId: string): Promise<void>;
+}
+
+/** Request handling and contact invites (docs/specs/invite-links.md). */
 export interface InvitesBackend {
   contactLink?(id: string): Promise<string>;
   redeemContact?(link: import("../invite-link").InviteLink): Promise<void>;
-  /** Only accounts have an invite link (guests and signed-out visitors connect by QR). */
+  /** Only accounts handle requests and email settings here. */
   available(): boolean;
-  /** The personal link (created or renewed as needed); `reset` replaces it at once. */
-  link(reset?: boolean): Promise<{ url: string; expiresAt: string }>;
-  /** Who a received link is from (identity checked against the link's fingerprint). */
-  inspect(link: import("../invite-link").InviteLink): Promise<{ personId: string; avatar: string; connected: boolean; pending: boolean }>;
-  /** Send the connection request, with this account's private name and photo sealed to them. */
-  send(link: import("../invite-link").InviteLink): Promise<void>;
   /** Silent reject: nothing is sent; the requester keeps seeing "pending". */
   reject(id: string): Promise<void>;
   /** Undo a silent reject: the request shows in People again. */
@@ -723,12 +734,9 @@ export interface InvitesBackend {
   rejected(): Promise<import("../social").PendingRequest[]>;
   email(): Promise<EmailSettings>;
   setEmail(connectionRequests: boolean): Promise<EmailSettings>;
-  /** The message request email (docs/specs/message-requests.md). */
-  setMessageEmail?(on: boolean): Promise<EmailSettings>;
 }
 export interface EmailSettings {
   connectionRequests: boolean;
-  messageRequests?: boolean;
   /** An Apple app is registered: pushes reach it, so no emails are sent. */
   nativeApp: boolean;
 }

@@ -72,7 +72,9 @@ import { pushState, pushSupport } from "#lib/web-push";
 import ReminderSettings from "./ReminderSettings";
 import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
 import MessageRequestSettings from "./MessageRequestSettings";
+import ProfileLinkSettings from "./ProfileLinkSettings";
 import InviteSheet from "./InviteSheet";
+import ProfileLinkSheet from "./ProfileLinkSheet";
 import GroupJoinSheet from "./GroupJoinSheet";
 import SettingsMenu, { SettingsSubpage } from "./SettingsMenu";
 import BufferSettings from "./BufferSettings";
@@ -215,7 +217,8 @@ export default function AppShell({
   // A shared profile link (/u/…): open that public profile, or say it isn't available.
   useEffect(() => startProfileVisit(), []);
   useEffect(() => {
-    if (profileVisit.phase === "missing") notify("This profile isn’t available.");
+    if (profileVisit.phase === "missing") notify(profileVisit.problem || "This profile isn’t available.");
+    else if (profileVisit.phase === "ready" && profileVisit.problem) notify(profileVisit.problem);
   }, [profileVisit.phase]);
   useEffect(() => {
     void section;
@@ -834,6 +837,7 @@ export default function AppShell({
                     <CallRelaySetting onChange={(value) => void import("#lib/calls/real").then(({ setAlwaysRelay }) => setAlwaysRelay(value))} />
                     <RejectedRequests />
                     <BlockedPeople />
+                    <ProfileLinkSettings />
                     <MessageRequestSettings />
                   </>,
                 },
@@ -1183,6 +1187,7 @@ export default function AppShell({
         <NotificationBanners />
         <InviteSheet />
         <GroupJoinSheet />
+        <ProfileLinkSheet />
         <CallLayer />
         <VoiceRecordingPill />
         <ConnectionScanSheet />

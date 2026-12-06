@@ -268,3 +268,20 @@
 .public-profile-form .button { justify-self: start; }
 /* About me text keeps the line breaks people typed. */
 .sc-profilepage.about-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* Opened through a profile link without an account (docs/specs/profile-links.md): a small,
+   unobtrusive hint; Message stays the main action. */
+.get-socialhub-hint {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 10px auto 0;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.get-socialhub-hint .button {
+  min-height: 32px;
+  padding: 4px 14px;
+  font-size: 0.85rem;
+}

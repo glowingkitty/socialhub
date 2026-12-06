@@ -25,7 +25,9 @@ import { useStore } from "#lib/store";
 import { useAction } from "#lib/react-utils";
 import Modal from "#lib/Modal";
 import { useGuestAccount } from "#lib/backend/guest";
-import { localProfile } from "#lib/local-profile";
+import { hasLocalProfile, localProfile } from "#lib/local-profile";
+import { linkFor, profileLinkProblem, profileLinkSheet } from "#lib/profile-link";
+import { startLinkChat } from "#lib/components/ProfileLinkSheet";
 import { friendlyError } from "#lib/backend/errors";
 import {
   useMutableState,
@@ -145,6 +147,8 @@ export default function ProfilePage({
     mediaSheet: null as ProfileMediaKind | null,
   }));
   const guestAccount = useGuestAccount();
+  // This profile was opened through its owner's profile link (with the code).
+  const viaLink = !!linkFor(personId);
   // Own profile: the verification state for the recommendation card and the badge.
   useEffect(() => {
     if (personId === "me") void refreshVerification();
@@ -334,6 +338,16 @@ export default function ProfilePage({
     }
     // A request chat (lib/request-chats.ts) is not a chat yet: Message reopens it below.
     const existing = demo.conversations.find((c) => !c.group && !c.request && c.personIds.length === 1 && c.personIds[0] === person.id);
+    // Opened through their profile link (docs/specs/profile-links.md): a normal chat at once,
+    // for accounts and guests alike. Without an identity on this device, the name sheet first.
+    if (viaLink && !person.connected && !existing) {
+      if (guestAccount && !hasLocalProfile()) {
+        profileLinkSheet.personId = person.id;
+        return;
+      }
+      void startLinkChat(person.id).catch((error) => notify(profileLinkProblem(error)));
+      return;
+    }
     // People you haven't met get a message request (docs/specs/message-requests.md).
     if (!person.connected && !existing && (person.id.startsWith("acct:") || person.publicDirectory)) {
       // Guests keep the same Message button; tapping it explains why and offers sign-up.
@@ -476,7 +490,7 @@ export default function ProfilePage({
           pendingMessage={social.messageOutgoing.some((request) => request.personId === person.id && request.state === "pending")}
           hideMeet={!!guestAccount || !!displayPerson.publicDirectory}
           onFollow={follow}
-          onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false ? undefined : message}
+          onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false && !viaLink ? undefined : message}
           onMeet={sendMeetingRequest}
           onWithdraw={withdrawMeetingRequest}
           onRelation={setRelation}
@@ -497,6 +511,11 @@ export default function ProfilePage({
             ? () => { pictureOrigin.current = null; state.mediaSheet = "background"; } : undefined}
           mediaEditable={!!(mediaContact || ownMediaEditable)}
         ></ProfileHeader>
+        {viaLink && guestAccount && !hasLocalProfile() ? (
+          <p className="get-socialhub-hint">
+            New here? <button type="button" className="button outline" onClick={() => guestAccount("signup")}>Get SocialHub</button>
+          </p>
+        ) : null}
         {state.sharing ? <ProfileShareSheet person={displayPerson} onClose={() => (state.sharing = false)} /> : null}
         {state.mediaSheet ? (
           mediaContact

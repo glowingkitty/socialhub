@@ -20,7 +20,7 @@ test("the card shows the private name and photo, with the buttons outside it and
   await page.goto("/dev/preview/RequestCards?chrome=0");
   await expect(page.getByRole("heading", { name: "These people say you’ve met" })).toBeVisible();
   const card = page.getByTestId("request-card");
-  await expect(card).toHaveAccessibleName(/Amina says you’ve met. Through your invite link./);
+  await expect(card).toHaveAccessibleName(/Amina says you’ve met. Scanned your code./);
   await expect(card.locator(".request-photo")).toHaveAttribute("src", /amina|data:|\.(jpg|webp|png)/);
   const box = (await card.boundingBox())!;
   expect(Math.abs(box.width - box.height)).toBeLessThan(1);

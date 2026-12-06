@@ -173,6 +173,11 @@ export interface Conversation {
    * message is sent, then `pending` (waiting for them) until they accept.
    */
   request?: { personId: string; state: "draft" | "pending" };
+  /**
+   * A 1:1 chat started through a profile link (docs/specs/profile-links.md): `received` when
+   * they opened your link, `sent` when you opened theirs. Never means you've met.
+   */
+  link?: "received" | "sent";
 }
 export type Section = 'people' | 'posts' | 'events' | 'spaces' | 'chats' | 'add_contact' | 'profile';
 

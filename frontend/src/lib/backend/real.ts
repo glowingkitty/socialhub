@@ -46,6 +46,7 @@ import { dropPush } from "../web-push";
 import { videoMinutes, type PostQuota } from "../post-quota";
 import { shareUrl } from "../share-link";
 import { inviteUrl } from "../invite-link";
+import { profileLinkUrl } from "../profile-link";
 import { sharedAuthor } from "../shared-post";
 import { localProfile, requireLocalProfile, setLocalName, setLocalUsername, type ProfileReason } from "../local-profile";
 import { displayName, pollSocial, social, startSocial, stopSocial, type MessageRequest, type PendingRequest } from "../social";
@@ -644,6 +645,8 @@ export async function refreshFeed() {
 type ChatRecord = {
   id: string; kind?: "direct" | "group"; members: CorePerson[]; name?: string | null; photo?: boolean; photo_ai?: boolean;
   version?: number | null; admins?: string[]; owner_id?: string; live_state?: string;
+  /** Profile link chats (docs/specs/profile-links.md). */
+  link?: "received" | "sent" | null;
 };
 type ChatMessage = {
   id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string; system?: GroupEvent | null;
@@ -729,14 +732,16 @@ async function applyChat(chat: ChatRecord, photo?: string | null) {
     }
     : undefined;
   const title = group?.name || peers.map(peerName).join(", ") || "Group";
+  const link = chat.kind !== "group" && (chat.link === "received" || chat.link === "sent") ? chat.link : undefined;
   const existing = demo.conversations.find((entry) => entry.id === chat.id);
   if (existing) {
+    if (existing.link !== link) existing.link = link;
     if (existing.personIds.join() !== personIds.join()) existing.personIds = personIds;
     if (existing.title !== title) existing.title = title;
     if (JSON.stringify(existing.group) !== JSON.stringify(group)) existing.group = group;
     return;
   }
-  demo.conversations.push({ id: chat.id, personIds, title, unread: 0, messages: [], ...(group ? { group } : {}) });
+  demo.conversations.push({ id: chat.id, personIds, title, unread: 0, messages: [], ...(group ? { group } : {}), ...(link ? { link } : {}) });
 }
 const chatInfo = (id: string) => core<ChatRecord>("group_info", { id });
 
@@ -1294,7 +1299,7 @@ function requestView(row: CoreRequest): PendingRequest {
   return { id: row.id, personId: id, name, avatar: photo || avatarSrc({ id, name, avatar: known?.avatar ?? "" }), photo: photo || undefined, via: row.via ?? undefined };
 }
 type CoreEmail = { connection_requests: boolean; message_requests?: boolean; native_app: boolean };
-const emailView = (r: CoreEmail) => ({ connectionRequests: r.connection_requests, messageRequests: r.message_requests ?? true, nativeApp: r.native_app });
+const emailView = (r: CoreEmail) => ({ connectionRequests: r.connection_requests, nativeApp: r.native_app });
 
 /** A core `message_requests` row as presentation state (docs/specs/message-requests.md). */
 interface CoreMessageRequest {
@@ -1976,20 +1981,6 @@ const realBackend: Backend = {
       await refreshConnections();
       void pollSocial();
     },
-    async link(reset = false) {
-      const link = await core<{ token: string; fingerprint: string; name?: string | null; expires_at: string }>("invite_link", { reset });
-      return { url: inviteUrl({ token: link.token, fingerprint: link.fingerprint, name: link.name ?? demo.me.privateName ?? "" }), expiresAt: link.expires_at };
-    },
-    async inspect(link) {
-      const { peer, connected, pending } = await core<{ peer: CorePerson; connected: boolean; pending: string | null }>("invite_link_inspect", { token: link.token, fingerprint: link.fingerprint });
-      const id = personId(peer.id);
-      rememberIdentityKey(id, peer.signing_public_key);
-      return { personId: id, avatar: avatarSrc({ id, name: link.name, avatar: "" }), connected, pending: !!pending };
-    },
-    async send(link) {
-      await core("invite_link_request", { token: link.token, fingerprint: link.fingerprint });
-      void pollSocial();
-    },
     async reject(id) {
       await core("connection_reject", { id });
       social.incoming = social.incoming.filter((request) => request.id !== id);
@@ -2007,8 +1998,27 @@ const realBackend: Backend = {
     async setEmail(on) {
       return emailView(await core<CoreEmail>("email_settings_set", { connection_requests: on }));
     },
-    async setMessageEmail(on) {
-      return emailView(await core<CoreEmail>("email_settings_set", { message_requests: on }));
+  },
+  profileLinks: {
+    available: () => session.phase === "signed_in",
+    async own(reset = false) {
+      return profileLinkUrl(await core<{ id: string; code: string; fingerprint: string }>("profile_link", { reset }));
+    },
+    async chat(id, link) {
+      // A visitor without an identity gets a guest identity now (name and consent came first).
+      await connectDevice("chat");
+      const existing = demo.conversations.find((chat) => !chat.group && !chat.request && chat.personIds.length === 1 && chat.personIds[0] === id);
+      const started = await core<{ chat_id: string }>("profile_link_chat", {
+        code: link.code,
+        owner_id: link.ownerId ?? id.slice(AUTHOR_PREFIX.length),
+        fingerprint: link.fingerprint,
+        existing: existing?.id ?? "",
+      });
+      await applyChat(await chatInfo(started.chat_id));
+      return started.chat_id;
+    },
+    async shareProfile(id) {
+      await core("share_private_profile", { peer_id: id.slice(AUTHOR_PREFIX.length) });
     },
   },
   connectionCodes: {

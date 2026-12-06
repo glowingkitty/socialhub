@@ -1,0 +1,46 @@
+/* Top of a profile link chat (LinkChatTop.tsx), in the style of the group chat top. */
+.lct[data-component] {
+  display: grid;
+  gap: 0.6rem;
+  margin: 0.25rem 0 0.75rem;
+  padding: 0.85rem 0.95rem;
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+.lct-title[data-component] {
+  margin: 0;
+  font-size: 1rem;
+}
+.lct-text[data-component] {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.lct-actions[data-component] {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.lct-actions[data-component] .button {
+  min-height: 36px;
+  padding: 6px 14px;
+  font-size: 0.88rem;
+}
+.lct-error[data-component] {
+  margin: 0;
+  color: var(--danger, #c0392b);
+  font-size: 0.85rem;
+}
+.lct-guest[data-component] {
+  background: var(--accent-soft, var(--surface-soft));
+}
+.lct-met[data-component] {
+  display: grid;
+  gap: 0.7rem;
+}
+.lct-met[data-component] p {
+  margin: 0;
+  line-height: 1.45;
+}
