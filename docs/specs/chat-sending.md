@@ -38,8 +38,8 @@ showed. Media already had a local "sending" bubble; texts and stickers did not.
 6. **A device still being added to the chat** (Apple): the text waits with "Sending…" and goes out
    by itself, with the same id, once the device was added (LiveEnrolment.swift).
 
-Delivered and Read are not shown yet: the server has no receipts. They need end-to-end encrypted
-receipts from the other person's devices (with Read switchable off); that is a separate decision.
+After "Sent", end-to-end encrypted receipts turn it into "Delivered" and, while read receipts are
+on for everyone in the chat, "Read": docs/specs/chat-receipts.md.
 
 Nothing new leaves the device and nothing new is stored: the pending bubble lives in memory, and
 the encrypted chat list cache never saves a message that is still on its way.

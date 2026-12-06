@@ -238,6 +238,12 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `<device>-light-live-chats-loading`; web reference: the `ChatListSkeleton` component preview and
   `frontend/tests/real/chat-list-cache.spec.ts`). Kit and kit tests compiled on Linux (`swift build
   --build-tests`); app, Watch and UI test files `swiftc -parse` only. No Apple tests on the Mac.
+- Delivered and Read receipts (6 Dec 2026, mirrors web, docs/specs/chat-receipts.md). New: kit
+  `ChatReceiptsTests` (Sent/Delivered/Read labels, "Read by 1 of 3" in groups, never Read while off,
+  the reciprocal notes, receipts fetched after each read, read marked only while the chat is open
+  and the app active, the default through the core, mirrored into the app state). Web reference:
+  `MessageStatus` previews (`delivered`, `readBy`, `read`) and `frontend/tests/real/chat-receipts.spec.ts`.
+  Kit and kit tests compiled on Linux; app and Watch files `swiftc -parse` only. No Apple tests on the Mac.
 - Sent messages at once (6 Dec 2026, mirrors web, docs/specs/chat-sending.md). New: kit
   `LiveSendingTests` (the bubble is in the chat before the core answers, the core sends it under
   the bubble's id and the server's copy replaces it in place; failure, "Not sent · Retry" and retry
@@ -2700,6 +2706,17 @@ web: same content, rules and states; allowed differences only (Keychain + file v
 non-extractable WebCrypto key; "this device" storage). Not measured in the simulator (no Apple
 runs from the dev server); the os log category `chat-list` prints the times on the Mac.
 
+## Delivered and Read receipts (6 Dec 2026)
+
+Marco: end-to-end encrypted receipts. Under the newest own message `MessageStatusLine` shows
+Sent → Delivered → Read (groups "Read by 2 of 4", then Read) from `ChatReceiptsLogic.label`; the
+kit fetches `chat_receipts` after every read and marks the chat read only while it is open and the
+app active. Chat info: `ChatReadReceiptsSection` (one-to-one Default / On / Off with the reciprocal
+note; groups one switch for admins). Settings → Privacy: `ReadReceiptSettingsView` (default, off).
+Watch: the same label. Off by default (docs/reports/read-receipts-default.md). Parity with web:
+same rules, texts and states; the segmented control and checkbox are drawn natively, no allowed
+exception needed. Details: docs/specs/chat-receipts.md.
+
 ## Sent messages appear at once (6 Dec 2026)
 
 Marco (iOS, real account): a sent message showed up only after a long delay. Now `LiveSession.send`
@@ -2709,7 +2726,7 @@ id, so the bubble never jumps or doubles (`LiveSending.swift`). Under own bubble
 `MessageStatusLine`: "Sending…", "Sent" (newest own message the server has) or "Not sent · Retry"
 with the reason (`AppModel.retryLive`); Watch the same under its bubbles. Failures no longer show a
 toast for texts; the bubble says it. Parity with web: same states, texts, order and retry; no
-allowed exception needed. Delivered/Read are not shown on web or Apple (no receipts yet).
+allowed exception needed. Delivered/Read: see the next section.
 Details and before/after timing: docs/specs/chat-sending.md.
 
 ## Push notifications fixed (6 Dec 2026)
