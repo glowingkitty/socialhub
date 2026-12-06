@@ -1,0 +1,145 @@
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { acceptProfileSheet, account, guestName, opened, openAccount, showToCamera, signUp, signedIn, type Account } from './backend';
+
+// Marco, 6 Dec 2026: Chats must never flash "no chats" and must show the list at once. The list
+// comes from this browser's encrypted cache (IndexedDB, non-extractable AES-GCM key) while the
+// one-request sync (`/chats?details=true`) runs; skeleton rows while nothing is known yet.
+// docs/specs/chat-list.md; Apple ChatListCacheTests.
+
+const row = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^Open conversation with ${name}`) });
+const skeleton = (page: Page) => page.getByRole('status').filter({ hasText: 'Loading your chats' });
+const noChats = (page: Page) => page.getByText('No matching conversations.');
+
+/** Holds the chat list sync (worker requests included) until `release()`. */
+async function holdChatSync(context: BrowserContext) {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  let held = 0;
+  const matches = (url: URL) => url.pathname.endsWith('/chats') && url.searchParams.get('details') === 'true';
+  await context.route(matches, async (route) => {
+    held += 1;
+    await gate;
+    await route.continue();
+  });
+  return { release: () => { release(); }, held: () => held, stop: () => context.unroute(matches) };
+}
+
+/** The sealed record and its key as stored (never decrypted here). */
+async function stored(page: Page) {
+  return page.evaluate(async () => {
+    const db = await new Promise<IDBDatabase | null>((resolve) => {
+      const request = indexedDB.open('socialhub-chat-list-v1');
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => resolve(null);
+    });
+    if (!db || !db.objectStoreNames.contains('lists')) { db?.close(); return null; }
+    const get = <T,>(store: string, key: string) => new Promise<T | undefined>((resolve) => {
+      const request = db.transaction(store).objectStore(store).get(key);
+      request.onsuccess = () => resolve(request.result as T | undefined);
+      request.onerror = () => resolve(undefined);
+    });
+    const record = await get<{ iv: Uint8Array; data: ArrayBuffer | Uint8Array }>('lists', 'current');
+    const key = await get<CryptoKey>('keys', 'list');
+    db.close();
+    if (!record || !key) return null;
+    const bytes = new Uint8Array(record.data instanceof ArrayBuffer ? record.data : record.data.buffer);
+    return { size: bytes.length, text: new TextDecoder('latin1').decode(bytes), extractable: key.extractable, algorithm: key.algorithm.name };
+  });
+}
+
+async function connectByQr(owner: Page, friend: Page, friendName: string) {
+  await owner.getByRole('button', { name: 'Share your profile' }).first().click();
+  const qr = owner.getByRole('img', { name: 'Your SocialHub connection QR code' });
+  await expect(qr).toBeVisible({ timeout: 30_000 });
+  const png = Buffer.from((await qr.getAttribute('src'))!.split(',')[1], 'base64');
+  await friend.goto('/#people');
+  await opened(friend);
+  await showToCamera(friend, png);
+  await friend.getByRole('button', { name: 'Add contact', exact: true }).click();
+  await acceptProfileSheet(friend, friendName);
+  await friend.getByRole('dialog', { name: 'Where did you meet?' }).getByRole('button', { name: 'Skip', exact: true }).click();
+  await showToCamera(friend, null);
+}
+
+async function reloadChats(page: Page, a: Account) {
+  await page.goto('/#chats');
+  await page.reload();
+  await opened(page);
+  await signedIn(page, a);
+}
+
+test('the chat list shows from the encrypted cache before the sync answers, and sign-out removes it', async ({ page, browser }) => {
+  test.setTimeout(240_000);
+  const a = account('chatcache');
+  const friendName = guestName('cachefren');
+  const friend = await browser.newPage();
+  try {
+    await signUp(page, a);
+    await connectByQr(page, friend, friendName);
+    await friend.goto('/#chats');
+    await friend.getByRole('button', { name: 'Start a new chat' }).click();
+    await friend.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(a.username) }).click({ timeout: 30_000 });
+    await friend.getByRole('textbox', { name: 'Message', exact: true }).fill('Cached hello');
+    await friend.getByRole('button', { name: 'Send', exact: true }).click();
+
+    await reloadChats(page, a);
+    await expect(row(page, friendName)).toBeVisible({ timeout: 45_000 });
+    await expect(row(page, friendName)).toContainText('Cached hello', { timeout: 45_000 });
+
+    // Saved sealed: a non-extractable AES-GCM key; no name or message readable at rest.
+    await expect.poll(async () => (await stored(page))?.size ?? 0, { timeout: 15_000 }).toBeGreaterThan(0);
+    const sealed = (await stored(page))!;
+    expect(sealed.extractable).toBe(false);
+    expect(sealed.algorithm).toBe('AES-GCM');
+    expect(sealed.text).not.toContain(friendName);
+    expect(sealed.text).not.toContain('Cached hello');
+    expect(sealed.text).not.toContain(a.username);
+
+    // Next visit with the sync held back: the row and its preview are there at once, no skeleton,
+    // never "no chats".
+    const hold = await holdChatSync(page.context());
+    await page.reload();
+    await expect(row(page, friendName)).toBeVisible({ timeout: 10_000 });
+    await expect(row(page, friendName)).toContainText('Cached hello');
+    await expect(noChats(page)).toHaveCount(0);
+    await expect(skeleton(page)).toHaveCount(0);
+    await expect.poll(hold.held, { timeout: 45_000 }).toBeGreaterThan(0);
+    hold.release();
+    await hold.stop();
+    await signedIn(page, a);
+    await expect(row(page, friendName)).toContainText('Cached hello');
+
+    // Sign-out leaves nothing behind.
+    const sheet = await openAccount(page);
+    await sheet.getByRole('button', { name: 'Sign out' }).click();
+    await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
+    expect(await stored(page)).toBeNull();
+  } finally {
+    await friend.close();
+  }
+});
+
+test('with no cached list: skeleton rows until the sync confirms there are no chats', async ({ page }) => {
+  test.setTimeout(150_000);
+  const a = account('chatskel');
+  await signUp(page, a);
+  await page.goto('/#chats');
+  await expect(noChats(page)).toBeVisible({ timeout: 45_000 });
+
+  // A browser without the cache (another device, cleared storage): rows load, nothing claims empty.
+  await page.evaluate(() => new Promise<void>((resolve) => {
+    const request = indexedDB.deleteDatabase('socialhub-chat-list-v1');
+    request.onsuccess = request.onerror = request.onblocked = () => resolve();
+  }));
+  const hold = await holdChatSync(page.context());
+  await page.reload();
+  await opened(page);
+  await expect(skeleton(page)).toBeVisible({ timeout: 30_000 });
+  await expect(noChats(page)).toHaveCount(0);
+  await expect.poll(hold.held, { timeout: 45_000 }).toBeGreaterThan(0);
+  await expect(noChats(page)).toHaveCount(0);
+  hold.release();
+  await hold.stop();
+  await expect(noChats(page)).toBeVisible({ timeout: 45_000 });
+  await expect(skeleton(page)).toHaveCount(0);
+});
