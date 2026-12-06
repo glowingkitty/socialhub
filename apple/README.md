@@ -2563,6 +2563,24 @@ differences: none needed. Note for both: the post viewer's AI label has no tap e
 or Apple (it is a plain label), so neither viewer shows one; adding one is a follow-up for both
 viewers together.
 
+## Events and Spaces main-thread hangs (6 Dec 2026)
+
+`apple/scripts/perf-hangs.sh` (Mac only; `PerfHangUITests`, stall log from `HangMonitor`) measures
+main-thread stalls per step. Fixed: a live map per community card (now a cached snapshot image),
+all pins on the top map (now only those near the view), lists filtered, grouped and sorted on every
+body pass (now cached), search folding every field on every keystroke (ASCII fast path, cache).
+
+iPhone 17 simulator, Release, live catalog, longest stall in ms, one run each, before -> after:
+open 190/310 -> 174/99, scroll 74/67 -> under 50, reopen 188/299 -> 96/76, map 1082/788 -> 207/86,
+filter and search 1245/871 -> 1182/646 (Events/Spaces).
+
+Open: the 100 ms target is not met. The first tap into the search field still stalls (call stacks
+show the system keyboard appearing among the work; not all of it is attributed); Events open and map
+vary between runs (72-207 ms). App launch (about 1-1.9 s) was not part of this change. Not checked on
+a real device, iPad or Mac. Written but unrun: `VisibleMarkersTests` and `SearchFoldCacheTests`
+passed alone on Linux, the rest of the kit tests not run. Parity: no web change; no intended visible
+difference except that card maps are still images.
+
 ## Pending web changes
 
 - Apple Watch (5 Dec 2026): events and spaces created on the watch are local only; send them
