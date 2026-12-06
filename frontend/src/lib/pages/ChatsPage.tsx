@@ -1416,7 +1416,7 @@ export default function ChatsPage({
                 for (const message of messages) {
                   if (remoteChats?.forwardMessage) await remoteChats.forwardMessage(chat.id, message.id, id);
                   else {
-                    appendFixtureMessage(destination, message.text, message.sticker, undefined, undefined, message.linkPreview);
+                    appendFixtureMessage(destination, message.text, message.sticker, undefined, undefined, message.linkPreview, message.mentions);
                     Object.assign(destination.messages.at(-1)!, { media: message.media, forwarded: true });
                     saveDemo();
                   }

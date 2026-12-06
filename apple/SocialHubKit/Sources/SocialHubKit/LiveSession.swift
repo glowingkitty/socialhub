@@ -1489,7 +1489,7 @@ public final class LiveSession {
 
     /// Sends text, or (accounts only) a file of at most 4 MiB.
     public func send(_ text: String, in chatId: String, file: (name: String, bytes: Data)? = nil,
-                     replyTo: String? = nil, linkPreview: ChatLinkPreview? = nil) async throws {
+                     replyTo: String? = nil, linkPreview: ChatLinkPreview? = nil, mentions: [ChatMention] = []) async throws {
         if let file {
             // Guests never reach the core with a file (the server refuses them as well).
             guard phase == .signedIn else { throw CoreError.accountRequired }
@@ -1501,11 +1501,16 @@ public final class LiveSession {
             object["filename"] = .string(file.name)
             args = .object(object)
         }
+        // Spaces and events named with "@": only inside the encrypted message (docs/specs/chat-mentions.md).
+        if file == nil, !mentions.isEmpty, case .object(var object) = args {
+            object["mentions"] = .array(mentions.map(\.wire))
+            args = .object(object)
+        }
         do {
             try await call("chat_send", args, bytes: file?.bytes)
         } catch let error as CoreError where file == nil && error.raw.contains("device_enrollment_pending") {
             // Not an error for the person: it goes out once this device was added (LiveEnrolment).
-            queueSend(text, in: chatId, replyTo: replyTo, linkPreview: linkPreview)
+            queueSend(text, in: chatId, replyTo: replyTo, linkPreview: linkPreview, mentions: mentions)
             return
         }
         // You replied: the wait ends at once (the server agrees on the next refresh), and the

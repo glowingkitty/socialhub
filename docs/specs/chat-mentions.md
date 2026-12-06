@@ -24,9 +24,9 @@ Status: implemented 2026-12-06 (web, core, iOS/iPadOS/macOS, watchOS rendering).
 - **Not available.** A recipient who can't see the item (a private event they aren't invited
   to, a removed space) gets "This event isn't available" / "This space isn't available" after the
   list has been loaded once; the card still shows the snapshot.
-- **Watch.** Received mentions show as tappable chips under the message; tapping opens the
-  space or event on the Watch when it is in the Watch's lists, otherwise a short "Open on your
-  iPhone" note with the snapshot.
+- **Watch.** Received mentions show as tappable chips under the message (mark, name, date or
+  area); tapping opens the space or event on the Watch, or "This event isn't available. It may be
+  private, or it isn't on this watch." The Watch has no "@" picker: it writes through the system text entry, which hands back finished text.
 
 ## Privacy
 

@@ -209,14 +209,41 @@ struct MessageBubble: View {
                     Spacer(minLength: 0)
                     Text(message.time).font(WatchFont.lexend(10, .medium)).foregroundStyle(WatchColor.muted)
                 }
+                // Spaces and events named with "@" (docs/specs/chat-mentions.md): tappable chips.
+                ForEach(mentions) { mention in
+                    Button {
+                        model.path.append(mention.kind == .space ? .space(mention.id) : .event(mention.id))
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: mention.kind == .space ? "house" : "calendar")
+                                .font(.system(size: 11, weight: .semibold)).foregroundStyle(WatchColor.accent)
+                            VStack(alignment: .leading, spacing: 0) {
+                                Text(mention.name).font(WatchFont.lexend(12, .semibold)).lineLimit(1)
+                                Text(ChatMentions.detail(mention)).font(WatchFont.lexend(10, .medium))
+                                    .foregroundStyle(WatchColor.muted).lineLimit(1)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.horizontal, 7).padding(.vertical, 4)
+                        .background(Capsule().fill(WatchColor.surface))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Open \(mention.kind.rawValue) \(mention.name)")
+                    .accessibilityIdentifier("watch-mention-\(mention.kind.rawValue)-\(mention.id)")
+                }
             }
             .foregroundStyle(WatchColor.ink)
             .padding(.horizontal, 10).padding(.vertical, 7)
             .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(mine ? WatchColor.accentSoft : WatchColor.surfaceStrong))
             .frame(maxWidth: 160, alignment: mine ? .trailing : .leading)
             .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
-            .accessibilityElement(children: group && !mine ? .contain : .combine)
+            .accessibilityElement(children: (group && !mine) || !mentions.isEmpty ? .contain : .combine)
         }
+    }
+
+    private var mentions: [ChatMention] {
+        guard message.details?.deleted != true, message.sticker == nil else { return [] }
+        return ChatMentions.inText(message.text, message.details?.mentions ?? [])
     }
 }
 

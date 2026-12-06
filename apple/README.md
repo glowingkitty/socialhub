@@ -223,6 +223,15 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `<device>-light-post-avatar-profile-posts`; "Your latest post" picture → own profile Posts tab,
   `<device>-light-latest-own-avatar-profile`; the rest of the row opens the post) and Watch
   `WatchNavigationTests.testPostPicturesOpenProfilesAndTheRowOpensThePost`. No Apple tests on the Mac.
+- Space and event mentions in chats (6 Dec 2026, docs/specs/chat-mentions.md). New: kit
+  `ChatMentionsTests` (query detection, insertion, yours-first ranking with past events last,
+  filtering order, mentions kept only while named, text runs, wire round trip and date labels);
+  UI `ChatMentionsUITests` (picker yours first, filtering, pick and send, card opens the event,
+  e-mail addresses and no-match text, "not available" through `-SHOpenEvent`; screenshots
+  `<device>-<appearance>-chat-mention-picker`, `-chat-mention-received`, web states of the same
+  names in `frontend/scripts/apple-reference.mjs`). Kit and kit tests compiled on Linux
+  (`swift build --build-tests`); app, Watch and UI test files not compiled here. No Apple tests on
+  the Mac.
 - Profile links (6 Dec 2026, mirrors web, docs/specs/profile-links.md). New: kit
   `ProfileLinksTests` (format and old `/i/` links, owner matching for `acct:`/`public-preview:`,
   inspect request with the code in the body only, problems and copy) and `LiveProfileLinksTests`
@@ -2850,6 +2859,24 @@ feed cards already had the picture and name as their own links, now labelled "Op
 profile"; a person's Watch profile always opens on Posts. Grid tiles show no author picture on any
 platform, so there is nothing separate to tap there. Parity: same targets, copy and behaviour;
 allowed differences only (haptics on the iOS press style).
+
+## Space and event mentions (6 Dec 2026)
+
+Owner request: mention a community space or an event in a chat with "@". Web first (core
+`mentions.rs`, `chat_send` `mentions`, web `chat-mentions.ts`, `MentionPicker`, `MentionCard`,
+`GatheringUnavailable`), then iOS, iPadOS and macOS (kit `ChatMentions.swift`, `MentionViews.swift`,
+`MessageComposer` `mentionCandidates`/`onSendMentions`, `MessageBubble` inline runs and cards,
+`GatheringUnavailable` in `GatheringDetailParts.swift`) and watchOS (received mentions as chips in
+`WatchChatViews.swift`; "isn't available … on this watch" for ids the Watch doesn't hold).
+Parity pass against the web states `chat-mention-picker` and `chat-mention-received` (proof
+`frontend/scripts/proof-steps/chat-mentions.mjs`): same sections, order, badges, copy, cards, inline
+highlight, tap targets and "not available" copy. Remaining differences:
+- Allowed: haptics on pick and on opening a mention; Mac/iPad hardware keyboards use the same
+  arrows, Enter/Tab and Escape as the web.
+- Allowed (native keyboard behaviour): the Apple picker follows the "@" at the end of the draft;
+  the web also follows the caret when you go back and type "@" in the middle of a draft.
+- Watch: no "@" picker: the Watch writes through the system text entry (`TextFieldLink`), which
+  returns the finished text, so there is no typing to follow; received mentions are chips.
 
 ## Pending web changes
 

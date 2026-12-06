@@ -156,7 +156,9 @@ struct EventDetailScreen: View {
             }
             .backHeader("Events")
         } else {
-            Text("This event is no longer here.").backHeader("Events")
+            Text("This event isn’t available. It may be private, or it isn’t on this watch.")
+                .font(WatchFont.lexend(13, .medium)).foregroundStyle(WatchColor.muted)
+                .accessibilityIdentifier("watch-gathering-unavailable").backHeader("Events")
         }
     }
 }
@@ -195,7 +197,9 @@ struct SpaceDetailScreen: View {
             }
             .backHeader("Spaces")
         } else {
-            Text("This space is no longer here.").backHeader("Spaces")
+            Text("This space isn’t available. It may have been removed, or it isn’t on this watch.")
+                .font(WatchFont.lexend(13, .medium)).foregroundStyle(WatchColor.muted)
+                .accessibilityIdentifier("watch-gathering-unavailable").backHeader("Spaces")
         }
     }
 }

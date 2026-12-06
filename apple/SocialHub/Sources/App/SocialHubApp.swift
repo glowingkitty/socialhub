@@ -8,6 +8,7 @@
 //   -SHAppearance light|dark, -SHPalette terracotta|lagoon|orchid
 //   -SHReduceMotion      finish motion at once
 //   -SHSection people|posts|events|spaces|chats|add_contact|profile
+//   -SHOpenEvent <id> / -SHOpenSpace <id>   open an event or space page by id (chat mentions)
 //   -SHOpenURL <URL>     test a cold launch into an own post, a share link (/s/<token>#k=<key>)
 //                        or a profile link (/u/<id>#c=<code>; demo: a sample user's id)
 //                        or a contact invite (/i/<token>#f=<fingerprint>&n=<name>&a=1)
@@ -114,6 +115,9 @@ struct SocialHubApp: App {
         }
         // UI tests: open a person's profile in People (web `/people?person=<id>`).
         if testing, let id = value("-SHOpenPerson") { model.show(.person(id)) }
+        // A space or event by id, as a chat mention opens it (docs/specs/chat-mentions.md).
+        if testing, let id = value("-SHOpenEvent") { model.show(.event(id)) }
+        if testing, let id = value("-SHOpenSpace") { model.show(.space(id)) }
         if testing, let id = value("-SHOpenScannedPerson") { model.openScannedProfile(id) }
         // UI tests: the latest own post as a public post the check blocked (web PostCard preview
         // `ownBlocked`), so the moderation note shows without the live core.

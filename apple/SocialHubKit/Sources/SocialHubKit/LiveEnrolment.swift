@@ -14,6 +14,7 @@ struct QueuedSend: Equatable, Sendable {
     var text: String
     var replyTo: String?
     var linkPreview: ChatLinkPreview?
+    var mentions: [ChatMention] = []
     var createdAt: String
 }
 
@@ -25,9 +26,9 @@ extension LiveSession {
     public static let enrolmentWaitNotice =
         "This device is still being added to this chat. Your message is sent by itself as soon as it’s added."
 
-    func queueSend(_ text: String, in chatId: String, replyTo: String?, linkPreview: ChatLinkPreview?) {
+    func queueSend(_ text: String, in chatId: String, replyTo: String?, linkPreview: ChatLinkPreview?, mentions: [ChatMention] = []) {
         queuedSends[chatId, default: []].append(QueuedSend(id: "queued-\(UUID().uuidString)", text: text, replyTo: replyTo,
-                                                           linkPreview: linkPreview, createdAt: ChatActions.iso(Date())))
+                                                           linkPreview: linkPreview, mentions: mentions, createdAt: ChatActions.iso(Date())))
         if let index = chats.firstIndex(where: { $0.id == chatId }) {
             if chats[index].enrolling != true { chats[index].enrolling = true }
             chats[index].messages.append(contentsOf: queuedMessages(chatId).suffix(1))
@@ -74,9 +75,13 @@ extension LiveSession {
     /// Sends the texts that waited, in order; one that fails again stays for the next pass.
     func sendQueued(in chatId: String) async {
         while let next = queuedSends[chatId]?.first {
-            let args: JSONValue = ["id": .string(chatId), "text": .string(next.text),
+            var args: JSONValue = ["id": .string(chatId), "text": .string(next.text),
                                    "reply_to": next.replyTo.map(JSONValue.string) ?? .null,
                                    "link_preview": next.linkPreview?.wire ?? .null]
+            if !next.mentions.isEmpty, case .object(var object) = args {
+                object["mentions"] = .array(next.mentions.map(\.wire))
+                args = .object(object)
+            }
             do { try await call("chat_send", args) } catch { return }
             queuedSends[chatId]?.removeFirst()
             if queuedSends[chatId]?.isEmpty == true { queuedSends[chatId] = nil }
