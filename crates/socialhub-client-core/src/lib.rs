@@ -18,6 +18,7 @@ pub mod contact_model;
 pub mod contact_sync;
 pub mod contacts;
 pub mod crosspost;
+pub mod disappearing;
 pub mod group_links;
 pub mod grouping;
 pub mod groups;
@@ -1817,12 +1818,16 @@ impl<T: Transport> Client<T> {
         let mut messages: Vec<Value> = by_id.into_values().collect();
         messages.sort_by_key(|m| m["sequence"].as_u64().unwrap_or(0));
         self.state["history"][chat_id] = json!(messages);
+        // Disappearing messages: one whose time is up is never kept.
+        self.prune_expired(chat_id);
         Ok(())
     }
     pub fn sync_chat(&mut self, chat_id: &str) -> Result<Value> {
         let mut after = self.state["cursor"][chat_id].as_u64().unwrap_or(0);
         let mut replenish = false;
         let info = self.get(&format!("/chats/{chat_id}"))?;
+        self.remember_chat_roles(chat_id, &info);
+        self.prune_expired(chat_id);
         loop {
             let response = self.query(
                 &format!("/chats/{chat_id}/messages"),
@@ -2131,7 +2136,7 @@ impl<T: Transport> Client<T> {
     fn send_chat_body_with_retirement(
         &mut self,
         chat_id: &str,
-        body: Value,
+        mut body: Value,
         retirement: Option<Value>,
     ) -> Result<Value> {
         ensure!(
@@ -2155,6 +2160,10 @@ impl<T: Transport> Client<T> {
                 "media_open_unavailable"
             );
         }
+        self.remember_chat_roles(chat_id, &info);
+        // Disappearing messages: the timer goes into the encrypted body and, as a retention
+        // hint, next to the packet (docs/specs/disappearing-messages.md).
+        let expires_in = self.apply_timer(chat_id, &mut body)?;
         let state = self.state["groups"][chat_id].clone();
         ensure!(!state.is_null(), "device_enrollment_pending");
         let result = self.mls(
@@ -2193,6 +2202,9 @@ impl<T: Transport> Client<T> {
         let mut request = json!({"expected_sequence":info["sequence"],"packet":packet});
         if let Some(retirement) = retirement {
             request["media_retirement"] = retirement;
+        }
+        if let Some(seconds) = expires_in {
+            request["expires_in"] = json!(seconds);
         }
         // Content notifications: a preview sealed to each recipient device; messages that
         // should not notify (controls, group events, call records) carry none.
@@ -2251,6 +2263,7 @@ impl<T: Transport> Client<T> {
         if self.state["history"][chat_id].is_null() {
             self.state["history"][chat_id] = json!([]);
         }
+        self.prune_expired(chat_id);
         self.persist()?;
         Ok(self.local_chat_history(chat_id))
     }
@@ -2274,7 +2287,12 @@ impl<T: Transport> Client<T> {
         )?;
         let blob = canonical(&encrypted)?;
         let digest = format!("{:x}", Sha256::digest(&blob));
-        self.post_json("/attachments",json!({"id":id,"purpose":scope,"conversation_id":chat_id,"size":blob.len(),"digest":digest}))?;
+        let mut create = json!({"id":id,"purpose":scope,"conversation_id":chat_id,"size":blob.len(),"digest":digest});
+        // A file sent while the chat's disappearing timer is on expires with its message.
+        if let Some(seconds) = self.attachment_expiry(chat_id, scope) {
+            create["expires_in"] = json!(seconds);
+        }
+        self.post_json("/attachments", create)?;
         self.request(Request {
             method: "PUT".into(),
             path: format!("/attachments/{id}/bytes"),

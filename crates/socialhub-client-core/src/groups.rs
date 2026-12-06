@@ -436,6 +436,7 @@ impl<T: Transport> Client<T> {
     /// sealed name/photo record is opened from the journal cache while it is unchanged (digest).
     pub(crate) fn group_view(&mut self, chat: &str, info: &Value) -> Result<Value> {
         let me = self.me()?;
+        self.remember_chat_roles(chat, info);
         let record = if info["kind"] == "group" {
             // Unreadable (e.g. this device still joining): shown with the members' names.
             self.current_record(chat, info).ok().flatten()

@@ -1082,6 +1082,15 @@ impl<T: Transport + Clone> Session<T> {
                 json!({"id":self.authed(|c| c.create_group(&name, &members, photo))?})
             }
             "group_info" => self.authed(|c| c.group_info(arg(args, "id")?))?,
+            // Disappearing messages (docs/specs/disappearing-messages.md): the chat's timer
+            // `{seconds, can_change}`, and changing it (0 = Off; admins only in groups).
+            "chat_disappearing" => self.authed(|c| c.chat_disappearing(arg(args, "chat")?))?,
+            "set_chat_disappearing" => {
+                let seconds = args["seconds"]
+                    .as_u64()
+                    .context("invalid_disappearing_timer")?;
+                self.authed(|c| c.set_chat_disappearing(arg(args, "chat")?, seconds))?
+            }
             // Group invite links (docs/specs/group-invite-links.md). `group_link_create` and
             // `group_link_preview` take the preview's small JPEG as `bytes` (optional).
             "group_link" => self.authed(|c| c.group_link(arg(args, "id")?))?,

@@ -57,8 +57,11 @@ and group chats, on web and Apple alike. The existing per-media view-once and ti
   `expires_at = created_at + min(N, 30 days)` instead of the 30-day default; the worker's
   existing `DELETE FROM chat_messages WHERE expires_at <= now()` removes the server copy, and
   `GET …/messages` already leaves expired rows out. Attachments of a timed message are uploaded
-  with the same hint (`POST /attachments` `expires_in`), so their encrypted chunks expire with
-  it (at most the normal 7-day media retention).
+  with the same hint (`POST /attachments` and `POST /media` `expires_in`), so their encrypted
+  chunks expire with it: `created_at + min(N + 1 hour, 7 days)`. The hour of grace covers the
+  upload, which happens before the message is sent and its timer starts. A hint outside
+  1..=2592000 seconds, or on a message that is not an application message or an object that is
+  not chat media, is refused with `400 invalid_expiry`.
 - The hint is outside the encryption: the server learns how long a message is kept (as it
   learns any retention), never the content or the setting record. A client that leaves the
   hint out only keeps its own message longer on the server; every other device still deletes
@@ -68,8 +71,15 @@ and group chats, on web and Apple alike. The existing per-media view-once and ti
   history. Controls aimed at a vanished message are ignored.
 - Core ops (web WASM and Apple UniFFI, the same JSON dispatcher):
   - `chat_disappearing` `{chat}` → `{"seconds": N, "can_change": bool}`
-  - `set_chat_disappearing` `{chat, seconds}` → sends the change (refuses an unknown value with
-    `invalid_disappearing_timer`, a non-admin in a group with `403: admin_required`).
+  - `set_chat_disappearing` `{chat, seconds}` → sends the change and returns
+    `{"seconds": N, "can_change": true, "changed": bool, "message"?: {id, sequence, created_at}}`;
+    setting the current value sends nothing (`changed: false`). Refuses an unknown value with
+    `invalid_disappearing_timer`, a non-admin in a group with `403: admin_required`.
+  - `chat_messages` items carry `expires_at` (RFC 3339) on timed messages and leave out expired
+    ones; a timer change comes back as `system: {"type":"timer","seconds":N}`.
+  - Group authority uses the chat's current `admins` and owner (as last seen in
+    `GET /chats/{id}`, remembered per chat on the device), not the admins at the time of the
+    change; a group whose roles the device has not seen yet counts every change until it has.
 
 ## Clients
 

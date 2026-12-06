@@ -35,6 +35,23 @@ use sqlx::{FromRow, PgConnection};
 /// (1/4/10 GiB for free/basic/creator) still apply on top.
 pub const MAX_PLAINTEXT: i64 = 2 * 1024 * 1024 * 1024;
 pub const CHAT_RETENTION_DAYS: i64 = 7;
+/// Disappearing messages: time added to an attachment's `expires_in` hint, because the object
+/// is created (and uploaded) before its message is sent and the message's timer starts then.
+pub const DISAPPEARING_UPLOAD_GRACE_SECS: i64 = 3600;
+
+/// Expiry of a chat attachment created now: the 7-day chat retention, or sooner with a
+/// disappearing-messages hint (`expires_in` seconds plus the upload grace). `invalid_expiry`
+/// for a hint outside 1..=30 days.
+pub fn chat_expiry(now: DateTime<Utc>, expires_in: Option<i64>) -> Result<DateTime<Utc>> {
+    let retention = Duration::days(CHAT_RETENTION_DAYS);
+    Ok(match expires_in {
+        None => now + retention,
+        Some(v) if (1..=crate::chat::MAX_EXPIRES_IN).contains(&v) => {
+            now + retention.min(Duration::seconds(v + DISAPPEARING_UPLOAD_GRACE_SECS))
+        }
+        Some(_) => return Err(ApiError::invalid("invalid_expiry")),
+    })
+}
 const MAX_CHUNK: usize = CHUNK_SIZE + TAG;
 const MAX_POST_MEDIA: usize = 20;
 
@@ -68,6 +85,9 @@ struct MediaCreate {
     conversation_id: Option<String>,
     size: i64,
     chunk_count: i32,
+    /// Chat media of a disappearing message: its timer in seconds (see `chat_expiry`).
+    #[serde(default)]
+    expires_in: Option<i64>,
 }
 #[derive(FromRow)]
 struct Media {
@@ -206,6 +226,9 @@ async fn create(
             return Err(ApiError::new(413, "file_too_large"));
         }
     }
+    if d.expires_in.is_some() && !matches!(d.purpose.as_str(), "chat" | "chat_file") {
+        return Err(ApiError::invalid("invalid_expiry"));
+    }
     let mut tx = s.pool.begin().await?;
     let expiry = match d.purpose.as_str() {
         "chat" | "chat_file" => {
@@ -214,7 +237,7 @@ async fn create(
                 .as_deref()
                 .ok_or_else(|| ApiError::invalid("conversation_required"))?;
             crate::chat::member(&mut tx, chat, &a.id, false).await?;
-            Some(Utc::now() + Duration::days(CHAT_RETENTION_DAYS))
+            Some(chat_expiry(Utc::now(), d.expires_in)?)
         }
         // A group photo stays while the group's sealed record references it.
         "group" => {

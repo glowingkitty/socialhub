@@ -165,6 +165,23 @@ fn open_chunk(manifest: &Value, index: u64, ciphertext: &[u8]) -> Result<Zeroizi
 }
 
 impl<T: Transport> Client<T> {
+    /// `POST /media` for a manifest; chat media sent while the chat's disappearing timer is on
+    /// carry it as `expires_in`, so the chunks expire with their message.
+    fn media_create_body(
+        &self,
+        manifest: &Value,
+        object_id: &str,
+        size: u64,
+        chunks: u64,
+    ) -> Value {
+        let mut body = json!({"id":object_id,"purpose":manifest["scope"],"conversation_id":manifest["conversation_id"],"size":stream::ciphertext_size(size),"chunk_count":chunks});
+        let scope = manifest["scope"].as_str().unwrap_or_default();
+        if let Some(seconds) = self.attachment_expiry(manifest["conversation_id"].as_str(), scope) {
+            body["expires_in"] = json!(seconds);
+        }
+        body
+    }
+
     /// Read the source once to fingerprint it and create a manifest with a fresh key.
     /// `scope` is `chat` (with the conversation id) or `post`.
     pub fn prepare_media(
@@ -235,7 +252,7 @@ impl<T: Transport> Client<T> {
         self.persist()?;
         self.post_json(
             "/media",
-            json!({"id":object_id,"purpose":manifest["scope"],"conversation_id":manifest["conversation_id"],"size":stream::ciphertext_size(size),"chunk_count":chunks}),
+            self.media_create_body(manifest, &object_id, size, chunks),
         )?;
         let status = self.get(&format!("/media/{object_id}"))?;
         let received: BTreeSet<u64> = status["received"]
@@ -306,7 +323,7 @@ impl<T: Transport> Client<T> {
         if first == 0 {
             self.post_json(
                 "/media",
-                json!({"id":object_id,"purpose":manifest["scope"],"conversation_id":manifest["conversation_id"],"size":stream::ciphertext_size(size),"chunk_count":chunks}),
+                self.media_create_body(manifest, &object_id, size, chunks),
             )?;
         }
         let status = self.get(&format!("/media/{object_id}"))?;
