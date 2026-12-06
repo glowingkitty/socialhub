@@ -95,7 +95,7 @@ run_suite() {
       browsers chromium firefox webkit
       step "crypto WASM"; scripts/build-crypto.sh
       step "build CLI + server"; cargo build --locked -p socialhub-cli -p socialhub-server
-      step "cargo test --workspace"; cargo test --locked --workspace -- --test-threads=2
+      step "cargo test --workspace"; cargo test --locked --workspace --no-fail-fast -- --test-threads=2
       step "apple fixture example"; cargo test --locked -p socialhub-crypto --example apple_fixture ;;
     web-core)
       rust_toolchain; wasm_bindgen
