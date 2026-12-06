@@ -5,7 +5,8 @@
 // then tabs with everything shared in the chat, from the chat history on this device (accounts:
 // decrypted by the core): Media (photos and videos, tap: the chat's full-screen viewer), Files,
 // Voice messages and Links, each with its own empty state. Lists and wording: SocialHubKit
-// ChatInfoLogic.
+// ChatInfoLogic. Under Clear chat (groups too): Disappearing messages with the current value,
+// opening DisappearingPickerView (6 Dec 2026).
 //
 // Web counterparts: frontend/src/lib/components/ChatInfo.tsx, ChatInfo.css,
 // frontend/src/lib/chat-info.ts, frontend/src/lib/pages/ChatsPage.tsx (`state.chatInfo`)
@@ -22,6 +23,8 @@ struct ChatInfoView: View {
     let openProfile: () -> Void
     let openMedia: (Message, Int) -> Void
     let clear: () -> Void
+    /// Disappearing messages (docs/specs/disappearing-messages.md): opens the picker.
+    var disappearing: () -> Void = {}
     /// Previews and screenshot states: the tab shown first.
     var initialTab: ChatInfoTab = .media
     @State private var tab: ChatInfoTab?
@@ -155,6 +158,7 @@ struct ChatInfoView: View {
             actionRow("Clear chat", icon: "trash", identifier: "chat-info-clear", action: clear)
                 .disabled(chat.messages.isEmpty)
                 .opacity(chat.messages.isEmpty ? 0.5 : 1)
+            disappearingRow
             if !isGroup {
                 actionRow(blocked ? "Unblock \(first)" : "Block \(first)", icon: "nosign",
                           color: blocked ? theme.ink : danger, identifier: "chat-info-block") {
@@ -163,6 +167,27 @@ struct ChatInfoView: View {
                 .disabled(busy)
             }
         }
+    }
+
+    /// Under Clear chat, before Block (groups too): the current value right-aligned and muted.
+    private var disappearingRow: some View {
+        let value = DisappearingTimer.label(chat.disappearing)
+        return Button(action: disappearing) {
+            HStack(spacing: 12) {
+                DisappearingGlyph(size: 20, lineWidth: 1.8).frame(width: 20)
+                Text(DisappearingTimer.title).font(.lexend(14.4))
+                Spacer(minLength: 8)
+                Text(value).font(.lexend(13.6)).foregroundStyle(theme.muted)
+            }
+            .foregroundStyle(theme.ink)
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .frame(minHeight: 48)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surfaceSoft))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel("\(DisappearingTimer.title): \(value)")
+        .accessibilityIdentifier("chat-disappearing")
     }
 
     private func actionRow(_ title: String, icon: String, color: Color? = nil, identifier: String,

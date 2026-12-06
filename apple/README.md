@@ -205,6 +205,16 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Disappearing messages for whole chats (6 Dec 2026, docs/specs/disappearing-messages.md, mirrors
+  web `disappearing.spec.ts`). New: kit `DisappearingTests` (options and labels, top line, system
+  lines, "Disappears in …", who may change it, demo change/stamp/prune, refused values and
+  non-admins, live `expires_at`); UI `DisappearingMessagesUITests` (top line and chat info set the
+  timer with a system line each, light and dark, screenshots `<device>-<appearance>-chat-disappearing-picker`
+  and `-chat-disappearing-on` matching the web states of the same names in
+  `frontend/scripts/apple-reference.mjs`; a 30 s message shows the timer and vanishes, older ones
+  stay, still gone after a relaunch; a group admin sets 1 week). Kit and kit tests compiled on
+  Linux (`swift build --build-tests`), app and UI test files syntax-checked (`swiftc -parse`) only.
+  No Apple tests on the Mac.
 - QR met connection heal (6 Dec 2026, docs/specs/private-profile.md "QR connect and self-heal",
   "Where we met"). The fixes live in the shared Rust core (vault refresh, picture keys, card heal,
   met-key grants, last-edit-wins "where we met", QR key kept at preview), tested against a real
@@ -2877,6 +2887,32 @@ highlight, tap targets and "not available" copy. Remaining differences:
   the web also follows the caret when you go back and type "@" in the middle of a draft.
 - Watch: no "@" picker: the Watch writes through the system text entry (`TextFieldLink`), which
   returns the finished text, so there is no typing to follow; received mentions are chips.
+
+## Disappearing messages (6 Dec 2026)
+
+Owner decision: a disappearing-messages timer per chat (one-to-one and groups), like Signal. Web
+first (`disappearing.ts`, `DisappearingPicker`, chat info row, top line, timer glyph, 1 s expiry
+tick), then iOS, iPadOS and macOS: kit `Disappearing.swift` (`DisappearingTimer`: the 8 options and
+labels, top line, note, admins-only text, system text, "Disappears in …", demo stamping and
+pruning, `DemoState.setDemoDisappearing`/`tickDisappearing`), `GroupEvent` kind `timer`
+(`seconds`), `Message.expiresAt`, `Conversation.disappearing`/`disappearingCanChange`;
+`DisappearingPickerView.swift` (picker, `MessageTimerGlyph`, `DisappearingGlyph`),
+`AppModel+Disappearing.swift` (set and the 1 s tick in `ChatScreen` and `ChatsScreen`), the row in
+`ChatInfoView` (`chat-disappearing`, after Clear chat, before Block, groups too) and the top line in
+`ChatMessageLog` (`disappearing-top`, hidden for request chats). Accounts go through the shared core
+like the web: `chat_disappearing` {chat} → {seconds, can_change} on the first read of a chat and
+after a new timer line, `set_chat_disappearing` {chat, seconds}, and history `expires_at`
+(`LiveSession.readDisappearing`/`setChatDisappearing`/`pruneExpired`; the chat-list cache keeps
+`expiresAt` so a cached preview vanishes on time too). Parity pass against the web states
+`chat-disappearing-picker` and `chat-disappearing-on` (same options, order, check mark, note,
+admins-only line, top-line wording, system lines, timer glyph and labels). Remaining differences:
+- Allowed (system sheets / platform conventions): the picker is a sheet (iPhone and iPad medium
+  detent, macOS window sheet) where the web shows a centred modal; Escape closes it on both.
+- Allowed (platform conventions): the timer glyph's "Disappears in …" label is read by VoiceOver
+  as part of the bubble (the web reads it as an image label and shows it as a tooltip; macOS shows
+  it as a help tag).
+- Watch: timer change lines show through the kit's system text; no picker on the Watch (it has no
+  chat info either), and timed messages leave the Watch at its next history read.
 
 ## Pending web changes
 
