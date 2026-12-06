@@ -222,6 +222,11 @@ export interface ChatBackend {
    * chat"): gone from the list, no reply or manual reminder, until someone writes again.
    */
   remove?(id: string): Promise<void>;
+  /**
+   * Mutes the chat on every device and for pushes (core op `chat_mute`): an ISO time, "always",
+   * or null to unmute. Accounts only; guests and the demo keep the mute in this browser.
+   */
+  mute?(id: string, until: string | null): Promise<void>;
   groups?: GroupBackend;
   read(id: string): Promise<void>;
   send(id: string, text: string, file?: File, replyTo?: string, preview?: import("../types").LinkPreview): Promise<void>;
@@ -450,7 +455,13 @@ export interface RemindersBackend extends PushApi {
    * the account; `endpoint` marks this browser in the answer.
    */
   pushTest(endpoint?: string): Promise<import("../push-test").PushTestWire>;
+  /** Which content notifications the account gets (core op `notification_settings`). */
+  notificationSettings?(): Promise<NotificationSwitches>;
+  /** Saves all five switches (core op `notification_settings_set`); answers the saved ones. */
+  setNotificationSettings?(settings: NotificationSwitches): Promise<NotificationSwitches | null | undefined>;
 }
+/** Settings → Notifications: the five content switches (all default on; spec "Who gets what"). */
+export interface NotificationSwitches { messages: boolean; groups: boolean; calls: boolean; likes: boolean; comments: boolean }
 /** The own public profile fields (docs/specs/message-requests.md); the city centre is city-level. */
 /** A messenger link the owner marked public (shown to everyone on the public profile). */
 export interface PublicLink { platform: "signal" | "telegram" | "whatsapp" | "instagram" | "phone" | "email" | "link"; raw: string; href?: string | null; label?: string | null }

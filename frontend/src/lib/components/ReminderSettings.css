@@ -62,3 +62,15 @@
 }
 .call-relay-toggle[data-component="CallRelaySetting"] input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
 .call-relay-setting[data-component="CallRelaySetting"] .note { font-size: 0.65rem; line-height: 1.45; color: var(--muted); }
+.notification-types[data-component="NotificationTypeSettings"] { margin-top: 14px; }
+.notification-types .heading[data-component="NotificationTypeSettings"] { margin: 0 0 2px; font-size: 0.75rem; font-weight: 600; }
+.call-relay-toggle[data-component="NotificationTypeSettings"] {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  font-size: 0.85rem;
+}
+.call-relay-toggle[data-component="NotificationTypeSettings"] input { width: 1.1rem; height: 1.1rem; accent-color: var(--accent); }
+.notification-types .note[data-component="NotificationTypeSettings"] { font-size: 0.65rem; line-height: 1.45; color: var(--muted); }
+.notification-types .note.failed[data-component="NotificationTypeSettings"] { color: var(--danger, #d93a3a); }

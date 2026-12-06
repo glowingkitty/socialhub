@@ -71,6 +71,8 @@ import { replySettings } from "#lib/reply-reminders";
 import { pushState, pushSupport } from "#lib/web-push";
 import { pushTest, sendTestNotification } from "#lib/push-test";
 import ReminderSettings from "./ReminderSettings";
+import NotificationTypeSettings from "./NotificationTypeSettings";
+import { notificationSwitches, setNotificationSwitch } from "#lib/notification-settings";
 import { BlockedPeople, EmailNotificationSettings, RejectedRequests } from "./ConnectionSettings";
 import MessageRequestSettings from "./MessageRequestSettings";
 import InviteSheet from "./InviteSheet";
@@ -854,6 +856,12 @@ export default function AppShell({
                   pushTest.view = { state: "sending" };
                   void sendTestNotification().then((view) => { pushTest.view = view; });
                 }}
+              />
+              <NotificationTypeSettings
+                switches={notificationSwitches.value}
+                mode={!REAL_BACKEND ? "demo" : backend().reminders?.available() ? "account" : "guest"}
+                error={notificationSwitches.error}
+                onChange={(id, on) => void setNotificationSwitch(id, on)}
               />
               <p className="sc-appshell call-notice">Incoming and missed calls use the same notifications when SocialHub is in the background or closed. While SocialHub is open, calls ring here.</p>
               <EmailNotificationSettings />

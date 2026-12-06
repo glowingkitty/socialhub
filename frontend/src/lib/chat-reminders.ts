@@ -31,6 +31,7 @@ import {
   waitingSinceOf,
 } from "./reply-reminders";
 import { askPermission, ensurePush, pushState, pushSupport, takeShown, writeSnapshot } from "./web-push";
+import { loadNotificationSwitches } from "./notification-settings";
 import type { Conversation } from "./types";
 
 type Open = (chatId: string) => void;
@@ -126,6 +127,7 @@ async function absorbShown() {
 }
 
 async function signedIn(api: NonNullable<ReturnType<typeof accountApi>>) {
+  void loadNotificationSwitches();
   await api.refresh().catch(() => {});
   await absorbShown();
   try {

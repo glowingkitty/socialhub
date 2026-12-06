@@ -13,6 +13,13 @@
 const DB = "socialhub-reminders";
 const STORE = "kv";
 const AAD = new TextEncoder().encode("socialhub-reminder-snapshot-v1");
+// Content notifications: HPKE open and wording (shared with the unit spec). Without it every
+// content push still shows, generically.
+try {
+  importScripts("/notification-seal.js");
+} catch {
+  /* Generic wording below. */
+}
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
@@ -69,6 +76,9 @@ async function onPush(event) {
     data = {};
   }
   if (data && data.call && typeof data.call === "object") return onCallPush(data.call);
+  if (data && data.message && typeof data.message === "object") return onMessagePush(data.message);
+  if (data && data.like && typeof data.like === "object") return onActivityPush("like", data.like);
+  if (data && data.comment && typeof data.comment === "object") return onActivityPush("comment", data.comment);
   if (data && data.request === true) return onRequestPush();
   if (data && data.message_request === true) return onRequestPush(true);
   if (data && data.group_join_request === true) return onGroupJoinPush(data.chat);
@@ -133,27 +143,98 @@ async function onCallPush(call) {
   for (const client of windows) client.postMessage({ type: "socialhub-call", id, chat, state: missed ? "missed" : "ringing" });
   const visible = windows.some((client) => client.visibilityState === "visible");
   if (visible && !missed) return;
+  if (missed && visible) return;
   const local = await snapshot();
   const title = chat && local && local.chats && local.chats[chat] ? local.chats[chat].title : "";
-  const kind = video ? "video call" : "voice call";
+  // The caller's name sealed to this browser, else the chat's name from the snapshot.
+  const preview = await openSealed(call.sealed);
+  const shown = format(missed ? "missed" : "call", { id, chat, media: video ? "video" : "voice" }, preview, title);
   if (missed) {
-    if (visible) return;
     const ringing = await self.registration.getNotifications({ tag: `call-${id}` });
     ringing.forEach((n) => n.close());
-    await self.registration.showNotification(title ? `Missed ${kind} from ${title}` : `Missed ${kind}`, {
-      body: "Tap to open the chat.",
-      tag: `call-missed-${id}`,
-      data: { chat },
-    });
+    await show(shown);
     return;
   }
-  await self.registration.showNotification(title ? `${title} is calling` : `Incoming ${kind}`, {
-    body: `End-to-end encrypted ${kind}. Open SocialHub to answer.`,
-    tag: `call-${id}`,
-    requireInteraction: true,
-    renotify: true,
-    data: { chat, call: id },
+  // Answer / Decline right on the notification where the browser supports actions.
+  const actions = typeof Notification !== "undefined" && (Notification.maxActions || 0) >= 2
+    ? [{ action: "answer", title: "Answer" }, { action: "decline", title: "Decline" }]
+    : undefined;
+  await show(shown, actions);
+}
+
+// ---- content notifications (docs/specs/push-notifications.md "Content notifications") ----
+
+/** This browser's notification key (web-push.ts `notificationKey`), or null. */
+function notifyKey() {
+  return new Promise((resolve) => {
+    try {
+      const open = indexedDB.open("socialhub-notify", 1);
+      open.onupgradeneeded = () => open.result.createObjectStore(STORE);
+      open.onerror = () => resolve(null);
+      open.onsuccess = () => {
+        const get = open.result.transaction(STORE).objectStore(STORE).get("device");
+        get.onsuccess = () => {
+          open.result.close();
+          resolve(get.result || null);
+        };
+        get.onerror = () => {
+          open.result.close();
+          resolve(null);
+        };
+      };
+    } catch {
+      resolve(null);
+    }
   });
+}
+/** The opened preview, or null (no key, no preview, or it can't be opened: generic wording). */
+async function openSealed(sealed) {
+  const lib = self.SocialHubNotify;
+  if (!lib || typeof sealed !== "string" || !sealed) return null;
+  const key = await notifyKey();
+  if (!key || !key.privateKey || !key.publicKey) return null;
+  return lib.openPreview(key.privateKey, new Uint8Array(key.publicKey), sealed);
+}
+const GENERIC = {
+  message: "New message",
+  like: "Someone liked your post",
+  comment: "New comment on your post",
+  call: "Incoming call",
+  missed: "Missed call",
+};
+function format(kind, push, preview, known) {
+  if (self.SocialHubNotify) return self.SocialHubNotify.format(kind, push, preview, known);
+  return { title: GENERIC[kind] || "SocialHub", body: "", data: { chat: push && typeof push.chat === "string" ? push.chat : null } };
+}
+function show(shown, actions) {
+  const options = { body: shown.body, data: shown.data };
+  if (shown.tag) options.tag = shown.tag;
+  if (shown.tag && shown.renotify) options.renotify = true;
+  if (shown.requireInteraction) options.requireInteraction = true;
+  if (actions) options.actions = actions;
+  return self.registration.showNotification(shown.title, options);
+}
+
+/**
+ * A new 1:1 or group message. A visible SocialHub page loads it and shows its in-app banner
+ * (not for the chat that is open); otherwise the notification names sender and text when the
+ * preview opens, generically when it doesn't. Never dropped.
+ */
+async function onMessagePush(message) {
+  const chat = opaque(message.chat) ? message.chat : null;
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  for (const client of windows) client.postMessage({ type: "socialhub-message", chat });
+  if (windows.some((client) => client.visibilityState === "visible")) return;
+  const preview = await openSealed(message.sealed);
+  await show(format("message", { chat, group: message.group === true }, preview));
+}
+
+/** Likes (grouped per post: the newer one replaces the older) and comments on your posts. */
+async function onActivityPush(kind, push) {
+  const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  for (const client of windows) client.postMessage({ type: "socialhub-activity", kind, post: opaque(push.post) ? push.post : null });
+  const preview = await openSealed(push.sealed);
+  await show(format(kind, push, preview));
 }
 /**
  * A new connection request (docs/specs/invite-links.md). The push names no one; an open page
@@ -224,6 +305,25 @@ self.addEventListener("push", (event) => event.waitUntil(onPush(event)));
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const chat = event.notification.data && event.notification.data.chat;
+  const call = event.notification.data && event.notification.data.call;
+  // A ringing call's Answer / Decline: the page answers or declines it (calls/real.ts).
+  if (call && (event.action === "answer" || event.action === "decline")) {
+    event.waitUntil(
+      (async () => {
+        const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+        const open = windows[0];
+        if (open) {
+          if (event.action === "answer") await open.focus();
+          open.postMessage({ type: "socialhub-call-action", action: event.action, call, chat });
+          return;
+        }
+        const query = new URLSearchParams({ call, call_action: event.action });
+        if (chat) query.set("reminder", chat);
+        await self.clients.openWindow(`/chats?${query}`);
+      })(),
+    );
+    return;
+  }
   if (event.notification.data && event.notification.data.people) {
     event.waitUntil(
       (async () => {

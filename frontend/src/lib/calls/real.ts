@@ -4,7 +4,7 @@
  * worker relays a call push (docs/specs/calls.md).
  */
 import { demo, notify } from "#lib/demo";
-import { calls, installCallEngine, loadRelaySetting, saveRelaySetting } from "./state";
+import { acceptCall, calls, declineCall, installCallEngine, loadRelaySetting, saveRelaySetting } from "./state";
 import { createCallEngine } from "./engine";
 
 type Core = <T = unknown>(op: string, args?: object) => Promise<T>;
@@ -14,7 +14,48 @@ export const RELAY_PREFERENCE = "calls_always_relay";
 
 const onWorkerMessage = (event: MessageEvent) => {
   if (event.data?.type === "socialhub-call") engine?.wake();
+  const data = event.data as { type?: string; action?: string; call?: string } | null;
+  if (data?.type === "socialhub-call-action" && typeof data.call === "string" && (data.action === "answer" || data.action === "decline")) {
+    callAction(data.call, data.action);
+  }
 };
+
+/**
+ * Answer or Decline on a ringing call's notification (docs/specs/push-notifications.md): once
+ * this page has the call (the engine looks now), it answers or declines it like the call screen.
+ */
+let pendingAction: { call: string; action: "answer" | "decline"; until: number } | null = null;
+let actionTimer: ReturnType<typeof setInterval> | undefined;
+function callAction(call: string, action: "answer" | "decline") {
+  pendingAction = { call, action, until: Date.now() + 30_000 };
+  engine?.wake();
+  if (actionTimer) return;
+  actionTimer = setInterval(() => {
+    const pending = pendingAction;
+    const current = calls.current;
+    if (!pending || Date.now() > pending.until || (current?.id === pending.call && current.phase !== "incoming")) {
+      pendingAction = null;
+      clearInterval(actionTimer);
+      actionTimer = undefined;
+      return;
+    }
+    if (!engine || current?.id !== pending.call) return;
+    pendingAction = null;
+    if (pending.action === "answer") void acceptCall(current.media === "video");
+    else void declineCall();
+  }, 250);
+}
+/** Opened by a notification action while SocialHub was closed: `?call=<id>&call_action=…`. */
+function actionFromUrl() {
+  const url = new URL(window.location.href);
+  const call = url.searchParams.get("call");
+  const action = url.searchParams.get("call_action");
+  if (!call || (action !== "answer" && action !== "decline")) return;
+  url.searchParams.delete("call");
+  url.searchParams.delete("call_action");
+  window.history.replaceState(window.history.state, "", url);
+  callAction(call, action);
+}
 
 export function startRealCalls(options: {
   core: Core;
@@ -38,6 +79,7 @@ export function startRealCalls(options: {
   loadRelaySetting();
   void preferences?.get().then((p) => loadRelaySetting(p?.[RELAY_PREFERENCE])).catch(() => {});
   navigator.serviceWorker?.addEventListener("message", onWorkerMessage);
+  actionFromUrl();
 }
 export function stopRealCalls() {
   engine?.stop();

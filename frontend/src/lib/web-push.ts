@@ -28,6 +28,12 @@ export interface PushApi {
   pushKey(): Promise<string>;
   subscribe(id: string, subscription: { endpoint: string; p256dh: string; auth: string }): Promise<void>;
   unsubscribe(id: string): Promise<void>;
+  /**
+   * Content notifications (docs/specs/push-notifications.md): this browser's notification public
+   * key (b64url, raw 32 bytes), so other devices seal previews to it (core op
+   * `notification_key_register`).
+   */
+  notificationKey?(publicKey: string): Promise<void>;
 }
 
 export const pushState = observable({
@@ -127,6 +133,12 @@ export async function ensurePush(api: PushApi | null) {
       auth: b64url(subscription.getKey("auth")),
     });
     pushState.subscribed = true;
+    if (api.notificationKey) {
+      const publicKey = await notificationKey().catch(() => null);
+      if (publicKey && registeredKey !== publicKey) {
+        await api.notificationKey(publicKey).then(() => { registeredKey = publicKey; }).catch(() => {});
+      }
+    }
     return true;
   } catch {
     pushState.subscribed = false;
@@ -157,6 +169,7 @@ export async function dropPush(api: PushApi | null) {
     await (await reg?.pushManager.getSubscription().catch(() => null))?.unsubscribe().catch(() => false);
   }
   await clearSnapshot();
+  await clearNotificationKey();
 }
 
 function idb<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest | void): Promise<T | undefined> {
@@ -215,6 +228,68 @@ export async function takeShown(): Promise<string[]> {
     return [];
   }
 }
+// ---- content notifications (docs/specs/push-notifications.md "Notification keys") ----------
+
+const NOTIFY_DB = "socialhub-notify";
+/** The key last registered from this page (registered again after a reload; it replaces). */
+let registeredKey = "";
+
+function notifyDb<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest | void): Promise<T | undefined> {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open(NOTIFY_DB, 1);
+    open.onupgradeneeded = () => open.result.createObjectStore(STORE);
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction(STORE, mode);
+      const request = run(tx.objectStore(STORE));
+      tx.oncomplete = () => {
+        open.result.close();
+        resolve(request ? (request.result as T) : undefined);
+      };
+      tx.onerror = () => reject(tx.error);
+    };
+  });
+}
+
+/** What the service worker reads (`device`): the private key can derive but never be exported. */
+export interface NotificationKeyRecord {
+  privateKey: CryptoKey;
+  /** Raw 32 bytes. */
+  publicKey: Uint8Array;
+}
+
+/**
+ * This browser's notification key pair (X25519, made once, kept in IndexedDB `socialhub-notify`):
+ * resolves to the public key (b64url), or null where the browser has no X25519 (then every
+ * content notification uses the generic wording).
+ */
+export async function notificationKey(): Promise<string | null> {
+  if (typeof indexedDB === "undefined" || typeof crypto === "undefined" || !crypto.subtle) return null;
+  let record = await notifyDb<NotificationKeyRecord>("readonly", (store) => store.get("device"));
+  if (!record) {
+    try {
+      const pair = (await crypto.subtle.generateKey({ name: "X25519" }, false, ["deriveBits"])) as CryptoKeyPair;
+      const publicKey = new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey));
+      const fresh: NotificationKeyRecord = { privateKey: pair.privateKey, publicKey };
+      await notifyDb("readwrite", (store) => void store.put(fresh, "device"));
+      record = fresh;
+    } catch {
+      return null;
+    }
+  }
+  return b64url(new Uint8Array(record.publicKey).buffer);
+}
+
+/** Sign-out: the key goes, so previews sealed to it can no longer be opened here. */
+export async function clearNotificationKey() {
+  registeredKey = "";
+  if (typeof indexedDB === "undefined") return;
+  await new Promise<void>((resolve) => {
+    const request = indexedDB.deleteDatabase(NOTIFY_DB);
+    request.onsuccess = request.onerror = request.onblocked = () => resolve();
+  });
+}
+
 export async function clearSnapshot() {
   lastWritten = "";
   if (typeof indexedDB === "undefined") return;
