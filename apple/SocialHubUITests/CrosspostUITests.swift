@@ -46,7 +46,9 @@ final class CrosspostUITests: SocialHubUITestCase {
                     Thread.sleep(forTimeInterval: 0.25)
                 }
             }
-            if !element(app, "crosspost-picker").exists { XCTFail("picker trace: " + trace.joined(separator: "; ")) }
+            if !element(app, "crosspost-picker").exists {
+                XCTFail("picker trace: " + trace.joined(separator: "; ") + "; composer: \(element(app, "post-composer").value ?? "-")")
+            }
             expect(app, "crosspost-picker")
             waitFor(element(app, "crosspost-problem-ch_bluesky"))
             XCTAssertTrue(element(app, "crosspost-problem-ch_bluesky").label.contains("Bluesky allows 300 characters"))

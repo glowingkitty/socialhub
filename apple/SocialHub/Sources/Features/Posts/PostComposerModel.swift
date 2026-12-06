@@ -109,6 +109,9 @@ final class PostComposerModel {
     var applying: [String] = []
     var preparing: [PreparingTile] = []
     var picker: Picker?
+    /// UI tests only: what opened and closed the pickers (shown as the composer's accessibility value).
+    var closeTrace: [String] = []
+    static let uiTest = ProcessInfo.processInfo.arguments.contains("-SHUITest")
     var publishing = false
     var posting: PostingStage?
     var error = ""
@@ -260,6 +263,7 @@ final class PostComposerModel {
         if arguments.contains("-SHUITest"), let index = arguments.firstIndex(of: "-SHComposerPreview"),
            arguments.indices.contains(index + 1) {
             applyPreview(arguments[index + 1], files: app.postDraft.files)
+            closeTrace.append("preview \(picker.map { "\($0)" } ?? "none")")
             return
         }
         Task { await loadQuota() }
@@ -372,6 +376,7 @@ final class PostComposerModel {
         viewing = nil
         editing = nil
         preparing = []
+        if picker != nil { closeTrace.append("reset") }
         picker = nil
         locationRequest += 1
         place = nil

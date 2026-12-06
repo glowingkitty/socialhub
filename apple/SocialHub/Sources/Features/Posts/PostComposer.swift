@@ -265,10 +265,10 @@ struct PostComposer: View {
         }
         .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
         .onChange(of: pageTap) { _, tap in
-            if let tap, !frame.contains(tap.point) { leaveInput() }
+            if let tap, !frame.contains(tap.point) { leaveInput("tap \(Int(tap.point.x)),\(Int(tap.point.y)) outside \(Int(frame.minY))-\(Int(frame.maxY))") }
         }
         .onScrollVisibilityChange(threshold: 0.01) { visible in
-            if !visible { leaveInput() }
+            if !visible { leaveInput("scrolled away") }
         }
         .onChange(of: textFocused) { _, focused in
             if focused && composer.standing == nil { Task { await composer.loadStanding() } }
@@ -299,13 +299,15 @@ struct PostComposer: View {
         .onAppear { composer.connect(model) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Create a post")
+        .accessibilityValue(PostComposerModel.uiTest ? composer.closeTrace.suffix(6).joined(separator: " | ") : "")
         .accessibilityIdentifier("post-composer")
         .holdsShellControls(when: textFocused || picker != nil || choosePhotos || systemCamera || composer.viewing != nil)
     }
 
     // MARK: Parts
 
-    private func leaveInput() {
+    private func leaveInput(_ why: String) {
+        if picker != nil { composer.closeTrace.append(why) }
         textFocused = false
         composer.picker = nil
     }
@@ -897,6 +899,7 @@ struct PostComposer: View {
     }
 
     private func toggle(_ next: Picker) {
+        composer.closeTrace.append("toggle \(next) from \(picker.map { "\($0)" } ?? "none")")
         composer.picker = picker == next ? nil : next
     }
 
