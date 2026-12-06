@@ -454,7 +454,7 @@ struct ChatListItem: View {
                     .fixedSize()
             }
             if ChatList.previewLoading(conversation) {
-                SkeletonBar(width: 0.8, height: 12.8)
+                SkeletonBar(width: 0.8, height: 12.8, shimmer: false)
                     .padding(.top, 3.2)
                     .accessibilityLabel("Loading the last message")
                     .accessibilityIdentifier("chat-preview-loading")
@@ -771,12 +771,14 @@ struct SkeletonBar: View {
     @Environment(\.theme) private var theme
     var width: Double
     var height: CGFloat
+    /// The row's pending last-message line stays still (web `.excerpt-pending`).
+    var shimmer = true
 
     var body: some View {
         GeometryReader { proxy in
             RoundedRectangle(cornerRadius: height / 2, style: .continuous)
                 .fill(theme.muted.opacity(0.2))
-                .modifier(SkeletonShimmer())
+                .modifier(SkeletonShimmer(enabled: shimmer))
                 .frame(width: proxy.size.width * width, height: height)
         }
         .frame(height: height)
@@ -787,9 +789,10 @@ struct SkeletonBar: View {
 struct SkeletonShimmer: ViewModifier {
     @Environment(\.theme) private var theme
     @Environment(\.reducedMotion) private var reduced
+    var enabled = true
 
     func body(content: Content) -> some View {
-        if reduced {
+        if reduced || !enabled {
             content
         } else {
             content.overlay {
