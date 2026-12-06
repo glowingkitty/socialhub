@@ -103,6 +103,9 @@ test('QR met connection: both sides see the other\'s private name, picture, Abou
     // Met posts: granted on the owner's next poll, then readable by the guest.
     await expect(async () => {
       await b.getByRole('tab', { name: 'Posts', exact: true }).first().click();
+      // The tab opens as a media grid; a text post shows in the list.
+      const list = b.getByRole('button', { name: 'Show list' });
+      if (await list.isVisible()) await list.click();
       await expect(b.getByText(metPost).first()).toBeVisible({ timeout: 8_000 });
     }).toPass({ timeout: 60_000 });
     await b.screenshot({ path: info.outputPath('scanner-sees-owner-met-post.png') });
