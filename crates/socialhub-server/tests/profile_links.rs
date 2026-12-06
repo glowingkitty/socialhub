@@ -18,6 +18,12 @@ fn guest(s: &System, name: &str) -> Sdk {
     g.publish_device().unwrap();
     g
 }
+/// An account whose device has published its key packages (as every signed-in client does).
+fn member(s: &System, name: &str) -> Sdk {
+    let mut c = s.user(name, false);
+    c.publish_device().unwrap();
+    c
+}
 fn inspect(s: &System, token: &str, owner: Option<&str>) -> (u16, Value) {
     let mut body = json!({"token": token});
     if let Some(o) = owner {
@@ -40,7 +46,7 @@ fn listed_link(c: &mut Sdk, chat: &str) -> Value {
 #[test]
 fn the_code_is_stable_never_expires_and_a_reset_stops_old_links() {
     let s = system();
-    let mut owner = s.user("pl_owner", false);
+    let mut owner = member(&s, "pl_owner");
     let owner_id = id(&owner.account);
     let link = owner.profile_link(false).unwrap();
     let code = field(&link, "code");
@@ -63,7 +69,7 @@ fn the_code_is_stable_never_expires_and_a_reset_stops_old_links() {
     // Old `/i/<code>` links name no owner and still lead to the profile.
     assert_eq!(inspect(&s, &code, None).0, 200);
     // A code with someone else's id is no link at all.
-    let other = s.user("pl_other", false);
+    let other = member(&s, "pl_other");
     assert_eq!(inspect(&s, &code, Some(&id(&other.account))).0, 404);
 
     // Hidden from People discovery: the link still works (sharing it is the owner's choice).
@@ -94,7 +100,7 @@ fn the_code_is_stable_never_expires_and_a_reset_stops_old_links() {
 #[test]
 fn a_guest_with_the_code_chats_without_meeting_and_without_an_account() {
     let s = system();
-    let mut owner = s.user("pl_chat_owner", false);
+    let mut owner = member(&s, "pl_chat_owner");
     owner
         .set_private_profile(&json!({"name":"Marcoprivate"}))
         .unwrap();
@@ -161,7 +167,7 @@ fn a_guest_with_the_code_chats_without_meeting_and_without_an_account() {
     g.sync_peer_cards().unwrap();
     assert_eq!(g.peer_private_names()[&owner_id], "Marcoprivate");
     // Someone the owner never chatted with through the link can't be shared with this way.
-    let unrelated = s.user("pl_unrelated", false);
+    let unrelated = member(&s, "pl_unrelated");
     fail(
         owner.share_private_profile(&id(&unrelated.account)),
         "not_linked",
@@ -177,10 +183,10 @@ fn a_guest_with_the_code_chats_without_meeting_and_without_an_account() {
 #[test]
 fn an_account_with_the_code_chats_and_its_private_name_stays_private() {
     let s = system();
-    let mut owner = s.user("pl_acct_owner", false);
+    let mut owner = member(&s, "pl_acct_owner");
     let owner_id = id(&owner.account);
     let link = owner.profile_link(false).unwrap();
-    let mut friend = s.user("pl_acct_friend", false);
+    let mut friend = member(&s, "pl_acct_friend");
     friend
         .set_private_profile(&json!({"name":"Friendprivate"}))
         .unwrap();
@@ -211,7 +217,7 @@ fn new_link_chats_are_capped_per_owner_and_per_guest() {
         s.limits.profile_links.chats_per_owner =
             socialhub_server::limits::Window::new(None, Some(2), None);
     });
-    let mut owner = s.user("pl_cap_owner", false);
+    let mut owner = member(&s, "pl_cap_owner");
     let owner_id = id(&owner.account);
     let code = field(&owner.profile_link(false).unwrap(), "code");
     for name in ["Capone", "Captwo"] {
@@ -234,7 +240,7 @@ fn new_link_chats_are_capped_per_owner_and_per_guest() {
     });
     let mut g = guest(&s, "Hopper");
     for (i, name) in ["pl_hop_a", "pl_hop_b"].iter().enumerate() {
-        let mut o = s.user(name, false);
+        let mut o = member(&s, name);
         let oid = id(&o.account);
         let code = field(&o.profile_link(false).unwrap(), "code");
         let r = g.profile_link_chat(&code, Some(&oid), None, None);
@@ -249,7 +255,7 @@ fn new_link_chats_are_capped_per_owner_and_per_guest() {
 #[test]
 fn a_blocked_sender_can_not_use_the_link_and_deletion_removes_link_chats() {
     let s = system();
-    let mut owner = s.user("pl_block_owner", false);
+    let mut owner = member(&s, "pl_block_owner");
     let owner_id = id(&owner.account);
     let code = field(&owner.profile_link(false).unwrap(), "code");
     let mut g = guest(&s, "Pest");
@@ -279,11 +285,11 @@ fn a_blocked_sender_can_not_use_the_link_and_deletion_removes_link_chats() {
 #[test]
 fn message_requests_arrive_quietly_and_guests_can_not_send_them() {
     let s = system();
-    let owner = s.user("pl_quiet_owner", false);
+    let owner = member(&s, "pl_quiet_owner");
     let owner_id = id(&owner.account);
     let mut g = guest(&s, "Nocode");
     fail(g.send_message_request(&owner_id, "hi"), "signup_required");
-    let mut sender = s.user("pl_quiet_sender", false);
+    let mut sender = member(&s, "pl_quiet_sender");
     sender
         .send_message_request(&owner_id, "hello there")
         .unwrap();
