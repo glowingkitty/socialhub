@@ -275,11 +275,7 @@ public enum Crosspost {
 
     /// "6 Dec, 09:00" (web `toLocaleString("en-GB", {day, month: short, hour, minute})`).
     public static func dueText(_ date: Date, timeZone: TimeZone = .current) -> String {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_GB")
-        formatter.timeZone = timeZone
-        formatter.dateFormat = "d MMM, HH:mm"
-        return formatter.string(from: date)
+        SharedFormatters.string(date, .format("d MMM, HH:mm"), locale: Locale(identifier: "en_GB"), timeZone: timeZone)
     }
 
     /// The toast after sending (web `sendCrossposts`).
@@ -310,11 +306,5 @@ public enum Crosspost {
 
     static func httpsURL(_ text: String) -> String? { text.hasPrefix("https://") ? text : nil }
 
-    static func date(_ text: String) -> Date? {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = formatter.date(from: text) { return date }
-        formatter.formatOptions = [.withInternetDateTime]
-        return formatter.date(from: text)
-    }
+    static func date(_ text: String) -> Date? { SharedFormatters.parseISO(text) }
 }
