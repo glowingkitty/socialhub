@@ -525,7 +525,9 @@ fn a_sent_message_keeps_the_apps_id_and_a_retry_never_duplicates_it() {
     let sent = alice.send_chat(&chat, "one").unwrap();
     assert_eq!(sent["id"], first.as_str());
     assert!(alice.set_next_message_id(Some("not-a-uuid")).is_err());
-    assert!(alice.set_next_message_id(Some(&first.to_uppercase())).is_err());
+    assert!(alice
+        .set_next_message_id(Some(&first.to_uppercase()))
+        .is_err());
 
     // The server stores the message but the answer is lost: "Not sent" on screen, then Retry.
     let second = uuid::Uuid::new_v4().to_string();
@@ -543,10 +545,171 @@ fn a_sent_message_keeps_the_apps_id_and_a_retry_never_duplicates_it() {
     alice.set_next_message_id(Some(&third)).unwrap();
     assert!(alice.send_chat(&chat, "three").is_err());
     alice.set_next_message_id(Some(&fourth)).unwrap();
-    assert_eq!(alice.send_chat(&chat, "four").unwrap()["id"], fourth.as_str());
+    assert_eq!(
+        alice.send_chat(&chat, "four").unwrap()["id"],
+        fourth.as_str()
+    );
 
     let history = bob.history(&chat).unwrap();
-    let ids: Vec<&str> = history.as_array().unwrap().iter().map(|m| m["id"].as_str().unwrap()).collect();
-    assert_eq!(ids, [first.as_str(), second.as_str(), third.as_str(), fourth.as_str()]);
+    let ids: Vec<&str> = history
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|m| m["id"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            first.as_str(),
+            second.as_str(),
+            third.as_str(),
+            fourth.as_str()
+        ]
+    );
     assert_eq!(texts(&mut bob, &chat), ["one", "two", "three", "four"]);
+}
+
+fn seen(c: &mut Sdk, chat: &str, other: &Sdk) -> (Value, Value) {
+    c.sync_chat(chat).unwrap();
+    let view = c.chat_receipts(chat).unwrap();
+    let entry = view["others"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|o| o["id"] == id(&other.account).as_str())
+        .cloned()
+        .unwrap();
+    (entry["delivered"].clone(), entry["read"].clone())
+}
+
+/// Delivered always; Read only while both people in a one-to-one chat have read receipts on
+/// (owner rules, 6 Dec 2026; docs/specs/chat-receipts.md). Off by default. Receipts are sealed,
+/// never a chat message, and never end the reader's "waiting for your reply".
+#[test]
+fn receipts_are_sealed_delivered_always_and_read_only_when_both_have_them_on() {
+    let s = system();
+    let mut alice = s.user("alircpt", false);
+    alice.publish_device().unwrap();
+    let mut bob = member(&s, "bobrcpt", "openmls", &mut alice);
+    let chat = alice.create_chat(&[id(&bob.account)]).unwrap();
+    bob.sync_chat(&chat).unwrap();
+    alice.send_chat(&chat, "hi").unwrap();
+    let sent = alice.sync_chat(&chat).unwrap()["sequence"]
+        .as_u64()
+        .unwrap();
+
+    // Bob's device fetched it: Delivered. Read receipts are off by default.
+    bob.sync_chat(&chat).unwrap();
+    bob.chat_mark_read(&chat, sent).unwrap();
+    let (delivered, read) = seen(&mut alice, &chat, &bob);
+    assert!(delivered.as_u64().unwrap() >= sent);
+    assert!(read.is_null());
+    let view = alice.chat_receipts(&chat).unwrap();
+    assert_eq!(view["read_receipts"], false);
+    assert_eq!(view["setting"]["mine"], false);
+
+    // The server holds only sealed records: no positions, no choices.
+    let raw = alice.get(&format!("/chats/{chat}/messages")).unwrap()["receipts"].to_string();
+    assert!(raw.contains("envelope"));
+    for word in ["delivered", "read_receipts", "\"read\""] {
+        assert!(!raw.contains(word), "{word} readable on the server");
+    }
+    // A receipt is not a reply: Bob still owes Alice one.
+    let list = bob.get("/chats").unwrap();
+    let row = list["chats"]
+        .as_array()
+        .or(list.as_array())
+        .unwrap()
+        .iter()
+        .find(|c| c["id"] == chat.as_str())
+        .cloned()
+        .unwrap();
+    assert!(
+        !row["waiting_since"].is_null(),
+        "a receipt ended the wait: {row}"
+    );
+
+    // Only Alice turns them on for this chat: still no Read (reciprocal).
+    alice
+        .set_read_receipts("chat", Some(&chat), Some(true))
+        .unwrap();
+    bob.sync_chat(&chat).unwrap();
+    bob.chat_mark_read(&chat, sent).unwrap();
+    assert!(seen(&mut alice, &chat, &bob).1.is_null());
+    assert_eq!(bob.chat_receipts(&chat).unwrap()["setting"]["peer"], true);
+
+    // Bob turns his default on: now both are on, and Alice sees Read.
+    bob.set_read_receipts("default", None, Some(true)).unwrap();
+    bob.chat_mark_read(&chat, sent).unwrap();
+    assert!(seen(&mut alice, &chat, &bob).1.as_u64().unwrap() >= sent);
+    assert_eq!(alice.chat_receipts(&chat).unwrap()["read_receipts"], true);
+
+    // Bob turns them off for this chat only: Read is gone for both.
+    alice.send_chat(&chat, "still there?").unwrap();
+    bob.sync_chat(&chat).unwrap();
+    bob.set_read_receipts("chat", Some(&chat), Some(false))
+        .unwrap();
+    assert!(seen(&mut alice, &chat, &bob).1.is_null());
+    let view = alice.chat_receipts(&chat).unwrap();
+    assert_eq!(view["read_receipts"], false);
+    assert_eq!(view["setting"]["peer"], false);
+    assert_eq!(
+        bob.chat_receipts(&chat).unwrap()["setting"]["chosen"],
+        false
+    );
+}
+
+/// Groups: one setting for everyone, changed by admins in the signed group record.
+#[test]
+fn group_read_receipts_are_on_or_off_for_everyone() {
+    let s = system();
+    let mut alice = s.user("alirgrp", false);
+    alice.publish_device().unwrap();
+    let mut bob = member(&s, "bobrgrp", "openmls", &mut alice);
+    let mut carol = member(&s, "carrgrp", "openmls", &mut alice);
+    let chat = alice
+        .create_group("Receipts", &[id(&bob.account), id(&carol.account)], None)
+        .unwrap();
+    bob.sync_chat(&chat).unwrap();
+    carol.sync_chat(&chat).unwrap();
+    alice.send_chat(&chat, "hello all").unwrap();
+    let sent = alice.sync_chat(&chat).unwrap()["sequence"]
+        .as_u64()
+        .unwrap();
+    bob.sync_chat(&chat).unwrap();
+    bob.chat_mark_read(&chat, sent).unwrap();
+    let (delivered, read) = seen(&mut alice, &chat, &bob);
+    assert!(delivered.as_u64().unwrap() >= sent);
+    assert!(read.is_null(), "off by default");
+
+    // A member can't change it; an admin turns it on for everyone.
+    assert!(bob
+        .set_read_receipts("group", Some(&chat), Some(true))
+        .is_err());
+    alice
+        .set_read_receipts("group", Some(&chat), Some(true))
+        .unwrap();
+    bob.sync_chat(&chat).unwrap();
+    let view = bob.chat_receipts(&chat).unwrap();
+    assert_eq!(view["setting"]["scope"], "group");
+    assert_eq!(view["setting"]["on"], true);
+    assert_eq!(view["setting"]["can_change"], false);
+    bob.chat_mark_read(&chat, sent).unwrap();
+    assert!(seen(&mut alice, &chat, &bob).1.as_u64().unwrap() >= sent);
+    assert!(
+        seen(&mut alice, &chat, &carol).1.is_null(),
+        "Carol hasn't read it"
+    );
+
+    // A rename keeps the setting; off again for everyone.
+    alice.group_rename(&chat, "Receipts 2").unwrap();
+    bob.sync_chat(&chat).unwrap();
+    assert_eq!(bob.chat_receipts(&chat).unwrap()["setting"]["on"], true);
+    alice
+        .set_read_receipts("group", Some(&chat), Some(false))
+        .unwrap();
+    bob.sync_chat(&chat).unwrap();
+    assert_eq!(bob.chat_receipts(&chat).unwrap()["read_receipts"], false);
+    bob.chat_mark_read(&chat, sent).unwrap();
+    assert!(seen(&mut alice, &chat, &bob).1.is_null());
 }

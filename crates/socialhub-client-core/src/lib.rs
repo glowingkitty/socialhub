@@ -46,6 +46,7 @@ pub mod privacy;
 pub mod private_profile;
 pub mod profile_image;
 pub mod profile_image_backfill;
+pub mod receipts;
 pub mod recovery;
 pub mod relations;
 pub mod reminders;
@@ -192,6 +193,14 @@ pub struct Client<T: Transport> {
     /// The id the next sent message takes (`chat_send`'s `message_id`): the app shows the bubble
     /// under it at once and the server's copy replaces it in place (docs/specs/chat-sending.md).
     next_message_id: Option<String>,
+    /// Per chat: the last `GET /chats/{id}` and its sealed receipts (receipts.rs).
+    receipts: BTreeMap<String, Value>,
+    /// Opened receipts by `chat/account/device`: the sealed digest and the verified body.
+    opened_receipt: BTreeMap<String, (String, Value)>,
+    /// The synced read-receipt settings and when they were read.
+    receipt_prefs: Option<(u64, Value)>,
+    /// Archive keys by `chat/epoch` (a grant never changes).
+    archive_keys: BTreeMap<String, Value>,
 }
 impl<T: Transport> Client<T> {
     pub fn new(api_url: &str, transport: T) -> Result<Self> {
@@ -231,6 +240,10 @@ impl<T: Transport> Client<T> {
             notify_keys: BTreeMap::new(),
             view_once_open: None,
             next_message_id: None,
+            receipts: BTreeMap::new(),
+            opened_receipt: BTreeMap::new(),
+            receipt_prefs: None,
+            archive_keys: BTreeMap::new(),
             poisoned: false,
         })
     }
@@ -1817,7 +1830,7 @@ impl<T: Transport> Client<T> {
         let mut after = self.state["cursor"][chat_id].as_u64().unwrap_or(0);
         let mut replenish = false;
         let info = self.get(&format!("/chats/{chat_id}"))?;
-        loop {
+        let receipts = loop {
             let response = self.query(
                 &format!("/chats/{chat_id}/messages"),
                 "after",
@@ -1886,17 +1899,30 @@ impl<T: Transport> Client<T> {
             self.state["cursor"][chat_id] = json!(after);
             self.persist()?;
             if response["has_more"] != true {
-                break;
+                break response["receipts"].clone();
             }
-        }
+        };
         if replenish {
             self.publish_device()?;
+        }
+        // Delivered (and read, while on) receipts: never in the way of the sync itself.
+        if !self.state["groups"][chat_id].is_null() {
+            self.note_receipts(chat_id, &info, &receipts);
         }
         Ok(
             json!({"sequence":after,"live_state":if self.state["groups"][chat_id].is_null(){"device_enrollment_pending"}else{"ready"}}),
         )
     }
     pub fn archive_key(&mut self, chat_id: &str, epoch_id: &str) -> Result<Value> {
+        let memo = format!("{chat_id}/{epoch_id}");
+        if let Some(key) = self.archive_keys.get(&memo) {
+            return Ok(key.clone());
+        }
+        let key = self.fetch_archive_key(chat_id, epoch_id)?;
+        self.archive_keys.insert(memo, key.clone());
+        Ok(key)
+    }
+    fn fetch_archive_key(&mut self, chat_id: &str, epoch_id: &str) -> Result<Value> {
         let response = self.get(&format!("/chats/{chat_id}/archive-grants"))?;
         let entry = array(&response["grants"])?
             .iter()
@@ -2126,7 +2152,8 @@ impl<T: Transport> Client<T> {
     /// `None` clears it. Consumed by the next message send, whether it succeeds or not.
     pub fn set_next_message_id(&mut self, id: Option<&str>) -> Result<()> {
         if let Some(id) = id {
-            let parsed = uuid::Uuid::parse_str(id).map_err(|_| anyhow::anyhow!("invalid_message_id"))?;
+            let parsed =
+                uuid::Uuid::parse_str(id).map_err(|_| anyhow::anyhow!("invalid_message_id"))?;
             ensure!(
                 parsed.get_version_num() == 4 && parsed.to_string() == id,
                 "invalid_message_id"
@@ -2146,7 +2173,8 @@ impl<T: Transport> Client<T> {
         if !self.state["outbox"].is_null() {
             // A message that failed on the way (offline, a lost response) is still waiting:
             // sending it again is finishing that one; anything new goes after it, in order.
-            let waiting = self.state["outbox"]["request"]["packet"]["message"]["message_id"].clone();
+            let waiting =
+                self.state["outbox"]["request"]["packet"]["message"]["message_id"].clone();
             let sent = self.retry_outbox()?;
             if chosen.is_some() && waiting.as_str() == chosen.as_deref() {
                 return Ok(sent);

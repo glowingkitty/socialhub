@@ -56,6 +56,8 @@ pub fn router() -> Router<AppState> {
             "/chats/{conversation_id}/archive-grants",
             get(archive_grants),
         )
+        // Delivered and read receipts (docs/specs/chat-receipts.md, migration 0051).
+        .route("/chats/{conversation_id}/receipt", put(receipt_write))
         .route("/attachments", post(attachment_create))
         .route(
             "/attachments/{object_id}/bytes",
@@ -1272,7 +1274,7 @@ async fn chat_messages(
     if q.after < 0 || !(1..=200).contains(&q.limit) {
         return Err(ApiError::invalid("invalid_page"));
     }
-    let rows=sqlx::query("SELECT * FROM chat_messages WHERE conversation_id=$1 AND sequence>$2 AND expires_at>now() ORDER BY sequence LIMIT $3").bind(id).bind(q.after).bind(q.limit).fetch_all(&mut *conn).await?;
+    let rows=sqlx::query("SELECT * FROM chat_messages WHERE conversation_id=$1 AND sequence>$2 AND expires_at>now() ORDER BY sequence LIMIT $3").bind(&id).bind(q.after).bind(q.limit).fetch_all(&mut *conn).await?;
     let cursor = rows
         .last()
         .map(|r| r.get::<i32, _>("sequence"))
@@ -1304,9 +1306,91 @@ async fn chat_messages(
         let sender = person(&mut conn, &row.get::<String, _>("sender_id")).await?;
         out.push(json!({"id":row.get::<String,_>("id"),"sequence":row.get::<i32,_>("sequence"),"created_at":row.get::<DateTime<Utc>,_>("created_at").to_rfc3339(),"packet":row.get::<Value,_>("packet"),"sender":public(&sender)}));
     }
+    // The sealed receipts of the chat's current members (one per device; opened on devices only).
+    let receipts: Vec<(String, String, String, Value, DateTime<Utc>)> = sqlx::query_as(
+        "SELECT r.account_id, r.device_id, r.epoch_id, r.envelope, r.updated_at FROM chat_receipts r
+         JOIN conversation_members m ON m.conversation_id=r.conversation_id AND m.account_id=r.account_id AND m.active
+         WHERE r.conversation_id=$1 ORDER BY r.account_id, r.device_id",
+    )
+    .bind(&id)
+    .fetch_all(&mut *conn)
+    .await?;
+    let receipts: Vec<Value> = receipts
+        .into_iter()
+        .map(|(account, device, epoch, envelope, at)| {
+            json!({"account_id":account,"device_id":device,"epoch_id":epoch,"envelope":envelope,"updated_at":at.to_rfc3339()})
+        })
+        .collect();
     Ok(Json(
-        json!({"messages":out,"next_cursor":cursor,"has_more":has_more}),
+        json!({"messages":out,"next_cursor":cursor,"has_more":has_more,"receipts":receipts}),
     ))
+}
+
+/// Largest sealed receipt (a few numbers and a signature, sealed).
+const RECEIPT_BYTES: usize = 4096;
+/// Devices per account and chat that may keep a receipt.
+const RECEIPT_DEVICES: i64 = 20;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ReceiptWrite {
+    device_id: String,
+    epoch_id: String,
+    envelope: Value,
+}
+
+/// This device's sealed receipt for a chat, replacing its earlier one. The server cannot read it.
+async fn receipt_write(
+    State(s): State<AppState>,
+    Path(id): Path<String>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<ReceiptWrite>,
+) -> Result<Json<Value>> {
+    let a = security::current_device(&s, &h).await?;
+    opaque_id(&d.device_id)?;
+    opaque_id(&d.epoch_id)?;
+    if !d.envelope.is_object()
+        || serde_json::to_vec(&d.envelope).map_or(true, |b| b.len() > RECEIPT_BYTES)
+    {
+        return Err(ApiError::invalid("invalid_receipt"));
+    }
+    let mut tx = s.pool.begin().await?;
+    member(&mut tx, &id, &a.id, false).await?;
+    let epoch: bool = sqlx::query_scalar(
+        "SELECT EXISTS(SELECT 1 FROM chat_epochs WHERE id=$1 AND conversation_id=$2)",
+    )
+    .bind(&d.epoch_id)
+    .bind(&id)
+    .fetch_one(&mut *tx)
+    .await?;
+    if !epoch {
+        return Err(ApiError::invalid("invalid_receipt"));
+    }
+    let others: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM chat_receipts WHERE conversation_id=$1 AND account_id=$2 AND device_id<>$3",
+    )
+    .bind(&id)
+    .bind(&a.id)
+    .bind(&d.device_id)
+    .fetch_one(&mut *tx)
+    .await?;
+    if others >= RECEIPT_DEVICES {
+        return Err(ApiError::new(429, "receipt_devices_limit"));
+    }
+    sqlx::query(
+        "INSERT INTO chat_receipts (conversation_id, account_id, device_id, epoch_id, envelope, updated_at)
+         VALUES ($1,$2,$3,$4,$5,now())
+         ON CONFLICT (conversation_id, account_id, device_id) DO UPDATE SET epoch_id=EXCLUDED.epoch_id, envelope=EXCLUDED.envelope, updated_at=now()",
+    )
+    .bind(&id)
+    .bind(&a.id)
+    .bind(&d.device_id)
+    .bind(&d.epoch_id)
+    .bind(&d.envelope)
+    .execute(&mut *tx)
+    .await?;
+    tx.commit().await?;
+    Ok(Json(json!({"ok":true})))
 }
 async fn archive_grants(
     State(s): State<AppState>,

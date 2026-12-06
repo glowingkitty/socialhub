@@ -156,6 +156,11 @@ impl<T: Transport> Client<T> {
         if !invite.is_null() {
             body["invite"] = invite.clone();
         }
+        // Read receipts for everyone in the group (receipts.rs): kept from the current record.
+        let read = &self.state["group_records"][chat]["record"]["body"]["read_receipts"];
+        if read.is_boolean() {
+            body["read_receipts"] = read.clone();
+        }
         Ok(json!({"body":body,"signature":self.sign(&body,false)?}))
     }
 
@@ -404,7 +409,13 @@ impl<T: Transport> Client<T> {
             "409: peer_key_package_pending"
         );
         let info = self.get(&format!("/chats/{chat}"))?;
+        // A new group starts with its creator's read-receipt default (docs/specs/chat-receipts.md).
+        let default = self.receipt_settings()[crate::receipts::SETTING]
+            .as_bool()
+            .unwrap_or(crate::receipts::READ_RECEIPTS_DEFAULT);
+        self.state["group_records"][&chat] = json!({"record":{"body":{"read_receipts":default}}});
         let record = self.group_record(&chat, &name, &Value::Null, 1, &Value::Null)?;
+        self.state["group_records"][&chat] = Value::Null;
         self.group_commit(
             &chat,
             &info,
@@ -533,6 +544,16 @@ impl<T: Transport> Client<T> {
     }
 
     /// Rename the group (admins). The new name is checked first.
+    /// Read receipts on or off for everyone in the group (admins; docs/specs/chat-receipts.md).
+    pub fn group_set_read_receipts(&mut self, chat: &str, on: bool) -> Result<Value> {
+        self.maintain_group(chat)?;
+        let info = self.admin_info(chat)?;
+        let (name, photo, version) = self.record_parts(chat, &info)?;
+        self.state["group_records"][chat]["record"]["body"]["read_receipts"] = json!(on);
+        self.put_record(chat, &info, &name, &photo, version + 1)?;
+        Ok(json!({"id":chat,"read_receipts":on}))
+    }
+
     pub fn group_rename(&mut self, chat: &str, name: &str) -> Result<Value> {
         self.maintain_group(chat)?;
         let info = self.admin_info(chat)?;

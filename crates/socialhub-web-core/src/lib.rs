@@ -1128,6 +1128,14 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.group_remove(arg(args, "id")?, arg(args, "member")?))?
             }
             "group_leave" => self.authed(|c| c.group_leave(arg(args, "id")?))?,
+            // Delivered and read receipts (docs/specs/chat-receipts.md).
+            "chat_receipts" => self.authed(|c| c.chat_receipts(arg(args, "id")?))?,
+            "chat_mark_read" => self.authed(|c| {
+                c.chat_mark_read(arg(args, "id")?, args["through"].as_u64().context("invalid_through")?)
+            })?,
+            "read_receipts_set" => self.authed(|c| {
+                c.set_read_receipts(arg(args, "scope")?, args["id"].as_str(), args["on"].as_bool())
+            })?,
             "group_rename" => {
                 self.authed(|c| c.group_rename(arg(args, "id")?, arg(args, "name")?))?
             }
