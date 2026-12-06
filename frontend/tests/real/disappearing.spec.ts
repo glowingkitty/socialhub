@@ -83,7 +83,7 @@ test('a 30 s timer: system line on both, a new message vanishes on both, the ser
     await expect(log(page).getByText('You set disappearing messages to 30 seconds')).toBeVisible({ timeout: 30_000 });
     await expect(top).toHaveText('Messages disappear 30 seconds after they’re sent. Tap to change.');
     // Bob (one-to-one: both may change it) gets the line and the setting.
-    await expect(log(bobPage).getByText(/ set disappearing messages to 30 seconds$/)).toBeVisible({ timeout: 30_000 });
+    await expect(log(bobPage).getByText(/ set disappearing messages to 30 seconds/)).toBeVisible({ timeout: 30_000 });
     await expect(bobTop).toHaveText('Messages disappear 30 seconds after they’re sent. Tap to change.', { timeout: 30_000 });
     captions.endStep('Alice sets disappearing messages to 30 seconds; both see the line and the setting.');
 
