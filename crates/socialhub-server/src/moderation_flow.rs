@@ -799,7 +799,8 @@ async fn media_pass_of(
             };
             let mut best: Option<f64> = None;
             for image in images {
-                calls += 1;
+                // `ai_detection_calls` counts AI checks (genai); nudity rides along anyway.
+                calls += u32::from(label);
                 match crate::ai_detect::analyze_checked(s, image, models).await {
                     Ok(a) => {
                         explicit |= a.explicit >= crate::ai_detect::EXPLICIT_AT;
@@ -827,7 +828,7 @@ async fn media_pass_of(
             Some((f.problem().to_owned(), fresh))
         }
         None => {
-            if calls > 0 {
+            if items.iter().any(|(_, i)| !i.is_empty()) {
                 crate::provider_health::worked(state, "sightengine").await;
             }
             None
