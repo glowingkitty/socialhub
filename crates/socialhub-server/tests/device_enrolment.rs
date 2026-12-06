@@ -77,6 +77,14 @@ fn picture(w: u32, h: u32) -> Vec<u8> {
     out.into_inner()
 }
 
+/// A peer's app opens its chats: it joins the new ones and publishes a fresh key package for
+/// each (so the next chat can add it).
+fn catch_up(peer: &mut AppleCore) {
+    for chat in ids(&ok(peer, "chats", json!({}))) {
+        ok(peer, "chat_messages", json!({"id":chat}));
+    }
+}
+
 fn ids(list: &Value) -> Vec<String> {
     list["chats"]
         .as_array()
@@ -160,6 +168,7 @@ fn a_paired_watch_is_added_to_every_chat_and_shows_the_accounts_private_profile(
             "chat_send",
             json!({"id":chat,"text":format!("hello {i}")}),
         );
+        catch_up(&mut peers[i]);
     }
     for name in ["Supper club", "Climbing"] {
         let group = ok(
@@ -173,6 +182,7 @@ fn a_paired_watch_is_added_to_every_chat_and_shows_the_accounts_private_profile(
             "chat_send",
             json!({"id":group,"text":format!("welcome to {name}")}),
         );
+        peers[..3].iter_mut().for_each(catch_up);
     }
     let chats = ids(&ok(&mut ari, "chats", json!({})));
     assert_eq!(chats.len(), 7);
@@ -269,6 +279,7 @@ fn a_paired_device_catches_up_on_more_chats_than_one_top_up() {
         )["id"]
             .clone();
         ok(&mut ari, "chat_send", json!({"id":group,"text":"hi"}));
+        catch_up(&mut peers[i % 3]);
     }
     let mut watch = pair(&s, &mut ari);
     let listed = ids(&ok(&mut watch, "chats", json!({})));
