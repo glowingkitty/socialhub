@@ -1,0 +1,8 @@
+{
+  "Simulator Target Bundle": "dev.socialhub.app",
+  "aps": {"alert": {"body": "New message"}, "sound": "default", "mutable-content": 1, "thread-id": "00000000-0000-4000-8000-000000000001"},
+  "kind": "message",
+  "chat": "00000000-0000-4000-8000-000000000001",
+  "group": false,
+  "sealed": "not-sealed-to-this-device"
+}

@@ -138,6 +138,11 @@ public struct LiveChat: Identifiable, Equatable, Sendable {
     /// `messages` is only the last message from this device's chat list cache (not read yet):
     /// reading the chat replaces it, and it never counts as new (unread) messages.
     public var previewOnly: Bool? = nil
+    /// The chat's mute, kept on the server for all devices and the push sender (`muted_until` in
+    /// the list: an ISO time, "always" or null; docs/specs/push-notifications.md). `mutedSynced`:
+    /// the server said (an older server sends nothing, and this device's choice stays).
+    public var mutedUntil: String? = nil
+    public var mutedSynced: Bool = false
 
     /// The flag from one chat list row (missing or not `true`: classical, never overclaim).
     public static func postQuantum(from row: JSONValue) -> Bool { row["post_quantum"] == .bool(true) }
@@ -1037,6 +1042,14 @@ public final class LiveSession {
             // The encryption label follows the core's crypto state (web real.ts `applyWaiting`).
             let pq = LiveChat.postQuantum(from: row)
             if chats[index].postQuantum != pq { chats[index].postQuantum = pq }
+            // The mute on every device (server `muted_until`), when the server lists it.
+            if row.object?.keys.contains("muted_until") == true {
+                let muted = row["muted_until"].text
+                if chats[index].mutedUntil != muted || !chats[index].mutedSynced {
+                    chats[index].mutedUntil = muted
+                    chats[index].mutedSynced = true
+                }
+            }
             // A newer message than the preview shows (or none loaded yet): read below.
             let sequence = row["sequence"].int ?? 0
             if sequence != chats[index].listSequence {

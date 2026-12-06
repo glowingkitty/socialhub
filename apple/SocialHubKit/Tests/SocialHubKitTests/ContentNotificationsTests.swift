@@ -1,0 +1,193 @@
+// Content notifications (docs/specs/push-notifications.md "Content notifications"): the texts for
+// opened and unopened previews, the shared HPKE vectors, the switches and the ops' arguments.
+// Web counterparts: frontend/static/notification-seal.js (format), frontend/tests/unit/notification-seal.spec.ts,
+// frontend/tests/unit/notification-seal.vectors.json
+import XCTest
+@testable import SocialHubKit
+
+@MainActor
+final class ContentNotificationsTests: XCTestCase {
+    func testOpenedTexts() async {
+        let anna = NotificationPreview(from: "Anna", text: "See you at 7?")
+        XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "message", chat: "c1"), anna),
+                       NotificationText(title: "Anna", body: "See you at 7?"))
+        let group = NotificationPreview(from: "Anna", group: "Climbing crew", text: "See you at 7?")
+        XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "message", chat: "c1", group: true), group),
+                       NotificationText(title: "Climbing crew", body: "Anna: See you at 7?"))
+        XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "like", post: "p1"), NotificationPreview(from: "Anna")),
+                       NotificationText(body: "Anna liked your post"))
+        XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "like", post: "p1", count: 4), NotificationPreview(from: "Anna")),
+                       NotificationText(body: "Anna and 3 others liked your post"))
+        XCTAssertEqual(NotificationTexts.likes(from: "Anna", count: 2), "Anna and 1 other liked your post")
+        XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "comment", post: "p1"), NotificationPreview(from: "Anna", text: "Lovely!")),
+                       NotificationText(title: "Anna commented on your post", body: "Lovely!"))
+        XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "missed_call", chat: "c1", media: "video"), NotificationPreview(from: "Anna")),
+                       NotificationText(title: "Missed video call from Anna", body: "Tap to open the chat."))
+        XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "missed_call", chat: "c1", media: "voice"), NotificationPreview(from: "Anna")),
+                       NotificationText(title: "Missed voice call from Anna", body: "Tap to open the chat."))
+        XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "call", chat: "c1", media: "voice"), NotificationPreview(from: "Anna")),
+                       NotificationText(title: "Anna is calling", body: "End-to-end encrypted voice call. Open SocialHub to answer."))
+        // A group message whose preview has no group name (web: "Group").
+        XCTAssertEqual(NotificationTexts.opened(NotificationPayload(kind: "message", chat: "c1", group: true), anna),
+                       NotificationText(title: "Group", body: "Anna: See you at 7?"))
+        XCTAssertNil(NotificationTexts.opened(NotificationPayload(kind: "connection_request"), anna))
+    }
+
+    func testGenericTextsWhenThePreviewDoesNotOpen() async {
+        let fail: (String) -> Data? = { _ in nil }
+        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "message", sealed: "x"), open: fail), NotificationText(body: "New message"))
+        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "message", group: true), open: fail),
+                       NotificationText(body: "New message in a group"))
+        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "call"), open: fail), NotificationText(body: "Incoming call"))
+        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "missed_call"), open: fail), NotificationText(body: "Missed call"))
+        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "like"), open: fail), NotificationText(body: "Someone liked your post"))
+        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "comment"), open: fail), NotificationText(body: "New comment on your post"))
+        XCTAssertNil(NotificationTexts.resolve(NotificationPayload(kind: "test"), open: fail))
+        // A preview of another version, or without a sender, is not shown.
+        let wrong: (String) -> Data? = { _ in Data(#"{"v":2,"from":"Anna"}"#.utf8) }
+        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "message", sealed: "x"), open: wrong), NotificationText(body: "New message"))
+        let right: (String) -> Data? = { _ in Data(#"{"v":1,"from":"Anna","group":null,"text":"Hi","post":null}"#.utf8) }
+        XCTAssertEqual(NotificationTexts.resolve(NotificationPayload(kind: "message", sealed: "x"), open: right), NotificationText(title: "Anna", body: "Hi"))
+    }
+
+    func testPayloadsAndThreads() async {
+        let apns = NotificationPayload(userInfo: ["aps": ["alert": ["body": "New message"]], "kind": "message", "chat": "c1",
+                                                  "group": true, "sealed": "abc"])
+        XCTAssertEqual(apns, NotificationPayload(kind: "message", chat: "c1", group: true, sealed: "abc"))
+        XCTAssertEqual(NotificationTexts.thread(apns), "c1")
+        let like = NotificationPayload(.object(["kind": "like", "post": "p9", "count": 3, "sealed": "s"]))
+        XCTAssertEqual(like.count, 3)
+        XCTAssertEqual(NotificationTexts.thread(like), "post:p9")
+        // The web payload's shape: the ids under the kind's name.
+        let web = NotificationPayload(.object(["kind": "comment", "comment": .object(["post": "p2", "comment": "k1", "sealed": "z"])]))
+        XCTAssertEqual(web.post, "p2")
+        XCTAssertEqual(web.sealed, "z")
+        // A VoIP call push: `m` and `s`.
+        let voip = NotificationPayload(.object(["kind": "call", "c": "call1", "k": "c1", "m": "video", "s": "sealed"]))
+        XCTAssertTrue(voip.video)
+        XCTAssertEqual(voip.call, "call1")
+        XCTAssertEqual(voip.chat, "c1")
+        XCTAssertEqual(voip.sealed, "sealed")
+    }
+
+    /// The shared vectors (made and opened by the Rust core, also opened by the web service worker).
+    /// Skipped while the file isn't there yet, and on Linux (no CryptoKit).
+    func testSharedVectors() async throws {
+        let url = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().appendingPathComponent("frontend/tests/unit/notification-seal.vectors.json")
+        guard let data = try? Data(contentsOf: url) else { throw XCTSkip("notification-seal.vectors.json is not in the repo yet") }
+        let file = try JSONDecoder().decode(JSONValue.self, from: data)
+        let cases = file["vectors"].array ?? file["cases"].array ?? file.array ?? []
+        XCTAssertFalse(cases.isEmpty)
+        #if canImport(CryptoKit)
+        for c in cases {
+            let name = c["name"].string ?? ""
+            let keyText = c["recipient_private_key"].string ?? c["private_key"].string ?? c["sk"].string ?? ""
+            guard let key = WebAuthnJSON.data(base64URL: keyText), let sealed = c["sealed"].string else {
+                XCTFail("vector \(name) has no key or sealed text"); continue
+            }
+            if c["ok"].bool == false || c["fails"].bool == true {
+                XCTAssertThrowsError(try NotificationSeal.open(sealed, privateKey: key), name)
+                continue
+            }
+            let plain = try NotificationSeal.open(sealed, privateKey: key)
+            let expected = c["plaintext"]
+            if let text = expected.string {
+                XCTAssertEqual(String(decoding: plain, as: UTF8.self), text, name)
+            } else {
+                XCTAssertEqual(try JSONDecoder().decode(JSONValue.self, from: plain), expected, name)
+            }
+            if let publicText = c["recipient_public_key"].string ?? c["public_key"].string {
+                XCTAssertEqual(NotificationSeal.publicKey(of: key).map(WebAuthnJSON.base64URL), publicText, name)
+            }
+        }
+        #else
+        throw XCTSkip("HPKE needs CryptoKit")
+        #endif
+    }
+
+    #if canImport(CryptoKit)
+    func testSealRoundTripAndWrongKey() async throws {
+        let device = NotificationSeal.newKey()
+        let plain = Data(#"{"v":1,"from":"Anna","group":null,"text":"See you at 7?","post":null}"#.utf8)
+        let sealed = try NotificationSeal.seal(plain, publicKey: device.publicKey)
+        XCTAssertEqual(try NotificationSeal.open(sealed, privateKey: device.privateKey), plain)
+        XCTAssertThrowsError(try NotificationSeal.open(sealed, privateKey: NotificationSeal.newKey().privateKey))
+        XCTAssertThrowsError(try NotificationSeal.open("short", privateKey: device.privateKey))
+    }
+    #endif
+
+    func testSwitchesDefaultOnAndLabels() async {
+        XCTAssertEqual(NotificationSwitches(.object([:])), NotificationSwitches())
+        var switches = NotificationSwitches(["likes": false])
+        XCTAssertFalse(switches.likes)
+        switches[.likes] = true
+        switches[.groups] = false
+        XCTAssertEqual(switches.json, ["messages": true, "groups": false, "calls": true, "likes": true, "comments": true])
+        XCTAssertEqual(NotificationSwitches.Key.allCases.map(\.label), ["New messages", "Group messages", "Calls", "Likes", "Comments"])
+        XCTAssertTrue(NotificationSwitches.note(account: true).hasPrefix("On all your devices."))
+        XCTAssertEqual(NotificationSwitches.note(account: false), "On this device. Muted chats never notify.")
+    }
+
+    func testOpsArguments() async throws {
+        let bridge = FakeBridge()
+        let store = LocalProfileStore(defaults: UserDefaults(suiteName: "ContentNotificationsTests-\(UUID().uuidString)")!)
+        store.accept(name: "ari")
+        let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: MemoryJournalStore(), masterStore: MemoryMasterKeyStore())
+        let session = LiveSession(client: client, profileStore: store, autoPoll: false, sleep: { _ in })
+        try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+
+        try await session.registerNotificationKey("AAAA")
+        XCTAssertEqual(bridge.args(of: "notification_key_register"), ["public_key": "AAAA"])
+
+        bridge.notificationSwitches = ["messages": true, "groups": false, "calls": true, "likes": true, "comments": true]
+        let loaded = try await session.notificationSwitches()
+        XCTAssertFalse(loaded.groups)
+        var next = loaded
+        next.comments = false
+        let saved = try await session.setNotificationSwitches(next)
+        XCTAssertEqual(saved, next)
+        XCTAssertEqual(bridge.args(of: "notification_settings_set"),
+                       ["messages": true, "groups": false, "calls": true, "likes": true, "comments": false])
+
+        try await session.setChatMute("c1", until: "always")
+        XCTAssertEqual(bridge.args(of: "chat_mute"), ["id": "c1", "until": "always"])
+        try await session.setChatMute("c1", until: nil)
+        XCTAssertEqual(bridge.args(of: "chat_mute"), ["id": "c1", "until": .null])
+    }
+
+    /// The server's `muted_until` in the chat list reaches the row; an older server's list (no
+    /// key) keeps this device's choice.
+    func testMutedUntilFromTheChatList() async throws {
+        let bridge = FakeBridge()
+        let store = LocalProfileStore(defaults: UserDefaults(suiteName: "ContentNotificationsMute-\(UUID().uuidString)")!)
+        store.accept(name: "ari")
+        let client = CoreClient(apiURL: bridge.apiURL, bridge: bridge, journal: MemoryJournalStore(), masterStore: MemoryMasterKeyStore())
+        let session = LiveSession(client: client, profileStore: store, autoPoll: false, sleep: { _ in })
+        try await session.logIn(email: "ari@example.org", password: "correct horse battery", code: "123456")
+        bridge.chatInfo["c1"] = ["kind": "direct", "members": [["id": "me1", "username": "ari"], ["id": "p2", "username": "mika_42"]]]
+        bridge.chatList = [["id": "c1", "sequence": 0, "muted_until": "always"]]
+        try await session.refreshChats()
+        XCTAssertEqual(session.chat("c1")?.mutedUntil, "always")
+        XCTAssertEqual(session.chat("c1")?.mutedSynced, true)
+
+        var state = DemoState(fixtures: try SocialHubKitTests.fixtures())
+        state.conversations = [Conversation(id: "c1", personIds: [], title: "", unread: 0, messages: [])]
+        LiveMirror.apply(people: session.people, chats: session.chats, openChatId: nil, to: &state)
+        XCTAssertEqual(state.conversations.first?.mutedUntil, "always")
+
+        bridge.chatList = [["id": "c1", "sequence": 0, "muted_until": .null]]
+        try await session.refreshChats()
+        XCTAssertNil(session.chat("c1")?.mutedUntil)
+        LiveMirror.apply(people: session.people, chats: session.chats, openChatId: nil, to: &state)
+        XCTAssertNil(state.conversations.first?.mutedUntil)
+
+        // An older server: no key, the row keeps what this device chose.
+        var older = LiveChat(id: "c1", personIds: [], title: "", messages: [])
+        older.mutedSynced = false
+        state.conversations[0].mutedUntil = "2026-12-07T10:00:00.000Z"
+        LiveMirror.apply(people: [], chats: [older], openChatId: nil, to: &state)
+        XCTAssertEqual(state.conversations.first?.mutedUntil, "2026-12-07T10:00:00.000Z")
+    }
+}

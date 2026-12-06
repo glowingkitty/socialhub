@@ -205,6 +205,16 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Content notifications (6 Dec 2026, docs/specs/push-notifications.md "Content notifications").
+  New: kit `ContentNotificationsTests` (the texts for opened and unopened previews, payload and
+  thread parsing, the switches, the ops' arguments `notification_key_register`,
+  `notification_settings{,_set}`, `chat_mute`, `muted_until` from the chat list, an HPKE round
+  trip, and the shared vectors `frontend/tests/unit/notification-seal.vectors.json`, skipped while
+  that file is missing, and on Linux) and `NotificationTypeSettingsUITests.testSwitchesDefaultOnAndToggle`
+  (screenshot `<device>-light-settings-notification-types`; web reference: the
+  `NotificationTypeSettings` component preview, `demo` variant). Kit and kit tests compiled on Linux (`swift build
+  --build-tests`); app, extension and UI test files `swiftc -parse` only. No Apple tests on the
+  Mac. Real delivery needs two signed-in devices on a TestFlight build and the server's sealing.
 - Push notifications (6 Dec 2026, mirrors web, docs/specs/push-notifications.md). New: kit
   `PushTestTests` (the shared vectors `frontend/tests/unit/push-test.vectors.json`, the `push_test`
   op carries this device's token) and `PushTestUITests.testSendTestNotificationListsThisDevice`
@@ -2689,6 +2699,52 @@ notification (`PushTestRow`, kit `PushTest`) lists each device's result. Simulat
 `apple/scripts/push-samples/*.apns` (`xcrun simctl push <udid> dev.socialhub.app <file>`).
 Parity with web: same row, wording (shared vectors) and taps; allowed differences only: APNs instead
 of Web Push, "This iPhone/iPad/Mac" instead of "This browser", the system permission prompt.
+
+## Content notifications (6 Dec 2026)
+
+Marco asked for pushes for new 1:1 and group messages, calls, likes and comments, with the content
+kept end to end (docs/specs/push-notifications.md "Content notifications"). Apple part:
+- Notification key: each device makes an X25519 key pair (CryptoKit). The private key stays in the
+  Keychain (after first unlock, this device only) in the access group
+  `$(AppIdentifierPrefix)dev.socialhub.shared`, shared by the app and the extension
+  (`Core/NotificationKeychain.swift`; Info.plist key `SocialHubKeychainGroup`). After each sign-in
+  `AlertPushes.sync` registers the public key (op `notification_key_register`); sign-out and
+  account deletion delete it (`wipeDevice`). No App Group (not registered in the portal).
+- Notification Service Extension `SocialHubNotifications` (iOS/iPadOS) and
+  `SocialHubNotifications_macOS`, both `dev.socialhub.app.notifications`, embedded in the apps,
+  entitlement `keychain-access-groups` (the apps list their own group first, then the shared one,
+  so existing Keychain items keep their default group). It opens `sealed` (HPKE X25519 /
+  HKDF-SHA256 / AES-128-GCM, info `socialhub-notification-v1`; kit `NotificationSeal`) and sets
+  title, body and thread (kit `NotificationTexts`, the web's `notification-seal.js` wording): 1:1
+  "Anna" / text; group "Climbing crew" / "Anna: text"; "Anna liked your post" / "Anna and 3 others
+  liked your post"; "Anna commented on your post" / text; "Missed video call from Anna" / "Tap to
+  open the chat."; Mac "Anna is calling" / "End-to-end encrypted voice call. Open SocialHub to
+  answer." with Answer and Decline. Anything that fails keeps the server's generic text; nothing
+  is dropped.
+- Calls (iPhone, iPad): the VoIP push's `s` names the caller in CallKit at once and `m` sets video;
+  every VoIP push is still reported; a push without a call id or without a live session ends at
+  once (failed), a call gone by the first poll ends as unanswered. `missed_call` alerts open the
+  chat; CallKit keeps no recents and the app posts no local missed-call notification, so nothing
+  shows twice. Mac (no CallKit): the `call` alert opens the chat and the engine rings in the app;
+  Answer / Decline act on the call once the engine has it.
+  Watch: alerts mirror from the iPhone; no Watch code changed.
+- Taps: message and missed call open the chat, like and comment the post. While the app is open:
+  no system banner; messages come as the in-app message banner (the poll skips the open and muted
+  chats), likes, comments and missed calls as a toast with Open (none for the chat or post on
+  screen); a Mac call rings in the app.
+- Settings > Notifications and reminders > "Notify me about": New messages, Group messages, Calls,
+  Likes, Comments (`NotificationTypeSettingsView`; ops `notification_settings{,_set}` for accounts,
+  this device for guests and the demo).
+- Mutes: muting or unmuting an account's chat calls `chat_mute`; the list's `muted_until` (kit
+  `LiveChat.mutedUntil`) is applied to the row, so every device agrees; an older server keeps the
+  local mute.
+Simulator payloads: `apple/scripts/push-samples/{message,like,comment,missed-call}.apns` (generic
+text, as their `sealed` is not for the simulator). Developer portal: automatic signing registers the
+App ID `dev.socialhub.app.notifications`; Keychain sharing needs no capability.
+Parity with web (`353a389d`): same switches, note, error text, wording, taps and mute sync; allowed
+differences: APNs + Notification Service Extension + Keychain instead of Web Push + service worker
++ IndexedDB ("On this device" instead of "In this browser"), CallKit on iPhone and iPad, the Watch
+mirroring the iPhone, iOS showing likes and generic texts as the body (the web uses the title).
 
 ## Pending web changes
 
