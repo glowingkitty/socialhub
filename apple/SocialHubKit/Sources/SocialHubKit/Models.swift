@@ -476,6 +476,13 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     /// Accounts: the chat runs on the hybrid post-quantum suite for every member (core
     /// `post_quantum`; EncryptionLabel.swift; web `Conversation.postQuantum`). Unset: classical.
     public var postQuantum: Bool? = nil
+    /// Account chats (docs/specs/chat-list.md; web `Conversation.listSequence`/`previewPending`):
+    /// the server sequence the shown last message belongs to, and whether that message is still
+    /// loading (a placeholder line instead of "Say hello", wrong for a chat with history).
+    public var listSequence: Int? = nil
+    public var previewPending: Bool? = nil
+    /// `messages` holds only the cached last message (not read yet on this device).
+    public var previewOnly: Bool? = nil
 }
 
 public struct SharePreset: Codable, Hashable, Identifiable, Sendable {

@@ -279,6 +279,8 @@ fn chat_list(r: &mut Report, direct: u64, groups: u64) {
         s.csam.hash_providers = vec!["mock".into()];
         s.csam.classifier = "mock".into();
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+        // Seeding makes many groups at once.
+        s.limits.account.groups = socialhub_server::limits::Window::new(None, None, None);
     });
     let s = "chat_list";
     let n = direct + groups;

@@ -131,6 +131,13 @@ public struct LiveChat: Identifiable, Equatable, Sendable {
     /// The chat runs on the hybrid post-quantum suite for every member (core `post_quantum` in
     /// the chat list, from this device's MLS group; EncryptionLabel.swift). False: classical.
     public var postQuantum: Bool = false
+    /// The server sequence the shown last message belongs to, and whether that message is still
+    /// loading (the row shows a placeholder line, not "Say hello"; docs/specs/chat-list.md).
+    public var listSequence: Int? = nil
+    public var previewPending: Bool? = nil
+    /// `messages` is only the last message from this device's chat list cache (not read yet):
+    /// reading the chat replaces it, and it never counts as new (unread) messages.
+    public var previewOnly: Bool? = nil
 
     /// The flag from one chat list row (missing or not `true`: classical, never overclaim).
     public static func postQuantum(from row: JSONValue) -> Bool { row["post_quantum"] == .bool(true) }
@@ -201,6 +208,16 @@ public final class LiveSession {
     public private(set) var mutuals: [String: [String]]?
     public internal(set) var people: [LivePerson] = []
     public internal(set) var chats: [LiveChat] = []
+    /// A chat list from the server was applied since this session started (docs/specs/chat-list.md):
+    /// until then "no chats" is never shown, only cached rows or skeleton rows.
+    public internal(set) var chatsSynced = false
+    /// The chats on screen came from this device's encrypted chat list cache (before the first sync).
+    public internal(set) var chatsFromCache = false
+    /// When the cache was applied and when the first sync finished (timing; nil: not yet).
+    public internal(set) var chatsCachedAt: Date?
+    public internal(set) var chatsSyncedAt: Date?
+    /// Skeleton rows instead of an empty list: the list may still arrive.
+    public var chatListLoading: Bool { !chatsSynced && (phase == .starting || online) }
     /// Admins: the open join requests per group chat (names opened on this device; LiveGroupLinks.swift).
     public internal(set) var joinRequests: [String: [GroupJoinRequest]] = [:]
     /// Last seen sequence per chat, to notice new messages.
@@ -303,7 +320,7 @@ public final class LiveSession {
     @ObservationIgnored private var startup: Task<Void, Never>?
     @ObservationIgnored private var pollTask: Task<Void, Never>?
     @ObservationIgnored private var polling = false
-    @ObservationIgnored private var loadedChats: Set<String> = []
+    @ObservationIgnored var loadedChats: Set<String> = []
     @ObservationIgnored var chatMaintenance: [String: Date] = [:]
     /// Texts sent while this device was still being added to the chat: sent by themselves once
     /// it was added (LiveEnrolment.swift).
@@ -313,7 +330,7 @@ public final class LiveSession {
     /// The last join-request pass per group chat (LiveGroupLinks.swift `handleJoinRequests`).
     @ObservationIgnored var lastJoinPass: [String: Date] = [:]
     /// Group photos (decrypted thumbs) by chat, with the record version they belong to.
-    @ObservationIgnored private var groupPhotos: [String: (version: Int, data: Data)] = [:]
+    @ObservationIgnored var groupPhotos: [String: (version: Int, data: Data)] = [:]
     /// Groups this device just left: no "you're no longer in" notice for them.
     @ObservationIgnored private var leavingGroups: Set<String> = []
     /// Chats deleted here a moment ago (id → when): a chat list fetched before the server took
@@ -411,12 +428,17 @@ public final class LiveSession {
         status = next
         if next.anonymous {
             phase = .guest
-            if next.guestOnline { startPolling() }
+            if next.guestOnline {
+                Task { _ = try? await self.refreshChats() }
+                startPolling()
+            }
             // A guest's interests are private only (in the private profile on this device).
             Task { await self.refreshOwnInterests() }
         } else {
             phase = .signedIn
             if let name = next.accountUsername { setUsername(name) }
+            // First in the core's queue: the chat list (one request), before profile and feed.
+            Task { _ = try? await self.refreshChats() }
             startPolling()
             Task {
                 await self.refreshOwnInterests()
@@ -458,6 +480,8 @@ public final class LiveSession {
         joinRequests = [:]
         people = []
         chats = []
+        chatsSynced = false
+        chatsFromCache = false
         reminders = [:]
         replyDelay = nil
         lastReminderPull = .distantPast
@@ -625,6 +649,8 @@ public final class LiveSession {
         polling = true
         defer { polling = false }
         do {
+            // Until the list arrived once, it goes first (the Chats tab waits for nothing else).
+            if !chatsSynced { _ = try? await refreshChats() }
             try? await syncNames()
             if clock().timeIntervalSince(lastPeerImagePoll) >= Self.peerImageRefetch, !connections.isEmpty {
                 lastPeerImagePoll = clock()
@@ -971,11 +997,13 @@ public final class LiveSession {
 
     // MARK: Chats
 
-    /// Reads the chat list, loads unknown chats, drops gone ones; returns id → sequence.
+    /// Reads the chat list with every chat's details in one core call (`chat_overview`, one
+    /// request; docs/specs/chat-list.md), applies it at once and drops gone chats; group photos
+    /// and out-of-date previews follow in list order (the rows on screen first). Returns id → sequence.
     @discardableResult
     public func refreshChats() async throws -> [(String, Int)] {
         guard online else { return [] }
-        let fetched = try await call("chats")["chats"].array ?? []
+        let fetched = try await call("chat_overview")["chats"].array ?? []
         // A list without the chat means the server took the deletion: from then on, the chat
         // coming back is a new message.
         let listed = Set(fetched.compactMap { $0["id"].text })
@@ -984,9 +1012,15 @@ public final class LiveSession {
         let active = list.compactMap { row in row["id"].text.map { ($0, row["sequence"].int ?? 0) } }
         // People asking to join through a group's invite link: this device checks and adds them.
         handleJoinRequests(list)
-        let known = Set(chats.map(\.id))
-        for (id, _) in active where !known.contains(id) {
-            await applyChat(id, try await call("group_info", ["id": .string(id)]))
+        var photos: [(String, JSONValue)] = []
+        for row in list {
+            guard let id = row["id"].text else { continue }
+            // Details inline; a chat whose details the core couldn't read loads on its own.
+            var info = row["info"]
+            if info.isNull { info = (try? await call("group_info", ["id": .string(id)])) ?? .null }
+            guard !info.isNull else { continue }
+            await applyChat(id, info, fetchPhoto: false)
+            if info["photo"].bool == true, groupPhotos[id]?.version != (info["version"].int ?? 0) { photos.append((id, info)) }
         }
         let ids = Set(active.map(\.0))
         // Removed from a group (or it closed): say so once (web real.ts `refreshChats`).
@@ -995,6 +1029,7 @@ public final class LiveSession {
         }
         chats.removeAll { !ids.contains($0.id) }
         let chatIndices = Dictionary(chats.indices.map { (chats[$0].id, $0) }, uniquingKeysWith: { first, _ in first })
+        var stale: [(String, Int)] = []
         for row in list {
             guard let id = row["id"].text, let index = chatIndices[id] else { continue }
             let since = row["waiting_since"].text
@@ -1002,14 +1037,64 @@ public final class LiveSession {
             // The encryption label follows the core's crypto state (web real.ts `applyWaiting`).
             let pq = LiveChat.postQuantum(from: row)
             if chats[index].postQuantum != pq { chats[index].postQuantum = pq }
+            // A newer message than the preview shows (or none loaded yet): read below.
+            let sequence = row["sequence"].int ?? 0
+            if sequence != chats[index].listSequence {
+                let pending: Bool? = chats[index].messages.isEmpty && sequence > 0 && !loadedChats.contains(id) ? true : nil
+                if chats[index].previewPending != pending { chats[index].previewPending = pending }
+                stale.append((id, sequence))
+            }
         }
+        if !chatsSynced {
+            chatsSynced = true
+            chatsSyncedAt = Date()
+        }
+        chatsFromCache = false
         onChange?()
         let activeIds = active.map(\.0)
         Task {
+            await loadGroupPhotos(photos)
+            await refreshPreviews(stale)
             await enrolPending(activeIds)
             await maintainAll(activeIds)
         }
         return active
+    }
+
+    /// Chat ids by latest activity (the app puts pinned chats first; close enough for ordering
+    /// background work so the rows on screen come first).
+    func chatOrder() -> [String] {
+        chats.sorted { ($0.messages.last?.createdAt ?? "") > ($1.messages.last?.createdAt ?? "") }.map(\.id)
+    }
+
+    /// Group photos in list order (the rows on screen first).
+    func loadGroupPhotos(_ records: [(String, JSONValue)]) async {
+        let order = Dictionary(chatOrder().enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        for (id, info) in records.sorted(by: { (order[$0.0] ?? .max) < (order[$1.0] ?? .max) }) {
+            let photo = await groupPhoto(id, info)
+            if let index = chats.firstIndex(where: { $0.id == id }), chats[index].group != nil, chats[index].group?.photo != photo {
+                chats[index].group?.photo = photo
+                onChange?()
+            }
+        }
+    }
+
+    @ObservationIgnored private var previewPass = false
+    /// The last message of chats whose preview is out of date, in list order: at most the first
+    /// 12 per pass; later ones refresh when opened or polled (web real.ts `refreshPreviews`).
+    func refreshPreviews(_ stale: [(String, Int)]) async {
+        guard !previewPass, !stale.isEmpty else { return }
+        previewPass = true
+        defer { previewPass = false }
+        let order = Dictionary(chatOrder().enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        for (id, sequence) in stale.sorted(by: { (order[$0.0] ?? .max) < (order[$1.0] ?? .max) }).prefix(12) {
+            guard chat(id) != nil else { continue }
+            try? await readChat(id)
+            guard let index = chats.firstIndex(where: { $0.id == id }) else { continue }
+            chats[index].listSequence = sequence
+            if chats[index].previewPending != nil { chats[index].previewPending = nil }
+            onChange?()
+        }
     }
 
     @ObservationIgnored private var maintaining = false
@@ -1052,12 +1137,14 @@ public final class LiveSession {
     }
 
     /// `group_info` from the core (one-to-one chats: `kind: direct`, no name). Web real.ts `applyChat`.
-    func applyChat(_ id: String, _ info: JSONValue) async {
+    func applyChat(_ id: String, _ info: JSONValue, fetchPhoto: Bool = true) async {
         let members = (info["members"].array ?? []).filter { personId($0["id"].string ?? "") != "me" }
         let personIds = members.map { remember($0) }
         var group: GroupMeta? = nil
         if info["kind"].string == "group" {
-            group = GroupMeta(name: info["name"].text ?? "", photo: await groupPhoto(id, info),
+            // Without fetching: the photo shown now (cached or older); loadGroupPhotos follows.
+            let photo = fetchPhoto ? await groupPhoto(id, info) : (info["photo"].bool == true ? groupPhotos[id]?.data : nil)
+            group = GroupMeta(name: info["name"].text ?? "", photo: photo,
                               photoAi: info["photo_ai"].bool == true ? true : nil,
                               admins: (info["admins"].array ?? []).compactMap { $0.text.map(personId) },
                               creatorId: info["owner_id"].text.map(personId) ?? "",
@@ -1142,6 +1229,11 @@ public final class LiveSession {
         loadedChats.insert(id)
         // Texts waiting for this device to be added show at the end (LiveEnrolment.swift).
         let shown = messages + queuedMessages(id)
+        if chats[index].previewOnly == true {
+            // The cached last message gives way to the real history (never "new" messages).
+            chats[index].previewOnly = nil
+            chats[index].messages = []
+        }
         if shown != chats[index].messages {
             let fresh = shown.dropFirst(chats[index].messages.count)
             chats[index].messages = shown
@@ -1522,6 +1614,8 @@ public final class LiveSession {
         lastEnrolPass = .distantPast
         people = []
         chats = []
+        chatsSynced = false
+        chatsFromCache = false
         reminders = [:]
         replyDelay = nil
         lastReminderPull = .distantPast

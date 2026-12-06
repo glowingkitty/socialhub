@@ -34,6 +34,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var mutuals: [String: JSONValue]?
     var chatList: [JSONValue] = []
     var chatInfo: [String: JSONValue] = [:]
+    /// `chat_overview` carries each chat's details (false: an older server, read per chat).
+    var overviewDetails = true
     var messages: [String: [JSONValue]] = [:]
     var profileName: String?
     var usernameCheck: JSONValue = ["valid": true, "available": true, "suggestions": []]
@@ -211,6 +213,14 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "alert_token": nativeApp = true; return [:]
             case "connections": return .array(connections)
             case "chats": return ["chats": .array(chatList)]
+            // The list with each chat's `group_info` inline (docs/specs/chat-list.md); a chat
+            // without details here is read with `group_info` by the app.
+            case "chat_overview":
+                return ["chats": .array(chatList.map { row in
+                    var item = row.object ?? [:]
+                    if overviewDetails, let info = chatInfo[row["id"].string ?? ""] { item["info"] = info }
+                    return .object(item)
+                })]
             // The app reads chats through `group_info` (one-to-one chats: `kind: direct`).
             case "chat_info", "group_info": return chatInfo[args["id"].string ?? ""] ?? ["members": []]
             case "group_create":

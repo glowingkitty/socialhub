@@ -74,7 +74,8 @@ public enum LiveMirror {
             let messages = chat.messages.map { $0.asMessage(timeZone: timeZone) }
             let old = existing[chat.id]
             var unread = old?.unread ?? 0
-            if let old, chat.id != openChatId {
+            // A cached preview (ChatListCache.swift) is not the history: reading it is no news.
+            if let old, chat.id != openChatId, old.previewOnly != true, chat.previewOnly != true {
                 let before = old.messages.filter { $0.authorId != "me" }.count
                 let after = messages.filter { $0.authorId != "me" }.count
                 unread += max(0, after - before)
@@ -88,7 +89,8 @@ public enum LiveMirror {
                                 reminder: reminders.map { $0[chat.id] } ?? old?.reminder,
                                 waitingSince: chat.waitingSince, serverWaiting: true,
                                 replyRemindedFor: old?.replyRemindedFor, group: chat.group, enrolling: chat.enrolling,
-                                postQuantum: chat.postQuantum ? true : nil)
+                                postQuantum: chat.postQuantum ? true : nil, listSequence: chat.listSequence,
+                                previewPending: chat.previewPending, previewOnly: chat.previewOnly)
         }
         // Request chats (RequestChats.swift) live on this device until the request is accepted.
         let requests = state.conversations.filter { $0.request != nil && !chats.map(\.id).contains($0.id) }
