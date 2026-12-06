@@ -11,6 +11,8 @@ header[data-component="PostCard"] {
 }
 .author[data-component="PostCard"] {
   padding: 0;
+  /* Its own tap target (the profile's Posts tab), at least 44 px tall. */
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 10px;

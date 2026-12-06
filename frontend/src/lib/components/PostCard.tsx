@@ -89,6 +89,7 @@ export default function PostCard(props: Props) {
   // The list this card is in (feed or a profile's Posts tab): its place opens that list's map.
   const listScope = useContext(PostListScopeContext);
   const Author = props.guestPublic ? "div" : "button";
+  const authorMetaId = useId();
   function openLocation() {
     if (props.guestPublic && post.location) {
       window.open(mapsHref(post.location), "_blank", "noopener,noreferrer");
@@ -207,9 +208,13 @@ export default function PostCard(props: Props) {
       >
         <header data-component="PostCard">
           <div className="post-head-row" data-component="PostCard">
+          {/* The picture and name are one tap target of their own: the author's profile on its
+              Posts tab, never the post (owner request, 6 Dec 2026). */}
           <Author
             onClick={props.guestPublic ? undefined : () => onAuthor(author.id)}
             className={["author"].filter(Boolean).join(" ")}
+            aria-label={props.guestPublic ? undefined : own ? "Open your profile" : `Open ${postAuthorName(author, post, shared, own)}’s profile`}
+            aria-describedby={props.guestPublic ? undefined : authorMetaId}
             data-component="PostCard"
           >
             <img
@@ -222,7 +227,7 @@ export default function PostCard(props: Props) {
             />
             <span data-component="PostCard">
               <strong data-component="PostCard"><Highlight text={postAuthorName(author, post, shared, own)} query={query} /></strong>
-              <small data-component="PostCard">
+              <small id={authorMetaId} data-component="PostCard">
                 {created === undefined ? post.time : <time dateTime={new Date(created).toISOString()}>{formatPostTime(created, now)}</time>}{" "}
                 {post.editedAt ? <span className="post-edited" data-edited title={`Edited ${new Date(post.editedAt).toLocaleString("en-GB", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" })}`}
                   data-component="PostCard">· edited </span> : null}

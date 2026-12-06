@@ -356,6 +356,7 @@ export default function PostsOverview({
             <button type="button" className="text-button" onClick={() => setShowPinned(true)}>Show post</button>
           </div>
         ) : undefined}
+        onAuthor={onAuthor}
         onOpen={() => hasPostMedia(pinned) ? setMediaId(pinned.id) : setOwnOpen(pinned.id)} /> : null}
       {grid ? <LatestOwnGrid posts={ownMedia} dummy={dummy} onOpen={(item) => setMediaId(item.id)} /> : null}
       {notice}

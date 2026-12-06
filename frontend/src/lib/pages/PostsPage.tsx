@@ -18,6 +18,7 @@ import PostSheet from "#lib/components/PostSheet";
 import { useMutableState } from "./page-state";
 import "./PostsPage.css";
 import { openPanel } from "#lib/panels";
+import { openAuthorPosts } from "#lib/author-profile";
 import {
   visiblePosts,
   circleContext,
@@ -221,7 +222,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
           onClose={() => (state.openPosts = [])}
         >
           {openPosts.map((post) => (
-            <PostCard key={post!.id} post={post!} dummy={!!guestPreview} onAuthor={(id) => { state.openPosts = []; openPanel({ kind: "profile", id }); }} />
+            <PostCard key={post!.id} post={post!} dummy={!!guestPreview} onAuthor={(id) => { state.openPosts = []; void openAuthorPosts(id); }} />
           ))}
         </PostSheet>
       ) : null}
@@ -252,7 +253,7 @@ export default function PostsPage({ guestPreview }: { guestPreview?: { posts: Pu
         grid={floating.postsGrid}
         onCollapse={() => setMapView("posts", false)}
         onOpen={(id) => openPanel({ kind: "post", id })}
-        onAuthor={(id) => openPanel({ kind: "profile", id })}
+        onAuthor={(id) => void openAuthorPosts(id)}
         onPins={(ids) => (state.openPosts = ids)}
         paging={{
           hasOlder: !guestPreview && !!backend().posts.hasOlder?.(),
