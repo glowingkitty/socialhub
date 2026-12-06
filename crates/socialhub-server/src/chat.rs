@@ -620,7 +620,7 @@ async fn chats(
     // (docs/specs/message-requests.md "Block"); its messages are hidden anyway.
     let rows:Vec<Conversation>=sqlx::query_as("SELECT c.* FROM conversations c JOIN conversation_members m ON m.conversation_id=c.id WHERE m.account_id=$1 AND m.active
       AND NOT (c.kind='direct' AND c.owner_id<>$1 AND EXISTS (SELECT 1 FROM account_blocks b WHERE b.blocker_id=$1 AND b.blocked_id=c.owner_id AND b.created_at<=m.joined_at))
-      AND NOT EXISTS (SELECT 1 FROM chat_deletions d WHERE d.account_id=m.account_id AND d.conversation_id=c.id AND NOT EXISTS (SELECT 1 FROM chat_messages x WHERE x.conversation_id=c.id AND x.kind='application' AND x.sender_id<>m.account_id AND x.sequence>d.through_sequence))").bind(&a.id).fetch_all(&mut *conn).await?;
+      AND NOT EXISTS (SELECT 1 FROM chat_deletions d WHERE d.account_id=m.account_id AND d.conversation_id=c.id AND NOT EXISTS (SELECT 1 FROM chat_messages x WHERE x.conversation_id=c.id AND x.kind='application' AND x.sender_id<>m.account_id AND x.sequence>d.through_sequence AND NOT EXISTS (SELECT 1 FROM chat_clears k WHERE k.conversation_id=c.id AND k.clear_sequence=x.sequence)))").bind(&a.id).fetch_all(&mut *conn).await?;
     // Chats deleted earlier and back because someone wrote since: devices show only the
     // messages after this sequence.
     let deleted: BTreeMap<String, i32> = sqlx::query_as::<_, (String, i32)>(
@@ -781,6 +781,10 @@ struct ChatWrite {
     info: Option<Value>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     media_retirement: Option<crate::chat_media_retirement::Retirement>,
+    /// "Clear chat" for everyone (docs/specs/chat-clear.md): the encrypted message is the
+    /// clear line; this hint lets the server delete the ciphertext and media it still holds.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    clear: Option<ClearHint>,
     /// Application messages that should notify: the preview sealed to each recipient device
     /// (docs/specs/push-notifications.md). Outside the signature and the idempotency hash (a
     /// retry may seal again); never stored. Without it the message pushes nothing (edits,
@@ -795,6 +799,66 @@ struct ChatWrite {
 }
 /// Longest timer a disappearing message or attachment hint may carry (30 days).
 pub const MAX_EXPIRES_IN: i64 = 2_592_000;
+
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+struct ClearHint {
+    through: i32,
+    /// The media and file objects of the cleared messages, as the clearing device knows them.
+    #[serde(default)]
+    objects: Vec<String>,
+}
+
+/// Deletes what the server still holds of a chat's messages up to `through`: their ciphertext
+/// rows (commits and welcomes stay, devices need them to follow the group) and their media
+/// and file blobs (listed by the clearing device, and anything older than ten minutes before
+/// the last cleared message, which the device may not have had).
+async fn clear_through(
+    tx: &mut PgConnection,
+    conversation: &str,
+    hint: &ClearHint,
+    clear_sequence: i32,
+) -> Result<()> {
+    if hint.through < 1 || hint.through >= clear_sequence || hint.objects.len() > 5000 {
+        return Err(ApiError::invalid("invalid_clear"));
+    }
+    for object in &hint.objects {
+        opaque_id(object)?;
+    }
+    let last: Option<DateTime<Utc>> = sqlx::query_scalar(
+        "SELECT max(created_at) FROM chat_messages WHERE conversation_id=$1 AND sequence<=$2",
+    )
+    .bind(conversation)
+    .bind(hint.through)
+    .fetch_one(&mut *tx)
+    .await?;
+    let cutoff = last.map(|at| at - Duration::minutes(10));
+    sqlx::query("DELETE FROM chat_messages WHERE conversation_id=$1 AND kind='application' AND sequence<=$2")
+        .bind(conversation)
+        .bind(hint.through)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE media_objects SET expires_at=now() WHERE conversation_id=$1 AND purpose IN ('chat','chat_file') AND status<>'expired' AND (id=ANY($2) OR created_at<=$3)")
+        .bind(conversation)
+        .bind(&hint.objects)
+        .bind(cutoff)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("UPDATE attachments SET expires_at=now() WHERE conversation_id=$1 AND purpose NOT IN ('contact','sticker') AND status<>'expired' AND (id=ANY($2) OR created_at<=$3)")
+        .bind(conversation)
+        .bind(&hint.objects)
+        .bind(cutoff)
+        .execute(&mut *tx)
+        .await?;
+    sqlx::query("INSERT INTO chat_clears(conversation_id,through_sequence,clear_sequence) VALUES($1,$2,$3) ON CONFLICT (conversation_id) DO UPDATE SET through_sequence=greatest(chat_clears.through_sequence,EXCLUDED.through_sequence),clear_sequence=EXCLUDED.clear_sequence,cleared_at=now()")
+        .bind(conversation)
+        .bind(hint.through)
+        .bind(clear_sequence)
+        .execute(&mut *tx)
+        .await?;
+    Ok(())
+}
+
 async fn chat_send(
     State(s): State<AppState>,
     ip: ClientIp,
@@ -1103,6 +1167,15 @@ async fn chat_send(
         retirement
             .apply(&mut tx, &c.id, &a.id, a.anonymous(), created)
             .await?;
+    }
+    if let Some(hint) = &d.clear {
+        if m["kind"] != "application" {
+            return Err(ApiError::invalid("invalid_clear"));
+        }
+        // Someone a member blocked writes only to their own devices: nothing else is cleared.
+        if !hidden {
+            clear_through(&mut tx, &c.id, hint, c.sequence).await?;
+        }
     }
     sqlx::query("UPDATE conversations SET sequence=$1,epoch_id=$2,info=$3 WHERE id=$4")
         .bind(c.sequence)
