@@ -78,8 +78,20 @@ the snapshot (web `snapshotChatList`, Apple `chatListSnapshot`).
 
 ## Measurements
 
-See the done report of 6 Dec 2026 (bench `chat_list`, E2B): before/after for the poll ahead of
-the list, the list itself (records cached and not), and the group photos.
+`scripts/e2b.sh bench chat_list 60` (E2B, `ac9c19fe`): 40 chats (30 direct, 10 groups, 5 with a
+photo), 60 ms round trip per request like a phone on a mobile network.
+
+| Step | Before | After |
+|---|---|---|
+| Work queued ahead of the list (connections, contacts, requests) | 691 ms, 11 requests | 0 (the list goes first) |
+| The list, group records known | 2564 ms, 41 requests | **81 ms, 1 request** |
+| The list, group records not known (new device) | 3172 ms, 51 requests | 710 ms, 11 requests |
+| Group photo thumbnails | 936 ms, 15 requests, every launch, before the rows | after the rows, only when changed |
+
+So the first sync on a warm device went from about 4.2 s (poll + list + photos) until the rows to
+about 0.1 s, and on a new device from about 4.8 s to about 0.7 s. With the cache the rows draw
+before any request: web marks `socialhub:chat-list:cache`, measured in
+`frontend/tests/real/chat-list-cache.spec.ts` while the sync is held back.
 
 ## Tests
 

@@ -2645,6 +2645,18 @@ a real device, iPad or Mac. Written but unrun: `VisibleMarkersTests` and `Search
 passed alone on Linux, the rest of the kit tests not run. Parity: no web change; no intended visible
 difference except that card maps are still images.
 
+## Chat list instantly from an encrypted cache (6 Dec 2026)
+
+Marco: Chats showed "no chats" for a few seconds. Now the list draws from a sealed file before the
+core opens (`Core/ChatListVault.swift`: AES-GCM, Keychain key `AfterFirstUnlockThisDeviceOnly`,
+file protection until first unlock, no backup; Watch the same), the first sync is one request and
+runs before connections and contacts, and until a sync confirmed an empty list Chats shows skeleton
+rows (Watch: "Loading chats…"). Bench at 60 ms RTT, 40 chats: list 2564 ms / 41 requests -> 81 ms /
+1 request; nothing queued ahead of it (was 691 ms). Details: docs/specs/chat-list.md. Parity with
+web: same content, rules and states; allowed differences only (Keychain + file vs. IndexedDB +
+non-extractable WebCrypto key; "this device" storage). Not measured in the simulator (no Apple
+runs from the dev server); the os log category `chat-list` prints the times on the Mac.
+
 ## Pending web changes
 
 - Apple Watch (5 Dec 2026): events and spaces created on the watch are local only; send them
