@@ -16,8 +16,9 @@ async function open(page: Page) {
   await log(page).waitFor();
 }
 
-test.describe('with a camera', () => {
-  test.use({ ...camera(fake), permissions: ['camera', 'microphone'] });
+test.use({ ...camera(fake), permissions: ['camera', 'microphone'] });
+
+{
 
   test('sits left of the microphone and right of the emoji button, and hides while typing', async ({ page }) => {
     await open(page);
@@ -86,10 +87,9 @@ test.describe('with a camera', () => {
       .flatMap((feed) => feed.getTracks()).filter((track) => track.readyState === 'live').length);
     expect(live).toBe(0);
   });
-});
+}
 
-test.describe('permission refused', () => {
-  test.use({ ...camera(fake), permissions: [] });
+{
   test('says so and offers no shutter', async ({ page }) => {
     await page.addInitScript(() => {
       navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('denied', 'NotAllowedError'); };
@@ -102,7 +102,7 @@ test.describe('permission refused', () => {
     await cam.getByRole('button', { name: 'Close camera' }).click();
     await expect(cam).toHaveCount(0);
   });
-});
+}
 
 test('no camera: the button is hidden', async ({ page }) => {
   await page.addInitScript(() => {
