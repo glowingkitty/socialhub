@@ -170,6 +170,10 @@ run_suite() {
       # (owner rule, 6 Dec 2026: no proof recordings on the dev server). Without --base the
       # sandbox's own Vite dev server on 127.0.0.1:5187 is used. Files come back with --proof-dir.
       frontend_deps
+      # The demo imports the Signal-import WASM worker (generated, not in git); the face engine
+      # has a stub when its WASM is missing.
+      rust_toolchain; wasm_bindgen
+      step "Signal-import WASM"; scripts/build-signal-import.sh
       browsers chromium webkit
       step "ffmpeg"
       command -v ffmpeg >/dev/null || sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ffmpeg >/dev/null
