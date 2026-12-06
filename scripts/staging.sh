@@ -16,7 +16,9 @@ case "${2:-}" in
   erase-test-account) command=(run --rm --no-deps server erase-test-account "${@:3}") ;;
   sweep-test-accounts) command=(run --rm --no-deps server sweep-test-accounts "${@:3}") ;;
   catalog-import) command=(run --rm -T --no-deps server catalog-import) ;;
-  *) echo "usage: scripts/staging.sh CONFIG check|up|build|migrate|deploy|signup-access|erase-test-account|sweep-test-accounts|catalog-import" >&2; exit 2 ;;
+  # Operator check after an APNs change: the test push to one account's Apple devices.
+  push-test) command=(run --rm --no-deps server push-test "${@:3}") ;;
+  *) echo "usage: scripts/staging.sh CONFIG check|up|build|migrate|deploy|signup-access|erase-test-account|sweep-test-accounts|catalog-import|push-test" >&2; exit 2 ;;
 esac
 token_file="${SOCIALHUB_VAULT_TOKEN_FILE:?set SOCIALHUB_VAULT_TOKEN_FILE to a scoped Vault token file}"
 vault_container="${SOCIALHUB_VAULT_CONTAINER:-vault}"
@@ -77,6 +79,28 @@ if ! docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$vault_container" sh -c
   ' > "$secrets"; then
   echo "Could not read complete staging credentials from Vault KV socialhub/staging." >&2
   exit 1
+fi
+
+# APNs by reference (docs/specs/push-notifications.md "APNs key"): an APNs token key belongs to
+# the Apple Developer team, so the team's existing key can be reused. When Vault has no apns_key,
+# SOCIALHUB_APNS_ENV_FILE in the staging config names a private env file holding APNS_TEAM_ID,
+# APNS_KEY_ID and APNS_PRIVATE_KEY; the values go only into this run's secrets file.
+apns_ref="$(sed -n 's/^SOCIALHUB_APNS_ENV_FILE=//p' "$config" | tail -1 | tr -d "\"'")"
+if [[ -n "$apns_ref" ]] && ! grep -q '^SOCIALHUB_APNS_KEY=' "$secrets"; then
+  [[ -r "$apns_ref" ]] || { echo "SOCIALHUB_APNS_ENV_FILE is set but not readable." >&2; exit 1; }
+  ref() { sed -n "s/^$1=//p" "$apns_ref" | tail -1 | sed -e "s/^[\"']//" -e "s/[\"']\$//"; }
+  apns_pem="$(ref APNS_PRIVATE_KEY | sed 's/\\n/\n/g')"
+  if [[ "$apns_pem" == *"-----BEGIN"* && -n "$(ref APNS_KEY_ID)" && -n "$(ref APNS_TEAM_ID)" ]]; then
+    {
+      printf "SOCIALHUB_APNS_KEY='%s'\n" "$(printf '%s\n' "$apns_pem" | base64 -w0)"
+      printf "SOCIALHUB_APNS_KEY_ID='%s'\n" "$(ref APNS_KEY_ID)"
+      printf "SOCIALHUB_APNS_TEAM_ID='%s'\n" "$(ref APNS_TEAM_ID)"
+    } >> "$secrets"
+  else
+    echo "SOCIALHUB_APNS_ENV_FILE lacks APNS_PRIVATE_KEY (PEM), APNS_KEY_ID or APNS_TEAM_ID." >&2
+    exit 1
+  fi
+  unset apns_pem
 fi
 
 unset POSTGRES_PASSWORD SOCIALHUB_S3_ACCESS_KEY SOCIALHUB_S3_SECRET_KEY SOCIALHUB_BREVO_API_KEY SOCIALHUB_IDENTIFIER_KEY SOCIALHUB_ADMIN_EMAIL SOCIALHUB_TYPESAFE_API_KEY SOCIALHUB_SIGHTENGINE_API_USER SOCIALHUB_SIGHTENGINE_API_SECRET SOCIALHUB_PHOTODNA_KEY SOCIALHUB_ARACHNID_USER SOCIALHUB_ARACHNID_TOKEN SOCIALHUB_TELEGRAM_BOT_TOKEN SOCIALHUB_APNS_KEY SOCIALHUB_APNS_KEY_ID SOCIALHUB_APNS_TEAM_ID

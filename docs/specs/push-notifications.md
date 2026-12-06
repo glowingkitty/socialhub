@@ -81,7 +81,21 @@ KV `socialhub/staging`:
 - `apns_key_id`: the 10-character Key ID,
 - `apns_team_id`: the Team ID (Membership details).
 
-and redeploy the server (`scripts/staging.sh … up`). The topic is the bundle id
+and redeploy the server (`scripts/staging-deploy.sh --parts server`).
+
+An APNs token key belongs to the Apple Developer **team**, not to one app, so a key the team
+already has works for SocialHub's bundle ids too (owner decision, 6 Dec 2026: staging reuses the
+team's existing key). When Vault has no `apns_key`, the staging config
+(`~/.config/socialhub-staging/staging.env`) can name a private env file instead:
+`SOCIALHUB_APNS_ENV_FILE=<path>` with `APNS_TEAM_ID`, `APNS_KEY_ID` and `APNS_PRIVATE_KEY` (PEM,
+`\n`-escaped or multi-line). `scripts/staging.sh` copies the values into that run's secrets file
+only. The deploy token can only read Vault, so writing the key there needs an admin token.
+
+Check after a change: `scripts/staging.sh ~/.config/socialhub-staging/staging.env push-test <account id>` sends
+the test push to that account's Apple devices and prints each APNs answer (200, or the reason);
+the server log shows `push: apns kind=test … -> 200`.
+
+The topic is the bundle id
 `dev.socialhub.app` (VoIP: `dev.socialhub.app.voip`). Each Apple device registers its token with
 its environment: TestFlight and App Store builds `production`, Xcode debug builds `sandbox`.
 
