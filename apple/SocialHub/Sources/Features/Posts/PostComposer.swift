@@ -299,12 +299,18 @@ struct PostComposer: View {
         .onAppear { composer.connect(model) }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Create a post")
-        .accessibilityValue(PostComposerModel.uiTest ? composer.closeTrace.suffix(6).joined(separator: " | ") : "")
+        .accessibilityValue(pickerTrace)
         .accessibilityIdentifier("post-composer")
         .holdsShellControls(when: textFocused || picker != nil || choosePhotos || systemCamera || composer.viewing != nil)
     }
 
     // MARK: Parts
+
+    /// UI tests only: what opened and closed the pickers.
+    private var pickerTrace: String {
+        guard PostComposerModel.uiTest else { return "" }
+        return composer.closeTrace.suffix(6).joined(separator: " | ")
+    }
 
     private func leaveInput(_ why: String) {
         if picker != nil { composer.closeTrace.append(why) }
