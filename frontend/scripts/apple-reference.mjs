@@ -656,6 +656,27 @@ STATES.push(
     measure: [".legal-document", ".legal-document h1", ".legal-document h2", ".legal-document p"] },
 );
 
+// Media sync (docs/specs/media-sync.md, 6 Dec 2026): the demo's generated media-sync fixtures
+// (`?media-demo=native`; Apple `-SHMediaSyncPreview`). Native: MediaSyncUITests (same names:
+// chat-media-not-available, chat-media-requested, chat-media-unknown-sender, settings-storage,
+// chats-media-transfer — the last is native-only, so it has no web state).
+STATES.push(
+  { id: "chat-media-unknown-sender", path: "/", query: { "media-demo": "native", chat: "spokeandsteel.cc" }, hash: "chats",
+    devices: composerDevices, fresh: true, explicit: true,
+    measure: ['[role="log"][aria-label="Messages"]', ".cm-tile", ".cm-tile button"] },
+  { id: "chat-media-requested", path: "/", query: { "media-demo": "native", chat: "Lena" }, hash: "chats",
+    devices: composerDevices, fresh: true, explicit: true,
+    measure: ['[role="log"][aria-label="Messages"]', '.cm-tile[data-state]'] },
+  { id: "chat-media-not-available", path: "/", query: { "media-demo": "web-only", chat: "Lena" }, hash: "chats",
+    devices: composerDevices, fresh: true, explicit: true,
+    measure: ['[role="log"][aria-label="Messages"]', '.cm-tile[data-state]'] },
+  { id: "settings-storage", path: "/", query: { "media-demo": "native" }, hash: "people",
+    devices: composerDevices, fresh: true, explicit: true,
+    steps: [{ click: 'button[aria-label="Open menu"]:visible,button[aria-label="Open settings"]:visible' },
+      { click: 'role=button[name="Storage & data"]', waitFor: 'role=list[name="Storage by chat"]' }],
+    measure: ['[role="dialog"][aria-label="Settings"]', 'role=list[name="Storage by chat"]', 'role=list[name="Largest files"]'] },
+);
+
 // GDPR (28 Nov 2026): the imprint page, the settings menu with the four legal links and "Your
 // data", and the export and delete dialogs. Native: PrivacyUITests (same state names).
 const openSettings = { click: 'button[aria-label="Open menu"]:visible, button[aria-label="Open settings"]:visible', waitFor: ".settings-groups" };
