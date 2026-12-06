@@ -220,8 +220,11 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   met-key grants, last-edit-wins "where we met", QR key kept at preview), tested against a real
   server in `crates/socialhub-server/tests/met_connection.rs`. Apple: `refreshPeerInterests`
   retries a failed read after 30 s (web parity), `syncNames` reloads contacts on
-  `contacts_changed`, a guest sees "Sign up to see the posts … shares with people they've met"
-  on a profile without posts (web: `ProfilePosts`). New kit test
+  `contacts_changed`, an online guest loads a connection's posts through the core
+  (`LiveSession.authorPosts`, `AppModel.loadAuthorPosts`; web `real.ts authorPosts`), and the scan
+  sheet shows who was scanned (QR photo, private name, "Connecting…") while the connection is made
+  (web `ConnectionScanSheet.tsx .connection-scan-person`, identifier `connection-scan-person`).
+  The private picture and background keys come with the QR record (core). New kit test
   `InterestsTests.testAFailedPrivateProfileReadIsRetriedAfterThirtySeconds`; compiled on Linux,
   not run (the kit test binary crashes at start on Linux). Parity: same core ops and texts on web
   and Apple; the Watch runs its own `LiveSession` on the same core (own device and vault), so it

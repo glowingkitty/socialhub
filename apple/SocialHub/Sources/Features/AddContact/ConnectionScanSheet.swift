@@ -19,7 +19,7 @@ struct ConnectionScanSheet: View {
         Group {
             if model.guest.prompt == nil {
                 CompactSheet(label: openedProfile ? "Where did you meet?" : "Connect", connection: true, onClose: close) {
-                    Text(openedProfile ? "Where did you meet?" : "Connect")
+                    Text(openedProfile ? "Where did you meet?" : scan.map { "Connect with \($0.prefill.name)" } ?? "Connect")
                         .font(.lexend(20, .bold)).foregroundStyle(theme.ink)
                         .accessibilityAddTraits(.isHeader)
                     if openedProfile {
@@ -35,6 +35,33 @@ struct ConnectionScanSheet: View {
                             }
                             .disabled(place == nil || busy)
                         }
+                    } else if busy, let scan {
+                        // Progressive (Marco, 6 Dec 2026): who you scanned shows as soon as their QR
+                        // profile opens; saving the contact and connecting run behind it.
+                        // Web: ConnectionScanSheet.tsx `.connection-scan-person`.
+                        HStack(spacing: 14) {
+                            if let image = PlatformImage.image(scan.prefill.photo) {
+                                image.resizable().aspectRatio(contentMode: .fill)
+                                    .frame(width: 56, height: 56).clipShape(Circle())
+                                    .accessibilityHidden(true)
+                            } else {
+                                Text(String(scan.prefill.name.prefix(1)).uppercased())
+                                    .font(.lexend(22, .bold)).foregroundStyle(theme.ink)
+                                    .frame(width: 56, height: 56)
+                                    .background(theme.accentSoft, in: Circle())
+                                    .accessibilityHidden(true)
+                            }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(scan.prefill.name).font(.lexend(17, .bold)).foregroundStyle(theme.ink)
+                                HStack(spacing: 6) {
+                                    ProgressView().controlSize(.small)
+                                    Text("Connecting…").font(.lexend(13.6)).foregroundStyle(theme.muted)
+                                }
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("connection-scan-person")
                     } else if busy {
                         ProgressView().accessibilityLabel("Opening their profile")
                     } else {

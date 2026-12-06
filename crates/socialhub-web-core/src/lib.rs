@@ -376,9 +376,12 @@ impl<T: Transport + Clone> Session<T> {
                 let result = self.authed(|c| c.redeem_connection_code(
                     arg(args, "ticket")?, arg(args, "token")?, &args["peer"],
                 ))?;
-                // The card sync also grants this account's audience keys to the new connection
-                // (the server accepted the scan; no `accept` runs on either device).
-                let _ = self.authed(|c| c.sync_peer_cards());
+                // Only the new connection's card here (one round trip); the next card sync
+                // grants this account's audience keys and republishes to everyone else (the
+                // server accepted the scan; no `accept` runs on either device).
+                if let Some(peer) = args["peer"]["id"].as_str() {
+                    let _ = self.authed(|c| c.publish_new_connection_card(peer));
+                }
                 result
             }
             "connection_scan" => {

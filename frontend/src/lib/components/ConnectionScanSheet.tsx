@@ -28,6 +28,18 @@ export default function ConnectionScanSheet() {
   const [error, setError] = useState("");
   const [closing, setClosing] = useState(false);
   const active = useRef<symbol | null>(null);
+  // The QR photo from the preview, shown while the connection is made (progressive, Marco 6 Dec 2026).
+  const [photoUrl, setPhotoUrl] = useState("");
+  useEffect(() => {
+    const photo = preview?.draft.photo;
+    if (!photo) {
+      setPhotoUrl("");
+      return;
+    }
+    const url = URL.createObjectURL(photo);
+    setPhotoUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [preview]);
 
   function close() {
     active.current = null;
@@ -129,7 +141,17 @@ export default function ConnectionScanSheet() {
         </> : error ? <>
           <p role="alert" className="local-profile-error">{error}</p>
           <button type="button" className="button outline" onClick={close}>Close</button>
-        </> : <p role="status" className="local-profile-note">Opening their profile…</p>}
+        </> : preview ? (
+          // Progressive: who you scanned shows as soon as their QR profile opens (one round
+          // trip); saving the contact and connecting run behind it.
+          <div className="connection-scan-person" data-testid="connection-scan-person">
+            {photoUrl ? <img src={photoUrl} alt="" /> : <span className="initial" aria-hidden="true">{preview.draft.name.slice(0, 1).toUpperCase()}</span>}
+            <div>
+              <strong>{preview.draft.name}</strong>
+              <p role="status" className="local-profile-note">Connecting…</p>
+            </div>
+          </div>
+        ) : <p role="status" className="local-profile-note">Opening their profile…</p>}
       </div>
     </Modal>
   );

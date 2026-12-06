@@ -139,12 +139,7 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
         // The name and avatar always open the author's profile (owner, 30 Nov 2026), here too.
         onAuthor={(id) => void openAuthorPosts(id)}
         onPins={(ids) => setCluster(ids)}
-        empty={!posts.length ? <p className="empty">{
-          // A guest reads no posts (they need an account); the keys are already theirs, so the
-          // posts appear after signup (same check as AppShell's account/guest split).
-          REAL_BACKEND && !own && !dummy && !backend().reminders?.available()
-            ? `Sign up to see the posts ${name.split(" ")[0] || name} shares with people they’ve met.`
-            : "No posts to show yet."}</p> : undefined}
+        empty={!posts.length ? <p className="empty">No posts to show yet.</p> : undefined}
       />
       {cluster.length ? (
         <PostSheet label={cluster.length === 1 ? "Post" : "Posts at this location"} closeLabel={cluster.length === 1 ? "Close post" : "Close posts"}

@@ -134,9 +134,10 @@ async fn readable(
     m: &Media,
     viewer: &crate::state::Account,
 ) -> Result<()> {
-    if viewer.anonymous() && !matches!(m.purpose.as_str(), "chat" | "chat_file" | "group") {
-        return Err(ApiError::unavailable());
-    }
+    // Guests read what is shared with them like accounts do: chat media, the private picture and
+    // background of their connections (a QR scan in person) and posts they hold a key for (Marco,
+    // 6 Dec 2026: a guest scanner saw the generated placeholder instead of the private picture).
+    // The checks below apply to everyone; guests still cannot upload.
     let reader = viewer.id.as_str();
     if m.owner_id == reader {
         if m.purpose == "chat" {

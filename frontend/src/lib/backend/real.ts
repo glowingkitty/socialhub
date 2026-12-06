@@ -1825,7 +1825,10 @@ const realBackend: Backend = {
     async authorPosts(personId) {
       const author = personId === "me" ? session.status?.account?.id : personId.startsWith(AUTHOR_PREFIX) ? personId.slice(AUTHOR_PREFIX.length) : undefined;
       if (!author) return [];
-      if (session.phase !== "signed_in") {
+      // A guest who met them by QR reads their met posts too (Marco, 6 Dec 2026); the server
+      // checks the connection and the audience grant per post.
+      const guestOnline = session.phase === "guest" && !!session.status?.guest_online;
+      if (session.phase !== "signed_in" && !guestOnline) {
         // Without an account (a post opened by share link): the author's public posts only.
         const response = await fetch(`${API_URL}/public/authors/${encodeURIComponent(author)}/posts`);
         if (!response.ok) throw new Error("Public posts couldn’t load.");

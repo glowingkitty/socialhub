@@ -489,7 +489,9 @@ extension LiveSession {
 
     /// One person's posts as this account may see them (profile Posts tab): "me" or "acct:<id>".
     public func authorPosts(_ personId: String) async throws -> [Post] {
-        guard phase == .signedIn else { return [] }
+        // A guest who met them by QR reads their met posts too (Marco, 6 Dec 2026); the server
+        // checks the connection and the audience grant per post. Web: real.ts `authorPosts`.
+        guard phase == .signedIn || (phase == .guest && status?.guestOnline == true) else { return [] }
         let author: String? = personId == "me" ? status?.accountId
             : personId.hasPrefix(LiveMirror.personPrefix) ? String(personId.dropFirst(LiveMirror.personPrefix.count)) : nil
         guard let author else { return [] }
