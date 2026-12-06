@@ -100,6 +100,7 @@ export function systemText(event: GroupEvent, authorId: string): string {
     case "renamed": return `${who} renamed the group to “${event.name ?? ""}”`;
     case "photo": return `${who} changed the group photo`;
     case "photo_removed": return `${who} removed the group photo`;
+    case "cleared": return `${who} cleared the chat`;
     case "admin": return event.admin ? `${who} made ${names(event.ids)} an admin` : `${who} made ${names(event.ids)} a member`;
     // The joiner's own line: members who don't know them see the name they gave.
     case "joined": {

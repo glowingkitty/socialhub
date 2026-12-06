@@ -83,7 +83,7 @@ import { blockFromChat, isBlocked, unblockPerson } from "#lib/blocks";
 import type { ChatMediaPolicy, LinkPreview, Message, MessageAction, MessageMention } from "#lib/types";
 import { applyFixtureMessageAction } from "#lib/fixture-messages";
 import { ChatMessageActions, ChatMessageDialog, MediaExpiryTile, Quote } from "#lib/components/ChatMessageActions";
-import { forgetChatMedia } from "#lib/chat-media";
+import { forgetChatMedia, pruneChatMedia } from "#lib/chat-media";
 import { reducedMotion } from "#lib/motion";
 import { senderColorSlots } from "#lib/message-presentation";
 import { chatCandidates } from "#lib/chat-candidates";
@@ -528,6 +528,8 @@ export default function ChatsPage({
     ...selected.personIds,
     ...selected.messages.filter(message => !message.system && !message.call).map(message => message.authorId),
   ].filter(id => id !== "me")) : undefined;
+  // Messages cleared for everyone (or expired) on another device: their decrypted media goes too.
+  if (selected) pruneChatMedia(selected);
   const checked = selected?.messages.filter(({ id }) => state.checked?.includes(id)) ?? [];
   /** "Sent" goes under the newest own message the server has. */
   const lastOwnSent = [...(selected?.messages ?? [])].reverse().find((m) => m.authorId === "me" && !m.system && !m.call
@@ -1496,8 +1498,19 @@ export default function ChatsPage({
             case "clear": {
               // From the chat info page: back to the (now empty) chat.
               state.chatInfo = false;
-              const through = Math.max(0, ...chat.messages.map(({ sequence }) => sequence ?? 0));
-              if (through || !remoteChats) await runMessageAction(chat, { kind: "clear", through });
+              // For everyone, on all their devices (docs/specs/chat-clear.md).
+              const cleared = chat.messages.map(({ id }) => id);
+              if (remoteChats?.clear) await remoteChats.clear(chat.id);
+              else {
+                const now = new Date();
+                chat.messages = [{
+                  id: crypto.randomUUID(), authorId: "me", sequence: now.getTime(), text: "", sentAt: now.toISOString(),
+                  time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                  system: { type: "cleared", through: Math.max(0, ...chat.messages.map(({ sequence }) => sequence ?? 0)) },
+                }];
+                saveDemo();
+              }
+              for (const id of cleared) forgetChatMedia(chat.id, id);
               break;
             }
             case "forward":

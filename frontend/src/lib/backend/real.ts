@@ -2219,6 +2219,10 @@ const realBackend: Backend = {
       return chatId;
     },
     groups: realGroups,
+    async clear(id) {
+      await core("chat_clear", { id });
+      await readChat(id);
+    },
     async remove(id) {
       deleting.set(id, Date.now());
       leaving.add(id);

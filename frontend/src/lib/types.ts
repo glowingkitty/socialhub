@@ -80,7 +80,8 @@ export interface OwnMessageSticker {
 }
 /** A group event shown as a centred line in the chat (docs/specs/group-chats.md). */
 /** `joined`: someone joined through the invite link; `name` is the name they gave. */
-export interface GroupEvent { type: "created" | "added" | "removed" | "left" | "renamed" | "photo" | "photo_removed" | "admin" | "joined" | "timer"; ids?: string[]; name?: string; admin?: boolean; via?: "link"; /** `timer`: the chat's disappearing-messages setting in seconds, 0 = off (docs/specs/disappearing-messages.md). */ seconds?: number }
+/** In any chat also `timer` and `cleared`: someone cleared it for everyone up to `through` (docs/specs/chat-clear.md). */
+export interface GroupEvent { type: "created" | "added" | "removed" | "left" | "renamed" | "photo" | "photo_removed" | "admin" | "joined" | "timer" | "cleared"; ids?: string[]; name?: string; admin?: boolean; via?: "link"; /** `timer`: the chat's disappearing-messages setting in seconds, 0 = off (docs/specs/disappearing-messages.md). */ seconds?: number; through?: number }
 /**
  * A photo or video in a chat message (docs/specs/chat-media.md). The shape is known at once
  * (width/height, the tiny `blur` preview), so the bubble never jumps. Sizes come from `local`

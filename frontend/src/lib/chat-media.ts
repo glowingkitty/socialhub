@@ -155,6 +155,20 @@ export function forgetChatMedia(chat: string, message: string) {
   changed();
 }
 
+/**
+ * Drops the decrypted copies of messages no longer in the chat (cleared for everyone on another
+ * device, expired, deleted). No re-render: nothing shows them any more.
+ */
+export function pruneChatMedia(chat: Conversation) {
+  const prefix = `${chat.id}/`;
+  const kept = new Set(chat.messages.map(({ id }) => id));
+  for (const [k, entry] of cache) {
+    if (!k.startsWith(prefix) || kept.has(k.slice(prefix.length).split("/")[0])) continue;
+    if (entry.url) URL.revokeObjectURL(entry.url);
+    cache.delete(k);
+  }
+}
+
 /** The sender's own message as the server knows it: keep showing the local copies. */
 export function adoptLocalChatMedia(chatId: string, messageId: string, media: ChatMedia[]) {
   media.forEach((item, index) => {

@@ -839,6 +839,9 @@ dialog.sc-chatspage::backdrop {
   text-align: center;
   overflow-wrap: anywhere;
 }
+.system-line.sc-chatspage[data-system="cleared"] time:where(.sc-chatspage)::before {
+  content: "· ";
+}
 .system-line.sc-chatspage time:where(.sc-chatspage) {
   margin-left: 0.4rem;
   opacity: 0.75;

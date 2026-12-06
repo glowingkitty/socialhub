@@ -214,8 +214,8 @@ export function ChatMessageDialog({ kind, messages, emoji, destinations, onClose
       {messages.every(canDelete) && <button type="button" className="button outline" disabled={busy} onClick={() => void submit("everyone")}>Delete for everyone</button>}
     </div>}
     {kind === "clear" && <>
-      <p>Clear this chat for you on all your devices?</p>
-      <button type="button" className="button outline" disabled={busy} onClick={() => void submit("clear")}>Clear chat</button>
+      <p>Clear this chat for everyone? Messages will be deleted on all devices of everyone in this chat.</p>
+      <button type="button" className="button outline danger" disabled={busy} onClick={() => void submit("clear")}>Clear for everyone</button>
     </>}
     {kind === "reaction" && <>
       <ul>{reaction?.people.map(({ id, name }) => <li key={id}>{reaction.emoji} {id === "me" || id === demo.me.id ? "You" : name}</li>)}</ul>

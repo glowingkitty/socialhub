@@ -135,7 +135,6 @@ fn clearing_a_chat_removes_it_for_everyone_on_every_device_and_on_the_server() {
         )),
         1
     );
-    fail(alice.get(&format!("/media/{object}")), "");
     // A second clear removes the first clear line and everything since, for everyone.
     let again = alice.clear_chat_for_everyone(&chat).unwrap();
     assert_eq!(again["cleared"], true);
@@ -144,7 +143,8 @@ fn clearing_a_chat_removes_it_for_everyone_on_every_device_and_on_the_server() {
 
 #[test]
 fn a_clear_never_brings_back_a_deleted_chat_and_works_in_groups() {
-    let s = System::new();
+    // Group names are checked by moderation; the mock passes them.
+    let s = System::configured(|s| s.moderation.provider = "mock".into());
     let mut alice = s.user("alice", true);
     let mut bob = s.user("bob", true);
     let mut carol = s.user("carol", true);

@@ -304,9 +304,10 @@ test('encrypted message actions and media lifetimes across three browser context
     await page.getByRole('button', { name: 'Chat info' }).click();
     await page.getByRole('region', { name: /^Chat info for / }).waitFor();
     await page.getByRole('button', { name: 'Clear chat' }).click();
-    await page.getByRole('dialog', { name: 'Clear chat' }).getByRole('button', { name: 'Clear chat' }).click();
+    await page.getByRole('dialog', { name: 'Clear chat' }).getByRole('button', { name: 'Clear for everyone' }).click();
     await expect(messages(page).locator('.chat-message-row')).toHaveCount(0);
-    await expect(row(bobPage, 'Meet by the red gate')).toBeVisible();
+    // For everyone: Bob's copy goes too (docs/specs/chat-clear.md).
+    await expect(row(bobPage, 'Meet by the red gate')).toHaveCount(0, { timeout: 30_000 });
     for (const packet of packets) {
       for (const marker of ['Meet by the red gate', 'I will bring tools', 'secret-snapshot.jpg', 'Secret disappearing caption', 'open_media', '❤️']) {
         expect(packet.includes(Buffer.from(marker)), marker).toBe(false);
