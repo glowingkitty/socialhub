@@ -392,6 +392,7 @@ async fn package_claim(
         && !via_link
         && !active_member(&mut tx, &chat, &peer.id).await?
         && !crate::social::connected(&mut tx, &a.id, &peer.id).await?
+        && !crate::profile_links::linked_pair(&mut tx, &a.id, &peer.id).await?
     {
         return Err(ApiError::new(403, "in_person_connection_required"));
     }

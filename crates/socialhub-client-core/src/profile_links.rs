@@ -19,6 +19,10 @@ use crate::{
 use anyhow::{ensure, Context, Result};
 use serde_json::{json, Value};
 
+/// Free key packages a device keeps while it has a profile link (each new link chat claims one;
+/// the account pool holds 64).
+pub const LINK_PACKAGES: usize = 8;
+
 impl<T: Transport> Client<T> {
     /// The profile link: `{"id","code","version","fingerprint"}`. Creates the first code, and
     /// with `reset` replaces it (old links stop working).
@@ -60,6 +64,13 @@ impl<T: Transport> Client<T> {
             "version": version,
             "fingerprint": self.own_fingerprint()?,
         }))
+        .map(|link| {
+            // Several people may write through the link before this device is online again:
+            // keep spare key packages so each of their chats can add it (best effort).
+            let adapter = self.adapter.clone();
+            let _ = self.top_up_packages(&adapter, LINK_PACKAGES);
+            link
+        })
     }
 
     /// Start (or reopen) the chat with a profile link's owner: `{"chat_id","owner","new"}`.
@@ -77,9 +88,18 @@ impl<T: Transport> Client<T> {
         if let Some(owner) = owner_id {
             body["owner_id"] = json!(owner);
         }
+        let fingerprint = fingerprint.filter(|f| !f.is_empty());
+        // Check the identity before the server records anything for this pair.
+        if let Some(fp) = fingerprint {
+            let opened = self.post_json("/profile-links/inspect", body.clone())?;
+            ensure!(
+                crate::pq::fingerprint_matches(&opened["owner"], fp)?,
+                "verification_failed"
+            );
+        }
         let allowed = self.post_json("/profile-links/chat", body)?;
         let owner = allowed["owner"].clone();
-        if let Some(fp) = fingerprint.filter(|f| !f.is_empty()) {
+        if let Some(fp) = fingerprint {
             ensure!(
                 crate::pq::fingerprint_matches(&owner, fp)?,
                 "verification_failed"

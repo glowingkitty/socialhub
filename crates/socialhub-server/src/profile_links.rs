@@ -157,8 +157,9 @@ struct Inspect {
     #[serde(default)]
     owner_id: Option<String>,
 }
-/// Open a link: `{"owner_id","own","profile"}` where `profile` is the owner's public profile
-/// with the keys a chat needs (as `GET /public/people/{id}`). No session needed.
+/// Open a link: `{"owner_id","own","profile","owner"}` where `profile` is the owner's public
+/// profile (as in People) and `owner` their public identity, which the device checks against the
+/// link's fingerprint before it starts a chat. No session needed.
 async fn inspect(
     State(s): State<AppState>,
     ip: ClientIp,
@@ -188,8 +189,12 @@ async fn inspect(
     let profile = crate::directory::linked(&s, viewer.as_ref().map(|v| v.id.as_str()), &owner)
         .await?
         .ok_or_else(|| ApiError::new(404, "profile_link_unavailable"))?;
+    let identity: Account = sqlx::query_as("SELECT * FROM accounts WHERE id=$1")
+        .bind(&owner)
+        .fetch_one(&s.pool)
+        .await?;
     Ok(Json(
-        json!({"owner_id": owner, "own": false, "profile": profile}),
+        json!({"owner_id": owner, "own": false, "profile": profile, "owner": public(&identity)}),
     ))
 }
 

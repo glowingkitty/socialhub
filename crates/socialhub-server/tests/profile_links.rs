@@ -277,7 +277,9 @@ fn a_blocked_sender_can_not_use_the_link_and_deletion_removes_link_chats() {
     // Removing the owner's account removes the code and the link chats (the privacy delete
     // also removes them explicitly).
     assert!(s.count("SELECT count(*) FROM link_chats") >= 1);
-    s.sql(&format!("DELETE FROM accounts WHERE id='{owner_id}'"));
+    s.sql(&format!(
+        "DELETE FROM device_packages WHERE account_id='{owner_id}'; DELETE FROM accounts WHERE id='{owner_id}'"
+    ));
     assert_eq!(s.count("SELECT count(*) FROM link_chats"), 0);
     assert_eq!(s.count("SELECT count(*) FROM invite_links"), 0);
 }

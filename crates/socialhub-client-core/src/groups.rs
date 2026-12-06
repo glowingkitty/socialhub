@@ -892,7 +892,7 @@ impl<T: Transport> Client<T> {
 
     /// Publish packages for `adapter` until this device has `want` unclaimed ones. Stops quietly
     /// when the server keeps no more (classical spares are capped, the account pool is full).
-    fn top_up_packages(&mut self, adapter: &str, want: usize) -> Result<usize> {
+    pub(crate) fn top_up_packages(&mut self, adapter: &str, want: usize) -> Result<usize> {
         let me = self.me()?;
         let listed = self.call(
             "GET",
