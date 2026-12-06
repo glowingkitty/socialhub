@@ -386,7 +386,7 @@ fn mock(input: &Input, started: Instant) -> Verdict {
     if input.context == "public_post" {
         v.paid_promotion = Some(MOCK_PROMOTION.iter().any(|p| text.contains(p)));
     }
-    if input.context == "profile_image" {
+    if matches!(input.context, "profile_image" | "public_media") {
         // The same generated markers as the AI-detection mock, read from the largest size.
         v.photo = input
             .images
@@ -490,7 +490,7 @@ fn jev_questions(context: &str) -> Value {
             "criteria": categories.iter().map(|c| (c.to_string(), json!(reason_label(c)))).collect::<serde_json::Map<_, _>>(),
         },
     });
-    if context == "profile_image" {
+    if matches!(context, "profile_image" | "public_media") {
         for (name, instructions, yes, no) in PHOTO_QUESTIONS {
             questions[name] = json!({
                 "type": "choice",
@@ -578,6 +578,7 @@ fn jev_state(input: &Input, assets: &[String]) -> Value {
     }
     let kind = match input.context {
         "profile_image" => "Profile picture or background (the same picture in up to three sizes)",
+        "public_media" => "The photos and video frames of a public post (one picture per photo, a video's poster and keyframes)",
         "public_comment" => "Public comment",
         "report_post" => "Reported post",
         "report_comment" => "Reported comment",
@@ -757,7 +758,7 @@ async fn jev(s: &ModerationSettings, input: &Input, started: Instant) -> Result<
                         if let Some((outcome, category, p)) = decide(s, &v["answers"]) {
                             let mut verdict = verdict("jev", outcome, &category, p, started, calls);
                             verdict.paid_promotion = paid_promotion(&v["answers"]);
-                            if input.context == "profile_image" {
+                            if matches!(input.context, "profile_image" | "public_media") {
                                 verdict.photo = photo_signals(&v["answers"]);
                             }
                             return Ok(verdict);
@@ -794,7 +795,7 @@ async fn jev(s: &ModerationSettings, input: &Input, started: Instant) -> Result<
                         if let Some((outcome, category, p)) = decide(s, &v["answers"]) {
                             let mut verdict = verdict("jev", outcome, &category, p, started, calls);
                             verdict.paid_promotion = paid_promotion(&v["answers"]);
-                            if input.context == "profile_image" {
+                            if matches!(input.context, "profile_image" | "public_media") {
                                 verdict.photo = photo_signals(&v["answers"]);
                             }
                             return Ok(verdict);

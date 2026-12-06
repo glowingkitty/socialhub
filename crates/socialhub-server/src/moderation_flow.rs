@@ -444,23 +444,35 @@ pub async fn moderate_post_nudged(
             photo: None,
         }),
     };
-    // Explicit nudity in public media (swimwear and the like are fine): not allowed.
+    // Explicit nudity (swimwear and the like are fine: not allowed otherwise) and AI generation,
+    // in one Sightengine pass over the public media. When Sightengine can't answer (down, out of
+    // quota, slow, or failing moments ago), nobody waits for it: Jev reads the same pictures for
+    // nudity, synchronously, and the AI check goes to the recheck queue (ai_recheck.rs).
+    let mut media_pass = None;
     let verdict = match verdict {
         Ok(v) if v.outcome != Outcome::Block => {
-            let images: Vec<Image> = ai_items.iter().flat_map(|(_, i)| i.clone()).collect();
-            match crate::ai_detect::explicit(&state.settings.ai_detection, &images).await {
-                Some(true) => Ok(Verdict {
+            let pass = media_pass_of(state, &payload["media"], &ai_items, &declared).await;
+            let explicit_by = if pass.explicit {
+                Some("sightengine")
+            } else if pass.deferred.is_some() && !ai_items.is_empty() {
+                jev_explicit(state, &ai_items).await.then_some("jev")
+            } else {
+                None
+            };
+            media_pass = Some(pass);
+            match explicit_by {
+                Some(by) => Ok(Verdict {
                     outcome: Outcome::Block,
                     category: "sexual".into(),
                     reason: moderation::reason("sexual").into(),
                     violation: 0.97,
-                    provider: "sightengine".into(),
+                    provider: by.into(),
                     latency_ms: v.latency_ms,
                     calls: v.calls,
                     paid_promotion: v.paid_promotion,
                     photo: None,
                 }),
-                _ => Ok(v),
+                None => Ok(v),
             }
         }
         other => other,
@@ -513,11 +525,17 @@ pub async fn moderate_post_nudged(
             next = "awaiting_paid_answer";
         }
     }
-    // AI-generated media labels (public media only); a failed call leaves media unlabelled.
-    // Items already checked at upload (the composer's preview) reuse that verdict: no second call.
-    let (labels, ai_calls) =
-        labels_with_cache(state, &payload["media"], &ai_items, &declared).await;
-    value["ai_detection_calls"] = json!(ai_calls);
+    // AI-generated media labels (public media only), from the pass above. Items already checked
+    // at upload (the composer's preview) reuse that verdict: no second call. Items Sightengine
+    // could not check are labelled later by the recheck queue.
+    let pass = media_pass.unwrap_or_default();
+    let labels = pass.labels.clone();
+    value["ai_detection_calls"] = json!(pass.calls);
+    if let Some((problem, items)) = &pass.deferred {
+        value["ai_detection_deferred"] = json!(!items.is_empty());
+        value["explicit_check"] = json!("jev");
+        value["sightengine_problem"] = json!(problem);
+    }
     let updated = sqlx::query(
         "UPDATE posts SET status=$1,moderation=$2,labels=$4 WHERE id=$3 AND status='pending_moderation'",
     )
@@ -530,6 +548,16 @@ pub async fn moderate_post_nudged(
     .rows_affected();
     if updated == 0 {
         return current_check_outcome(state, id).await;
+    }
+    if let Some((problem, items)) = &pass.deferred {
+        for index in items {
+            let fingerprint = ai_fingerprint(&payload["media"][*index]);
+            if let Err(e) =
+                crate::ai_recheck::enqueue_post(state, id, *index, &fingerprint, problem).await
+            {
+                eprintln!("ai recheck: could not queue a post item: {}", e.detail);
+            }
+        }
     }
     if next == "awaiting_paid_answer" {
         return Ok(("needs_paid_promotion_answer".into(), value));
@@ -716,37 +744,123 @@ async fn cached_ai(state: &AppState, m: &Value) -> Option<(f64, bool)> {
     .flatten()
 }
 
-/// Post-time labels: cached verdicts for media checked at upload, the AI marker the author's
-/// device wrote, and a fresh check for the rest.
-async fn labels_with_cache(
+/// What the Sightengine pass over a post's media found.
+#[derive(Default)]
+struct MediaPass {
+    /// `[{index, ai_generated, ai}]` (`Null` without an AI-detection provider).
+    labels: Value,
+    calls: u32,
+    explicit: bool,
+    /// Sightengine could not answer: its problem, and the items whose AI check is queued.
+    deferred: Option<(String, Vec<usize>)>,
+}
+
+/// One Sightengine pass over a post's AI images (a photo's feed variant, a video's poster and
+/// keyframes): nudity on every image and, in the same request, AI generation on the items that
+/// still need a label (not cached from the upload-time check, not declared by the author's
+/// device). Stops at the first failure, and is skipped while Sightengine is paused after one.
+async fn media_pass_of(
     state: &AppState,
     media: &Value,
     items: &[(usize, Vec<Image>)],
     declared: &[usize],
-) -> (Value, u32) {
+) -> MediaPass {
     let s = &state.settings.ai_detection;
     if s.provider == "none" {
-        return (Value::Null, 0);
+        return MediaPass {
+            labels: Value::Null,
+            ..MediaPass::default()
+        };
     }
-    let mut cached = vec![];
+    let mut labels = vec![];
     let mut fresh = vec![];
-    for (index, images) in items {
+    for (index, _) in items {
         if declared.contains(index) {
-            cached.push(json!({"index":index,"ai_generated":1.0,"ai":true}));
-            continue;
-        }
-        match cached_ai(state, &media[*index]).await {
-            Some((score, ai)) => cached.push(
+            labels.push(json!({"index":index,"ai_generated":1.0,"ai":true}));
+        } else if let Some((score, ai)) = cached_ai(state, &media[*index]).await {
+            labels.push(
                 json!({"index":index,"ai_generated":(score * 1000.0).round() / 1000.0,"ai":ai}),
-            ),
-            None => fresh.push((*index, images.clone())),
+            );
+        } else {
+            fresh.push(*index);
         }
     }
-    let (checked, calls) = crate::ai_detect::labels(s, &fresh).await;
-    let mut out: Vec<Value> = cached;
-    out.extend(checked.as_array().cloned().unwrap_or_default());
-    out.sort_by_key(|l| l["index"].as_u64().unwrap_or(0));
-    (json!(out), calls)
+    let (mut calls, mut explicit) = (0, false);
+    let mut failure = crate::provider_health::paused(state, "sightengine")
+        .await
+        .map(|p| crate::ai_detect::paused_failure(&p));
+    if failure.is_none() {
+        'items: for (index, images) in items {
+            let label = fresh.contains(index);
+            let models = if label {
+                "nudity-2.1,genai"
+            } else {
+                "nudity-2.1"
+            };
+            let mut best: Option<f64> = None;
+            for image in images {
+                calls += 1;
+                match crate::ai_detect::analyze_checked(s, image, models).await {
+                    Ok(a) => {
+                        explicit |= a.explicit >= crate::ai_detect::EXPLICIT_AT;
+                        best = Some(best.map_or(a.ai_generated, |b| b.max(a.ai_generated)));
+                    }
+                    Err(f) => {
+                        failure = Some(f);
+                        break 'items;
+                    }
+                }
+            }
+            if let (true, Some(p)) = (label, best) {
+                labels.push(json!({"index":index,"ai_generated":(p * 1000.0).round() / 1000.0,"ai":p >= s.threshold}));
+                fresh.retain(|i| i != index);
+            }
+        }
+    }
+    labels.sort_by_key(|l| l["index"].as_u64().unwrap_or(0));
+    let deferred = match failure {
+        Some(f) => {
+            if f.asked() {
+                crate::provider_health::failed(state, "sightengine", f.problem(), &f.detail())
+                    .await;
+            }
+            Some((f.problem().to_owned(), fresh))
+        }
+        None => {
+            if calls > 0 {
+                crate::provider_health::worked(state, "sightengine").await;
+            }
+            None
+        }
+    };
+    MediaPass {
+        labels: json!(labels),
+        calls,
+        explicit,
+        deferred,
+    }
+}
+
+/// Jev's reading of a post's pictures for explicit nudity, when Sightengine can't answer (the
+/// same question as for profile pictures). `false` when Jev can't answer either: its guideline
+/// check of the same pictures, which blocks sexual content, has already passed.
+async fn jev_explicit(state: &AppState, items: &[(usize, Vec<Image>)]) -> bool {
+    let images: Vec<Image> = items.iter().flat_map(|(_, i)| i.clone()).collect();
+    match check(state, "public_media", "", images).await {
+        Ok(v) => {
+            v.photo
+                .as_ref()
+                .is_some_and(|p| p.explicit >= crate::ai_detect::EXPLICIT_AT)
+                || (v.outcome == Outcome::Block && v.category == "sexual")
+        }
+        Err(e) => {
+            eprintln!(
+                "moderation: jev could not read post media for nudity: {}",
+                e.detail
+            );
+            false
+        }
+    }
 }
 
 /// The upload-time check of one public-draft media item (`POST /media/ai-check`): the same
@@ -762,6 +876,13 @@ pub async fn ai_check_item(state: &AppState, owner: &str, m: &Value) -> Result<O
         return Ok(Some(
             json!({"ai":ai,"ai_generated":(score * 1000.0).round() / 1000.0,"cached":true}),
         ));
+    }
+    // Sightengine failed moments ago: show nothing now; posting queues the check.
+    if crate::provider_health::paused(state, "sightengine")
+        .await
+        .is_some()
+    {
+        return Ok(None);
     }
     let Some(collected) = collect(state, &json!([m])).await else {
         return Ok(None);

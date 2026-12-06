@@ -263,9 +263,15 @@ async fn check(
     };
     let analysis = if ai_settings.provider == "none" {
         Err(crate::ai_detect::Failure::NotConfigured)
+    } else if let Some(problem) = crate::provider_health::paused(&s, "sightengine").await {
+        // It failed moments ago: don't make this upload wait for it again.
+        Err(crate::ai_detect::paused_failure(&problem))
     } else {
         crate::ai_detect::analyze_checked(ai_settings, largest, models).await
     };
+    // Sightengine's problem when Jev's reading decided instead: a public picture or background
+    // is then checked for AI generation again later (ai_recheck.rs) and its label updated.
+    let mut deferred: Option<&'static str> = None;
     let (ai_generated, explicit, face, checked_by) = match analysis {
         Ok(analysis) => {
             crate::provider_health::worked(&s, "sightengine").await;
@@ -279,6 +285,9 @@ async fn check(
         }
         Err(failure) => {
             if ai_settings.provider != "none" {
+                deferred = Some(failure.problem());
+            }
+            if ai_settings.provider != "none" && failure.asked() {
                 crate::provider_health::failed(
                     &s,
                     "sightengine",
@@ -321,6 +330,13 @@ async fn check(
     let id = record(&s, &a.id, &d.kind, &hashes, code.is_none(), &result).await?;
     if let Some(code) = code {
         return Err(reject(code));
+    }
+    // Only pictures stored readable by the server can be checked again later; a private picture,
+    // private background or group photo is encrypted after this check, so Jev's reading decides.
+    if let (Some(problem), "public" | BACKGROUND) = (deferred, d.kind.as_str()) {
+        if let Err(e) = crate::ai_recheck::enqueue_picture(&s, &a.id, &d.kind, &id, problem).await {
+            eprintln!("ai recheck: could not queue a picture: {}", e.detail);
+        }
     }
     Ok(Json(
         json!({"check_id":id,"ok":true,"ai":ai,"ai_generated":ai_generated,"sha256s":hashes}),

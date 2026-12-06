@@ -170,6 +170,14 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     let deleted_objects = crate::privacy::drain_objects(state, 200).await?;
     // Outside the transaction: a model call must not hold row locks.
     let moderated = crate::moderation_flow::retry_pending(state).await?;
+    // AI-generated checks queued while Sightengine was down (never stops the other work).
+    let ai_rechecked = match crate::ai_recheck::drain(state).await {
+        Ok(v) => v,
+        Err(e) => {
+            eprintln!("ai recheck: {}", e.detail);
+            json!(null)
+        }
+    };
     // Due chat reminders (content-free pushes; sending happens outside the transaction).
     let reminders = crate::reminders::deliver(state, state.now()).await?;
     // Calls that rang out, old sealed signals and call records (docs/specs/calls.md).
@@ -178,6 +186,6 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
     let picture_sizes =
         crate::profile_image_backfill::run(state, crate::profile_image_backfill::BATCH).await?;
     Ok(
-        json!({"calls": calls, "likes": likes, "picture_sizes": picture_sizes, "reminders": reminders, "notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media, "erased_report_evidence": erased_evidence, "expired_rejected_posts": expired_rejected, "expired_interest_checks": expired_interest_checks, "moderated_posts": moderated, "retention": retention, "deleted_objects": deleted_objects, "expired_guests": expired_guests, "swept_test_accounts": swept_test_accounts}),
+        json!({"calls": calls, "likes": likes, "picture_sizes": picture_sizes, "reminders": reminders, "notifications": delivered, "expired_objects": expired_objects, "pruned_tombstones": pruned.len(), "expired_media": expired_media, "erased_report_evidence": erased_evidence, "expired_rejected_posts": expired_rejected, "expired_interest_checks": expired_interest_checks, "moderated_posts": moderated, "ai_rechecked": ai_rechecked, "retention": retention, "deleted_objects": deleted_objects, "expired_guests": expired_guests, "swept_test_accounts": swept_test_accounts}),
     )
 }
