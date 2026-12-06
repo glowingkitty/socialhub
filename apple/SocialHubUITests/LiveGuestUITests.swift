@@ -117,6 +117,9 @@ final class LiveGuestUITests: SocialHubUITestCase {
             ("email", "forms@example.org"), ("other", "https://example.org/forms"),
         ]
         for (index, (field, value)) in forms.enumerated() {
+            // A guest may change its profile 5 times a minute (server `profile_updates`): pause
+            // after every 4 saves so the check is about the formats, not the limit.
+            if index > 0 && index % 4 == 0 { Thread.sleep(forTimeInterval: 62) }
             let add = app.buttons["private-add"]
             waitFor(add, timeout: 20)
             add.tap()

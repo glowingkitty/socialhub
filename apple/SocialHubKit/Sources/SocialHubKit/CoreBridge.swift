@@ -70,6 +70,7 @@ public enum CoreErrors {
         ("invalid_account", "That way to reach you can’t be saved. Check the username, number or link."),
         ("unsafe_account_href", "That link can’t be saved. Use a link that starts with https://."),
         ("too_many_accounts", "You can save up to 50 ways to reach you."),
+        ("profile_rate_limited", "You’ve changed your profile a lot in a short time. Wait a minute, then try again."),
         ("invalid_accounts", "Your ways to reach you can’t be saved. Remove the last one and try again."),
         ("invalid_phone", "Type a phone number, e.g. +49 151 2345678."),
         ("invalid_email", "Type an email address, e.g. name@example.org."),
