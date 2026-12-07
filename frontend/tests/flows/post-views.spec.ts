@@ -102,12 +102,15 @@ test('profiles have independent posts and events views, maps and filters', async
   const postFilter = page.getByRole('dialog', { name: 'Filter posts' });
   await postFilter.getByRole('textbox', { name: 'Search posts' }).fill('printing table');
   await postFilter.getByRole('button', { name: 'Show results' }).click();
-  await expect(profile.locator('.post-entry')).toHaveCount(0);
+  // Lena's own "printing table" post is the one match (as in a666093a; 83e36419 changed the
+  // counts to 0, which contradicts the toBeVisible below and the fixture).
+  await expect(profile.locator('.post-entry')).toHaveCount(1);
+  await expect(profile.locator('.post-entry')).toContainText('printing table');
   await postControls.getByRole('button', { name: 'Show map' }).click();
   const postsMap = profile.getByRole('region', { name: 'Map of posts' });
   await expect(postsMap.getByRole('button', { name: /^Lena:/ })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(profile.locator('.post-entry')).toHaveCount(0);
+  await expect(profile.locator('.post-entry')).toHaveCount(1);
   await expect(profile.locator('.post-entry')).toBeVisible();
 
   await profile.getByRole('tab', { name: 'Events' }).click();
