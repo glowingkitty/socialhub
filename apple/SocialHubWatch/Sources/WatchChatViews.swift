@@ -55,7 +55,7 @@ struct ChatRow: View {
             Text(ChatList.preview(chat, name: { model.person($0)?.name ?? "Someone" }, transcript: { message, index in
                 model.transcripts[chat.id]?[TranscriptionLogic.key(message: message.id, index: index)]?.text
             }))
-                .font(WatchFont.lexend(14, .medium)).italic(chat.messages.last?.details?.deleted == true)
+                .font(chat.messages.last?.details?.deleted == true ? .system(size: 14).italic() : WatchFont.lexend(14, .medium))
                 .foregroundStyle(WatchColor.muted).lineLimit(3)
         }
         .foregroundStyle(WatchColor.ink)
@@ -216,7 +216,7 @@ struct MessageBubble: View {
                 HStack(alignment: .lastTextBaseline, spacing: 6) {
                     if message.details?.deleted == true {
                         Text("🗑 This message was deleted")
-                            .font(WatchFont.lexend(14, .medium)).italic().foregroundStyle(WatchColor.ink.opacity(0.75))
+                            .font(.system(size: 14).italic()).foregroundStyle(WatchColor.ink.opacity(0.75))
                     } else if let attachment = message.attachment {
                         Text(message.text.isEmpty ? "File: \(attachment)" : "\(message.text)\nFile: \(attachment)")
                             .font(WatchFont.lexend(14, .medium))

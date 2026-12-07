@@ -522,8 +522,7 @@ struct ChatListItem: View {
                     .accessibilityIdentifier("chat-preview-loading")
             } else {
                 Text(previewText)
-                    .font(.lexend(16))
-                    .italic(conversation.messages.last?.details?.deleted == true)
+                    .font(conversation.messages.last?.details?.deleted == true ? .system(size: 16).italic() : .lexend(16))
                     .foregroundStyle(theme.muted)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)

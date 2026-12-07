@@ -873,7 +873,7 @@ struct ChatMessageLog: View {
             }
             // Where an own message is (docs/specs/chat-sending.md; web MessageStatus). Photos,
             // videos and files show their progress and retry in the grid.
-            if own, model.guest.isLive || AppModel.chatMessageStateFixture != nil, selection == nil {
+            if own, model.guest.isLive || (AppModel.chatMessageStateFixture != nil && message.isUnsent), selection == nil {
                 let phase = message.upload?.phase
                 if phase == .failed, message.media?.isEmpty ?? true {
                     MessageStatusLine(state: .failed, reason: message.upload?.error) { model.retryLive(message.id, in: conversation.id) }
@@ -1086,7 +1086,7 @@ struct MessageBubble: View {
             }
             if message.details?.deleted == true {
                 GridRow {
-                    Text("🗑 This message was deleted").font(.lexend(16)).italic()
+                    Text("🗑 This message was deleted").font(.system(size: 16).italic())
                         .foregroundStyle(theme.ink.opacity(0.75))
                         .accessibilityIdentifier("deleted-message")
                 }
