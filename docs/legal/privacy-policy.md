@@ -1,8 +1,8 @@
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-Version: 2026-11-30-draft
+Version: 2026-12-07-draft
 
-Last updated: 6 December 2026
+Last updated: 7 December 2026
 
 # Privacy Policy
 
@@ -12,7 +12,7 @@ This page explains, in plain words, what SocialHub keeps about you, where, for h
 
 SocialHub is run by Marco Bartsch, Sorauer Str. 19, 10997 Berlin, Germany (see the [Imprint](/legal/imprint)). He is responsible for your data under the EU General Data Protection Regulation (GDPR).
 
-Questions and requests: [contact@openmates.org](mailto:contact@openmates.org). [Confirm a dedicated privacy address for SocialHub. A data protection officer is not required for a team of this size; confirm.]
+Questions and requests: [contact@openmates.org](mailto:contact@openmates.org). Authorities and anyone with a legal request: [legal@example.org](mailto:legal@example.org), in English or German. [Marco: confirm both addresses. A data protection officer is not required for a team of this size; confirm.]
 
 ## The short version
 
@@ -119,6 +119,7 @@ What it doesn't cover yet:
 - **Removal requests.** Anyone, with or without an account, can ask us to remove content with the form at /removal-request (also in Settings). We keep what you write in it and your email address, which we use only to confirm that we received your request and to tell you our decision.
 - **Nude image warnings on iPhone, iPad and Mac.** If you turned on Sensitive Content Warning in your device settings, the app asks your device whether an image you receive may contain nudity and blurs it. This check runs only on your device: no image and no fingerprint of it is sent to us or anyone else.
 - **Rejected posts and strikes.** A public post, event or project (or an edit of one) that breaks the guidelines is not published. We keep a copy for 90 days so a person can correct mistakes. A single rejected post gives no strike; we note only when it happened and which rule it broke (for 30 days), because three within 7 days count as one strike, and a threat of violence counts at once. A reported post that breaks the guidelines counts as a strike, and we tell its author by email and in the app (without saying who reported it). A strike counts for 30 days. After three strikes in 30 days the account is suspended until a person has reviewed it; it is not deleted.
+- **Who made a decision.** When someone on our team makes a moderation decision, lifts or extends a suspension, or looks at reported material, we record who did it, what they did, why and when. This protects your appeal: you see that a person decided and when, but not who.
 - **Known child sexual abuse material.** We compare public pictures, reported content and profile pictures with lists of known abuse material. If something matches, it is blocked and deleted at once. We never keep it, not even encrypted. We keep only a fingerprint of it and the details needed to report it to the police, as the law requires, and the account is suspended.
 - **AI labels before you post.** While you write a public post, each photo or video is checked for AI generation as soon as it has uploaded, so you see the label before posting. This happens only for public posts, never for posts to people you have met or close friends. We keep only the result for that photo or video (AI or not, and a score), never the picture, and posting uses that result instead of checking again. If you switch the post to people you've met or close friends, the label disappears and nothing more is checked. When a picture or video is found to be AI-generated, your device writes one marker into it saying so (the standard IPTC "digital source type", nothing else) and uploads it again, so the marker stays with the file when it is shared or downloaded. Posts for people you have met or close friends are never checked and never get this marker.
 - **What the checks send, and to whom.** Nothing that identifies you (no name, email address or account details) goes to these services; only what is being checked:
@@ -147,6 +148,7 @@ You can show the people you have met that your private profile photo really show
 - **Reports:** 6 months after the decision, the period in which you can ask us to look at a decision again. Content of reports not decided after 6 months is deleted.
 - **Removal requests:** 6 months after the decision (or after you sent it, if it is still open), then deleted with your email address.
 - **Strikes and suspensions:** 90 days after they end.
+- **Our record of moderation decisions** (who decided, what, why, when): at least one year, and as long as the account it is about is suspended.
 - **Profile picture checks:** one day, unless the picture is in use.
 - **Profile verification:** the signed result until you change or remove the verified photo, remove the verification or delete your account; it is not shown after 12 months. No video, images or face data are ever kept.
 - **Connection requests:** a declined request is deleted at once; an unanswered one after 30 days.
@@ -167,6 +169,10 @@ You have these rights, and this is how you use them:
 - **Complain:** to a data protection authority, for example where you live. Ours is the Berlin Commissioner for Data Protection and Freedom of Information. [Confirm.]
 
 What we keep after a deletion, and why: records about reports concerning you and moderation decisions, for the periods above (to handle complaints and prevent abuse); if your account was suspended, a scrambled form of your email address until the suspension ends, so a suspension can't be avoided by signing up again; and anything the law requires us to keep or report.
+
+## Requests from authorities
+
+We share data with the police or other authorities only when a court order or another binding legal order requires it, and we check that it is valid first. We hand over only what we actually have; messages and private posts are end-to-end encrypted, so we can't read them. Where the law allows, we tell you about the request. If an order asks us to keep the data of a named account, we keep what we already have for that account until the order ends, even if a normal deletion period passes or the account is deleted; we don't start collecting anything new. We publish the number of requests and orders once a year in a transparency report.
 
 ## Cross-posting through Buffer (optional)
 
@@ -210,7 +216,7 @@ Storing things on your device is limited to what the app needs to work, so we do
 
 ## Children
 
-SocialHub is for people aged 16 and older. If we learn that someone younger uses it, we delete the account. Parents can contact us at [contact@openmates.org](mailto:contact@openmates.org). [Confirm the minimum age.]
+You must be 16 or older to use SocialHub. When you accept the terms, you confirm that you are 16 or older. We don't ask for your birth date and don't store it. If we learn that someone younger uses SocialHub, we delete the account. Parents can contact us at [contact@openmates.org](mailto:contact@openmates.org).
 
 ## If something goes wrong
 

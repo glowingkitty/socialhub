@@ -1,6 +1,6 @@
 **DRAFT for legal review. Not legal advice.**
 
-Version: 2026-11-28-draft
+Version: 2026-12-07-draft
 
 # Imprint
 
@@ -17,6 +17,10 @@ Germany
 ## Contact
 
 Email: [contact@openmates.org](mailto:contact@openmates.org)
+
+## Contact for authorities and users (EU Digital Services Act)
+
+Single point of contact for authorities, the European Commission and the European Board for Digital Services (Article 11), and for users (Article 12): [legal@example.org](mailto:legal@example.org). Languages: English and German. [Marco: confirm the address.]
 
 ## Responsible for content
 

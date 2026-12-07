@@ -1,8 +1,8 @@
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-Version: 2026-11-30-draft
+Version: 2026-12-07-draft
 
-Last updated: 30 November 2026
+Last updated: 7 December 2026
 
 # Terms of Use
 
@@ -12,11 +12,11 @@ Please also read the [Privacy Policy](privacy-policy.md). It explains how we han
 
 ## Accepting these terms
 
-By choosing "Accept" in the app, you agree to these terms. The app saves the date and the version you accepted on your device. If we change the terms, the app shows you the new version and asks you to accept it again before you continue.
+By ticking "I'm 16 or older and accept the Terms of Use and the Privacy Policy" in the app, you confirm that you are 16 or older and agree to these terms. The app saves the date and the version you accepted on your device. If we change the terms, the app shows you the new version and asks you to accept it again before you continue.
 
 ## Who may use SocialHub
 
-You must be at least [minimum age] years old. If you are younger than the age of digital consent in your country, you may only use SocialHub with the permission of a parent or guardian. [Confirm the minimum age.]
+You must be 16 or older to use SocialHub. We don't ask for your birth date: when you accept these terms, you confirm that you are 16 or older. If we learn that someone younger uses SocialHub, we close the account.
 
 You may not use SocialHub if you are barred from doing so by law.
 
@@ -73,7 +73,11 @@ We may also limit, pause or remove access, or remove content, if we have good re
 
 ## Reasons and appeals
 
-Every decision about your content or account comes with a statement of reasons: what we did, which rule it breaks and why, whether automated means were used, and how you can appeal. You can ask for a human review from the notice in the app or by writing to [moderation@example.org]; a person then looks at the decision again. If you reported something, you can also ask for a human review of the result. You can also use other remedies the law gives you, such as an out-of-court dispute settlement body or the courts.
+Every decision about your content or account comes with a statement of reasons: what we did, which rule it breaks and why, whether automated means were used, and how you can appeal. When a person decides, we keep a record of who decided, what and why; you see that a person decided and when. You can ask for a human review from the notice in the app or by writing to [moderation@example.org]; a person then looks at the decision again. If you reported something, you can also ask for a human review of the result. You can also use other remedies the law gives you, such as an out-of-court dispute settlement body or the courts.
+
+## Orders from authorities
+
+We follow binding orders from courts and authorities, such as an order to remove terrorist content within one hour or a court order to hand over data. We check that an order is valid, hand over only what we actually have, and tell you about it unless the law or the order forbids it. You can challenge such a decision as described in the notice we send you. More in the [Privacy Policy](/legal/privacy).
 
 ## Your content
 
@@ -128,3 +132,5 @@ The European Commission's online dispute resolution platform has been discontinu
 ## Contact
 
 [Company name], [Postal address]. Email: [contact@example.org].
+
+Authorities and anyone with a legal request (EU Digital Services Act, Articles 11 and 12): [legal@example.org](mailto:legal@example.org), in English or German. [Marco: confirm the address.]

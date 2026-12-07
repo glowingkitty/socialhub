@@ -66,7 +66,7 @@ The web app sets no cookies and contains no analytics, advertising or tracking s
 
 ## Children and minimum age
 
-The policy now says 16+ (the German age of digital consent, Art. 8 GDPR), with deletion when a younger user is found. There is no age gate in the app yet. Recommendation: a "I am 16 or older" statement in the consent sheet. Marco decides whether a lower age with parental consent is wanted.
+Owner decision 7 December 2026: the minimum age is 16 (the German age of digital consent, Art. 8 GDPR), with deletion when a younger user is found. The consent checkbox on web and Apple reads "I'm 16 or older and accept the Terms of Use and the Privacy Policy". No birth date is asked or stored and there is no extra step (data minimisation); the confirmation is part of the locally stored consent record (versions `2026-12-07-draft`).
 
 ## Data breach process (Art. 33 and 34)
 

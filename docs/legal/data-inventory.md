@@ -209,7 +209,15 @@ Basis: Contract.
 | `removal_notices` (DSA Art. 16 removal requests from anyone, no account) | what it is about (link or description), reason, **free-text explanation**, **contact email** (used only to confirm receipt and to answer), status, decision. The sender's address is rate-limited by a keyed hash in Dragonfly (counter only, expires with its window); confirmation emails per address are capped the same way | 183 days after the decision, or after it was sent while still open | Legal (DSA Art. 16) / LI |
 | `csam_reports` (no content stored, ever) | account (for an unverified match in report pictures: the reporter), the reported account (`related_account_id`), `verified`, context, reference, provider, image SHA-256s, status, `retain_until` | deleted after `retain_until` once reported; never automatically while unreported | Legal (Art. 18 DSA) / LI |
 
-Access: operators (moderation CLI), and for reports the decision is shown to the parties.
+| `moderator_audit` (migration 0058, append-only) | operator name, action, target kind and id, the account it is about, the **reason text**, a detail object (counts, statuses, an order reference; never content), time | at least 1 year (`retain_until`), and as long as the account is suspended or under a legal hold; a trigger refuses updates and earlier deletes | Legal (DSA Art. 17, 20: decisions and complaints) / LI (accountability, insider misuse) |
+| `legal_holds` | account id, order reference, the operator who set it, created, `expires_at` (at most 1 year per order) | deleted when it expires or is cleared; the audit rows stay | Legal obligation (the order) |
+| `legal_hold_preserved` | the export document (same rows as the person's own export) of a held account that was deleted | until the hold ends | Legal obligation (the order) |
+| `legal_hold_objects` | storage keys of a deleted held account, kept out of the deletion queue | until the hold ends, then queued for deletion | Legal obligation (the order) |
+| `transparency_counts` | year, metric name, number (no ids, no personal data) | kept (yearly report) | Legal (DSA Art. 15, 24) |
+
+Access: operators (moderation and legal CLI), and for reports the decision is shown to the parties. Every operator read of report evidence, rejected posts or media, and every decision, is written to `moderator_audit` (docs/legal/authorities.md). The person sees that a person decided an appeal and when (`decided_at`), never who.
+
+While a **legal hold** is active for an account (only on a valid order, docs/legal/data-requests.md), the retention jobs skip that account's rows in `key_material_audit`, `connection_requests`, `reports` (and their evidence), `strikes`, `rejected_attempts`, `rejected_posts`, `moderation_notices`, `account_restrictions`, `csam_reports`, deleted posts kept for a report, and the chat messages it sent; guest expiry skips it; account deletion keeps a copy in `legal_hold_preserved` and its storage objects in `legal_hold_objects`. Nothing new is collected. Chat files and media still expire after 7 days (they are encrypted and unreadable to us).
 
 ### Infrastructure
 
@@ -249,7 +257,8 @@ proof-of-work level keeps only a per-minute count, no identifiers.
 - Development only: the dev mailbox writes `{email, code}` files to `.local/development-mailbox/`
   and is never cleaned. **[branch]** admin emails land there in full.
 - Operator CLI prints emails (`signup-access list`) and report evidence (`moderation queue`) to the
-  operator's terminal.
+  operator's terminal. Each `moderation` and `legal` command needs a named operator (`--operator`
+  or `SOCIALHUB_OPERATOR`) and is written to `moderator_audit`.
 
 ## 6. Emails sent
 

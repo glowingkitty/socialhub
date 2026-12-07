@@ -50,6 +50,8 @@ After commit the endpoint deletes queued objects at once; the worker retries lef
 
 Kept on purpose: reports about the person (`subject_id`) and CSAM reports (no foreign key), each under their own retention.
 
+Legal hold (`legal.rs`, owner decision 7 Dec 2026; only on a valid order, docs/legal/data-requests.md): before step 1, if the identity is under an active hold, its export document (the same rows as `GET /me/export`) is copied to `legal_hold_preserved`, and the storage objects this erasure queues are listed in `legal_hold_objects`, which `drain_objects` skips. The erasure itself runs unchanged (the person, their devices and contacts see a normal deletion). When the hold ends, maintenance deletes the copy and releases the objects to the deletion queue. While a hold is active, the retention jobs (`privacy::retention`, chat-message expiry, rejected-post and report-evidence expiry) skip the account's rows, guest expiry skips it, and deleting a post only hides it (`status='deleted'`) until the hold ends. Moderator actions on the account are in `moderator_audit` (`audit.rs`), kept at least a year.
+
 ## Device side
 
 - Export (`export_server` op, then platform code): one ZIP, built on the device, stored entries.

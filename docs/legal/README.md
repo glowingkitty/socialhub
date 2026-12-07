@@ -2,17 +2,19 @@
 
 **DRAFT for legal review. Not legal advice. Not yet in force.**
 
-This folder holds the drafts of SocialHub's [Imprint](imprint.md), [Terms of Use](terms-of-use.md), [Privacy Policy](privacy-policy.md) and [Community Guidelines](community-guidelines.md), the [data inventory](data-inventory.md) (internal), the [record of processing activities](ropa.md), the [GDPR compliance pass](gdpr-compliance.md) and the [CSAM, logging and retention notes](csam-and-logging.md). The Privacy Policy is for users: plain language, no table or field names. They were written from a review of the code base on 27 November 2026 and must be checked by a lawyer before use.
+This folder holds the drafts of SocialHub's [Imprint](imprint.md), [Terms of Use](terms-of-use.md), [Privacy Policy](privacy-policy.md) and [Community Guidelines](community-guidelines.md), the [data inventory](data-inventory.md) (internal), the [record of processing activities](ropa.md), the [GDPR compliance pass](gdpr-compliance.md), the [CSAM, logging and retention notes](csam-and-logging.md), and the operator documents of the minimal legal kit: [contact points for authorities and users](authorities.md), the [TCO removal-order runbook](tco-runbook.md), the [data-request and legal-hold policy](data-requests.md) and the [transparency report template](transparency-report.md). The Privacy Policy is for users: plain language, no table or field names. They were written from a review of the code base on 27 November 2026 and must be checked by a lawyer before use.
 
 The in-app pages render these files with a small markdown renderer. Use only `#`, `##` and `###` headings, paragraphs, `-` bullet lists, **bold** and [links](https://example.org). Do not use tables, HTML or nested lists.
 
 ## Versions
 
-- Terms of Use: `2026-11-30-draft` (30 Nov 2026: the strike rules, see below; strikes, profile photos)
-- Privacy Policy: `2026-11-30-draft` (30 Nov 2026: rejected posts and strikes, see below; r4: chat reminders and browser push; r3: rewritten in plain language; posting, private close friends, moderation, reports, strikes, profile photo checks, Sightengine, known-CSAM matching; controller, chat storage, export and deletion, retention matching the data inventory, cookies, breaches, minimum age)
-- Imprint: `2026-11-28-draft` (operator data from the OpenMates imprint; shown in the app; not part of the consent record)
+- Terms of Use: `2026-12-07-draft` (7 Dec 2026: minimum age 16, confirmed by the consent checkbox; orders from authorities; the record of who decided; the DSA contact address. 30 Nov 2026: the strike rules, see below; strikes, profile photos)
+- Privacy Policy: `2026-12-07-draft` (7 Dec 2026: minimum age 16 without a birth date, the record of moderation decisions, requests from authorities and legal holds, the contact address for legal requests. 30 Nov 2026: rejected posts and strikes, see below; r4: chat reminders and browser push; r3: rewritten in plain language; posting, private close friends, moderation, reports, strikes, profile photo checks, Sightengine, known-CSAM matching; controller, chat storage, export and deletion, retention matching the data inventory, cookies, breaches, minimum age)
+- Imprint: `2026-12-07-draft` (7 Dec 2026: DSA Art. 11/12 contact point; operator data from the OpenMates imprint; shown in the app; not part of the consent record)
 - Community Guidelines: `2026-11-30-r2-draft` (r2, 30 Nov 2026: a single post rejected before publishing gives no strike, three within 7 days give one, threats of violence at once; reported violations are a strike with an email and in-app notice; strikes are private and shown in Settings; a third strike suspends until a person reviews it and never deletes the account. Shown in the app; not part of the consent record)
 - 30 Nov 2026: the Terms of Use ("Strikes") and the Privacy Policy ("Rejected posts and strikes") describe the same strike rules. The meaning changed, so their consent versions are `2026-11-30-draft` in the web and Apple apps (`LEGAL_VERSIONS`, `LocalProfile.swift`): people who accepted an older version are asked again.
+
+- 7 Dec 2026: the minimum age (16) and the legal kit changed the meaning of the Terms of Use and the Privacy Policy, so their consent versions are `2026-12-07-draft` in the web and Apple apps (`LEGAL_VERSIONS`, `LocalProfile.swift`): everyone is asked again, with the checkbox "I'm 16 or older and accept the Terms of Use and the Privacy Policy". No birth date is asked or stored.
 
 Each document states its version and last-updated date in its first lines. A version identifier is the date of the change, with `-draft` until the document is in force. Change the version whenever the meaning changes. A typo fix that changes no meaning can keep the version.
 
@@ -23,6 +25,18 @@ The app stores the consent record locally on the device: the date of acceptance 
 When the app starts, it compares the stored versions with the current ones. If either version differs, or no record exists, the app shows the changed document and asks the person to accept it again before they continue. The new acceptance replaces the stored record.
 
 Clearing the browser's site data or removing the app also removes the consent record, so the person is asked again.
+
+## Operations (minimal legal kit, owner decision 7 Dec 2026)
+
+Privacy first: comply with the law, collect only what is strictly needed, no proactive cooperation, no lawyer budget.
+
+- **Moderator audit log**: every `socialhub-server moderation …` and `legal …` command needs a named operator (`--operator` or `SOCIALHUB_OPERATOR`) and writes an append-only row (who, what, ids, reason, when); decisions need a reason; reading report evidence and rejected media is logged. Kept at least one year, longer while the account is suspended or held. The person sees that a person decided and when, not who. See [authorities.md](authorities.md).
+- **Legal hold**: only on a valid order, for named accounts (`legal hold-set`); retention and account deletion keep the account's existing data; nothing new is collected. See [data-requests.md](data-requests.md).
+- **Contact point** (DSA Art. 11/12, TCO Art. 15): legal@example.org [Marco: confirm], English and German, in the Imprint and the Terms.
+- **TCO removal orders** within one hour: [tco-runbook.md](tco-runbook.md), `legal removal-order`.
+- **Data requests**: only with a valid court order, hand over only what exists, tell the person where allowed, record it: [data-requests.md](data-requests.md), `legal data-request`.
+- **Yearly transparency report**: `legal transparency --year YYYY` and [transparency-report.md](transparency-report.md).
+- **Minimum age 16**: the consent checkbox, no birth date, no extra step.
 
 ## Facts the drafts rely on
 
@@ -42,14 +56,13 @@ Re-check these when the code changes:
 ## Open questions for Marco
 
 - Legal entity: company name, legal form, register number, postal address, and who signs as controller.
-- Contact email and privacy email, and whether a legal notice (Impressum) page is needed.
+- Contact email and privacy email: the legal contact point is a placeholder (legal@example.org) in the Imprint, Terms, Privacy Policy and authorities.md; confirm the address and how it alerts you (one-hour TCO deadline).
 - Whether a data protection officer is required.
 - EU representative, if the controller is outside the EU.
 - Production and staging hosting provider and location. The staging proposal recommends an EU provider, but none is confirmed in the docs.
 - Data processing agreements with Vercel, Brevo and the server host, and the transfer basis for Vercel (EU-US Data Privacy Framework or Standard Contractual Clauses).
 - Maps and place search: keep calling OpenStreetMap tiles, Photon and Overpass straight from the browser (this sends IP address, typed search text and coordinates to those operators), proxy them through our server, or switch providers. The OpenStreetMap tile usage policy also needs checking for production use.
 - Governing law, place of jurisdiction, and participation in consumer dispute resolution.
-- Minimum age and parental consent rules.
 - Retention periods to confirm: server and reverse-proxy logs (planned 14 days; are IP addresses logged?), backups (planned 14 days), the key-release audit log, unused guest identities, pending connection requests, accepted connections after a guest leaves, and deleted accounts.
 - Account deletion is in the app (Settings, "Delete account"); see gdpr-compliance.md "For Marco or a lawyer" for the remaining decisions.
 - Guest file sending: the terms say files need an account, but the server currently accepts chat attachments from guests. Decide which is correct.
