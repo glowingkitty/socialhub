@@ -290,21 +290,46 @@ fn accounts_without_a_login_proof_get_one_at_their_next_login() {
     s.sql(&format!(
         "UPDATE accounts SET password_verifier=NULL, second_factor='off' WHERE id='{account}'"
     ));
-    // Legacy: always a second step (never password-only), and a wrong password only fails on
-    // the device, after the code.
     let mut wrong = s.client();
-    assert_eq!(
-        wrong
-            .password_login(&who, "a wrong legacy password")
-            .unwrap()["step"],
-        "email_code"
-    );
+    let unknown = email(&s, "no_legacy_account");
+    let existing_err = wrong
+        .password_login(&who, "a wrong legacy password")
+        .unwrap_err();
+    let unknown_err = wrong
+        .password_login(&unknown, "a wrong legacy password")
+        .unwrap_err();
+    assert_eq!(existing_err.to_string(), unknown_err.to_string());
+    assert!(existing_err
+        .to_string()
+        .contains("401: invalid_credentials"));
     fail(
-        wrong.password_login_code(&latest_code(&s, &who)),
+        wrong.password_login(&who, PASSWORD),
         "401: invalid_credentials",
     );
+
+    // The chosen factor is shown even for a decoy address; a wrong code gives the same error.
+    let mut decoy = s.client();
+    for (client, email) in [(&mut wrong, &who), (&mut decoy, &unknown)] {
+        assert_eq!(
+            client
+                .password_login_migrate(email, "a wrong legacy password", "email")
+                .unwrap(),
+            json!({"step":"email_code"})
+        );
+    }
+    let code = latest_code(&s, &who);
+    let incorrect = if code == "123456" { "654321" } else { "123456" };
+    for client in [&mut wrong, &mut decoy] {
+        fail(
+            client.password_login_code(incorrect),
+            "403: invalid_migration_code",
+        );
+    }
+    fail(wrong.password_login_code(&code), "401: invalid_credentials");
     let mut right = s.client();
-    right.password_login(&who, PASSWORD).unwrap();
+    right
+        .password_login_migrate(&who, PASSWORD, "email")
+        .unwrap();
     right.password_login_code(&latest_code(&s, &who)).unwrap();
     let stored = s.count(&format!(
         "SELECT count(*) FROM accounts WHERE id='{account}' AND password_verifier IS NOT NULL"

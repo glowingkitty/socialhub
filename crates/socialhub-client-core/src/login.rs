@@ -18,14 +18,7 @@ impl<T: Transport> Client<T> {
     pub fn password_login(&mut self, email: &str, password: &str) -> Result<Value> {
         let email = email.trim().to_lowercase();
         self.pending_login = None;
-        let start = self.post_json("/auth/login/start", json!({"email":email}))?;
-        // A password the server could never have accepted (too short or too long) gets the
-        // same answer as a wrong one, after the same request.
-        let derived = crypto(
-            json!({"password":password,"salt":start["salt"]}),
-            "password_login_proof",
-        )
-        .unwrap_or_else(|_| json!({"proof":crate::encoded([0u8; 32]),"key":Value::Null}));
+        let derived = self.derive_login_proof(&email, password)?;
         let result = self.post_json(
             "/auth/login/password",
             json!({"email":email,"proof":derived["proof"]}),
@@ -43,11 +36,53 @@ impl<T: Transport> Client<T> {
         Ok(json!({"step":result["step"]}))
     }
 
+    fn derive_login_proof(&mut self, email: &str, password: &str) -> Result<Value> {
+        let start = self.post_json("/auth/login/start", json!({"email":email}))?;
+        // A password the server could never have accepted (too short or too long) gets the
+        // same answer as a wrong one, after the same request.
+        Ok(crypto(
+            json!({"password":password,"salt":start["salt"]}),
+            "password_login_proof",
+        )
+        .unwrap_or_else(|_| json!({"proof":crate::encoded([0u8; 32]),"key":Value::Null})))
+    }
+
+    /// One-time sign-in for an account whose password predates login proofs.
+    pub fn password_login_migrate(
+        &mut self,
+        email: &str,
+        password: &str,
+        method: &str,
+    ) -> Result<Value> {
+        let email = email.trim().to_lowercase();
+        self.pending_login = None;
+        let derived = self.derive_login_proof(&email, password)?;
+        let result = self.post_json(
+            "/auth/login/migration",
+            json!({"email":email,"method":method}),
+        )?;
+        let step = if method == "email" {
+            "email_code"
+        } else {
+            "authenticator"
+        };
+        self.pending_login = Some(json!({
+            "email":email, "key":derived["key"], "proof":derived["proof"],
+            "ticket":result["ticket"], "step":step, "migration":true,
+        }));
+        Ok(json!({"step":step}))
+    }
+
     /// The second step: the emailed code or the authenticator code.
     pub fn password_login_code(&mut self, code: &str) -> Result<Value> {
         let pending = self.pending_login.clone().context("403: login_expired")?;
+        let route = if pending["migration"] == true {
+            "/auth/login/migration/verify"
+        } else {
+            "/auth/login/second-factor"
+        };
         let result = self.post_json(
-            "/auth/login/second-factor",
+            route,
             json!({"ticket":pending["ticket"],"code":code.trim()}),
         )?;
         self.finish_password_login(&result)
@@ -56,6 +91,16 @@ impl<T: Transport> Client<T> {
     /// Email a new code for the waiting login.
     pub fn password_login_resend(&mut self) -> Result<Value> {
         let pending = self.pending_login.clone().context("403: login_expired")?;
+        if pending["migration"] == true {
+            anyhow::ensure!(pending["step"] == "email_code", "invalid_request");
+            let result = self.post_json(
+                "/auth/login/migration",
+                json!({"email":pending["email"],"method":"email"}),
+            )?;
+            self.pending_login.as_mut().expect("pending login")["ticket"] =
+                result["ticket"].clone();
+            return Ok(json!({"sent":true}));
+        }
         self.post_json(
             "/auth/login/email-code",
             json!({"ticket":pending["ticket"]}),

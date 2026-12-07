@@ -45,6 +45,8 @@ pub fn router() -> Router<AppState> {
         .route("/auth/login/start", post(start))
         .route("/auth/login/password", post(password))
         .route("/auth/login/second-factor", post(second_factor))
+        .route("/auth/login/migration", post(start_migration))
+        .route("/auth/login/migration/verify", post(finish_migration))
         .route("/auth/login/email-code", post(resend))
         .route("/auth/recovery/email-code", post(recovery_code))
         .route("/me/second-factor", get(status).put(set))
@@ -61,6 +63,12 @@ struct Email {
 struct Password {
     email: String,
     proof: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Migration {
+    email: String,
+    method: String,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -198,10 +206,7 @@ async fn password_step(s: &AppState, h: &HeaderMap, d: &Password) -> Result<Valu
         key_release::fail(s, &limit).await?;
         return Err(invalid());
     };
-    // Accounts from before login proofs have no verifier yet: their password can only be
-    // checked on the device after the second step, so they always get one (see the spec).
-    let legacy = stored.is_none();
-    if !matches && !legacy {
+    if stored.is_none() || !matches {
         key_release::fail(s, &limit).await?;
         return Err(invalid());
     }
@@ -211,7 +216,6 @@ async fn password_step(s: &AppState, h: &HeaderMap, d: &Password) -> Result<Valu
         .fetch_one(&s.pool)
         .await?;
     let method = match method.as_str() {
-        "off" if legacy => "email",
         "authenticator" => {
             let mut conn = s.pool.acquire().await?;
             if crate::authenticator::enrolled(&mut conn, &a.id).await? {
@@ -226,32 +230,106 @@ async fn password_step(s: &AppState, h: &HeaderMap, d: &Password) -> Result<Valu
     if method == "off" {
         return release(s, h, &a, "password").await;
     }
+    let ticket = random_token();
     let verification_id = if method == "email" {
         Some(crate::api::issue_email_code(s, &email, "login").await?)
     } else {
         None
     };
-    let ticket = random_token();
-    sqlx::query("DELETE FROM login_tickets WHERE account_id=$1 AND expires_at<now()")
-        .bind(&a.id)
-        .execute(&s.pool)
-        .await?;
-    sqlx::query(
-        "INSERT INTO login_tickets(id_hash,account_id,method,verification_id,expires_at)
-         VALUES($1,$2,$3,$4,now()+interval '10 minutes')",
-    )
-    .bind(hash(ticket.as_bytes()))
-    .bind(&a.id)
-    .bind(method)
-    .bind(verification_id)
-    .execute(&s.pool)
-    .await?;
+    insert_ticket(s, &a, method, &ticket, verification_id, false).await?;
     let step = if method == "email" {
         "email_code"
     } else {
         "authenticator"
     };
-    Ok(json!({"step":step,"ticket":ticket,"password_verifier":!legacy}))
+    Ok(json!({"step":step,"ticket":ticket}))
+}
+
+async fn insert_ticket(
+    s: &AppState,
+    a: &Account,
+    method: &str,
+    ticket: &str,
+    verification_id: Option<String>,
+    migration: bool,
+) -> Result<()> {
+    sqlx::query("DELETE FROM login_tickets WHERE account_id=$1 AND expires_at<now()")
+        .bind(&a.id)
+        .execute(&s.pool)
+        .await?;
+    sqlx::query(
+        "INSERT INTO login_tickets(id_hash,account_id,method,verification_id,migration,expires_at)
+         VALUES($1,$2,$3,$4,$5,now()+interval '10 minutes')",
+    )
+    .bind(hash(ticket.as_bytes()))
+    .bind(&a.id)
+    .bind(method)
+    .bind(verification_id)
+    .bind(migration)
+    .execute(&s.pool)
+    .await?;
+    Ok(())
+}
+
+/// Accounts created before password proofs use their existing factor once. An address or
+/// factor that cannot migrate gets the same random ticket and response as one that can.
+async fn start_migration(
+    State(s): State<AppState>,
+    ApiJson(d): ApiJson<Migration>,
+) -> Result<Json<Value>> {
+    let started = Instant::now();
+    let result = async {
+        let email = normalized(&d.email)?;
+        if !matches!(d.method.as_str(), "email" | "authenticator") {
+            return Err(ApiError::invalid("invalid_request"));
+        }
+        crate::security::rate_strict(
+            &s,
+            &format!("login-migration:{}", crate::security::email_key(&email)),
+            5,
+        )
+        .await?;
+        let ticket = random_token();
+        let a = account(&s, &email).await?;
+        let eligible: Option<bool> = sqlx::query_scalar(
+            "SELECT password_verifier IS NULL
+                AND (second_factor = 'authenticator') = ($2 = 'authenticator')
+             FROM accounts WHERE id=$1",
+        )
+        .bind(a.as_ref().map(|a| a.id.as_str()))
+        .bind(&d.method)
+        .fetch_optional(&s.pool)
+        .await?;
+        let account = a.filter(|_| eligible == Some(true));
+        let verification = if d.method == "email" {
+            // Reserve a code for every address so shared email rate limits also match.
+            Some(
+                crate::api::reserve_email_code(&s, &email, "legacy login", account.is_some())
+                    .await?,
+            )
+        } else {
+            None
+        };
+        if let Some(a) = account {
+            insert_ticket(&s, &a, &d.method, &ticket, verification, true).await?;
+        }
+        Ok(Json(json!({"ticket":ticket})))
+    }
+    .await;
+    sleep_until(started + EMAIL_FLOOR).await;
+    result
+}
+
+async fn finish_migration(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<Factor>,
+) -> Result<Json<Value>> {
+    let started = Instant::now();
+    let result = verify_factor(&s, &h, d, true)
+        .await
+        .map_err(|_| ApiError::new(403, "invalid_migration_code"));
+    floored(started, result).await
 }
 
 /// Hand the key material and a login challenge to the device, record and announce it.
@@ -279,15 +357,20 @@ async fn release(s: &AppState, h: &HeaderMap, a: &Account, method: &str) -> Resu
     )
 }
 
-async fn ticket(s: &AppState, ticket: &str) -> Result<(Account, String, Option<String>)> {
+async fn ticket(
+    s: &AppState,
+    ticket: &str,
+    migration: bool,
+) -> Result<(Account, String, Option<String>)> {
     if ticket.len() > 64 {
         return Err(ApiError::invalid("invalid_request"));
     }
     let row: Option<(String, String, Option<String>, i32)> = sqlx::query_as(
         "SELECT account_id,method,verification_id,attempts FROM login_tickets
-         WHERE id_hash=$1 AND expires_at>now()",
+         WHERE id_hash=$1 AND migration=$2 AND expires_at>now()",
     )
     .bind(hash(ticket.as_bytes()))
+    .bind(migration)
     .fetch_optional(&s.pool)
     .await?;
     let Some((account_id, method, verification, attempts)) = row else {
@@ -308,9 +391,34 @@ async fn second_factor(
     h: HeaderMap,
     ApiJson(d): ApiJson<Factor>,
 ) -> Result<Json<Value>> {
-    let (a, method, verification) = ticket(&s, &d.ticket).await?;
-    let limit = format!("second-factor:{}", a.id);
-    key_release::check(&s, &limit).await?;
+    verify_factor(&s, &h, d, false).await
+}
+
+async fn verify_factor(
+    s: &AppState,
+    h: &HeaderMap,
+    d: Factor,
+    migration: bool,
+) -> Result<Json<Value>> {
+    let (a, method, verification) = ticket(s, &d.ticket, migration).await?;
+    let limit = if migration {
+        let eligible: bool = sqlx::query_scalar(
+            "SELECT password_verifier IS NULL
+                AND (second_factor = 'authenticator') = ($2 = 'authenticator')
+             FROM accounts WHERE id=$1",
+        )
+        .bind(&a.id)
+        .bind(&method)
+        .fetch_one(&s.pool)
+        .await?;
+        if !eligible {
+            return Err(ApiError::new(403, "invalid_migration_code"));
+        }
+        format!("migration-factor:{}", a.id)
+    } else {
+        format!("second-factor:{}", a.id)
+    };
+    key_release::check(s, &limit).await?;
     sqlx::query("UPDATE login_tickets SET attempts=attempts+1 WHERE id_hash=$1")
         .bind(hash(d.ticket.as_bytes()))
         .execute(&s.pool)
@@ -319,7 +427,20 @@ async fn second_factor(
     let ok = match method.as_str() {
         "email" => {
             let id = verification.unwrap_or_default();
-            match key_release::verify_code(&s, &id, &email, d.code.trim()).await {
+            let code = d.code.trim();
+            let verified = if migration {
+                key_release::verify_code_with_limit(
+                    s,
+                    &id,
+                    &email,
+                    code,
+                    &format!("migration-code:{}", a.id),
+                )
+                .await
+            } else {
+                key_release::verify_code(s, &id, &email, code).await
+            };
+            match verified {
                 Ok(()) => {
                     key_release::consume(&mut *s.pool.acquire().await?, &id).await?;
                     true
@@ -328,7 +449,7 @@ async fn second_factor(
                 Err(_) => false,
             }
         }
-        _ => crate::authenticator::verify(&s, &a.id, d.code.trim())
+        _ => crate::authenticator::verify(s, &a.id, d.code.trim())
             .await
             .is_ok(),
     };
@@ -338,8 +459,8 @@ async fn second_factor(
         "authenticator"
     };
     if !ok {
-        key_release::audit(&mut *s.pool.acquire().await?, &a.id, audited, "denied", &h).await?;
-        key_release::fail(&s, &limit).await?;
+        key_release::audit(&mut *s.pool.acquire().await?, &a.id, audited, "denied", h).await?;
+        key_release::fail(s, &limit).await?;
         return Err(ApiError::new(
             403,
             if method == "email" {
@@ -349,17 +470,17 @@ async fn second_factor(
             },
         ));
     }
-    key_release::succeed(&s, &limit).await?;
+    key_release::succeed(s, &limit).await?;
     sqlx::query("DELETE FROM login_tickets WHERE id_hash=$1")
         .bind(hash(d.ticket.as_bytes()))
         .execute(&s.pool)
         .await?;
-    Ok(Json(release(&s, &h, &a, audited).await?))
+    Ok(Json(release(s, h, &a, audited).await?))
 }
 
 /// A new email code for a login that is waiting for one (same limits as every email code).
 async fn resend(State(s): State<AppState>, ApiJson(d): ApiJson<Ticket>) -> Result<Json<Value>> {
-    let (a, method, _) = ticket(&s, &d.ticket).await?;
+    let (a, method, _) = ticket(&s, &d.ticket, false).await?;
     if method != "email" {
         return Err(ApiError::invalid("invalid_request"));
     }
@@ -499,9 +620,9 @@ async fn recovery_code(
         Ok(Json(json!({"verification_id":id})))
     }
     .await;
-    sleep_until(started + RECOVERY_FLOOR).await;
+    sleep_until(started + EMAIL_FLOOR).await;
     result
 }
 
 /// Covers sending an email, so the recovery code request takes the same time either way.
-const RECOVERY_FLOOR: Duration = Duration::from_millis(2500);
+const EMAIL_FLOOR: Duration = Duration::from_millis(2500);

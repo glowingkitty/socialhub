@@ -543,6 +543,14 @@ impl<T: Transport + Clone> Session<T> {
                     json!({"step":result["step"]})
                 }
             }
+            "password_login_migrate" => {
+                self.fresh()?;
+                self.client.password_login_migrate(
+                    arg(args, "email")?,
+                    arg(args, "password")?,
+                    arg(args, "method")?,
+                )?
+            }
             "password_login_code" => {
                 self.client.password_login_code(arg(args, "code")?)?;
                 self.finish_device()?

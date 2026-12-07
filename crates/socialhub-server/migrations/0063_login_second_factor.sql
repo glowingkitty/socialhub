@@ -14,6 +14,7 @@ CREATE TABLE login_tickets (
     account_id varchar(36) NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
     method varchar(16) NOT NULL,
     verification_id varchar(36),
+    migration boolean NOT NULL DEFAULT false,
     attempts int NOT NULL DEFAULT 0,
     expires_at timestamptz NOT NULL
 );

@@ -352,6 +352,30 @@ fn delivery(s: &AppState) -> &'static str {
 /// Email a 6-digit, single-use, 10-minute code (signup, login on a new device, re-auth).
 /// At most 5 requests a minute and 5 live codes per address. Returns the verification id.
 pub(crate) async fn issue_email_code(s: &AppState, email: &str, kind: &str) -> Result<String> {
+    create_email_code(s, email, kind, CodeDelivery::Required).await
+}
+
+enum CodeDelivery {
+    Required,
+    Anonymous { deliver: bool },
+}
+
+/// Reserve the same verification and limits for every address in an anonymous flow.
+pub(crate) async fn reserve_email_code(
+    s: &AppState,
+    email: &str,
+    kind: &str,
+    deliver: bool,
+) -> Result<String> {
+    create_email_code(s, email, kind, CodeDelivery::Anonymous { deliver }).await
+}
+
+async fn create_email_code(
+    s: &AppState,
+    email: &str,
+    kind: &str,
+    delivery: CodeDelivery,
+) -> Result<String> {
     crate::security::rate_strict(s, &crate::security::email_key(email), 5).await?;
     let count: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM email_verifications WHERE email=$1 AND expires_at>now() AND NOT used",
@@ -368,20 +392,27 @@ pub(crate) async fn issue_email_code(s: &AppState, email: &str, kind: &str) -> R
     let verifier = hash(format!("{id}{code}").as_bytes());
     let mut tx = s.pool.begin().await?;
     sqlx::query("INSERT INTO email_verifications(id,email,verifier,expires_at,attempts,used)VALUES($1,$2,$3,now()+interval '10 minutes',0,false)").bind(&id).bind(email).bind(verifier).execute(&mut *tx).await?;
-    let subject = format!("{} {kind} code", s.settings.product_name);
-    let body = format!(
-        "Your {} {kind} code: {code}\n\nIt expires in 10 minutes. If you did not request it, ignore this email.",
-        s.settings.product_name
-    );
-    deliver_email(
-        s,
-        email,
-        &subject,
-        &body,
-        &id,
-        json!({"email":email,"code":code}),
-    )
-    .await?;
+    if !matches!(delivery, CodeDelivery::Anonymous { deliver: false }) {
+        let subject = format!("{} {kind} code", s.settings.product_name);
+        let body = format!(
+            "Your {} {kind} code: {code}\n\nIt expires in 10 minutes. If you did not request it, ignore this email.",
+            s.settings.product_name
+        );
+        let sent = deliver_email(
+            s,
+            email,
+            &subject,
+            &body,
+            &id,
+            json!({"email":email,"code":code}),
+        )
+        .await;
+        // Anonymous flows retain a reservation when delivery fails, so a failed provider
+        // does not change the rate limits or response for an eligible address.
+        if matches!(delivery, CodeDelivery::Required) {
+            sent?;
+        }
+    }
     tx.commit().await?;
     Ok(id)
 }

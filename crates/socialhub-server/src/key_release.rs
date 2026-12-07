@@ -122,8 +122,17 @@ pub async fn verify_code(
     email: &str,
     code: &str,
 ) -> Result<()> {
-    let key = email_key(email);
-    check(s, &key).await?;
+    verify_code_with_limit(s, verification_id, email, code, &email_key(email)).await
+}
+
+pub(crate) async fn verify_code_with_limit(
+    s: &AppState,
+    verification_id: &str,
+    email: &str,
+    code: &str,
+    key: &str,
+) -> Result<()> {
+    check(s, key).await?;
     if code.chars().count() != 6 || verification_id.len() > 64 {
         return Err(ApiError::invalid("invalid_request"));
     }
@@ -134,7 +143,7 @@ pub async fn verify_code(
         .await?
     else {
         drop(tx);
-        fail(s, &key).await?;
+        fail(s, key).await?;
         return Err(ApiError::new(403, "invalid_verification"));
     };
     let usable = !row.get::<bool, _>("used")
@@ -153,7 +162,7 @@ pub async fn verify_code(
             .ct_eq(hash(format!("{verification_id}{code}").as_bytes()).as_bytes()),
     );
     if !usable || !matches {
-        fail(s, &key).await?;
+        fail(s, key).await?;
         return Err(ApiError::new(403, "invalid_verification"));
     }
     Ok(())

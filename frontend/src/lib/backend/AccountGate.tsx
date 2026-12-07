@@ -84,6 +84,7 @@ function message(error: unknown) {
     passkey_verification_failed: "The passkey couldn’t be verified. Try again, or log in with an email code.",
     password_too_short: "Choose a password with at least 12 characters.",
     password_too_long: "That password is too long.",
+    invalid_migration_code: "That code is wrong or expired. Check your code and try again.",
     invalid_credentials: "Wrong email or password.",
     invalid_authenticator_code: "That code is wrong. Enter the current code from your authenticator app.",
     login_expired: "This login has expired. Start over.",
@@ -149,8 +150,18 @@ function LogIn() {
   const [password, setPassword] = useState("");
   const [step, setStep] = useState<null | "email_code" | "authenticator">(null);
   const [code, setCode] = useState("");
+  const [migration, setMigration] = useState(false);
   const [recovering, setRecovering] = useState(false);
   if (recovering) return <Recover initialEmail={email} onBack={() => setRecovering(false)} />;
+  function migrate(method: "email" | "authenticator") {
+    void run(async () => {
+      const result = await core<{ step: "email_code" | "authenticator" }>("password_login_migrate", {
+        email: email.trim(), password, method,
+      });
+      setStep(result.step);
+      setCode("");
+    });
+  }
   function submit(event: FormEvent) {
     event.preventDefault();
     if (step) {
@@ -171,17 +182,28 @@ function LogIn() {
   if (step) return (
     <form className="ag-form" onSubmit={submit} aria-label="Log in">
       <p className="ag-note">{step === "email_code"
-        ? `We sent a 6-digit code to ${email.trim()}. It expires in 10 minutes.`
+        ? migration
+          ? `If this older account uses email codes, we sent one to ${email.trim()}.`
+          : `We sent a 6-digit code to ${email.trim()}. It expires in 10 minutes.`
         : "Enter the 6-digit code from your authenticator app."}</p>
       <Field label={step === "email_code" ? "Code from the email" : "Authenticator code"} inputMode="numeric" autoComplete="one-time-code"
         maxLength={6} required autoFocus value={code} onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, ""))} />
       <button className="button primary" disabled={busy || code.length !== 6}>Log in</button>
       {step === "email_code" ? <button type="button" className="button outline" disabled={busy}
-        onClick={() => void run(async () => { await core("password_login_resend"); notify("We sent a new code."); })}>Send a new code</button> : null}
-      <button type="button" className="ag-link" onClick={() => { setStep(null); setCode(""); setError(""); }}>Start over</button>
+        onClick={() => void run(async () => { await core("password_login_resend"); notify(migration ? "Check your email for a new code." : "We sent a new code."); })}>Send a new code</button> : null}
+      <button type="button" className="ag-link" onClick={() => { setStep(null); setMigration(false); setCode(""); setError(""); }}>Start over</button>
       {step === "authenticator" ? <button type="button" className="ag-link" onClick={() => setRecovering(true)}>Lost your authenticator? Use your recovery key</button> : null}
       {error ? <p className="ag-error" role="alert">{error}</p> : null}
     </form>
+  );
+  if (migration) return (
+    <div className="ag-form" aria-label="Sign in with an older account">
+      <p className="ag-note">For an older account, verify with the code you normally use. You’ll only need this once.</p>
+      <button type="button" className="button outline" disabled={busy} onClick={() => migrate("email")}>Email me a code</button>
+      <button type="button" className="button outline" disabled={busy} onClick={() => migrate("authenticator")}>Use an authenticator code</button>
+      <button type="button" className="ag-link" onClick={() => { setMigration(false); setError(""); }}>Back to log in</button>
+      {error ? <p className="ag-error" role="alert">{error}</p> : null}
+    </div>
   );
   return (
     <form className="ag-form" onSubmit={submit} aria-label="Log in" noValidate>
@@ -194,6 +216,9 @@ function LogIn() {
       <button className="button outline" disabled={busy || !email.trim() || !password}>{busy ? "Logging in…" : "Log in with password"}</button>
       <button type="button" className="ag-link" onClick={() => setRecovering(true)}>Forgot your password?</button>
       {error ? <p className="ag-error" role="alert">{error}</p> : null}
+      {error === "Wrong email or password." ? (
+        <button type="button" className="ag-link" onClick={() => { setMigration(true); setError(""); }}>Sign in with an older account</button>
+      ) : null}
     </form>
   );
 }
