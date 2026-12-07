@@ -529,6 +529,57 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 self.finish_device()?
             }
+            // Email + password on a new device (docs/specs/login.md): `password_login` returns
+            // the status when no second step is needed, else `{step}`; then
+            // `password_login_code` with the emailed or authenticator code.
+            "password_login" => {
+                self.fresh()?;
+                let result = self
+                    .client
+                    .password_login(arg(args, "email")?, arg(args, "password")?)?;
+                if result["step"] == "done" {
+                    self.finish_device()?
+                } else {
+                    json!({"step":result["step"]})
+                }
+            }
+            "password_login_code" => {
+                self.client.password_login_code(arg(args, "code")?)?;
+                self.finish_device()?
+            }
+            "password_login_resend" => self.client.password_login_resend()?,
+            "second_factor_status" => self.authed(|c| c.second_factor_status())?,
+            "second_factor_set" => {
+                let method = arg(args, "method")?.to_owned();
+                let password = args["password"].as_str().map(str::to_owned);
+                self.authed(|c| c.second_factor_set(&method, password.as_deref()))?
+            }
+            "account_protection" => self.authed(|c| c.account_protection())?,
+            // Forgotten password with the recovery key: a code to the address (sent only when
+            // the account has a recovery key; same answer either way), then the key, a new
+            // password and the code. Returns the status plus the new recovery key (shown once).
+            "recover_email_code" => self.client.post_json(
+                "/auth/recovery/email-code",
+                json!({"email":arg(args,"email")?}),
+            )?,
+            "recover" => {
+                let email = arg(args, "email")?.trim().to_lowercase();
+                self.fresh()?;
+                let material = self.client.fetch_key_material(
+                    &email,
+                    arg(args, "verification_id")?,
+                    arg(args, "code")?,
+                )?;
+                let result = self.client.recover_with_key(
+                    &email,
+                    &material,
+                    arg(args, "recovery_key")?,
+                    arg(args, "password")?,
+                )?;
+                let mut status = self.finish_device()?;
+                status["recovery_key"] = result["recovery_key"].clone();
+                status
+            }
             "authenticator_status" => self.authed(|c| c.authenticator_status())?,
             "authenticator_start" => self.authed(|c| c.authenticator_start())?,
             "authenticator_confirm" => {

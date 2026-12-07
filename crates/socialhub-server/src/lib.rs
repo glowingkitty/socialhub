@@ -26,6 +26,7 @@ pub mod invite_links;
 pub mod key_release;
 pub mod legal;
 pub mod limits;
+pub mod login;
 pub mod media;
 mod media_sync;
 pub mod message_requests;
@@ -109,6 +110,7 @@ pub fn app(state: AppState) -> Router {
         .merge(pairing::router())
         .merge(passkeys::router())
         .merge(authenticator::router())
+        .merge(login::router())
         .merge(privacy::router())
         .merge(account_security::router())
         .fallback_service(

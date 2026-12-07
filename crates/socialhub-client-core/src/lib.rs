@@ -31,6 +31,7 @@ pub mod invite_links;
 pub mod items;
 pub mod link_preview;
 pub mod links;
+pub mod login;
 pub mod media;
 pub mod media_sync;
 pub mod meeting_places;
@@ -239,6 +240,11 @@ pub struct Client<T: Transport> {
     /// A device link approved by a signed-in device (`pair id`, `poll token`): sent with the
     /// sign-in that finishes the link, so the server counts it as a strong sign-in.
     pub(crate) pair_proof: Option<(String, String)>,
+    /// The login proof of a password this device just set (signup, password change, guest
+    /// upgrade, recovery): sent with that change, never persisted. docs/specs/login.md.
+    pub(crate) password_proof: Option<String>,
+    /// A password login waiting for its second step (`login::password_login`).
+    pub(crate) pending_login: Option<Value>,
 }
 impl<T: Transport> Client<T> {
     pub fn new(api_url: &str, transport: T) -> Result<Self> {
@@ -288,6 +294,8 @@ impl<T: Transport> Client<T> {
             device_healed: false,
             device_platform: String::new(),
             pair_proof: None,
+            password_proof: None,
+            pending_login: None,
         })
     }
     fn healthy(&self) -> Result<()> {
@@ -498,10 +506,12 @@ impl<T: Transport> Client<T> {
         let mut bundle = json!({"v":1,"account_id":id,"auth_public_key":vault["auth"]["public_key"],"signing_public_key":vault["signing"]["public_key"],"receiving_public_key":vault["receiving"]["public_key"],"prf_wrappers":{}});
         // Post-quantum identity from the start (docs/reports/post-quantum.md).
         bundle["pq"] = self.add_pq_keys(&bundle, &mut vault)?;
-        bundle["master_wrapper"] = crypto(
+        let wrapped = crypto(
             json!({"key":master,"password":password,"context":purpose("master",json!({"account_id":id}))}),
-            "password_wrap",
+            "password_wrap_with_proof",
         )?;
+        bundle["master_wrapper"] = wrapped["wrapper"].clone();
+        self.password_proof = wrapped["proof"].as_str().map(str::to_owned);
         bundle["encrypted_vault"] = crypto(
             json!({"key":master,"plaintext":encoded(canonical(&vault)?),"context":purpose("account-vault",json!({"account_id":id}))}),
             "seal",
@@ -569,7 +579,8 @@ impl<T: Transport> Client<T> {
     ) -> Result<Value> {
         recovery::check_password(password)?;
         let bundle = self.create_bundle(password, None)?;
-        let result=self.post_json("/auth/signup",json!({"email":email,"username":username,"verification_id":verification_id,"code":code,"bundle":bundle}))?;
+        let proof = self.password_proof.take();
+        let result=self.post_json("/auth/signup",json!({"email":email,"username":username,"verification_id":verification_id,"code":code,"bundle":bundle,"password_verifier":proof}))?;
         self.accept_login(&result, email)
     }
     /// Send a one-time code to the address (signup, or a new device's key material).
@@ -648,7 +659,10 @@ impl<T: Transport> Client<T> {
             return self.refresh_anonymous();
         }
         let email = text(&self.email)?.to_owned();
-        let response = match self.post_json("/auth/challenge", json!({"email":email})) {
+        let response = match self.post_json(
+            "/auth/challenge",
+            json!({"email":email,"auth_public_key":self.bundle["auth_public_key"]}),
+        ) {
             Err(e)
                 if e.to_string().starts_with("401:")
                     && self.identity_deleted().unwrap_or(false) =>
@@ -668,15 +682,16 @@ impl<T: Transport> Client<T> {
     pub fn change_password(&mut self, new_password: &str) -> Result<Value> {
         recovery::check_password(new_password)?;
         let mut bundle = self.bundle.clone();
-        bundle["master_wrapper"] = crypto(
+        let wrapped = crypto(
             json!({"key":self.master,"password":new_password,"context":purpose("master",json!({"account_id":self.account["id"]}))}),
-            "password_wrap",
+            "password_wrap_with_proof",
         )?;
+        bundle["master_wrapper"] = wrapped["wrapper"].clone();
         let message = purpose(
             "bundle-update",
             json!({"account_id":self.account["id"],"expected_revision":self.revision,"bundle":bundle}),
         );
-        let result=self.call("PUT","/me/bundle",Some(json!({"expected_revision":self.revision,"bundle":bundle,"signature":self.sign(&message,true)?})),BTreeMap::new())?;
+        let result=self.call("PUT","/me/bundle",Some(json!({"expected_revision":self.revision,"bundle":bundle,"signature":self.sign(&message,true)?,"password_verifier":wrapped["proof"]})),BTreeMap::new())?;
         self.bundle = bundle;
         self.revision = result["revision"].clone();
         self.persist()?;
@@ -2590,7 +2605,10 @@ impl<T: Transport> Client<T> {
             "identity_changed"
         );
         let email = text(&payload["email"])?;
-        let response = self.post_json("/auth/challenge", json!({"email":email}))?;
+        let response = self.post_json(
+            "/auth/challenge",
+            json!({"email":email,"auth_public_key":self.bundle["auth_public_key"]}),
+        )?;
         self.finish_challenge(email, &response["challenge"])?;
         self.bundle["master_wrapper"] = crypto(
             json!({"key":self.master,"password":local_password,"context":purpose("master",json!({"account_id":account["id"]}))}),

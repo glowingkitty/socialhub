@@ -11,8 +11,17 @@ fn challenge_reveals_only_public_keys_and_email_code_releases_the_bundle() {
     let a = s.user("owner", false);
     let address = a.email.as_str().unwrap().to_owned();
     let mut stranger = s.client();
+    // Only a device that already holds the account's key gets a renewal challenge
+    // (docs/specs/login.md); a stranger gets the same 401 as for an unknown address.
+    fail(
+        stranger.post_json("/auth/challenge", json!({"email":address})),
+        "401: authentication_required",
+    );
     let challenge = stranger
-        .post_json("/auth/challenge", json!({"email":address}))
+        .post_json(
+            "/auth/challenge",
+            json!({"email":address,"auth_public_key":a.bundle["auth_public_key"]}),
+        )
         .unwrap();
     let bundle = &challenge["bundle"];
     assert_eq!(bundle["auth_public_key"], a.bundle["auth_public_key"]);
@@ -136,10 +145,14 @@ fn failed_codes_and_logins_lock_out_with_backoff() {
     assert_eq!(audit, 1);
 
     // Logins: bad challenge signatures count towards a per-account lockout.
+    let key = a.bundle["auth_public_key"].clone();
     let impostor = socialhub_client_core::crypto(json!({}), "signing_keypair").unwrap();
     for _ in 0..6 {
         let challenge = c
-            .post_json("/auth/challenge", json!({"email":address}))
+            .post_json(
+                "/auth/challenge",
+                json!({"email":address,"auth_public_key":key}),
+            )
             .unwrap();
         let bad = socialhub_client_core::crypto(
             json!({"private_key":impostor["private_key"],"message":challenge["challenge"]}),
@@ -156,7 +169,10 @@ fn failed_codes_and_logins_lock_out_with_backoff() {
         );
     }
     fail(
-        c.post_json("/auth/challenge", json!({"email":address})),
+        c.post_json(
+            "/auth/challenge",
+            json!({"email":address,"auth_public_key":key}),
+        ),
         "429: too_many_attempts_retry_in_",
     );
 }

@@ -1,28 +1,39 @@
-//! Operator-only seed and MLS device maintenance for TestFlight Beta App Review.
+//! Operator-only seed and MLS device maintenance for TestFlight Beta App Review
+//! (docs/release/testflight-external.md, docs/specs/test-accounts.md).
+//!
+//! The review account logs in with email and password only: its second step on new devices
+//! is off (docs/specs/login.md). Both accounts are hidden test accounts and are erased 21
+//! days after creation; `reset` recreates them.
 use anyhow::{ensure, Context, Result};
 use image::{codecs::jpeg::JpegEncoder, Rgb, RgbImage};
 use rand::Rng;
-use serde_json::{json, Value};
+use serde_json::json;
 use socialhub_client_core::{
     media::MemorySource,
     native::{NativeTransport, SessionStore},
     recovery, text, Client,
 };
 use socialhub_server::{
-    authenticator::{REVIEW_EMAIL, REVIEW_ORIGIN},
     security::{hash, random_token, uid},
     AppState, Settings,
 };
 use std::{
     env, fs,
-    io::Read,
     path::Path,
     thread,
     time::{Duration, Instant},
 };
 
 const API: &str = "https://socialhub-api.glowingkitty.com/api";
-const CONTACT: &str = "appreview-contact@socialhub.glowingkitty.com";
+const REVIEW_ORIGIN: &str = "https://socialhub.glowingkitty.com";
+const REVIEW_EMAIL: &str = "testflight-review@socialhub.glowingkitty.com";
+const CONTACT: &str = "testflight-demo@socialhub.glowingkitty.com";
+/// Earlier fixture accounts (two-secret login), erased by `seed` and `reset`.
+const RETIRED: [&str; 2] = [
+    "appreview@socialhub.glowingkitty.com",
+    "appreview-contact@socialhub.glowingkitty.com",
+];
+const LIFETIME_DAYS: i32 = 21;
 const STATE_DIR: &str = "/var/lib/socialhub-review/state";
 const CHATS: &str = "/var/lib/socialhub-review/state/chats.json";
 type Device = Client<NativeTransport>;
@@ -75,7 +86,20 @@ fn main() -> Result<()> {
             }
         }
         Some("verify") => verify(&password)?,
-        _ => anyhow::bail!("usage: staging_review_fixture seed|reset|maintain|verify"),
+        Some("expires") => {
+            let rt = tokio::runtime::Runtime::new()?;
+            let state = rt.block_on(AppState::connect(settings))?;
+            let rows: Vec<(String, Option<chrono::DateTime<chrono::Utc>>)> = rt.block_on(
+                sqlx::query_as("SELECT email, expires_at FROM accounts WHERE email IN ($1,$2)")
+                    .bind(REVIEW_EMAIL)
+                    .bind(CONTACT)
+                    .fetch_all(&state.pool),
+            )?;
+            for (email, expires) in rows {
+                println!("{email} expires {expires:?}");
+            }
+        }
+        _ => anyhow::bail!("usage: staging_review_fixture seed|reset|maintain|verify|expires"),
     }
     Ok(())
 }
@@ -87,6 +111,16 @@ async fn prepare(s: &AppState, reset: bool) -> Result<()> {
             .bind(CONTACT)
             .fetch_all(&s.pool)
             .await?;
+    let retired: Vec<(String,)> =
+        sqlx::query_as("SELECT id FROM accounts WHERE synthetic AND email = ANY($1)")
+            .bind(RETIRED.to_vec())
+            .fetch_all(&s.pool)
+            .await?;
+    for (id,) in retired {
+        socialhub_server::privacy::erase(s, &id)
+            .await
+            .map_err(|e| anyhow::anyhow!(e.detail))?;
+    }
     ensure!(
         accounts.is_empty() || reset && accounts.iter().all(|(_, synthetic)| *synthetic),
         "review addresses already exist; reset only accepts the dedicated fixture accounts"
@@ -126,14 +160,25 @@ fn provision(
     })?;
     let mut client = Device::native(API)?;
     client.signup(email, name, password, &id, &code)?;
+    // Hidden, never listed, erased after 21 days. Only the review login has its second
+    // step off (the contact keeps the email-code default; nobody logs in to it).
+    let second_factor = if email == REVIEW_EMAIL {
+        "off"
+    } else {
+        "email"
+    };
     let updated = rt.block_on(
         sqlx::query(
             "UPDATE accounts SET plan='plus', profile_status='validated',
-                             discovery_listed=false, message_requests_open=false
-          WHERE id=$1 AND email=$2 AND synthetic",
+                             discovery_listed=false, message_requests_open=false,
+                             second_factor=$3,
+                             expires_at=created_at+make_interval(days => $4)
+          WHERE id=$1 AND email=$2 AND synthetic AND password_verifier IS NOT NULL",
         )
         .bind(text(&client.account["id"])?)
         .bind(email)
+        .bind(second_factor)
+        .bind(LIFETIME_DAYS)
         .execute(&s.pool),
     )?;
     ensure!(
@@ -195,15 +240,21 @@ fn seed(reviewer: &mut Device, contact: &mut Device) -> Result<[String; 2]> {
 }
 
 fn verify(password: &str) -> Result<()> {
-    let mut code = String::new();
-    std::io::stdin().take(7).read_to_string(&mut code)?;
-    ensure!(
-        code.len() == 6 && code.bytes().all(|b| b.is_ascii_digit()),
-        "expected six digits on stdin"
-    );
+    // A fresh device, exactly what App Review does: email and password, no code.
     let mut client = Device::native(API)?;
-    let material = client.fetch_authenticator_material(REVIEW_EMAIL, &code)?;
-    client.login_with_material(REVIEW_EMAIL, &material, password)?;
+    let mut wrong = client.password_login(REVIEW_EMAIL, "not the review password");
+    ensure!(
+        wrong
+            .as_ref()
+            .err()
+            .is_some_and(|e| e.to_string().contains("invalid_credentials")),
+        "a wrong password was not refused: {wrong:?}"
+    );
+    wrong = client.password_login(REVIEW_EMAIL, password);
+    ensure!(
+        wrong.as_ref().is_ok_and(|r| r["step"] == "done"),
+        "the review login asked for a second step: {wrong:?}"
+    );
     client.publish_device()?;
     ensure!(
         !client.connections_synced()?.is_empty(),

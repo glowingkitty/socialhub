@@ -106,10 +106,12 @@ impl<T: Transport> Client<T> {
     pub fn prepare_upgrade_password(&mut self, password: &str) -> Result<()> {
         ensure!(self.is_anonymous(), "anonymous_identity_required");
         recovery::check_password(password)?;
-        self.bundle["master_wrapper"] = crate::crypto(
+        let wrapped = crate::crypto(
             json!({"key":self.master,"password":password,"context":crate::purpose("master",json!({"account_id":self.account["id"]}))}),
-            "password_wrap",
+            "password_wrap_with_proof",
         )?;
+        self.bundle["master_wrapper"] = wrapped["wrapper"].clone();
+        self.password_proof = wrapped["proof"].as_str().map(str::to_owned);
         self.persist()
     }
 
@@ -121,10 +123,13 @@ impl<T: Transport> Client<T> {
         code: &str,
     ) -> Result<Value> {
         ensure!(self.is_anonymous(), "anonymous_identity_required");
-        let signup = json!({
+        let mut signup = json!({
             "email":email, "username":username, "verification_id":verification_id,
             "code":code, "bundle":self.bundle
         });
+        if let Some(proof) = &self.password_proof {
+            signup["password_verifier"] = json!(proof);
+        }
         let signature = self.sign(&json!({"purpose":"device-upgrade","signup":signup}), true)?;
         let result = self.post_json(
             "/auth/device/upgrade",

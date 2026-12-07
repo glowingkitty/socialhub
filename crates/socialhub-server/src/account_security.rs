@@ -569,6 +569,8 @@ pub enum Alert {
     RecoveryKeyChanged,
     RecoveryKeyRemoved,
     RecoveryKeyUsed,
+    SecondFactorChanged,
+    SecondFactorOff,
 }
 
 impl Alert {
@@ -581,6 +583,8 @@ impl Alert {
             Alert::RecoveryKeyChanged => "recovery_key_changed",
             Alert::RecoveryKeyRemoved => "recovery_key_removed",
             Alert::RecoveryKeyUsed => "recovery_key_used",
+            Alert::SecondFactorChanged => "second_factor_changed",
+            Alert::SecondFactorOff => "second_factor_off",
         }
     }
 }
@@ -591,6 +595,7 @@ fn method_phrase(method: Option<&str>) -> &'static str {
         Some("authenticator") => " with an authenticator code",
         Some("passkey") => " with a passkey",
         Some("pairing") => " with a device link",
+        Some("password") => " with only the password",
         _ => "",
     }
 }
@@ -614,6 +619,11 @@ pub fn text(
         Alert::RecoveryKeyChanged => "Your recovery key was changed".into(),
         Alert::RecoveryKeyRemoved => "Your recovery key was removed".into(),
         Alert::RecoveryKeyUsed => "Your recovery key was used to sign in".into(),
+        Alert::SecondFactorChanged => "Your login protection on new devices was changed".into(),
+        Alert::SecondFactorOff => {
+            "Login protection on new devices was turned off: your password alone now signs in"
+                .into()
+        }
     };
     let after = if alert == Alert::RecoveryKeyUsed {
         " The old key no longer works."

@@ -173,6 +173,12 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
             .await?
             .len()
     };
+    // Review demo accounts after their 21 days (docs/specs/test-accounts.md).
+    match crate::test_accounts::expire_demo_accounts(state, 5).await {
+        Ok(ids) if !ids.is_empty() => eprintln!("expired demo accounts: {}", ids.len()),
+        Ok(_) => {}
+        Err(e) => eprintln!("demo account expiry: {}", e.detail),
+    }
     let deleted_objects = crate::privacy::drain_objects(state, 200).await?;
     // Outside the transaction: a model call must not hold row locks.
     let moderated = crate::moderation_flow::retry_pending(state).await?;

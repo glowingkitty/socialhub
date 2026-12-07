@@ -216,12 +216,28 @@ pub fn pin_hash(pin: &str, salt: &[u8]) -> Result<[u8; 32]> {
     Ok(out)
 }
 fn wrap_password(key: &[u8], password: &str, context: &Value) -> Result<Value> {
+    Ok(wrap_password_with_proof(key, password, context)?.0)
+}
+/// A new password wrapper and its login proof from one Argon2id run.
+fn wrap_password_with_proof(
+    key: &[u8],
+    password: &str,
+    context: &Value,
+) -> Result<(Value, String)> {
     let mut salt = [0; 16];
     OsRng.fill_bytes(&mut salt);
     let derived = password_key(password, &salt)?;
-    Ok(
+    Ok((
         json!({"kind":"password","v":1,"salt":b64(salt),"kdf":{"name":"argon2id","memory_kib":65536,"iterations":3,"parallelism":4},"envelope":seal(derived.as_ref(),key,context)?}),
-    )
+        login_proof(&derived)?,
+    ))
+}
+fn login_proof(key: &[u8; 32]) -> Result<String> {
+    let mut proof = Zeroizing::new([0; 32]);
+    Hkdf::<Sha256>::new(Some(b"socialhub login proof"), key)
+        .expand(b"socialhub password login proof v1", proof.as_mut())
+        .map_err(|_| anyhow::anyhow!("kdf_failed"))?;
+    Ok(b64(proof.as_ref()))
 }
 fn unwrap_password(wrapper: &Value, password: &str, context: &Value) -> Result<Zeroizing<Vec<u8>>> {
     ensure!(
@@ -235,6 +251,14 @@ fn unwrap_password(wrapper: &Value, password: &str, context: &Value) -> Result<Z
     );
     let key = password_key(password, &bytes(wrapper, "salt")?)?;
     open(key.as_ref(), &wrapper["envelope"], context)
+}
+/// The login proof for the password (docs/specs/login.md): one HKDF step away from the
+/// Argon2id key that wraps the master key, so the server can check a password without ever
+/// seeing it or anything that unwraps the master. The server stores SHA-256 of the proof.
+/// Also returns the derived wrapping key, so the client runs Argon2id only once per login.
+fn password_login_proof(password: &str, salt: &[u8]) -> Result<Value> {
+    let key = password_key(password, salt)?;
+    Ok(json!({"proof":login_proof(&key)?,"key":b64(key.as_ref())}))
 }
 fn prf_key(prf: &[u8], salt: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
     ensure!(prf.len() == 32 && salt.len() == 16, "invalid_prf");
@@ -267,9 +291,26 @@ pub fn request(value: &Value) -> Result<Value> {
             string(value, "password")?,
             &value["context"],
         ),
-        "password_unwrap" => Ok(
-            json!({"key":b64(unwrap_password(&value["wrapper"],string(value,"password")?,&value["context"])?)}),
-        ),
+        "password_unwrap" => match value.get("derived_key") {
+            // A wrapping key already derived by `password_login_proof` (same salt).
+            Some(_) => Ok(
+                json!({"key":b64(open(key32(value,"derived_key")?.as_ref(),&value["wrapper"]["envelope"],&value["context"])?)}),
+            ),
+            None => Ok(
+                json!({"key":b64(unwrap_password(&value["wrapper"],string(value,"password")?,&value["context"])?)}),
+            ),
+        },
+        "password_wrap_with_proof" => {
+            let (wrapper, proof) = wrap_password_with_proof(
+                &bytes(value, "key")?,
+                string(value, "password")?,
+                &value["context"],
+            )?;
+            Ok(json!({"wrapper":wrapper,"proof":proof}))
+        }
+        "password_login_proof" => {
+            password_login_proof(string(value, "password")?, &bytes(value, "salt")?)
+        }
         "prf_wrap" => {
             let mut salt = [0; 16];
             OsRng.fill_bytes(&mut salt);

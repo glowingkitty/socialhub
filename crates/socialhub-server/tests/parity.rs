@@ -393,7 +393,10 @@ fn challenge_replay_record_compare_swap_and_owner_isolation() {
     let mut a = s.user("alice", false);
     let mut b = s.user("bobby", false);
     let response = a
-        .post_json("/auth/challenge", json!({"email":a.email}))
+        .post_json(
+            "/auth/challenge",
+            json!({"email":a.email,"auth_public_key":a.bundle["auth_public_key"]}),
+        )
         .unwrap();
     let payload = json!({"challenge_id":response["challenge"]["challenge_id"],"signature":a.sign(&response["challenge"],true).unwrap()});
     a.post_json("/auth/finish", payload.clone()).unwrap();

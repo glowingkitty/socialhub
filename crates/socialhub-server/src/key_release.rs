@@ -220,9 +220,10 @@ async fn key_material(
     h: HeaderMap,
     ApiJson(d): ApiJson<KeyMaterial>,
 ) -> Result<Json<Value>> {
-    if !s.settings.development || !s.settings.allow_development_fixtures {
-        return Err(ApiError::unavailable());
-    }
+    // Outside development an email code alone releases only what a recovery key opens
+    // (docs/specs/login.md): password logins go through `/auth/login/*`, so a mailbox holder
+    // never gets the password or passkey wrappers to guess against.
+    let recovery_only = !s.settings.development || !s.settings.allow_development_fixtures;
     if !(3..=254).contains(&d.email.chars().count()) {
         return Err(ApiError::invalid("invalid_request"));
     }
@@ -253,6 +254,16 @@ async fn key_material(
     consume(&mut tx, &d.verification_id).await?;
     // The code proves control of the address, so saying "no account" leaks nothing new.
     let a = account.ok_or_else(|| ApiError::new(404, "account_not_found"))?;
+    let mut bundle = a.bundle.clone().unwrap_or(Value::Null);
+    if recovery_only {
+        if bundle["recovery_wrapper"].is_null() {
+            return Err(ApiError::new(404, "no_recovery_key"));
+        }
+        if let Some(fields) = bundle.as_object_mut() {
+            fields.remove("master_wrapper");
+            fields.insert("prf_wrappers".into(), json!({}));
+        }
+    }
     let challenge = login_challenge(&mut tx, &a, Some("email_code")).await?;
     audit(&mut tx, &a.id, "email_code", "released", &h).await?;
     tx.commit().await?;
@@ -266,7 +277,7 @@ async fn key_material(
     )
     .await;
     Ok(Json(
-        json!({"challenge":challenge,"bundle":a.bundle,"revision":a.revision,"account":public(&a)}),
+        json!({"challenge":challenge,"bundle":bundle,"revision":a.revision,"account":public(&a)}),
     ))
 }
 

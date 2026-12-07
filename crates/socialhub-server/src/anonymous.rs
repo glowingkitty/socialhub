@@ -259,7 +259,7 @@ async fn upgrade(
     let mut tx = s.pool.begin().await?;
     let actor = sqlx::query_as::<_, Account>(
         "UPDATE accounts SET email=$2,username=$3,bundle=$4,revision=revision+1,
-                pq_identity=coalesce(pq_identity,$5),share_met_history=true
+                pq_identity=coalesce(pq_identity,$5),share_met_history=true,password_verifier=$6
          WHERE id=$1 AND email IS NULL RETURNING *",
     )
     .bind(&device.id)
@@ -267,6 +267,13 @@ async fn upgrade(
     .bind(&d_signup.username)
     .bind(&d_signup.bundle)
     .bind(d_signup.bundle.get("pq").filter(|v| v.is_object()))
+    .bind(
+        d_signup
+            .password_verifier
+            .as_deref()
+            .map(crate::login::verifier)
+            .transpose()?,
+    )
     .fetch_optional(&mut *tx)
     .await?
     .ok_or_else(|| ApiError::new(409, "already_has_account"))?;

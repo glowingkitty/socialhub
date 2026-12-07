@@ -94,6 +94,9 @@ impl<T: Transport> Client<T> {
         if let Some(reason) = reason {
             body["reason"] = json!(reason);
         }
+        if let Some(proof) = self.password_proof.take() {
+            body["password_verifier"] = json!(proof);
+        }
         let result = self.call("PUT", "/me/bundle", Some(body), BTreeMap::new())?;
         self.bundle = bundle;
         self.revision = result["revision"].clone();
@@ -140,11 +143,20 @@ impl<T: Transport> Client<T> {
         let master = unwrap(&bundle["recovery_wrapper"], &key, &bundle["account_id"])?;
         self.unlock(bundle, None, Some(&master))?;
         self.finish_challenge(email, &response["challenge"])?;
+        // Outside development the email code released only what the recovery key opens; the
+        // signed-in device now gets the whole bundle, so the update keeps passkey wrappers.
+        let me = self.get("/me")?;
+        if me["bundle"]["auth_public_key"] == self.bundle["auth_public_key"] {
+            self.bundle = me["bundle"].clone();
+            self.revision = me["revision"].clone();
+        }
         let mut next = self.bundle.clone();
-        next["master_wrapper"] = crypto(
+        let wrapped = crypto(
             json!({"key":self.master,"password":new_password,"context":purpose("master",json!({"account_id":self.account["id"]}))}),
-            "password_wrap",
+            "password_wrap_with_proof",
         )?;
+        next["master_wrapper"] = wrapped["wrapper"].clone();
+        self.password_proof = wrapped["proof"].as_str().map(str::to_owned);
         let new_key = decoded(&crypto(json!({}), "random_key")?["key"])?;
         next["recovery_wrapper"] = wrap(&self.master, &new_key, &self.account["id"])?;
         let mut result = self.update_bundle(next, Some("recovery"))?;

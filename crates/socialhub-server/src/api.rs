@@ -47,6 +47,9 @@ pub(crate) struct Signup {
     pub verification_id: String,
     pub code: String,
     pub bundle: Value,
+    /// Base64 login proof of the password (docs/specs/login.md); the server keeps its hash.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub password_verifier: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -63,6 +66,9 @@ struct BundleUpdate {
     /// `"recovery"`: the recovery key was just used; the update must replace it.
     #[serde(default)]
     reason: Option<String>,
+    /// The login proof for a new password wrapper (docs/specs/login.md).
+    #[serde(default)]
+    password_verifier: Option<String>,
 }
 #[derive(Deserialize)]
 struct People {
@@ -305,14 +311,52 @@ async fn email_request(
                 .fetch_one(&s.pool)
                 .await?;
         if existing {
-            return Err(ApiError::new(409, "email_already_registered"));
+            // Same answer as for a new address (docs/specs/login.md): the address gets a
+            // "you already have an account" email instead of a code, so the form doesn't
+            // reveal which addresses have accounts.
+            crate::security::rate_strict(&s, &crate::security::email_key(&email), 5).await?;
+            let subject = format!("{} sign-up", s.settings.product_name);
+            let body = format!(
+                "Someone tried to create a {} account with this email address. You already have an account: log in instead. If it wasn't you, ignore this email.",
+                s.settings.product_name
+            );
+            let id = uid();
+            deliver_email(
+                &s,
+                &email,
+                &subject,
+                &body,
+                &id,
+                json!({"email":email,"existing":true}),
+            )
+            .await?;
+            return Ok(Json(
+                json!({"verification_id": id, "delivery": delivery(&s)}),
+            ));
         }
     }
-    crate::security::rate_strict(&s, &crate::security::email_key(&email), 5).await?;
+    let id = issue_email_code(&s, &email, "verification").await?;
+    Ok(Json(
+        json!({"verification_id": id, "delivery": delivery(&s)}),
+    ))
+}
+
+fn delivery(s: &AppState) -> &'static str {
+    if s.settings.smtp_host.is_some() || s.settings.brevo_api_key.is_some() {
+        "email"
+    } else {
+        "development_mailbox"
+    }
+}
+
+/// Email a 6-digit, single-use, 10-minute code (signup, login on a new device, re-auth).
+/// At most 5 requests a minute and 5 live codes per address. Returns the verification id.
+pub(crate) async fn issue_email_code(s: &AppState, email: &str, kind: &str) -> Result<String> {
+    crate::security::rate_strict(s, &crate::security::email_key(email), 5).await?;
     let count: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM email_verifications WHERE email=$1 AND expires_at>now() AND NOT used",
     )
-    .bind(&email)
+    .bind(email)
     .fetch_one(&s.pool)
     .await?;
     if count >= 5 {
@@ -323,15 +367,15 @@ async fn email_request(
     let code = format!("{:06}", rand::thread_rng().gen_range(0..1_000_000));
     let verifier = hash(format!("{id}{code}").as_bytes());
     let mut tx = s.pool.begin().await?;
-    sqlx::query("INSERT INTO email_verifications(id,email,verifier,expires_at,attempts,used)VALUES($1,$2,$3,now()+interval '10 minutes',0,false)").bind(&id).bind(&email).bind(verifier).execute(&mut *tx).await?;
-    let subject = format!("{} verification code", s.settings.product_name);
+    sqlx::query("INSERT INTO email_verifications(id,email,verifier,expires_at,attempts,used)VALUES($1,$2,$3,now()+interval '10 minutes',0,false)").bind(&id).bind(email).bind(verifier).execute(&mut *tx).await?;
+    let subject = format!("{} {kind} code", s.settings.product_name);
     let body = format!(
-        "Your {} verification code: {code}\n\nIt expires in 10 minutes. If you did not request it, ignore this email.",
+        "Your {} {kind} code: {code}\n\nIt expires in 10 minutes. If you did not request it, ignore this email.",
         s.settings.product_name
     );
     deliver_email(
-        &s,
-        &email,
+        s,
+        email,
         &subject,
         &body,
         &id,
@@ -339,12 +383,7 @@ async fn email_request(
     )
     .await?;
     tx.commit().await?;
-    let delivery = if s.settings.smtp_host.is_some() || s.settings.brevo_api_key.is_some() {
-        "email"
-    } else {
-        "development_mailbox"
-    };
-    Ok(Json(json!({"verification_id": id, "delivery": delivery})))
+    Ok(id)
 }
 /// Send one plain-text email through Brevo, SMTP, or (development only) the local mailbox, where
 /// `mailbox` is written as the file `<id>` instead.
@@ -591,7 +630,12 @@ async fn signup(
     }
     crate::key_release::consume(&mut tx, &d.verification_id).await?;
     crate::key_release::succeed(&s, &crate::key_release::email_key(&email)).await?;
-    let a=sqlx::query_as::<_,Account>("INSERT INTO accounts(id,email,username,bundle,auth_public_key,signing_public_key,receiving_public_key,synthetic,pq_identity)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *").bind(string(&d.bundle,"account_id")?).bind(&email).bind(d.username).bind(&d.bundle).bind(string(&d.bundle,"auth_public_key")?).bind(string(&d.bundle,"signing_public_key")?).bind(string(&d.bundle,"receiving_public_key")?).bind(crate::test_accounts::at_creation(&s, &headers, Some(&email))).bind(d.bundle.get("pq").filter(|v| v.is_object())).fetch_one(&mut *tx).await?;
+    let verifier = d
+        .password_verifier
+        .as_deref()
+        .map(crate::login::verifier)
+        .transpose()?;
+    let a=sqlx::query_as::<_,Account>("INSERT INTO accounts(id,email,username,bundle,auth_public_key,signing_public_key,receiving_public_key,synthetic,pq_identity,password_verifier)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING *").bind(string(&d.bundle,"account_id")?).bind(&email).bind(d.username).bind(&d.bundle).bind(string(&d.bundle,"auth_public_key")?).bind(string(&d.bundle,"signing_public_key")?).bind(string(&d.bundle,"receiving_public_key")?).bind(crate::test_accounts::at_creation(&s, &headers, Some(&email))).bind(d.bundle.get("pq").filter(|v| v.is_object())).bind(verifier).fetch_one(&mut *tx).await?;
     // The email was just verified: the launch promo goes to the first signups.
     crate::quota::grant_launch_promo(&mut tx, &s, &a.id).await?;
     let token = crate::account_security::issue(
@@ -607,7 +651,21 @@ async fn signup(
         json!({"token":token,"account":public(&a),"revision":a.revision}),
     ))
 }
-async fn challenge(State(s): State<AppState>, ApiJson(d): ApiJson<Email>) -> Result<Json<Value>> {
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ChallengeRequest {
+    email: String,
+    /// The device already holds the account's keys: it names the auth key it will sign with.
+    #[serde(default)]
+    auth_public_key: Option<String>,
+}
+/// Session renewal for a device that already has the account's keys. An unknown address and a
+/// key that doesn't match get the same `401` (docs/specs/login.md, no account enumeration);
+/// new devices log in through `/auth/login/*`, passkeys or pairing.
+async fn challenge(
+    State(s): State<AppState>,
+    ApiJson(d): ApiJson<ChallengeRequest>,
+) -> Result<Json<Value>> {
     if !(3..=254).contains(&d.email.len()) {
         return Err(ApiError::invalid("invalid_request"));
     }
@@ -617,6 +675,11 @@ async fn challenge(State(s): State<AppState>, ApiJson(d): ApiJson<Email>) -> Res
         .bind(email)
         .fetch_optional(&s.pool)
         .await?
+        .filter(|a| {
+            use subtle::ConstantTimeEq;
+            let key = d.auth_public_key.as_deref().unwrap_or("");
+            bool::from(a.auth_public_key.as_bytes().ct_eq(key.as_bytes()))
+        })
         .ok_or_else(|| ApiError::new(401, "authentication_required"))?;
     crate::key_release::check(&s, &crate::key_release::login_key(&a.id)).await?;
     let challenge =
@@ -667,9 +730,6 @@ async fn finish(
     // A challenge from a key-material release (email or authenticator code) or a device link
     // approved by a signed-in device is a strong sign-in; otherwise it renews with keys only.
     let via = payload["via"].as_str().map(str::to_owned);
-    if via.as_deref() == Some("app_review") && !s.settings.app_review_login {
-        return Err(ApiError::new(403, "invalid_challenge"));
-    }
     let paired = crate::pairing::approved_for(&mut tx, &a.id, &h).await?;
     let login = match (via.as_deref(), paired) {
         (Some(method), _) => crate::account_security::Login::Strong(method),
@@ -758,10 +818,19 @@ async fn bundle(
         &d.signature,
     )?;
     let added_pq = a.pq_identity.is_none() && pq.is_some();
-    sqlx::query("UPDATE accounts SET bundle=$1,revision=revision+1,pq_identity=coalesce(pq_identity,$3) WHERE id=$2")
+    // A new password wrapper replaces the password check with it (none sent: the account
+    // falls back to the legacy path until the next password login stores one).
+    let new_password = old["master_wrapper"] != d.bundle["master_wrapper"];
+    let verifier = match (&d.password_verifier, new_password) {
+        (Some(proof), true) => Some(crate::login::verifier(proof)?),
+        _ => None,
+    };
+    sqlx::query("UPDATE accounts SET bundle=$1,revision=revision+1,pq_identity=coalesce(pq_identity,$3),password_verifier=CASE WHEN $4 THEN $5 ELSE password_verifier END WHERE id=$2")
         .bind(d.bundle)
         .bind(&a.id)
         .bind(pq)
+        .bind(new_password)
+        .bind(verifier)
         .execute(&mut *tx)
         .await?;
     if added_pq {

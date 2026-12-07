@@ -84,6 +84,7 @@ pub async fn stale(s: &AppState, hours: i64, limit: i64) -> Result<Vec<(String, 
     Ok(sqlx::query_as(
         "SELECT id, email FROM accounts
           WHERE synthetic AND created_at < now() - make_interval(hours => $1::int)
+            AND expires_at IS NULL
             AND (email IS NULL OR NOT lower(email) = ANY($2))
           ORDER BY created_at LIMIT $3",
     )
@@ -96,6 +97,22 @@ pub async fn stale(s: &AppState, hours: i64, limit: i64) -> Result<Vec<(String, 
 
 /// Erase test accounts older than `hours` with the full account erasure ("Delete account":
 /// profile, pictures, posts, media, chats, connections, requests, keys).
+/// Demo accounts with an expiry (the TestFlight review accounts, 21 days after creation;
+/// `staging_review_fixture`) are fully erased once it has passed, permanent list or not.
+pub async fn expire_demo_accounts(s: &AppState, limit: i64) -> Result<Vec<String>> {
+    let ids: Vec<String> = sqlx::query_scalar(
+        "SELECT id FROM accounts WHERE expires_at IS NOT NULL AND expires_at < now()
+          ORDER BY expires_at LIMIT $1",
+    )
+    .bind(limit)
+    .fetch_all(&s.pool)
+    .await?;
+    for id in &ids {
+        crate::privacy::erase(s, id).await?;
+    }
+    Ok(ids)
+}
+
 pub async fn sweep(s: &AppState, hours: i64, limit: i64, dry_run: bool) -> Result<Vec<Value>> {
     flag_permanent(s).await?;
     let mut out = Vec::new();
