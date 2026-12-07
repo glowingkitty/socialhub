@@ -136,6 +136,8 @@ struct OpenedCard {
     meeting_place: Value,
     /// When the sender last set or edited the place (ms); `None` from older apps.
     meeting_place_at: Option<u64>,
+    /// The sender's home address, when they let this account see it (`crate::home_address`).
+    home: Option<Value>,
 }
 
 /// The card plaintext without the connection-only extras: the username when the person has one
@@ -266,6 +268,8 @@ impl<T: Transport> Client<T> {
         }
         self.device_healed = true;
         self.state["meeting_places_due"] = json!(true);
+        // An address the private profile still carries (before 7 Dec 2026) moves to its record.
+        let _ = self.migrate_home_address();
         if !self.is_anonymous() {
             let _ = self.refresh_pq_vault();
             // The server's current private picture and background decide, not just whether
@@ -376,6 +380,16 @@ impl<T: Transport> Client<T> {
         if self.state["cards_sent"][peer_id].as_u64() == Some(version) {
             return Ok(false);
         }
+        // A card about to carry the home address is sealed from a fresh record and
+        // close-friends list (checked within the last few seconds), so another device's
+        // demotion or narrower visibility is never undone. A fresh check may bump the version.
+        let connected = self.active_connection_ids().iter().any(|id| id == peer_id);
+        if connected && self.home_for_peer(peer_id).is_some() {
+            self.refresh_home_card(crate::home_address::CARD_CHECK_MS)?;
+        }
+        let Some(version) = self.state["profile"]["version"].as_u64() else {
+            return Ok(false);
+        };
         let username = self.state["profile"]["username"]
             .as_str()
             .map(str::to_owned);
@@ -413,6 +427,9 @@ impl<T: Transport> Client<T> {
             if let Some(at) = self.state["meeting_places_at"][peer_id].as_u64() {
                 plain["meeting_place_at"] = json!(at);
             }
+            // Every connection's card has this field at one size; only those allowed to see
+            // the address find it inside.
+            plain["home"] = crate::home_address::card_home(self.home_for_peer(peer_id).as_ref())?;
         }
         if shared {
             // Connections can refresh the private profile (docs/specs/private-profile.md).
@@ -507,9 +524,23 @@ impl<T: Transport> Client<T> {
             if self.bump_version_on_connection_change()? {
                 self.state["audiences_due"] = json!(true);
             }
-            for peer in peers {
-                // One unreachable peer (e.g. a deleted account) must not block the others.
-                let _ = self.publish_peer_card(&peer);
+            // Cards about to go out are sealed from a fresh home address record and
+            // close-friends list (another device may have changed them); otherwise they are
+            // checked once a minute. Without a fresh copy, no card goes out this round.
+            let version = self.state["profile"]["version"].as_u64();
+            let due = peers
+                .iter()
+                .any(|p| self.state["cards_sent"][p].as_u64() != version);
+            let max_age = if due {
+                crate::home_address::CARD_CHECK_MS
+            } else {
+                crate::home_address::SYNC_INTERVAL_MS
+            };
+            if self.refresh_home_card(max_age).is_ok() {
+                for peer in peers {
+                    // One unreachable peer (e.g. a deleted account) must not block the others.
+                    let _ = self.publish_peer_card(&peer);
+                }
             }
         }
         self.heal_audiences();
@@ -529,6 +560,7 @@ impl<T: Transport> Client<T> {
                 profile_key,
                 meeting_place,
                 meeting_place_at,
+                home,
             }) = self.open_peer_card(&me, &from, &card["packet"])
             {
                 self.peer_card_profile_key(&from, &profile_key);
@@ -540,12 +572,22 @@ impl<T: Transport> Client<T> {
                     "peer_backgrounds",
                     "peer_history",
                     "peer_meeting_places",
+                    "peer_home_addresses",
                 ] {
                     if !self.state[key].is_object() {
                         self.state[key] = json!({});
                     }
                 }
                 self.state["peer_names"][&from] = json!(name);
+                // The latest card decides: one without the address (demoted, cleared, or the
+                // visibility narrowed) removes it.
+                let homes = self.state["peer_home_addresses"]
+                    .as_object_mut()
+                    .context("invalid_state")?;
+                match home {
+                    Some(h) => homes.insert(from.clone(), h),
+                    None => homes.remove(&from),
+                };
                 let private_names = self.state["peer_private_names"]
                     .as_object_mut()
                     .context("invalid_state")?;
@@ -719,7 +761,31 @@ impl<T: Transport> Client<T> {
                 Value::Null
             },
             meeting_place_at: plain["meeting_place_at"].as_u64(),
+            home: crate::home_address::open_card_home(&plain["home"]),
         })
+    }
+
+    /// The home address (stored form) an active connection sent in its last card, or `null`.
+    pub fn peer_home_address(&self, peer_id: &str) -> Value {
+        if !self.active_connection_ids().iter().any(|id| id == peer_id) {
+            return Value::Null;
+        }
+        self.state["peer_home_addresses"][peer_id].clone()
+    }
+
+    /// Home addresses active connections let this account see, by peer id (display form:
+    /// decimal `latitude`/`longitude`). Only what their latest cards carry.
+    pub fn peer_home_addresses(&self) -> Value {
+        let map: Map<String, Value> = self
+            .active_connection_ids()
+            .into_iter()
+            .filter_map(|id| {
+                let home = &self.state["peer_home_addresses"][&id];
+                home.is_object()
+                    .then(|| (id.clone(), crate::contact_model::place_view(home)))
+            })
+            .collect();
+        Value::Object(map)
     }
 
     /// Private names received in peer cards (connections only), by peer id. Connected people

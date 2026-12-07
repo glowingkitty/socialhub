@@ -26,6 +26,8 @@ impl<T: Transport> Client<T> {
         let contacts = self.contacts_list().unwrap_or_else(|_| json!([]));
         let peer_names = self.peer_names();
         let peer_private_names = self.peer_private_names();
+        let peer_home_addresses = self.peer_home_addresses();
+        let home_address = self.home_address_view();
         let mut posts = vec![];
         let (mut events, mut projects) = (json!([]), json!([]));
         if !self.is_anonymous() {
@@ -53,7 +55,7 @@ impl<T: Transport> Client<T> {
         }
         Ok(json!({
             "server": server,
-            "decrypted": {"contacts": contacts, "peer_names": peer_names, "peer_private_names": peer_private_names, "posts": posts, "events": events, "projects": projects, "chats": chats},
+            "decrypted": {"contacts": contacts, "peer_names": peer_names, "peer_private_names": peer_private_names, "peer_home_addresses": peer_home_addresses, "home_address": home_address, "posts": posts, "events": events, "projects": projects, "chats": chats},
             "deleted_peers": self.state["deleted_peers"].clone(),
         }))
     }
@@ -114,7 +116,7 @@ impl<T: Transport> Client<T> {
             if let Some(peers) = self.state["peers"].as_object_mut() {
                 peers.remove(id);
             }
-            for key in ["peer_names", "peer_private_names"] {
+            for key in ["peer_names", "peer_private_names", "peer_home_addresses"] {
                 if let Some(names) = self.state[key].as_object_mut() {
                     names.remove(id);
                 }

@@ -153,6 +153,10 @@ earlier posts" on (it kept the guest's off before; migration 0052 heals those ac
   connected through `previous`: the previous version's key sealed under the new one (history
   chain, on unless the promotion was made without history). A demoted friend never receives
   the new key.
+- The list also decides who sees a home address set to close friends only
+  (docs/specs/private-profile.md, "Home address and who sees it"): a promotion or demotion then
+  sends every connection a new peer card, each with an equally sized `home` field, so the cards
+  reveal no more than the key packets do.
 
 ### Removal and rotation
 

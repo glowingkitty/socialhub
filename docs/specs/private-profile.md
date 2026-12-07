@@ -11,8 +11,9 @@ ops in `crates/socialhub-web-core/src/lib.rs` (also used by `socialhub-apple-cor
 
 Each person can share a private profile with the people who scan their connection QR code:
 photo, name, username, the messengers they want to share (Signal, Telegram, Instagram,
-WhatsApp, other links, in the contact model's account shape), phone, email, home city, home
-address and a short note. After a scan, the scanner's app fetches and decrypts it and prefills
+WhatsApp, other links, in the contact model's account shape), phone, email, home city and a
+short note. The home address is not part of it (7 Dec 2026): it has its own record and reaches
+only the connections allowed to see it (see "Home address and who sees it"). After a scan, the scanner's app fetches and decrypts it and prefills
 the new contact. Every field is optional. The owner chooses which fields to include from
 **About me → Ways to reach me**.
 
@@ -69,17 +70,20 @@ serve an older version of the same owner (rollback); readers cannot tell.
 | `phone` | contact phone rule (≤ 40, digits and ` +-().`) |
 | `email` | text, ≤ 254 |
 | `home_city` | a contact place `{"name", "lat_e6"?, "lon_e6"?, "source"?}` |
-| `home_address` | the contact `home_address` place (`label`, optional `street`, `housenumber`, `postcode`, `city`, `country`, coordinates) |
 | `note` | text, ≤ 2,000 characters |
 | `interests` | private interests `{"ids":[…],"custom":[…]}`: ≤ 30 unique ids `[a-z0-9_]{2,40}`, ≤ 5 custom tags by the tag rule (docs/specs/interests.md), unique by folded text; empty sets are dropped |
 | `story` | the About me story's private items (below): ≤ 12, each `{"id", "kind", …, "after"?}`; an empty list is dropped |
 
 ## Ops (web worker and Apple bridge)
 
-- `profile {}` → `{"username", "shared":{…}, "shared_version":n|null, "shared_published":bool}`
-  (no key, no network).
+- `profile {}` → `{"username", "shared":{…}, "shared_version":n|null, "shared_published":bool,
+  "home_address":{"address","visibility"}}` (no key; the own row and the home address record
+  are re-checked at most once a minute). `shared.home_address` mirrors the own address (stored
+  form) for apps written before 7 Dec 2026; it is never published with the shared fields.
 - `profile_shared_set {"shared":{…}}` → same as `profile`. Online: fetches the own row first,
   then publishes a new version. An offline guest stores it and publishes with the next code.
+  A `home_address` in `shared` (older apps) is saved to the home address record instead,
+  keeping its visibility (`account_required` for a guest, `offline` without a session).
 - `connection_code {}` → `{"token","expires_at","refresh_in_ms","grace_seconds","profile_key"}`.
   `profile_key` is `K` as unpadded base64url (43 characters). The own row is re-checked at most
   once a minute so a key rotated on another device reaches this device's QR code. If the
@@ -90,7 +94,8 @@ serve an older version of the same owner (rollback); readers cannot tell.
   expired code), `409: connection_code_used`, `404: private_profile_missing` (nothing
   published), `private_profile_undecryptable`, `429: profile_rate_limited`.
 - `private_profile_refresh {"peer_id"}` → same result, with the key kept from a scan or a peer
-  card. Errors: `no_profile_key`, `403: private_profile_not_allowed` (no connection or pending
+  card; for a connection that lets this account see their home address, also `home_address`
+  (display form) and `shared.home_address` (stored form) from their last peer card. Errors: `no_profile_key`, `403: private_profile_not_allowed` (no connection or pending
   request), `private_profile_undecryptable` (the owner rotated; wait for the next peer card).
 - `profile_key_rotate {}` → `{"profile_key","version"}`; then syncs peer cards so active
   connections get the new key.
@@ -306,6 +311,60 @@ updates the contact (`contacts_changed: true` tells the apps to reload contacts)
 the contact's place is shared with the person. Places saved on contacts before a device ran this
 version stay private notes until edited. Code: `peer_cards.rs` (`merge_meeting_place`),
 `meeting_places.rs`.
+
+## Home address and who sees it
+
+Owner decision, Marco, 7 Dec 2026. A person may add their home address and choose who sees it:
+**close friends** (`close_friends`, the default) or **everyone I've met** (`met`). It is never
+public: never in the private profile (whose key travels in the QR code and to every
+connection), the QR code, profile links, share links or the public profile. Before this the
+address was a shared field, so everyone who scanned the QR code or was connected could read
+it; the web app only hid it by the *viewer's* own labels, which protected nothing.
+
+- **Storage and own devices**: one owner record, purpose `home_address` (allowlisted by the
+  server), sealed with the master key like the close-friends list, plaintext
+  `{"v":1,"address":<place>|null,"visibility":"close_friends"|"met","pad":"  …"}` padded to
+  exactly 1 KiB. Every device of the account reads the same record (`home_address` op, and at
+  most once a minute with `profile` and card syncs). Guests have no owner records and cannot
+  set one.
+- **The place**: the contact model's `home_address` place (`label` required, optional
+  `street`, `housenumber`, `postcode`, `city`, `country`, `source`, coordinates). Input takes
+  stored micro-degrees (`lat_e6`/`lon_e6`) or decimal `latitude`/`longitude`; ops return the
+  display form (decimal degrees). At most 900 bytes as canonical JSON
+  (`home_address_too_large`).
+- **Delivery**: only in the end-to-end encrypted pairwise peer card, only to active
+  connections. Every connection's card carries a `home` field of exactly 1 KiB
+  (`{"address":<place>|null,"pad":"  …"}`): the address when the connection may see it
+  (visibility `met`, or `close_friends` and they are on the close-friends list), else `null`.
+  Cards to close friends and to other connections are therefore the same size, and the server
+  learns nothing about close-friend status. Pending-request peers and people writing through a
+  profile link get no `home` field at all.
+- **Changes**: setting or clearing the address, changing its visibility or changing the
+  close-friends list (while the address goes to close friends) bumps the card version, so every
+  connection gets a new card at once (a single changed card would point at who was promoted or
+  demoted). A demoted friend's next card has no address and their app removes the one it held.
+  Before a card that carries the address is sealed, the device re-reads the record and the
+  close-friends list (checked within the last 5 seconds), so another device's demotion or
+  narrower visibility is never undone by a stale copy; other devices' changes are picked up at
+  most a minute later by the card sync. What a person already saw stays with them.
+- **Reader side**: the address from the latest card per connection
+  (`peer_home_addresses`, cleared when a newer card has none) appears as
+  `peer.home_address` in `connections` rows, as `home_addresses` `{peer_id: place}` in
+  `peer_cards_sync`, and in `private_profile_refresh`. Disconnected people drop out of all three.
+- **Migration**: an address in the own private profile (published by an older app) moves into
+  the record with visibility `close_friends` (unless the record exists), and the private profile
+  is republished without it; readers already drop `home_address` from any private profile
+  version they open. Runs on the first card sync of an app start.
+- **Ops**:
+  - `home_address {}` → `{"address": <place, display form> | null, "visibility":
+    "close_friends" | "met"}`, read fresh from the record.
+  - `home_address_set {"address": <place> | null, "visibility"?: "close_friends" | "met"}` →
+    same shape. A missing visibility means `close_friends`. Then syncs peer cards. Errors:
+    `invalid_home_address`, `invalid_coordinates`, `home_address_too_large`,
+    `invalid_home_address_visibility`, `account_required` (guest), `offline`.
+- **Limits**: the peer card cap (`peer_card_bytes`) is 16 KiB to fit the padded field.
+- Code: `crates/socialhub-client-core/src/home_address.rs`, `peer_cards.rs`; tests: unit tests
+  in `home_address.rs` and `private_profile.rs`, `crates/socialhub-server/tests/home_address.rs`.
 
 ## Revocation
 

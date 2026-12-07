@@ -124,6 +124,8 @@ impl<T: Transport> Client<T> {
         // A promotion adds someone and a demotion must exclude someone: both rotate, the same
         // way. The chain only helps current members (a demoted friend never gets the new key).
         self.save_close_friends(&members)?;
+        // A home address for close friends only: every connection gets a new card.
+        self.home_card_changed()?;
         self.rotate(&["close"], history)?;
         self.share_audiences_with(false)
     }

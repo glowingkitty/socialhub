@@ -169,9 +169,10 @@ pub struct Limits {
     /// travel inline.
     pub guest_message_bytes: usize,
     pub account_message_bytes: usize,
-    /// Largest signed peer card (canonical JSON bytes). 8 KiB fits a 40-character name plus the
-    /// largest padded mutual-connection hint list (224 hints, about 5.5 KiB in total), well
-    /// under the 16 KiB guest message cap.
+    /// Largest signed peer card (canonical JSON bytes). 16 KiB fits the names, the largest padded
+    /// mutual-connection hint list (224 hints, about 5.5 KiB in total), the private picture and
+    /// background manifests, where we met and the padded home address field (1 KiB before
+    /// encryption, about 1.8 KiB in the packet; docs/specs/private-profile.md).
     pub peer_card_bytes: usize,
     /// Largest signed private profile packet (canonical JSON bytes). 112 KiB fits the client's
     /// 72 KiB padded plaintext (a 48 KiB photo, messengers, address, note) after base64.
@@ -517,7 +518,7 @@ impl Default for Limits {
             },
             guest_message_bytes: 16 * 1024,
             account_message_bytes: 256_000,
-            peer_card_bytes: 12288,
+            peer_card_bytes: 16 * 1024,
             private_profile_bytes: 112 * 1024,
             guest_daily_connections: 20,
             guest_daily_call_minutes: 30,

@@ -91,8 +91,12 @@ fn private_profile_is_ciphertext_and_needs_a_valid_code_and_the_key() {
         "ari.signal.handle"
     );
     assert_eq!(profile["shared"]["phone"], "+49 30 5550123");
+    // The home address went to its own record (close friends by default), never to the
+    // private profile anyone with the QR key reads (docs/specs/private-profile.md).
+    assert!(profile["shared"].get("home_address").is_none(), "{profile}");
+    assert_eq!(view["home_address"]["visibility"], "close_friends");
     assert_eq!(
-        profile["shared"]["home_address"]["label"],
+        view["home_address"]["address"]["label"],
         "Privatestreet 9, Hometownville"
     );
 
