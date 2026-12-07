@@ -95,7 +95,8 @@ export function dismissCard() {
 /** Chats banner: shown while asked, not granted and not closed. */
 export function showsAskBanner() {
   const permission = askPermissionState();
-  return !!permission && banner(permission, notificationAsk.state);
+  // Not beside the card it follows from (the state counts as asked once the card shows).
+  return !!permission && !notificationAsk.card && banner(permission, notificationAsk.state);
 }
 
 /** The banner's "Turn on": the same action as the reminder card's primary. */
