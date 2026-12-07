@@ -35,7 +35,7 @@ pub struct Settings {
     pub signup_cap: Option<u64>,
     pub authenticator_key: Option<String>,
     pub app_review_login: bool,
-    pub app_review_code: Option<crate::authenticator::ReviewCode>,
+    pub app_review_code_hash: Option<crate::authenticator::ReviewCodeHash>,
     /// Secret for keyed hashes (HMAC-SHA256) of emails, IP addresses and the social graph's
     /// followers (`SOCIALHUB_IDENTIFIER_KEY`, from Vault; at least 32 characters). Without it a
     /// database copy could be matched against known emails or ids by hashing them.
@@ -108,7 +108,7 @@ impl Default for Settings {
             signup_cap: None,
             authenticator_key: None,
             app_review_login: false,
-            app_review_code: None,
+            app_review_code_hash: None,
             identifier_key: None,
             product_name: "SocialHub".into(),
             web_url: None,
@@ -149,7 +149,7 @@ impl Settings {
                     )),
                     "smtp_port" | "anonymous_pow_bits" => serde_json::from_str(&v)?,
                     // Empty means unset (the staging compose file passes them through).
-                    "signup_cap" | "signup_email_domain" | "app_review_code"
+                    "signup_cap" | "signup_email_domain" | "app_review_code_hash"
                         if v.trim().is_empty() =>
                     {
                         continue
@@ -286,8 +286,8 @@ impl Settings {
             "SOCIALHUB_TEST_ACCOUNT_SECRET must be at least 32 visible ASCII characters"
         );
         anyhow::ensure!(
-            !self.app_review_login || self.app_review_code.is_some(),
-            "SOCIALHUB_APP_REVIEW_LOGIN requires a six-digit SOCIALHUB_APP_REVIEW_CODE"
+            !self.app_review_login || self.app_review_code_hash.is_some(),
+            "SOCIALHUB_APP_REVIEW_LOGIN requires SOCIALHUB_APP_REVIEW_CODE_HASH"
         );
         if self.beta_media_exception() {
             anyhow::ensure!(

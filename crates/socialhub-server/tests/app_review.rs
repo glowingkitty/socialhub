@@ -2,14 +2,27 @@ mod common;
 
 use common::*;
 use serde_json::json;
-use socialhub_server::authenticator::{ReviewCode, REVIEW_EMAIL};
+use socialhub_server::authenticator::{ReviewCodeHash, REVIEW_EMAIL};
 
 const TEST_CODE: &str = "012345";
 
 fn settings(enabled: bool) -> System {
     System::configured(|s| {
         s.app_review_login = enabled;
-        s.app_review_code = Some(ReviewCode::try_from(TEST_CODE.to_owned()).unwrap());
+        let salt = [42; 16];
+        let mut digest = [0; 32];
+        openssl::pkcs5::pbkdf2_hmac(
+            TEST_CODE.as_bytes(),
+            &salt,
+            600_000,
+            openssl::hash::MessageDigest::sha256(),
+            &mut digest,
+        )
+        .unwrap();
+        s.app_review_code_hash = Some(
+            ReviewCodeHash::try_from(format!("{}:{}", hex::encode(salt), hex::encode(digest)))
+                .unwrap(),
+        );
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
     })
 }

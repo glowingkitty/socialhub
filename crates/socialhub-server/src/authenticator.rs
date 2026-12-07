@@ -29,21 +29,47 @@ pub const REVIEW_EMAIL: &str = "appreview@socialhub.glowingkitty.com";
 
 #[derive(Clone, Deserialize)]
 #[serde(try_from = "String")]
-pub struct ReviewCode(String);
+pub struct ReviewCodeHash {
+    salt: [u8; 16],
+    digest: [u8; 32],
+}
 
-impl TryFrom<String> for ReviewCode {
+impl TryFrom<String> for ReviewCodeHash {
     type Error = &'static str;
 
     fn try_from(value: String) -> std::result::Result<Self, Self::Error> {
-        if value.len() == 6 && value.bytes().all(|b| b.is_ascii_digit()) {
-            Ok(Self(value))
-        } else {
-            Err("SOCIALHUB_APP_REVIEW_CODE must be six ASCII digits")
-        }
+        const INVALID: &str =
+            "SOCIALHUB_APP_REVIEW_CODE_HASH must be a 16-byte salt and a 32-byte digest in hex";
+        let (salt, digest) = value.split_once(':').ok_or(INVALID)?;
+        let mut verifier = Self {
+            salt: [0; 16],
+            digest: [0; 32],
+        };
+        hex::decode_to_slice(salt, &mut verifier.salt).map_err(|_| INVALID)?;
+        hex::decode_to_slice(digest, &mut verifier.digest).map_err(|_| INVALID)?;
+        Ok(verifier)
     }
 }
 
-impl std::fmt::Debug for ReviewCode {
+impl ReviewCodeHash {
+    fn accepts(&self, code: &str) -> Result<bool> {
+        if code.len() != 6 || !code.bytes().all(|b| b.is_ascii_digit()) {
+            return Ok(false);
+        }
+        let mut digest = [0; 32];
+        openssl::pkcs5::pbkdf2_hmac(
+            code.as_bytes(),
+            &self.salt,
+            600_000,
+            MessageDigest::sha256(),
+            &mut digest,
+        )
+        .map_err(|_| ApiError::unavailable())?;
+        Ok(bool::from(self.digest.ct_eq(&digest)))
+    }
+}
+
+impl std::fmt::Debug for ReviewCodeHash {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("[redacted]")
     }
@@ -222,7 +248,7 @@ async fn material(
     let limit = format!("authenticator-login:{}", crate::security::email_key(&email));
     let review = state
         .settings
-        .app_review_code
+        .app_review_code_hash
         .as_ref()
         .filter(|_| state.settings.app_review_login && email == REVIEW_EMAIL);
     if review.is_some() {
@@ -243,10 +269,7 @@ async fn material(
     // The fixed code has no path through signup, reauthentication or account deletion.
     let (method, accepted) =
         if let Some(review) = review.filter(|_| account.synthetic && !account.anonymous()) {
-            (
-                "app_review",
-                bool::from(review.0.as_bytes().ct_eq(body.code.as_bytes())),
-            )
+            ("app_review", review.accepts(&body.code)?)
         } else {
             (
                 "authenticator",

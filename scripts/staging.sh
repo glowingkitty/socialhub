@@ -11,7 +11,7 @@ case "${2:-}" in
   build) command=(build "${@:3}") ;;
   migrate) command=(run --rm --no-deps migrate) ;;
   deploy) command=(up -d --no-build "${@:3}") ;;
-  review-seed|review-reset)
+  review-seed|review-reset|review-verify)
     command=(run --rm -T --no-deps review-device "${2#review-}") ;;
   review-device) command=(up -d --no-build --no-deps review-device) ;;
   review-stop) command=(stop review-device) ;;
@@ -71,10 +71,7 @@ if ! docker exec -i -e VAULT_ADDR=http://127.0.0.1:8200 "$vault_container" sh -c
       SOCIALHUB_TELEGRAM_BOT_TOKEN: "telegram_bot_token",
       SOCIALHUB_APNS_KEY_ID: "apns_key_id",
       SOCIALHUB_APNS_TEAM_ID: "apns_team_id",
-      SOCIALHUB_TEST_ACCOUNT_SECRET: "test_account_secret",
-      SOCIALHUB_APP_REVIEW_CODE: "app_review_code",
-      SOCIALHUB_APP_REVIEW_PASSWORD: "app_review_password",
-      SOCIALHUB_APP_REVIEW_CONTACT_PASSWORD: "app_review_contact_password"
+      SOCIALHUB_TEST_ACCOUNT_SECRET: "test_account_secret"
     } | to_entries[]
     | .key as $name | $data[.value] as $value
     | select(($value | type) == "string" and ($value | length) > 0
@@ -111,5 +108,5 @@ if [[ -n "$apns_ref" ]] && ! grep -q '^SOCIALHUB_APNS_KEY=' "$secrets"; then
   unset apns_pem
 fi
 
-unset POSTGRES_PASSWORD SOCIALHUB_S3_ACCESS_KEY SOCIALHUB_S3_SECRET_KEY SOCIALHUB_BREVO_API_KEY SOCIALHUB_IDENTIFIER_KEY SOCIALHUB_ADMIN_EMAIL SOCIALHUB_TYPESAFE_API_KEY SOCIALHUB_SIGHTENGINE_API_USER SOCIALHUB_SIGHTENGINE_API_SECRET SOCIALHUB_PHOTODNA_KEY SOCIALHUB_ARACHNID_USER SOCIALHUB_ARACHNID_TOKEN SOCIALHUB_TELEGRAM_BOT_TOKEN SOCIALHUB_APNS_KEY SOCIALHUB_APNS_KEY_ID SOCIALHUB_APNS_TEAM_ID SOCIALHUB_TEST_ACCOUNT_SECRET SOCIALHUB_APP_REVIEW_CODE SOCIALHUB_APP_REVIEW_PASSWORD SOCIALHUB_APP_REVIEW_CONTACT_PASSWORD
+unset POSTGRES_PASSWORD SOCIALHUB_S3_ACCESS_KEY SOCIALHUB_S3_SECRET_KEY SOCIALHUB_BREVO_API_KEY SOCIALHUB_IDENTIFIER_KEY SOCIALHUB_ADMIN_EMAIL SOCIALHUB_TYPESAFE_API_KEY SOCIALHUB_SIGHTENGINE_API_USER SOCIALHUB_SIGHTENGINE_API_SECRET SOCIALHUB_PHOTODNA_KEY SOCIALHUB_ARACHNID_USER SOCIALHUB_ARACHNID_TOKEN SOCIALHUB_TELEGRAM_BOT_TOKEN SOCIALHUB_APNS_KEY SOCIALHUB_APNS_KEY_ID SOCIALHUB_APNS_TEAM_ID SOCIALHUB_TEST_ACCOUNT_SECRET SOCIALHUB_APP_REVIEW_CODE_HASH SOCIALHUB_APP_REVIEW_PASSWORD
 docker compose --env-file "$config" --env-file "$secrets" -f "$root/compose.staging.yaml" "${command[@]}"
