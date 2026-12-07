@@ -88,13 +88,13 @@ fn priority_reasons_are_accepted_go_first_and_are_never_dismissed_by_the_model()
     // but a person decides (the report stays open, the reporter is told so).
     let post = id(&alice.post("a photo from last night", "met", None).unwrap());
     let r = bob
-        .report_post_as(&post, "intimate_image", "", true)
+        .report_post_as(&post, "intimate_image", "", false)
         .unwrap();
     assert_eq!(r["result"], "review", "{r}");
     assert_eq!(report_status(&s, &r), "open");
     // Reporting it again gives the same answer.
     let again = bob
-        .report_post_as(&post, "intimate_image", "", true)
+        .report_post_as(&post, "intimate_image", "", false)
         .unwrap();
     assert_eq!(again["result"], "review");
     assert_eq!(again["stored"], true);

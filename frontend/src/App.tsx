@@ -33,7 +33,11 @@ import type { Section } from "#lib/types";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { AccountGate as RealAccountGate } from "socialhub-real-entry";
 import { LegalPage, LEGAL_TITLE, legalDocFromPath } from "#lib/legal/LegalDocument";
+import { RemovalRequestPage } from "#lib/components/RemovalRequestForm";
+import { REMOVAL_REQUEST_PATH } from "#lib/report-reasons";
+import { backend } from "#lib/backend";
 import "./App.css";
+const removalPage = (pathname: string) => pathname.replace(/\/$/, "") === REMOVAL_REQUEST_PATH;
 const Preview = lazy(() => import("./Preview"));
 const PreviewLibrary = lazy(() => import("./PreviewLibrary"));
 const Artboards = lazy(() => import("./Artboards"));
@@ -219,13 +223,17 @@ export default function App() {
   useEffect(() => {
     const legal = legalDocFromPath(page.url.pathname);
     if (legal) document.title = `${LEGAL_TITLE[legal]} · SocialHub`;
+    else if (removalPage(page.url.pathname)) document.title = "Request removal of content · SocialHub";
     else if (!page.url.pathname.startsWith("/dev/"))
       document.title = `${section[0].toUpperCase() + section.slice(1).replace("_", " ")} · MySocialHub demo`;
   }, [section, page.url.pathname]);
   let content: ReactNode;
   const legalDoc = legalDocFromPath(page.url.pathname);
   // A post shared by link opens in the Posts feed (lib/shared-visit.ts); the address is already /#posts.
+  const removal = removalPage(page.url.pathname);
   if (legalDoc) content = <LegalPage doc={legalDoc} />;
+  // Removal requests (DSA Art. 16) are open to anyone: no account gate.
+  else if (removal) content = <RemovalRequestPage submit={(request) => backend().removalRequest(request)} />;
   else if (page.url.pathname === "/dev/artboards") content = <Artboards />;
   else if (/^\/dev\/preview\/?$/.test(page.url.pathname))
     content = <PreviewLibrary />;
@@ -236,7 +244,7 @@ export default function App() {
         <AnimatedSections section={section} />
       </AppShell>
     );
-  if (AccountGate && !page.url.pathname.startsWith("/dev/") && !legalDoc) content = <AccountGate>{content}</AccountGate>;
+  if (AccountGate && !page.url.pathname.startsWith("/dev/") && !legalDoc && !removal) content = <AccountGate>{content}</AccountGate>;
   return (
     <Suspense fallback={<span className="loading">Loading preview…</span>}>
       {content}

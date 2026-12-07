@@ -33,7 +33,7 @@ import type { DiscoverySettings, PublicProfileFields } from "./types";
 import type { PictureVerification } from "./types";
 import type { BufferView, CrosspostProblem, CrosspostResult } from "../crosspost";
 import type { Backend, NotificationSwitches, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, VerificationStatus } from "./types";
-import type { ItemNotice, ItemSave, PublishProgress, PublishResult, ReportAnswer, ReportCategory } from "./types";
+import type { ItemNotice, ItemSave, PublishProgress, PublishResult, RemovalReceipt, ReportAnswer, ReportCategory } from "./types";
 import { isBlocked, syncBlocks } from "../blocks";
 import type { PreparedPostMedia } from "../demo-post-media";
 import type { EventItem, ListingSource, Project } from "../types";
@@ -2013,6 +2013,8 @@ const realBackend: Backend = {
   interests,
   verification,
   checkUsername: (name) => core<{ valid: boolean; available: boolean; suggestions: string[] }>("username_check", { username: name }),
+  removalRequest: ({ about, reason, explanation, email, goodFaith }) =>
+    core<RemovalReceipt>("removal_request", { about, reason, explanation, email, good_faith: goodFaith }),
   canSearchPeople: () => session.phase === "signed_in" && session.peopleSearchAllowed,
   async searchPeople(query) {
     if (!realBackend.canSearchPeople?.()) return [];

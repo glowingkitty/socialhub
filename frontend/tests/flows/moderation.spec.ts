@@ -42,11 +42,11 @@ async function report(page: Page, id: string) {
   return { card, sheet };
 }
 
-test('report sheet: six categories, picking one sends it, and the answer comes at once both ways', async ({ page }) => {
+test('report sheet: the categories, picking one sends it, and the answer comes at once both ways', async ({ page }) => {
   await seed(page, [spam]);
   await page.goto('/#posts');
   const { sheet } = await report(page, 'seed-spam');
-  await expect(sheet.locator('.report-sheet-category')).toHaveText(['Harassment', 'Hate', 'Violence', 'Sexual content', 'Spam or ads', 'Other']);
+  await expect(sheet.locator('.report-sheet-category')).toHaveText(['Harassment', 'Hate', 'Violence', 'Sexual content', 'Intimate image shared without consent', 'Threatening to share intimate images (sextortion)', 'Fake or AI image of me', 'Child safety', 'Spam or ads', 'Other']);
   await expect(sheet.getByRole('button', { name: 'Send report' })).toHaveCount(0);
   await sheet.getByRole('button', { name: 'Spam or ads' }).click();
   await expect(sheet.getByRole('status').filter({ hasText: 'Checking…' })).toBeVisible();

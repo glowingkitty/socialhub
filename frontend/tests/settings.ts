@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test';
 
 /** Settings groups (SettingsMenu.tsx): where each former menu item lives now. */
 export type SettingsGroup = 'Account and profile' | 'Privacy and security' | 'Notifications and reminders' | 'Connected accounts' | 'Appearance'
-  | 'Data: export and import' | 'Legal' | 'About';
+  | 'Data: export and import' | 'Legal' | 'Request removal of content' | 'About';
 
 /** Open Settings (••• top left) and, when given, one of its groups. Returns the menu. */
 export async function openSettings(page: Page, group?: SettingsGroup) {

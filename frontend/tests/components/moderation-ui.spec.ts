@@ -10,7 +10,7 @@ test('report sheet: picking a category sends the report and shows the answer wit
   await listen(page);
   const sheet = page.getByRole('dialog', { name: 'Report post' });
   const categories = sheet.locator('.report-sheet-category');
-  await expect(categories).toHaveCount(6);
+  await expect(categories).toHaveCount(10);
   for (const box of await categories.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().height))) expect(box).toBeGreaterThanOrEqual(44);
   await sheet.getByRole('button', { name: 'Violence' }).click();
   await expect(sheet.getByRole('status').filter({ hasText: 'Checking…' })).toBeVisible();

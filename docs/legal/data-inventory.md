@@ -202,6 +202,7 @@ Basis: Contract.
 | **[branch]** `rejected_posts` | full rejected public post, media refs, verdict | 90 days, longer while a strike it caused is active | LI |
 | `rejected_attempts` | account, time, category, the attempted post's opaque id (no content), the strike it counted towards | 30 days (counts for 7: 3 within 7 days are one strike) | LI |
 | `moderation_notices` | account, hidden post or comment id, category, generic reason, strike, sent/seen times (no content, never the reporter) | 90 days | LI; DSA Art. 17 |
+| `removal_notices` (DSA Art. 16 removal requests from anyone, no account) | what it is about (link or description), reason, **free-text explanation**, **contact email** (used only to confirm receipt and to answer), status, decision. The sender's address is rate-limited by a keyed hash in Dragonfly (counter only, expires with its window); confirmation emails per address are capped the same way | 183 days after the decision, or after it was sent while still open | Legal (DSA Art. 16) / LI |
 | `csam_reports` (no content stored, ever) | account (for an unverified match in report pictures: the reporter), the reported account (`related_account_id`), `verified`, context, reference, provider, image SHA-256s, status, `retain_until` | deleted after `retain_until` once reported; never automatically while unreported | Legal (Art. 18 DSA) / LI |
 
 Access: operators (moderation CLI), and for reports the decision is shown to the parties.
@@ -247,6 +248,9 @@ reversed by brute force **(F19)**.
 | Verification code (signup, sign-in on a new device, guest upgrade) | the user | 6-digit code, 10-minute validity | Brevo HTTP API (staging), else SMTP |
 | **[branch]** CSAM match | `SOCIALHUB_ADMIN_EMAIL` | report id, account id, context, no content | same |
 | **[branch]** suspension after 3 strikes | admin | account id, username, strike list | same |
+| Priority report (sextortion, intimate image, fake image, impersonation, child safety) | `SOCIALHUB_ADMIN_EMAIL` | report id, reported item's kind and id, category; no content, never the reporter; once per reported item a day | same |
+| Removal request received | admin; the sender | admin: notice id and reason only. Sender: confirmation with the reference (DSA Art. 16(4)), at most 3 a day per address | same |
+| Decision on a removal request | the sender | the decision, the reviewer's note, the reference and how to dispute it (DSA Art. 16(5)) | same |
 | Post or comment hidden after a confirmed report | the author | the category, a link to the hidden post, what the strike means next; no post content, never who reported it | same |
 | Account deletion confirmation | the user | that the account was deleted, what stays with recipients | same |
 | Account deletion code | the user | 6-digit code, 10-minute validity | same |

@@ -6,6 +6,7 @@
  */
 import type { ModerationNotice, ModerationStanding, ModerationStrike, ReportAnswer, ReportCategory } from "./backend/types";
 import type { ModerationStatement } from "./types";
+import { PRIORITY_REASONS } from "./report-reasons";
 
 /** Demo phrases per guideline category (lower case; a post or comment containing one breaks it). */
 const RULES: [string, string[]][] = [
@@ -89,14 +90,17 @@ export function demoReport(target: { id: string; text: string; revision?: number
   const data = load();
   const key = `${target.id}:${target.revision ?? 0}`;
   const id = `demo-report-${crypto.randomUUID()}`;
+  // Priority reasons (intimate images, fake images, child safety): never dismissed by the check;
+  // a person decides unless the post is removed (like the server).
+  const priority = PRIORITY_REASONS.some(([value]) => value === category);
   const known = data.answers[key];
-  if (known) return { ...known, id, stored: true };
+  if (known) return { ...known, ...(priority && known.result !== "removed" ? { result: "review" as const } : {}), id, stored: true };
   const check = demoCheck(target.text);
   const result: ReportAnswer["result"] = check.breaks ? "removed" : category === "other" ? "review" : "allowed";
   const answer = { result, category: check.breaks ? check.category : category, reason: check.reason };
   data.answers[key] = answer;
   save(data);
-  return { ...answer, id, stored: false };
+  return { ...answer, ...(priority && result !== "removed" ? { result: "review" as const } : {}), id, stored: false };
 }
 export function demoHumanReview(reportId: string) {
   const data = load();

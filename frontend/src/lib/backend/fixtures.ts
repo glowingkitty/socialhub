@@ -50,6 +50,12 @@ export const fixtureBackend: Backend = {
   get profileBackgrounds() { return testProfileMediaEnabled() ? testProfileBackgrounds : undefined; },
   savedWhere: "in this browser",
   deletedWhere: "from this browser",
+  // The demo sends nothing: it answers like the server (docs/specs/removal-requests.md).
+  async removalRequest() {
+    await checking();
+    const id = crypto.randomUUID();
+    return { id, status: "received", message: `Thanks. We received your request. Reference: ${id}. A person will review it and answer you by email.` };
+  },
   // Demo profile link on a reserved example domain (docs/specs/profile-links.md).
   profileLinks: {
     available: () => true,
