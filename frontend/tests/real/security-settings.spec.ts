@@ -22,12 +22,18 @@ test('the device list, signing out another browser, and credential changes', asy
   // Sign the second browser out.
   const other = devices.getByRole('listitem').filter({ hasNot: one.getByText('This device', { exact: true }) });
   await other.getByRole('button', { name: /^Sign out / }).click();
-  await one.getByRole('dialog', { name: /^Sign out .*\?$/ }).getByRole('button', { name: 'Sign out' }).click();
-  await expect(devices.getByRole('listitem')).toHaveCount(1);
-
-  // The signed-out browser is cleared the next time it talks to the server.
-  await two.goto('/#people');
-  await expect(two.getByText('This device was signed out from another device. It has been cleared.')).toBeVisible({ timeout: 30_000 });
+  const confirm = one.getByRole('dialog', { name: /^Sign out .*\?$/ }).getByRole('button', { name: 'Sign out' });
+  const cleared = two.getByText('This device was signed out from another device. It has been cleared.');
+  // Observe the notice before revoking the session. Focusing the browser starts a sync
+  // without navigating away from a sign-out redirect that may already be in progress.
+  await Promise.all([
+    expect(cleared).toBeVisible({ timeout: 30_000 }),
+    (async () => {
+      await confirm.click();
+      await expect(devices.getByRole('listitem')).toHaveCount(1);
+      await two.bringToFront();
+    })(),
+  ]);
   await expect(signedInMarker(two)).toHaveCount(0);
 
   // Right after sign-up this browser counts as recently confirmed.
