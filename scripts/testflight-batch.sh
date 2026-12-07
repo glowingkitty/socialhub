@@ -54,6 +54,14 @@ contains() { git -C "$root" merge-base --is-ancestor "$1" "$2" 2>/dev/null; } # 
 wake() { # chat base-key message [keep]: wake the chat once (fresh key); keep = still waiting after
   local chat="$1" key="$2" msg="$3" keep="${4:-}" once
   [[ -f "$waiters" ]] || { say "no waiter tool ($waiters); not waking $chat"; return 0; }
+  # Usage guard (owner rule, 7 Dec 2026): a wake reopens closed chats, so at low weekly usage it
+  # waits in deferred-wakes.jsonl and is delivered by the first run after the reset.
+  if [[ "${SOCIALHUB_TESTFLIGHT_FLUSH:-}" != 1 ]] && "$root/scripts/usage-guard.sh" blocked 2>/dev/null; then
+    jq -cn --arg chat "$chat" --arg key "$key" --arg msg "$msg" --arg keep "$keep" \
+      '{chat: $chat, key: $key, msg: $msg, keep: $keep}' >> "$dir/deferred-wakes.jsonl"
+    say "usage guard: wake for ${chat:0:8} deferred until the weekly reset"
+    return 0
+  fi
   once="$key-$(date +%s)"
   python3 "$waiters" add --chat "$chat" --kind handoff --key "$once" --on "SocialHub TestFlight batch" \
     --timeout-minutes 900 >/dev/null 2>&1 || true
@@ -141,9 +149,20 @@ blame() { # log main
   printf '%s' "$best"
 }
 
+flush_deferred() { # deliver wakes held back by the usage guard, once usage allows
+  [[ -s "$dir/deferred-wakes.jsonl" ]] || return 0
+  "$root/scripts/usage-guard.sh" blocked 2>/dev/null && return 0
+  local f="$dir/deferred-wakes.$(date +%s).jsonl"
+  mv "$dir/deferred-wakes.jsonl" "$f"
+  while IFS=$'\t' read -r chat key msg keep; do
+    SOCIALHUB_TESTFLIGHT_FLUSH=1 wake "$chat" "$key" "$msg" "$keep"
+  done < <(jq -r '[.chat, .key, .msg, .keep] | @tsv' "$f")
+}
+
 cmd_run() {
   local force=0
   [[ "${1:-}" == --now ]] && force=1
+  flush_deferred
   local main pending
   if [[ "${SOCIALHUB_TESTFLIGHT_LOCKED:-}" == 1 ]]; then
     # Started by infra/dev-host/testflight-batch-start.sh: it holds run.lock and has just moved

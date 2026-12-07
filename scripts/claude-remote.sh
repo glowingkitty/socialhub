@@ -74,6 +74,15 @@ ensure() {
 launch() {
   local title="${1:?title required}" prompt="${2:?prompt required}"
   local model="${3:-$DEFAULT_MODEL}" effort="${4:-$DEFAULT_EFFORT}"
+  # Usage guard (owner rule, 7 Dec 2026): at <= 10% weekly usage left, starts wait for the reset.
+  if [[ "$prompt" != *"[override usage guard]"* ]] && "$REPO_ROOT/scripts/usage-guard.sh" blocked 2>/dev/null; then
+    local q; q="$(cd "$(git -C "$REPO_ROOT" rev-parse --git-common-dir)/.." && pwd)/.local/usage-guard/queued-starts.jsonl"
+    mkdir -p "$(dirname "$q")"
+    jq -cn --arg title "$title" --arg prompt "$prompt" --arg model "$model" --arg effort "$effort" \
+      --arg at "$(date -u +%FT%TZ)" '{at: $at, title: $title, prompt: $prompt, model: $model, effort: $effort}' >> "$q"
+    echo "usage guard: weekly Claude usage is low; \"$title\" is queued until the reset ($q). Marco can pass [override usage guard]." >&2
+    exit 0
+  fi
   if [[ "${model,,}" == *fable* && "${SOCIALHUB_FABLE_REQUESTED:-}" != 1 ]]; then
     echo "refusing $model: Fable only on the user's explicit request (set SOCIALHUB_FABLE_REQUESTED=1)" >&2
     exit 2

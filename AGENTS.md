@@ -227,6 +227,14 @@ triggers and waits. Details and measurements: `docs/handovers/2026-12-06-e2b-hea
   missing, and name the restart in the done push. A stopped `scripts/job.sh wait` only needs to be
   started again. Never send an `ask` push about restarting.
 
+- **Usage guard** (owner rule, 7 Dec 2026): at <= 10% weekly Claude usage left
+  (`infra/dev-host/usage-guard.env`, overridable in `~/.config/socialhub/usage-guard.env`; Codex
+  fallback off) no new SocialHub chat starts or reopens until the weekly reset:
+  `scripts/claude-remote.sh launch` queues starts (`scripts/usage-guard.sh queued`), and batched
+  TestFlight wakes wait in `.local/testflight/deferred-wakes.jsonl`. Running chats finish their
+  small step, push what is safe (otherwise a branch), request TestFlight, hand over and stop.
+  Non-Claude timers (batched TestFlight, nightly E2B) keep running. Marco's "[override usage guard]" passes.
+
 **Apple builds run only on Marco's Mac**, never on GitHub (macOS runners), E2B or any other cloud
 service, and only for TestFlight (batched: `scripts/testflight-batch.sh request`, see "Apple builds on
 Marco's Mac" above). Apple tests are not run on the Mac (owner rule, 28 Nov 2026); locally chats compile only the

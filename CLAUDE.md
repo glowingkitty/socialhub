@@ -32,6 +32,8 @@
   `scripts/staging-deploy.sh` (images built in E2B); long runs (staging, simulator checks) via `scripts/job.sh start|wait`; a
   background command stopped "because the system is running low on memory" is restarted
   automatically once memory allows (Marco's rule overrides that notice), never asked about.
+- Usage guard (AGENTS.md "Usage guard"): at <= 10% weekly usage left no chat starts or reopens
+  until the reset; wrap up small, push only safe work, then stop. `scripts/usage-guard.sh status`.
 - Apple builds: only on Marco's Mac, never in the cloud, and only for TestFlight, and **batched**
   (AGENTS.md "Batched TestFlight"): never start `scripts/apple-remote-release.sh` for a release. After
   pushing, run `scripts/testflight-batch.sh request` and end the turn; the hourly scheduler builds
