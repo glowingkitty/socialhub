@@ -157,6 +157,18 @@ final class AccountProtectionTests: XCTestCase {
         XCTAssertEqual(live.phase, .signedIn)
     }
 
+    func testOlderAccountSignInUsesTheSelectedFactor() async throws {
+        let bridge = FakeBridge()
+        let live = session(bridge)
+        let methods: [(PasswordLoginStep, String)] = [(.emailCode, "email"), (.authenticator, "authenticator")]
+        for (method, argument) in methods {
+            try await live.migratePasswordLogin(email: " ari@example.org ", password: "correct horse battery", method: method)
+            XCTAssertEqual(bridge.args(of: "password_login_migrate"),
+                           ["email": "ari@example.org", "password": "correct horse battery", "method": argument])
+            XCTAssertNotEqual(live.phase, .signedIn)
+        }
+    }
+
     func testRecoveryReturnsTheNewKeyAndSignsInAfterItIsSaved() async throws {
         let bridge = FakeBridge()
         let live = session(bridge)

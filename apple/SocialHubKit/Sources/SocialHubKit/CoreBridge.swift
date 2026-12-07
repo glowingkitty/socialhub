@@ -114,6 +114,7 @@ public enum CoreErrors {
         ("passkey_verification_failed", "The passkey couldn’t be verified. Try again, or log in with an email code."),
         ("password_too_short", "Choose a password with at least 12 characters."),
         ("password_too_long", "That password is too long."),
+        ("invalid_migration_code", "That code is wrong or expired. Check your code and try again."),
         ("invalid_credentials", "Wrong email or password."),
         ("invalid_authenticator_code", "That code is wrong. Enter the current code from your authenticator app."),
         ("login_expired", "This login has expired. Start over."),

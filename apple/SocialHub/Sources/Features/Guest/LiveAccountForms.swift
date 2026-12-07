@@ -187,6 +187,7 @@ struct LiveLoginForm: View {
     @State private var password = ""
     @State private var step: PasswordLoginStep?
     @State private var code = ""
+    @State private var migration = false
     @State private var recovering = false
     @State private var busy = false
     @State private var error = ""
@@ -205,6 +206,8 @@ struct LiveLoginForm: View {
                 LiveRecoverForm(initialEmail: email, done: done, back: { recovering = false })
             } else if let step {
                 stepForm(step)
+            } else if migration {
+                migrationForm
             } else {
                 credentialsForm
             }
@@ -239,13 +242,44 @@ struct LiveLoginForm: View {
             TextLink(title: LoginCopy.forgot) { error = ""; recovering = true }
                 .accessibilityIdentifier("login-forgot")
             AccountError(text: error)
+            if error == "Wrong email or password." {
+                TextLink(title: "Sign in with an older account") {
+                    error = ""
+                    migration = true
+                }
+                .accessibilityIdentifier("login-migration")
+            }
         }
+    }
+
+    private var migrationForm: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("For an older account, verify with the code you normally use. You’ll only need this once.")
+                .font(.lexend(13.6)).foregroundStyle(theme.muted)
+            ProfileButton(title: "Email me a code", kind: .outline, identifier: "login-migration-email", fillsRow: true) {
+                migrate(.emailCode)
+            }
+            .disabled(busy)
+            ProfileButton(title: "Use an authenticator code", kind: .outline, identifier: "login-migration-authenticator", fillsRow: true) {
+                migrate(.authenticator)
+            }
+            .disabled(busy)
+            TextLink(title: "Back to log in") { migration = false; error = "" }
+                .accessibilityIdentifier("login-migration-back")
+            AccountError(text: error)
+        }
+    }
+
+    private func stepNote(_ step: PasswordLoginStep) -> String {
+        guard step == .emailCode else { return LoginCopy.authenticatorNote }
+        let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        if migration { return "If this older account uses email codes, we sent one to \(address)." }
+        return LoginCopy.emailCodeNote(address)
     }
 
     private func stepForm(_ step: PasswordLoginStep) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(step == .emailCode ? LoginCopy.emailCodeNote(email.trimmingCharacters(in: .whitespacesAndNewlines))
-                                    : LoginCopy.authenticatorNote)
+            Text(stepNote(step))
                 .font(.lexend(13.6)).foregroundStyle(theme.muted)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("login-step-note")
@@ -260,6 +294,7 @@ struct LiveLoginForm: View {
             }
             TextLink(title: LoginCopy.startOver) {
                 self.step = nil
+                migration = false
                 code = ""
                 error = ""
             }
@@ -321,6 +356,15 @@ struct LiveLoginForm: View {
         }
     }
 
+    private func migrate(_ method: PasswordLoginStep) {
+        let address = email, secret = password
+        run { live in
+            try await live.migratePasswordLogin(email: address, password: secret, method: method)
+            step = method
+            code = ""
+        }
+    }
+
     private func submitCode() {
         guard LoginCopy.isCode(code) else { return }
         let value = code
@@ -333,7 +377,7 @@ struct LiveLoginForm: View {
     private func resend() {
         run { live in
             try await live.passwordLoginResend()
-            model.notify(LoginCopy.resent)
+            model.notify(migration ? "Check your email for a new code." : LoginCopy.resent)
         }
     }
 }

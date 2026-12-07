@@ -357,6 +357,14 @@ extension LiveSession {
         return nil
     }
 
+    public func migratePasswordLogin(email: String, password: String, method: PasswordLoginStep) async throws {
+        await start()
+        try await call("password_login_migrate", [
+            "email": .string(email.trimmingCharacters(in: .whitespacesAndNewlines)),
+            "password": .string(password), "method": .string(method == .emailCode ? "email" : "authenticator"),
+        ])
+    }
+
     /// The emailed or authenticator code of the waiting password login.
     public func passwordLoginCode(_ code: String) async throws {
         await didLogIn(CoreStatus(try await call("password_login_code", ["code": .string(code.trimmingCharacters(in: .whitespaces))])))

@@ -36,6 +36,7 @@ final class LoginFormUITests: SocialHubUITestCase {
         XCTAssertEqual(submit.label, "Log in with password")
         XCTAssertFalse(submit.isEnabled)
         XCTAssertFalse(app.textFields["login-code"].exists, "no second step before a correct password")
+        snapshot(app, "\(device)-light-account-login")
         typeText(into: email, "ari@example")
         typeText(into: password, "correct horse battery")
         submit.tap()
@@ -56,6 +57,27 @@ final class LoginFormUITests: SocialHubUITestCase {
         waitFor(app.buttons["login-passkey"])
     }
 
+    func testStagingReviewerSignsInWithoutACodeAndSeesTheDemoContact() throws {
+        let env = ProcessInfo.processInfo.environment
+        try XCTSkipUnless(env["SH_REVIEW_UI_TEST"] == "1", "Staging reviewer UI check is disabled.")
+        let address = try XCTUnwrap(env["SH_REVIEW_EMAIL"])
+        let secret = try XCTUnwrap(env["SH_REVIEW_PASSWORD"])
+        continueAfterFailure = false
+        let app = openLogIn()
+        let email = app.textFields["login-email"], password = app.secureTextFields["login-password"]
+        waitFor(email, timeout: 45)
+        typeText(into: email, address)
+        typeText(into: password, secret)
+        let submit = app.buttons["login-submit"]
+        submit.tap()
+        XCTAssertTrue(submit.waitForNonExistence(timeout: 60), "Staging reviewer sign-in did not finish.")
+        XCTAssertFalse(app.textFields["login-code"].exists, "The review account must use password-only login.")
+        app.buttons["tab-chats"].tap()
+        let contact = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "Jamie Demo")).firstMatch
+        waitFor(contact, timeout: 90)
+        snapshot(app, "\(device)-light-staging-review-chat-list")
+    }
+
     func testPasswordThenSecondStep() throws {
         let env = ProcessInfo.processInfo.environment
         try XCTSkipUnless(env["SH_LIVE_UI_TESTS"] == "1", "Live API UI tests are off (set SH_LIVE_UI_TESTS=1).")
@@ -65,6 +87,10 @@ final class LoginFormUITests: SocialHubUITestCase {
         typeText(into: app.secureTextFields["login-password"], "not the password at all")
         app.buttons["login-submit"].tap()
         waitFor(app.staticTexts["Wrong email or password."], timeout: 20)
+        app.buttons["login-migration"].tap()
+        waitFor(app.buttons["login-migration-email"])
+        waitFor(app.buttons["login-migration-authenticator"])
+        app.buttons["login-migration-back"].tap()
         let password = app.secureTextFields["login-password"]
         password.tap()
         password.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 30))

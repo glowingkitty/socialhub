@@ -3307,7 +3307,9 @@ Same as web (docs/specs/login.md; web `AccountGate.tsx` `LogIn`/`Recover`, `Acco
   (`password_login_code`, `password_login_resend`); `invalid_credentials` is "Wrong email or
   password." "Forgot your password?" opens the recovery form (`recover_email_code`, `recover`),
   which shows the new key once with the save flow before signing in. The app no longer uses
-  `authenticator_login` (kit `logIn(email:password:code:)` stays for tests).
+  `authenticator_login` (kit `logIn(email:password:code:)` stays for tests). The generic
+  incorrect-password response offers “Sign in with an older account” on both clients. The
+  selected factor starts the one-time migration using `password_login_migrate`.
 - Settings → Security: "Account protection" status first, "Login on a new device" (email code,
   authenticator app with the QR/setup-key sheet, password only with the warning and the password,
   "Confirm it’s you" when the server asks), recovery keys saved with Save to Passwords / Download
@@ -3329,20 +3331,16 @@ differences:
   browsers only).
 - Same as web: only the account's Log out asks first (web: the account sheet's Sign out); Log out
   on the app-lock screen signs out at once.
-- Defect, follow-up in "Pending web changes": no web reference states for the new screens in
-  `frontend/scripts/apple-reference.mjs` yet.
 - Not covered by an XCUITest: the sign-out ask (Log out exists only for live accounts); the
   code step only in the live-gated `LoginFormUITests.testPasswordThenSecondStep`.
 Kit and kit tests compiled on Linux (`swift build --build-tests`); app and UI test files not
 compiled here (SwiftUI).
 
-## Pending web changes
+Reference states in `frontend/scripts/apple-reference.mjs`: `account-login`,
+`account-recover`, `security-recovery-save`, `security-authenticator-setup`,
+`security-second-factor-off`, `protect-card` and `protect-dialog`.
 
-- Login and account protection (7 Dec 2026): add the reference states `account-recover`,
-  `security-recovery-save`, `security-authenticator-setup`, `security-second-factor-off`,
-  `protect-card` and `protect-dialog` to `frontend/scripts/apple-reference.mjs` (the web preview
-  `/dev/preview/AccountProtection` has card, dialog, sign-out and recovery-key views) so the named
-  XCUITest shots have a web counterpart.
+## Pending web changes
 
 - Apple Watch (5 Dec 2026): events and spaces created on the watch are local only; send them
   through the core like iOS `publishEvent`/`saveSpace` once the watch has an account flow for them.

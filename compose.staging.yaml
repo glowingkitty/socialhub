@@ -127,6 +127,7 @@ services:
     environment:
       <<: *app-environment
       SOCIALHUB_APP_REVIEW_PASSWORD: "${SOCIALHUB_APP_REVIEW_PASSWORD:-}"
+      SOCIALHUB_TEST_ACCOUNT: "${SOCIALHUB_TEST_ACCOUNT_SECRET:-}"
     volumes: ["review-state:/var/lib/socialhub-review"]
     restart: unless-stopped
   web:
