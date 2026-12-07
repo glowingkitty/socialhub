@@ -91,7 +91,7 @@ test('voice message: record, preview, send, and play with waveform, scrubbing an
   // The chat list says what it is; the bubble stays inside the screen.
   expect(await log(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
   await page.goto('/#chats');
-  await expect(page.getByRole('button', { name: /^Open conversation with Christopher/ }).first()).toContainText(/Voice message \(0:0[1-3]\)/);
+  await expect(page.getByRole('button', { name: /^Open conversation with Christopher/ }).first()).toContainText(/Voice message · 0:0[1-3]/);
 });
 
 test('voice message in a group chat', async ({ page }) => {
