@@ -107,7 +107,11 @@ extension LiveSession {
 
     /// The list as it is now, for the vault (nil before the first sync: only confirmed lists are
     /// saved). `conversations` carries the app's row state (unread, pinned, archived, muted).
-    public func chatListSnapshot(conversations: [Conversation], now: Date = Date()) -> ChatListSnapshot? {
+    /// `transcript`: this account's saved transcript of voice message `index` of a message (the
+    /// receiver's fallback), kept with the cached last message so its preview shows it at once
+    /// (docs/specs/voice-transcription.md "Previews"); the one inside the message wins.
+    public func chatListSnapshot(conversations: [Conversation], now: Date = Date(),
+                                 transcript: (_ messageId: String, _ index: Int) -> VoiceTranscript? = { _, _ in nil }) -> ChatListSnapshot? {
         guard chatsSynced, !chatsFromCache, let account = chatListAccount else { return nil }
         let rows = Dictionary(conversations.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var partners = Set<String>()
@@ -115,10 +119,19 @@ extension LiveSession {
             let row = rows[chat.id]
             chat.personIds.forEach { partners.insert($0) }
             // Never a message still on its way (it isn't the server's yet).
-            let last = chat.messages.last(where: { $0.upload == nil }).map {
-                ChatListSnapshot.CachedMessage(id: $0.id, authorId: $0.authorId, sender: $0.sender, text: $0.text, createdAt: $0.createdAt,
-                                               attachment: $0.attachment, system: $0.system, media: $0.media, stickerId: $0.stickerId,
-                                               call: $0.call, expiresAt: $0.expiresAt)
+            let last = chat.messages.last(where: { $0.upload == nil }).map { message in
+                let media = message.media.map { items in
+                    items.enumerated().map { index, item -> ChatMedia in
+                        guard item.kind == .audio, (item.transcript?.text ?? "").isEmpty,
+                              let saved = transcript(message.id, index), !saved.text.isEmpty else { return item }
+                        var item = item
+                        item.transcript = saved
+                        return item
+                    }
+                }
+                return ChatListSnapshot.CachedMessage(id: message.id, authorId: message.authorId, sender: message.sender, text: message.text,
+                                                      createdAt: message.createdAt, attachment: message.attachment, system: message.system,
+                                                      media: media, stickerId: message.stickerId, call: message.call, expiresAt: message.expiresAt)
             }
             var group = chat.group
             group?.joinRequests = nil

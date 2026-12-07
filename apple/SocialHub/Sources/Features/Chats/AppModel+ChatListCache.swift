@@ -49,7 +49,9 @@ extension AppModel {
         chatListSaveTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
             guard let self, !Task.isCancelled, let live = self.guest.live,
-                  var snapshot = live.chatListSnapshot(conversations: self.state.conversations) else { return }
+                  var snapshot = live.chatListSnapshot(conversations: self.state.conversations, transcript: { id, index in
+                      TranscriptStore.shared.saved[TranscriptionLogic.key(message: id, index: index)]
+                  }) else { return }
             // Unchanged apart from the time: nothing to write.
             snapshot.savedAt = self.chatListSaved?.savedAt ?? snapshot.savedAt
             guard snapshot != self.chatListSaved else { return }

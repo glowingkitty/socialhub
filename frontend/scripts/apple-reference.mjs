@@ -128,6 +128,11 @@ export const STATES = [
   { id: "call-transcribe-unavailable", path: "/dev/preview/CallScreen", query: { chrome: "0", variant: "active" }, devices: ["iphone", "ipad"],
     explicit: true, steps: [{ click: ".call-transcribe", waitFor: "#call-transcribe-note" }],
     measure: [".call-controls", ".call-transcribe", "#call-transcribe-note"] },
+  // Voice messages in the chat list show their transcript ("🎤 0:07 · …", else "Voice message ·
+  // 0:12"; docs/specs/voice-transcription.md "Previews"). Apple: ChatsScreen ChatListItem
+  // (accessibility value of `chat-<id>`); UI test TranscriptionUITests.testChatListShowsTheVoiceMessagesTranscript.
+  { id: "chats-voice-preview", path: "/dev/preview/pages/ChatsPage", query: { chrome: "0", variant: "voiceList" }, devices: ["iphone", "ipad"],
+    explicit: true, measure: [".chat-item", ".excerpt"] },
   { id: "call-transcript", path: "/dev/preview/CallTranscript", query: { chrome: "0", variant: "twoSections" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".call-transcript", ".call-transcript-head", ".call-transcript-section"] },
   { id: "viewer-liked", hash: "posts", fresh: true, devices: composerDevices,

@@ -22,6 +22,7 @@ import { forgetBackgrounds, profileBackgrounds, refreshOwnBackgrounds, refreshPe
 import type { CallRecord, ChatReceipts, Conversation, GroupEvent, GroupMeta, MessageSticker, OwnMessageSticker, Post, PostLocation, PostStatus, SavedContact } from "../types";
 import { GROUP_MEMBER_MAX, groupAvatar, messagePreview } from "../group-chats";
 import { STICKER_PACKS } from "../stickers";
+import { savedVoiceTranscript } from "../voice-transcripts";
 import { isMuted } from "../chat-actions";
 import { forgetRemoteMedia, registerRemoteMedia } from "../demo-post-store";
 import { installBackend } from "./index";
@@ -2572,12 +2573,17 @@ async function thumbnail(url: string | undefined): Promise<Uint8Array | undefine
 }
 
 /** The last message only, without anything that points at this page's object URLs. */
-function previewMessage(message: Conversation["messages"][number]) {
+function previewMessage(message: Conversation["messages"][number], chatId: string) {
   const { upload: _upload, sticker, media, linkPreview: _link, reactions: _reactions, callTranscript: _transcript, ...rest } = message;
   return {
     ...rest,
     ...(sticker ? { sticker: { ...sticker, src: sticker.pack === "own" ? "" : sticker.src } } : {}),
-    ...(media?.length ? { media: media.map(({ kind, width, height, duration, filename }) => ({ kind, width, height, ...(duration ? { duration } : {}), ...(filename ? { filename } : {}) })) } : {}),
+    // A voice message keeps its transcript (the sender's, else this account's saved fallback), so
+    // the cached row shows it at once (docs/specs/voice-transcription.md "Previews").
+    ...(media?.length ? { media: media.map(({ kind, width, height, duration, filename, transcript }, index) => {
+      const text = kind === "audio" ? transcript ?? savedVoiceTranscript(chatId, message.id, index) : null;
+      return { kind, width, height, ...(duration ? { duration } : {}), ...(filename ? { filename } : {}), ...(text?.text ? { transcript: { text: text.text, ...(text.lang ? { lang: text.lang } : {}) } } : {}) };
+    }) } : {}),
   };
 }
 
@@ -2588,7 +2594,8 @@ function listSignature() {
     demo.conversations.filter((chat) => !chat.request).map((chat) => {
       const last = chat.messages.filter((message) => !message.upload).at(-1);
       return [chat.id, chat.title, chat.personIds, chat.unread, chat.pinned, chat.archived, chat.mutedUntil, chat.reminder,
-        chat.waitingSince, chat.listSequence, chat.group?.name, chat.group?.photo, last?.id, last?.text, last?.deleted];
+        chat.waitingSince, chat.listSequence, chat.group?.name, chat.group?.photo, last?.id, last?.text, last?.deleted,
+        last?.media?.map((m, index) => m.transcript?.text ?? (m.kind === "audio" ? savedVoiceTranscript(chat.id, last.id, index)?.text : undefined))];
     }),
     demo.people.filter((p) => p.id.startsWith(AUTHOR_PREFIX)).map((p) => [p.id, p.name, p.avatar]),
   ]);
@@ -2608,7 +2615,7 @@ async function snapshotChatList(account: string) {
       cachedGroup = { ...meta, ...(bytes ? { photo: bytes, photoVersion: groupPhotos.get(chat.id)?.version ?? 0 } : {}) };
     }
     for (const id of chat.personIds) partners.add(id);
-    chats.push({ ...rest, ...(cachedGroup ? { group: cachedGroup } : {}), messages: last ? [previewMessage(last)] : [] });
+    chats.push({ ...rest, ...(cachedGroup ? { group: cachedGroup } : {}), messages: last ? [previewMessage(last, chat.id)] : [] });
   }
   const people: CachedPerson[] = [];
   for (const person of demo.people) {

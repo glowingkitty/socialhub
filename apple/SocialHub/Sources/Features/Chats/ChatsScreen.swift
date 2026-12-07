@@ -393,6 +393,24 @@ struct ChatListItem: View {
     /// the palette's calm success colour (web `.chat-item.unanswered`), apart from the unread badge.
     private var unanswered: Bool { ReplyReminders.isUnanswered(conversation) }
 
+    /// The last message's line; a voice message shows its transcript ("🎤 0:07 · Hey, are we…",
+    /// docs/specs/voice-transcription.md "Previews"), else "Voice message · 0:07".
+    private var previewText: String {
+        ChatList.preview(conversation, name: { model.person($0)?.name ?? "Someone" },
+                         transcript: { model.transcript(for: $0, index: $1)?.text })
+    }
+
+    private var voiceKey: String? {
+        ChatList.lastVoiceIndex(conversation).flatMap { index in conversation.messages.last.map { "\($0.id)/\(index)" } }
+    }
+
+    private func loadVoiceTranscript() async {
+        guard let index = ChatList.lastVoiceIndex(conversation), let last = conversation.messages.last,
+              model.transcript(for: last, index: index) == nil else { return }
+        await TranscriptStore.shared.load(conversation.id, live: model.guest.live)
+        model.ensureTranscript(for: last, index: index)
+    }
+
     var body: some View {
         Button(action: open) {
             HStack(spacing: large ? 14.4 : 12) {
@@ -414,6 +432,8 @@ struct ChatListItem: View {
         .onPinchOpen(open)
         .accessibilityLabel(ChatList.accessibilityLabel(conversation, muted: muted, met: model.chatMet(conversation)) + (inCall ? ", call in progress" : ""))
         .accessibilityAddTraits(selected ? [.isSelected] : [])
+        // The last message's line (web `aria-describedby` on the excerpt).
+        .accessibilityValue(ChatList.previewLoading(conversation) ? "" : previewText)
         .accessibilityIdentifier("chat-\(conversation.id)")
     }
 
@@ -465,13 +485,17 @@ struct ChatListItem: View {
                     .accessibilityLabel("Loading the last message")
                     .accessibilityIdentifier("chat-preview-loading")
             } else {
-                Text(ChatList.preview(conversation) { model.person($0)?.name ?? "Someone" })
+                Text(previewText)
                     .font(.lexend(16))
                     .foregroundStyle(theme.muted)
                     .lineLimit(2)
                     .multilineTextAlignment(.leading)
                     .padding(.trailing, 6.4)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    // A voice message without its own transcript: this account's saved one, or
+                    // the fallback made on this device; the line updates once it exists.
+                    .task(id: voiceKey) { await loadVoiceTranscript() }
+                    .onChange(of: previewText) { model.scheduleChatListSave() }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

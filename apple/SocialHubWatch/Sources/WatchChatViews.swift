@@ -50,7 +50,11 @@ struct ChatRow: View {
                 Spacer(minLength: 0)
                 if chat.unread > 0 { Circle().fill(WatchColor.accent).frame(width: 9, height: 9).accessibilityLabel("Unread") }
             }
-            Text(ChatList.preview(chat) { model.person($0)?.name ?? "Someone" })
+            // A voice message shows its transcript ("🎤 0:07 · Hey, are we…"), also this
+            // account's saved one (docs/specs/voice-transcription.md "Previews").
+            Text(ChatList.preview(chat, name: { model.person($0)?.name ?? "Someone" }, transcript: { message, index in
+                model.transcripts[chat.id]?[TranscriptionLogic.key(message: message.id, index: index)]?.text
+            }))
                 .font(WatchFont.lexend(14, .medium)).foregroundStyle(WatchColor.muted).lineLimit(3)
         }
         .foregroundStyle(WatchColor.ink)

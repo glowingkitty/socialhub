@@ -55,6 +55,17 @@ pub fn message_text(body: &Value) -> Option<String> {
         return Some("Sticker".into());
     }
     let caption = body["text"].as_str().unwrap_or("").trim();
+    if caption.is_empty() {
+        if let Some(voice) = body["media"]
+            .as_array()
+            .and_then(|m| m.iter().find(|item| item["kind"] == "audio"))
+        {
+            return Some(voice_preview(
+                voice["duration_ms"].as_u64().unwrap_or(0),
+                voice["transcript"]["text"].as_str(),
+            ));
+        }
+    }
     let label = if let Some(first) = body["media"].as_array().and_then(|m| m.first()) {
         Some(match first["kind"].as_str() {
             Some("video") => "Video",
@@ -72,6 +83,23 @@ pub fn message_text(body: &Value) -> Option<String> {
         (true, Some(label)) => Some(label.to_owned()),
         // An empty text message: nothing to show, nothing to notify.
         (true, None) => None,
+    }
+}
+
+/// A voice message's preview line (chat list and notifications, docs/specs/voice-transcription.md
+/// "Previews"): `🎤 0:07 · <transcript>` with the transcript made on the sender's device and sent
+/// encrypted with the audio, else `Voice message · 0:07`. Web `voicePreview`, Apple
+/// `ChatMediaLogic.voicePreview` say the same.
+pub fn voice_preview(duration_ms: u64, transcript: Option<&str>) -> String {
+    let seconds = (duration_ms + 500) / 1000;
+    let clock = format!("{}:{:02}", seconds / 60, seconds % 60);
+    let text = transcript
+        .map(|t| t.split_whitespace().collect::<Vec<_>>().join(" "))
+        .unwrap_or_default();
+    if text.is_empty() {
+        format!("Voice message · {clock}")
+    } else {
+        format!("🎤 {clock} · {text}")
     }
 }
 
@@ -284,7 +312,28 @@ mod tests {
         );
         assert_eq!(
             message_text(&json!({"text":"","media":[{"kind":"audio"}]})).as_deref(),
-            Some("Voice message")
+            Some("Voice message · 0:00")
+        );
+        assert_eq!(
+            message_text(&json!({"text":"","media":[{"kind":"audio","duration_ms":7400}]}))
+                .as_deref(),
+            Some("Voice message · 0:07")
+        );
+        assert_eq!(
+            message_text(
+                &json!({"text":"","media":[{"kind":"audio","duration_ms":72_600,
+                "transcript":{"text":"  Hey, are we\n still meeting?","lang":"en"}}]})
+            )
+            .as_deref(),
+            Some("🎤 1:13 · Hey, are we still meeting?")
+        );
+        assert_eq!(
+            message_text(
+                &json!({"text":"","media":[{"kind":"audio","duration_ms":3000,
+                "transcript":{"text":"   "}}]})
+            )
+            .as_deref(),
+            Some("Voice message · 0:03")
         );
         assert_eq!(
             message_text(&json!({"text":"","media":[{"kind":"file"}]})).as_deref(),

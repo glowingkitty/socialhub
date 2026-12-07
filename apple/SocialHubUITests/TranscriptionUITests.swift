@@ -52,4 +52,17 @@ final class TranscriptionUITests: SocialHubUITestCase {
         waitFor(app.descendants(matching: .any)["speech-model-progress"], timeout: 30)
         XCTAssertEqual(transcripts(app).count, 0)
     }
+
+    /// The chat list shows the voice message's transcript once it exists (docs/specs/
+    /// voice-transcription.md "Previews"; web tests/flows/voice-preview.spec.ts).
+    func testChatListShowsTheVoiceMessagesTranscript() {
+        let app = launch(section: "chats", extra: ["-SHTestTranscriber"])
+        let row = app.buttons["chat-christopher"]
+        waitFor(row)
+        // The seeded received voice message (3 s) gets its fallback transcript on this device,
+        // without opening the chat.
+        let shown = NSPredicate(format: "value == %@", "🎤 0:03 · \(receivedText)")
+        expectation(for: shown, evaluatedWith: row)
+        waitForExpectations(timeout: 30)
+    }
 }

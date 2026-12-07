@@ -205,6 +205,17 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Voice message previews in the chat list (7 Dec 2026, Marco; docs/specs/voice-transcription.md
+  "Previews", mirrors web `chat-list-voice-preview.spec.ts` and `voice-preview.spec.ts`). Rows
+  (iPhone, iPad, Mac, Watch) show "🎤 0:07 · <transcript>" for sent and received voice messages,
+  else "Voice message · 0:07", updating once the fallback or saved transcript exists; the
+  encrypted chat-list cache keeps it; notifications carry it (core `voice_preview`). New: kit
+  `ChatFilesLogicTests.testVoicePreviewShowsTheTranscriptElseTheLength`,
+  `ChatListCacheTests.testCachedVoicePreviewKeepsItsTranscript`; UI
+  `TranscriptionUITests.testChatListShowsTheVoiceMessagesTranscript` (web reference state
+  `chats-voice-preview`). Kit compiled on Linux; the Linux kit test runner crashes while listing
+  `CallsTests` (on main before this change), so the new kit cases were checked through a scratch
+  program against the same kit (all matched). No Apple tests on the Mac.
 - Notification permission in context (6 Dec 2026, docs/specs/notification-permission.md). New: kit
   `NotificationAskTests` (every case of `frontend/tests/unit/notification-ask.vectors.json` for
   `decide` and `banner`, wording, stored state incl. the web's JSON shape; run on Linux in a
@@ -1636,7 +1647,7 @@ Differences to iOS (allowed: native platform limits; defects have follow-ups):
   gets `NSMicrophoneUsageDescription` and the sandbox `audio-input` entitlement; the iOS
   microphone text now mentions voice messages. Kit: `ChatMedia.Kind` `.audio`/`.file` with
   `waveform`/`size`, `ChatFilesLogic`, `ChatFileUpload`, `TranscriptionLogic` (+ `SpeechModel`),
-  summaries ("Voice message (0:12)", "📎 Plan.pdf"), demo storage. New kit tests
+  summaries ("Voice message · 0:12", since 7 Dec 2026 "🎤 0:12 · <transcript>"; "📎 Plan.pdf"), demo storage. New kit tests
   `ChatFilesLogicTests` (3), `TranscriptionTests` (1: mocked model, no network request),
   2 in `LiveSessionTests`; new UI tests `ChatFilesUITests` (2) and
   `GuestSocialUITests.testVoiceRecordingIsLockedForGuests`. Kit compiled on Linux; the app files

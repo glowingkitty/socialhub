@@ -32,13 +32,22 @@ public enum ChatList {
         conversations.filter { $0.pinned != true && isEarlier($0) }
     }
 
-    /// The excerpt: the last message, a group event's line, or the empty-chat hint.
-    public static func preview(_ chat: Conversation, name: (String) -> String = { $0 }) -> String {
+    /// The excerpt: the last message, a group event's line, or the empty-chat hint. A voice
+    /// message shows its transcript ("🎤 0:07 · Hey, are we…"); `transcript` gives this account's
+    /// saved one for voice message `index` of a message (the receiver's fallback).
+    public static func preview(_ chat: Conversation, name: (String) -> String = { $0 },
+                               transcript: (Message, Int) -> String? = { _, _ in nil }) -> String {
         guard let last = chat.messages.last else {
             if chat.previewPending == true { return "Loading…" }
             return GroupChats.isGroup(chat) ? "New group. Say hello!" : "Start a conversation. Say hello!"
         }
-        return GroupChats.preview(last, name: name)
+        return GroupChats.preview(last, name: name, transcript: lastVoiceIndex(chat).flatMap { transcript(last, $0) })
+    }
+
+    /// The index of the voice message in the chat's last message (a voice message without text).
+    public static func lastVoiceIndex(_ chat: Conversation) -> Int? {
+        guard let last = chat.messages.last, last.text.isEmpty else { return nil }
+        return last.media?.firstIndex(where: { $0.kind == .audio })
     }
 
     public static func time(_ chat: Conversation) -> String {

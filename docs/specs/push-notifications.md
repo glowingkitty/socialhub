@@ -138,8 +138,9 @@ that can't open it shows a generic text; nothing is dropped.
   Wire: `b64url(enc(32) || ciphertext)`.
 - Plaintext JSON, at most 512 bytes before sealing:
   `{"v":1,"from":"Anna","group":"Climbing crew"|null,"text":"See you at 7?"|null,"post":"…"|null}`.
-  `text` is cut to 140 characters (`…`); media messages use "Photo", "Video", "Voice message",
-  "File", "Sticker"; likes and calls have no `text`; comments carry the comment text.
+  `text` is cut to 140 characters (`…`); media messages use "Photo", "Video", "File", "Sticker";
+  a voice message uses "🎤 0:07 · <transcript>", else "Voice message · 0:07"
+  (voice-transcription.md "Previews"); likes and calls have no `text`; comments carry the comment text.
 - Shared test vectors: `frontend/tests/unit/notification-seal.vectors.json` (made by the Rust
   core, opened by the Rust core, the web service worker code and the Apple extension code).
 
