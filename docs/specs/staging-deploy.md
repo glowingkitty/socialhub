@@ -170,7 +170,7 @@ OpenMates' owner-only `.env` with `IMPORTED_TO_VAULT` after a successful import.
 ```sh
 openmates server env set SECRET__ARACHNID__API_USER --path ~/projects/OpenMates
 openmates server env set SECRET__ARACHNID__API_TOKEN --path ~/projects/OpenMates
-openmates server start --services vault-setup --path ~/projects/OpenMates
+python3 ~/projects/OpenMates/scripts/sessions.py docker run-setup --service vault-setup
 ```
 
 ## Calls relay (coturn)
