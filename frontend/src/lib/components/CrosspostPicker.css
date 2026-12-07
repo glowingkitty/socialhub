@@ -6,7 +6,6 @@
   background: var(--surface-soft);
   font-size: .85rem;
 }
-.crosspost-head { font-weight: 600; font-size: .85rem; }
 .crosspost-picker > ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .crosspost-channel {
   display: grid;
@@ -38,22 +37,6 @@
 .crosspost-mode button:active { transform: translateY(1px); box-shadow: var(--button-shadow-pressed, var(--shadow)); }
 .crosspost-mode button[aria-checked=true] { background: var(--ink); color: var(--inverse); }
 .crosspost-mode .crosspost-done { margin-inline-start: auto; }
-.crosspost-note, .crosspost-empty { color: var(--muted); font-size: .78rem; line-height: 1.4; }
+.crosspost-empty { color: var(--muted); font-size: .78rem; line-height: 1.4; }
 .composer-crosspost-summary { color: var(--muted); font-size: .8rem; line-height: 1.4; }
-.composer-crosspost-reason { color: var(--muted); font-size: .8rem; }
-.composer-tools > .composer-crosspost { position: relative; }
-.composer-crosspost .crosspost-count {
-  position: absolute;
-  top: -3px;
-  right: -3px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
-  border-radius: 9px;
-  background: var(--accent);
-  color: var(--inverse);
-  font-size: .7rem;
-  line-height: 18px;
-  font-weight: 700;
-}
 @media (prefers-reduced-motion: reduce) { .crosspost-mode button { transition: none; } }

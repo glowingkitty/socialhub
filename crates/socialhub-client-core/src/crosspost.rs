@@ -200,16 +200,16 @@ pub fn problems(channel: &Value, text: &str, media: &[&str]) -> Vec<Value> {
         );
         if rules.soft_text {
             out.push(
-                json!({"level":"warn","text":format!("{t} Only X Premium accounts can post it.")}),
+                json!({"level":"warn","text":format!("{t} Only X Premium accounts can post it."),"constraint":"text","strict_text":t}),
             );
         } else {
-            block(&mut out, t);
+            out.push(json!({"level":"block","text":t,"constraint":"text"}));
         }
     }
     let videos = media.iter().filter(|k| **k == "video").count();
     let images = media.len() - videos;
     if rules.needs_media && media.is_empty() {
-        block(&mut out, format!("{} needs a photo or video.", rules.name));
+        out.push(json!({"level":"block","text":format!("{} needs a photo or video.", rules.name),"constraint":"needs_media"}));
     }
     if videos > rules.max_videos {
         block(
@@ -239,6 +239,112 @@ pub fn problems(channel: &Value, text: &str, media: &[&str]) -> Vec<Value> {
         out.push(json!({"level":"warn","text":"This channel’s queue is paused in Buffer."}));
     }
     out
+}
+
+/// Validate the files that will actually be uploaded, alongside the existing text/count checks.
+pub fn check_prepared(channels: &[Value], text: &str, media: &[Value]) -> Value {
+    let kinds: Vec<&str> = media
+        .iter()
+        .map(|m| m.as_str().or_else(|| m["kind"].as_str()).unwrap_or("image"))
+        .collect();
+    let mut result = check(channels, text, &kinds);
+    for channel in channels {
+        let Some(id) = channel["id"].as_str() else {
+            continue;
+        };
+        let Some(rules) = platform(channel["service"].as_str().unwrap_or("")) else {
+            continue;
+        };
+        let Some(issues) = result[id].as_array_mut() else {
+            continue;
+        };
+        let count = kinds.iter().filter(|kind| **kind != "video").count();
+        let mut photo = 0;
+        for (index, item) in media.iter().enumerate() {
+            let video = kinds[index] == "video";
+            photo += usize::from(!video);
+            let reason = if video && count > 0 && !rules.mixed {
+                Some("doesn’t support mixing video and photos".to_owned())
+            } else if video
+                && kinds
+                    .iter()
+                    .take(index + 1)
+                    .filter(|kind| **kind == "video")
+                    .count()
+                    > rules.max_videos
+            {
+                Some("allows one video per post".to_owned())
+            } else if !video && photo > rules.max_images {
+                Some(format!("allows up to {} photos", rules.max_images))
+            } else {
+                attachment_problem(rules.service, video, item)
+            };
+            if let Some(reason) = reason {
+                issues.push(json!({"level":"block", "text":reason, "attachment": index}));
+            }
+        }
+        // X Premium can publish longer drafts, but this composer must fit every selected account.
+        for issue in issues.iter_mut() {
+            if issue["constraint"] == "text" {
+                issue["level"] = json!("block");
+                if issue["strict_text"].is_string() {
+                    issue["text"] = issue["strict_text"].clone();
+                }
+            }
+        }
+    }
+    result
+}
+
+fn attachment_problem(service: &str, video: bool, media: &Value) -> Option<String> {
+    let mime = media["mime"].as_str().unwrap_or("");
+    let bytes = media["size"].as_u64().unwrap_or(0);
+    let secs = media["duration"].as_f64();
+    let limit_mb = match (video, service) {
+        (true, "mastodon") => 99,
+        (true, _) => 300, // SocialHub's own forwarding cap
+        (false, "instagram") => 8,
+        (false, _) if mime == "image/gif" => 15,
+        (false, _) => 10,
+    };
+    if bytes > limit_mb * 1024 * 1024 {
+        return Some(format!(
+            "allows up to {limit_mb} MB per {}",
+            if video { "video" } else { "photo" }
+        ));
+    }
+    if video {
+        if !mime.is_empty()
+            && !matches!(mime, "video/mp4" | "video/quicktime")
+            && !(mime == "video/webm" && service == "mastodon")
+        {
+            return Some("requires a compatible MP4 or MOV video".into());
+        }
+        let (min, max) = match service {
+            "instagram" => (3.0, 900.0),
+            "linkedin" => (3.0, 1800.0),
+            "twitter" => (0.5, 140.0),
+            "threads" => (0.0, 300.0),
+            "bluesky" => (0.0, 600.0),
+            _ => (0.0, 180.5),
+        };
+        if let Some(duration) = secs {
+            if duration < min {
+                return Some(format!("requires a video at least {min} seconds long"));
+            }
+            if duration > max {
+                return Some(format!("allows videos up to {max} seconds long"));
+            }
+        }
+    } else if mime == "image/gif"
+        && !matches!(
+            service,
+            "bluesky" | "facebook" | "linkedin" | "mastodon" | "twitter"
+        )
+    {
+        return Some("doesn’t accept GIF attachments".into());
+    }
+    None
 }
 
 fn group(n: usize) -> String {
@@ -301,9 +407,11 @@ pub fn valid_setting(value: &Value) -> bool {
             "mode",
             "connected_at",
             "checked_at",
+            "selection_saved",
         ]
         .contains(&k.as_str())
-    }) && api_key(&value["api_key"])
+    }) && (value["selection_saved"].is_null() || value["selection_saved"].is_boolean())
+        && api_key(&value["api_key"])
         && ids(&value["defaults"])
         && value["mode"].as_str().is_some_and(|m| MODES.contains(&m))
         && short(&value["connected_at"], 40)
@@ -358,9 +466,20 @@ pub fn view(setting: &Value) -> Value {
         .into_iter()
         .rev()
         .collect();
+    let mut defaults = setting["defaults"].clone();
+    if setting["selection_saved"] != true && defaults.as_array().is_some_and(Vec::is_empty) {
+        defaults = json!(setting["channels"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|c| c["supported"] == true && c["locked"] != true && c["disconnected"] != true)
+            .filter_map(|c| c["id"].as_str())
+            .take(MAX_TARGETS)
+            .collect::<Vec<_>>());
+    }
     json!({
         "connected": true, "key_hint": hint, "channels": setting["channels"],
-        "defaults": setting["defaults"], "mode": setting["mode"],
+        "defaults": defaults, "mode": setting["mode"],
         "connected_at": setting["connected_at"], "checked_at": setting["checked_at"],
     })
 }
@@ -418,7 +537,7 @@ impl<T: Transport> Client<T> {
     }
 
     /// Check a personal Buffer API key, list its channels and keep it in the encrypted settings.
-    /// Default channels start empty: the author picks them.
+    /// All usable channels start enabled until the author saves a selection.
     pub fn buffer_connect(&mut self, key: &str) -> Result<Value> {
         let key = key.trim();
         ensure!(api_key(&json!(key)), "buffer_key_invalid");
@@ -475,6 +594,7 @@ impl<T: Transport> Client<T> {
                 "unknown_buffer_channel"
             );
             setting["defaults"] = json!(defaults);
+            setting["selection_saved"] = json!(true);
         }
         if let Some(mode) = mode {
             ensure!(MODES.contains(&mode), "invalid_crosspost");
@@ -500,19 +620,29 @@ impl<T: Transport> Client<T> {
         text: &str,
         media: &[&str],
     ) -> Result<Value> {
+        let media: Vec<Value> = media.iter().map(|kind| json!(kind)).collect();
+        self.crosspost_check_prepared(channel_ids, text, &media)
+    }
+
+    pub fn crosspost_check_prepared(
+        &mut self,
+        channel_ids: &[String],
+        text: &str,
+        media: &[Value],
+    ) -> Result<Value> {
         let setting = self.buffer_setting()?;
         let channels: Vec<Value> = setting["channels"]
             .as_array()
             .into_iter()
             .flatten()
-            .filter(|c| {
-                c["id"]
+            .filter(|channel| {
+                channel["id"]
                     .as_str()
-                    .is_some_and(|id| channel_ids.iter().any(|x| x == id))
+                    .is_some_and(|id| channel_ids.iter().any(|chosen| chosen == id))
             })
             .cloned()
             .collect();
-        Ok(check(&channels, text, media))
+        Ok(check_prepared(&channels, text, media))
     }
 
     /// After publishing a public post: record the chosen channels, then send at once when the

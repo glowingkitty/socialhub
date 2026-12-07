@@ -85,36 +85,38 @@ test('Settings: guests and the demo are told Buffer needs an account', async ({ 
   await expect(page.getByLabel('Buffer API key')).toHaveCount(0);
 });
 
-test('Composer: "Also post to…" only for public posts; met posts get the reason', async ({ page }) => {
+
+test('Composer: Buffer toggles are part of Everyone and hidden for private audiences', async ({ page }) => {
   await preview(page, 'PostComposer', 'crosspostPrivate');
-  await page.getByLabel('Your post').focus();
-  const button = page.locator('[data-crosspost-button]');
-  await expect(button).toBeDisabled();
-  await expect(button).toHaveAccessibleDescription('Also post to… is for public posts only: it would make this post public.');
-  // Switching to Everyone enables it with the account's default channels.
   await page.getByRole('button', { name: /^Audience:/ }).click();
-  await page.getByRole('group', { name: 'Choose audience' }).getByRole('button', { name: 'Everyone' }).click();
-  await expect(button).toBeEnabled();
-  await expect(button).toHaveAccessibleName('Also post to: 2 Buffer channels');
-  await expect(page.locator('[data-crosspost-summary]')).toHaveText('Also posting to Mastodon, Bluesky via Buffer.');
+  const audience = page.getByRole('group', { name: 'Choose audience' });
+  await expect(audience.getByRole('checkbox')).toHaveCount(0);
+  await audience.getByRole('button', { name: 'Everyone' }).click();
+  await expect(audience.getByRole('checkbox', { name: /Ada on Mastodon/ })).toBeChecked();
+  const bluesky = audience.getByRole('checkbox', { name: /ada\.example\.org/ });
+  await bluesky.uncheck();
+  await audience.getByRole('button', { name: 'Close friends' }).click();
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  await page.getByRole('button', { name: /^Audience:/ }).click();
+  await audience.getByRole('button', { name: 'Everyone' }).click();
+  await expect(bluesky).not.toBeChecked();
 });
 
-test('Composer: the picker shows what each platform would refuse and skips those channels', async ({ page }) => {
+test('Composer: selected platforms constrain text and incompatible attachments turn off a platform', async ({ page }) => {
   await preview(page, 'PostComposer', 'crosspostPicker');
   const picker = page.getByRole('group', { name: 'Also post to' });
   await expect(picker).toBeVisible();
-  await expect(picker.locator('[data-channel=ch_bluesky]')).toContainText('Won’t be sent: Bluesky allows 300 characters');
-  await expect(picker.locator('[data-channel=ch_instagram]')).toContainText('Won’t be sent: Instagram needs a photo or video.');
-  await expect(picker.locator('[data-channel=ch_mastodon] .crosspost-problems')).toHaveCount(0);
-  // Only the channels that would accept it are counted.
-  await expect(page.locator('[data-crosspost-button]')).toHaveAccessibleName('Also post to: 1 Buffer channel');
+  await expect(page.getByRole('status').filter({ hasText: 'Bluesky allows 300 characters' })).toBeVisible();
+  await expect(page.getByRole('status').filter({ hasText: 'Mastodon turned off: allows up to 4 photos. Remove photo 5' })).toBeVisible();
+  await expect(picker.getByRole('checkbox', { name: /Ada on Mastodon/ })).toBeDisabled();
+  await expect(picker.getByRole('checkbox', { name: /Ada on Mastodon/ })).not.toBeChecked();
+  const post = page.getByRole('button', { name: 'Post', exact: true });
+  await expect(post).toBeDisabled();
+  await page.getByLabel('Your post').fill('Market day!');
+  await expect(post).toBeEnabled();
   await picker.getByRole('radio', { name: 'Add to queue' }).click();
-  await expect(picker.getByRole('radio', { name: 'Add to queue' })).toHaveAttribute('aria-checked', 'true');
-  await picker.getByRole('checkbox', { name: /Ada Example/ }).check();
-  await expect(page.locator('[data-crosspost-button]')).toHaveAccessibleName('Also post to: 2 Buffer channels');
   await picker.getByRole('button', { name: 'Done' }).click();
-  await expect(picker).toHaveCount(0);
-  await expect(page.locator('[data-crosspost-summary]')).toHaveText('Also posting to Mastodon, LinkedIn via Buffer (queue). 2 channels will be skipped: see Also post to.');
+  await expect(page.locator('[data-crosspost-summary]')).toContainText('Bluesky, Instagram via Buffer (queue)');
 });
 
 test('Composer: posting publicly sends to the chosen Buffer channels', async ({ page }) => {

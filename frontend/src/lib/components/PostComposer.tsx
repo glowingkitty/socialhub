@@ -17,7 +17,8 @@ import PlacePicker from "./PlacePicker";
 import { POST_DRAFT_DISCARDED, clearPostDraft, loadPostDraft, savePostDraft, type FlaggedMedia } from "#lib/post-draft-store";
 import { draftCost, exceeded, limitMessage, quotaError, quotaNote, type PostQuota } from "#lib/post-quota";
 import { POST_TEXT_COUNTER_FROM, POST_TEXT_LIMIT } from "#lib/post-media-limits";
-import type { MeetingPlace, Post, PostLocation } from "#lib/types";
+import { photoGPS } from "#lib/photo-gps";
+import type { GeoPoint, MeetingPlace, Post, PostLocation } from "#lib/types";
 import { useMutableState } from "../pages/page-state";
 import Icon from "./Icon";
 import { LegalDialog } from "#lib/legal/LegalDocument";
@@ -27,8 +28,8 @@ import type { PhotoEdit } from "#lib/photo-edit";
 import { testMediaUploads } from "#lib/backend/test-uploads";
 import { looksLikePaidPromotion } from "#lib/demo-moderation";
 import StatementOfReasons from "./StatementOfReasons";
-import CrosspostPicker, { CrosspostIcon, crosspostSummary } from "./CrosspostPicker";
-import { bufferState, sendCrossposts, usable, type BufferView, type CrosspostBackend, type CrosspostMode, type CrosspostProblem } from "#lib/crosspost";
+import CrosspostPicker, { attachmentNotes } from "./CrosspostPicker";
+import { bufferState, sendCrossposts, serviceName, usable, type BufferView, type CrosspostBackend, type CrosspostMode, type CrosspostProblem } from "#lib/crosspost";
 import { useStore } from "#lib/store";
 import "./PostComposer.css";
 
@@ -68,6 +69,7 @@ export interface ComposerPreview {
   /** A chosen post location (the chip) and the place picked for it. */
   location?: PostLocation;
   place?: MeetingPlace;
+  photoPosition?: GeoPoint;
   /** Buffer connected (crosspost-preview.ts): "Also post to…" with its picker. */
   crosspost?: { api: CrosspostBackend; view: BufferView; picker?: boolean };
 }
@@ -329,7 +331,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
     posting: (preview?.posting ?? null) as PostingStage | null,
     media: preview?.media ?? [] as PreparedPostMedia[],
     preparing: preview?.preparing ?? [] as PreparingTile[],
-    picker: (preview?.crosspost?.picker ? "crosspost" : preview?.picker ?? "") as "" | "location" | "audience" | "camera" | "crosspost",
+    picker: (preview?.crosspost?.picker ? "audience" : preview?.picker ?? "") as "" | "location" | "audience" | "camera",
     error: "",
     dragging: false,
     /** The place picked in the shared place picker (a venue, a spot on the map, or a search result). */
@@ -369,18 +371,29 @@ export default function PostComposer({ onPublished, preview }: Props) {
   const crossMode: CrosspostMode = state.crossMode ?? buffer?.mode ?? "now";
   const crossPublic = state.audience === "public";
   /** Chosen channels the platforms would accept (a blocking problem skips one). */
-  const crossTargets = crossSelected.filter((channel) => !(state.crossProblems[channel] ?? []).some((p) => p.level === "block"));
-  const crossKinds = state.media.map((m) => m.kind === "video" ? "video" : "image").join(",");
+  const targetsOf = (problems: Record<string, CrosspostProblem[]>) => crossSelected.filter((id) =>
+    !(problems[id] ?? []).some((p) => p.level === "block" && p.constraint !== "text"));
+  const textIssueOf = (problems: Record<string, CrosspostProblem[]>) => targetsOf(problems)
+    .flatMap((id) => problems[id] ?? []).find((p) => p.level === "block" && p.constraint === "text");
+  const crossTargets = targetsOf(state.crossProblems);
+  const crossTextIssue = crossPublic ? textIssueOf(state.crossProblems) : undefined;
+  const crossNotes = attachmentNotes(crossChannels, crossSelected, state.crossProblems, state.media.map((m) => m.kind));
+  const crossMedia = (media: PreparedPostMedia[]) => media.map((item) => ({
+    kind: item.kind, mime: item.file.type, size: item.file.size, duration: item.duration,
+  }));
+  const crossMediaKey = JSON.stringify(crossMedia(state.media));
+  const photoPositions = useRef(new Map<string, GeoPoint>());
+  const photoPosition = preview?.photoPosition ?? state.media.map((item) => photoPositions.current.get(item.id)).find(Boolean);
   // What each chosen platform would refuse, checked by the core as the draft changes.
   useEffect(() => {
     if (!crossApi || !crossPublic || !crossSelected.length) return;
     let active = true;
     const timer = setTimeout(() => {
-      crossApi.check(crossSelected, state.text.trim(), crossKinds ? crossKinds.split(",") : [])
+      crossApi.check(crossSelected, state.text.trim(), crossMedia(state.media))
         .then((problems) => { if (active) state.crossProblems = problems; }, () => {});
     }, 300);
     return () => { active = false; clearTimeout(timer); };
-  }, [crossApi, crossPublic, crossSelected.join(","), state.text, crossKinds]);
+  }, [crossApi, crossPublic, crossSelected.join(","), state.text, crossMediaKey]);
   /** Remember the choice as the account's defaults (encrypted settings, every device). */
   function chooseCross(change: { defaults?: string[]; mode?: CrosspostMode }) {
     if (change.defaults) state.cross = change.defaults;
@@ -389,9 +402,9 @@ export default function PostComposer({ onPublished, preview }: Props) {
     void crossApi.choose(change).then((view) => { if (!preview?.crosspost) bufferState.view = view; }, () => {});
   }
   /** After publishing: send to Buffer in the background (or wait until the post is published). */
-  function startCross(postId: string) {
-    if (!crossApi || !crossPublic || !postId || !crossTargets.length) return;
-    void sendCrossposts(crossApi, postId, crossTargets, crossMode, (message) => notify(message));
+  function startCross(postId: string, targets: string[]) {
+    if (!crossApi || !crossPublic || !postId || !targets.length) return;
+    void sendCrossposts(crossApi, postId, targets, crossMode, (message) => notify(message));
   }
 
   useEffect(() => {
@@ -579,6 +592,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
     state.textEngaged = false;
     state.media = [];
     originals.current.clear();
+    photoPositions.current.clear();
     setViewing(-1);
     state.preparing = [];
     state.picker = "";
@@ -783,6 +797,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
       controllers.current.set(tile.id, controller);
       state.preparing = [...state.preparing, tile];
       try {
+        const gps = !video ? await photoGPS(file) : undefined;
         const prepared = await preparePostMedia(file, {
           id: tile.id,
           signal: controller.signal,
@@ -797,6 +812,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
         // Known content hashes first: an item the check flagged in this draft is never uploaded.
         await hashItem(prepared);
         if (!mounted.current || controller.signal.aborted) continue;
+        if (gps) photoPositions.current.set(prepared.id, gps);
         state.media = [...state.media, prepared];
         // Upload in the background right away (real backend); the demo keeps media local.
         if (sendable(prepared.id)) uploads?.add(prepared);
@@ -829,6 +845,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
     uploads?.discard(mediaId);
     hashes.current.delete(mediaId);
     originals.current.delete(mediaId);
+    photoPositions.current.delete(mediaId);
     state.media = state.media.filter((item) => item.id !== mediaId);
     state.error = "";
   }
@@ -848,6 +865,9 @@ export default function PostComposer({ onPublished, preview }: Props) {
         originals.current.set(prepared.id, { ...original, edit });
         await hashItem(prepared);
         if (!mounted.current || !state.media.some((item) => item.id === mediaId)) return;
+        const gps = photoPositions.current.get(mediaId);
+        if (gps) photoPositions.current.set(prepared.id, gps);
+        photoPositions.current.delete(mediaId);
         uploads?.discard(mediaId);
         state.media = state.media.map((item) => item.id === mediaId ? prepared : item);
         if (sendable(prepared.id)) uploads?.add(prepared);
@@ -905,6 +925,17 @@ export default function PostComposer({ onPublished, preview }: Props) {
       if (state.error || (!text && !media.length)) return;
       // Attachments finished preparing meanwhile: check them against the quota too.
       if (exceeded(state.quota, state.quota ? draftCost(state.audience, media, state.quota) : {})) return;
+      let targets: string[] = [];
+      if (crossApi && crossPublic && crossSelected.length) {
+        const updated = await crossApi.check(crossSelected, text, crossMedia(media));
+        if (!mounted.current) return;
+        state.crossProblems = updated;
+        if (textIssueOf(updated)) {
+          state.picker = "audience";
+          return;
+        }
+        targets = targetsOf(updated);
+      }
       let shared = "Post shared.";
       if (REAL_BACKEND || preview?.publishResult) {
         const result = preview?.publishResult
@@ -917,7 +948,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
           // Looks like paid promotion: one quick question, then it is published as checked.
           state.paidQuestion = { id: outcome.id };
           // Buffer waits for the answer (the cross-posts stay pending until it is published).
-          startCross(outcome.id);
+          startCross(outcome.id, targets);
           return;
         }
         if (outcome.status === "blocked") {
@@ -934,7 +965,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
           shared = "";
         }
         if (outcome.id) markPostPublished(outcome.id);
-        if (outcome.id) startCross(outcome.id);
+        if (outcome.id) startCross(outcome.id, targets);
       } else {
         // The demo's stand-in for the check's paid-promotion hint (public drafts only).
         if (state.audience === "public" && looksLikePaidPromotion(text)) {
@@ -1090,16 +1121,8 @@ export default function PostComposer({ onPublished, preview }: Props) {
           onClick={() => { state.picker = state.picker === "audience" ? "" : "audience"; }}>
           <AudienceIcon kind={state.audience} /><span>{audienceLabel}</span>
         </button>
-        {crossOn ? <button type="button" className="composer-crosspost" aria-label={crossPublic && crossTargets.length ? `Also post to: ${crossTargets.length} Buffer ${crossTargets.length === 1 ? "channel" : "channels"}` : "Also post to…"}
-          title={crossPublic ? "Also post to your other social media through Buffer" : "Only public posts can be cross-posted"}
-          aria-controls={state.picker === "crosspost" ? id + "-crosspost" : undefined} aria-expanded={state.picker === "crosspost"}
-          aria-describedby={crossPublic ? undefined : id + "-crosspost-reason"} data-active={crossPublic && crossTargets.length ? true : undefined}
-          disabled={locked || !crossPublic} data-crosspost-button
-          onClick={() => { state.picker = state.picker === "crosspost" ? "" : "crosspost"; }}>
-          <CrosspostIcon />{crossPublic && crossTargets.length ? <span className="crosspost-count">{crossTargets.length}</span> : null}
-        </button> : null}
         <button type="submit" className="button primary composer-submit"
-          disabled={!hasDraft || overText || state.publishing || !!state.paidQuestion || !!state.locating || suspended || !!flaggedMedia || textFlagged || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
+          disabled={!hasDraft || overText || !!crossTextIssue || state.publishing || !!state.paidQuestion || !!state.locating || suspended || !!flaggedMedia || textFlagged || (paused && state.audience === "public") || (!!overQuota && !state.publishing)}>
           {state.publishing ? "Posting…" : "Post"}
         </button>
       </div>
@@ -1114,19 +1137,22 @@ export default function PostComposer({ onPublished, preview }: Props) {
         state.picker = "";
         attach([photo]);
       }} />}
-      {state.picker === "audience" && <div id={id + "-picker"} className="composer-picker" role="group" aria-label="Choose audience">
-        {audiences.map(([value, label]) => <button type="button" key={value} aria-pressed={state.audience === value}
-          disabled={value === "public" && paused} aria-describedby={value === "public" && paused ? id + "-paused" : undefined}
-          onClick={() => { state.audience = value; state.picker = ""; }}><AudienceIcon kind={value} />{label}</button>)}
+      {state.picker === "audience" && <div id={id + "-picker"} role="group" aria-label="Choose audience">
+        <div className="composer-picker">
+          {audiences.map(([value, label]) => <button type="button" key={value} aria-pressed={state.audience === value}
+            disabled={value === "public" && paused} aria-describedby={value === "public" && paused ? id + "-paused" : undefined}
+            onClick={() => { state.audience = value; if (value !== "public" || !crossOn) state.picker = ""; }}><AudienceIcon kind={value} />{label}</button>)}
+        </div>
+        {crossOn && crossPublic && <CrosspostPicker id={id + "-crosspost"} channels={crossChannels} selected={crossSelected}
+          mode={crossMode} problems={state.crossProblems}
+          onToggle={(channel, on) => chooseCross({ defaults: on ? [...crossSelected, channel].slice(0, 10) : crossSelected.filter((c) => c !== channel) })}
+          onMode={(mode) => chooseCross({ mode })} onDone={() => { state.picker = ""; }} />}
       </div>}
-      {crossOn && !crossPublic && (state.textEngaged || hasDraft) ? <p id={id + "-crosspost-reason"} className="composer-crosspost-reason" data-crosspost-reason>
-        Also post to… is for public posts only: it would make this post public.</p> : null}
-      {crossOn && crossPublic && state.picker === "crosspost" ? <CrosspostPicker id={id + "-crosspost"} channels={crossChannels} selected={crossSelected}
-        mode={crossMode} problems={state.crossProblems}
-        onToggle={(channel, on) => chooseCross({ defaults: on ? [...crossSelected, channel].slice(0, 10) : crossSelected.filter((c) => c !== channel) })}
-        onMode={(mode) => chooseCross({ mode })} onDone={() => { state.picker = ""; }} /> : null}
-      {crossOn && crossPublic && state.picker !== "crosspost" && crossSelected.length && (state.textEngaged || hasDraft) ? <p className="composer-crosspost-summary" data-crosspost-summary>
-        {crosspostSummary(crossChannels, crossSelected, state.crossProblems, crossMode)}</p> : null}
+      {crossPublic && state.picker !== "audience" && crossTargets.length > 0 && <p className="composer-crosspost-summary" data-crosspost-summary>
+        Also posting to {crossChannels.filter((channel) => crossTargets.includes(channel.id)).map((channel) => serviceName(channel.service)).join(", ")} via Buffer{crossMode === "queue" ? " (queue)" : ""}.
+      </p>}
+      {crossPublic && crossNotes.map((note) => <p key={note} className="composer-crosspost-summary" role="status">{note}</p>)}
+      {crossTextIssue && <p className="composer-crosspost-summary" role="status">{crossTextIssue.text}</p>}
       {pausedNote && <div id={id + "-paused"} className="composer-notice" role="status" data-paused-notice>
         <p><strong>Public posting is paused for your account. You can post publicly again on {formatDate(state.standing?.public_posts_until)}.</strong></p>
         <p>Met and Close friends posts work as usual. Details are in Settings → Account and profile → Moderation status.</p>
@@ -1149,7 +1175,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
           <button type="button" onClick={() => { state.picker = ""; }}>Done</button>
         </div>
         <PlacePicker purpose="post" value={state.place} onChange={(place) => void choosePlace(place)}
-          startLocating={!state.location} gatherings={gatherings} fallback={choices.city?.point} />
+          startLocating={!state.location} photoPosition={photoPosition} gatherings={gatherings} fallback={choices.city?.point} />
         {state.place && !pickedSpot && <p className="composer-status" role="status">Choose a suggestion or tap the map to set the pin.</p>}
         <p className="composer-status">Nearby places and search use OpenStreetMap services from this browser. Only the place you choose goes into the post.</p>
       </div>}

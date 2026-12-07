@@ -1510,9 +1510,8 @@ impl<T: Transport + Clone> Session<T> {
             "crosspost_check" => {
                 let ids = strings(args["channels"].as_array().map(Vec::as_slice).unwrap_or(&[]));
                 let text = opt(args, "text").unwrap_or("").to_owned();
-                let media: Vec<String> = strings(args["media"].as_array().map(Vec::as_slice).unwrap_or(&[]));
-                let kinds: Vec<&str> = media.iter().map(String::as_str).collect();
-                self.authed(|c| c.crosspost_check(&ids, &text, &kinds))?
+                let media = args["media"].as_array().map(Vec::as_slice).unwrap_or(&[]);
+                self.authed(|c| c.crosspost_check_prepared(&ids, &text, media))?
             }
             "crosspost" => {
                 let id = arg(args, "post_id")?.to_owned();

@@ -16,6 +16,8 @@ interface Props {
   onLocated?: (position: { latitude: number; longitude: number }) => void;
   /** Where the map opens without your position: home city or the last place used. */
   fallback?: GeoPoint;
+  /** A photo position biases the map and search without choosing a location. */
+  photoPosition?: GeoPoint;
   /** After a scan: locate right away when location is already granted (never prompts by itself). */
   autoLocate?: boolean;
   /** Events and spaces: the closest one within 300 m is preferred over map places (events only
@@ -71,10 +73,10 @@ const DEFAULT_CENTER: GeoPoint = { latitude: 52.52, longitude: 13.405 };
  */
 const PREVIOUS_RADIUS_M = 1_500;
 
-export default function PlacePicker({ value, onChange, onLocated, fallback, autoLocate = false, gatherings = [], purpose = "met", startLocating = false, previousPlaces = [] }: Props) {
+export default function PlacePicker({ value, onChange, onLocated, fallback, photoPosition, autoLocate = false, gatherings = [], purpose = "met", startLocating = false, previousPlaces = [] }: Props) {
   const copy = COPY[purpose];
   const ids = useId();
-  const [stage, setStage] = useState<Stage>(value ? "search" : "idle");
+  const [stage, setStage] = useState<Stage>(value || photoPosition ? "search" : "idle");
   /** Location was refused or unavailable: the composer's "Find places near me" is not offered again. */
   const [unavailable, setUnavailable] = useState(false);
   const [nearbyState, setNearbyState] = useState<Nearby>(null);
@@ -152,7 +154,7 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
 
   // The composer opens the picker only when asked for a place, so it may locate right away.
   useEffect(() => {
-    if (startLocating && !valueRef.current) void locate();
+    if (startLocating && !valueRef.current && !photoPosition) void locate();
   }, []);
 
   // After a scan, "where you met" fills in from your position when location is already allowed.
@@ -177,7 +179,7 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
     const abort = new AbortController();
     setSearching(true);
     const timer = setTimeout(() => {
-      searchPlaces(text, position ?? (located(value) ? value : fallback), abort.signal)
+      searchPlaces(text, position ?? (located(value) ? value : photoPosition ?? fallback), abort.signal)
         .then((places) => { if (!abort.signal.aborted) setResults(places); })
         .catch(() => !abort.signal.aborted && setResults([]))
         .finally(() => !abort.signal.aborted && setSearching(false));
@@ -186,7 +188,7 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
       clearTimeout(timer);
       abort.abort();
     };
-  }, [query, position]);
+  }, [query, position, photoPosition, value, fallback]);
 
   function choose(place: MeetingPlace) {
     onChange(place);
@@ -224,7 +226,7 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
     );
 
   const pin = located(value) ? { latitude: value.latitude, longitude: value.longitude } : stage === "here" ? position : null;
-  const center = pin ?? position ?? fallback ?? DEFAULT_CENTER;
+  const center = pin ?? position ?? photoPosition ?? fallback ?? DEFAULT_CENTER;
   const message =
     stage === "here"
       ? nearbyState === "loading"

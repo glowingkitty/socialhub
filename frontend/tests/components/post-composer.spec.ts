@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { preview } from '../helpers';
 
 test('bare composer has keyboard-operable icon controls and expands smoothly', async ({ page }) => {
   await page.goto('/dev/preview/PostComposer?chrome=0');
@@ -32,4 +33,12 @@ test('bare composer has keyboard-operable icon controls and expands smoothly', a
   await expect(post).toBeDisabled();
   await text.fill('A post');
   await expect(post).toBeEnabled();
+});
+
+test('a photo position opens the map and search without selecting a place', async ({ page }) => {
+  await preview(page, 'PostComposer', 'photoLocation');
+  await page.getByRole('button', { name: 'Add location', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Where is this post from?' })).toBeVisible();
+  await expect(page.getByLabel('Selected place')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Remove location/ })).toHaveCount(0);
 });

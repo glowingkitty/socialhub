@@ -58,6 +58,7 @@ export const variants: Record<string, { preview: ComposerPreview }> = {
   // Buffer connected (synthetic channels, crosspost-preview.ts): the picker on a public draft,
   // with what Bluesky and Instagram would refuse.
   crosspostPicker: { preview: {
+    media: Array.from({ length: 5 }, (_, i) => ({ ...photos[i % photos.length], id: 'market-' + i })),
     text: 'Market day! ' + 'Fresh bread, cheese and the first oranges of the season. '.repeat(6), audience: 'public', publicAudience: true,
     crosspost: { api: previewApi({ ...previewConnected, defaults: ['ch_mastodon', 'ch_bluesky', 'ch_instagram'] }, 0), view: { ...previewConnected, defaults: ['ch_mastodon', 'ch_bluesky', 'ch_instagram'] }, picker: true },
   } },
@@ -72,6 +73,7 @@ export const variants: Record<string, { preview: ComposerPreview }> = {
     text: 'Dinner with the climbing group.', audience: 'met', publicAudience: true,
     crosspost: { api: previewApi(previewConnected), view: previewConnected },
   } },
+  photoLocation: { preview: { text: 'A coastal walk.', media: [photos[0]], photoPosition: { latitude: 38.711, longitude: -9.141 } } },
   uploading: { preview: {
     text: 'Picnic photos from Sunday.', media: photos,
     uploads: { 'photo-a': { phase: 'uploading', done: 3, total: 8 }, 'photo-b': { phase: 'waiting', done: 0, total: 6 } },

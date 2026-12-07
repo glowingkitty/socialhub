@@ -44,7 +44,19 @@ export interface BufferView {
   checked_at?: string | null;
 }
 
-export interface CrosspostProblem { level: "block" | "warn"; text: string }
+export interface CrosspostProblem {
+  level: "block" | "warn";
+  text: string;
+  constraint?: "text" | "needs_media";
+  attachment?: number;
+}
+
+export interface CrosspostAttachment {
+  kind: "image" | "video";
+  mime: string;
+  size: number;
+  duration?: number;
+}
 
 export type CrosspostStatus = "pending" | "sending" | "sent" | "queued" | "failed";
 /** One channel's result on a post (author only). */
@@ -69,12 +81,12 @@ export interface CrosspostBackend {
   choose(choice: { defaults?: string[]; mode?: CrosspostMode }): Promise<BufferView>;
   disconnect(): Promise<BufferView>;
   /** What each channel would refuse: `{channel id: problems}`. `media`: `image` or `video` per attachment. */
-  check(channels: string[], text: string, media: string[]): Promise<Record<string, CrosspostProblem[]>>;
+  check(channels: string[], text: string, media: (CrosspostAttachment | string)[]): Promise<Record<string, CrosspostProblem[]>>;
   /** After a public post is published (or while it waits for review). */
   send(postId: string, channels: string[], mode: CrosspostMode): Promise<CrosspostResult>;
   retry(postId: string, channels: string[]): Promise<CrosspostResult>;
   /** Send cross-posts whose post was published since (held for review, app closed). */
-  resume(): Promise<{ sent: string[] }>;
+  resume(): Promise<{ sent: string[]; results?: Record<string, Crosspost[]> }>;
 }
 
 /** Display names of Buffer's services (presentation only). */
@@ -103,7 +115,9 @@ let listening = false;
 function resumeSoon(api: CrosspostBackend) {
   if (!bufferState.view?.connected || Date.now() - lastResume < 120_000) return;
   lastResume = Date.now();
-  void api.resume().catch(() => {});
+  void api.resume().then(({ results }) => {
+    Object.assign(crosspostResults, results ?? {});
+  }).catch(() => {});
 }
 
 /**
@@ -122,10 +136,12 @@ export async function syncBuffer(api = crosspostApi()) {
   }
   if (!listening && typeof document !== "undefined") {
     listening = true;
-    document.addEventListener("visibilitychange", () => {
+    const resumeVisible = () => {
       const current = crosspostApi();
       if (document.visibilityState === "visible" && current) resumeSoon(current);
-    });
+    };
+    document.addEventListener("visibilitychange", resumeVisible);
+    window.setInterval(resumeVisible, 120_000);
   }
 }
 
@@ -164,9 +180,9 @@ export function bufferError(error: unknown, fallback = "Couldn’t reach Buffer.
 export function statusText(result: Crosspost): string {
   switch (result.status) {
     case "sent": return result.mode === "now" ? "Sent to Buffer to post now" : "Sent";
-    case "queued": return result.due_at
+    case "queued": return result.message ?? (result.due_at
       ? `In your Buffer queue for ${new Date(result.due_at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}`
-      : "In your Buffer queue";
+      : result.mode === "now" ? "Buffer is publishing this post…" : "In your Buffer queue");
     case "failed": return result.message ? `Failed: ${result.message}` : "Failed";
     case "sending": return "Sending…";
     default: return "Waiting until your post is published";
@@ -192,10 +208,12 @@ export async function sendCrossposts(
       return;
     }
     const failed = result.crossposts.filter((row) => row.status === "failed").length;
+    const pending = result.crossposts.filter((row) => row.status === "queued" && row.mode === "now").length;
     const count = result.crossposts.length;
     const channelsText = `${count} ${count === 1 ? "channel" : "channels"}`;
     tell(failed
       ? `Buffer: ${failed} of ${channelsText} failed. See your post to retry.`
+      : pending ? "Buffer is publishing your post. See your post for the result."
       : mode === "queue" ? `Added to your Buffer queue for ${channelsText}.` : `Sent to Buffer for ${channelsText}.`);
   } catch (error) {
     tell(bufferError(error, "Couldn’t send to Buffer. You can retry from your post."));

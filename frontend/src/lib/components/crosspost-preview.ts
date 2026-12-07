@@ -37,8 +37,9 @@ export function previewApi(start: BufferView = { connected: false }, delay = 250
         const channel = view.channels?.find((c) => c.id === id);
         const [name, max] = LIMITS[channel?.service ?? ""] ?? ["", Infinity];
         const problems: CrosspostProblem[] = [];
-        if ([...text].length > max) problems.push({ level: "block", text: `${name} allows ${max.toLocaleString("en")} characters; this post has ${[...text].length.toLocaleString("en")}.` });
-        if (channel?.service === "instagram" && !media.length) problems.push({ level: "block", text: "Instagram needs a photo or video." });
+        if ([...text].length > max) problems.push({ level: "block", constraint: "text", text: `${name} allows ${max.toLocaleString("en")} characters; this post has ${[...text].length.toLocaleString("en")}.` });
+        if (channel?.service === "instagram" && !media.length) problems.push({ level: "block", constraint: "needs_media", text: "Instagram needs a photo or video." });
+        if (channel?.service === "mastodon" && media.length > 4) problems.push({ level: "block", text: "allows up to 4 photos", attachment: 4 });
         out[id] = problems;
       }
       return out;
