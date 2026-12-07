@@ -2,6 +2,10 @@
 import XCTest
 
 final class ChatMessageStatesUITests: SocialHubUITestCase {
+    override func setUp() {
+        continueAfterFailure = false
+    }
+
     func testMediaAndDeletedPreviews() {
         for (variant, preview) in [
             ("photo", "📷 Look at this"),
@@ -32,7 +36,10 @@ final class ChatMessageStatesUITests: SocialHubUITestCase {
             let message = app.staticTexts["The workshop opens at six."]
             waitFor(message)
             snapshot(app, "\(device)-light-chat-\(variant)")
-            message.press(forDuration: 0.6)
+            let row = app.descendants(matching: .any)["chat-message-row-message-state-fixture"]
+            waitFor(row)
+            row.press(forDuration: 0.6)
+            waitFor(app.descendants(matching: .any)["chat-message-dialog"])
             let delete = app.buttons["Delete"]
             waitFor(delete)
             delete.tap()

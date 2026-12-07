@@ -61,10 +61,10 @@ final class TranscriptionUITests: SocialHubUITestCase {
         reopened.buttons["chat-christopher"].tap()
         waitFor(reopened.staticTexts["voice-transcription-notice"])
         reopened.buttons["breadcrumb"].tap()
-        let otherChat = reopened.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'chat-' AND identifier != 'chat-christopher'")).firstMatch
+        let otherChat = reopened.buttons["chat-lena"]
         waitFor(otherChat)
         otherChat.tap()
-        XCTAssertFalse(reopened.staticTexts["voice-transcription-notice"].exists)
+        XCTAssertTrue(reopened.staticTexts["voice-transcription-notice"].waitForNonExistence(timeout: 5))
     }
 
     func testWhileTheModelDownloadsTheBubbleShowsProgress() {
