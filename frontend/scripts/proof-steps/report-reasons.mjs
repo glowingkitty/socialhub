@@ -25,7 +25,7 @@ export default async function steps(page, { caption, checkpoint, width }) {
   await page.waitForTimeout(1400);
   await checkpoint?.("post-reasons");
 
-  await open("ReportSheet");
+  await open("ReportSheet", "review");
   const sheet = page.getByRole("dialog", { name: "Report post" });
   await expect(sheet).toBeVisible();
   caption("The post report sheet");
