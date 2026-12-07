@@ -33,6 +33,7 @@ import CallLine from "#lib/components/CallLine";
 import CallTranscript from "#lib/components/CallTranscript";
 
 import { callInChat, calls, startCall } from "#lib/calls/state";
+import { callLockedReason } from "#lib/calls/met";
 import { CallHeaderControl } from "#lib/components/CallPill";
 import { scrollEdges } from "#lib/scrollEdges";
 import { sectionHref } from "#lib/navigation";
@@ -1125,6 +1126,7 @@ export default function ChatsPage({
                   ) : (
                     <ChatCallButton name={selected.title}
                       disabled={!!calls.current && calls.current.phase !== "ended"}
+                      lockedReason={callLockedReason(selected)}
                       onCall={(media) => void startCall(selected!.id, media)} />
                   )
                 ) : null}

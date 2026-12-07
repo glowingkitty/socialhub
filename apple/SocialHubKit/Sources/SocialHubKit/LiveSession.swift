@@ -150,6 +150,8 @@ public struct LiveChat: Identifiable, Equatable, Sendable {
     public var receipts: ChatReceipts? = nil
     /// Direct chats started through a profile link: "received" or "sent" (Conversation.link).
     public var link: String? = nil
+    /// Direct chats: the other person is marked as met, so you can call (Conversation.met).
+    public var met: Bool? = nil
     /// The chat's mute, kept on the server for all devices and the push sender (`muted_until` in
     /// the list: an ISO time, "always" or null; docs/specs/push-notifications.md). `mutedSynced`:
     /// the server said (an older server sends nothing, and this device's choice stays).
@@ -1191,13 +1193,16 @@ public final class LiveSession {
         let title = name.isEmpty ? (personIds.isEmpty ? "Group" : title(for: personIds)) : name
         // A direct chat that started through a profile link (docs/specs/profile-links.md).
         let link = group == nil ? info["link"].string.flatMap { ["received", "sent"].contains($0) ? $0 : nil } : nil
+        // Only people marked as met can call (docs/specs/calls.md "Who can call whom").
+        let met = group == nil ? info["met"].bool : nil
         if let index = chats.firstIndex(where: { $0.id == id }) {
             if chats[index].link != link { chats[index].link = link }
+            if chats[index].met != met { chats[index].met = met }
             if chats[index].personIds != personIds { chats[index].personIds = personIds }
             if chats[index].title != title { chats[index].title = title }
             if chats[index].group != group { chats[index].group = group }
         } else {
-            chats.append(LiveChat(id: id, personIds: personIds, title: title, messages: [], group: group, link: link))
+            chats.append(LiveChat(id: id, personIds: personIds, title: title, messages: [], group: group, link: link, met: met))
         }
     }
 

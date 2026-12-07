@@ -649,6 +649,22 @@ async fn chats(
     .await?
     .into_iter()
     .collect();
+    // 1:1 chats: whether the other person is marked as met (an active connection). Only then
+    // can they call each other (docs/specs/calls.md "Who can call whom"); the apps disable the
+    // call button otherwise.
+    let met: BTreeMap<String, bool> = sqlx::query_as::<_, (String, bool)>(
+        "SELECT m.conversation_id, EXISTS(SELECT 1 FROM connections x
+            WHERE x.owner_id=$1 AND x.peer_id=o.account_id AND x.active)
+         FROM conversation_members m
+         JOIN conversations c ON c.id=m.conversation_id AND c.kind='direct'
+         JOIN conversation_members o ON o.conversation_id=m.conversation_id AND o.account_id<>$1
+         WHERE m.account_id=$1 AND m.active",
+    )
+    .bind(&a.id)
+    .fetch_all(&mut *conn)
+    .await?
+    .into_iter()
+    .collect();
     // Open invite-link join requests, so an online member device adds the joiners.
     let joins = crate::group_links::pending_counts(&mut conn, &a.id).await?;
     // Muted chats (docs/specs/push-notifications.md): the same on every device.
@@ -689,6 +705,9 @@ async fn chats(
             }
             if let Some(link) = linked.get(&c.id) {
                 v["link"] = json!(link);
+            }
+            if let Some(met) = met.get(&c.id) {
+                v["met"] = json!(met);
             }
             if q.details {
                 v["members"] = json!(members.get(&c.id).cloned().unwrap_or_default());
@@ -755,6 +774,7 @@ async fn chat_get(
         if let Some(link) = mine {
             v["link"] = json!(link);
         }
+        v["met"] = json!(crate::social::connected(&mut conn, &a.id, &other.id).await?);
     }
     Ok(Json(v))
 }

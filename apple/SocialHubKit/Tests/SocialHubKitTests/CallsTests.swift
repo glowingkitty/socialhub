@@ -256,7 +256,7 @@ final class CallsTests: XCTestCase {
         XCTAssertNil(core.ops.first { $0.0 == "call_record" }, "the caller writes the line")
 
         let caller = FakeCallCore()
-        caller.startError = CoreError("403: not_connected")
+        caller.startError = CoreError("403: not_met")
         let refused = CallEngine(core: caller, media: { FakeCallMedia() }, sleep: noSleep)
         await refused.start(chatId: "chat", media: .audio)
         XCTAssertEqual(refused.current?.ended, .notAllowed)

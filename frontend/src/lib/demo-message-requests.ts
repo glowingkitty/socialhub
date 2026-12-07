@@ -39,8 +39,12 @@ export function acceptDemoMessageRequest(requestId: string) {
   const person = demo.people.find((entry) => entry.id === id);
   settle(requestId, "accepted");
   if (!person) return id;
+  const own = (c: (typeof demo.conversations)[number]) => !c.group && c.personIds.length === 1 && c.personIds[0] === id;
+  const existed = demo.conversations.some(own);
   startChat(person);
-  const chat = demo.conversations.find((c) => !c.group && c.personIds.length === 1 && c.personIds[0] === id);
+  const chat = demo.conversations.find(own);
+  // Not met: they can write, but not call (lib/calls/met.ts).
+  if (chat && !existed) chat.met = false;
   if (chat && !chat.messages.some((message) => message.id === `request-${id}`))
     chat.messages.unshift({ id: `request-${id}`, authorId: id, text: DEMO_MESSAGE_REQUESTS[id], time: "", messageRequest: true });
   saveDemo();

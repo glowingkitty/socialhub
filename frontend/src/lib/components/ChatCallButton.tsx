@@ -5,9 +5,16 @@
  * voice call. While held, the button fills and shows the camera after `HOLD_MS`, so the press
  * says what it will do before the finger lifts. Apple: `ChatCallButton` in `CallViews.swift`
  * (with a haptic tick when the hold switches to video).
+ *
+ * Calls are only for people marked as met (owner, 6 Dec 2026; lib/calls/met.ts): with
+ * `lockedReason` the button stays in place, dimmed, starts nothing, and explains why on tap (for
+ * about 3 s) and while a mouse hovers, like the composer's locked attach button.
  */
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import CallIcon from "./CallIcons";
+// The button's look lives with the chat header (scoped `.sc-chatspage`); loaded here too so the
+// bare component preview matches the app.
+import "../pages/ChatsPage.css";
 
 /** How long a press must last to become a video call (Apple: `ChatCallHold.seconds`). */
 export const HOLD_MS = 450;
@@ -15,15 +22,55 @@ export const HOLD_MS = 450;
 interface Props {
   name: string;
   disabled?: boolean;
+  /** Why calling isn't possible (not met yet); the button explains instead of calling. */
+  lockedReason?: string;
   onCall: (media: "audio" | "video") => void;
 }
 
-export default function ChatCallButton({ name, disabled = false, onCall }: Props) {
+export default function ChatCallButton({ name, disabled = false, lockedReason, onCall }: Props) {
   const [held, setHeld] = useState(false);
   const timer = useRef<number | null>(null);
   // A hold that already started the video call: the click that follows the release is ignored.
   const fired = useRef(false);
   const origin = useRef<{ x: number; y: number } | null>(null);
+  const [hint, setHint] = useState(false);
+  const hintTimer = useRef<number | null>(null);
+  useEffect(() => () => { if (hintTimer.current !== null) clearTimeout(hintTimer.current); }, []);
+
+  if (lockedReason) {
+    const show = (seconds: number) => {
+      setHint(true);
+      if (hintTimer.current !== null) clearTimeout(hintTimer.current);
+      hintTimer.current = seconds ? window.setTimeout(() => { setHint(false); hintTimer.current = null; }, seconds * 1000) : null;
+    };
+    const hide = () => {
+      if (hintTimer.current !== null) clearTimeout(hintTimer.current);
+      hintTimer.current = null;
+      setHint(false);
+    };
+    return (
+      <span className="sc-chatspage chat-call-wrap" data-component="ChatCallButton">
+        <button
+          type="button"
+          className="sc-chatspage chat-call locked"
+          aria-label={`Call ${name}`}
+          aria-disabled="true"
+          aria-describedby="chat-call-hint"
+          data-testid="chat-call"
+          data-component="ChatCallButton"
+          onPointerEnter={(event) => { if (event.pointerType === "mouse") show(0); }}
+          onPointerLeave={(event) => { if (event.pointerType === "mouse") hide(); }}
+          onContextMenu={(event) => event.preventDefault()}
+          onClick={() => show(3)}
+        >
+          <CallIcon name="phone" size={22} />
+        </button>
+        <span id="chat-call-hint" role="status" className={["sc-chatspage", "chat-call-hint", hint ? "shown" : "sr-only"].join(" ")} data-component="ChatCallButton">
+          {lockedReason}
+        </span>
+      </span>
+    );
+  }
 
   function cancel() {
     if (timer.current !== null) clearTimeout(timer.current);

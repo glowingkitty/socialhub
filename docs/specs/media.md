@@ -31,6 +31,10 @@ Status: implemented for chats and private posts, 2026-11-22. Code:
   or video decoder on purpose.
 - **Types:** JPEG, PNG, WebP, HEIC/AVIF, GIF, MP4/QuickTime (`ftyp`), WebM, detected by magic
   bytes. Other files keep using chat attachments.
+- **Metadata:** photos and videos are cleaned before encryption ([posting](posting.md) "Media
+  metadata"); files and voice messages (`chat_file`) lose the metadata of every format the core
+  knows (PDF, Office, OpenDocument, MP3, FLAC, Ogg, WAV, WebM, HEIC/AVIF; [chat
+  files](chat-files.md) "Metadata").
 
 ## Server
 

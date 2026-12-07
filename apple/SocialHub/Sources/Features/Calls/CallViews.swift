@@ -534,6 +534,9 @@ struct ChatCallButton: View {
     var body: some View {
         if let calls = model.calls, let call = calls.minimizedCall, call.chatId == conversation.id {
             CallHeaderControl(call: call, calls: calls)
+        } else if let reason = CallMet.lockedReason(conversation) {
+            // Not met yet (owner, 6 Dec 2026; web `ChatCallButton` `lockedReason`).
+            LockedChatCallButton(name: conversation.title, reason: reason)
         } else {
             // One button (owner, 5 Dec 2026, like Telegram; web `ChatCallButton`): a tap starts a
             // voice call, press and hold starts a video call at once with a haptic tick. The camera
@@ -568,6 +571,65 @@ struct ChatCallButton: View {
                 .accessibilityAction { if !busy { model.startCall(conversation.id, media: .audio) } }
                 .accessibilityAction(named: "Video call") { if !busy { model.startCall(conversation.id, media: .video) } }
                 .accessibilityIdentifier("chat-call")
+        }
+    }
+}
+
+/// The call button for someone not marked as met (docs/specs/calls.md "Who can call whom"): it
+/// stays in place with a dimmed icon, starts nothing, and explains why under it for about 3 s
+/// after a tap and while a pointer hovers (web `.chat-call-hint`, the composer's locked attach).
+struct LockedChatCallButton: View {
+    @Environment(\.theme) private var theme
+    let name: String
+    let reason: String
+    @State private var hint = false
+    @State private var hovering = false
+    var body: some View {
+        Button {
+            withAnimation(Motion.fade) { hint = true }
+            AccessibilityNotification.Announcement(reason).post()
+        } label: {
+            Image(systemName: "phone.fill").font(.system(size: 17))
+                .foregroundStyle(theme.accent)
+                .opacity(0.45)
+                .frame(width: 44, height: 44)
+                .background(Circle().fill(theme.surfaceStrong))
+                .overlay(Circle().strokeBorder(theme.line))
+                .shadow(color: .black.opacity(0.12), radius: 4, y: 2)
+        }
+        .buttonStyle(.pressable)
+        .overlay(alignment: .topTrailing) {
+            if hint {
+                Text(reason)
+                    .font(.lexend(12.8))
+                    .foregroundStyle(theme.inverse)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(width: 240, alignment: .leading)
+                    .padding(.vertical, 7).padding(.horizontal, 11)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.ink))
+                    .shadow(color: .black.opacity(0.15), radius: 6, y: 2)
+                    .offset(y: 50)
+                    .transition(.opacity)
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+                    .accessibilityIdentifier("chat-call-hint")
+            }
+        }
+        .zIndex(5)
+        .accessibilityLabel("Call \(name)")
+        .accessibilityValue("Not available")
+        .accessibilityHint(reason)
+        .accessibilityIdentifier("chat-call")
+        .onHover { inside in
+            hovering = inside
+            withAnimation(Motion.fade) { hint = inside }
+        }
+        .task(id: hint) {
+            guard hint else { return }
+            try? await Task.sleep(for: .seconds(3))
+            guard !Task.isCancelled, !hovering else { return }
+            withAnimation(Motion.fade) { hint = false }
         }
     }
 }

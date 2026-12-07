@@ -143,6 +143,16 @@ test('profile link: a guest without an account and a signed-up person message at
   await expect(page.locator('[data-component=MessageBubble]').filter({ hasText: 'climbing gym' }).first()).toBeVisible({ timeout: 60_000 });
   await page.screenshot({ path: test.info().outputPath('4-owner-met-button.png') });
   captions.endStep('Marco gets a normal chat marked “via your profile link”, with one action: We’ve met in person');
+  // Not met yet: they write, but neither can call (owner, 6 Dec 2026; docs/specs/calls.md).
+  const ownerCall = page.getByTestId('chat-call');
+  await expect(ownerCall).toHaveAttribute('aria-disabled', 'true', { timeout: 30_000 });
+  await ownerCall.click({ force: true });
+  await expect(page.locator('.chat-call-hint.shown')).toHaveText('Calls are for people you’ve met in person. Tap We’ve met in person in the chat first.');
+  await expect(page.getByRole('dialog', { name: /^Call with / })).toHaveCount(0);
+  await expect(guest.page.getByTestId('chat-call')).toHaveAttribute('aria-disabled', 'true', { timeout: 30_000 });
+  await expect(guest.page.getByTestId('chat-call')).toHaveAccessibleDescription('Calls are for people you’ve met in person. Once you’re connected, you can call each other.');
+  await page.screenshot({ path: test.info().outputPath('4b-owner-call-locked.png') });
+  captions.endStep('Not met yet: the call button explains that calls are for people you’ve met in person');
   // "We've met in person": confirm, then the normal met request; nothing private yet.
   await top.getByRole('button', { name: 'We’ve met in person' }).click();
   const met = page.getByRole('dialog', { name: 'Met Anna in person?' });
@@ -173,6 +183,8 @@ test('profile link: a guest without an account and a signed-up person message at
   await guest.page.goto('/#chats');
   await expect(guest.page.getByRole('button', { name: new RegExp(`^Open conversation with ${privateName}`) })).toBeVisible({ timeout: 90_000 });
   await expect(top).toHaveCount(0, { timeout: 90_000 });
+  // Met now: the call button calls.
+  await expect(ownerCall).not.toHaveAttribute('aria-disabled', /.*/, { timeout: 90_000 });
   captions.endStep('Anna confirms: they have met, and only now does she see Marco’s private profile');
   await page.goto('/#chats');
   await expect(page.getByRole('button', { name: /^Open conversation with/ })).toHaveCount(2, { timeout: 60_000 });

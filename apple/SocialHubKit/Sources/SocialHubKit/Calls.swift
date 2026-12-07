@@ -95,6 +95,26 @@ public struct CallView: Equatable, Sendable, Identifiable {
 }
 
 /// The call screen's texts (web `state.ts`, same wording).
+/// Calls only between people marked as met (owner, 6 Dec 2026; docs/specs/calls.md "Who can call
+/// whom"; web `lib/calls/met.ts`, same wording). The server says per 1:1 chat whether the other
+/// person is met (`met`) and refuses other calls (`403 not_met`).
+public enum CallMet {
+    public static let needsMet = "Calls are for people you’ve met in person."
+
+    /// Why the chat's call button is locked, or nil when calling is allowed. Chats without the
+    /// server's answer (the demo, older servers) are callable unless they came through a link.
+    public static func lockedReason(met: Bool?, link: String?) -> String? {
+        if met ?? (link == nil) { return nil }
+        return link == "received"
+            ? "\(needsMet) Tap We’ve met in person in the chat first."
+            : "\(needsMet) Once you’re connected, you can call each other."
+    }
+
+    public static func lockedReason(_ conversation: Conversation) -> String? {
+        lockedReason(met: conversation.met, link: conversation.link)
+    }
+}
+
 public enum CallText {
     public static func duration(_ seconds: Int) -> String {
         let s = max(0, seconds)
@@ -120,7 +140,7 @@ public enum CallText {
         case .busy: return "Busy"
         case .failed: return "Call failed. Check your connection and try again."
         case .answeredElsewhere: return "Answered on another device"
-        case .notAllowed: return "You can only call people you’re connected with."
+        case .notAllowed: return CallMet.needsMet
         case .guestLimit: return "Guests can talk for up to 30 minutes per day. Try again tomorrow or create a free account."
         case .microphone: return "SocialHub needs your microphone for calls."
         default: return "Call ended"
@@ -805,7 +825,7 @@ public final class CallEngine: CallSurface {
             started = try await core.callOp("call_start", ["chat_id": .string(chatId), "media": .string(kind.rawValue)])
         } catch {
             let text = String(describing: error)
-            let reason: CallEnd = ["not_connected", "account_suspended"].contains { text.contains($0) }
+            let reason: CallEnd = ["not_met", "not_connected", "account_suspended"].contains { text.contains($0) }
                 ? .notAllowed : text.contains("call_in_progress") ? .busy : text.contains("guest_daily_call_limit") ? .guestLimit : .failed
             return await finish(s, reason, tell: false)
         }

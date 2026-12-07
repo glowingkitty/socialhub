@@ -111,6 +111,46 @@ Owner request: Marco, 30 Nov 2026. Web (`frontend/src/lib/voice-session.ts`,
   PDFs open in the full-screen viewer (web: the browser's PDF viewer in the media viewer; Apple:
   Quick Look, the system viewer); images and videos are sent as photos and videos.
 
+## Metadata
+
+Owner decision, 6 Dec 2026 (docs/reports/misuse-threat-assessment.md 3.5): every file and voice
+message loses the metadata its format carries before it is encrypted, on web and Apple alike.
+The shared core does it in `media_begin` with `file: true`
+(`socialhub_media_meta::clean_file`, `crates/socialhub-media-meta/src/files.rs`), so the web
+app, the Apple app (same dispatcher) and every future client get the same result. The answer
+says `"metadata": "removed"` or `"unchanged"`. The content stays byte for byte; a file the
+cleaner can't read with certainty is sent **unchanged** rather than blocked or broken. There is
+no "Send original" (not trivial to offer safely; skipped).
+
+| Format | Removed | Kept |
+|---|---|---|
+| JPEG, PNG, WebP, GIF, MP4/MOV (camera brands only) | as for photos and videos ([posting](posting.md) "Media metadata"): EXIF, GPS, XMP, ICC, comments, dates, timed-location tracks | the picture and sound data |
+| M4A (voice messages from Apple) | the same MP4 cleaning: dates zeroed, `udta`/`meta` (iTunes tags, cover) blanked | the sound |
+| HEIC, AVIF | the Exif item becomes an empty Exif block, XMP items blank packets, in place | every image item and offset |
+| PDF | every document information dictionary (author, creator, producer, dates, title) is emptied and its trailer reference blanked; every XMP metadata stream becomes a blank packet of the same length (uncompressed, its filter removed) | every page, font, image and offset (the cross-reference table stays right) |
+| Word, Excel, PowerPoint (`.docx` and the other OOXML files) | `docProps/core.xml` (creator, last modified by, revision, dates, title), `app.xml` (company, manager, editing time, template), `custom.xml`: replaced by empty parts | every other part, copied byte for byte |
+| OpenDocument (`.odt`, `.ods`, `.odp`, …) | `meta.xml` (creator, dates, editing cycles and time): replaced by an empty one | `mimetype` first, every other part |
+| MP3 | ID3v2 (front and back), ID3v1 and APEv2 tags (artist, comments, cover, GPS frames) | the audio frames |
+| FLAC | Vorbis comments, pictures, application blocks, padding | stream info, seek table, cue sheet, audio |
+| Ogg Vorbis, Opus (voice messages from some browsers) | the comments; the comment header is rewritten and the following pages renumbered with new checksums | the encoder name (as in every file of that encoder), the audio pages |
+| WAV | `LIST`/`INFO`, `bext`, `iXML`, `id3 `, XMP and any other chunk | `fmt `, `fact`, `data`, `cue `, `smpl`, `inst` |
+| WebM/Matroska (voice messages from Chrome and Firefox, WebM stickers) | title, muxing and writing application, track names (cleared in place), the date, tags and attachments (`Void` elements of the same size), their seek entries and changed CRC-32 elements | every cluster and cue; nothing moves |
+
+Sent **unchanged** (and why):
+
+- Encrypted PDFs (their metadata is encrypted with the document; rewriting it would break it),
+  a PDF whose information dictionary sits compressed in an object stream (its trailer reference
+  is still removed, so readers show nothing, but the compressed bytes stay), XMP inside page
+  content.
+- ZIP64 and password-protected archives; plain archives (`.zip`, `.epub`, `.jar`) are not
+  opened at all (their entries keep their own metadata).
+- Inside Office files: names in tracked changes, comments and `people.xml`, the embedded
+  thumbnail, photos inside the document (these are document content, not file properties; Word
+  and LibreOffice can remove them with "Remove personal information").
+- TGS stickers (gzip-compressed Lottie: the core has no compressor on purpose), Ogg files with
+  more than one stream (video, chained files), any other format (text, SVG, RAW camera files,
+  executables, …).
+
 ## Transcripts (native apps only, made on device: sender first, receiver as fallback)
 Replaced on 5 Dec 2026 by Phase 2 of [voice-transcription.md](voice-transcription.md) (Marco's
 verified decisions); the earlier "receiver taps Transcribe, optional Whisper download" flow is gone.
@@ -143,6 +183,10 @@ unencrypted.
   the sender's or a saved transcript; without one, "Open the app to transcribe".
 
 ## Tests
+- Metadata: `crates/socialhub-media-meta/src/files_tests.rs` builds one file per format in code
+  (no external media) and checks what goes, that the rest stays byte for byte (PDF offsets, ZIP
+  CRCs, Ogg page checksums and numbers, Matroska sizes) and that cut or flipped files never panic
+  and come back unchanged when they can't be cleaned.
 - Server/core: `crates/socialhub-server/tests/chat_files.rs` (voice and files decrypt identically
   one-to-one and in a group, waveform inside the encrypted message, any type, no plaintext on the
   server, the server's and the client's size caps, malformed items, guests, transcripts encrypted
