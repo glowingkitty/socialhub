@@ -240,7 +240,7 @@ Every device in a group call has one WebRTC connection to every other device; th
 keeps the seats and relays sealed signals, and **never carries media** (no media server).
 
 - **Seats.** `POST /calls` with the group's chat starts a group call (`kind: "group"`, migration
-  `0057_group_calls.sql`, table `call_participants`); `POST /calls/{id}/join` `{participant,
+  `0062_group_calls.sql`, table `call_participants`); `POST /calls/{id}/join` `{participant,
   media}` takes a seat and is the heartbeat (every 10 s; a device unseen for 40 s is dropped);
   `POST /calls/{id}/leave` gives it back and says whether this was the last one out. Up to **3
   video seats** (a device with a video seat sends and receives video, so it encodes at most two
