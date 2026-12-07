@@ -75,7 +75,7 @@ public enum ProfileCrop {
         Dictionary(uniqueKeysWithValues: ProfileImageSize.allCases.map { ($0, ProfileImageLimits.pictureSize(width: side, height: side, size: $0)) })
     }
 
-    /// Header (long edge ≤ 2048) and card (≈640 high) sizes of a background crop (web
+    /// Header (long edge ≤ 2048) and card (≈1024 high) sizes of a background crop (web
     /// `prepareProfileBackgroundCrop`).
     public static func backgroundSizes(_ r: CropRect) -> (card: PixelSize, header: PixelSize) {
         (croppedSize(r, longEdge: Int((Double(ProfileBackgrounds.cardEdge) * headerAspect).rounded())),

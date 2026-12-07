@@ -148,7 +148,7 @@ test('profile picture: square crop with the circle, only the crop in three sizes
 
   // The profile circle: the medium size of the same crop.
   const portrait = await shown(details.locator('img.portrait'));
-  expect([portrait.width, portrait.height]).toEqual([640, 640]);
+  expect([portrait.width, portrait.height]).toEqual([800, 800]);
   expect(near(portrait.centre, BLUE)).toBe(true);
   expect(await uploads(page)).toHaveLength(1);
 });
@@ -181,12 +181,13 @@ test('background: wide crop with the header curve, only the crop in its two size
   expect(near(full.centre, GREEN)).toBe(true);
   await page.screenshot({ path: info.outputPath('background-full-screen.png') });
 
-  // Header 1600 × 1013 (the crop: a 2400 × 1520 header shape at 150 %), card 1011 × 640.
+  // Header 1600 × 1013 (the crop: a 2400 × 1520 header shape at 150 %), card ≈1024 high but
+  // never upscaled: the crop's own 1600 × 1013.
   const sent = await uploads(page);
   expect(sent).toHaveLength(1);
   const { header, card } = sent[0];
   expect([header.width, header.height]).toEqual([1600, 1013]);
-  expect([card.width, card.height]).toEqual([1011, 640]);
+  expect([card.width, card.height]).toEqual([1600, 1013]);
   for (const size of [header, card]) {
     expect(size.exif).toBe(false);
     expect(near(size.centre, GREEN), `centre ${size.centre}`).toBe(true);

@@ -433,9 +433,10 @@ export async function prepareProfilePictureCrop(picture: CropSource, point: Crop
 /**
  * Profile background sizes (docs/specs/profile-images.md "Backgrounds"), both of the header crop
  * (`HEADER_ASPECT`): header ≈2048 px wide (the profile header and the full-screen view; 1600
- * before 5 Dec 2026) and card ≈640 px high (People cards show its middle as a square).
+ * before 5 Dec 2026) and card ≈1024 px high (People cards show its middle as a square; ≈640
+ * before 7 Dec 2026, soft behind the iPad's and Mac's ≈420 pt grid tiles).
  */
-export const BACKGROUND_CARD_EDGE = 640;
+export const BACKGROUND_CARD_EDGE = 1024;
 export const BACKGROUND_HEADER_EDGE = 2048;
 const BACKGROUND_MAX_BYTES = 3_500_000;
 

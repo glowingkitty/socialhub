@@ -206,7 +206,7 @@ math is shared by both (web `lib/profile-crop.ts`, Apple kit `ProfileCrop`):
 - **Only the cropped pixels are prepared**, from the decoded picture (orientation applied), and
   re-encoded as JPEG through a canvas (web) or CGImage (Apple), so EXIF and GPS are gone:
   pictures as three squares (small 160, medium 640, large up to 2048 px), backgrounds as header
-  (long edge up to 2048 px) and card (≈640 px high) of the header crop. Never upscaled. Each size
+  (long edge up to 2048 px) and card (≈1024 px high; ≈640 before 7 Dec 2026) of the header crop. Never upscaled. Each size
   goes through the check and, private, is encrypted exactly as before. The original stays on the
   device and is discarded.
 - New backgrounds are saved with both stored crops centred (`{x:500,y:500,zoom:100}`): the
@@ -304,7 +304,7 @@ of 30 Nov 2026.
   Reposition, Remove, or Add). Tapping the own picture opens the same kind of sheet for the
   two profile pictures. Guests have none.
 - Cropped on the device to the header shape and prepared like the photos (see "Crop before
-  upload"): the crop at ≈640 px high (People cards) and up to 2048 px wide (profile header and
+  upload"): the crop at ≈1024 px high (People cards; ≈640 before 7 Dec 2026) and up to 2048 px wide (profile header and
   the full-screen background view). Until 5 Dec 2026 the whole picture was uploaded (≈640 and
   ≈1600/2048 px) and the visible areas were chosen afterwards for both shapes:
   `crop = {header:{x,y,zoom}, card:{x,y,zoom}}`, focus point in permille of the picture and zoom

@@ -368,7 +368,7 @@ test('crop before upload: only the square crop is checked and stored, without EX
   await viewer.getByRole('button', { name: 'Cancel' }).click();
   await viewer.getByRole('button', { name: 'Close', exact: true }).click();
 
-  // The profile circle: the medium size of the same crop, also after a reload (from the server).
+  // The profile circle: the medium size of the same crop (≈1024, here the 800 px crop itself), also after a reload (from the server).
   for (const round of ['saved', 'reloaded']) {
     if (round === 'reloaded') {
       await page.reload();
