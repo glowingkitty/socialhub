@@ -131,4 +131,13 @@ final class LocalProfileTests: XCTestCase {
             .paragraph("After #### not a heading"),
         ])
     }
+
+    func testPrivacyPolicyKeepsTheShieldDisclosureTogether() {
+        let heading = "Known child sexual abuse material"
+        let text = "[SocialHub] accesses Shield by Project Arachnid (https://projectarachnid.ca)."
+        XCTAssertEqual(LegalMarkdown.blocks("### \(heading)\n\n\(text)"), [
+            .heading(level: 3, text: heading),
+            .paragraph(text),
+        ])
+    }
 }

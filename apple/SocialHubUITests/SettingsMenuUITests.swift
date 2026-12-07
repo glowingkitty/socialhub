@@ -53,4 +53,21 @@ final class SettingsMenuUITests: SocialHubUITestCase {
         openSettingsGroup(app, "appearance")
         snapshot(app, "\(device)-light-settings-appearance")
     }
+
+    func testPrivacyPolicyExplainsPublicHashMatching() {
+        let app = launch()
+        app.buttons["open-menu"].tap()
+        tapMenuItem(app, "menu-legal-privacy")
+        let policy = app.scrollViews["legal-privacy"]
+        waitFor(policy)
+        let statement = policy.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS %@", "accesses Shield by Project Arachnid")
+        ).firstMatch
+        for _ in 0..<18 where !statement.isHittable { policy.swipeUp() }
+        XCTAssertTrue(statement.isHittable)
+        waitFor(policy.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS %@", "Only those hashes are sent")
+        ).firstMatch)
+        snapshot(app, "\(device)-light-legal-privacy-csam")
+    }
 }

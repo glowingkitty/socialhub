@@ -205,6 +205,12 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Privacy policy for public-media hash matching (7 Dec 2026). The web and Apple resources match
+  the canonical policy byte for byte. `LocalProfileTests.testPrivacyPolicyKeepsTheShieldDisclosureTogether`
+  checks the disclosure's Markdown blocks. The iPhone, iPad and Mac settings tests check the
+  bundled copy and capture `legal-privacy-csam`, matching the web reference. The bundled copy
+  introduces no platform-specific wording or behavior. The native screenshots remain unrun.
+
 - Compact post composer (7 Dec 2026). `CrosspostTests` covers the default global delivery timing.
   `CrosspostUITests.testCompactComposerKeepsActionsAndAttachmentsInOneRow` exercises the scroll
   row, the toolbar and the audience overlay. Reference states are `post-composer-composerCompact`

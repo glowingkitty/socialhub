@@ -12,6 +12,28 @@ final class WideShellControlsUITests: XCTestCase {
         add(screenshot)
     }
 
+    func testPrivacyPolicyExplainsPublicHashMatching() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-SHUITest", "-SHFixtures", "-SHReduceMotion", "-SHAppearance", "light"]
+        app.launch()
+        let menu = app.buttons["open-menu"]
+        XCTAssertTrue(menu.waitForExistence(timeout: 10))
+        menu.click()
+        app.buttons["settings-group-legal"].click()
+        app.buttons["menu-legal-privacy"].click()
+        let policy = app.scrollViews["legal-privacy"]
+        XCTAssertTrue(policy.waitForExistence(timeout: 5))
+        let statement = policy.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS %@", "accesses Shield by Project Arachnid")
+        ).firstMatch
+        for _ in 0..<20 where !statement.isHittable { policy.scroll(byDeltaX: 0, deltaY: -280) }
+        XCTAssertTrue(statement.isHittable)
+        XCTAssertTrue(policy.staticTexts.containing(
+            NSPredicate(format: "label CONTAINS %@", "Only those hashes are sent")
+        ).firstMatch.exists)
+        snapshot(app.windows.firstMatch, "mac-light-legal-privacy-csam")
+    }
+
     func testGroupChatPinnedHistoryAndMessageFocus() {
         for appearance in ["light", "dark"] {
             let app = XCUIApplication()
