@@ -3731,4 +3731,5 @@ Parity pass against web `EventComposer.tsx`, `EventDetailParts.tsx`, `EventsPage
 - A decided appeal shows when a person decided it ("A person reviewed your appeal on 7 December
   2026 and kept the decision."), on posts and on strikes in Moderation status, like the web;
   never who (the server's moderator audit log keeps that).
-- Parity: same copy and states as the web; no allowed exception used. Not yet compiled on the Mac.
+- Parity: same copy and states as the web; no allowed exception used. Kit and kit tests compiled on
+  Linux (`swift build --build-tests`); app, Watch and UI test files syntax-checked only.

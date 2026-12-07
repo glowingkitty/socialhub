@@ -77,7 +77,7 @@ Every decision about your content or account comes with a statement of reasons: 
 
 ## Orders from authorities
 
-We follow binding orders from courts and authorities, such as an order to remove terrorist content within one hour or a court order to hand over data. We check that an order is valid, hand over only what we actually have, and tell you about it unless the law or the order forbids it. You can challenge such a decision as described in the notice we send you. More in the [Privacy Policy](/legal/privacy).
+We follow binding orders from courts and authorities, such as an order to remove terrorist content within one hour or a court order to hand over data. We check that an order is valid, hand over only what we actually have, and tell you about it unless the law or the order forbids it. You can challenge such a decision as described in the notice we send you. The Privacy Policy explains how we handle such requests.
 
 ## Your content
 
