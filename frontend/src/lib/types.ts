@@ -209,6 +209,11 @@ export interface Conversation {
    * they opened your link, `sent` when you opened theirs. Never means you've met.
    */
   link?: "received" | "sent";
+  /**
+   * 1:1 account chats: whether the other person is marked as met (an active connection, from
+   * the server). Only then can you call (lib/calls/met.ts; docs/specs/calls.md).
+   */
+  met?: boolean;
 }
 export type Section = 'people' | 'posts' | 'events' | 'spaces' | 'chats' | 'add_contact' | 'profile';
 

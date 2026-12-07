@@ -138,11 +138,14 @@ async fn chat_members(c: &mut PgConnection, chat: &str, me: &str) -> Result<(Str
     Ok((kind, members.into_iter().filter(|m| m != me).collect()))
 }
 /// Whether `a` met `b` in person: their connection came from a QR or NFC code (a request with
-/// a code expiry), not from a remote request. Calls with people not met are always relayed.
+/// a code expiry) or from "We've met in person" in a chat that started through a profile link
+/// (`via = 'chat'`, confirmed by the other person), not from a remote request. Calls with
+/// connections not met in person are always relayed.
 pub(crate) async fn met_in_person(c: &mut PgConnection, a: &str, b: &str) -> Result<bool> {
     Ok(sqlx::query_scalar(
         "SELECT EXISTS(SELECT 1 FROM connections x JOIN connection_requests r ON r.id=x.request_id
-          WHERE x.owner_id=$1 AND x.peer_id=$2 AND x.active AND r.code_expires_at IS NOT NULL)",
+          WHERE x.owner_id=$1 AND x.peer_id=$2 AND x.active
+            AND (r.code_expires_at IS NOT NULL OR r.via='chat'))",
     )
     .bind(a)
     .bind(b)
@@ -284,8 +287,12 @@ async fn start(
         return Err(ApiError::new(403, "blocked"));
     }
     let silent = crate::message_requests::blocked_by(&mut c, peer, &a.id).await?;
+    // Calls only between people marked as met (owner, 6 Dec 2026; docs/specs/calls.md "Who can
+    // call whom"): an active connection, which only a QR or NFC scan or an accepted "We've met"
+    // makes. People who chat through a profile link or an accepted message request can write
+    // but not call until one of them taps "We've met in person" and the other confirms.
     if !silent && !crate::social::connected(&mut c, &a.id, peer).await? {
-        return Err(ApiError::new(403, "not_connected"));
+        return Err(ApiError::new(403, "not_met"));
     }
     // Voice, video and screen sharing follow the same rule (owner, 30 Nov 2026): connected
     // people may call each other, guests and accounts alike; blocking ends the connection.

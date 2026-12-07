@@ -117,6 +117,8 @@ struct ChatScreen: View {
                                met: model.chatMet(chat), blocked: model.chatBlocked(chat), back: back, viewProfile: viewProfile,
                                showInfo: chat.request == nil ? openInfo : nil)
                         .blur(radius: focusedMessage == nil ? 0 : 7)
+                        // The locked call button's hint hangs below the header, over the messages.
+                        .zIndex(1)
                     if let selection { selectionBar(chat, selection) }
                     pinBar(chat).blur(radius: focusedMessage == nil ? 0 : 7)
                     ChatMessageLog(conversation: chat, width: proxy.size.width,

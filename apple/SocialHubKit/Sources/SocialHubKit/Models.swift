@@ -510,6 +510,9 @@ public struct Conversation: Codable, Hashable, Identifiable, Sendable {
     /// Direct chats that started through a profile link (docs/specs/profile-links.md; web
     /// `Conversation.link`): "received" (they wrote via your link) or "sent" (you wrote via theirs).
     public var link: String? = nil
+    /// 1:1 account chats: whether the other person is marked as met (an active connection, from
+    /// the server's `met`). Only then can you call (`CallMet`; web `Conversation.met`).
+    public var met: Bool? = nil
     /// Disappearing messages (docs/specs/disappearing-messages.md; web `Conversation.disappearing`):
     /// seconds after sending that new messages vanish for everyone (nil or 0: off). Accounts: from
     /// the core (`chat_disappearing`), with `disappearingCanChange` (groups: admins only).

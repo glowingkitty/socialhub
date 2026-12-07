@@ -656,6 +656,8 @@ type ChatRecord = {
   version?: number | null; admins?: string[]; owner_id?: string; live_state?: string;
   /** Profile link chats (docs/specs/profile-links.md). */
   link?: "received" | "sent" | null;
+  /** 1:1 chats: the other person is marked as met, so you can call (lib/calls/met.ts). */
+  met?: boolean | null;
 };
 type ChatMessage = {
   id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string; system?: GroupEvent | null;
@@ -746,15 +748,17 @@ async function applyChat(chat: ChatRecord, photo?: string | null) {
     : undefined;
   const title = group?.name || peers.map(peerName).join(", ") || "Group";
   const link = chat.kind !== "group" && (chat.link === "received" || chat.link === "sent") ? chat.link : undefined;
+  const met = chat.kind !== "group" && typeof chat.met === "boolean" ? chat.met : undefined;
   const existing = demo.conversations.find((entry) => entry.id === chat.id);
   if (existing) {
     if (existing.link !== link) existing.link = link;
+    if (existing.met !== met) existing.met = met;
     if (existing.personIds.join() !== personIds.join()) existing.personIds = personIds;
     if (existing.title !== title) existing.title = title;
     if (JSON.stringify(existing.group) !== JSON.stringify(group)) existing.group = group;
     return;
   }
-  demo.conversations.push({ id: chat.id, personIds, title, unread: 0, messages: [], ...(group ? { group } : {}), ...(link ? { link } : {}) });
+  demo.conversations.push({ id: chat.id, personIds, title, unread: 0, messages: [], ...(group ? { group } : {}), ...(link ? { link } : {}), ...(met !== undefined ? { met } : {}) });
 }
 const chatInfo = (id: string) => core<ChatRecord>("group_info", { id });
 

@@ -43,11 +43,10 @@ lines), `crates/socialhub-server/src/calls.rs` (rules, signal relay, TURN creden
   can't share a screen, so the web hides the button and says "Screen sharing works from a
   computer."; iPhone and iPad would need a ReplayKit broadcast extension (an extra app target with
   an App Group, see the plan), so the iOS app shows the same note for now.
-- **Guests** (owner, 30 Nov 2026): voice, video and screen sharing follow one rule. Anyone who is
-  connected may call, guest or account, in either direction; only people who are not connected
-  (never connected, removed or blocked, which ends the connection) are refused. The server still
-  sends `video_allowed`, always `true`. (Until 30 Nov a call with a guest was voice only and the
-  apps showed the refusal as "You can only call people you're connected with".)
+- **Guests** (owner, 30 Nov 2026): voice, video and screen sharing follow one rule. Anyone marked
+  as met may call, guest or account, in either direction; everyone else is refused (see "Who can
+  call whom"). The server still sends `video_allowed`, always `true`. (Until 30 Nov a call with a
+  guest was voice only.)
 - **Incoming call**: a sheet with the caller, "Incoming voice call" or "Incoming video call",
   **Decline** and **Accept** (video calls also **Answer without video**). Web rings (a generated
   tone, no media file) while the page is open; on Apple, CallKit shows the system call screen, also
@@ -85,9 +84,25 @@ lines), `crates/socialhub-server/src/calls.rs` (rules, signal relay, TURN creden
 
 ## Who can call whom (limits)
 
-- **Connections only**: both people must have an active connection (QR in person, or an
-  accepted request). Removing a connection (the app's block) ends the ability to call at once,
-  and the server refuses calls from anyone who is not a connection (`403 not_connected`).
+- **Only people marked as met** (owner, 6 Dec 2026; docs/reports/misuse-threat-assessment.md
+  3.5): both people must have an active connection, which only a QR or NFC scan or an accepted
+  "We've met" makes. People who chat through a profile link or an accepted message request can
+  write but not call until one of them taps **We've met in person** and the other confirms.
+  Removing a connection or blocking ends the ability to call at once. The server refuses every
+  other call (`403 not_met`; before 6 Dec `not_connected`) and nothing rings.
+- **The apps say it before anyone tries**: `GET /chats` and `GET /chats/{id}` carry `met`
+  (true or false) for 1:1 chats, passed through the core's `group_info`/`chat_overview`. When it
+  is false, the call button stays in the header but is dimmed and starts nothing; a tap (or a
+  mouse hover on the web) explains: "Calls are for people you've met in person. Tap We've met in
+  person in the chat first." (the owner of a profile link chat, who has that button) or "Calls
+  are for people you've met in person. Once you're connected, you can call each other." (everyone
+  else). Web `ChatCallButton` with `lib/calls/met.ts`; Apple `ChatCallButton` with `CallMet`
+  (`Calls.swift`); same wording. A refused start still ends as "Calls are for people you've met
+  in person." Message request chats waiting for an answer have no call button at all. The Watch
+  has no call buttons.
+- **No relay for everyone (postponed)**: the assessment proposed relaying every call to hide IP
+  addresses; Marco chose met-only calls instead and postponed the TURN relay for everyone (6 Dec
+  2026). The relay rules below are unchanged.
 - **Blocks** (docs/specs/message-requests.md "Block"): a block ends the connection. A call from
   the blocked person still starts as usual for them but never rings the blocker (no push, no
   VoIP push, no poll entry, no signals) and rings out unanswered; the blocker calling the person
@@ -204,8 +219,11 @@ both devices keep receiving audio and video packets with application API request
 - **Privacy rule**: a direct connection reveals both IP addresses to each other. A device
   sets `iceTransportPolicy: "relay"` (only relay candidates leave it, so the other side never
   learns its address) when
-  - the other person is a connection you have **not met in person** (a remote request; the
-    server tells it with `relay_required`), or
+  - the other person is a connection you have **not met in person** (a remote request or an old
+    invite link; the server tells it with `relay_required`). Met in person means a QR or NFC scan
+    or, since 6 Dec 2026, "We've met in person" from a profile link chat confirmed by the other
+    person (`via = 'chat'`). Without a relay configured such calls are refused
+    (`503 relay_unavailable`), or
   - the setting **"Always relay calls to hide my IP address"** is on.
 - **Default of the setting (proposal)**: off for people met in person (QR, NFC). They already
   met face to face, direct calls sound better and cost nothing; the setting turns relaying on
@@ -294,6 +312,15 @@ tests written but not run on the Mac):
 - Rules: not connected (voice and video), rate limits, one ringing call per caller; a connected
   guest and account start voice and video calls in both directions (server test and the real
   browser test).
+- Met only (6 Dec 2026): `only_people_marked_as_met_call_each_other` (server: a profile link chat
+  writes but both calls get `not_met` and nothing is stored; `met` is false in the list and the
+  chat; after "We've met in person" is confirmed, `met` is true and the call rings, direct);
+  `frontend/tests/components/chat-call-locked.spec.ts` (the dimmed button, both wordings, tap and
+  hover), `frontend/tests/flows/calls-met-only.spec.ts` (demo: an accepted message request chat
+  writes but its call button explains; Lena is called as before) and
+  `frontend/tests/real/profile-links.spec.ts` (both sides locked before, the owner's button calls
+  after the confirmation). Apple: `CallMetTests` (kit) and `ChatCallLockedUITests` (written, not
+  run on the Mac).
 - Video (real backend, fake camera): every VP8 frame from the relay has the trailer, decrypts
   only with the sender's key and keeps only the VP8 header (10 bytes key frames, 3 delta) in
   the clear; camera off and on; bandwidth adaptation (`adapt(200_000)` → 180 kbit/s, quarter

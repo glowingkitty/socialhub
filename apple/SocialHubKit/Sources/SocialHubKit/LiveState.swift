@@ -95,7 +95,7 @@ public enum LiveMirror {
                                 waitingSince: chat.waitingSince, serverWaiting: true,
                                 replyRemindedFor: old?.replyRemindedFor, group: chat.group, enrolling: chat.enrolling,
                                 postQuantum: chat.postQuantum ? true : nil, listSequence: chat.listSequence,
-                                previewPending: chat.previewPending, previewOnly: chat.previewOnly, link: chat.link,
+                                previewPending: chat.previewPending, previewOnly: chat.previewOnly, link: chat.link, met: chat.met,
                                 disappearing: chat.disappearing == 0 ? nil : chat.disappearing,
                                 disappearingCanChange: chat.disappearingCanChange, receipts: chat.receipts)
         }

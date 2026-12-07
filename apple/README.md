@@ -248,6 +248,20 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `PostActionsUITests` (sheet categories), `SettingsMenuUITests` (groups), `StickerPacksUITests`
   (priority reasons in a message report). The blur itself needs a device or simulator with
   Sensitive Content Warning on (Apple's test image); not automated.
+- Calls only between people marked as met (6 Dec 2026, docs/specs/calls.md "Who can call whom";
+  mirrors web `chat-call-locked.spec.ts` and `calls-met-only.spec.ts`). The server sends `met` per
+  direct chat and refuses other calls with `403 not_met`; kit `Conversation.met` / `LiveChat.met`
+  (also in the chat-list cache), `CallMet.lockedReason` with the web wording, `not_met` ends as
+  "Calls are for people you’ve met in person."; app `LockedChatCallButton` (CallViews.swift): dimmed,
+  "Not available", the explanation under the button for about 3 s after a tap and while a pointer
+  hovers; an accepted demo message request is not met. New kit `CallMetTests`, UI
+  `ChatCallLockedUITests` (screenshot `<device>-light-call-locked`, web state `call-locked` in
+  `frontend/scripts/apple-reference.mjs`). Kit and kit tests compiled on Linux; app and UI test
+  files not compiled. The Watch has no call buttons. Parity: same rule, wording and states on web
+  and Apple; differences allowed (haptics none here; the web hint is a CSS tooltip, Apple an overlay).
+- Chat files lose their metadata (6 Dec 2026, docs/specs/chat-files.md "Metadata"): no Swift
+  change, since Apple sends files through the same core `media_begin` (`file: true`) as the web.
+
 - Disappearing messages for whole chats (6 Dec 2026, docs/specs/disappearing-messages.md, mirrors
   web `disappearing.spec.ts`). New: kit `DisappearingTests` (options and labels, top line, system
   lines, "Disappears in …", who may change it, demo change/stamp/prune, refused values and

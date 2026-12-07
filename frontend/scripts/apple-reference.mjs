@@ -133,6 +133,12 @@ export const STATES = [
   // (accessibility value of `chat-<id>`); UI test TranscriptionUITests.testChatListShowsTheVoiceMessagesTranscript.
   { id: "chats-voice-preview", path: "/dev/preview/pages/ChatsPage", query: { chrome: "0", variant: "voiceList" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".chat-item", ".excerpt"] },
+  // Calls only between people marked as met (docs/specs/calls.md "Who can call whom"): the dimmed
+  // call button, tapped, with its explanation. Apple: `LockedChatCallButton` (CallViews.swift);
+  // UI test ChatCallLockedUITests (`call-locked`).
+  { id: "call-locked", path: "/dev/preview/ChatCallButton", query: { chrome: "0", variant: "notMetLink" }, devices: ["iphone", "ipad"],
+    explicit: true, steps: [{ click: ".chat-call", waitFor: ".chat-call-hint.shown" }],
+    measure: [".chat-call", ".chat-call-hint.shown"] },
   { id: "call-transcript", path: "/dev/preview/CallTranscript", query: { chrome: "0", variant: "twoSections" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".call-transcript", ".call-transcript-head", ".call-transcript-section"] },
   { id: "viewer-liked", hash: "posts", fresh: true, devices: composerDevices,

@@ -42,7 +42,12 @@ extension AppModel {
         }
         let id = DemoMessageRequests.personId(ofRequest: request.id)
         guard let person = person(id) else { return id }
+        let existed = state.conversations.contains { $0.group == nil && $0.personIds == [id] }
         let chatId = ProfileChat.start(with: person, in: &state.conversations)
+        // Not met: they can write, but not call (CallMet; web demo-message-requests.ts).
+        if !existed, let index = state.conversations.firstIndex(where: { $0.id == chatId }) {
+            state.conversations[index].met = false
+        }
         if let index = state.conversations.firstIndex(where: { $0.id == chatId }),
            !state.conversations[index].messages.contains(where: { $0.id == Self.demoRequestMessageId(id) }) {
             let now = Date()

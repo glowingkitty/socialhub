@@ -1,5 +1,5 @@
-//! One-to-one voice calls (docs/specs/calls.md) against the real server: who may call whom,
-//! sealed signals that the server cannot read, relay rules for people not met in person, TURN
+//! One-to-one voice calls (docs/specs/calls.md) against the real server: who may call whom
+//! (only people marked as met), sealed signals that the server cannot read, relay rules for people not met in person, TURN
 //! credentials, answered elsewhere, missed calls with content-free pushes, history lines, and
 //! that nothing SDP-like is ever stored.
 mod common;
@@ -265,10 +265,69 @@ fn who_may_call_whom() {
 
     // Not connected any more (removed or blocked): no calls.
     bob.disconnect(&id(&alice.account)).unwrap();
-    fail(alice.call_start(&chat, "audio"), "not_connected");
-    fail(alice.call_start(&chat, "video"), "not_connected");
-    fail(bob.call_start(&chat, "audio"), "not_connected");
-    fail(bob.call_start(&chat, "video"), "not_connected");
+    fail(alice.call_start(&chat, "audio"), "not_met");
+    fail(alice.call_start(&chat, "video"), "not_met");
+    fail(bob.call_start(&chat, "audio"), "not_met");
+    fail(bob.call_start(&chat, "video"), "not_met");
+}
+
+/// The 1:1 chat's row in the chat list (`met`: may they call each other).
+fn listed(c: &mut Sdk, chat: &str) -> Value {
+    c.get("/chats").unwrap()["chats"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|x| x["id"] == chat)
+        .cloned()
+        .unwrap_or(Value::Null)
+}
+
+#[test]
+fn only_people_marked_as_met_call_each_other() {
+    // No relay configured, as on servers today: a met pair still calls (directly).
+    let s = System::configured(|c| {
+        c.anonymous_pow_bits = 0;
+        c.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+    });
+    let mut owner = user(&s, "metcall_owner", false);
+    owner.publish_device().unwrap();
+    let mut friend = user(&s, "metcall_friend", false);
+    friend.publish_device().unwrap();
+    let (owner_id, friend_id) = (id(&owner.account), id(&friend.account));
+
+    // A chat through a profile link: they write to each other, but neither can call.
+    let link = owner.profile_link(false).unwrap();
+    let started = friend
+        .profile_link_chat(
+            &field(&link, "code"),
+            Some(&owner_id),
+            Some(&field(&link, "fingerprint")),
+            None,
+        )
+        .unwrap();
+    let chat = field(&started, "chat_id");
+    friend.send_chat(&chat, "hello from the party").unwrap();
+    owner.sync_chat(&chat).unwrap();
+    assert_eq!(listed(&mut owner, &chat)["met"], false);
+    assert_eq!(listed(&mut friend, &chat)["met"], false);
+    assert_eq!(owner.get(&format!("/chats/{chat}")).unwrap()["met"], false);
+    fail(friend.call_start(&chat, "audio"), "not_met");
+    fail(owner.call_start(&chat, "video"), "not_met");
+    assert_eq!(s.count("SELECT count(*) FROM calls"), 0, "nothing rings");
+
+    // "We've met in person", confirmed by the other person: now they can call, directly
+    // (met in person, so no relay is required).
+    let asked = owner.profile_link_met(&friend_id).unwrap();
+    assert_eq!(asked["state"], "pending");
+    fail(owner.call_start(&chat, "audio"), "not_met");
+    friend.accept_connection(&field(&asked, "id")).unwrap();
+    assert_eq!(listed(&mut owner, &chat)["met"], true);
+    assert_eq!(friend.get(&format!("/chats/{chat}")).unwrap()["met"], true);
+    let call = owner.call_start(&chat, "audio").unwrap();
+    assert_eq!(call["relay_required"], false);
+    let (_, _, calls) = signals(&mut friend, 0);
+    assert_eq!(calls[0]["state"], "ringing");
+    assert_eq!(calls[0]["relay_required"], false);
 }
 
 #[test]

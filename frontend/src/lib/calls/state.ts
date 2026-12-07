@@ -123,7 +123,7 @@ export function endText(end: CallEnd | null): string {
     case "failed": return "Call failed. Check your connection and try again.";
     case "answered_elsewhere": return "Answered on another device";
     case "unsupported": return "This browser can’t make end-to-end encrypted calls.";
-    case "not_allowed": return "You can only call people you’re connected with.";
+    case "not_allowed": return "Calls are for people you’ve met in person.";
     case "guest_limit": return "This guest reached the daily call limit. Try again tomorrow or create a free account.";
     case "microphone": return "SocialHub needs your microphone for calls.";
     default: return "Call ended";
