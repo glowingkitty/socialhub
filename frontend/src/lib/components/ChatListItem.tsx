@@ -97,7 +97,7 @@ export default function ChatListItem(props: Props) {
           </span>
           <span
             id={`chat-excerpt-${conversation.id}`}
-            className={["excerpt"].filter(Boolean).join(" ")}
+            className={latest?.deleted ? "excerpt deleted" : "excerpt"}
             data-component="ChatListItem"
           >
             {latest ? messagePreview(latest, fallbackTranscript)

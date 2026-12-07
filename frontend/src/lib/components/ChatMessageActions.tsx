@@ -10,9 +10,11 @@ import "./ChatMessageActions.css";
 const reactions = [
   ["❤️", "Heart"], ["👍", "Thumbs up"], ["😂", "Laugh"], ["😮", "Wow"], ["😢", "Sad"],
 ];
+export const isUnsent = (message: Message) => !!message.upload && message.upload.phase !== "sent";
+
 const canEdit = (message: Message) => message.canEdit ?? (message.authorId === "me" && !message.media?.length && !message.sticker && !message.deleted && !!message.sentAt && Date.now() - Date.parse(message.sentAt) < 86_400_000);
-const canDelete = (message: Message) => message.canDelete ?? (message.authorId === "me" && !message.deleted && !!message.sentAt && Date.now() - Date.parse(message.sentAt) < 86_400_000);
-const canForward = (message: Message) => !message.expiry && !message.deleted;
+const canDelete = (message: Message) => !isUnsent(message) && (message.canDelete ?? (message.authorId === "me" && !message.deleted && !!message.sentAt && Date.now() - Date.parse(message.sentAt) < 86_400_000));
+const canForward = (message: Message) => !isUnsent(message) && !message.expiry && !message.deleted;
 const author = (message: Message) => message.authorId === "me" ? "You" : personById(message.authorId).name;
 
 export function Quote({ message, prefix = "", onClick }: { message?: Message; prefix?: string; onClick: () => void }) {
@@ -64,7 +66,8 @@ export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy
   const target = useRef<HTMLElement | null>(null);
   const press = useRef<{ timer: ReturnType<typeof setTimeout>; x: number; y: number } | null>(null);
   const longPressed = useRef(false);
-  const menuable = checked === undefined && !message.upload;
+  const unsent = isUnsent(message);
+  const menuable = checked === undefined;
   function release() {
     if (press.current) clearTimeout(press.current.timer);
     press.current = null;
@@ -149,7 +152,7 @@ export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy
       messageAnchor={{ bubble: target.current, own: message.authorId === "me", media: !!message.media?.some(item => item.kind === "image" || item.kind === "video") }}
       onClose={() => setMenu(false)}>
       {(close) => <>
-        {!message.deleted && <div className="focus-menu-reactions chat-quick-reactions" role="group" aria-label="React">
+        {!unsent && !message.deleted && <div className="focus-menu-reactions chat-quick-reactions" role="group" aria-label="React">
           {reactions.map(([emoji, label]) => <button type="button" key={emoji} aria-label={label} aria-pressed={mine.includes(emoji)}
             data-autofocus={emoji === reactions[0][0] || undefined} onClick={() => close(() => onReact(emoji))}>{emoji}</button>)}
           <button type="button" className="chat-more-emoji" aria-label="Choose another emoji" aria-expanded={picker} onClick={() => setPicker(!picker)}>+</button>
@@ -162,7 +165,7 @@ export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy
           </div>
         </div>}
         <div className="focus-menu-list chat-menu-actions" aria-label="Actions" role="group">
-          {actions.map((action) => <button key={action.id} type="button" className="focus-menu-item" data-menu-item data-action={action.id}
+          {actions.filter((action) => !unsent || action.id === "delete").map((action) => <button key={action.id} type="button" className="focus-menu-item" data-menu-item data-action={action.id}
             data-danger={action.danger || undefined} onClick={() => close(action.run)}>
             {icons[action.id]}<span>{action.label}</span>
           </button>)}
@@ -210,7 +213,7 @@ export function ChatMessageDialog({ kind, messages, emoji, destinations, onClose
       <button type="button" className="button" disabled={busy || !sendTo.length || !messages.every(canForward)} onClick={() => void submit(sendTo)}>Forward</button>
     </>}
     {kind === "delete" && <div className="chat-action-buttons">
-      <button type="button" className="button outline" disabled={busy} onClick={() => void submit("me")}>Delete for me</button>
+      <button type="button" className="button outline" disabled={busy} onClick={() => void submit("me")}>{messages.every(isUnsent) ? "Delete unsent message" : "Delete for me"}</button>
       {messages.every(canDelete) && <button type="button" className="button outline" disabled={busy} onClick={() => void submit("everyone")}>Delete for everyone</button>}
     </div>}
     {kind === "clear" && <>

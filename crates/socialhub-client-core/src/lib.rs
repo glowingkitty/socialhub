@@ -1525,6 +1525,33 @@ impl<T: Transport> Client<T> {
         self.state["outbox"] = pending;
         self.persist()
     }
+    /// Drop an application message from this device's durable outbox without a network call.
+    /// The ciphertext may already have reached the server, so its ratchet key must stay spent.
+    /// Returns false if this device already has a server receipt for the message.
+    pub fn cancel_chat_send(&mut self, chat_id: &str, message_id: &str) -> Result<bool> {
+        self.healthy()?;
+        let pending = &self.state["outbox"];
+        let packet = &pending["request"]["packet"]["message"];
+        if pending["chat_id"] == chat_id
+            && packet["kind"] == "application"
+            && packet["message_id"] == message_id
+        {
+            if pending["phase"] != "epoch_refresh" {
+                self.state["groups"][chat_id] = pending["next_state"].clone();
+            }
+            self.state["outbox"] = Value::Null;
+            self.persist()?;
+        }
+        let accepted = self.state["history"][chat_id]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|message| {
+                message["id"] == message_id && message["sender_id"] == self.account["id"]
+            });
+        Ok(!accepted)
+    }
+
     pub fn retry_outbox(&mut self) -> Result<Value> {
         self.healthy()?;
         if self.state["outbox"].is_null() {
@@ -2893,6 +2920,47 @@ mod tests {
         assert!(restored.state["outbox"].is_null());
         assert_eq!(restored.state["groups"]["chat"], json!({"ratchet":"after"}));
     }
+    #[test]
+    fn cancelled_send_stays_out_of_the_durable_queue() {
+        let mut c = unlocked();
+        c.transport.fail = true;
+        let records = Arc::new(Mutex::new(vec![]));
+        c.journal = Some(Box::new(RecordingJournal(records.clone())));
+        let packet = c
+            .chat_message(
+                "chat",
+                "application",
+                &json!("encrypted"),
+                None,
+                None,
+                None,
+                None,
+            )
+            .unwrap();
+        let id = packet["message"]["message_id"].as_str().unwrap().to_owned();
+        assert!(c
+            .publish_transition(
+                "chat",
+                json!({"packet":packet}),
+                json!({"ratchet":"after"}),
+                None,
+                Some(json!({"text":"draft"}))
+            )
+            .is_err());
+        assert!(c.cancel_chat_send("other", &id).unwrap());
+        assert_eq!(
+            c.state["outbox"]["request"]["packet"]["message"]["message_id"],
+            id
+        );
+        assert!(c.cancel_chat_send("chat", &id).unwrap());
+        let record = records.lock().unwrap().last().unwrap().clone();
+        let mut restored =
+            Client::from_record(&record, "sufficiently long password", Mock::default()).unwrap();
+        assert!(restored.retry_outbox().unwrap().is_null());
+        assert!(restored.transport.requests.lock().unwrap().is_empty());
+        assert_eq!(restored.state["groups"]["chat"], json!({"ratchet":"after"}));
+    }
+
     #[test]
     fn persistence_failure_prevents_use_of_mutated_live_state() {
         let mut c = unlocked();

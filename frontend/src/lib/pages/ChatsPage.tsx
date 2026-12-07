@@ -81,9 +81,10 @@ import ChatInfo from "#lib/components/ChatInfo";
 import DisappearingPicker from "#lib/components/DisappearingPicker";
 import { canChangeDisappearing, disappearingTopLine, DISAPPEARING_ADMINS_ONLY, pruneExpired, setDemoDisappearing, stampDemoChat } from "#lib/disappearing";
 import { blockFromChat, isBlocked, unblockPerson } from "#lib/blocks";
-import type { ChatMediaPolicy, LinkPreview, Message, MessageAction, MessageMention } from "#lib/types";
+import type { ChatMedia, ChatMediaPolicy, LinkPreview, Message, MessageAction, MessageMention } from "#lib/types";
 import { applyFixtureMessageAction } from "#lib/fixture-messages";
-import { ChatMessageActions, ChatMessageDialog, MediaExpiryTile, Quote } from "#lib/components/ChatMessageActions";
+import { deletePhoto } from "#lib/photo-store";
+import { ChatMessageActions, ChatMessageDialog, isUnsent, MediaExpiryTile, Quote } from "#lib/components/ChatMessageActions";
 import { applyMediaRefills, forgetChatMedia, pruneChatMedia, waitingForRefills } from "#lib/chat-media";
 import { dismissKeepNote, keepNote, mediaSync, showsAvailability } from "#lib/media-sync";
 import MediaKeepNote from "#lib/components/MediaKeepNote";
@@ -99,7 +100,7 @@ import NotificationAskBanner from "#lib/components/NotificationAskBanner";
 import { askAt, bannerTurnOn, closeAskBanner, showsAskBanner } from "#lib/notification-ask-flow";
 
 /** Prepared items of the sender's own messages still sending (for Retry), by message id. */
-const sendingMedia = new Map<string, { chatId: string; text: string; items: ChatItem[]; expiry?: ChatMediaPolicy; replyTo?: string }>();
+const sendingMedia = new Map<string, { chatId: string; text: string; items: ChatItem[]; media: ChatMedia[]; submitted: boolean; controller: AbortController; expiry?: ChatMediaPolicy; replyTo?: string }>();
 /** Text and sticker messages on their way, by their local id (= the message's id). */
 const sendingText = new Map<string, { chatId: string; text: string; file?: File; replyTo?: string; linkPreview?: LinkPreview; sticker?: import("#lib/types").MessageSticker; mentions?: MessageMention[] }>();
 interface Props {
@@ -386,11 +387,12 @@ export default function ChatsPage({
     try {
       if (job.sticker) await remoteChats.sendSticker?.(job.chatId, job.sticker, id);
       else await remoteChats.send(job.chatId, job.text, job.file, job.replyTo, job.linkPreview, job.mentions, id);
-      sendingText.delete(id);
+      if (!sendingText.delete(id)) return;
       // Only if the server's copy isn't here yet (a poll may have brought it already).
       if (chat.messages.find((m) => m.id === id)?.upload) patch({ phase: "sent", done: 0, total: 0 });
       void remoteChats.read(job.chatId).catch((error: Error) => notify(error.message));
     } catch (error) {
+      if (!sendingText.has(id)) return;
       const reason = friendlyError(error, (error as Error).message);
       patch({ phase: "failed", done: 0, total: 0, error: reason });
     }
@@ -437,14 +439,15 @@ export default function ChatsPage({
     const chat = selected;
     // The bubble appears at once (square placeholders), then takes the real shapes.
     const ready = !media.length || prepared?.length === media.length;
+    const initialMedia = ready ? [] : localChatMedia(fileItems);
     const pending: Message = {
-      id: `sending-${crypto.randomUUID()}`, authorId: "me", text: caption, replyTo,
+      id: crypto.randomUUID(), authorId: "me", text: caption, replyTo,
       ...(expiry ? { expiry: { policy: expiry, status: "sent" } } : {}),
       time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), sentAt: new Date().toISOString(),
       // Prepared in the composer: the real shapes and thumbnails at once (no jump).
       media: [
-        ...(ready ? localChatMedia(prepared ?? []) : media.map((file) => ({ kind: /^video\//.test(file.type) ? "video" as const : "image" as const, width: 1, height: 1 }))),
-        ...localChatMedia(fileItems),
+        ...(ready ? localChatMedia([...(prepared ?? []), ...fileItems]) : media.map((file) => ({ kind: /^video\//.test(file.type) ? "video" as const : "image" as const, width: 1, height: 1 }))),
+        ...initialMedia,
       ],
       upload: { phase: ready ? "uploading" : "preparing", done: 0, total: 0 },
     };
@@ -456,21 +459,30 @@ export default function ChatsPage({
       const visual = !media.length ? [] : prepared?.length === media.length ? prepared : await prepareChatMedia(media);
       items = [...visual, ...fileItems];
     } catch (error) {
-      chat.messages = chat.messages.filter((m) => m.id !== pending.id);
+      if (!chat.messages.some(({ id }) => id === pending.id)) return;
+      removePending(chat, pending);
+
       notify((error as Error).message || "These photos or videos couldn’t be prepared.");
       throw error;
     }
+    if (!chat.messages.some(({ id }) => id === pending.id)) return;
     if (!remoteChats) {
       // The demo: kept in this browser.
       const stored = await storeDemoChatMedia(items);
+      if (!chat.messages.some(({ id }) => id === pending.id)) {
+        await Promise.all(stored.flatMap((item) => Object.values(item.stored ?? {}).filter((id): id is string => !!id)).map(deletePhoto));
+        return;
+      }
+      releasePendingURLs(pending);
       // Same message (same id): the bubble stays in place and keeps its shape.
       chat.messages = chat.messages.map((m) => (m.id === pending.id ? { ...m, media: stored, sequence: Date.now(), upload: undefined } : m));
       saveDemo();
       return;
     }
-    const local = localChatMedia(items);
+    if (!ready) releasePendingURLs(pending);
+    const local = ready ? pending.media ?? [] : localChatMedia(items);
     chat.messages = chat.messages.map((m) => (m.id === pending.id ? { ...m, media: local, upload: { phase: "uploading", done: 0, total: 0 } } : m));
-    sendingMedia.set(pending.id, { chatId: chat.id, text: caption, items, expiry, replyTo });
+    sendingMedia.set(pending.id, { chatId: chat.id, text: caption, items, media: local, submitted: false, controller: new AbortController(), expiry, replyTo });
     void upload(pending.id);
   }
 
@@ -486,16 +498,16 @@ export default function ChatsPage({
     try {
       const id = await remoteChats.sendMedia(chat.id, job.text, job.items, (done, total) =>
         patch(done >= total && total > 0 ? { phase: "sending", done, total } : { phase: "uploading", done, total }),
-        { expiry: job.expiry, replyTo: job.replyTo });
-      const mine = chat.messages.find((m) => m.id === pendingId);
-      if (mine?.media && !job.expiry) adoptLocalChatMedia(chat.id, id, mine.media);
-      if (mine?.media && job.expiry) for (const media of mine.media) {
-        for (const url of new Set(Object.values(media.local ?? {}))) URL.revokeObjectURL(url);
-      }
+        { expiry: job.expiry, replyTo: job.replyTo, messageId: pendingId, signal: job.controller.signal,
+          onSubmit: () => { job.submitted = true; } });
+      if (job.controller.signal.aborted) return;
+      if (!job.expiry) adoptLocalChatMedia(chat.id, id, job.media);
+      else releasePendingURLs({ media: job.media });
       sendingMedia.delete(pendingId);
-      chat.messages = chat.messages.filter((m) => m.id !== pendingId);
+      chat.messages = chat.messages.filter((m) => m.id !== pendingId || !m.upload);
       await remoteChats.read(chat.id);
     } catch (error) {
+      if (job.controller.signal.aborted) return;
       patch({ phase: "failed", done: 0, total: 0, error: (error as Error).message });
       notify(friendlyError(error, "The message couldn’t be sent. Try again."));
     }
@@ -569,6 +581,34 @@ export default function ChatsPage({
     row.scrollIntoView({ behavior: reduced ? "instant" : "smooth", block: "center" });
     row.animate([{ background: "var(--accent-soft)" }, { background: "transparent" }], { duration: reduced ? 500 : 1100 });
   }
+  function releasePendingURLs(message: Pick<Message, "media">) {
+    for (const item of message.media ?? []) {
+      for (const url of new Set(Object.values(item.local ?? {}))) if (url) URL.revokeObjectURL(url);
+    }
+  }
+
+  function removePending(chat: Conversation, message: Message) {
+    releasePendingURLs(message);
+    chat.messages = chat.messages.filter(({ id }) => id !== message.id);
+  }
+
+  async function deletePending(chat: Conversation, message: Message) {
+    const current = chat.messages.find(({ id }) => id === message.id);
+    if (!current) return;
+    const job = sendingMedia.get(message.id);
+    job?.controller.abort();
+    sendingMedia.delete(message.id);
+    sendingText.delete(message.id);
+    if (current.upload?.phase === "preparing" || (!remoteChats && isUnsent(current))) {
+      removePending(chat, current);
+      return;
+    }
+    // Keep an acknowledged message on the normal delete path if it won the send race.
+    const cancelled = isUnsent(current) && (await remoteChats?.cancelSend?.(chat.id, message.id, job?.items ?? [], job?.submitted ?? false) ?? true);
+    if (cancelled) removePending(chat, current);
+    else await runMessageAction(chat, { kind: "hide", messages: [message.id] });
+  }
+
   async function runMessageAction(chat: Conversation, action: MessageAction) {
     if (remoteChats?.messageAction) await remoteChats.messageAction(chat.id, action);
     else { applyFixtureMessageAction(chat, action); saveDemo(); }
@@ -1134,7 +1174,7 @@ export default function ChatsPage({
               {state.checked && <div className="chat-message-toolbar" aria-label="Message selection">
                 <button type="button" className="button outline" onClick={() => (state.checked = null)}>Cancel</button>
                 <strong>{checked.length} selected</strong>
-                <button type="button" className="button outline" disabled={!checked.length || checked.some((message) => message.expiry || message.deleted)} onClick={() => (state.messageDialog = { kind: "forward", messages: checked })}>Forward</button>
+                <button type="button" className="button outline" disabled={!checked.length || checked.some((message) => isUnsent(message) || message.expiry || message.deleted)} onClick={() => (state.messageDialog = { kind: "forward", messages: checked })}>Forward</button>
                 <button type="button" className="button outline" disabled={!checked.some((message) => message.text && !message.expiry && !message.deleted)} onClick={() => void copyMessages(checked)}>Copy</button>
                 <button type="button" className="button outline" disabled={!checked.length} onClick={() => (state.messageDialog = { kind: "delete", messages: checked })}>Delete</button>
               </div>}
@@ -1522,7 +1562,11 @@ export default function ChatsPage({
             case "delete":
               if (value === "everyone") {
                 for (const message of messages) await runMessageAction(chat, { kind: "delete", message: message.id });
-              } else await runMessageAction(chat, { kind: "hide", messages: messages.map(({ id }) => id) });
+              } else {
+                for (const message of messages.filter(isUnsent)) await deletePending(chat, message);
+                const sent = messages.filter((message) => !isUnsent(message));
+                if (sent.length) await runMessageAction(chat, { kind: "hide", messages: sent.map(({ id }) => id) });
+              }
               break;
             case "clear": {
               // From the chat info page: back to the (now empty) chat.

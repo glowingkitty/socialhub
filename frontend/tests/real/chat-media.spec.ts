@@ -318,3 +318,57 @@ test('encrypted message actions and media lifetimes across three browser context
     await Promise.all([remote.close(), third.close()]);
   }
 });
+
+test('deleting a failed send drops its retry across reload and reconnect', async ({ page, browser }) => {
+  test.setTimeout(150_000);
+  const alice = account('cancelalice');
+  const bob = account('cancelbob');
+  const other = await browser.newContext();
+  try {
+    const bobPage = await other.newPage();
+    await signUp(page, alice);
+    await signUp(bobPage, bob);
+    await connect(page, bobPage, alice, bob);
+    const open = async (target: Page, name: string) => {
+      await target.getByRole('button', { name: new RegExp(`^Open conversation with ${name}`) }).first().click();
+      await messages(target).waitFor();
+    };
+    const send = async (text: string) => {
+      await page.getByRole('textbox', { name: 'Message', exact: true }).fill(text);
+      await page.getByRole('button', { name: 'Send', exact: true }).click();
+    };
+    await page.goto('/#chats');
+    await page.getByRole('button', { name: 'Start a new chat' }).click();
+    await page.getByRole('dialog', { name: 'Say hello to someone' }).getByRole('button', { name: new RegExp(bob.username) }).click();
+    await messages(page).waitFor();
+
+    const sendRequest = /\/chats\/[^/]+\/messages$/;
+    let attempted = 0;
+    await page.context().route(sendRequest, async (route) => {
+      if (route.request().method() === 'POST') {
+        attempted++;
+        await route.abort('internetdisconnected');
+      } else await route.continue();
+    });
+    const text = 'Do not deliver this queued message';
+    await send(text);
+    const draft = messages(page).locator('.chat-message-row').filter({ hasText: text });
+    await expect(draft.getByText('Not sent', { exact: false })).toBeVisible();
+    expect(attempted).toBeGreaterThan(0);
+    await draft.click({ button: 'right' });
+    await page.getByRole('button', { name: 'Delete', exact: true }).click();
+    await page.getByRole('button', { name: 'Delete unsent message' }).click();
+    await expect(draft).toHaveCount(0);
+
+    await page.context().unroute(sendRequest);
+    await page.reload();
+    await open(page, bob.username);
+    await send('This subsequent message should arrive');
+    await bobPage.goto('/#chats');
+    await open(bobPage, alice.username);
+    await expect(messages(bobPage).getByText('This subsequent message should arrive')).toBeVisible();
+    await expect(messages(bobPage).getByText(text)).toHaveCount(0);
+  } finally {
+    await other.close();
+  }
+});

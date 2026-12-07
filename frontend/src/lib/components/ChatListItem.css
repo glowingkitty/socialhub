@@ -300,3 +300,7 @@ time[data-component="ChatListItem"] {
   border-radius: 0.4rem;
   background: var(--skeleton, color-mix(in srgb, var(--muted) 22%, transparent));
 }
+
+[data-component="ChatListItem"].excerpt.deleted {
+  font-style: italic;
+}

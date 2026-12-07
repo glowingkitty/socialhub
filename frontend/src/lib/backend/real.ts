@@ -2308,12 +2308,25 @@ const realBackend: Backend = {
       await core("chat_forward_message", { id, message, destination });
       await readChat(destination);
     },
+    async cancelSend(id, messageId, items, submitted) {
+      const queued = core<{ cancelled: boolean }>("chat_cancel_send", { id, message: messageId });
+      const { cancelled } = await queued;
+      if (items.length) {
+        const uploads = chatUploadsFor(id);
+        // A lost response can mean a recipient already has the message. Keep its remote media.
+        for (const { id } of items) uploads.discard(id, submitted || !cancelled);
+      }
+      return cancelled;
+    },
     async sendMedia(id, text, items, progress, options) {
       if (session.phase !== "signed_in") throw new Error("account_required");
+      options?.signal?.throwIfAborted();
       const uploads = chatUploadsFor(id);
       const handles = await uploads.ready(items, (p) => { if (p.stage === "uploading") progress(p.done, p.total); });
+      options?.signal?.throwIfAborted();
+      options?.onSubmit?.();
       const sent = await core<{ id: string }>("chat_send_media", {
-        id, text, expiry: options?.expiry, reply_to: options?.replyTo,
+        id, text, expiry: options?.expiry, reply_to: options?.replyTo, message_id: options?.messageId,
         media: items.map((item, index) => item.kind === "audio"
           ? { handle: handles[index], kind: "audio", duration: item.duration ?? null, waveform: item.waveform ?? [], mime: item.mime, filename: item.filename }
           : item.kind === "file"
@@ -2706,7 +2719,8 @@ function listSignature() {
       const last = chat.messages.filter((message) => !message.upload).at(-1);
       return [chat.id, chat.title, chat.personIds, chat.unread, chat.pinned, chat.archived, chat.mutedUntil, chat.reminder,
         chat.waitingSince, chat.listSequence, chat.group?.name, chat.group?.photo, last?.id, last?.text, last?.deleted,
-        last?.media?.map((m, index) => m.transcript?.text ?? (m.kind === "audio" ? savedVoiceTranscript(chat.id, last.id, index)?.text : undefined))];
+        last?.attachment, last?.media?.map((m, index) => [m.kind, m.filename, m.duration,
+          m.transcript?.text ?? (m.kind === "audio" ? savedVoiceTranscript(chat.id, last.id, index)?.text : undefined)])];
     }),
     demo.people.filter((p) => p.id.startsWith(AUTHOR_PREFIX)).map((p) => [p.id, p.name, p.avatar]),
   ]);

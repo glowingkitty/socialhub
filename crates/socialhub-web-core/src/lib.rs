@@ -1349,6 +1349,10 @@ impl<T: Transport + Clone> Session<T> {
                 let _ = self.authed(|c| c.reminder_after_reply(&id));
                 sent
             }
+            "chat_cancel_send" => {
+                let cancelled = self.client.cancel_chat_send(arg(args, "id")?, arg(args, "message")?)?;
+                json!({"cancelled":cancelled})
+            }
             "chat_send" => {
                 let id = arg(args, "id")?;
                 let body = arg(args, "text")?;
@@ -1883,11 +1887,11 @@ impl<T: Transport + Clone> Session<T> {
                     .context("unknown_media")?;
                 self.authed(|c| c.media_ai_check(&manifest))?
             }
-            "media_discard" => {
+            "media_discard" | "media_forget" => {
                 let handle = arg(args, "handle")?;
                 self.pending_bytes.remove(handle);
                 self.ai_media.remove(handle);
-                if let Some(manifest) = self.pending_media.remove(handle) {
+                if let Some(manifest) = self.pending_media.remove(handle).filter(|_| op == "media_discard") {
                     let _ = self.authed(|c| c.discard_media(&manifest));
                 }
                 json!({})

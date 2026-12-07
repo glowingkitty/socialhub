@@ -1,6 +1,7 @@
 import { demoPhoto, demoSticker } from '#lib/media';
 export default {message:{id:'m1',authorId:'christopher',text:'How was your weekend? Did you end up going to the meetup?',time:'21:42'},own:false};
 export const variants = {
+  deleted: { message: { id: 'deleted', authorId: 'me', text: 'This message was deleted', deleted: true, time: '21:42' }, own: true },
   compact: { message: { id: 'compact', authorId: 'christopher', text: 'How was your weekend? And did you end up going to the meetup? How was it?', time: '21:42' }, own: false },
   outgoing: { message: { id: 'm2', authorId: 'me', text: 'Hey there, how are you?', time: '21:42' }, own: true },
   long: { message: { id: 'm3', authorId: 'lena', text: 'I loved meeting everyone.\nLet’s do it again soon! Here is a longer message to check that text wraps naturally and never extends beyond the conversation.', time: '10:24' }, own: false, authorName: 'Lena' },

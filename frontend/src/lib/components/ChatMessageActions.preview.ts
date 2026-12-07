@@ -1,6 +1,8 @@
-import { createElement, type ComponentProps } from "react";
+import { createElement, Fragment, type ComponentProps } from "react";
+import type { Message } from "#lib/types";
 import type ChatMessageActions from "./ChatMessageActions";
 import MessageBubble from "./MessageBubble";
+import MessageStatus from "./MessageStatus";
 
 const message = { id: "original", authorId: "me", text: "The workshop opens at six.", time: "16:12", canEdit: true, canDelete: true };
 
@@ -16,7 +18,16 @@ export default {
 } satisfies ComponentProps<typeof ChatMessageActions>;
 
 /** My ❤️ next to Lena's 👍: my chip removes my reaction in one tap, Lena's lists who reacted. */
+const pending = (phase: "failed" | "sending") => {
+  const draft: Message = { ...message, upload: { phase, done: 0, total: 0 } };
+  return { message: draft, children: createElement(Fragment, null,
+    createElement(MessageBubble, { message: draft, own: true }),
+    createElement(MessageStatus, { state: phase, onRetry: () => {} }),
+  ) };
+};
 export const variants = {
+  failed: pending("failed"),
+  sending: pending("sending"),
   reacted: {
     message: {
       ...message,

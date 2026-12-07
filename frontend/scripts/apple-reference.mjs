@@ -131,6 +131,18 @@ export const STATES = [
   // Voice messages in the chat list show their transcript ("🎤 0:07 · …", else "Voice message ·
   // 0:12"; docs/specs/voice-transcription.md "Previews"). Apple: ChatsScreen ChatListItem
   // (accessibility value of `chat-<id>`); UI test TranscriptionUITests.testChatListShowsTheVoiceMessagesTranscript.
+  ...[
+    ["chat-preview-photo", "ChatListItem", "photoCaption", ".excerpt"],
+    ["chat-preview-video", "ChatListItem", "videoOnly", ".excerpt"],
+    ["chat-preview-file", "ChatListItem", "fileCaption", ".excerpt"],
+    ["chat-preview-deleted", "ChatListItem", "deleted", ".excerpt"],
+    ["chat-bubble-deleted", "MessageBubble", "deleted", ".deleted-message"],
+    ["chat-unsent-failed", "ChatMessageActions", "failed", ".chat-message-row"],
+    ["chat-unsent-sending", "ChatMessageActions", "sending", ".chat-message-row"],
+  ].map(([id, component, variant, selector]) => ({
+    id, path: `/dev/preview/${component}`, query: { chrome: "0", variant },
+    devices: composerDevices, measure: [selector],
+  })),
   { id: "chats-voice-preview", path: "/dev/preview/pages/ChatsPage", query: { chrome: "0", variant: "voiceList" }, devices: ["iphone", "ipad"],
     explicit: true, measure: [".chat-item", ".excerpt"] },
   // Calls only between people marked as met (docs/specs/calls.md "Who can call whom"): the dimmed

@@ -60,6 +60,7 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
   ready(items: UploadItem[], progress?: (progress: PublishProgress) => void, publicDraft?: boolean): Promise<string[]>;
   /** `post` used these handles: forget them without deleting anything on the server. */
   consumed(ids: string[]): void;
+  discard(id: string, localOnly?: boolean): void;
 } {
   const entries = new Map<string, Entry>();
   const listeners = new Set<() => void>();
@@ -86,10 +87,10 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
     enqueue(entry);
   }
 
-  function drop(entry: Entry) {
+  function drop(entry: Entry, localOnly = false) {
     const { handle } = entry;
     entry.handle = undefined;
-    if (handle) void core("media_discard", { handle }).catch(() => {});
+    if (handle) void core(localOnly ? "media_forget" : "media_discard", { handle }).catch(() => {});
   }
 
   async function upload(entry: Entry) {
@@ -124,6 +125,7 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
         if (entry.cancelled) return drop(entry);
         const part = await core<{ done: number; total: number; complete: boolean }>("media_upload_part",
           { handle: entry.handle, first: done, count: CHUNKS_PER_CALL });
+        if (entry.cancelled) return drop(entry);
         done = part.done;
         entry.state = { phase: part.complete ? "uploaded" : "uploading", done: part.done, total: part.total };
         emit();
@@ -161,13 +163,13 @@ export function createMediaUploads(core: CoreCall, canUpload: () => boolean, cha
     enqueue(entry);
   }
 
-  function discard(id: string) {
+  function discard(id: string, localOnly = false) {
     const entry = entries.get(id);
     if (!entry) return;
     entries.delete(id);
     entry.cancelled = true;
     // A running upload drops its handle at its next step; an idle one is dropped now.
-    if (entry.state.phase !== "uploading") drop(entry);
+    if (entry.state.phase !== "uploading") drop(entry, localOnly);
     emit();
   }
 

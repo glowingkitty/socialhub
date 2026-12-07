@@ -245,7 +245,8 @@ export interface ChatBackend {
    * Photos and videos (docs/specs/chat-media.md): upload every size of the prepared items in
    * this chat's scope (progress per chunk), then send one message with them. Accounts only.
    */
-  sendMedia?(chatId: string, text: string, items: import("../chat-media").ChatItem[], progress: (done: number, total: number) => void, options?: { expiry?: import("../types").ChatMediaPolicy; replyTo?: string }): Promise<string>;
+  cancelSend?(chatId: string, messageId: string, items: import("../chat-media").ChatItem[], submitted: boolean): Promise<boolean>;
+  sendMedia?(chatId: string, text: string, items: import("../chat-media").ChatItem[], progress: (done: number, total: number) => void, options?: { expiry?: import("../types").ChatMediaPolicy; replyTo?: string; messageId?: string; signal?: AbortSignal; onSubmit?: () => void }): Promise<string>;
   /** A sticker from the app's packs (its id travels encrypted; each side draws its own artwork). */
   sendSticker?(chatId: string, sticker: import("../types").MessageSticker, messageId?: string): Promise<void>;
   /** This device showed the chat up to `through` (a server sequence): the read receipt, while on. */

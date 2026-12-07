@@ -64,10 +64,12 @@ export default function MessageBubble(props: Props) {
             style={customHue === undefined ? undefined : { "--message-author-hue": customHue } as CSSProperties}>{author}</strong>}
           {message.forwarded && <small>Forwarded</small>}
           {message.messageRequest && <small data-testid="message-request-label">Message request</small>}
-          {quote}
-          {media}
+          {!message.deleted && quote}
+          {!message.deleted && media}
           {/* A call transcript's text is its title, which the transcript item already shows. */}
-          {media && (!message.text || message.callTranscript) ? null : message.sticker ? (
+          {message.deleted ? (
+            <p className="deleted-message" data-component="MessageBubble"><span aria-hidden="true">🗑</span> This message was deleted</p>
+          ) : media && (!message.text || message.callTranscript) ? null : message.sticker ? (
             <StickerMessage sticker={message.sticker} messageId={message.id} chatId={chatId} own={own} />
           ) : !media && !message.attachment && standaloneChatLink(message.text) ? (
             <ChatLinkCard text={message.text} preview={message.linkPreview} />

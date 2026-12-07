@@ -167,3 +167,8 @@
 
 /* Disappearing messages: the timer glyph before the time. */
 .bubble-timer[data-component] { display: inline-block; margin-right: 0.25rem; vertical-align: -1px; opacity: 0.8; }
+
+[data-component="MessageBubble"].deleted-message {
+  font-style: italic;
+  opacity: 0.75;
+}

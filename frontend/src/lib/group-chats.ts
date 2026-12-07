@@ -121,8 +121,17 @@ export function systemText(event: GroupEvent, authorId: string): string {
  */
 export function messagePreview(message: Message, transcript?: string | null): string {
   if (message.system) return systemText(message.system, message.authorId);
-  if (message.media?.length && !message.text) return mediaSummary(message.media, transcript);
-  return message.attachment ? `Sent ${message.attachment}` : message.text;
+  if (message.deleted) return "🗑 Message deleted";
+  const media = message.media ?? [];
+  const icons = [
+    media.some((item) => item.kind === "image") && "📷",
+    media.some((item) => item.kind === "video") && "🎥",
+    (message.attachment || media.some((item) => item.kind === "file")) && "📎",
+  ].filter(Boolean);
+  if (!icons.length) return message.text || (media.length ? mediaSummary(media, transcript) : "");
+  const summary = message.text.trim() || message.attachment
+    || mediaSummary(media.filter((item) => item.kind !== "audio")).replace(/^📎 /, "");
+  return `${icons.join(" ")} ${summary}`;
 }
 /**
  * "Photo", "Video", "3 photos", "2 photos and a video", "Voice message · 0:12" (or the transcript,
