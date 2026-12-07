@@ -66,7 +66,11 @@ struct ChatScreen: View {
                         #endif
                         if let id = focusedMessage, let anchor = anchors[id], let controls,
                            let chat = model.conversation(conversationId) {
-                            messageControls(controls, chat: chat, anchor: proxy[anchor])
+                            let bubble = proxy[anchor]
+                            let bottom = anchors[MessageBubbleBounds.status(id)].map { proxy[$0].maxY } ?? bubble.maxY
+                            let target = CGRect(x: bubble.minX, y: bubble.minY, width: bubble.width,
+                                                height: max(bubble.maxY, bottom) - bubble.minY)
+                            messageControls(controls, chat: chat, anchor: target)
                                 .id(controls)
                         }
                     }
@@ -570,6 +574,7 @@ struct ChatHeader: View {
 private struct MessageBubbleBounds: PreferenceKey {
     static let defaultValue: [String: Anchor<CGRect>] = [:]
     static let log = "chat-log-viewport"
+    static func status(_ id: String) -> String { "status/\(id)" }
 
     static func reduce(value: inout [String: Anchor<CGRect>], nextValue: () -> [String: Anchor<CGRect>]) {
         value.merge(nextValue()) { _, latest in latest }
@@ -872,8 +877,10 @@ struct ChatMessageLog: View {
                 let phase = message.upload?.phase
                 if phase == .failed, message.media?.isEmpty ?? true {
                     MessageStatusLine(state: .failed, reason: message.upload?.error) { model.retryLive(message.id, in: conversation.id) }
+                        .anchorPreference(key: MessageBubbleBounds.self, value: .bounds) { [MessageBubbleBounds.status(message.id): $0] }
                 } else if phase == .sending, message.media?.isEmpty ?? true {
                     MessageStatusLine(state: .sending)
+                        .anchorPreference(key: MessageBubbleBounds.self, value: .bounds) { [MessageBubbleBounds.status(message.id): $0] }
                 } else if phase == nil || phase == .sent, message.id == lastOwnSent {
                     // Delivered and Read from the receipts (ChatReceipts.swift; docs/specs/chat-receipts.md).
                     MessageStatusLine(state: .sent, label: phase == .sent ? "Sent" : ChatReceiptsLogic.label(conversation, message))
