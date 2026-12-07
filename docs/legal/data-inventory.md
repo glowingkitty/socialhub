@@ -290,7 +290,7 @@ proof-of-work level keeps only a per-minute count, no identifiers.
 | Brevo (Sendinblue SAS, France) | processor | email address, code, email text | EU | DPA needed |
 | TypeSafe AI "Jev" (USA), fallback OpenRouter (USA) | processor | public post text and images; reported content (incl. disclosed private posts); **[branch]** profile images | USA | off by default (`none`); DPA + SCC/DPF needed |
 | **[branch]** Sightengine (France) | processor | public post images/frames, both profile images incl. the **private face photo before encryption** | EU | off by default; DPA needed |
-| **[branch]** Microsoft PhotoDNA, Arachnid Shield (C3P, Canada) | processor / legal reporting | images being checked | USA/Canada | off by default; agreements needed |
+| Shield (C3P, Canada) | known abuse material matching | PDQ hashes of public images and sampled public video frames | Canada | enabled on staging; EU Standard Contractual Clauses where required |
 | Vercel Inc. (USA) | processor | IP and request data when loading the web app | USA | DPA (DPF) needed |
 | OpenStreetMap tiles (OSMF, UK), Photon (komoot, Germany), Overpass API (FOSSGIS, Germany) | **independent controllers**, called from the browser | IP, viewed map area, typed search text, coordinates for "near me"; the contact form reverse-geocodes the current position automatically when permission was granted earlier **(F22)** | UK/DE | to decide: proxy or disclose |
 | Apple (MapKit, CLGeocoder, App Store, TestFlight) | independent controller | search text, coordinates | — | disclosed |
