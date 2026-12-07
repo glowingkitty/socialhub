@@ -53,6 +53,8 @@ interface Props {
   guestPublic?: boolean;
   /** Opened by share link: shown plainly, without audience, likes, comments or actions. */
   sharedLink?: boolean;
+  /** Your own profile seen as everyone sees it (`?view=public`): no author-only audience icons. */
+  asPublic?: boolean;
   onAuthor: (id: string) => void;
   onMediaOpen?: () => void;
   startsWithComments?: boolean;
@@ -244,7 +246,7 @@ export default function PostCard(props: Props) {
               </small>
             </span>
           </Author>
-          {own ? (
+          {own && !props.asPublic ? (
             // Only the author sees who a post is for (owner request, 29 Nov 2026): icons, each its
             // own tap target, never part of the name's tap area.
             <span className="post-own-icons" data-component="PostCard">

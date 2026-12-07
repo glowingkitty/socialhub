@@ -29,11 +29,13 @@ interface Props {
   name: string;
   personId: string;
   own?: boolean;
+  /** Your own profile seen as everyone sees it: posts without their audience icons. */
+  publicView?: boolean;
   dummy?: boolean;
   target?: ReturnType<typeof ownPostTarget>;
 }
 
-export default function ProfilePosts({ posts, name, personId, own, dummy, target }: Props) {
+export default function ProfilePosts({ posts, name, personId, own, publicView, dummy, target }: Props) {
   useStore();
   const id = useId();
   const view = profileViewsOf(personId).posts;
@@ -145,7 +147,7 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
         <PostSheet label={cluster.length === 1 ? "Post" : "Posts at this location"} closeLabel={cluster.length === 1 ? "Close post" : "Close posts"}
           onClose={() => setCluster([])}>
           {filtered.filter((post) => cluster.includes(post.id)).map((post) => (
-            <PostCard key={post.id} post={post} dummy={dummy} query={query} onAuthor={(id) => { setCluster([]); void openAuthorPosts(id); }} />
+            <PostCard key={post.id} post={post} dummy={dummy} query={query} asPublic={publicView} onAuthor={(id) => { setCluster([]); void openAuthorPosts(id); }} />
           ))}
         </PostSheet>
       ) : null}
