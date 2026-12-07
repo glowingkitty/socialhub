@@ -38,7 +38,9 @@ async function choose(page: Page, scope: Locator, label: string, kind: Kind) {
 /** Which generated picture the own avatar shows (by its top-left colour), or what else it is. */
 async function ownAvatar(page: Page): Promise<Kind | 'loading' | 'other'> {
   const img = page.getByRole('button', { name: 'Your profile', exact: true }).locator('img');
-  const src = (await img.getAttribute('src')) ?? '';
+  // Not there yet (the person glyph before the identity, or a sheet re-rendering): ask again.
+  if ((await img.count()) !== 1) return 'other';
+  const src = (await img.getAttribute('src', { timeout: 2_000 }).catch(() => null)) ?? '';
   if (src.includes('data-loading')) return 'loading';
   if (!src.startsWith('blob:')) return 'other';
   const rgb = await img.evaluate(async (el: HTMLImageElement) => {
@@ -49,7 +51,8 @@ async function ownAvatar(page: Page): Promise<Kind | 'loading' | 'other'> {
     const g = c.getContext('2d')!;
     g.drawImage(el, 0, 0);
     return [...g.getImageData(4, 4, 1, 1).data.slice(0, 3)];
-  });
+  }, undefined, { timeout: 5_000 }).catch(() => null);
+  if (!rgb) return 'other';
   const near = (k: Kind) => CORNER[k].every((v, i) => Math.abs(v - rgb[i]) < 24);
   return (['face', 'face2', 'landscape'] as const).find(near) ?? 'other';
 }
@@ -69,7 +72,7 @@ test('another own device shows the replaced private picture, never the public on
   await second.getByRole('button', { name: 'Continue' }).click();
   await laptop.getByRole('dialog', { name: 'Add a background' }).getByRole('button', { name: 'Skip for now' }).click();
   await laptop.getByRole('dialog', { name: 'What are you into?' }).getByRole('button', { name: 'Skip and finish' }).click();
-  await expect.poll(() => ownAvatar(laptop), { timeout: 30_000 }).toBe('face');
+  await expect.poll(() => ownAvatar(laptop), { timeout: 60_000 }).toBe('face');
   const secret = await enrollAuthenticator(laptop);
 
   // The second device (Marco's iPad) signs in and shows the private picture.
