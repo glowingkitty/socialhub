@@ -24,9 +24,12 @@ fn system() -> System {
     })
 }
 
+#[track_caller]
 fn ok(core: &mut AppleCore, op: &str, args: Value) -> Value {
-    core.call(op, &args, None)
-        .unwrap_or_else(|e| panic!("{op}: {e:#}"))
+    match core.call(op, &args, None) {
+        Ok(v) => v,
+        Err(e) => panic!("{op} {args}: {e:#}"),
+    }
 }
 
 fn account(s: &System, name: &str) -> AppleCore {
