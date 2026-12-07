@@ -4,6 +4,7 @@
 #   scripts/discord-notify.sh done --summary "One short sentence with the result." --attach shot.png --attach clip.mp4 [--title T] [--dry-run] [--force]
 #   scripts/discord-notify.sh ask  --question "Decision needed?" [--recommendation "…"] [--title T] [--dry-run] [--force]
 #   scripts/discord-notify.sh check     # which webhook key/source would be used (never the URL)
+#   scripts/discord-notify.sh pdf-password   # reads a review PDF password from stdin, no lifecycle marker
 #
 # Proof (owner rule, 23 Nov 2026; modelled on OpenMates scripts/push_proof.py): --attach FILE
 # (repeatable) sends screenshots (.png .jpg .jpeg .webp .gif), videos (.mp4 .webm .mov) and PDF reports as real
@@ -119,6 +120,23 @@ done
 
 case "$command" in
   check) find_webhook; echo "Discord webhook: $webhook_source"; exit 0 ;;
+  pdf-password)
+    set +x
+    [[ ! -t 0 ]] || die "supply the review PDF password on stdin"
+    IFS= read -r password || die "missing review PDF password"
+    [[ "$password" =~ ^[A-Za-z0-9_-]{20,64}$ ]] || die "invalid review PDF password format"
+    find_webhook
+    delimiter='?'
+    [[ "$webhook_url" != *\?* ]] || delimiter='&'
+    response="$(printf '%s' "$password" |
+      jq -Rs '{content: ("Password for the SocialHub TestFlight reviewer PDF: " + .), allowed_mentions: {parse: []}}' |
+      curl -fsS --max-time 30 --data-binary @- -H 'Content-Type: application/json' \
+        -K <(printf 'url = "%s%swait=true"\n' "$webhook_url" "$delimiter") 2>/dev/null)" ||
+      die "separate review PDF password delivery was not confirmed"
+    unset password
+    jq -e '.id' >/dev/null <<< "$response" || die "separate review PDF password delivery was not confirmed"
+    echo "Separate review PDF password message confirmed."
+    exit 0 ;;
   done) [[ -n "$summary" ]] || die "done needs --summary"; icon="✅"; limit=$SUMMARY_MAX; body="$(printf '%s' "$summary" | scrub | clean)" ;;
   ask) [[ -n "$question" ]] || die "ask needs --question"; icon="❓"; limit=$ASK_MAX
        body="$(printf '%s' "$question" | scrub | clean)"
