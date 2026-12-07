@@ -89,8 +89,10 @@ test('another own device shows the replaced private picture, never the public on
     const edit = laptop.getByRole('dialog').filter({ has: laptop.getByRole('group', { name: 'Picture audience' }) });
     await edit.getByRole('group', { name: 'Picture audience' }).getByRole('button', { name: 'Private', exact: true }).click();
     await choose(laptop, edit, 'Choose a private photo', 'face2');
-    await expect.poll(() => ownAvatar(laptop), { timeout: 60_000 }).toBe('face2');
+    await expect(edit.getByText('Saved.')).toBeVisible({ timeout: 60_000 });
+    // The full-screen sheet covers the avatar button: close it first.
     await edit.getByRole('button', { name: 'Close', exact: true }).first().click();
+    await expect.poll(() => ownAvatar(laptop), { timeout: 60_000 }).toBe('face2');
 
     // The tablet picks it up on focus (no reload) and never shows the public picture meanwhile.
     const seen = new Set<string>();
