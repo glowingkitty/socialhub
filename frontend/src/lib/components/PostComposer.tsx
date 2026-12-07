@@ -151,7 +151,7 @@ function AttachmentPreview({ media, upload, ai, onRemove, onOpen, applying, disa
     {applying && <span className="composer-tile-progress composer-tile-applying" role="status">
       <span className="composer-tile-label">Applying edits…</span>
     </span>}
-    {media.duration !== undefined && <span className="composer-tile-badge composer-tile-duration">{mediaDuration(media.duration)}</span>}
+    {media.duration !== undefined && <span className="composer-tile-badge composer-tile-duration" data-upper={sending || upload?.phase === "failed" || applying || undefined}>{mediaDuration(media.duration)}</span>}
     {sending && <TileProgress label={upload.phase === "waiting" ? "Waiting…" : "Uploading…"} value={upload.total ? upload.done / upload.total : 0} />}
     {upload?.phase === "uploaded" && <span className="composer-tile-done" role="img" aria-label={`${noun} uploaded`}>✓</span>}
     {upload?.phase === "failed" && <span className="composer-tile-badge composer-tile-paused">Upload paused</span>}
@@ -1156,7 +1156,7 @@ export default function PostComposer({ onPublished, preview }: Props) {
             <AudienceIcon kind={value} />{label}
           </button>)}
         </div>
-        {paused && <p id={id + "-audience-paused"} className="composer-status">Public posting is paused for your account.</p>}
+        {paused && <p id={id + "-audience-paused"} className="composer-status">Public posting is paused for your account. You can post publicly again on {formatDate(state.standing?.public_posts_until)}. Details are in Settings → Account and profile → Moderation status.</p>}
         {crossOn && crossPublic && <CrosspostPicker id={id + "-crosspost"} channels={crossChannels} selected={crossSelected}
           kinds={state.media.map((item) => item.kind)} problems={state.crossProblems}
           onToggle={(channel, on) => chooseCross(on ? [...crossSelected, channel].slice(0, 10) : crossSelected.filter((c) => c !== channel))} />}

@@ -126,7 +126,7 @@
 }
 .composer-media-preview button { top: 0; right: 0; z-index: 1; }
 .composer-media-preview .composer-tile-badge { bottom: 4px; left: 4px; padding: 2px 5px; border-radius: 5px; font-size: 0.75rem; }
-.composer-media-preview .composer-tile-duration { top: 4px; bottom: auto; }
+.composer-media-preview .composer-tile-duration[data-upper] { top: 4px; bottom: auto; }
 .composer-media-preview .composer-tile-paused { right: 4px; text-align: center; font-size: 0.6875rem; }
 .composer-media-preview .composer-tile-done {
   bottom: 4px; right: 4px; display: grid; place-items: center;

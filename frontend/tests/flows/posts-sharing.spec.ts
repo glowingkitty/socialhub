@@ -54,12 +54,13 @@ test('other people never see a post’s audience; the author’s icons match the
   const composer = page.getByRole('form', { name: 'Create a post' });
   await composer.getByRole('button', { name: /^Audience:/ }).click();
   const picker = composer.getByRole('dialog', { name: 'Choose audience' });
-  for (const [label, icon] of [['Met', 'people'], ['Close friends', 'star']]) {
+  for (const [label, icon] of [['People I’ve met', 'people'], ['Close friends', 'star']]) {
     await expect(picker.getByRole('button', { name: label, exact: true }).locator(`[data-audience-icon="${icon}"]`)).toHaveCount(1);
   }
   await expect(picker.locator('.heart, [data-icon="heart"]')).toHaveCount(0);
   const svg = async (loc: import('@playwright/test').Locator) => (await loc.innerHTML()).replace(/\s+/g, ' ');
   const metIcon = await svg(picker.getByRole('button', { name: 'People I’ve met', exact: true }).locator('[data-audience-icon]'));
+  await page.keyboard.press('Escape');
   const pinIcon = (await openLatestOwnPost(page)).locator('[data-post-action="audience"] [data-audience-icon]');
   expect(await svg(pinIcon)).toBe(metIcon);
   // Everyone (offered where public posting exists): the globe.
