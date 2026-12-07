@@ -167,8 +167,12 @@ fn a_paired_watch_is_added_to_every_chat_and_shows_the_accounts_private_profile(
     for peer in peers.iter_mut() {
         peer_ids.push(connect(&mut ari, peer));
     }
+    // The chats as created (the chat list is ordered by activity, not by creation).
+    let mut direct_chats = vec![];
+    let mut group_chats = vec![];
     for (i, id) in peer_ids.iter().enumerate() {
         let chat = ok(&mut ari, "chat_create", json!({"peer_id":id}))["id"].clone();
+        direct_chats.push(chat.as_str().unwrap().to_owned());
         ok(
             &mut ari,
             "chat_send",
@@ -183,6 +187,7 @@ fn a_paired_watch_is_added_to_every_chat_and_shows_the_accounts_private_profile(
             json!({"name":name,"members":peer_ids[..3]}),
         )["id"]
             .clone();
+        group_chats.push(group.as_str().unwrap().to_owned());
         ok(
             &mut ari,
             "chat_send",
@@ -212,7 +217,8 @@ fn a_paired_watch_is_added_to_every_chat_and_shows_the_accounts_private_profile(
     // The watch reads every chat but can't send yet; the app keeps the text and waits.
     let listed = ids(&ok(&mut watch, "chats", json!({})));
     assert_eq!(listed.len(), 7);
-    let direct = chats[0].clone();
+    // The direct chat with peers[0].
+    let direct = direct_chats[0].clone();
     let refused = watch
         .call(
             "chat_send",
@@ -254,7 +260,7 @@ fn a_paired_watch_is_added_to_every_chat_and_shows_the_accounts_private_profile(
     );
     let got = ok(&mut peers[0], "chat_messages", json!({"id":direct}));
     assert!(got.to_string().contains("from the watch"), "{got}");
-    let group = chats.last().unwrap().clone();
+    let group = group_chats.last().unwrap().clone();
     ok(
         &mut watch,
         "chat_send",
