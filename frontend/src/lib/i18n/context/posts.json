@@ -1,0 +1,16 @@
+{
+  "a11yOpenLatestWithText": "{text} is the post's text (user content)",
+  "mediaPhoto": "Noun: stands in for a post's text when it only has a photo",
+  "mediaVideo": "Noun: stands in for a post's text when it only has a video",
+  "aiGenerated": "Badge on media labelled as AI-generated",
+  "audiencePublic": "Audience choice: anyone can see the post",
+  "audienceMet": "Audience choice: people the author has met in person",
+  "audienceClose": "Audience choice: the author's close friends",
+  "audienceBlockedReason": "moderation/legal wording. {reason} is the moderation's reason text",
+  "audienceBlocked": "moderation/legal wording",
+  "audienceHeld": "moderation/legal wording",
+  "audienceLegend": "Who can see a post",
+  "checking": "Button state while the post is checked",
+  "change": "Button (verb): apply the change",
+  "a11yBackTo": "{label} is the previous screen's name"
+}
