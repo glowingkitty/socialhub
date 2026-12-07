@@ -249,6 +249,15 @@ extension AppModel {
         return securityAccount != nil
     }
 
+    /// Where the card's answer is kept: UserDefaults, or a fresh store per UI-test launch.
+    private static let protectDefaults: UserDefaults = {
+        guard ProcessInfo.processInfo.arguments.contains("-SHUITest"),
+              let fresh = UserDefaults(suiteName: "socialhub-uitest-protect-\(ProcessInfo.processInfo.processIdentifier)") else {
+            return .standard
+        }
+        return fresh
+    }()
+
     /// Checks whether to show the "Protect your account" card (on start, then every 10 minutes).
     func refreshProtectAsk(now: Date = Date()) async {
         guard protectCardAllowed, let protection = try? await accountProtection() else {
@@ -257,13 +266,15 @@ extension AppModel {
         }
         let email = protection.email ?? ""
         protectEmail = email
-        protectAsk = ProtectAccountPolicy.ask(protection, ProtectAccountPolicy.load(email), now: now)
+        protectAsk = ProtectAccountPolicy.ask(protection, ProtectAccountPolicy.load(email, defaults: Self.protectDefaults), now: now)
     }
 
     /// "Not now" (or closing the dialog): the first time starts the 7-day wait, the reminder ends it.
     func dismissProtectCard() {
         guard protectAsk != nil else { return }
-        ProtectAccountPolicy.save(protectEmail, ProtectAccountPolicy.dismissed(ProtectAccountPolicy.load(protectEmail), protectAsk))
+        let defaults = Self.protectDefaults
+        ProtectAccountPolicy.save(protectEmail, ProtectAccountPolicy.dismissed(ProtectAccountPolicy.load(protectEmail, defaults: defaults), protectAsk),
+                                  defaults: defaults)
         protectAsk = nil
     }
 

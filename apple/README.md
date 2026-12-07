@@ -205,6 +205,21 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Login with a passkey or a password, account protection (7 Dec 2026). Kit:
+  `AccountProtectionTests` (card policy incl. the 7-day reminder and UserDefaults per account,
+  recovery-key PDF lines/xref and last 4, copy and error sentences, `password_login` with and
+  without a second step, `recover`, `account_protection`, `second_factor_set`,
+  `authenticator_start/confirm`) and `PasskeysTests.testPasskeyLoginIsDiscoverableWithTwoAssertions`.
+  UI: `LoginFormUITests` (passkey first, Email and Password always shown, "Forgot your password?"
+  → recovery form; `testPasswordThenSecondStep` live only with `SH_LIVE_UI_TESTS=1`,
+  `SH_LIVE_LOGIN_EMAIL`, `SH_LIVE_LOGIN_PASSWORD`), `SecuritySettingsUITests`
+  (`testRecoveryKeyIsShownOnceAndSavedWithTheLastFourCharacters`,
+  `testSecondFactorAuthenticatorThenPasswordOnlyAfterTheWarning`, new headings in
+  `testSectionsAndSampleDevices`), `ProtectAccountUITests` (card off in tests unless
+  `-SHProtectCard`, "Not now", dialog with the passkey first, recovery key saved). Named shots:
+  `account-recover`, `security-recovery-save`, `security-authenticator-setup`,
+  `security-second-factor-off`, `protect-card`, `protect-dialog`.
+
 - Privacy policy for public-media hash matching (7 Dec 2026). The web and Apple resources match
   the canonical policy byte for byte. `LocalProfileTests.testPrivacyPolicyKeepsTheShieldDisclosureTogether`
   checks the disclosure's Markdown blocks. The iPhone, iPad and Mac settings tests check the
@@ -3280,7 +3295,54 @@ Parity pass against web `EventComposer.tsx`, `EventDetailParts.tsx`, `EventsPage
 - The demo (fixture mode) has no other host, so approval and the host's Accept/Decline are live
   only, like the web's fixture backend.
 
+## Login with a passkey or a password, account protection (7 Dec 2026)
+
+Same as web (docs/specs/login.md; web `AccountGate.tsx` `LogIn`/`Recover`, `AccountProtection.tsx`,
+`protect-account.ts`, `recovery-key-pdf.ts`), through the same core ops as the web worker:
+- Log in: "Log in with a passkey" first and without an email (discoverable: `passkey_login_options {}`
+  → assertion → `passkey_login_discover` → second assertion with PRF → `passkey_login_finish`),
+  "or", Email and Password always shown, "Log in with password" (`password_login`). The code step
+  ("Code from the email" with "Send a new code", or "Authenticator code" with "Lost your
+  authenticator? Use your recovery key"; "Start over") appears only after a correct password
+  (`password_login_code`, `password_login_resend`); `invalid_credentials` is "Wrong email or
+  password." "Forgot your password?" opens the recovery form (`recover_email_code`, `recover`),
+  which shows the new key once with the save flow before signing in. The app no longer uses
+  `authenticator_login` (kit `logIn(email:password:code:)` stays for tests).
+- Settings → Security: "Account protection" status first, "Login on a new device" (email code,
+  authenticator app with the QR/setup-key sheet, password only with the warning and the password,
+  "Confirm it’s you" when the server asks), recovery keys saved with Save to Passwords / Download
+  PDF / Copy and "Type the last 4 characters of the key" before Done.
+- "Protect your account so you never lose your chats": the same card policy (kit
+  `ProtectAccountPolicy`, UserDefaults per account email), in the shell where the notification card
+  sits and only while that card is not shown; the dialog offers the passkey first; "Log out" in
+  Settings asks "Before you sign out" with "Sign out anyway" when the account has no passkey or
+  recovery key.
+Parity pass (web code and preview states against `LiveAccountForms.swift`,
+`AccountProtectionViews.swift`, `SecuritySettingsView.swift`, `SecuritySheets.swift`). Remaining
+differences:
+- Allowed (system pickers / platform): "Save to Passwords" writes an iCloud Keychain shared web
+  credential (`SecAddSharedWebCredential`, account "<email> (recovery key)", the
+  `webcredentials:` domain) on iPhone and iPad and is hidden on the Mac (the web shows it only
+  where the browser has `PasswordCredential`); "Download PDF" opens the system file exporter with
+  the same one-page PDF (built byte for byte like the web's); haptics on choices and on Done.
+- Allowed: the passkey option is always first on Apple (the web puts it first on Apple and Chrome
+  browsers only).
+- Same as web: only the account's Log out asks first (web: the account sheet's Sign out); Log out
+  on the app-lock screen signs out at once.
+- Defect, follow-up in "Pending web changes": no web reference states for the new screens in
+  `frontend/scripts/apple-reference.mjs` yet.
+- Not covered by an XCUITest: the sign-out ask (Log out exists only for live accounts); the
+  code step only in the live-gated `LoginFormUITests.testPasswordThenSecondStep`.
+Kit and kit tests compiled on Linux (`swift build --build-tests`); app and UI test files not
+compiled here (SwiftUI).
+
 ## Pending web changes
+
+- Login and account protection (7 Dec 2026): add the reference states `account-recover`,
+  `security-recovery-save`, `security-authenticator-setup`, `security-second-factor-off`,
+  `protect-card` and `protect-dialog` to `frontend/scripts/apple-reference.mjs` (the web preview
+  `/dev/preview/AccountProtection` has card, dialog, sign-out and recovery-key views) so the named
+  XCUITest shots have a web counterpart.
 
 - Apple Watch (5 Dec 2026): events and spaces created on the watch are local only; send them
   through the core like iOS `publishEvent`/`saveSpace` once the watch has an account flow for them.

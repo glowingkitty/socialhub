@@ -1,7 +1,11 @@
-// Settings → Security in the fixture demo (docs/specs/account-security.md): the five sections,
-// the two sample devices, the sign-out confirmation, change password with "Confirm it’s you",
-// the recovery key shown once, and the app lock switch (the Face ID check passes under -SHUITest).
-// Screenshots: <device>-light-security-settings, -security-signout-confirm, -app-lock-settings
+// Settings → Security in the fixture demo (docs/specs/account-security.md, docs/specs/login.md):
+// the sections (Account protection first), the two sample devices, the sign-out confirmation,
+// change password with "Confirm it’s you", the recovery key shown once with the save flow
+// (Download PDF, Copy, the last 4 characters gate Done), the "Login on a new device" choice
+// (authenticator setup, the password-only warning) and the app lock switch (the Face ID check
+// passes under -SHUITest).
+// Screenshots: <device>-light-security-settings, -security-signout-confirm, -app-lock-settings,
+// -security-recovery-save, -security-authenticator-setup, -security-second-factor-off
 // (same state ids as frontend/scripts/apple-reference.mjs).
 //
 // Web counterparts: frontend/tests/flows/security-settings.spec.ts,
@@ -21,12 +25,24 @@ final class SecuritySettingsUITests: SocialHubUITestCase {
         app.staticTexts.matching(NSPredicate(format: "label == %@", text)).firstMatch
     }
 
+    /// Scrolls the settings menu until the element can be tapped.
+    private func reveal(_ app: XCUIApplication, _ element: XCUIElement) {
+        let menu = app.descendants(matching: .any).matching(identifier: "demo-menu").firstMatch
+        waitFor(element)
+        for _ in 0..<8 where !element.isHittable { menu.swipeUp(velocity: .slow) }
+    }
+
     func testSectionsAndSampleDevices() {
         let app = launch()
         openSecurity(app)
-        for heading in ["Devices", "Password and passkeys", "Recovery key", "Security alerts", "App lock"] {
+        for heading in ["Account protection", "Devices", "Password and passkeys", "Login on a new device", "Recovery key",
+                        "Security alerts", "App lock"] {
             waitFor(label(app, heading))
         }
+        // The demo account: email code, no passkey, no recovery key.
+        waitFor(app.descendants(matching: .any)["protection-summary-partly"])
+        waitFor(label(app, "Add a passkey or a recovery key so you never lose your chats."))
+        waitFor(label(app, "New devices: email code"))
         waitFor(app.descendants(matching: .any)["security-device-demo-this"])
         waitFor(app.descendants(matching: .any)["security-device-demo-iphone"])
         XCTAssertFalse(app.buttons["security-sign-out-demo-this"].exists, "this device has no Sign out")
@@ -57,9 +73,10 @@ final class SecuritySettingsUITests: SocialHubUITestCase {
         waitFor(label(app, "The passwords don’t match."))
     }
 
-    func testRecoveryKeyIsShownOnce() {
+    func testRecoveryKeyIsShownOnceAndSavedWithTheLastFourCharacters() {
         let app = launch()
         openSecurity(app)
+        reveal(app, app.buttons["security-recovery-create"])
         app.buttons["security-recovery-create"].tap()
         // The demo asks "Confirm it’s you" first, like the web demo (any 6-digit code).
         waitFor(app.descendants(matching: .any)["reauth-sheet"])
@@ -69,8 +86,66 @@ final class SecuritySettingsUITests: SocialHubUITestCase {
         app.buttons["reauth-confirm"].tap()
         waitFor(app.descendants(matching: .any)["security-recovery-sheet"])
         waitFor(label(app, "Your new recovery key"))
-        app.buttons["security-recovery-done"].tap()
+        let key = app.descendants(matching: .any)["security-recovery-key"]
+        waitFor(key)
+        let text = (key.value as? String) ?? ""
+        XCTAssertNotNil(text.range(of: #"^([0-9A-Z]{4}-){12}[0-9A-Z]{4}$"#, options: .regularExpression))
+        waitFor(app.buttons["recovery-download-pdf"])
+        waitFor(app.buttons["security-recovery-copy"])
+        let done = app.buttons["security-recovery-done"]
+        XCTAssertFalse(done.isEnabled, "Done waits for the last 4 characters")
+        let field = app.textFields["recovery-confirm-last4"]
+        typeText(into: field, String(text.suffix(4)) == "XXXX" ? "YYYY" : "XXXX")
+        XCTAssertFalse(done.isEnabled)
+        snapshot(app, "\(device)-light-security-recovery-save")
+        field.tap()
+        field.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 4))
+        typeText(into: field, String(text.suffix(4)).lowercased())
+        XCTAssertTrue(done.isEnabled)
+        done.tap()
         waitFor(label(app, "You have a recovery key."))
+        waitFor(label(app, "Your account is protected."))
+    }
+
+    func testSecondFactorAuthenticatorThenPasswordOnlyAfterTheWarning() {
+        let app = launch()
+        openSecurity(app)
+        waitFor(label(app, "New devices: email code"))
+        let authenticator = app.buttons["second-factor-authenticator"]
+        reveal(app, authenticator)
+        XCTAssertTrue(app.buttons["second-factor-email"].isSelected)
+        authenticator.tap()
+        waitFor(app.descendants(matching: .any)["authenticator-setup-sheet"])
+        waitFor(label(app, "Set up an authenticator app"))
+        waitFor(app.descendants(matching: .any)["authenticator-qr"])
+        let key = app.descendants(matching: .any)["authenticator-key"]
+        waitFor(key)
+        XCTAssertNotNil(((key.value as? String) ?? "").range(of: #"^[A-Z2-7 ]+$"#, options: .regularExpression))
+        snapshot(app, "\(device)-light-security-authenticator-setup")
+        typeText(into: app.textFields["authenticator-code"], "123456")
+        app.buttons["authenticator-confirm"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["authenticator-setup-sheet"].waitForNonExistence(timeout: 5))
+        waitFor(label(app, "New devices: authenticator app"))
+
+        reveal(app, app.buttons["second-factor-off"])
+        app.buttons["second-factor-off"].tap()
+        waitFor(app.descendants(matching: .any)["second-factor-off-sheet"])
+        waitFor(label(app, "Turn off the second step?"))
+        waitFor(label(app, "Anyone with your password can log in to your account and read your messages. Not recommended."))
+        snapshot(app, "\(device)-light-security-second-factor-off")
+        typeText(into: app.secureTextFields["second-factor-off-password"], "the account password 2026")
+        app.buttons["second-factor-off-confirm"].tap()
+        // A fresh confirmation first.
+        waitFor(app.descendants(matching: .any)["reauth-sheet"])
+        app.buttons["reauth-send-code"].tap()
+        typeText(into: app.textFields["reauth-code"], "123456")
+        app.buttons["reauth-confirm"].tap()
+        waitFor(label(app, "New devices: password only"))
+        waitFor(label(app, "Anyone with your password can log in. Turn on a second step."))
+        // Back on in one tap.
+        reveal(app, app.buttons["second-factor-email"])
+        app.buttons["second-factor-email"].tap()
+        waitFor(label(app, "New devices: email code"))
     }
 
     func testAppLockTurnsOnAndOffersTimes() {
