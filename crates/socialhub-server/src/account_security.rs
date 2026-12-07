@@ -709,7 +709,8 @@ async fn deliver(
         &email,
         &subject,
         &body,
-        &format!("security-{id}"),
+        // Unique across test schemas too (event ids restart in each one).
+        &format!("security-{account_id}-{id}"),
         mailbox,
     )
     .await

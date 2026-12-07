@@ -320,51 +320,29 @@ async fn enroll(
         json!({"enrolled":true,"credential_id":key.id,"prf_required":true}),
     ))
 }
+/// Discoverable passkey login: the browser or device picks the passkey, so the request needs
+/// no email address. An `email` (older clients) is ignored, so the answer never says whether an
+/// address has an account or passkeys (docs/specs/login.md).
 async fn login_options(
     State(s): State<AppState>,
     ApiJson(d): ApiJson<Value>,
 ) -> Result<Json<Value>> {
-    if exact(&d, &[]) {
-        security::rate(&s, "passkey-discovery", 600).await?;
-        let challenge = random_bytes();
-        let id = uid();
-        sqlx::query("INSERT INTO challenges(id,payload,expires_at,used) VALUES($1,$2,$3,false)")
-            .bind(&id)
-            .bind(json!({"purpose":"passkey-discovery","challenge":STANDARD.encode(challenge)}))
-            .bind(Utc::now() + Duration::minutes(2))
-            .execute(&s.pool)
-            .await?;
-        return Ok(Json(json!({"challenge_id":id,"options":{
-            "challenge":URL_SAFE_NO_PAD.encode(challenge),"timeout":60000,"rpId":s.settings.rp_id,
-            "userVerification":"required"
-        }})));
-    }
-    if !exact(&d, &["email"])
-        || !d["email"]
-            .as_str()
-            .is_some_and(|v| (3..=254).contains(&v.chars().count()))
-    {
+    if !(exact(&d, &[]) || exact(&d, &["email"])) {
         return Err(ApiError::invalid("invalid_request"));
     }
-    security::rate(&s, "passkey-account-options", 600).await?;
-    let email = string(&d, "email")?.trim().to_lowercase();
-    let a: Account = sqlx::query_as("SELECT * FROM accounts WHERE email=$1")
-        .bind(email)
-        .fetch_optional(&s.pool)
-        .await?
-        .ok_or_else(|| ApiError::new(401, "passkey_unavailable"))?;
-    crate::key_release::check(&s, &crate::key_release::login_key(&a.id)).await?;
-    let keys: Vec<Passkey> =
-        sqlx::query_as("SELECT * FROM passkeys WHERE account_id=$1 AND verified ORDER BY id")
-            .bind(&a.id)
-            .fetch_all(&s.pool)
-            .await?;
-    if keys.is_empty() {
-        return Err(ApiError::new(401, "passkey_unavailable"));
-    }
-    Ok(Json(
-        auth_options_for_keys(&s, &a, &keys, "passkey-login").await?,
-    ))
+    security::rate(&s, "passkey-discovery", 600).await?;
+    let challenge = random_bytes();
+    let id = uid();
+    sqlx::query("INSERT INTO challenges(id,payload,expires_at,used) VALUES($1,$2,$3,false)")
+        .bind(&id)
+        .bind(json!({"purpose":"passkey-discovery","challenge":STANDARD.encode(challenge)}))
+        .bind(Utc::now() + Duration::minutes(2))
+        .execute(&s.pool)
+        .await?;
+    Ok(Json(json!({"challenge_id":id,"options":{
+        "challenge":URL_SAFE_NO_PAD.encode(challenge),"timeout":60000,"rpId":s.settings.rp_id,
+        "userVerification":"required"
+    }})))
 }
 async fn login_discover(
     State(s): State<AppState>,

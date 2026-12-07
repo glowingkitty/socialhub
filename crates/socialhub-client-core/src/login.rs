@@ -121,6 +121,9 @@ impl<T: Transport> Client<T> {
             "authenticator_enrolled":factor["authenticator_enrolled"],
             "passkeys":recovery["passkeys"],
             "recovery_key":recovery["recovery_key"],
+            "created_at":factor["created_at"],
+            "has_connections":factor["has_connections"],
+            "email":self.email,
             "protected": recovery["recovery_key"] == true
                 || recovery["passkeys"].as_u64().unwrap_or(0) > 0,
         }))

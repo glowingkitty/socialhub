@@ -382,7 +382,16 @@ async fn state_of(s: &AppState, a: &Account) -> Result<Value> {
     .await?;
     let mut conn = s.pool.acquire().await?;
     let enrolled = crate::authenticator::enrolled(&mut conn, &a.id).await?;
-    Ok(json!({"method":method,"authenticator_enrolled":enrolled,"password_verifier":verifier}))
+    // For the "protect your account" card: something to lose (a connection) or a week old.
+    let connected: bool =
+        sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM connections WHERE owner_id=$1)")
+            .bind(&a.id)
+            .fetch_one(&mut *conn)
+            .await?;
+    Ok(
+        json!({"method":method,"authenticator_enrolled":enrolled,"password_verifier":verifier,
+        "created_at":a.created_at,"has_connections":connected}),
+    )
 }
 
 async fn status(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {

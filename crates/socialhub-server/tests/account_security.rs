@@ -95,7 +95,7 @@ fn alert_mail(s: &System, account: &str, kind: &str) -> Value {
         std::path::PathBuf::from(".local/development-mailbox"),
     ]
     .into_iter()
-    .map(|p| p.join(format!("security-{id}")))
+    .map(|p| p.join(format!("security-{account}-{id}")))
     .find(|p| p.is_file())
     .expect("security alert in the development mailbox");
     serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap()
