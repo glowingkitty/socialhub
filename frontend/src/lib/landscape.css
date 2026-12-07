@@ -23,44 +23,44 @@ html:root {
 }
 @media (min-width: 900px) {
   html:root { --filter-control-left: calc(28px + var(--safe-left)); }
-  html:root .menu.sc-appshell { left: calc(28px + var(--safe-left)); }
+  html:root .menu.sc-appshell { inset-inline-start: calc(28px + var(--safe-left)); }
 }
 
 /* The section column (top bar and list) sits inside the side insets. */
 html:root .app-shell.sc-appshell {
-  padding-left: var(--safe-left);
-  padding-right: var(--safe-right);
+  padding-inline-start: var(--safe-left);
+  padding-inline-end: var(--safe-right);
 }
 @media (min-width: 261px) and (max-width: 899px) {
   html:root .menu.sc-appshell {
-    left: calc(15px + var(--safe-left));
+    inset-inline-start: calc(15px + var(--safe-left));
     max-width: calc(100vw - 30px - var(--safe-left) - var(--safe-right));
   }
-  html:root .app-shell > .add-fab.sc-appshell { right: calc(12px + var(--safe-right)); }
+  html:root .app-shell > .add-fab.sc-appshell { inset-inline-end: calc(12px + var(--safe-right)); }
 }
 
 /* Phones: a detail page covers the screen; its content stays inside the insets (Share keeps its
    full-bleed circles and insets its own column). */
 @media (min-width: 261px) and (max-width: 899px) {
   html:root .context-pane.sc-appshell:not(.share-dialog) {
-    padding-left: var(--safe-left);
-    padding-right: var(--safe-right);
+    padding-inline-start: var(--safe-left);
+    padding-inline-end: var(--safe-right);
   }
   /* The curved header still reaches both screen edges. */
   html:root :is(.context-pane, .shell-stage) .profile-header[data-component="ProfileHeader"] {
-    margin-left: calc(-1 * var(--safe-left));
-    margin-right: calc(-1 * var(--safe-right));
+    margin-inline-start: calc(-1 * var(--safe-left));
+    margin-inline-end: calc(-1 * var(--safe-right));
     width: calc(100% + var(--safe-left) + var(--safe-right));
   }
 }
 /* Watch-size screens (≤ 260px) keep their own compact share layout. */
 @media (min-width: 261px) and (max-width: 899px) {
   html:root .share-column[data-component="ShareProfile"] {
-    padding-left: calc(16px + var(--safe-left));
-    padding-right: calc(16px + var(--safe-right));
+    padding-inline-start: calc(16px + var(--safe-left));
+    padding-inline-end: calc(16px + var(--safe-right));
   }
   html:root .back-link[data-component="ShareProfile"] {
-    left: calc(20px + var(--safe-left));
+    inset-inline-start: calc(20px + var(--safe-left));
   }
 }
 
@@ -81,31 +81,31 @@ html:root .profile-view-section {
   }
   html:root .context-pane.sc-appshell,
   html:root .context-pane.share-dialog.sc-appshell {
-    right: calc(var(--pane-gap) + var(--safe-right));
+    inset-inline-end: calc(var(--pane-gap) + var(--safe-right));
     width: calc(100% - 430px - var(--pane-gap) - var(--safe-left) - var(--safe-right));
   }
   html:root .share-dialog.sc-appshell:not(.context-pane) {
-    left: calc(430px + var(--safe-left));
+    inset-inline-start: calc(430px + var(--safe-left));
     width: calc(100vw - 430px - var(--pane-gap) - var(--safe-left) - var(--safe-right));
   }
   html:root .app-shell.context-open > .nav-position.sc-appshell,
   html:root .detail-open.sc-appshell > .nav-position {
-    left: calc(215px + var(--safe-left));
+    inset-inline-start: calc(215px + var(--safe-left));
   }
   html:root .app-shell.context-open > .add-fab.sc-appshell {
-    left: calc(var(--safe-left) + 430px - 24px - 67px);
+    inset-inline-start: calc(var(--safe-left) + 430px - 24px - 67px);
   }
 }
 
 /* Full-screen viewers: the image already fills the screen fitted (object-fit: contain); the
    controls keep clear of the insets. */
 html:root .avatar-viewer :is(.av-top, .av-bottom) {
-  padding-left: max(16px, var(--safe-left));
-  padding-right: max(16px, var(--safe-right));
+  padding-inline-start: max(16px, var(--safe-left));
+  padding-inline-end: max(16px, var(--safe-right));
 }
 html:root .chat-media-viewer .cmv-footer[data-component] {
-  padding-left: max(1rem, var(--safe-left));
-  padding-right: max(1rem, var(--safe-right));
+  padding-inline-start: max(1rem, var(--safe-left));
+  padding-inline-end: max(1rem, var(--safe-right));
 }
 
 /* Short landscape phones: nothing above the content takes the whole height. */
@@ -200,8 +200,8 @@ html:root .chat-media-viewer .cmv-footer[data-component] {
   }
   html:root .call-screen {
     gap: 8px;
-    padding-left: calc(20px + var(--safe-left));
-    padding-right: calc(20px + var(--safe-right));
+    padding-inline-start: calc(20px + var(--safe-left));
+    padding-inline-end: calc(20px + var(--safe-right));
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
   }
   html:root .call-screen .call-avatar { width: 84px; height: 84px; }
@@ -211,6 +211,6 @@ html:root .chat-media-viewer .cmv-footer[data-component] {
     top: calc(env(safe-area-inset-top, 0px) + 64px);
     height: 110px;
   }
-  html:root .call-screen .call-preview { right: calc(12px + var(--safe-right)); width: 160px; }
-  html:root .call-screen .call-remote-tile { left: calc(12px + var(--safe-left)); width: 160px; }
+  html:root .call-screen .call-preview { inset-inline-end: calc(12px + var(--safe-right)); width: 160px; }
+  html:root .call-screen .call-remote-tile { inset-inline-start: calc(12px + var(--safe-left)); width: 160px; }
 }

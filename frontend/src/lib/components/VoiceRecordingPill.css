@@ -11,7 +11,7 @@
   gap: 2px;
   max-width: min(19rem, calc(100vw - 7.5rem));
   height: 34px;
-  padding: 0 3px 0 4px;
+  padding-block: 0 0; padding-inline: 4px 3px;
   border-radius: 17px;
   background: #1d1d1f;
   color: #fff;
@@ -24,7 +24,7 @@
   align-items: center;
   gap: 6px;
   height: 100%;
-  padding: 0 6px 0 8px;
+  padding-block: 0 0; padding-inline: 8px 6px;
   color: #fff;
   background: transparent;
   box-shadow: none;

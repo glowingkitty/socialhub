@@ -17,7 +17,7 @@ header[data-component="PostCard"] {
   align-items: center;
   gap: 10px;
   background: transparent;
-  text-align: left;
+  text-align: start;
 }
 .author[data-component="PostCard"] > span[data-component="PostCard"] {
   display: grid;
@@ -33,7 +33,7 @@ header[data-component="PostCard"] {
 .audience[data-component="PostCard"] {
   font-size: 0.6rem;
   color: var(--muted);
-  margin-left: 4px;
+  margin-inline-start: 4px;
 }
 .post-text[data-component="PostCard"] {
   padding: 7px 19px 14px;
@@ -67,7 +67,7 @@ header[data-component="PostCard"] {
 }
 .play-symbol[data-component="PostCard"] {
   position: absolute;
-  inset: 50% auto auto 50%;
+  inset-block: 50% auto; inset-inline: 50% auto;
   transform: translate(-50%, -50%);
   width: 60px;
   height: 60px;
@@ -148,7 +148,7 @@ footer[data-component="PostCard"] {
   }
   header[data-component="PostCard"] {
     padding-top: 14px;
-    padding-left: 15px;
+    padding-inline-start: 15px;
   }
   footer[data-component="PostCard"] {
     padding-top: 8px;
@@ -177,7 +177,7 @@ footer[data-component="PostCard"] {
   }
   .audience[data-component="PostCard"] {
     font-size: 0.35rem;
-    margin-left: 1px;
+    margin-inline-start: 1px;
   }
   .post-text[data-component="PostCard"] {
     padding: 8px;
@@ -230,7 +230,7 @@ footer[data-component="PostCard"] {
   display: inline-flex;
   align-items: center;
   gap: 3px;
-  margin-left: 6px;
+  margin-inline-start: 6px;
   white-space: nowrap;
   /* Long place names ("xHain Hack & Makespace") shrink with an ellipsis, never widen the card. */
   max-width: 100%;
@@ -243,7 +243,7 @@ footer[data-component="PostCard"] {
   display: inline-flex;
   gap: 4px;
   width: auto;
-  padding: 0 10px 0 8px;
+  padding-block: 0 0; padding-inline: 8px 10px;
   border-radius: 999px;
 }
 .heart-wrap[data-component="PostCard"] {
@@ -310,12 +310,12 @@ footer[data-component="PostCard"] button[aria-expanded="true"] { background: var
 .comments-reveal[data-component="PostCard"] { overflow: hidden; overflow-anchor: none; }
 header[data-component="PostCard"]:has(.post-options) {
   position: relative;
-  padding-right: 56px;
+  padding-inline-end: 56px;
 }
 .post-options[data-component="PostCard"] {
   position: absolute;
   top: 12px;
-  right: 12px;
+  inset-inline-end: 12px;
   display: grid;
   place-items: center;
   width: 40px;
@@ -369,7 +369,7 @@ header[data-component="PostCard"]:has(.post-options) {
   width: auto;
   height: auto;
   clip: auto;
-  margin: 6px 0 0 57px;
+  margin-block: 6px 0; margin-inline: 57px 0;
   padding: 4px 10px;
   border-radius: 999px;
   background: var(--surface-soft);
@@ -401,7 +401,7 @@ header[data-component="PostCard"]:has(.post-options) {
 .post-edited[data-component="PostCard"] { white-space: nowrap; }
 .post-paid-label[data-component="PostCard"] {
   /* Under the name, past the avatar. */
-  margin: 2px 0 0 57px;
+  margin-block: 2px 0; margin-inline: 57px 0;
   color: var(--muted);
   font-size: 0.8125rem;
   font-weight: 600;

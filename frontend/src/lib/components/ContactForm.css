@@ -33,7 +33,7 @@
 /* Plain "Close" text with a 44px touch target, readable over the curved header. */
 .cancel[data-component="ContactForm"] {
   position: absolute;
-  right: 0.625rem;
+  inset-inline-end: 0.625rem;
   top: 0.75rem;
   display: grid;
   place-items: center;
@@ -185,7 +185,7 @@
   }
   .cancel[data-component="ContactForm"] {
     top: 9px;
-    right: 10px;
+    inset-inline-end: 10px;
   }
   .save-area[data-component="ContactForm"] {
     height: 82px;
@@ -212,7 +212,7 @@
   }
   .cancel[data-component="ContactForm"] {
     top: 5px;
-    right: 7px;
+    inset-inline-end: 7px;
     font-size: 0.65rem;
   }
   .scroll-fields[data-component="ContactForm"] {
@@ -268,7 +268,7 @@
   transition: filter 180ms ease, scale 140ms cubic-bezier(.2,.8,.2,1);
 }
 .photo-remove[data-component="ContactForm"] {
-  left: -0.8rem;
+  inset-inline-start: -0.8rem;
   bottom: -0.1rem;
   width: 2.2rem;
   height: 2.2rem;
@@ -300,7 +300,7 @@
 }
 .plus-badge {
   position: absolute;
-  right: -0.25rem;
+  inset-inline-end: -0.25rem;
   bottom: -0.15rem;
   display: grid;
   place-items: center;
@@ -387,7 +387,7 @@
 .contact-form .photo-upload-badge {
   position: absolute;
   bottom: .5rem;
-  left: .5rem;
+  inset-inline-start: .5rem;
   display: grid;
   place-items: center;
   width: 2rem;

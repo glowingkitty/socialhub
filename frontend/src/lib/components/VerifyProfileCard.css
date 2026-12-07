@@ -5,7 +5,7 @@
   margin: 12px 0;
   grid-template-columns: auto 1fr;
   align-items: start;
-  padding: 16px 44px 16px 16px;
+  padding-block: 16px 16px; padding-inline: 16px 44px;
   border-radius: var(--radius, 18px);
   background: var(--accent-soft, var(--surface-soft));
   color: var(--ink);
@@ -19,7 +19,7 @@
 .verify-card-hide {
   position: absolute;
   top: 8px;
-  right: 8px;
+  inset-inline-end: 8px;
   width: 32px;
   height: 32px;
   border: 0;

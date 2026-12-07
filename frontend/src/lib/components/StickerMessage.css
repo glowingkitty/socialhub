@@ -45,7 +45,7 @@
 }
 .sticker-menu[data-component="StickerMessage"] {
   position: absolute;
-  left: 0;
+  inset-inline-start: 0;
   bottom: calc(100% + 0.25rem);
   z-index: 5;
   display: grid;
@@ -61,7 +61,7 @@
   padding: 0 0.75rem;
   border-radius: 10px;
   background: transparent;
-  text-align: left;
+  text-align: start;
   color: #b3261e;
   font-weight: 600;
 }

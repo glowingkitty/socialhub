@@ -24,7 +24,7 @@
 .legal-document h2 { font-size: 1.2rem; margin: 26px 0 8px; }
 .legal-document h3 { font-size: 1rem; margin: 18px 0 6px; }
 .legal-document p, .legal-document ul { margin: 0 0 12px; }
-.legal-document ul { padding-left: 1.2em; }
+.legal-document ul { padding-inline-start: 1.2em; }
 .legal-document a { color: var(--accent); }
 .legal-document > p:first-child strong {
   display: block;

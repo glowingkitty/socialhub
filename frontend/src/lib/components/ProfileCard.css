@@ -6,7 +6,7 @@
   aspect-ratio: 1;
   border-radius: 14px;
   overflow: hidden;
-  text-align: left;
+  text-align: start;
   padding: 0;
   background: var(--surface-strong);
   box-shadow: var(--shadow);
@@ -34,7 +34,7 @@
 .portrait[data-component="ProfileCard"] {
   position: absolute;
   bottom: 0;
-  left: 0;
+  inset-inline-start: 0;
   width: 49%;
   height: 49%;
   object-fit: cover;
@@ -46,8 +46,8 @@
   position: absolute;
   z-index: 2;
   bottom: 10px;
-  left: 10px;
-  right: 10px;
+  inset-inline-start: 10px;
+  inset-inline-end: 10px;
   color: #fff;
   display: grid;
   gap: 3px;
@@ -65,8 +65,8 @@
   }
   .identity[data-component="ProfileCard"] {
     bottom: 14px;
-    left: 14px;
-    right: 14px;
+    inset-inline-start: 14px;
+    inset-inline-end: 14px;
   }
   }
 .portrait-profile[data-component="ProfileCard"]
@@ -149,8 +149,8 @@
   }
   .identity[data-component="ProfileCard"] {
     bottom: 6px;
-    left: 6px;
-    right: 6px;
+    inset-inline-start: 6px;
+    inset-inline-end: 6px;
   }
   }
 /* AI labels (owner, 5 Dec 2026), icon-only. A public profile picture labelled AI generated: centred
@@ -187,7 +187,7 @@
   position: absolute;
   z-index: 1;
   top: 8px;
-  left: calc(50% - 14px);
+  inset-inline-start: calc(50% - 14px);
   transition: opacity var(--collection-hover-duration) ease-out;
 }
 .profile-card.portrait-reveal[data-component="ProfileCard"] > .background-ai[data-component="MediaBadges"] { opacity: 0; }

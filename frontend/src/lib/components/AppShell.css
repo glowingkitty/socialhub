@@ -15,7 +15,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 5px 10px 15px;
+  padding-block: 10px 10px; padding-inline: 15px 5px;
   /* No bar of its own: the scroll fade behind the controls (scrollEdges) does that job. */
   background: transparent;
 }
@@ -52,7 +52,7 @@
   width: 57px;
   height: 35px;
   border-radius: 40px 0 0 40px;
-  margin-right: -5px;
+  margin-inline-end: -5px;
   margin-top: 13px;
 }
 .menu.sc-appshell {
@@ -61,7 +61,7 @@
   overscroll-behavior: contain;
   position: fixed;
   z-index: 60;
-  left: 15px;
+  inset-inline-start: 15px;
   top: 75px;
   width: min(340px, calc(100vw - 30px));
   padding: 24px;
@@ -74,7 +74,7 @@
 }
 .menu.sc-appshell h2:where(.sc-appshell) {
   font-size: 1.05rem;
-  padding-right: 30px;
+  padding-inline-end: 30px;
 }
 .menu.sc-appshell label:where(.sc-appshell) {
   font-size: 0.75rem;
@@ -104,7 +104,7 @@
   border-bottom: 1px solid var(--line);
   padding: 10px 0;
   font-size: 0.83rem;
-  text-align: left;
+  text-align: start;
 }
 .menu.sc-appshell p:where(.sc-appshell) {
   font-size: 0.65rem;
@@ -144,7 +144,7 @@
 .add-fab.sc-appshell {
   position: fixed;
   bottom: calc(var(--bottom-nav-bottom) + var(--bottom-nav-height) + 12px);
-  right: 12px;
+  inset-inline-end: 12px;
   width: 67px;
   height: 67px;
   font-size: 3.1rem;
@@ -211,14 +211,14 @@
 @media (min-width: 900px) {
   .share-dialog.sc-appshell {
     --share-screen-height: calc(100dvh - 2 * var(--pane-gap));
-    inset: var(--pane-gap) var(--pane-gap) var(--pane-gap) 430px;
+    inset-block: var(--pane-gap) var(--pane-gap); inset-inline: 430px var(--pane-gap);
     width: calc(100vw - 430px - var(--pane-gap));
     height: calc(100dvh - 2 * var(--pane-gap));
     border-radius: 35px;
     box-shadow: var(--shadow);
   }
   .app-header.sc-appshell {
-    padding: 14px 20px 0 24px;
+    padding-block: 14px 0; padding-inline: 24px 20px;
   }
   .my-profile.sc-appshell {
     margin-top: -7px;
@@ -230,7 +230,7 @@
     gap: 21px;
   }
   .menu.sc-appshell {
-    left: 28px;
+    inset-inline-start: 28px;
   }
 }
 .compact-header.sc-appshell {
@@ -239,11 +239,11 @@
 @media (min-width: 900px) {
   .detail-open.sc-appshell .app-header:where(.sc-appshell) {
     width: 430px;
-    padding-left: 24px;
-    padding-right: 31px;
+    padding-inline-start: 24px;
+    padding-inline-end: 31px;
   }
   .detail-open.sc-appshell .nav-position:where(.sc-appshell) {
-    left: 215px;
+    inset-inline-start: 215px;
   }
 }
 @media (max-width: 260px) {
@@ -270,7 +270,7 @@
     display: none;
   }
   .menu.sc-appshell {
-    left: 4px;
+    inset-inline-start: 4px;
     top: 32px;
     width: calc(100vw - 8px);
     max-height: calc(100dvh - 36px);
@@ -375,7 +375,7 @@
   justify-content: flex-start;
   align-items: center;
   overflow: hidden;
-  padding: 0 0 0 16px;
+  padding-block: 0 0; padding-inline: 16px 0;
   gap: 7px;
   white-space: nowrap;
 }
@@ -388,7 +388,7 @@
 }
 .header-right.sc-appshell[data-own-profile] .share:where(.sc-appshell) {
   width: 104px;
-  margin-right: 0;
+  margin-inline-end: 0;
   border-radius: 40px;
 }
 .header-right.sc-appshell[data-own-profile] .share-label:where(.sc-appshell) {
@@ -447,12 +447,12 @@
     width: 430px;
   }
   .context-open.sc-appshell .app-header:where(.sc-appshell) {
-    padding-left: 24px;
-    padding-right: 20px;
+    padding-inline-start: 24px;
+    padding-inline-end: 20px;
   }
   .context-open.sc-appshell .new {
-    left: 332px;
-    right: auto;
+    inset-inline-start: 332px;
+    inset-inline-end: auto;
   }
   .context-open.sc-appshell .shell-stage:where(.sc-appshell) .map-wrap .map {
     height: 249px;
@@ -477,7 +477,7 @@
   }
   .context-pane.sc-appshell,
   .context-pane.share-dialog.sc-appshell {
-    inset: var(--pane-gap) var(--pane-gap) var(--pane-gap) auto;
+    inset-block: var(--pane-gap) var(--pane-gap); inset-inline: auto var(--pane-gap);
     width: calc(100% - 430px - var(--pane-gap));
     height: calc(100dvh - 2 * var(--pane-gap));
     border: 1px solid var(--line);
@@ -649,16 +649,16 @@
   .context-pane.sc-appshell .back-wrap.sc-profilepage {
     position: sticky;
     top: var(--crumb-top, 12px);
-    left: auto;
+    inset-inline-start: auto;
     height: 0;
-    margin-left: 12px;
+    margin-inline-start: 12px;
     width: fit-content;
   }
   .context-pane.sc-appshell
     :is(.back-wrap.sc-profilepage .back, .back.sc-eventspage, .back.sc-spacespage) {
     height: auto;
     min-height: 40px;
-    padding: 7px 14px 7px 9px;
+    padding-block: 7px 7px; padding-inline: 9px 14px;
     border-radius: 999px;
     background: color-mix(in srgb, var(--page) 85%, transparent);
     -webkit-backdrop-filter: blur(10px);
@@ -669,7 +669,7 @@
     position: sticky;
     top: var(--crumb-top, 8px);
     z-index: 6;
-    margin-left: -9px;
+    margin-inline-start: -9px;
   }
 }
 
@@ -677,7 +677,7 @@
 :is(.view-fab, .grid-fab).sc-appshell {
   position: fixed;
   bottom: calc(var(--filter-control-bottom) + 56px);
-  left: var(--filter-control-left);
+  inset-inline-start: var(--filter-control-left);
   border-radius: 50%;
   width: 48px;
   height: 48px;
@@ -746,7 +746,7 @@
   height: 0;
   display: flex;
   justify-content: flex-end;
-  padding-right: 18px;
+  padding-inline-end: 18px;
   pointer-events: none;
 }
 .pane-share.sc-appshell {
@@ -755,7 +755,7 @@
   align-items: center;
   gap: 7px;
   height: 40px;
-  padding: 0 18px 0 15px;
+  padding-block: 0 0; padding-inline: 15px 18px;
   border-radius: 40px;
   background: var(--surface-strong);
   color: var(--control-ink, var(--accent));
@@ -788,7 +788,7 @@
 /* A toast with an action ("Chat archived · Undo"). */
 .toast-action.sc-appshell {
   min-height: 36px;
-  margin-left: 10px;
+  margin-inline-start: 10px;
   padding: 6px 12px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--inverse) 18%, transparent);
@@ -827,7 +827,7 @@
     --row-control-bottom: calc(var(--row-center) - 24px);
   }
   .app-shell > :is(.filter-fab, .map-fab, .grid-fab, .options-fab).sc-appshell {
-    left: calc(var(--row-edge) + var(--row-x, 0px));
+    inset-inline-start: calc(var(--row-edge) + var(--row-x, 0px));
     bottom: calc(var(--row-control-bottom) + var(--row-y, 0px));
   }
   .app-shell:has(> .grid-fab) > .map-fab.sc-appshell { --row-x: 56px; }
@@ -837,16 +837,16 @@
   .app-shell > .grid-fab.sc-appshell { --row-x: 0px; }
   .app-shell:has(> .grid-fab) > .filter-fab.sc-appshell { --row-x: 112px; }
   .app-shell > .add-fab.sc-appshell {
-    right: var(--row-edge);
+    inset-inline-end: var(--row-edge);
     bottom: calc(var(--row-center) - 33.5px);
   }
   .app-shell.context-open > .nav-position.sc-appshell {
-    left: 215px;
+    inset-inline-start: 215px;
     width: 242px;
   }
   .app-shell.context-open > .add-fab.sc-appshell {
-    left: calc(430px - var(--row-edge) - 67px);
-    right: auto;
+    inset-inline-start: calc(430px - var(--row-edge) - 67px);
+    inset-inline-end: auto;
   }
   /* The 430px list column fits the nav and two edge controls. Stack extra
      view buttons above the filter within that column. */
@@ -965,7 +965,7 @@ html:has(.app-shell[data-chrome-hidden]) [data-scroll-edge] {
 .my-profile.sc-appshell:has(.my-profile-ai) { position: relative; }
 .my-profile-ai[data-component="MediaBadges"] {
   position: absolute;
-  right: -4px;
+  inset-inline-end: -4px;
   bottom: -2px;
   width: 24px;
   height: 24px;

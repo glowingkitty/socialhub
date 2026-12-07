@@ -34,7 +34,7 @@
 .recovery-save input { text-transform: uppercase; letter-spacing: .12em; font-size: 1rem; }
 .protect-options { display: grid; gap: 8px; }
 .protect-option {
-  display: grid; gap: 4px; text-align: left; padding: 12px 14px; border-radius: 16px; cursor: pointer;
+  display: grid; gap: 4px; text-align: start; padding: 12px 14px; border-radius: 16px; cursor: pointer;
   border: 1px solid var(--line); background: var(--surface); color: inherit; font: inherit;
   box-shadow: var(--shadow, 0 1px 3px rgb(0 0 0 / .12));
   transition: transform var(--transition, 160ms) ease, border-color var(--transition, 160ms) ease;

@@ -24,7 +24,7 @@ dialog.focus-menu[data-component="FocusMenu"][data-state="closing"] {
 .focus-menu-panel {
   position: fixed;
   top: 0;
-  left: 0;
+  inset-inline-start: 0;
   display: grid;
   gap: 6px;
   width: max-content;

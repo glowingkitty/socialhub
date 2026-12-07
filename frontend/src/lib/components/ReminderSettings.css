@@ -46,7 +46,7 @@
   background: var(--surface-strong);
   font-size: 0.75rem;
   line-height: 1.4;
-  border-left: 3px solid var(--success, var(--accent));
+  border-inline-start: 3px solid var(--success, var(--accent));
 }
 .reminder-settings li.failed[data-component="ReminderSettings"] {
   border-left-color: var(--danger, #d93a3a);

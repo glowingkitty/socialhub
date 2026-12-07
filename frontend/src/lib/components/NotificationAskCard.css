@@ -16,7 +16,7 @@
   color: var(--ink);
   box-shadow: 0 12px 40px #0002, var(--shadow);
 }
-.notification-ask[data-inline] { position: relative; top: auto; left: auto; transform: none; margin: 12px auto; }
+.notification-ask[data-inline] { position: relative; top: auto; inset-inline-start: auto; transform: none; margin: 12px auto; }
 @media (prefers-reduced-motion: no-preference) {
   .notification-ask:not([data-inline]) { animation: notification-ask-in 220ms cubic-bezier(.2, .8, .2, 1); }
 }
@@ -42,7 +42,7 @@
   align-items: center;
   gap: 10px;
   margin: 4px 0 10px;
-  padding: 8px 6px 8px 10px;
+  padding-block: 8px 8px; padding-inline: 10px 6px;
   border-radius: 18px;
   background: var(--accent-soft, var(--surface-soft));
   color: var(--ink);

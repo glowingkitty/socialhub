@@ -21,7 +21,7 @@
   padding: 8px;
 }
 .preview-toolbar > a:last-child {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 .preview-canvas {
   margin: 0 auto;

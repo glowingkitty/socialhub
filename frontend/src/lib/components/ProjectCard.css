@@ -1,6 +1,6 @@
 .project-card[data-component="ProjectCard"] {
   width: 100%;
-  text-align: left;
+  text-align: start;
   display: block;
   background: var(--surface);
   border: 1px solid var(--line);

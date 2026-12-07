@@ -10,8 +10,8 @@
   align-items: center;
   gap: 10px;
   min-height: 40px;
-  margin: 0 0 24px -9px;
-  padding: 7px 16px 7px 14px;
+  margin-block: 0 24px; margin-inline: -9px 0;
+  padding-block: 7px 7px; padding-inline: 14px 16px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--page) 85%, transparent);
   backdrop-filter: blur(10px);
@@ -64,7 +64,7 @@
   padding: 16px;
   border-radius: 16px;
   background: var(--surface-soft);
-  text-align: left;
+  text-align: start;
   color: var(--ink);
 }
 .project-space {
@@ -84,7 +84,7 @@
   display: flex;
   align-items: center;
   gap: 9.6px;
-  padding: 8px 14px 8px 8px;
+  padding-block: 8px 8px; padding-inline: 8px 14px;
   border-radius: 999px;
   background: var(--surface-soft);
   color: var(--ink);

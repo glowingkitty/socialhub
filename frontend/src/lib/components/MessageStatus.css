@@ -2,11 +2,11 @@
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  margin: -0.15rem 0.35rem 0.35rem auto;
+  margin-block: -0.15rem 0.35rem; margin-inline: auto 0.35rem;
   color: var(--muted);
   font-size: 0.72rem;
   line-height: 1.2;
-  text-align: right;
+  text-align: end;
 }
 .message-status.failed[data-component="MessageStatus"] button {
   padding: 0.15rem 0;

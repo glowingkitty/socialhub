@@ -69,7 +69,7 @@
   font-variant-numeric: tabular-nums;
   color: var(--muted);
   min-width: 2.2em;
-  text-align: right;
+  text-align: end;
 }
 .cf-speed[data-component="ChatFiles"] {
   min-width: 2.4rem;
@@ -181,7 +181,7 @@
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  text-align: left;
+  text-align: start;
   color: inherit;
 }
 button.cf-file-main[data-component="ChatFiles"] {

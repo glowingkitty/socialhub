@@ -86,14 +86,14 @@
   inset: 12px;
   border: 0 solid #fff;
 }
-.photo-editor-handle[data-corner="nw"] { left: 0; top: 0; cursor: nwse-resize; }
-.photo-editor-handle[data-corner="ne"] { right: 0; top: 0; cursor: nesw-resize; }
-.photo-editor-handle[data-corner="sw"] { left: 0; bottom: 0; cursor: nesw-resize; }
-.photo-editor-handle[data-corner="se"] { right: 0; bottom: 0; cursor: nwse-resize; }
-.photo-editor-handle[data-corner="nw"]::after { border-width: 3px 0 0 3px; inset: 19px 9px 9px 19px; }
-.photo-editor-handle[data-corner="ne"]::after { border-width: 3px 3px 0 0; inset: 19px 19px 9px 9px; }
-.photo-editor-handle[data-corner="sw"]::after { border-width: 0 0 3px 3px; inset: 9px 9px 19px 19px; }
-.photo-editor-handle[data-corner="se"]::after { border-width: 0 3px 3px 0; inset: 9px 19px 19px 9px; }
+.photo-editor-handle[data-corner="nw"] { inset-inline-start: 0; top: 0; cursor: nwse-resize; }
+.photo-editor-handle[data-corner="ne"] { inset-inline-end: 0; top: 0; cursor: nesw-resize; }
+.photo-editor-handle[data-corner="sw"] { inset-inline-start: 0; bottom: 0; cursor: nesw-resize; }
+.photo-editor-handle[data-corner="se"] { inset-inline-end: 0; bottom: 0; cursor: nwse-resize; }
+.photo-editor-handle[data-corner="nw"]::after { border-width: 3px 0 0 3px; inset-block: 19px 9px; inset-inline: 19px 9px; }
+.photo-editor-handle[data-corner="ne"]::after { border-width: 3px 3px 0 0; inset-block: 19px 9px; inset-inline: 9px 19px; }
+.photo-editor-handle[data-corner="sw"]::after { border-width: 0 0 3px 3px; inset-block: 9px 19px; inset-inline: 19px 9px; }
+.photo-editor-handle[data-corner="se"]::after { border-width: 0 3px 3px 0; inset-block: 9px 19px; inset-inline: 9px 19px; }
 
 .photo-editor-controls {
   display: grid;

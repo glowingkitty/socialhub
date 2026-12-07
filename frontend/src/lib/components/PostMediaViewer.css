@@ -128,14 +128,14 @@ html:has(dialog.media-viewer[open]) {
 .media-viewer .viewer-close {
   z-index: 2;
   top: max(14px, env(safe-area-inset-top));
-  left: var(--viewer-side);
+  inset-inline-start: var(--viewer-side);
 }
 /* Like and comment sit on the right, stacked and vertically centred; the up and down arrows keep
    a clear gap above and below them (owner, 29 Nov 2026). */
 .viewer-previous,
 .viewer-next {
   top: 50%;
-  right: calc(var(--viewer-side) + 6px);
+  inset-inline-end: calc(var(--viewer-side) + 6px);
 }
 /* Up and down: subtle chevrons on a small blurred, translucent disc, not solid buttons.
    The 44px element stays the touch target; the disc is drawn inside it. */
@@ -178,7 +178,7 @@ html:has(dialog.media-viewer[open]) {
 }
 .media-actions[data-component="PostMediaViewer"] {
   position: absolute;
-  right: var(--viewer-side);
+  inset-inline-end: var(--viewer-side);
   top: 50%;
   translate: 0 -50%;
   display: grid;
@@ -261,7 +261,7 @@ html:has(dialog.media-viewer[open]) {
 .viewer-pip-icon::after {
   content: "";
   position: absolute;
-  inset: auto 1px 1px auto;
+  inset-block: auto 1px; inset-inline: auto 1px;
   width: 7px;
   height: 4px;
   background: currentColor;
@@ -327,7 +327,7 @@ html:has(dialog.media-viewer[open]) {
 .viewer-full-caption {
   position: absolute;
   inset: auto -4px -3px -4px;
-  padding: 14px 54px 14px 12px;
+  padding-block: 14px 14px; padding-inline: 12px 54px;
   min-height: 50px;
   max-height: min(45dvh, 440px);
   overflow: auto;
@@ -370,7 +370,7 @@ html:has(dialog.media-viewer[open]) {
   min-width: 0;
   display: flex;
   align-items: center;
-  text-align: left;
+  text-align: start;
   gap: 10px;
   color: #fff;
   background: transparent;
@@ -392,7 +392,7 @@ html:has(dialog.media-viewer[open]) {
   font-size: 0.7rem;
 }
 .viewer-post-link {
-  margin-left: auto;
+  margin-inline-start: auto;
   white-space: nowrap;
   padding: 9px 13px;
   min-height: 42px;
@@ -407,7 +407,7 @@ html:has(dialog.media-viewer[open]) {
   position: absolute;
   z-index: 2;
   top: calc(max(14px, env(safe-area-inset-top)) + 9px);
-  right: var(--viewer-side);
+  inset-inline-end: var(--viewer-side);
   pointer-events: none;
 }
 @media (max-width: 285px) {
@@ -418,7 +418,7 @@ html:has(dialog.media-viewer[open]) {
 .comment-drawer[data-component="PostMediaViewer"] {
   position: absolute;
   z-index: 3;
-  inset: auto 0 0 auto;
+  inset-block: auto 0; inset-inline: auto 0;
   width: min(100%, 420px);
   max-height: 70dvh;
   overflow: auto;
@@ -430,7 +430,7 @@ html:has(dialog.media-viewer[open]) {
 }
 .media-viewer .drawer-close {
   top: 7px;
-  right: 12px;
+  inset-inline-end: 12px;
   width: 34px;
   height: 34px;
   font-size: 1.3rem;
@@ -530,7 +530,7 @@ html:has(dialog.media-viewer[open]) :is(.post-grid-tile, .media-button[data-comp
   min-height: 44px;
 }
 .media-viewer .viewer-edit {
-  margin-left: 0;
+  margin-inline-start: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -538,7 +538,7 @@ html:has(dialog.media-viewer[open]) :is(.post-grid-tile, .media-button[data-comp
   padding: 0 16px;
   font-size: 0.875rem;
 }
-.viewer-draft-status { margin: 0 auto 0 0; font-size: 0.875rem; }
+.viewer-draft-status { margin-block: 0 0; margin-inline: 0 auto; font-size: 0.875rem; }
 
 /* Swiping between items: the overlays fade out with the slide and the next item's fade in, so
    nothing pops; a video shows its poster until its first frame is ready. */

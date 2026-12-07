@@ -73,10 +73,10 @@
   object-fit: cover;
 }
 .attending.sc-eventspage a:where(.sc-eventspage) + a:where(.sc-eventspage) {
-  margin-left: -0.5rem;
+  margin-inline-start: -0.5rem;
 }
 .attending.sc-eventspage span:where(.sc-eventspage) {
-  margin-left: 0.45rem;
+  margin-inline-start: 0.45rem;
 }
 .join.sc-eventspage {
   width: min(100%, 15.625rem);
@@ -112,7 +112,7 @@
   border-radius: 1rem;
 }
 .venue.sc-eventspage button:where(.sc-eventspage) {
-  text-align: left;
+  text-align: start;
   background: none;
   padding: 0;
   font-size: 1rem;
@@ -183,7 +183,7 @@
     grid-template-columns: minmax(20rem, 27.7vw) minmax(0, 1fr);
     gap: 0.9375rem;
     margin-top: -5rem;
-    padding-right: 0.8125rem;
+    padding-inline-end: 0.8125rem;
     min-height: 100dvh;
   }
   .detail-rail.sc-eventspage {
@@ -201,7 +201,7 @@
   .rail-cards.sc-eventspage {
     display: grid;
     gap: 1rem;
-    padding: 1.25rem 1.5rem 1.25rem 2.0625rem;
+    padding-block: 1.25rem 1.25rem; padding-inline: 2.0625rem 1.5rem;
   }
   .has-selection.sc-eventspage .detail:where(.sc-eventspage) {
     position: relative;
@@ -220,8 +220,8 @@
     content: "";
     position: absolute;
     top: 0;
-    left: 0;
-    right: 0;
+    inset-inline-start: 0;
+    inset-inline-end: 0;
     height: 14.3125rem;
     background: var(--surface-strong);
     z-index: -1;
@@ -229,7 +229,7 @@
   .has-selection.sc-eventspage .back:where(.sc-eventspage) {
     position: absolute;
     top: 1.125rem;
-    left: 1.3125rem;
+    inset-inline-start: 1.3125rem;
     margin: 0;
     padding: 0;
     min-height: 1.5rem;
@@ -245,7 +245,7 @@
     width: 75%;
     margin: 0 auto;
     padding-top: 16.6875rem;
-    text-align: left;
+    text-align: start;
     align-items: start;
   }
   .has-selection.sc-eventspage .hero:where(.sc-eventspage) {
@@ -355,7 +355,7 @@
   }
   .detail.sc-eventspage .back:where(.sc-eventspage) {
     position: absolute;
-    left: 0.1875rem;
+    inset-inline-start: 0.1875rem;
     top: 0.1875rem;
     margin: 0;
     padding: 0;
@@ -510,9 +510,9 @@
     padding-top: 3.5rem;
   }
   .panel-only.has-selection.sc-eventspage .overview:where(.sc-eventspage) > :not(.hero) {
-    margin-left: 0;
-    margin-right: 0;
-    text-align: left;
+    margin-inline-start: 0;
+    margin-inline-end: 0;
+    text-align: start;
     justify-content: flex-start;
   }
   .panel-only.has-selection.sc-eventspage .overview:where(.sc-eventspage) h1:where(.sc-eventspage) {

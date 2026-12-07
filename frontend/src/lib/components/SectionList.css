@@ -6,7 +6,7 @@
 }
 .group-heading[data-component="SectionList"] {
   margin: 22px 0 18px;
-  text-align: left;
+  text-align: start;
 }
 .group-heading.later[data-component="SectionList"] {
   margin-top: 34px;

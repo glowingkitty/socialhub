@@ -60,7 +60,7 @@
 }
 .library .arrow {
   position: absolute;
-  right: 22px;
+  inset-inline-end: 22px;
   top: 25px;
   color: var(--accent);
 }

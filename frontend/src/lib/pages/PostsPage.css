@@ -6,7 +6,7 @@
 .posts-heading.sc-postspage {
   margin: 24px auto 21px;
   width: 240px;
-  text-align: left;
+  text-align: start;
 }
 .posts-heading.sc-postspage
   :is(h1:where(.sc-postspage), h2:where(.sc-postspage)) {

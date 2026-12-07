@@ -20,7 +20,7 @@
 }
 .signup[data-component="PublicProfileBanner"] {
   position: absolute;
-  right: 10px;
+  inset-inline-end: 10px;
   top: 48px;
   width: 106px;
   height: 44px;
@@ -35,7 +35,7 @@
   background: none;
   padding: 0;
   position: absolute;
-  left: 27px;
+  inset-inline-start: 27px;
   top: 101px;
   text-decoration: underline;
 }
@@ -60,13 +60,13 @@
 }
 @media (min-width: 900px) {
   .public-banner[data-component="PublicProfileBanner"] {
-    padding-left: 30px;
+    padding-inline-start: 30px;
   }
   .signup[data-component="PublicProfileBanner"] {
-    right: 30px;
+    inset-inline-end: 30px;
   }
   .learn[data-component="PublicProfileBanner"] {
-    left: 30px;
+    inset-inline-start: 30px;
   }
 }
 @media (max-width: 260px) {

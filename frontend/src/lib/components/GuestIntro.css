@@ -59,7 +59,7 @@
   border: 1px solid var(--line);
   border-radius: 16px;
   background: color-mix(in srgb, var(--surface-strong) 70%, var(--page));
-  text-align: left;
+  text-align: start;
 }
 .guest-sync-note svg { flex: none; margin-top: 1px; color: var(--accent); }
 .guest-intro .guest-sync-note p { font-size: 0.8125rem; line-height: 1.4; font-weight: 400; color: var(--ink); }

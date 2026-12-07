@@ -7,7 +7,7 @@
 .app-lock-screen form { display: grid; gap: 12px; width: min(320px, 100%); justify-items: center; text-align: center; }
 .app-lock-screen svg { color: var(--accent); }
 .app-lock-screen h2 { margin: 0; font-size: 1.25rem; }
-.app-lock-screen label { display: grid; gap: 4px; width: 100%; font-weight: 600; font-size: .9rem; text-align: left; }
+.app-lock-screen label { display: grid; gap: 4px; width: 100%; font-weight: 600; font-size: .9rem; text-align: start; }
 .app-lock-screen input {
   min-height: 44px; border-radius: 12px; border: 1px solid var(--line); padding: 8px 12px;
   font-size: 1.1rem; letter-spacing: .2em; background: var(--surface, transparent); color: inherit;
