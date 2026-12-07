@@ -764,6 +764,7 @@ async fn finish(
     let via = payload["via"].as_str().map(str::to_owned);
     let paired = crate::pairing::approved_for(&mut tx, &a.id, &h).await?;
     let login = match (via.as_deref(), paired) {
+        (Some("password"), _) => crate::account_security::Login::Password,
         (Some(method), _) => crate::account_security::Login::Strong(method),
         (None, true) => crate::account_security::Login::Strong("pairing"),
         (None, false) => crate::account_security::Login::Renew,

@@ -121,6 +121,8 @@ pub enum Login<'a> {
     Signup,
     /// An email code, authenticator code, passkey or device link (`method`).
     Strong(&'a str),
+    /// A new session using the password alone, without a second factor.
+    Password,
     /// A daily renewal signed with the account's keys only.
     Renew,
 }
@@ -139,7 +141,11 @@ pub async fn issue(
     h: &HeaderMap,
     login: Login<'_>,
 ) -> Result<Issued> {
-    let strong = login != Login::Renew;
+    let verified_login = login != Login::Renew;
+    let recent_factor = matches!(
+        login,
+        Login::Signup | Login::Strong("email_code" | "authenticator" | "passkey")
+    );
     let gated: bool =
         sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM account_device_gate WHERE account_id=$1)")
             .bind(account_id)
@@ -156,7 +162,7 @@ pub async fn issue(
             .fetch_optional(&mut *conn)
             .await?;
             match found {
-                Some((_, Some(_))) if !strong => {
+                Some((_, Some(_))) if !verified_login => {
                     return Err(ApiError::new(403, "device_signed_out"))
                 }
                 Some((id, signed_out)) => {
@@ -176,7 +182,7 @@ pub async fn issue(
                         .await?;
                     Some(id)
                 }
-                None if gated && !strong => {
+                None if gated && !verified_login => {
                     return Err(ApiError::new(403, "device_verification_required"))
                 }
                 None => {
@@ -197,10 +203,10 @@ pub async fn issue(
             }
         }
         // Clients from before devices: allowed until the account's first remote sign-out.
-        None if gated && !strong => return Err(ApiError::new(403, "device_verification_required")),
+        None if gated && !verified_login => return Err(ApiError::new(403, "device_verification_required")),
         None => None,
     };
-    if strong {
+    if recent_factor {
         if let Some(id) = &device_id {
             sqlx::query(&format!(
                 "UPDATE account_devices SET reauth_until=now()+interval '{REAUTH_MINUTES} minutes' WHERE id=$1"
@@ -217,7 +223,7 @@ pub async fn issue(
     .bind(hash(token.as_bytes()))
     .bind(account_id)
     .bind(&device_id)
-    .bind(strong)
+    .bind(recent_factor)
     .execute(&mut *conn)
     .await?;
     Ok(Issued { token, new_device })

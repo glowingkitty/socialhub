@@ -255,6 +255,10 @@ fn turning_the_second_step_off_needs_a_fresh_confirmation() {
         owner.second_factor_set("email", None).unwrap()["method"],
         "email"
     );
+    fail(
+        fresh.second_factor_set("off", Some(PASSWORD)),
+        "403: reauthentication_required",
+    );
     let mut again = s.client();
     assert_eq!(
         again.password_login(&who, PASSWORD).unwrap()["step"],

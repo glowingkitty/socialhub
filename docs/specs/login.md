@@ -31,7 +31,8 @@ alike. Related: [account recovery](account-recovery.md) (wrappers, recovery key)
      `POST /auth/login/email-code {ticket}` sends a new code. Tickets: random, stored hashed,
      10 minutes, 5 attempts, single use.
    - The device unwraps the master key, signs the challenge (`/auth/finish`), and the login
-     counts as a strong sign-in (`via`: `email_code`, `authenticator`, `password`).
+     enrolls the new device. Password-only sign-in leaves sensitive settings locked until the
+     user confirms with a passkey, email code or authenticator code.
 
 ### Why this order (anti-enumeration)
 
@@ -67,12 +68,16 @@ addresses: 5 free failures, then 1, 2, 4 … minutes, at most a day (`429
 too_many_attempts_retry_in_<n>s`). Second-step codes count per account. The salt request is
 rate limited per address (20 a minute).
 
-**Known limits.** Accounts created before 7 Dec 2026 have no stored proof until their next
-password login (or password change): until then the password step accepts any password and
-always asks for the email code, so for those accounts a wrong password reaches the code step
-(the device checks the password after the code). This reveals that such an address has an
-account; it ends with the account's next login. Passkey login needs two prompts (the PRF salt
-is per passkey); a fixed per-RP PRF input for new passkeys would make it one (follow-up).
+**Older accounts.** Accounts created before password proofs return the same
+`401 invalid_credentials` as an unknown address, regardless of the entered password. The
+same “Sign in with an older account” option appears after that error for either address.
+Users select the email or authenticator code they already use. The server returns an opaque
+ticket for either result and releases key material only after the account's existing factor
+is verified. The device then checks the password against the wrapper and stores its proof
+so the next sign-in follows the regular flow. Accounts configured for an authenticator
+cannot migrate with an email code.
+
+Passkey login uses two assertions because the PRF salt is per passkey.
 
 ## Second step on a new device (password logins only)
 
@@ -90,7 +95,7 @@ Every change sends a security alert ("Your login protection on new devices was c
 Losing the authenticator app: the recovery key gets you back in (it is the backup).
 
 `GET /me/second-factor` → `{method, authenticator_enrolled, password_verifier, created_at,
-has_connections}`; `PUT /me/second-factor {method, password_proof?}`. Turning it off stores the
+has_connections, passkeys}`; `PUT /me/second-factor {method, password_proof?}`. Turning it off stores the
 proof of the password typed in the dialog (checked on the device against the wrapper first),
 so a legacy account without a proof can't be switched to password-only.
 
