@@ -89,8 +89,8 @@
 .people-map-met-open:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 
 /* Legend and pin filters. */
-/* Under the floating top bar on phones; centred between its buttons on wide screens. */
-.people-map-legend{position:absolute;z-index:500;left:max(12px,env(safe-area-inset-left));top:calc(78px + env(safe-area-inset-top));display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 24px);padding:4px;border-radius:16px;background:color-mix(in srgb,var(--page) 92%,transparent);box-shadow:var(--shadow)}
+/* Under the app header (it spans the full width and takes the clicks above it), left on phones, centred on wide screens. */
+.people-map-legend{position:absolute;z-index:500;left:max(12px,env(safe-area-inset-left));top:calc(84px + env(safe-area-inset-top));display:flex;gap:6px;flex-wrap:wrap;max-width:calc(100% - 24px);padding:4px;border-radius:16px;background:color-mix(in srgb,var(--page) 92%,transparent);box-shadow:var(--shadow)}
 .people-map-legend button{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 12px 0 8px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:.85rem;font-weight:600;cursor:pointer}
 .people-map-legend button[aria-pressed="false"]{background:transparent;color:var(--muted);border-style:dashed}
 .people-map-legend button[aria-pressed="false"] .people-map-legend-icon{opacity:.5}
@@ -100,5 +100,5 @@
 .people-map-legend-icon.met{color:var(--met-pin,#b2541a)}
 .people-map-legend-icon svg{width:15px;height:15px;fill:currentColor}
 .people-map-legend-icon svg.stroke{fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
-@media (min-width:760px){.people-map-legend{top:calc(20px + env(safe-area-inset-top));left:50%;translate:-50% 0}}
+@media (min-width:760px){.people-map-legend{top:calc(88px + env(safe-area-inset-top));left:50%;translate:-50% 0}}
 .people-map[data-gestures="cooperative"] .people-map-legend{display:none}
