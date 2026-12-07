@@ -204,6 +204,8 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
         ("restrictions", "account_restrictions", "SELECT public_posts_until, suspended_until, note, updated_at FROM account_restrictions WHERE account_id=$1"),
         ("rejected_posts", "rejected_posts", "SELECT id, header, payload, category, verdict, created_at, rejected_at FROM rejected_posts WHERE account_id=$1"),
         ("profile_images", "profile_images", "SELECT kind, objects, ai_generated, ai, crop, version, updated_at FROM profile_images WHERE account_id=$1"),
+        ("profile_pictures", "profile_pictures", "SELECT id, kind, set_at, retired_at, objects, encrypted, ai, visibility FROM profile_pictures WHERE account_id=$1 ORDER BY set_at"),
+        ("profile_picture_likes", "profile_picture_likes", "SELECT picture_id, created_at FROM profile_picture_likes WHERE account_id=$1"),
         ("image_checks", "image_checks", "SELECT kind, sha256s, ok, result, created_at FROM image_checks WHERE account_id=$1"),
         // Plan quotas and the launch promo (docs/specs/subscriptions.md).
         ("quota_usage", "quota_usage", "SELECT metric, period, period_start, used FROM quota_usage WHERE account_id=$1 ORDER BY period_start, metric, period"),
@@ -476,6 +478,13 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         // Public profile images and backgrounds are plain objects; private ones are media
         // objects (above).
         sqlx::query("INSERT INTO object_deletions(key) SELECT unnest(objects) FROM profile_images WHERE account_id=$1 AND kind IN ('public','background') ON CONFLICT DO NOTHING")
+            .bind(id)
+            .execute(&mut *c)
+            .await?;
+    }
+    if exists(c, "profile_pictures").await? {
+        // Past public (or revealed) pictures are plain objects too.
+        sqlx::query("INSERT INTO object_deletions(key) SELECT unnest(objects) FROM profile_pictures WHERE account_id=$1 AND NOT encrypted ON CONFLICT DO NOTHING")
             .bind(id)
             .execute(&mut *c)
             .await?;
@@ -999,6 +1008,8 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         "image_checks",
         "interest_checks",
         "profile_images",
+        "profile_picture_likes",
+        "profile_pictures",
         "quota_usage",
         "promo_grants",
         "profile_verifications",
@@ -1179,8 +1190,8 @@ pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
         // Owner decision 5 Dec 2026: a replaced verified private picture is kept 30 days for
         // "Restore previous picture"; then its row goes and its media objects expire.
         ("previous_private_images", "WITH gone AS (DELETE FROM previous_private_images WHERE expires_at < now() RETURNING account_id) DELETE FROM profile_images i USING gone WHERE i.account_id=gone.account_id AND i.kind='private_previous'".into()),
-        ("image_checks", "DELETE FROM image_checks c WHERE c.created_at < now() - interval '1 day' AND NOT EXISTS (SELECT 1 FROM profile_images p WHERE p.check_id=c.id)".into()),
         ("csam_reports", format!("DELETE FROM csam_reports WHERE status='reported' AND retain_until < now() AND account_id NOT IN ({H})")),
+        ("image_checks", "DELETE FROM image_checks c WHERE c.created_at < now() - interval '1 day' AND NOT EXISTS (SELECT 1 FROM profile_images p WHERE p.check_id=c.id) AND NOT EXISTS (SELECT 1 FROM profile_pictures pp WHERE pp.check_id=c.id)".into()),
         // Unanswered connection requests (declined ones are deleted at once).
         ("connection_requests_pending_30", format!("DELETE FROM connection_requests r WHERE r.state='pending' AND r.created_at < now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM connections c WHERE c.request_id=r.id) AND r.sender_id NOT IN ({H}) AND r.recipient_id NOT IN ({H})")),
         // F18: delivered notifications after a day.

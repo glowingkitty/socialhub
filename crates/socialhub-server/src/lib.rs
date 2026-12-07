@@ -46,6 +46,7 @@ mod private_profile;
 pub mod profile_image_backfill;
 pub mod profile_images;
 pub mod profile_links;
+pub mod profile_pictures;
 pub mod provider_health;
 pub mod push_test;
 pub mod quota;
@@ -110,6 +111,7 @@ pub fn app(state: AppState) -> Router {
         .merge(profile_images::router())
         .merge(photo_confirmation::router())
         .merge(photo_app_attest::router())
+        .merge(profile_pictures::router())
         .merge(interests::router())
         .merge(spaces::router())
         .merge(chat::router())

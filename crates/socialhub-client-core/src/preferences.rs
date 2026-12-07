@@ -2,9 +2,9 @@
 //! encrypted owner record (`preferences`) the server cannot read, e.g. `hide_ai_media` (hide
 //! posts whose media carry the AI label) and `blocked_people` (people whose posts and comments
 //! this account doesn't want to see). Guests keep such settings on the device only.
-use crate::{Client, Transport, array};
-use anyhow::{Result, bail, ensure};
-use serde_json::{Map, Value, json};
+use crate::{array, Client, Transport};
+use anyhow::{bail, ensure, Result};
+use serde_json::{json, Map, Value};
 
 pub const PREFERENCES: &str = "preferences";
 const ATTEMPTS: usize = 4;

@@ -40,12 +40,34 @@ pub fn checked_text(text: &str) -> Result<String> {
 }
 /// The sealed plaintext: `{"v":1,"text","pad"}`, padded to whole blocks.
 pub fn plaintext(text: &str) -> Result<Vec<u8>> {
+    plaintext_with(text, &Value::Null)
+}
+/// A request that replies to a profile picture carries its reference (`{owner, picture}`).
+pub fn plaintext_with(text: &str, picture_reply: &Value) -> Result<Vec<u8>> {
     let text = checked_text(text)?;
     let mut body = json!({"v":1,"text":text,"pad":""});
+    if !picture_reply.is_null() {
+        let r = crate::profile_pictures::picture_reference(
+            picture_reply["owner"].as_str().unwrap_or(""),
+            picture_reply["picture"].as_str().unwrap_or(""),
+        )
+        .context("invalid_picture_reply")?;
+        body["picture_reply"] = r;
+    }
     let size = serde_json::to_vec(&body)?.len();
     let padded = size.div_ceil(BLOCK).max(1) * BLOCK;
     body["pad"] = json!(" ".repeat(padded - size));
     Ok(serde_json::to_vec(&body)?)
+}
+/// The profile picture an opened request replies to (null for none).
+pub fn parse_picture(plain: &[u8]) -> Value {
+    let v: Value = serde_json::from_slice(plain).unwrap_or_default();
+    let r = &v["picture_reply"];
+    crate::profile_pictures::picture_reference(
+        r["owner"].as_str().unwrap_or(""),
+        r["picture"].as_str().unwrap_or(""),
+    )
+    .unwrap_or(Value::Null)
 }
 /// The text of an opened request.
 pub fn parse(plain: &[u8]) -> Result<String> {
@@ -98,15 +120,26 @@ impl<T: Transport> Client<T> {
     fn seal_request(&self, person: &Value, plain: &[u8], ctx: &Value) -> Result<Value> {
         self.wrap_for(person, &json!(encoded(plain)), ctx)
     }
-    fn open_request(&self, sealed: &Value, ctx: &Value) -> Result<String> {
-        parse(&decoded(&self.open_grant(sealed, ctx)?)?)
+    fn open_request(&self, sealed: &Value, ctx: &Value) -> Result<(String, Value)> {
+        let plain = decoded(&self.open_grant(sealed, ctx)?)?;
+        Ok((parse(&plain)?, parse_picture(&plain)))
     }
 
     /// Send a first message to someone from the directory. Returns `{"id","state"}`; sending
     /// again returns the same request.
     pub fn send_message_request(&mut self, recipient_id: &str, message: &str) -> Result<Value> {
+        self.send_message_request_with(recipient_id, message, &Value::Null)
+    }
+
+    /// A message request that replies to a profile picture (`picture_reply`: `{owner, picture}`).
+    pub fn send_message_request_with(
+        &mut self,
+        recipient_id: &str,
+        message: &str,
+        picture_reply: &Value,
+    ) -> Result<Value> {
         ensure!(!self.is_anonymous(), "signup_required");
-        let plain = plaintext(message)?;
+        let plain = plaintext_with(message, picture_reply)?;
         let peer = self.get(&format!("/public/people/{recipient_id}"))?;
         ensure!(peer["id"] == recipient_id, "unavailable");
         ensure!(peer["message_requests"] != false, "message_requests_off");
@@ -155,12 +188,15 @@ impl<T: Transport> Client<T> {
                 } else {
                     &row["sender_copy"]
                 };
-                let opened = self
-                    .open_request(sealed, &context(id, sender, recipient))
-                    .ok();
+                let (opened, picture) =
+                    match self.open_request(sealed, &context(id, sender, recipient)) {
+                        Ok((text, picture)) => (Some(text), picture),
+                        Err(_) => (None, Value::Null),
+                    };
                 let view = json!({
                     "id": id, "state": row["state"], "chat_id": row["chat_id"],
                     "created_at": row["created_at"], "text": opened, "unreadable": opened.is_none(),
+                    "picture_reply": picture,
                     "person": {"id": person["id"], "username": person["username"], "name": person["name"],
                                "city": person["city"], "photo_version": person["photo_version"]},
                 });
@@ -173,7 +209,7 @@ impl<T: Transport> Client<T> {
                     remembered |= self.remember_request_chat(
                         text(&row["chat_id"])?,
                         json!({"request_id":id,"sender_id":sender,"sender":sender_name,
-                               "text":opened,"created_at":row["created_at"]}),
+                               "text":opened,"created_at":row["created_at"],"picture_reply":picture}),
                     );
                 }
                 if is_incoming {
@@ -210,7 +246,7 @@ impl<T: Transport> Client<T> {
         Some(json!({
             "id": format!("request-{}", r["request_id"].as_str()?), "sequence": 0,
             "sender": r["sender"], "sender_id": r["sender_id"], "created_at": r["created_at"],
-            "body": {"text": text, "message_request": true},
+            "body": {"text": text, "message_request": true, "picture_reply": r["picture_reply"]},
         }))
     }
 

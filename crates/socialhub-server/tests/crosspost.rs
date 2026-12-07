@@ -5,7 +5,7 @@
 //! refused, and the key never stored by the server or echoed in a result.
 mod common;
 use common::*;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use socialhub_client_core::media::MemorySource;
 use std::{
     io::{BufRead, BufReader, Read, Write},
@@ -145,7 +145,11 @@ fn answer(request: &Seen, log: &[Seen]) -> (&'static str, String) {
     if query.contains("createPost") {
         let input = &body["variables"]["input"];
         let channel = input["channelId"].as_str().unwrap_or("");
-        assert_eq!(studio, channel == "c_studio", "post must use its channel’s key");
+        assert_eq!(
+            studio,
+            channel == "c_studio",
+            "post must use its channel’s key"
+        );
         let earlier = log
             .iter()
             .filter(|s| {
@@ -230,7 +234,12 @@ fn a_public_post_goes_to_the_chosen_buffer_channels_and_the_key_stays_private() 
         ("/crosspost/direct/channels", "buffer"),
     ] {
         fail(
-            alice.call("POST", path, Some(json!({"buffer_key": KEY, "provider": provider})), Default::default()),
+            alice.call(
+                "POST",
+                path,
+                Some(json!({"buffer_key": KEY, "provider": provider})),
+                Default::default(),
+            ),
             "crosspost_destination_invalid",
         );
     }
@@ -309,12 +318,10 @@ fn a_public_post_goes_to_the_chosen_buffer_channels_and_the_key_stays_private() 
     let masto = row(&result, "c_masto");
     assert_eq!(masto["status"], "queued");
     assert_eq!(masto["label"], "Mastodon · Me on Mastodon");
-    assert!(
-        masto["due_at"]
-            .as_str()
-            .unwrap()
-            .starts_with("2026-12-06T09:00:00")
-    );
+    assert!(masto["due_at"]
+        .as_str()
+        .unwrap()
+        .starts_with("2026-12-06T09:00:00"));
     let sky = row(&result, "c_sky");
     assert_eq!(sky["status"], "failed");
     let message = sky["message"].as_str().unwrap();
@@ -418,12 +425,19 @@ fn a_public_post_goes_to_the_chosen_buffer_channels_and_the_key_stays_private() 
     );
 
     // Two accounts share the composer, but each request uses its own key.
-    let first = alice.buffer_connect(KEY).unwrap()["accounts"][0]["id"].as_str().unwrap().to_owned();
+    let first = alice.buffer_connect(KEY).unwrap()["accounts"][0]["id"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     let both = alice.buffer_connect(STUDIO_KEY).unwrap();
     assert_eq!(both["accounts"].as_array().unwrap().len(), 2);
     assert!(!both.to_string().contains(STUDIO_KEY));
-    let mixed = alice.post("Morning at the market.", "public", None).unwrap();
-    let result = alice.crosspost(&id(&mixed), &["c_masto".into(), "c_studio".into()], "queue").unwrap();
+    let mixed = alice
+        .post("Morning at the market.", "public", None)
+        .unwrap();
+    let result = alice
+        .crosspost(&id(&mixed), &["c_masto".into(), "c_studio".into()], "queue")
+        .unwrap();
     assert_eq!(row(&result, "c_masto")["status"], "queued");
     assert_eq!(row(&result, "c_studio")["status"], "queued");
     let remaining = alice.buffer_disconnect_account(Some(&first)).unwrap();

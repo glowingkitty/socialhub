@@ -56,6 +56,7 @@ pub mod private_profile;
 pub mod profile_image;
 pub mod profile_image_backfill;
 pub mod profile_links;
+pub mod profile_pictures;
 pub mod receipts;
 pub mod recovery;
 pub mod relations;

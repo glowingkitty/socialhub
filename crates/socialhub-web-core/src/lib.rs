@@ -949,7 +949,7 @@ impl<T: Transport + Clone> Session<T> {
                 self.authed(|c| c.set_discovery_settings(body.clone()))?
             }
             "message_request_send" => self.authed(|c| {
-                c.send_message_request(arg(args, "recipient_id")?, arg(args, "text")?)
+                c.send_message_request_with(arg(args, "recipient_id")?, arg(args, "text")?, &args["picture_reply"])
             })?,
             "message_requests" => self.authed(|c| c.message_requests(args["declined"] == true))?,
             "message_request_accept" => self.authed(|c| c.accept_message_request(arg(args, "id")?))?,
@@ -1489,6 +1489,11 @@ impl<T: Transport + Clone> Session<T> {
                     self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_sticker(id, &sticker_id, &alt) })
                 } else if let Some(bytes) = bytes {
                     self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_file(id, body, bytes, arg(args, "filename")?) })
+                } else if let Some(r) = args["picture_reply"].as_object() {
+                    // A reply to a profile picture (docs/specs/profile-picture-history.md).
+                    let owner = r.get("owner").and_then(Value::as_str).unwrap_or("").to_owned();
+                    let picture = r.get("picture").and_then(Value::as_str).unwrap_or("").to_owned();
+                    self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_picture_reply(id, body, &owner, &picture) })
                 } else if args["mentions"].is_array() {
                     self.authed(|c| { c.set_next_message_id(mid)?; c.send_chat_text(id, body, args["reply_to"].as_str(), &args["link_preview"], &args["mentions"]) })
                 } else if !args["link_preview"].is_null() {
@@ -2078,6 +2083,10 @@ impl<T: Transport + Clone> Session<T> {
                 let r = if let (Some(method), true) = (&same_person, kind == "private" && args["medium"].is_string()) {
                     let (small, medium) = (variant("small")?, variant("medium")?);
                     self.authed(|c| c.set_private_image_same_person(&small, &medium, &large, method))?
+                } else if args["medium"].is_string() && args["same_picture"] == true {
+                    // Reposition: the same picture in a new crop (no past picture, likes kept).
+                    let (small, medium) = (variant("small")?, variant("medium")?);
+                    self.authed(|c| c.reposition_profile_image(&kind, &small, &medium, &large))?
                 } else if args["medium"].is_string() {
                     let (small, medium) = (variant("small")?, variant("medium")?);
                     self.authed(|c| c.set_profile_image_sizes(&kind, &small, &medium, &large))?
@@ -2090,6 +2099,34 @@ impl<T: Transport + Clone> Session<T> {
                 }
                 self.client.persist()?;
                 r
+            }
+            // Profile picture likes and history (docs/specs/profile-picture-history.md). The bytes
+            // of a listed picture come from `profile_image` with kind `picture:<id>`.
+            "profile_pictures" => {
+                let person = args["person"].as_str().unwrap_or("me").to_owned();
+                self.authed(|c| c.profile_pictures(&person))?
+            }
+            "profile_picture_visibility" => {
+                let (id, visibility) = (arg(args, "id")?.to_owned(), arg(args, "visibility")?.to_owned());
+                let r = self.authed(|c| c.set_profile_picture_visibility(&id, &visibility))?;
+                let _ = self.authed(|c| c.sync_peer_cards());
+                self.client.persist()?;
+                r
+            }
+            "profile_picture_delete" => {
+                let id = arg(args, "id")?.to_owned();
+                let r = self.authed(|c| c.delete_profile_picture(&id))?;
+                let _ = self.authed(|c| c.sync_peer_cards());
+                self.client.persist()?;
+                r
+            }
+            "profile_picture_like" => {
+                let id = arg(args, "id")?.to_owned();
+                self.authed(|c| c.like_profile_picture(&id, args["liked"] != false))?
+            }
+            "profile_picture_likes" => {
+                let id = arg(args, "id")?.to_owned();
+                self.authed(|c| c.profile_picture_likes(&id))?
             }
             "profile_image_restore_previous" => {
                 let r = self.authed(|c| c.restore_previous_profile_image())?;
@@ -2537,6 +2574,10 @@ impl<T: Transport + Clone> Session<T> {
     /// `size` small/medium/large, `thumb` = small). A private image is verified against its
     /// server check.
     pub fn profile_image(&mut self, person: &str, kind: &str, size: &str) -> Result<Vec<u8>> {
+        // `picture:<id>`: any listed picture, past ones included (profile-picture-history.md).
+        if let Some(picture) = kind.strip_prefix("picture:") {
+            return self.authed(|c| c.profile_picture_image(person, picture, size));
+        }
         self.authed(|c| c.profile_image(person, kind, size))
     }
     /// Bytes of a profile background (`size`: "card" or "header"); a private one is decrypted.

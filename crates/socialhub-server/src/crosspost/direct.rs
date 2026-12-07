@@ -2,11 +2,11 @@
 use super::{Media, Outcome, TIMEOUT};
 use crate::error::{ApiError, Result};
 use reqwest::{
-    Client, Method, Url,
     multipart::{Form, Part},
+    Client, Method, Url,
 };
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 
 #[derive(Clone, Copy, Default, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -321,14 +321,12 @@ mod tests {
         assert!(discord.matches("discord_12345"));
         assert!(!discord.matches("telegram_12345"));
         assert!(!discord.matches("discord_12346"));
-        assert!(
-            Destination::new(
-                Provider::Discord,
-                &webhook.replace("discord.com", "example.org"),
-                ""
-            )
-            .is_err()
-        );
+        assert!(Destination::new(
+            Provider::Discord,
+            &webhook.replace("discord.com", "example.org"),
+            ""
+        )
+        .is_err());
         assert!(Destination::new(Provider::Discord, &format!("{webhook}?wait=false"), "").is_err());
 
         let key = "12345:synthetic_telegram_token";

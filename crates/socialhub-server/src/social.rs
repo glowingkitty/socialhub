@@ -2037,7 +2037,9 @@ async fn profile_pin(
     .fetch_optional(&s.pool)
     .await?;
     let timestamp = timestamp.ok_or_else(ApiError::unavailable)?;
-    Ok(Json(json!({"id":id,"profile_pinned_at":timestamp.map(self::timestamp)})))
+    Ok(Json(
+        json!({"id":id,"profile_pinned_at":timestamp.map(self::timestamp)}),
+    ))
 }
 
 pub(crate) async fn hidden(c: &mut PgConnection, reader: &str, post: &str) -> Result<bool> {

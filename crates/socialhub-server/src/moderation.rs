@@ -13,9 +13,9 @@
 //!
 //! A provider error or timeout is never treated as "allowed": the caller holds the content.
 use crate::error::{ApiError, Result};
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 use std::{borrow::Cow, io::Cursor};
 

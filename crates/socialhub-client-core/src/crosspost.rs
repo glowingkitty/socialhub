@@ -13,8 +13,8 @@
 //! * Only public posts: met and close-friends posts are end-to-end encrypted and private, and
 //!   cross-posting would make them public.
 use crate::{Client, Request, Transport};
-use anyhow::{Context, Result, bail, ensure};
-use serde_json::{Value, json};
+use anyhow::{bail, ensure, Context, Result};
+use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashSet};
 
 /// Entry in the private settings record.
@@ -571,16 +571,12 @@ pub fn view(setting: &Value) -> Value {
     }
     let mut defaults = setting["defaults"].clone();
     if setting["selection_saved"] != true && defaults.as_array().is_some_and(Vec::is_empty) {
-        defaults = json!(
-            channels
-                .iter()
-                .filter(|c| c["supported"] == true
-                    && c["locked"] != true
-                    && c["disconnected"] != true)
-                .filter_map(|c| c["id"].as_str())
-                .take(MAX_TARGETS)
-                .collect::<Vec<_>>()
-        );
+        defaults = json!(channels
+            .iter()
+            .filter(|c| c["supported"] == true && c["locked"] != true && c["disconnected"] != true)
+            .filter_map(|c| c["id"].as_str())
+            .take(MAX_TARGETS)
+            .collect::<Vec<_>>());
     }
     json!({"connected": true, "accounts": account_views, "key_hint": account_views[0]["key_hint"],
         "channels": channels, "defaults": defaults, "mode": setting["mode"],

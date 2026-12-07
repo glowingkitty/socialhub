@@ -4,9 +4,9 @@
 //! The steps are public on their own (`fetch_feed_page` → `open_posts`) so a client can show
 //! network and decrypt time separately; `feed_page` composes them. One unreadable post (a
 //! missing grant, a bad signature) never fails the page: it becomes an `"unreadable"` entry.
-use crate::{Client, Transport, text};
-use anyhow::{Context, Result, ensure};
-use serde_json::{Value, json};
+use crate::{text, Client, Transport};
+use anyhow::{ensure, Context, Result};
+use serde_json::{json, Value};
 use std::collections::BTreeMap;
 
 /// The server's maximum page size for `/feed` and `/posts/{id}/replies`.
@@ -75,7 +75,10 @@ impl<T: Transport> Client<T> {
     /// Resolve a reference without loading the entire feed. The server checks its audience.
     pub fn post_get(&mut self, id: &str) -> Result<Value> {
         anyhow::ensure!(
-            id.len() == 36 && id.bytes().all(|byte| byte.is_ascii_hexdigit() || byte == b'-'),
+            id.len() == 36
+                && id
+                    .bytes()
+                    .all(|byte| byte.is_ascii_hexdigit() || byte == b'-'),
             "invalid_opaque_id"
         );
         let record = self.get(&format!("/posts/{id}"))?;

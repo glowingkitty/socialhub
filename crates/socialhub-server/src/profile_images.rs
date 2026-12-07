@@ -427,6 +427,9 @@ async fn check_record(
 struct PublicUpload {
     check_id: String,
     variants: Vec<String>,
+    /// Reposition: the same picture in a new crop (no past picture, likes kept).
+    #[serde(default)]
+    same_picture: bool,
 }
 
 fn object_key(account: &str, i: usize) -> String {
@@ -450,6 +453,17 @@ async fn set_public(
     if raw.iter().map(|b| sha(b)).collect::<Vec<_>>() != hashes {
         return Err(ApiError::new(409, "image_not_checked"));
     }
+    // The picture being replaced becomes a past picture: its large variant is copied to its own
+    // key first (docs/specs/profile-picture-history.md).
+    let (old_id, old) = crate::profile_pictures::before_replace(&s, &a.id, "public").await?;
+    let same = crate::profile_pictures::same_picture(old.as_ref(), &hashes, d.same_picture);
+    let previous = match (old_id, old, same) {
+        (Some(id), Some(old), false) => {
+            let kept = crate::profile_pictures::keep_public_large(&s, &id, &old).await?;
+            Some((id, old, kept))
+        }
+        _ => None,
+    };
     let mut objects = vec![];
     for (i, bytes) in raw.iter().enumerate() {
         s.objects.put(&object_key(&a.id, i), bytes).await?;
@@ -468,8 +482,18 @@ async fn set_public(
     let v: (i64,) = sqlx::query_as("INSERT INTO profile_images(account_id,kind,check_id,objects,ai_generated,ai,updated_at,medium_edge)VALUES($1,'public',$2,$3,$4,$5,$6,$7) ON CONFLICT(account_id,kind) DO UPDATE SET check_id=excluded.check_id,objects=excluded.objects,ai_generated=excluded.ai_generated,ai=excluded.ai,version=profile_images.version+1,updated_at=excluded.updated_at,medium_edge=excluded.medium_edge RETURNING version")
         .bind(&a.id).bind(&d.check_id).bind(&objects).bind(result["ai_generated"].as_f64()).bind(result["ai"] == true).bind(s.now()).bind(medium_edge)
         .fetch_one(&s.pool).await?;
+    let (retired, picture) = if same {
+        (
+            None,
+            crate::profile_pictures::current_id(&s, &a.id, "public")
+                .await?
+                .unwrap_or_default(),
+        )
+    } else {
+        crate::profile_pictures::replaced(&s, &a.id, "public", previous, &d.check_id).await?
+    };
     Ok(Json(
-        json!({"kind":"public","version":v.0,"ai":result["ai"] == true}),
+        json!({"kind":"public","version":v.0,"ai":result["ai"] == true,"retired":retired,"picture":picture}),
     ))
 }
 
@@ -484,6 +508,9 @@ struct PrivateUpload {
     /// same person as the verified one (`crate::verification`). Without it the badge is removed.
     #[serde(default)]
     rebind: Option<crate::social::SignedPacket>,
+    /// Reposition: the same picture in a new crop (no past picture, likes kept).
+    #[serde(default)]
+    same_picture: bool,
 }
 
 async fn set_private(
@@ -507,6 +534,11 @@ async fn set_private(
     if owned != d.object_ids.len() as i64 {
         return Err(ApiError::new(409, "image_upload_incomplete"));
     }
+    // The picture being replaced becomes a past picture keeping only its large variant
+    // (docs/specs/profile-picture-history.md). This runs before the account lock below: it may
+    // insert a row that references the account.
+    let (old_id, replaced) = crate::profile_pictures::before_replace(&s, &a.id, "private").await?;
+    let same = crate::profile_pictures::same_picture(replaced.as_ref(), &hashes, d.same_picture);
     let mut tx = s.pool.begin().await?;
     // QR activation takes this lock too, so both flows see the latest photo and eligible contacts.
     crate::social::account(&mut tx, &a.id, true).await?;
@@ -529,15 +561,44 @@ async fn set_private(
     let outcome =
         crate::verification::picture_replaced(&s, &a, old, &d.check_id, &hashes, d.rebind.as_ref())
             .await?;
+    let (retired, picture) = match (old_id, replaced, same) {
+        (Some(id), Some(old), false) => {
+            let kept: Vec<String> = old.objects.last().cloned().into_iter().collect();
+            let smaller = old.objects[..old.objects.len().saturating_sub(1)].to_vec();
+            let r = crate::profile_pictures::replaced(
+                &s,
+                &a.id,
+                "private",
+                Some((id, old, kept)),
+                &d.check_id,
+            )
+            .await?;
+            // Its small and medium variants go (unless a kept verified picture still needs them).
+            crate::profile_pictures::purge_unreferenced(&s, &smaller).await?;
+            r
+        }
+        (_, _, true) => (
+            None,
+            crate::profile_pictures::current_id(&s, &a.id, "private")
+                .await?
+                .unwrap_or_default(),
+        ),
+        _ => crate::profile_pictures::replaced(&s, &a.id, "private", None, &d.check_id).await?,
+    };
     Ok(Json(json!({
         "kind": "private",
         "version": v.0,
         "verification": outcome["verification"],
         "previous": outcome["previous"],
+        "retired": retired,
+        "picture": picture,
     })))
 }
 
 async fn remove(s: &AppState, account: &str, kind: &str) -> Result<()> {
+    if kind == "public" || kind == "private" {
+        crate::profile_pictures::removed(s, account, kind).await?;
+    }
     let objects: Option<Vec<String>> = sqlx::query_scalar(
         "DELETE FROM profile_images WHERE account_id=$1 AND kind=$2 RETURNING objects",
     )
@@ -573,8 +634,32 @@ async fn restore_private(State(s): State<AppState>, h: HeaderMap) -> Result<Json
     if a.anonymous() {
         return Err(ApiError::new(403, "account_required"));
     }
+    // The picture shown until now becomes a past picture; the restored one is current again.
+    let (old_id, replaced) = crate::profile_pictures::before_replace(&s, &a.id, "private").await?;
     let mut out = crate::verification::restore_previous(&s, &a.id).await?;
+    let restored: String = sqlx::query_scalar(
+        "SELECT check_id FROM profile_images WHERE account_id=$1 AND kind='private'",
+    )
+    .bind(&a.id)
+    .fetch_one(&s.pool)
+    .await?;
+    let previous = match (old_id, replaced) {
+        (Some(id), Some(old)) if old.check_id != restored => {
+            let kept: Vec<String> = old.objects.last().cloned().into_iter().collect();
+            Some((id, old, kept))
+        }
+        _ => None,
+    };
+    let smaller: Vec<String> = previous
+        .as_ref()
+        .map(|(_, old, _)| old.objects[..old.objects.len().saturating_sub(1)].to_vec())
+        .unwrap_or_default();
+    let (retired, picture) =
+        crate::profile_pictures::replaced(&s, &a.id, "private", previous, &restored).await?;
+    crate::profile_pictures::purge_unreferenced(&s, &smaller).await?;
     out["kind"] = json!("private");
+    out["retired"] = json!(retired);
+    out["picture"] = json!(picture);
     Ok(Json(out))
 }
 
@@ -680,7 +765,8 @@ async fn meta(
         };
         if allowed {
             if out["private"] == true {
-                out["confirmation"] = crate::photo_confirmation::profile(&s, &id, &viewer.id).await?;
+                out["confirmation"] =
+                    crate::photo_confirmation::profile(&s, &id, &viewer.id).await?;
             }
             out["private_check"] = checks["private_check"].take();
             out["private_background_check"] = checks["private_background_check"].take();

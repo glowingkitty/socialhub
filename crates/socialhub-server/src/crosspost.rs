@@ -27,15 +27,15 @@ use crate::{
 };
 mod direct;
 use axum::{
-    Json, Router,
     extract::{OriginalUri, Path, State},
     http::HeaderMap,
     routing::{get, post},
+    Json, Router,
 };
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::{engine::general_purpose::STANDARD, Engine};
 use direct::{Destination, Provider};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{json, Value};
 use sqlx::PgConnection;
 use std::{collections::BTreeMap, time::Duration};
 
