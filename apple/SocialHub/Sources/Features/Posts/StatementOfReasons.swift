@@ -23,11 +23,16 @@ struct StatementOfReasonsView: View {
     @State private var sending = false
     /// The appeal's state ("pending", "upheld", "rejected"), if one was sent.
     @State private var sent: String?
+    /// The state given by the server and when a person decided it (web `appealDecidedAt`).
+    private var initialAppeal: String?
+    private var appealDecidedAt: Date?
     @State private var error = ""
 
-    init(statement: ModerationStatement, noun: StatementNoun = .post, appeal: String? = nil,
+    init(statement: ModerationStatement, noun: StatementNoun = .post, appeal: String? = nil, appealDecidedAt: Date? = nil,
          onAppeal: (() async throws -> Void)? = nil, title: String? = nil, identifier: String = "statement") {
         self.statement = statement
+        self.initialAppeal = appeal
+        self.appealDecidedAt = appealDecidedAt
         self.noun = noun
         self.onAppeal = onAppeal
         self.title = title
@@ -53,7 +58,7 @@ struct StatementOfReasonsView: View {
                     .accessibilityIdentifier("\(identifier)-how")
                 if let how = statement.appeal?.how {
                     term(StatementCopy.mistake)
-                    Text(sent.map(StatementCopy.appealState) ?? how)
+                    Text(sent.map { StatementCopy.appealState($0, decidedAt: $0 == initialAppeal ? appealDecidedAt : nil) } ?? how)
                         .accessibilityIdentifier("\(identifier)-appeal-how")
                 }
             }

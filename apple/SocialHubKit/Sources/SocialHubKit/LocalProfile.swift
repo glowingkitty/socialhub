@@ -12,8 +12,16 @@ import Foundation
 
 /// Bump a version when the document changes; an older stored version asks again.
 public enum LegalVersions {
-    public static let terms = "2026-11-30-draft"
-    public static let privacy = "2026-11-30-draft"
+    public static let terms = "2026-12-07-draft"
+    public static let privacy = "2026-12-07-draft"
+}
+
+/// The consent checkbox (web `LocalProfileForm`, `GroupJoinPanel`, `ProfileLinkPanel`). Ticking
+/// it confirms the minimum age of 16 (owner decision 7 Dec 2026); no birth date is asked or kept.
+public enum ConsentCopy {
+    public static let label = "I’m 16 or older and accept the Terms of Use and the Privacy Policy"
+    /// Apple Watch: no checkbox; continuing is the acceptance.
+    public static let watch = "By continuing you confirm you’re 16 or older and accept the Terms of Use and the Privacy Policy."
 }
 
 public struct LocalConsent: Codable, Equatable, Sendable {

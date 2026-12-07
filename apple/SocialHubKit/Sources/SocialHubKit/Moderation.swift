@@ -67,7 +67,11 @@ public struct PostAppeal: Codable, Hashable, Sendable {
     public var id: String?
     /// pending, upheld, rejected
     public var status: String
-    public init(id: String? = nil, status: String) { self.id = id; self.status = status }
+    /// When a person decided it (never who; the server's moderator audit log keeps that).
+    public var decidedAt: Date?
+    public init(id: String? = nil, status: String, decidedAt: Date? = nil) {
+        self.id = id; self.status = status; self.decidedAt = decidedAt
+    }
 }
 
 /// What a statement is about (wording only).
@@ -157,13 +161,24 @@ public enum StatementCopy {
         statement.automatedNote ?? (statement.automated ? automatedFallback : personDecided)
     }
 
-    /// The appeal's state in words (web `appealState`).
-    public static func appealState(_ status: String) -> String {
+    /// The appeal's state in words (web `appealState`); with the decision date, "A person
+    /// reviewed your appeal on 7 December 2026 …" (never who decided).
+    public static func appealState(_ status: String, decidedAt: Date? = nil) -> String {
+        let on = decidedAt.map { " on \(appealDate($0))" } ?? ""
         switch status {
-        case "upheld": return "Your appeal was accepted."
-        case "rejected": return "A person reviewed your appeal and kept the decision."
+        case "upheld": return on.isEmpty ? "Your appeal was accepted." : "A person reviewed your appeal\(on) and accepted it."
+        case "rejected": return "A person reviewed your appeal\(on) and kept the decision."
         default: return "You appealed. A person is reviewing it."
         }
+    }
+
+    /// "7 December 2026" (web `toLocaleDateString("en-GB", { day, month: "long", year })`).
+    public static func appealDate(_ date: Date, timeZone: TimeZone = .current) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.timeZone = timeZone
+        formatter.dateFormat = "d MMMM yyyy"
+        return formatter.string(from: date)
     }
 
     /// The Appeal button is offered (the app can send it, nothing sent yet).

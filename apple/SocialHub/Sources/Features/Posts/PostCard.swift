@@ -458,7 +458,7 @@ struct PostCard: View {
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("post-hidden-notice-\(item.id)")
                 }
-                StatementOfReasonsView(statement: statement, noun: .post, appeal: item.appeal?.status,
+                StatementOfReasonsView(statement: statement, noun: .post, appeal: item.appeal?.status, appealDecidedAt: item.appeal?.decidedAt,
                                        onAppeal: { try await model.appealPost(item.id) }, identifier: "post-statement-\(item.id)")
             }
                 .padding(.vertical, 10).padding(.horizontal, 12)

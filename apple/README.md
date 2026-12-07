@@ -227,6 +227,12 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   (`testProfileAddressVisibility`, `testWhereYouMetPinsAndLayers`, `testMixedClusterKnowsBothKinds`)
   compiled on Linux (`swift build --build-tests`); app, Watch and UI test files syntax-checked only.
 
+- Minimum age 16 and appeal dates (7 Dec 2026, Marco's legal kit): kit
+  `LocalProfileTests.testConsentCheckboxConfirmsTheMinimumAge` (consent label `ConsentCopy.label`,
+  the stored record keeps only the time and versions, versions `2026-12-07-draft`),
+  `ModerationTests` (appeal state with the decision date, `appeal_decided_at` parsed); UI test
+  `GuestSocialUITests.acceptConsent` checks the checkbox label. Web: `guest-name-signup.spec.ts`,
+  `moderation-ui.spec.ts` (`StatementOfReasons` preview `appealDecided`).
 - Voice message transcript shows two lines in the bubble (7 Dec 2026, Marco), "Show more" only
   when longer (app `VoiceMessageView`, Watch `WatchVoiceTranscript`; web `chat-voice-playback.spec.ts`).
   `TranscriptionUITests.testReceivedVoiceMessageWithoutTranscriptIsTranscribedAutomatically` now
@@ -3686,3 +3692,15 @@ Parity pass against web `EventComposer.tsx`, `EventDetailParts.tsx`, `EventsPage
   - No live UI test covers the public preview or live comments (live UI tests need a test
     account and `TEST_RUNNER_SH_LIVE_UI_TESTS=1`); kit tests `PublicPreviewTests`, `PasskeysTests`
     and `LivePostsTests.testRepliesAreReadableTextOldestFirstAndAReplyKeepsTheAudience` cover them.
+
+## Minimum age and the legal kit (7 Dec 2026)
+
+- The consent checkbox reads "I’m 16 or older and accept the Terms of Use and the Privacy Policy"
+  on the guest sheet, the group-join sheet and the profile-link sheet, like the web (`ConsentCopy`).
+  No birth date, no extra step. The Watch has no checkbox: "By continuing you confirm you’re 16 or
+  older and accept …" (`ConsentCopy.watch`; the web has no watch app).
+- Legal versions `2026-12-07-draft` (`LegalVersions`): everyone accepts again once.
+- A decided appeal shows when a person decided it ("A person reviewed your appeal on 7 December
+  2026 and kept the decision."), on posts and on strikes in Moderation status, like the web;
+  never who (the server's moderator audit log keeps that).
+- Parity: same copy and states as the web; no allowed exception used. Not yet compiled on the Mac.

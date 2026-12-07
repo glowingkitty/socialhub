@@ -131,6 +131,16 @@ final class ModerationTests: XCTestCase {
         XCTAssertEqual(StatementCopy.appealState("pending"), "You appealed. A person is reviewing it.")
         XCTAssertEqual(StatementCopy.appealState("upheld"), "Your appeal was accepted.")
         XCTAssertEqual(StatementCopy.appealState("rejected"), "A person reviewed your appeal and kept the decision.")
+        // With the decision date (7 Dec 2026): that a person decided and when, never who.
+        let decided = Date(timeIntervalSince1970: 1_796_637_600) // 2026-12-07T10:00:00Z
+        let utc = TimeZone(identifier: "UTC")!
+        XCTAssertEqual(StatementCopy.appealDate(decided, timeZone: utc), "7 December 2026")
+        XCTAssertTrue(StatementCopy.appealState("rejected", decidedAt: decided).hasPrefix("A person reviewed your appeal on "))
+        XCTAssertTrue(StatementCopy.appealState("rejected", decidedAt: decided).hasSuffix(" and kept the decision."))
+        XCTAssertTrue(StatementCopy.appealState("upheld", decidedAt: decided).hasSuffix(" and accepted it."))
+        let strike = ModerationStrike(["category": "spam", "reason": "x", "appeal": "rejected",
+                                       "appeal_decided_at": "2026-12-07T10:00:00Z"])
+        XCTAssertEqual(strike.appealDecidedAt, decided)
         XCTAssertEqual(StatementCopy.categoryLabel("nope"), "Our community guidelines")
     }
 

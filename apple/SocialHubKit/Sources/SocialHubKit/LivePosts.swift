@@ -352,7 +352,10 @@ public enum LivePosts {
         post.editedAt = json["edited_at"].string.flatMap(date)
         if json["paid_partnership"].bool == true { post.paidPartnership = true }
         post.statement = ModerationStatement(json["moderation"]["statement"])
-        if let status = json["appeal"]["status"].string { post.appeal = PostAppeal(id: json["appeal"]["id"].text, status: status) }
+        if let status = json["appeal"]["status"].string {
+            post.appeal = PostAppeal(id: json["appeal"]["id"].text, status: status,
+                                     decidedAt: json["appeal"]["decided_at"].string.flatMap(LivePosts.date))
+        }
         return post
     }
 

@@ -90,7 +90,7 @@ struct ProfileLinkPanel: View {
             }
             .buttonStyle(.pressableFlat)
             .disabled(busy)
-            .accessibilityLabel("I accept the Terms of Use and the Privacy Policy")
+            .accessibilityLabel(ConsentCopy.label)
             .accessibilityValue(agreed ? "On" : "Off")
             .accessibilityAddTraits(agreed ? .isSelected : [])
             .accessibilityIdentifier("profile-link-consent")

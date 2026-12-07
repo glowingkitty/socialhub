@@ -159,7 +159,7 @@ struct ModerationStatusView: View {
                     .accessibilityIdentifier("moderation-strike-\(index)-source")
             }
             if let statement = strike.statement {
-                StatementOfReasonsView(statement: statement, noun: .account, appeal: strike.appeal,
+                StatementOfReasonsView(statement: statement, noun: .account, appeal: strike.appeal, appealDecidedAt: strike.appealDecidedAt,
                                        onAppeal: appeal(strike),
                                        title: ModerationCopy.why, identifier: "moderation-strike-\(index)")
             } else {

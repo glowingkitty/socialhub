@@ -32,9 +32,21 @@ final class LocalProfileTests: XCTestCase {
         XCTAssertEqual(store.username, "", "guests have no username")
         let raw = try XCTUnwrap(defaults.string(forKey: "socialhub-consent"))
         let decoded = try JSONDecoder().decode(LocalConsent.self, from: Data(raw.utf8))
-        XCTAssertEqual(decoded.terms, "2026-11-30-draft")
-        XCTAssertEqual(decoded.privacy, "2026-11-30-draft")
+        XCTAssertEqual(decoded.terms, "2026-12-07-draft")
+        XCTAssertEqual(decoded.privacy, "2026-12-07-draft")
         XCTAssertTrue(try XCTUnwrap(defaults.string(forKey: "socialhub-local-profile")).contains("\"name\":\"Mika\""))
+    }
+
+    /// Minimum age 16 (7 Dec 2026): the checkbox says so, with the web's exact words; nothing
+    /// about a birth date is stored, only the versions and the time.
+    func testConsentCheckboxConfirmsTheMinimumAge() throws {
+        XCTAssertEqual(ConsentCopy.label, "I’m 16 or older and accept the Terms of Use and the Privacy Policy")
+        XCTAssertTrue(ConsentCopy.watch.contains("16 or older"))
+        let (store, defaults) = makeStore()
+        _ = store.accept(name: "Mika", now: Date(timeIntervalSince1970: 0))
+        let raw = try XCTUnwrap(defaults.string(forKey: "socialhub-consent"))
+        let object = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(raw.utf8)) as? [String: Any])
+        XCTAssertEqual(Set(object.keys), ["acceptedAt", "terms", "privacy"])
     }
 
     /// Migration (30 Nov 2026), web `migrateStoredProfile`: an old record with only a username

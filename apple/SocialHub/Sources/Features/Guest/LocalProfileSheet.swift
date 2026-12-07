@@ -189,7 +189,7 @@ struct LocalProfileSheet: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel("I accept the Terms of Use and the Privacy Policy")
+            .accessibilityLabel(ConsentCopy.label)
             .accessibilityValue(agreed ? "On" : "Off")
             .accessibilityAddTraits(agreed ? .isSelected : [])
             .accessibilityIdentifier("local-profile-consent")
@@ -208,14 +208,14 @@ struct LocalProfileSheet: View {
     }
 }
 
-/// "I accept the Terms of Use and the Privacy Policy" with both names as links that open the
+/// "I’m 16 or older and accept the Terms of Use and the Privacy Policy" (`ConsentCopy.label`) with both names as links that open the
 /// legal page over the sheet (markdown links in a Text, routed through `openURL`).
 struct LegalLinksText: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
 
     var body: some View {
-        Text("I accept the **[Terms of Use](socialhub-legal://terms)** and the **[Privacy Policy](socialhub-legal://privacy)**")
+        Text("I’m 16 or older and accept the **[Terms of Use](socialhub-legal://terms)** and the **[Privacy Policy](socialhub-legal://privacy)**")
             .tint(theme.accent)
             .environment(\.openURL, OpenURLAction { url in
                 guard url.scheme == LegalLink.scheme, let doc = LegalDoc(rawValue: url.host ?? "") else { return .systemAction }

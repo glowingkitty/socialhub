@@ -20,6 +20,8 @@ public struct ModerationStrike: Codable, Hashable, Sendable {
     public var expiresAt: Date?
     /// The latest appeal's state ("pending", "upheld", "rejected"), if any.
     public var appeal: String?
+    /// When a person decided that appeal (never who).
+    public var appealDecidedAt: Date?
     public var statement: ModerationStatement?
     /// What it came from: repeated rejected posts (`attempt`), a confirmed report, or an interest tag.
     public var source: String?
@@ -28,10 +30,10 @@ public struct ModerationStrike: Codable, Hashable, Sendable {
 
     public init(id: String? = nil, postId: String? = nil, category: String, reason: String, createdAt: Date? = nil,
                 expiresAt: Date? = nil, appeal: String? = nil, statement: ModerationStatement? = nil,
-                source: String? = nil, attemptsCounted: Int? = nil) {
+                source: String? = nil, attemptsCounted: Int? = nil, appealDecidedAt: Date? = nil) {
         self.id = id; self.postId = postId; self.category = category; self.reason = reason
         self.createdAt = createdAt; self.expiresAt = expiresAt; self.appeal = appeal; self.statement = statement
-        self.source = source; self.attemptsCounted = attemptsCounted
+        self.source = source; self.attemptsCounted = attemptsCounted; self.appealDecidedAt = appealDecidedAt
     }
 
     public init(_ json: JSONValue) {
@@ -39,7 +41,8 @@ public struct ModerationStrike: Codable, Hashable, Sendable {
                   reason: json["reason"].string ?? "", createdAt: json["created_at"].string.flatMap(LivePosts.date),
                   expiresAt: json["expires_at"].string.flatMap(LivePosts.date), appeal: json["appeal"].string,
                   statement: ModerationStatement(json["statement"]), source: json["source"].string,
-                  attemptsCounted: json["attempts_counted"].int)
+                  attemptsCounted: json["attempts_counted"].int,
+                  appealDecidedAt: json["appeal_decided_at"].string.flatMap(LivePosts.date))
     }
 }
 

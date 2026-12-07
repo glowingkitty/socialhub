@@ -402,7 +402,7 @@ struct ProfilePromptSheet: View {
                     TextField("Name", text: $name)
                         .textContentType(.name)
                         .accessibilityIdentifier("watch-profile-name")
-                    Text("By continuing you accept the Terms of Use and the Privacy Policy.")
+                    Text(ConsentCopy.watch)
                         .font(WatchFont.small).foregroundStyle(WatchColor.muted)
                     HStack {
                         NavigationLink("Terms", value: "terms-of-use")

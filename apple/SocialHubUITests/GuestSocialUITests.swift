@@ -34,6 +34,8 @@ final class GuestSocialUITests: SocialHubUITestCase {
         let field = app.textFields["local-profile-name"]
         waitFor(field)
         typeText(into: field, name)
+        // Minimum age 16 (7 Dec 2026): the checkbox confirms it, like the web's; no birth date.
+        XCTAssertEqual(app.buttons["local-profile-consent"].label, "I’m 16 or older and accept the Terms of Use and the Privacy Policy")
         app.buttons["local-profile-consent"].tap()
         app.buttons["local-profile-continue"].tap()
     }
