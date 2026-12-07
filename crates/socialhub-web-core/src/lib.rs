@@ -1177,13 +1177,23 @@ impl<T: Transport + Clone> Session<T> {
                 })?
             }
             "call_signal" => self.authed(|c| {
-                c.call_signal(
+                c.call_signal_to(
                     arg(args, "chat_id")?,
                     arg(args, "call_id")?,
                     arg(args, "epoch_id")?,
                     &args["signal"],
+                    opt(args, "to_account"),
                 )
             })?,
+            // Group calls (mesh): join or check in, and leave.
+            "call_join" => self.authed(|c| {
+                c.call_join(
+                    arg(args, "call_id")?,
+                    arg(args, "participant")?,
+                    arg(args, "media")?,
+                )
+            })?,
+            "call_leave" => self.authed(|c| c.call_leave(arg(args, "call_id")?))?,
             "call_poll" => self.authed(|c| {
                 c.call_poll(
                     args["after"].as_i64().unwrap_or(0),
