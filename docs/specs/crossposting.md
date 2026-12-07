@@ -49,8 +49,8 @@ Buffer request with the key the client sends for that request, and never stores 
   partnership answer are sent later: the client calls `crosspost_resume` after sign-in, when the
   app comes back to the foreground, periodically while it stays visible, and after the paid answer. Rows are claimed atomically, so two
   devices never send the same post twice.
-- "Post now" (`shareNow`) or "Add to queue" (`addToQueue`), from the person's setting or the choice
-  in the composer picker. Instagram personal profiles and Facebook groups get Buffer's reminder
+- **Send to Buffer** in Connected accounts controls every post. **Post immediately** (`shareNow`)
+  is the default. **Add to Buffer queue** (`addToQueue`) uses the account’s schedule. Instagram personal profiles and Facebook groups get Buffer's reminder
   ("notification") scheduling.
 
 ## Platform limits in the composer
@@ -102,8 +102,9 @@ tests (`SOCIALHUB_BUFFER_API_URL`, `SOCIALHUB_BUFFER_UPLOAD_URL`).
    cleaned (surrounding spaces, line breaks and quotes) and its format checked at once with the
    core's rule (8–512 visible characters, no spaces), so a wrong paste is explained before anything
    is sent.
-3. Choose default channels and "Post now" or "Add to my Buffer queue".
-4. In the composer, choose Everyone and use the channel toggles in the audience selector.
+3. Under **Send to Buffer**, choose **Post immediately** or **Add to Buffer queue**.
+4. In the composer, open the audience sheet, choose **Everyone**, and use the toggles under
+   **Also post to your connected accounts**.
 
 ## Tests
 

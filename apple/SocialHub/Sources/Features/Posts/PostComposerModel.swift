@@ -147,7 +147,6 @@ final class PostComposerModel {
     /// (nil: the account's defaults), the mode (nil: the account's), and what each platform would
     /// refuse (the core's `crosspost_check`).
     var cross: [String]?
-    var crossMode: CrosspostMode?
     var crossProblems: [String: [CrosspostProblem]] = [:]
 
     @ObservationIgnored private weak var app: AppModel?
@@ -189,7 +188,7 @@ final class PostComposerModel {
     var crossSelected: [String] {
         (cross ?? crossConnection?.defaults ?? []).filter { id in crossChannels.contains { $0.id == id } }
     }
-    var crossModeValue: CrosspostMode { crossMode ?? crossConnection?.mode ?? .now }
+    var crossModeValue: CrosspostMode { crossConnection?.mode ?? .now }
     /// Chosen channels the platforms would accept (a blocking problem skips one).
     var crossTargets: [String] { Crosspost.targets(crossSelected, problems: crossProblems) }
     var crossTextIssue: CrosspostProblem? {
@@ -885,11 +884,10 @@ final class PostComposerModel {
     }
 
     /// Remember the picker's choice as the account's defaults (encrypted settings, every device).
-    func chooseCross(defaults: [String]? = nil, mode: CrosspostMode? = nil) {
-        if let defaults { cross = defaults }
-        if let mode { crossMode = mode }
+    func chooseCross(defaults: [String]) {
+        cross = defaults
         guard previewBuffer == nil else { return }
-        app?.chooseBuffer(defaults: defaults, mode: mode)
+        app?.chooseBuffer(defaults: defaults)
     }
 
     /// What each chosen platform would refuse (the core's check; previews: a rough stand-in).
@@ -1052,16 +1050,17 @@ final class PostComposerModel {
         // Buffer connected (synthetic channels, web crosspost-preview.ts): the picker on a long
         // public draft with what Bluesky and Instagram would refuse; a public draft with the
         // default channels (summary line); a Met draft with the button disabled and the reason.
-        case "crosspostPicker":
-            text = "Market day! " + String(repeating: "Fresh bread, cheese and the first oranges of the season. ", count: 6)
+        case "crosspostPicker", "composerCompact":
+            let compact = name == "composerCompact"
+            text = compact ? "Market day!" : "Market day! " + String(repeating: "Fresh bread, cheese and the first oranges of the season. ", count: 6)
             audience = "public"
             previewPublic = true
-            previewBuffer = Self.previewBuffer(defaults: ["ch_mastodon", "ch_bluesky", "ch_instagram"])
+            previewBuffer = Self.previewBuffer(defaults: compact ? ["ch_mastodon", "ch_bluesky"] : ["ch_mastodon", "ch_bluesky", "ch_instagram"])
             media = (0..<5).compactMap { i in
                 try? PostMediaPreparation.stripes(id: "market-\(i)", colours: i.isMultiple(of: 2)
                     ? [0x2f6f8f, 0xe0a23a, 0x5a8f52, 0xc45a3c] : [0x7b5ea7, 0xf2c14e, 0x3d9970, 0xe4572e], files: files)
             }
-            picker = .audience
+            if !compact { picker = .audience }
         case "crosspostPublic":
             text = "Lovely morning at the market."
             audience = "public"

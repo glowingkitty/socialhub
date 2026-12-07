@@ -13,9 +13,8 @@
 // Met and close-friends drafts never are. The location uses the shared place picker (the same
 // as "Where you met": nearby venues, search, the map, or just the city or country); the chip
 // changes it, × removes it. Tapping an attachment opens it in the post viewer (draft mode), where
-// photos can be edited (ComposerMediaPreview.swift). With Buffer connected, "Also post to…" sends
-// a public post to the chosen channels once it is published (CrosspostViews.swift; disabled with
-// the reason for met and close-friends posts). State and actions: PostComposerModel.swift.
+// photos can be edited (ComposerMediaPreview.swift). The audience sheet holds the Buffer
+// destination toggles for Everyone. State and actions: PostComposerModel.swift.
 // Web counterparts: frontend/src/lib/components/PostComposer.tsx and PostComposer.css,
 // ComposerMediaPreview.tsx, CrosspostPicker.tsx.
 import SwiftUI
@@ -165,6 +164,10 @@ struct PostComposer: View {
                 set: { if !$0 { composer.viewing = nil; composer.editing = nil } })
     }
 
+    private var audiencePresented: Binding<Bool> {
+        Binding(get: { picker == .audience }, set: { if !$0 && picker == .audience { composer.picker = nil } })
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !composer.restriction.isEmpty { restrictionNotice }
@@ -186,17 +189,7 @@ struct PostComposer: View {
                     composer.attach([.photo(data)])
                 }, onClose: { composer.picker = nil })
             }
-            if picker == .audience {
-                FlowLayout(spacing: 6) {
-                    pickAudience("met", label: "Met")
-                    pickAudience("close", label: "Close friends")
-                    // Public posts exist on the live core only (web `REAL_BACKEND`).
-                    if composer.offersPublic { pickAudience("public", label: "Everyone", disabled: composer.paused) }
-                }
-                .accessibilityElement(children: .contain)
-                .accessibilityLabel("Choose audience")
-            }
-            if composer.crossPublic && !composer.crossChannels.isEmpty { crosspostSection }
+            if picker != .audience && composer.crossPublic && !composer.crossChannels.isEmpty { crosspostSummary }
             if composer.pausedNote {
                 notice {
                     VStack(alignment: .leading, spacing: 8) {
@@ -245,6 +238,12 @@ struct PostComposer: View {
                 .ignoresSafeArea()
         }
         #endif
+        .postViewerPresentation(isPresented: audiencePresented) {
+            composerAudienceSheet
+                .presentationBackground(.clear)
+                .environment(model)
+                .environment(\.theme, theme)
+        }
         // Tapping an attachment: the post viewer in draft mode, photos with Edit (web ComposerMediaPreview).
         .postViewerPresentation(isPresented: viewingMedia) {
             ComposerMediaPreview(composer: composer, files: model.postDraft.files) {
@@ -328,6 +327,7 @@ struct PostComposer: View {
     }
 
     private func leaveInput(_ why: String) {
+        guard picker != .audience else { return }
         if picker != nil { composer.closeTrace.append(why) }
         textFocused = false
         composer.picker = nil
@@ -602,7 +602,16 @@ struct PostComposer: View {
     }
 
     private var toolRow: some View {
-        HStack(spacing: 6) {
+        ViewThatFits(in: .horizontal) {
+            toolbar(wide: true).frame(minWidth: 368)
+            toolbar(wide: false)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("post-tool-row")
+    }
+
+    private func toolbar(wide: Bool) -> some View {
+        HStack(spacing: 4) {
             Button(action: pickMedia) {
                 chip(icon: "paperclip", active: !composer.media.isEmpty)
             }
@@ -623,8 +632,8 @@ struct PostComposer: View {
                 .accessibilityLabel("Add location")
                 .accessibilityIdentifier("post-location")
             // The one audience icon language (globe, people, star; the heart is for likes only).
-            Button { toggle(.audience) } label: {
-                chip(audience: AudienceKind(audience: composer.audience), title: audienceLabel,
+            Button { textFocused = false; toggle(.audience) } label: {
+                chip(audience: AudienceKind(audience: composer.audience), title: wide ? audienceLabel : nil,
                      active: picker == .audience || composer.audience == "close")
             }
             .buttonStyle(.pressable)
@@ -636,30 +645,51 @@ struct PostComposer: View {
             // The main action (web `.composer-submit`): larger, filled accent, semibold, a soft
             // accent shadow; disabled it is plainly different (soft surface, muted text, no shadow).
             Button(action: publish) {
-                Text(composer.publishing ? ComposerCopy.posting : ComposerCopy.post)
+                Text(composer.publishing && wide ? ComposerCopy.posting : ComposerCopy.post)
                     .font(.lexend(16, .semibold))
-                    .foregroundStyle(canPost ? theme.inverse : theme.muted)
+                    .foregroundStyle(canPost ? theme.inverse : theme.ink)
                     .lineLimit(1)
-                    .padding(.horizontal, 24)
-                    .frame(minWidth: 96, minHeight: 48)
-                    .background(Capsule().fill(canPost ? theme.accent : theme.surfaceSoft))
-                    .shadow(color: canPost ? theme.accent.opacity(0.35) : .clear, radius: 4, x: 0, y: 2)
+                    .padding(.horizontal, wide ? 20 : 8)
+                    .frame(minWidth: wide ? 96 : 54, minHeight: 48)
+                    .background(Capsule().fill(canPost ? theme.accent : theme.accent.mix(with: theme.surface, by: 0.56)))
+                    .shadow(color: canPost ? theme.accent.opacity(0.35) : theme.shadow, radius: 4, x: 0, y: 2)
                     .contentShape(Capsule())
             }
             .buttonStyle(.pressable)
             .disabled(!canPost)
+            .accessibilityLabel(composer.publishing ? ComposerCopy.posting : ComposerCopy.post)
             .accessibilityIdentifier("share-post")
         }
     }
 
-    @ViewBuilder private var crosspostSection: some View {
-        if picker == .audience {
-            CrosspostPickerView(channels: composer.crossChannels, selected: composer.crossSelected, mode: composer.crossModeValue,
-                                problems: composer.crossProblems,
-                                toggle: { id, on in composer.chooseCross(defaults: Crosspost.toggled(composer.crossSelected, id, on: on)) },
-                                choose: { composer.chooseCross(mode: $0) },
-                                done: { composer.picker = nil })
-        } else if !composer.crossTargets.isEmpty {
+    private var composerAudienceSheet: some View {
+        PostDialogCard(label: "Choose audience", identifier: "composer-audience-sheet", close: { composer.picker = nil }) {
+            PostDialogTitle(text: "Choose audience")
+            VStack(alignment: .leading, spacing: 4) {
+                pickAudience("met", label: "People I’ve met")
+                pickAudience("close", label: "Close friends")
+                if composer.offersPublic { pickAudience("public", label: "Everyone", disabled: composer.paused) }
+            }
+            .padding(.bottom, 12)
+            if composer.paused {
+                status(ComposerCopy.pausedFirst(composer.standing) + " " + ComposerCopy.pausedSecond)
+                    .accessibilityIdentifier("post-paused-note")
+            }
+            if composer.crossPublic && !composer.crossChannels.isEmpty {
+                CrosspostPickerView(channels: composer.crossChannels, selected: composer.crossSelected,
+                                    media: composer.media, problems: composer.crossProblems,
+                                    toggle: { id, on in composer.chooseCross(defaults: Crosspost.toggled(composer.crossSelected, id, on: on)) })
+            }
+            if let issue = composer.crossTextIssue {
+                status(issue.text).padding(.top, 8).accessibilityIdentifier("post-crosspost-text-limit")
+            }
+        } actions: {
+            ChatDialogButton(title: "Done", kind: .primary, identifier: "crosspost-done") { composer.picker = nil }
+        }
+    }
+
+    @ViewBuilder private var crosspostSummary: some View {
+        if !composer.crossTargets.isEmpty {
             let names = composer.crossChannels.filter { composer.crossTargets.contains($0.id) }
                 .map { Crosspost.serviceName($0.service) }.joined(separator: ", ")
             Text("Also posting to \(names) via Buffer\(composer.crossModeValue == .queue ? " (queue)" : "").")
@@ -683,7 +713,7 @@ struct PostComposer: View {
         HStack(spacing: 6) {
             if let icon { Image(systemName: icon).font(.system(size: 18, weight: .medium)) }
             if let audience { AudienceIconView(kind: audience) }
-            if let title { Text(title).font(.lexend(13)).lineLimit(1) }
+            if let title { Text(title).font(.lexend(13)).lineLimit(1).fixedSize() }
         }
         .foregroundStyle(active ? theme.accent : theme.ink)
         .padding(.horizontal, 9)
@@ -695,13 +725,19 @@ struct PostComposer: View {
 
     /// Web `.composer-media-preview` (104pt tiles) and `.composer-media-preparing` (216pt).
     private var previews: some View {
-        // Web `.composer-media-list`: a wrapping row (flex-wrap, 8px gaps).
-        return FlowLayout(spacing: 8) {
-            ForEach(composer.media) { item in attachmentTile(item) }
-            ForEach(composer.preparing) { tile in preparingTile(tile) }
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(composer.media) { item in attachmentTile(item) }
+                ForEach(composer.preparing) { tile in preparingTile(tile) }
+            }
+            .padding(.horizontal, 4)
+            .padding(.vertical, 5)
         }
+        .padding(.horizontal, -4)
+        .scrollBounceBehavior(.basedOnSize)
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Attachments")
+        .accessibilityIdentifier("post-attachment-row")
     }
 
     /// A flagged tile (or the same bytes as a flagged item; web `.composer-media-preview[data-flagged]`):
@@ -816,8 +852,8 @@ struct PostComposer: View {
                     .accessibilityIdentifier("post-upload-paused")
             }
         }
-        .overlay(alignment: .bottomLeading) {
-            if let duration = item.duration, !sending, upload?.phase != .failed {
+        .overlay(alignment: sending || upload?.phase == .failed || applying ? .topLeading : .bottomLeading) {
+            if let duration = item.duration {
                 PostMediaBadge(title: PostMediaPreparation.durationLabel(duration)).padding(4)
             }
         }
@@ -900,7 +936,20 @@ struct PostComposer: View {
         Button {
             composer.audience = value
             if value != "public" || composer.crossChannels.isEmpty { composer.picker = nil }
-        } label: { chip(audience: AudienceKind(audience: value), title: label, active: composer.audience == value) }
+        } label: {
+            let selected = composer.audience == value
+            HStack(spacing: 10) {
+                AudienceIconView(kind: AudienceKind(audience: value) ?? .met)
+                Text(label).font(.lexend(15.2))
+            }
+            .foregroundStyle(theme.ink)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.horizontal, 12)
+            .background(RoundedRectangle(cornerRadius: 12).fill(selected ? theme.accentSoft : theme.surfaceSoft))
+            .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(selected ? theme.accent : .clear, lineWidth: 1))
+            .shadow(color: theme.shadow, radius: 4, x: 0, y: 2)
+            .contentShape(RoundedRectangle(cornerRadius: 12))
+        }
         .buttonStyle(.pressable)
         .disabled(disabled)
         .accessibilityLabel(label)

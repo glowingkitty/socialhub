@@ -205,6 +205,12 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Compact post composer (7 Dec 2026). `CrosspostTests` covers the default global delivery timing.
+  `CrosspostUITests.testCompactComposerKeepsActionsAndAttachmentsInOneRow` exercises the scroll
+  row, the toolbar and the audience overlay. Reference states are `post-composer-composerCompact`
+  and `post-composer-composerCompactSheet`. Allowed differences are the system photo picker,
+  safe areas, and the macOS window overlay.
+
 - Post audience and photo location (7 Dec 2026). `CrosspostTests` checks attachment-specific
   restrictions and shared text validation. `CrosspostUITests` covers the Everyone toggles, private
   audiences, and the photo-centered search. Named captures match the web composer references.

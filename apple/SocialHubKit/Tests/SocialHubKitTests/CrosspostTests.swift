@@ -28,6 +28,12 @@ final class CrosspostTests: XCTestCase {
         XCTAssertTrue(Crosspost.keyProblem(String(repeating: "a", count: 513)).contains("too long"))
     }
 
+    func testGlobalDeliverySettingDefaultsToImmediate() {
+        XCTAssertEqual(BufferConnection(["connected": true]).mode, .now)
+        XCTAssertEqual(Crosspost.modeLabel(.now), "Post immediately")
+        XCTAssertEqual(Crosspost.modeLabel(.queue), "Add to Buffer queue")
+    }
+
     func testTheConnectionNeverCarriesTheKeyAndSplitsChannels() {
         let connection = BufferConnection(view)
         XCTAssertTrue(connection.connected)

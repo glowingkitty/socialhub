@@ -189,7 +189,7 @@ struct BufferSettingsView: View {
                 .accessibilityLabel("Channels SocialHub can’t post to")
                 .accessibilityIdentifier("buffer-other")
             }
-            Text("When Buffer publishes").font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
+            Text("Send to Buffer").font(.lexend(14.4, .semibold)).foregroundStyle(theme.ink)
                 .padding(.top, 4)
                 .accessibilityAddTraits(.isHeader)
             ForEach(CrosspostMode.allCases, id: \.self) { value in
@@ -198,7 +198,7 @@ struct BufferSettingsView: View {
                         Circle().strokeBorder(buffer.mode == value ? theme.accent : theme.muted, lineWidth: 1.5)
                             .overlay { if buffer.mode == value { Circle().fill(theme.accent).padding(5) } }
                             .frame(width: 20, height: 20)
-                        Text(Crosspost.modeLabel(value, settings: true)).font(.lexend(14.4)).foregroundStyle(theme.ink)
+                        Text(Crosspost.modeLabel(value)).font(.lexend(14.4)).foregroundStyle(theme.ink)
                         Spacer(minLength: 0)
                     }
                     .frame(minHeight: 44)

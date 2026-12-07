@@ -219,10 +219,10 @@ public enum Crosspost {
         return text
     }
 
-    public static func modeLabel(_ mode: CrosspostMode, settings: Bool) -> String {
+    public static func modeLabel(_ mode: CrosspostMode) -> String {
         switch mode {
-        case .now: "Post now"
-        case .queue: settings ? "Add to my Buffer queue" : "Add to queue"
+        case .now: "Post immediately"
+        case .queue: "Add to Buffer queue"
         }
     }
 

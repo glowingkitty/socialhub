@@ -90,19 +90,19 @@ struct ChannelCheckRow: View {
     }
 }
 
-/// The composer's picker (web `CrosspostPicker`): channels, problems, mode and Done.
+/// The audience sheet’s destination toggles and attachment restrictions (web `CrosspostPicker`).
 struct CrosspostPickerView: View {
     @Environment(\.theme) private var theme
     let channels: [BufferChannel]
     let selected: [String]
-    let mode: CrosspostMode
+    let media: [PreparedPostMedia]
     let problems: [String: [CrosspostProblem]]
     let toggle: (String, Bool) -> Void
-    let choose: (CrosspostMode) -> Void
-    let done: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
+            Text("Also post to your connected accounts").font(.lexend(14.4, .semibold))
+                .foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
             if channels.isEmpty {
                 Text(Crosspost.pickerEmpty).font(.lexend(12.5)).foregroundStyle(theme.muted)
                     .fixedSize(horizontal: false, vertical: true)
@@ -111,25 +111,11 @@ struct CrosspostPickerView: View {
                     ForEach(channels) { channel in row(channel) }
                 }
             }
-            HStack(spacing: 6) {
-                ForEach(CrosspostMode.allCases, id: \.self) { value in
-                    Button { choose(value) } label: {
-                        CrosspostPill(title: Crosspost.modeLabel(value, settings: false), selected: mode == value)
-                    }
-                    .buttonStyle(.pressable)
-                    .accessibilityAddTraits(mode == value ? [.isSelected] : [])
-                    .accessibilityIdentifier("crosspost-mode-\(value.rawValue)")
-                }
-                Spacer(minLength: 0)
-                Button(action: done) { CrosspostPill(title: "Done") }
-                    .buttonStyle(.pressable)
-                    .accessibilityIdentifier("crosspost-done")
-            }
         }
         .padding(.vertical, 10).padding(.horizontal, 12)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(theme.surfaceSoft))
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Also post to")
+        .accessibilityLabel("Also post to your connected accounts")
         .accessibilityIdentifier("crosspost-picker")
     }
 
@@ -137,9 +123,17 @@ struct CrosspostPickerView: View {
         let on = selected.contains(channel.id)
         let all = problems[channel.id] ?? []
         let blocked = all.contains { $0.blocks && $0.constraint != "text" }
-        let list = on ? all.filter { $0.attachment == nil && $0.constraint != "text" } : []
+        let note = Crosspost.attachmentNotes(channels: [channel], selected: selected, problems: problems, media: media).first
+        let list = on ? all.filter { !$0.blocks || (note == nil && $0.constraint != "text") } : []
         return VStack(alignment: .leading, spacing: 2) {
             ChannelCheckRow(channel: channel, on: on && !blocked, disabled: blocked, identifier: "crosspost-channel-\(channel.id)") { toggle(channel.id, $0) }
+            if let note {
+                Text(note).font(.lexend(12.8))
+                    .foregroundStyle(Color.hex(theme.isDark ? 0xFF9C8F : 0xA52A2A))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.leading, 30)
+                    .accessibilityIdentifier("post-crosspost-attachment")
+            }
             ForEach(Array(list.enumerated()), id: \.offset) { _, problem in
                 Text(problem.text)
                     .font(.lexend(12.5))

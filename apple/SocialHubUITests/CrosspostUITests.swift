@@ -28,7 +28,7 @@ final class CrosspostUITests: SocialHubUITestCase {
     }
 
     private func preview(_ variant: String, appearance: String = "light") -> XCUIApplication {
-        let app = launch(appearance: appearance, section: "posts", extra: ["-SHComposerPreview", variant])
+        let app = launch(appearance: appearance, section: "posts", extra: ["-SHComposerPreview", variant, "-SHTestCameraAvailable"])
         waitFor(element(app, "post-composer"))
         return app
     }
@@ -44,8 +44,40 @@ final class CrosspostUITests: SocialHubUITestCase {
         XCTAssertEqual(mastodon.value as? String, "Off")
         expect(app, "post-crosspost-attachment")
         XCTAssertTrue(element(app, "post-crosspost-attachment").label.contains("Remove photo 5"))
-        XCTAssertFalse(element(app, "share-post").isEnabled)
+        XCTAssertFalse(element(app, "crosspost-mode-queue").exists)
         snapshot(app, "\(device)-light-post-composer-crosspostPicker")
+        element(app, "crosspost-done").tap()
+        XCTAssertFalse(element(app, "share-post").isEnabled)
+    }
+
+    func testCompactComposerKeepsActionsAndAttachmentsInOneRow() {
+        let app = preview("composerCompact")
+        let attachmentRow = element(app, "post-attachment-row")
+        let audience = element(app, "post-audience")
+        let post = element(app, "share-post")
+        expect(app, "post-attachment-row")
+        XCTAssertTrue(post.isEnabled)
+        for id in ["post-add-media", "post-camera", "post-location", "post-audience"] {
+            let item = element(app, id)
+            XCTAssertTrue(item.isHittable, "\(id) must fit without wrapping")
+            XCTAssertEqual(item.frame.midY, post.frame.midY, accuracy: 3)
+        }
+        if device == "iphone" { XCTAssertLessThan(audience.frame.width, 51) }
+        let thumbs = attachmentRow.descendants(matching: .any).matching(identifier: "post-media-open").allElementsBoundByIndex
+        XCTAssertEqual(thumbs.count, 5)
+        for thumb in thumbs { XCTAssertEqual(thumb.frame.midY, thumbs[0].frame.midY, accuracy: 3) }
+        snapshot(app, "\(device)-light-post-composer-composerCompact")
+        if device == "iphone" {
+            attachmentRow.swipeLeft()
+            XCTAssertTrue(thumbs.last?.isHittable == true)
+        }
+        audience.tap()
+        expect(app, "composer-audience-sheet")
+        XCTAssertEqual(element(app, "audience-met").label, "People I’ve met")
+        expect(app, "crosspost-picker")
+        expect(app, "post-crosspost-attachment")
+        XCTAssertFalse(element(app, "crosspost-mode-now").exists)
+        snapshot(app, "\(device)-light-post-composer-composerCompactSheet")
     }
 
     func testPublicDraftShowsWhereItAlsoGoes() {
