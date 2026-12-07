@@ -140,8 +140,7 @@ impl<T: Transport> Client<T> {
         let key = parse_key(recovery_key)?;
         let response = material;
         let bundle = &response["bundle"];
-        let master = unwrap(&bundle["recovery_wrapper"], &key, &bundle["account_id"])
-            .context("invalid_recovery_key")?;
+        let master = unwrap(&bundle["recovery_wrapper"], &key, &bundle["account_id"])?;
         self.unlock(bundle, None, Some(&master))?;
         self.finish_challenge(email, &response["challenge"])?;
         // Outside development the email code released only what the recovery key opens; the

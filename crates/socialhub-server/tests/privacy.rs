@@ -11,6 +11,10 @@ use socialhub_client_core::{contact_model::Edit, media::MemorySource, uid};
 /// `accounts` must be added here (the test fails if the schema has one that is not listed).
 const IDENTITY_COLUMNS: &[(&str, &str)] = &[
     ("accounts", "id"),
+    ("account_devices", "account_id"),
+    ("account_device_gate", "account_id"),
+    ("security_events", "account_id"),
+    ("login_tickets", "account_id"),
     ("audience_epochs", "owner_id"),
     ("chat_media_retirement_recipients", "account_id"),
     ("chat_media_retirements", "owner_id"),

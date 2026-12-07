@@ -372,7 +372,11 @@ export class Client {
     return this.call('POST','/passkeys/enroll',{challenge_id:registration.next.challenge_id,credential:assertion.toJSON(),wrapper,signature:this.sign(proof,true)});
   }
   async passkeyLogin(email) {
-    const options=await this.call('POST','/passkeys/login/options',{email});
+    // Discoverable (docs/specs/login.md): one assertion finds the account, the second has the PRF salt.
+    const start=await this.call('POST','/passkeys/login/options',{});
+    const found=await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(start.options)});
+    if(!found)throw new Error('passkey_cancelled');
+    const options=await this.call('POST','/passkeys/login/discover',{challenge_id:start.challenge_id,credential:found.toJSON()});
     const credential=await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(options.options)});
     const prf=credential.getClientExtensionResults().prf?.results?.first;if(!prf)throw new Error('passkey_prf_unavailable');
     const result=await this.call('POST','/passkeys/login/finish',{challenge_id:options.challenge_id,credential:credential.toJSON()});

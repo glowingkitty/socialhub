@@ -90,6 +90,7 @@ function message(error: unknown) {
     no_recovery_key: "That didn’t work. Check the code and your recovery key.",
     account_not_found: "That didn’t work. Check the code and your recovery key.",
     invalid_recovery_key: "That recovery key isn’t right. Check it and try again.",
+    wrong_recovery_key: "That recovery key isn’t right. Check it and try again.",
     email_already_registered: "An account already uses this email. Log in instead.",
     guest_data_requires_signup: "Sign up in this browser to keep your guest contacts and chats. To log in to a different account, use another browser profile.",
     username_taken: "That username is already taken. Pick another one.",
