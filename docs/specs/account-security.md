@@ -62,6 +62,8 @@ the remaining part of this fix.
 
 ## Re-authentication
 
+(Turning the second step on new devices off also needs it: [login.md](login.md).)
+
 Changing the password, the recovery key or passkey wrappers (`PUT /me/bundle`) and starting a new
 passkey (`POST /passkeys/register/options`) need a **recent re-authentication** of this device:
 otherwise `403 reauthentication_required`. Adding a post-quantum identity to an older account (the

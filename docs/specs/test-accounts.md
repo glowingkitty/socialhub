@@ -61,5 +61,17 @@ Listed in one place, `crates/socialhub-server/permanent-test-accounts.txt` (addr
 credentials). They are always flagged, so always hidden, and never erased by the sweep or by
 `erase-test-account`. Currently: the real-device posting check account (`ipaddevicecheck`).
 
+### TestFlight review demo accounts
+
+`testflight-review@…` (the App Review login: email and password, second step **off**) and
+`testflight-demo@…` (its pre-connected contact "Jamie Demo" with a profile, a public post,
+two "met" posts including an original generated illustration, a 1:1 chat and the small group
+"Sunday Walk"). Both are listed above (hidden, never swept) and carry `accounts.expires_at` =
+creation + 21 days: the worker's maintenance pass erases them then
+(`test_accounts::expire_demo_accounts`, also outside the 24-hour sweep). Recreate them with
+`scripts/staging-review-fixture.sh reset` (password from `SOCIALHUB_APP_REVIEW_PASSWORD` in the
+host's staging env, never in git); `staging_review_fixture expires` prints the dates. The
+earlier two-secret review accounts (`appreview@…`) are erased by `seed`/`reset`.
+
 Development and E2B servers flag nothing by address and do not sweep, so the real-backend tests
 still see each other.

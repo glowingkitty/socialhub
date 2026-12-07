@@ -1,5 +1,9 @@
 # Authentication review and account recovery proposal
 
+> **Update 7 Dec 2026:** the login flow, the per-account second step (email code, authenticator
+> app or off), the account-enumeration fixes and the recovery UI are in [login.md](login.md).
+> Outside development an email code alone now releases only the recovery wrapper.
+
 Status: 2026-11-23. The review findings, the opt-in recovery key and the **email-code gate for
 key material** (Marco agreed to the safer default) are **implemented**. The remaining recovery
 *policy* decisions are listed at the end, awaiting Marco. Related: [security](security-privacy.md#question-6-discussion-history-recovery-and-verification),
@@ -90,17 +94,15 @@ Open before production (not fixed here; each needs a design or product decision)
    address (see "Key material on a new device"). Someone who controls the mailbox, or holds a
    session token (`GET /me` returns the bundle), can still guess offline; OPAQUE (RFC 9807)
    would close that too and is still worth evaluating before launch.
-2. **Account enumeration.** Unknown emails still get `401` from `/auth/challenge` and the
-   passkey login options. With the gate in place a deterministic decoy (fake public keys
-   derived from the address with a server secret) is enough; it needs the same
-   secret-management decision as item 3.
+2. **Account enumeration: fixed 7 Dec 2026** ([login.md](login.md#why-this-order-anti-enumeration)).
 3. **Email-code verifier** is `SHA-256(id‖code)`. A database leak lets someone brute-force the
    live codes. Use an HMAC with a server secret (needs a secret-management decision for staging).
 4. **Sessions and devices: implemented 2026-12-07** (docs/specs/account-security.md). Sessions
    belong to a device; Settings > Security lists devices and signs one or all others out, and
    after a remote sign-out a copied vault can no longer renew with its keys alone. Still open:
    rotating the archive key, audience keys and master after a sign-out (follow-up in that spec).
-5. **OTP second factor** for password-only users (confirmed direction, not designed).
+5. **OTP second factor: implemented 7 Dec 2026** (authenticator app instead of the email code,
+   or off after a warning; [login.md](login.md)).
 
 ## What happens when the password is forgotten
 

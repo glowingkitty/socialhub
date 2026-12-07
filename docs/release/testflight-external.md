@@ -14,15 +14,13 @@ SocialHub is a private social app for staying in touch with people you have met 
 
 ## Beta App Review Notes
 
-Open Log in and enter appreview@socialhub.glowingkitty.com. Enter the password and the six-digit Authenticator code separately, then tap Log in with password. The code is in the Sign-in Required Password field below. In SocialHub, use that code in Authenticator code and use the app password in these notes for Password.
+Tap Log in, enter the email address and password from the Sign-In Information above, and tap Log in with password. No code or second step is needed for this account.
 
-SocialHub is intended for people who have met in person. People can be empty in guest mode or on a fresh account until you connect with someone. In-person QR connecting cannot be tested remotely, so the demo account is already connected to Jamie Demo as someone you have met.
+SocialHub is for people who have met in person. People and Chats are empty on a fresh account until you connect with someone, and in-person QR connecting can't be tested remotely, so this demo account is already connected to Jamie Demo as someone you have met.
 
-Open Jamie Demo, listed as review_contact in some views, from People or Chats to see the profile and sample posts. In Chats, open the direct conversation or the Sunday Walk group and send a message. In Posts, publish a text post and a photo post using the People You've Met audience. Open Events and Spaces to browse the public listings. If chat setup is still adding your device, leave the app open briefly and try again.
+Open Jamie Demo from People or Chats to see the profile and sample posts. In Chats, open the direct conversation or the Sunday Walk group and send a message. In Posts, publish a text post and a photo post with the People You've Met audience. Events and Spaces show public listings. If a chat says it is still adding your device, leave the app open for a moment and try again.
 
-Guest mode is also available without email. Return to the signed-out screen and choose the guest option to try it.
-
-App password: [paste the app password from the encrypted reviewer PDF]
+Guest mode is also available without an account: return to the signed-out screen and choose the guest option.
 
 ## Feedback Email
 
@@ -41,7 +39,7 @@ France is separate. If distributing on the App Store in France, upload the Frenc
 ## App Store Connect checklist
 
 1. Open Apps → SocialHub → TestFlight → External Testing → +. Name the group Friends and click Create.
-2. Open TestFlight → Additional → Test Information. Choose English. Enter Beta App Description and Feedback Email. Complete Beta App Review Contact Information. Under Sign-In Information, select Sign-in Required and enter appreview@socialhub.glowingkitty.com. Enter the six-digit review code from the encrypted reviewer PDF in Password. Paste Beta App Review Notes, replace its App password placeholder with the app password from the PDF, and save. [Apple review authentication guidance](https://developer.apple.com/help/app-review/before-submitting-for-review/complete-review/)
+2. Open TestFlight → Additional → Test Information. Choose English. Enter Beta App Description and Feedback Email. Complete Beta App Review Contact Information. Under Sign-In Information, select **Sign-in required**: **User name** = the review email address, **Password** = the review password (both from the password-protected reviewer PDF). Paste Beta App Review Notes (no credentials in the notes) and save. [Apple review authentication guidance](https://developer.apple.com/help/app-review/before-submitting-for-review/complete-review/)
 3. For the Privacy Policy URL, open Distribution → App Privacy → Privacy Policy → Edit. Enter the URL and save. Use the approved policy before inviting testers. The canonical repository copy is marked draft and contains fields for Marco to confirm. [Apple App Privacy instructions](https://developer.apple.com/help/app-store-connect/manage-app-information/manage-app-privacy/)
 4. If the build shows Missing Compliance, click Manage and complete the encryption questions using the section above.
 5. Under External Testing → Friends → Add Builds, pick the processed platform, version and build, click Add, paste What to Test, then choose Submit Review or Start Testing as shown. Select Automatically notify testers if you want eligible testers notified when review clears.
@@ -51,8 +49,19 @@ France is separate. If distributing on the App Store in France, upload the Frenc
 
 ## Staging operator notes
 
-The TestFlight build uses https://socialhub-api.glowingkitty.com/api. The staging configuration holds the salted PBKDF2-SHA256 verifier in `SOCIALHUB_APP_REVIEW_CODE_HASH` as `salt:digest` (16-byte salt and 32-byte digest, both hex, 600,000 iterations). The separate app password is available only to the fixture device through `SOCIALHUB_APP_REVIEW_PASSWORD`. Generate the review code directly into the encrypted delivery workflow.
+The TestFlight build uses https://socialhub-api.glowingkitty.com/api. The review account
+(`testflight-review@socialhub.glowingkitty.com`) logs in with email and password only: its
+second step on new devices is off ([login spec](../specs/login.md)). Its password lives only in
+the host's staging env as `SOCIALHUB_APP_REVIEW_PASSWORD` (mode 600, never in git, logs or
+Discord in plain text) and reaches Marco in a password-protected PDF, with the PDF password in
+a separate message.
 
-Deploy the server and run `scripts/staging-review-fixture.sh seed` with the staging flag off. The task creates two regular email accounts with paid plans and validated profiles, marks them as permanent synthetic fixtures, closes their discovery and message requests, and starts an enrolled review device that adds new reviewer devices to the existing encrypted chats. Then set `SOCIALHUB_APP_REVIEW_LOGIN=true` in the host's staging configuration and recreate the server using `scripts/staging.sh "$HOME/.config/socialhub-staging/staging.env" deploy server`. Pipe the six-digit review code into `scripts/staging-review-fixture.sh verify` without echoing it to a terminal. The check uses a fresh reviewer session, reads the seeded content, sends in both chats, and checks text and photo posting.
-
-`scripts/staging-review-fixture.sh reset` erases and recreates both fixture accounts and their contents. It invalidates any reviewer sessions and keeps the reviewer credentials. Run it between review sessions. Keep the review device running while Apple may review the build. After review, turn the flag off, recreate the server, and stop the review device with the `review-stop` action in `scripts/staging.sh`.
+`scripts/staging-review-fixture.sh seed` (or `reset`) erases the earlier review accounts,
+creates the review account and its demo contact Jamie Demo (profile, posts, a 1:1 chat and the
+Sunday Walk group, only generated images), hides both from discovery, keeps them out of the
+nightly test cleanup, and sets them to expire 21 days after creation (the worker erases them
+then; run `reset` to recreate). It then starts the review device, which adds new reviewer
+devices to the seeded chats; keep it running while Apple may review. `scripts/staging-review-fixture.sh verify`
+logs in from a fresh device with email and password (and checks that a wrong password is
+refused), reads the seeded content, sends in both chats, and checks text and photo posting.
+After review, stop the device with the `review-stop` action in `scripts/staging.sh`.
