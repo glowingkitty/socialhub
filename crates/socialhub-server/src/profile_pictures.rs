@@ -310,6 +310,16 @@ type OwnedPicture = (
     Option<String>,
 );
 
+type PictureRow = (
+    String,
+    String,
+    Option<DateTime<Utc>>,
+    bool,
+    Vec<String>,
+    String,
+    Option<String>,
+);
+
 type Row = (
     String,
     String,
@@ -437,7 +447,7 @@ type Picture = (
 );
 async fn readable(s: &AppState, id: &str, viewer: Option<&Account>) -> Result<(Viewer, Picture)> {
     opaque_id(id)?;
-    let row: Option<(String, String, Option<DateTime<Utc>>, bool, Vec<String>, String, Option<String>)> = sqlx::query_as(
+    let row: Option<PictureRow> = sqlx::query_as(
         "SELECT account_id, kind, retired_at, encrypted, objects, visibility, check_id FROM profile_pictures WHERE id=$1",
     )
     .bind(id)
