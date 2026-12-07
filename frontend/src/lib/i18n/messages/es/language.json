@@ -1,0 +1,6 @@
+{
+  "label": "Idioma",
+  "system": "Predeterminado del sistema",
+  "systemWithCurrent": "Predeterminado del sistema ({language})",
+  "hint": "Cambia los menús y botones de la app. Las publicaciones y los chats se quedan tal como se escribieron."
+}

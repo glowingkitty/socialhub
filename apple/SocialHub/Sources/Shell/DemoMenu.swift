@@ -300,6 +300,7 @@ struct DemoMenu: View {
             // Cross-posting public posts through the account's Buffer (docs/specs/crossposting.md).
             BufferSettingsView()
         case .appearance:
+            LanguageSettingView()
             ChoiceRow(title: "Appearance", options: DemoSettings.Appearance.allCases.map { ($0, $0.label) },
                       selection: bound.settings.appearance, identifier: "appearance")
             ChoiceRow(title: "Color palette", options: PaletteInfo.all.map { ($0.id, $0.name) },

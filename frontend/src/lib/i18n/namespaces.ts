@@ -1,0 +1,17 @@
+/**
+ * Which message namespaces load when (docs/i18n.md "Namespaces"). Core namespaces load with the
+ * app shell before the first render; a section's namespaces load before it first shows (and the
+ * first section's before the first render). Anything else loads on first use or when idle.
+ * A new namespace needs an entry here only if it should load early.
+ */
+export const CORE_NAMESPACES: readonly string[] = ["common", "language", "shell", "settings", "onboarding", "errors", "notifications", "a11y"];
+
+export const SECTION_NAMESPACES: Readonly<Record<string, readonly string[]>> = {
+  people: ["people", "requests", "profile"],
+  add_contact: ["addContact", "verification", "people"],
+  posts: ["posts", "composer", "moderation"],
+  events: ["events", "places"],
+  spaces: ["spaces", "events", "places"],
+  chats: ["chats", "groups", "calls"],
+  profile: ["profile", "interests", "story", "posts"],
+};

@@ -16,6 +16,7 @@ import { captureInviteLink } from "#lib/invite-link";
 import { captureProfileLink } from "#lib/profile-link";
 import { captureGroupInvite } from "#lib/group-invite";
 import App from "./App";
+import { initI18n, useLanguage } from "#lib/i18n";
 import { installPinchNavigation } from "#lib/pinch-navigation";
 import RenderBoundary from "./RenderBoundary";
 import { REAL_BACKEND } from "#lib/backend/mode";
@@ -33,6 +34,15 @@ captureProfileLink();
 captureGroupInvite();
 if (REAL_BACKEND) captureConnectionScan();
 
+/** Re-renders the whole app when the UI language changes (Settings → Appearance → Language). */
+function LanguageRoot() {
+  useLanguage();
+  return <App />;
+}
+
+// The UI language (docs/i18n.md) loads before anything renders or builds demo text.
+await initI18n();
+
 // Restore fictional browser-local data before the first frame. This is not a
 // production client, authentication bootstrap, or shared-core WASM integration.
 initDemo();
@@ -42,4 +52,4 @@ installPinchNavigation();
 // Hidden test build only (VITE_BACKEND_MODE=real): start the WASM core worker. The constant is
 // false in the public demo, where `socialhub-real-entry` is an empty stub (vite.config.ts).
 if (REAL_BACKEND) void startRealBackend();
-createRoot(document.getElementById("root")!).render(<RenderBoundary><App /></RenderBoundary>);
+createRoot(document.getElementById("root")!).render(<RenderBoundary><LanguageRoot /></RenderBoundary>);

@@ -39,6 +39,7 @@ import { demo, ui, personById, notify, resetDemo, saveDemo, runToastAction } fro
 import { profileVisit, startProfileVisit } from "#lib/profile-share";
 import { palettes } from "#lib/palettes";
 import { appearance, appearanceOptions, setAppearance } from "#lib/appearance";
+import LanguageSetting from "./LanguageSetting";
 import {
   demoSettings,
   populationOptions,
@@ -928,6 +929,7 @@ export default function AppShell({
                 {
                   id: "appearance", label: "Appearance", icon: "appearance",
                   content: <>
+              <LanguageSetting />
               <label className={["sc-appshell"].filter(Boolean).join(" ")}>
                 {"Appearance"}
                 <select

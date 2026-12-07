@@ -164,8 +164,10 @@ struct SocialHubApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environment(model)
+            LanguageRoot {
+                RootView()
+            }
+            .environment(model)
         }
         #if os(macOS)
         .defaultSize(width: 1180, height: 820)

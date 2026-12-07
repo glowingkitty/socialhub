@@ -1,0 +1,6 @@
+{
+  "label": "Langue",
+  "system": "Langue du système",
+  "systemWithCurrent": "Langue du système ({language})",
+  "hint": "Change les menus et les boutons de l’app. Les publications et les discussions restent telles qu’elles ont été écrites."
+}
