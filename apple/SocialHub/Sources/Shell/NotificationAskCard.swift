@@ -15,15 +15,15 @@ struct NotificationAskLayer: View {
     private var flow: NotificationAskFlow { NotificationAskFlow.shared }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
+        ZStack(alignment: .top) {
             if let shown = flow.shown {
                 NotificationAskCard(shown: shown,
                                     turnOn: { animate(reduced, Motion.small(reduced:)) { flow.turnOn() } },
                                     notNow: { animate(reduced, Motion.small(reduced:)) { flow.notNow() } })
-                    .transition(reduced ? .opacity : .move(edge: .bottom).combined(with: .opacity))
+                    .transition(reduced ? .opacity : .move(edge: .top).combined(with: .opacity))
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(Motion.small(reduced: reduced), value: flow.shown)
     }
 }
@@ -37,8 +37,8 @@ struct NotificationAskCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
-                Image(systemName: "bell.fill")
-                    .font(.system(size: 18, weight: .semibold))
+                Image(systemName: "bell")
+                    .font(.system(size: 17, weight: .medium))
                     .foregroundStyle(theme.accent)
                     .frame(width: 40, height: 40)
                     .background(Circle().fill(theme.accentSoft))
@@ -63,8 +63,10 @@ struct NotificationAskCard: View {
                     Text(NotificationAsk.notNow)
                         .font(.lexend(14, .semibold))
                         .foregroundStyle(theme.ink)
-                        .padding(.horizontal, 16)
+                        .padding(.horizontal, 18)
                         .frame(minHeight: 44)
+                        .background(Capsule().fill(theme.surface))
+                        .overlay(Capsule().strokeBorder(theme.line, lineWidth: 1))
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.pressableFlat)
@@ -103,9 +105,11 @@ struct NotificationsOffBanner: View {
     var body: some View {
         if flow.bannerVisible {
             HStack(spacing: 8) {
-                Image(systemName: "bell.slash.fill")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(theme.muted)
+                Image(systemName: "bell")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(theme.accent)
+                    .frame(width: 32, height: 32)
+                    .background(Circle().fill(theme.surface))
                     .accessibilityHidden(true)
                 Text(NotificationAsk.bannerText)
                     .font(.lexend(13))
@@ -115,11 +119,11 @@ struct NotificationsOffBanner: View {
                 Spacer(minLength: 4)
                 Button { flow.bannerTurnOn() } label: {
                     Text(NotificationAsk.bannerAction)
-                        .font(.lexend(12.8, .bold))
-                        .foregroundStyle(theme.accent)
-                        .padding(.horizontal, 12)
+                        .font(.lexend(13.6, .bold))
+                        .foregroundStyle(theme.inverse)
+                        .padding(.horizontal, 14)
                         .frame(minHeight: 36)
-                        .background(Capsule().fill(theme.accentSoft))
+                        .background(Capsule().fill(theme.accent))
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
@@ -128,7 +132,6 @@ struct NotificationsOffBanner: View {
                 Button { animate(reduced, Motion.small(reduced:)) { flow.closeBanner() } } label: {
                     Text("×").font(.lexendFixed(18)).foregroundStyle(theme.muted)
                         .frame(width: 32, height: 32)
-                        .background(Circle().fill(theme.surfaceSoft))
                         .frame(width: 44, height: 44)
                         .contentShape(Circle())
                 }
@@ -136,9 +139,8 @@ struct NotificationsOffBanner: View {
                 .accessibilityLabel("Close")
                 .accessibilityIdentifier("notifications-off-close")
             }
-            .padding(.leading, 14).padding(.trailing, 2).padding(.vertical, 4)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surface))
-            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(theme.line, lineWidth: 1))
+            .padding(.leading, 10).padding(.trailing, 2).padding(.vertical, 4)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.accentSoft))
             .padding(.bottom, 14)
             .transition(.opacity)
             .accessibilityElement(children: .contain)

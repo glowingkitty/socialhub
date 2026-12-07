@@ -2995,9 +2995,10 @@ permission:state:)`, `banner(permission:state:)`, wording and the per-device sta
 `socialhub.notificationAsk.v1` (same JSON as the web's localStorage). App
 `App/NotificationAskFlow.swift` maps `UNAuthorizationStatus` (authorized/provisional/ephemeral →
 granted, notDetermined → default, denied → denied), runs the moments and the buttons;
-`Shell/NotificationAskCard.swift` draws the card (floating above the tab bar, above a toast shown at
-the same time; bell, title, body, "Not now" and the accent primary) and the Chats banner
-("Notifications are off. You won’t hear about new messages.", Turn on, ×) under the list heading.
+`Shell/NotificationAskCard.swift` draws the card (floating at the top like the web's; outlined bell
+in an accent-soft circle, title, body, "Not now" as a light pill and the accent primary) and the
+Chats banner (accent-soft strip: bell in a light circle, "Notifications are off. You won’t hear
+about new messages.", filled "Turn on", ×) under the list heading.
 Moments: `message` when a chat opens that shows a message from someone else (`ChatScreen`
 onAppear / chat switch) or when you send (text, sticker, file, media, voice); `post` in
 `PostComposerModel.finished` (published or held, every path); `event` after creating one
@@ -3011,10 +3012,11 @@ the flow only with `-SHNotificationAsk <permission>` (`-SHNotificationAskState <
 Remaining differences:
 - Allowed (spec): "Turn on in Settings" opens the system settings; the web opens its own Settings
   → Notifications and reminders.
-- Pending comparison: the web card (`NotificationAskCard`) and Chats banner were not on
-  origin/main when this was written; layout, icon and spacing are to be checked against the web
-  states `notification-ask-explain`, `-remind`, `-banner` once they exist in
-  `frontend/scripts/apple-reference.mjs` (to be added on the web side). Wording is the spec's.
+- Parity pass (7 Dec 2026) against the web `NotificationAskCard`/`NotificationAskBanner` proof:
+  the Apple card moved to the top, "Not now" became a light pill, the bell is outlined and the
+  banner got the web's accent-soft strip and filled "Turn on". Reference states
+  `notification-ask-explain`, `-remind`, `-banner` are in `frontend/scripts/apple-reference.mjs`.
+  Web cards appear only after the page was used (`userActivation`): an allowed web-only detail.
 - Watch: no card (the Watch follows the phone's permission).
 
 ## Clear chat for everyone (6 Dec 2026)

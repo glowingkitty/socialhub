@@ -770,6 +770,13 @@ STATES.push(
     measure: [".post-composer", ".post-composer textarea", ".composer-restriction", ".composer-media-preview[data-flagged]",
       ".composer-tile-flag-remove", ".composer-flag-note", ".composer-paid", ".composer-paid button", ".composer-submit", ...statementMeasure],
   })),
+  // Asking for notification permission in context (NotificationAskUITests; docs/specs/notification-permission.md).
+  { id: "notification-ask-explain", path: "/dev/preview/NotificationAskCard", query: { chrome: "0" }, devices: guestSocialDevices,
+    explicit: true, measure: [".notification-ask"] },
+  { id: "notification-ask-remind", path: "/dev/preview/NotificationAskCard", query: { chrome: "0", variant: "remind" },
+    devices: guestSocialDevices, explicit: true, measure: [".notification-ask"] },
+  { id: "notification-ask-banner", path: "/dev/preview/NotificationAskBanner", query: { chrome: "0" }, devices: guestSocialDevices,
+    explicit: true, measure: [".notification-ask-banner"] },
   // "Also post to…" through Buffer (CrosspostUITests; synthetic channels, crosspost-preview.ts).
   ...["crosspostPicker", "crosspostPublic", "crosspostPrivate"].map((variant) => ({
     id: `post-composer-${variant}`, path: "/dev/preview/PostComposer", query: { chrome: "0", variant },
