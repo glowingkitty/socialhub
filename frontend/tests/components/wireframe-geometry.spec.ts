@@ -101,7 +101,9 @@ for(const screen of [
  // People: the demo's request cards sit above the grid (docs/specs/invite-links.md); the reference is the grid without them.
  if(screen.route==='people'){for(const name of ['Amina','Sofia','Ellie']){await page.getByRole('button',{name:`Reject ${name}`,exact:true}).click();}await expect(page.getByTestId('request-card')).toHaveCount(0);
   // …and the demo message request (docs/specs/message-requests.md).
-  await page.getByRole('button',{name:'Decline message request from spokeandsteel.cc',exact:true}).click();await page.reload();await expect(page.getByTestId('request-card')).toHaveCount(0);await expect(page.getByTestId('message-request-card')).toHaveCount(0);}
+  await page.getByRole('button',{name:'Decline message request from spokeandsteel.cc',exact:true}).click();
+  // The decline is stored once the card has left (its status line says so); reloading earlier raced it.
+  await expect(page.getByText('Declined spokeandsteel.cc. You can undo this in Settings.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByTestId('request-card')).toHaveCount(0);await expect(page.getByTestId('message-request-card')).toHaveCount(0);}
  await geometry(page.locator(screen.selector).first(),screen.box);await healthy(page);await screenshot(page,`${screen.route}-phone-390x812`);
 });
 test('desktop profile route retains People master list and original right-panel geometry',async({page},info)=>{
