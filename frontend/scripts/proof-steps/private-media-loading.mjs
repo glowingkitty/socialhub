@@ -10,7 +10,9 @@ export default async function steps(page, { caption, checkpoint }) {
     ["connectedPrivateLoading", "A connection's newer private picture is on its way: loading, not their public picture."],
   ]) {
     caption(text);
-    await page.goto(`/dev/preview/ProfileHeader?chrome=0&variant=${variant}`);
+    const url = new URL(`/dev/preview/ProfileHeader?chrome=0&variant=${variant}`, page.url());
+    url.searchParams.set("theme", new URL(page.url()).searchParams.get("theme") ?? "light");
+    await page.goto(url.href);
     await expect(page.locator('img.portrait[data-loading="private"]')).toBeVisible();
     await expect(page.locator('.header-bg[data-loading="private"]')).toBeVisible();
     await page.waitForTimeout(1600);
