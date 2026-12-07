@@ -43,7 +43,8 @@ Background Assets: no prompt, no user action, also on mobile data. Only while do
 ## C. Voice messages
 - The **sender's** native device transcribes right after recording and sends the transcript
   end-to-end encrypted inside the same message as the audio. No editing step.
-- Bubble: waveform, duration, transcript below (first lines, tap to expand).
+- Bubble: waveform, duration, transcript below: the first **two lines** (Marco, 7 Dec 2026), and
+  "Show more" (then "Show less") only when it is longer. Web, iPhone, iPad, Mac and Watch alike.
 - The receiver's native device transcribes only as a fallback when a transcript is missing.
 - Web: no transcription; under a voice message without a transcript, small text such as
   "Open the app to transcribe".

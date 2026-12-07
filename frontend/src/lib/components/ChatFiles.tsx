@@ -5,7 +5,7 @@
  * part grows smoothly and which can be dragged or tapped to seek (also arrow keys), the time, and
  * the playback speed (1×, 1.5×, 2×). One plays at a time; when one ends, the next voice message
  * from the same sender plays by itself (`voice-playback.ts`, like Telegram). Under it, the first
- * line of the transcript made on a device with the app, with "Show more"; without one, "Open the
+ * two lines of the transcript made on a device with the app, with "Show more" when it is longer; without one, "Open the
  * app to transcribe": the browser's speech recognition would send the audio away, so the web
  * never transcribes (docs/specs/voice-transcription.md).
  * Files: an icon for the type, the name, the size and Download; a PDF opens in the full-screen
@@ -162,7 +162,7 @@ export function Voice({ chat, message, index, item }: { chat: Conversation; mess
   );
 }
 
-/** The first line of the transcript; "Show more" opens all of it (docs/specs/voice-transcription.md). */
+/** The first two lines of the transcript; "Show more" opens all of it when it is longer (docs/specs/voice-transcription.md). */
 function Transcript({ text, lang }: { text: string; lang?: string }) {
   const [open, setOpen] = useState(false);
   const [long, setLong] = useState(false);
@@ -170,7 +170,7 @@ function Transcript({ text, lang }: { text: string; lang?: string }) {
   useEffect(() => {
     const element = body.current;
     if (!element || open) return;
-    const measure = () => setLong(element.scrollWidth > element.clientWidth + 1 || /\n/.test(text.trim()));
+    const measure = () => setLong(element.scrollHeight > element.clientHeight + 1);
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);

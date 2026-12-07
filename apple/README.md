@@ -205,6 +205,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Voice message transcript shows two lines in the bubble (7 Dec 2026, Marco), "Show more" only
+  when longer (app `VoiceMessageView`, Watch `WatchVoiceTranscript`; web `chat-voice-playback.spec.ts`).
+  `TranscriptionUITests.testReceivedVoiceMessageWithoutTranscriptIsTranscribedAutomatically` now
+  also checks that a short transcript has no Show more. Files syntax-checked only.
 - Voice message previews in the chat list (7 Dec 2026, Marco; docs/specs/voice-transcription.md
   "Previews", mirrors web `chat-list-voice-preview.spec.ts` and `voice-preview.spec.ts`). Rows
   (iPhone, iPad, Mac, Watch) show "🎤 0:07 · <transcript>" for sent and received voice messages,

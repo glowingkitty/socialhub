@@ -116,6 +116,9 @@ struct VoiceMessageView: View {
     @State private var loading = false
     @State private var expired = false
     @State private var showAll = false
+    /// The transcript's height as shown (two lines) and in full, for Show more.
+    @State private var shownHeight: CGFloat = 0
+    @State private var fullHeight: CGFloat = 0
     @State private var finish = VoicePlayerFinish()
     private let tick = Timer.publish(every: 0.1, on: .main, in: .common).autoconnect()
     private var playback: VoicePlaybackModel { VoicePlaybackModel.shared }
@@ -227,23 +230,25 @@ struct VoiceMessageView: View {
         .accessibilityIdentifier("voice-waveform")
     }
 
-    /// The first line of the transcript; Show more opens all of it (web `Transcript` in
-    /// ChatFiles.tsx). Show more only when there is more than one line.
+    /// The first two lines of the transcript (Marco, 7 Dec 2026); Show more opens all of it, only
+    /// when it is longer than two lines (web `Transcript` in ChatFiles.tsx).
     @ViewBuilder private var transcript: some View {
         if let text = model.transcript(for: message, index: index)?.text {
-            ViewThatFits(in: .horizontal) {
-                // Fits on one line: no button.
-                if !text.contains(where: \.isNewline) {
-                    Text(text).font(.lexend(13.6)).foregroundStyle(theme.ink).lineLimit(1).fixedSize()
-                        .textSelection(.enabled)
-                        .accessibilityIdentifier("voice-transcript")
-                }
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(showAll ? text : VoiceTranscript(text: text).firstLine).font(.lexend(13.6)).foregroundStyle(theme.ink)
-                        .lineLimit(showAll ? nil : 1).truncationMode(.tail)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .textSelection(.enabled)
-                        .accessibilityIdentifier("voice-transcript")
+            let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(trimmed).font(.lexend(13.6)).foregroundStyle(theme.ink)
+                    .lineLimit(showAll ? nil : 2).truncationMode(.tail)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
+                    // The whole text at the same width, never shown: is there more than two lines?
+                    .overlay(alignment: .topLeading) {
+                        Text(trimmed).font(.lexend(13.6)).fixedSize(horizontal: false, vertical: true).hidden()
+                            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+                            .accessibilityHidden(true)
+                    }
+                    .accessibilityIdentifier("voice-transcript")
+                if showAll || fullHeight > shownHeight + 1 {
                     Button(showAll ? "Show less" : "Show more") { withAnimation(.easeInOut(duration: 0.2)) { showAll.toggle() } }
                         .font(.lexend(12.8, .bold)).foregroundStyle(theme.accent)
                         .buttonStyle(.pressableFlat)

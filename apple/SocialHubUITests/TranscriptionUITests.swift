@@ -44,6 +44,8 @@ final class TranscriptionUITests: SocialHubUITestCase {
         let received = transcripts(app).matching(NSPredicate(format: "label == %@", receivedText)).firstMatch
         waitFor(received, timeout: 30)
         XCTAssertFalse(app.buttons["voice-transcribe"].exists)
+        // Up to two lines show in full (Marco, 7 Dec 2026): a short transcript has no Show more.
+        XCTAssertFalse(app.buttons["voice-transcript-more"].exists)
     }
 
     func testWhileTheModelDownloadsTheBubbleShowsProgress() {

@@ -203,10 +203,4 @@ public struct VoiceTranscript: Codable, Hashable, Sendable {
     /// BCP 47 language tag when known.
     public var lang: String?
     public init(text: String, lang: String? = nil) { self.text = text; self.lang = lang }
-
-    /// The bubble shows the first line; "Show more" expands the rest.
-    public var firstLine: String {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.split(whereSeparator: \.isNewline).first.map(String.init) ?? trimmed
-    }
 }
