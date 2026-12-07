@@ -149,7 +149,9 @@ export function ChatMessageActions({ message, checked, onSelect, onReply, onCopy
         onClick={() => mine ? onReact(emoji) : onDialog("reaction", emoji)}>{emoji} {people.length}</button>)}
     </div>}
     {menu && target.current && <FocusMenu label="Message actions" className="chat-message-menu" opener={row.current}
-      messageAnchor={{ bubble: target.current, own: message.authorId === "me", media: !!message.media?.some(item => item.kind === "image" || item.kind === "video") }}
+      messageAnchor={{ bubble: target.current, own: message.authorId === "me",
+        media: !!message.media?.some(item => item.kind === "image" || item.kind === "video"),
+        status: unsent ? row.current?.querySelector<HTMLElement>(".message-status") : null }}
       onClose={() => setMenu(false)}>
       {(close) => <>
         {!unsent && !message.deleted && <div className="focus-menu-reactions chat-quick-reactions" role="group" aria-label="React">

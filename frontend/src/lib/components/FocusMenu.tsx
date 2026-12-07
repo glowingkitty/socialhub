@@ -21,7 +21,7 @@ interface Props {
   /** Focus goes back here when the menu closes. */
   opener?: HTMLElement | null;
   /** A chat message remains in its original row while the menu follows its bubble. */
-  messageAnchor?: { bubble: HTMLElement; own: boolean; media: boolean };
+  messageAnchor?: { bubble: HTMLElement; own: boolean; media: boolean; status?: HTMLElement | null };
   onClose: () => void;
   className?: string;
   /** Called with `close`: `close(after)` runs `after` at once (keeping the user gesture) and animates out. */
@@ -59,7 +59,7 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
     function place() {
       const { offsetWidth: width, offsetHeight: height } = node;
       if (messageAnchor) {
-        const { bubble, own, media } = messageAnchor;
+        const { bubble, own, media, status } = messageAnchor;
         const rect = bubble.getBoundingClientRect();
         const viewport = window.visualViewport;
         const topEdge = (viewport?.offsetTop ?? 0) + 8;
@@ -67,7 +67,7 @@ export default function FocusMenu({ label, anchor, opener, messageAnchor, onClos
         const rightEdge = innerWidth - 8;
         const side = own ? rect.left - width + 10 : rect.right - 10;
         const beside = media && side >= 8 && side + width <= rightEdge;
-        const below = rect.bottom + 6;
+        const below = Math.max(rect.bottom, status?.getBoundingClientRect().bottom ?? 0) + 6;
         const above = rect.top - height - 6;
         const top = beside ? rect.top : below + height <= bottomEdge ? below : above >= topEdge ? above : bottomEdge - height;
         const left = beside ? side : own ? rect.right - width : rect.left;

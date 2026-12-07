@@ -29,7 +29,13 @@ for (const state of ["failed", "sending"]) {
       });
     });
     await row.press("Shift+F10");
-    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    const action = page.getByRole("button", { name: "Delete", exact: true });
+    const status = await row.locator(".message-status").boundingBox();
+    const menu = await page.getByRole("dialog", { name: "Message actions" }).locator(".focus-menu-panel").boundingBox();
+    expect(status).not.toBeNull();
+    expect(menu).not.toBeNull();
+    expect(menu!.y).toBeGreaterThanOrEqual(status!.y + status!.height);
+    await action.click();
     await expect(page.locator("body")).toHaveAttribute("data-action", "delete:");
   });
 }

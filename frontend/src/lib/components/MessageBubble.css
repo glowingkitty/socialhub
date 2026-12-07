@@ -170,5 +170,6 @@
 
 [data-component="MessageBubble"].deleted-message {
   font-style: italic;
+  font-synthesis: style;
   opacity: 0.75;
 }

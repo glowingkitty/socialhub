@@ -303,4 +303,5 @@ time[data-component="ChatListItem"] {
 
 [data-component="ChatListItem"].excerpt.deleted {
   font-style: italic;
+  font-synthesis: style;
 }
