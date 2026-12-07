@@ -20,6 +20,9 @@ struct MapPlace: Identifiable, Hashable {
     let id: String
     let title: String
     let point: GeoPoint
+    /// An event whose address only attendees see: the area circle's radius around `point` (its
+    /// randomly offset centre). No "open in Maps" for it (web CommunityLeaflet `event-area-circle`).
+    var radiusM: Double? = nil
 }
 
 enum CommunityMapMode {
@@ -89,6 +92,11 @@ struct CommunityMap: View {
         let singles = markers.filter { !$0.isCluster }
         let bubbles = markers.filter { $0.isCluster }
         return Map(position: $position, interactionModes: interactionModes) {
+            ForEach(places.filter { $0.radiusM != nil }) { place in
+                MapCircle(center: place.point.mapCoordinate, radius: place.radiusM ?? 0)
+                    .foregroundStyle(theme.accent.opacity(0.12))
+                    .stroke(theme.accent, style: StrokeStyle(lineWidth: 2, dash: [6, 5]))
+            }
             ForEach(singles) { marker in
                 let name = titles[marker.memberIds[0]] ?? ""
                 Annotation(name, coordinate: marker.center.mapCoordinate, anchor: PlacePinMarker.anchor) {
@@ -174,6 +182,13 @@ struct CommunityMap: View {
         guard size.width > 0, size.height > 0, fitted?.places != places || fitted?.center != center else { return }
         let animated = fitted != nil && !reduced
         fitted = (places, center)
+        // A single area: the whole circle in view (web fits the circle's bounds).
+        if places.count == 1, let radius = places[0].radiusM {
+            let region = MKCoordinateRegion(center: places[0].point.mapCoordinate,
+                                            latitudinalMeters: radius * 2.6, longitudinalMeters: radius * 2.6)
+            if animated { withAnimation(Motion.page) { position = .region(region) } } else { position = .region(region) }
+            return
+        }
         let focus = MapClustering.focus(places.map(\.point), around: center)
         let target = MapClustering.fit(focus, width: Double(size.width), height: Double(size.height), padding: padding)
         viewport = target
@@ -206,7 +221,7 @@ struct CommunityMap: View {
     }
 
     private func openInMaps() {
-        guard let place = places.first else { return }
+        guard let place = places.first, place.radiusM == nil else { return }
         let query = place.title.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? ""
         if let url = URL(string: "https://maps.apple.com/?ll=\(place.point.latitude),\(place.point.longitude)&q=\(query)") {
             openURL(url)

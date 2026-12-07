@@ -119,21 +119,42 @@ extension LiveSession {
         guard phase == .signedIn else { throw CoreError.accountRequired }
         let result = try await call(status == nil ? "event_leave" : "event_rsvp",
                                     status.map { ["id": .string(id), "status": .string($0.rawValue)] } ?? ["id": .string(id)])
+        try await applyRsvp(id, result)
+    }
+
+    /// Sign up ("going") with the event's form; the core seals the answers to the host (web
+    /// real.ts `events.signup`).
+    public func signup(_ id: String, answers: [String: String]) async throws {
+        guard phase == .signedIn else { throw CoreError.accountRequired }
+        let result = try await call("event_signup", ["id": .string(id), "answers": .object(answers.mapValues { .string($0) })])
+        try await applyRsvp(id, result)
+    }
+
+    /// The new RSVP state onto the shown event; an answer that changes who sees the address
+    /// reloads the event so the place matches (web real.ts `applyRsvp`).
+    func applyRsvp(_ id: String, _ result: JSONValue) async throws {
         guard let index = events?.firstIndex(where: { $0.id == id }) else { return }
         let rsvp = ItemViews.rsvp(["rsvp": result], person: itemPerson)
         events?[index].rsvp = rsvp
-        events?[index].going = rsvp.mine == .going
+        events?[index].going = rsvp.mine == .going && rsvp.approval != .pending && rsvp.approval != .declined
         onChange?()
+        if events?[index].body?.place?.visibility == .attendees && events?[index].own != true {
+            _ = try? await event(id)
+        }
     }
 
-    /// The host's list: who answered going or interested.
+    /// The host's list: going (also sign-ups waiting or declined) and interested, with each
+    /// sign-up's answers opened on this device.
     public func attendees(_ id: String) async throws -> [ItemAttendee] {
         let result = try await call("event_attendees", ["id": .string(id)])
-        return (result["attendees"].array ?? []).compactMap { a in
-            guard let account = a["id"].text, let status = a["status"].string.flatMap(RsvpStatus.init(rawValue:)) else { return nil }
-            let person = itemPerson(account, a["username"].string ?? "")
-            return ItemAttendee(id: person.id, name: person.name, status: status)
-        }
+        return (result["attendees"].array ?? []).compactMap { ItemViews.attendee($0, person: itemPerson) }
+    }
+
+    /// The host accepts or declines a sign-up (`person`: the app's person id).
+    public func decideSignup(_ id: String, person: String, accepted: Bool) async throws {
+        let account = person.hasPrefix(LiveMirror.personPrefix) ? String(person.dropFirst(LiveMirror.personPrefix.count)) : person
+        _ = try await call("event_decide", ["id": .string(id), "account": .string(account), "decision": .string(accepted ? "accepted" : "declined")])
+        try? await refreshEvents()
     }
 
     /// The event's calendar file, written by the core: `(ics, filename)`.

@@ -173,6 +173,87 @@ final class ItemsTests: XCTestCase {
 
     // MARK: Demo on this device
 
+    func testHiddenAddressesMapToTheAreaCircle() throws {
+        let hidden: JSONValue = ["visibility": "attendees", "hidden": true,
+                                 "area": ["lat_e6": 52_540_000, "lon_e6": 13_412_000, "radius_m": 500]]
+        let event = try XCTUnwrap(ItemViews.event(Self.coreEvent(place: hidden), ownId: nil, hostPerson: "p2", timeZone: berlin,
+                                                  person: ItemPerson.init(id:name:)))
+        XCTAssertEqual(event.addressHidden, true)
+        XCTAssertEqual(event.address, "")
+        XCTAssertEqual(event.venue, "")
+        XCTAssertEqual(event.area, EventAreaCircle(latitude: 52.54, longitude: 13.412, radiusM: 500))
+        XCTAssertEqual(event.latitude, 52.54, "the pin sits on the circle's centre, never the real place")
+        XCTAssertEqual(ItemCopy.hiddenAddress(event.rsvp), "The exact address is shown to people who sign up.")
+        // An attendee sees the exact place (merged and checked by the core).
+        let seen: JSONValue = ["address": "Kastanienallee 12", "label": "Hinterhof", "lat_e6": 52_538_100, "lon_e6": 13_410_200,
+                               "visibility": "attendees", "area": ["lat_e6": 52_540_000, "lon_e6": 13_412_000, "radius_m": 500]]
+        let attendee = try XCTUnwrap(ItemViews.event(Self.coreEvent(mine: "going", place: seen), ownId: nil, hostPerson: "p2",
+                                                     person: ItemPerson.init(id:name:)))
+        XCTAssertNil(attendee.addressHidden)
+        XCTAssertEqual(attendee.address, "Kastanienallee 12")
+        XCTAssertEqual(attendee.latitude, 52.5381)
+        // Saving never sends the circle or the hidden flag back.
+        let encoded = ItemViews.json(try XCTUnwrap(attendee.body?.place))
+        XCTAssertEqual(encoded["visibility"], "attendees")
+        XCTAssertEqual(encoded["area"], .null)
+        XCTAssertEqual(encoded["hidden"], .null)
+    }
+
+    func testSignupsWaitForTheHostAndCheckTheForm() throws {
+        var view = Self.coreEvent(mine: "going")
+        view["rsvp"]["approval"] = "pending"
+        view["rsvp"]["pending"] = 2
+        let event = try XCTUnwrap(ItemViews.event(view, ownId: nil, hostPerson: "p2", person: ItemPerson.init(id:name:)))
+        XCTAssertEqual(event.rsvp?.approval, .pending)
+        XCTAssertEqual(event.rsvp?.pending, 2)
+        XCTAssertFalse(event.going, "a sign-up waiting for the host is not going yet")
+        XCTAssertEqual(ItemCopy.hiddenAddress(event.rsvp), "You’ll see the exact address once the host accepts your sign-up.")
+        XCTAssertEqual(ItemCopy.seeWhoIsComing(pending: 2), "See who’s coming (2 waiting)")
+        XCTAssertEqual(ItemCopy.notice(.signup, title: "Picnic"), "Someone asked to join Picnic.")
+        XCTAssertEqual(ItemCopy.message("422: answers_required"), "Answer the required questions.")
+
+        let questions = [SignupQuestion(id: "q1", text: "Allergies?", required: true), SignupQuestion(id: "q2", text: "Bringing?", required: false)]
+        XCTAssertEqual(ItemValidation.checkAnswers(questions, [:]), "answers_required")
+        XCTAssertEqual(ItemValidation.checkAnswers(questions, ["q1": "  "]), "answers_required")
+        XCTAssertNil(ItemValidation.checkAnswers(questions, ["q1": "None"]))
+        XCTAssertEqual(ItemValidation.checkAnswers(questions, ["q1": String(repeating: "a", count: 1001)]), "answer_too_long")
+        XCTAssertEqual(ItemValidation.questionId(questions), "q3")
+        XCTAssertEqual(ItemValidation.questionId([SignupQuestion(id: "q2", text: "x", required: true)]), "q3")
+
+        let attendee = try XCTUnwrap(ItemViews.attendee(["id": "p4", "username": "lea", "status": "going", "approval": "pending",
+                                                         "answers": ["q1": "None"]], person: ItemPerson.init(id:name:)))
+        XCTAssertEqual(attendee, ItemAttendee(id: "p4", name: "lea", status: .going, approval: .pending, answers: ["q1": "None"]))
+        let plain = try XCTUnwrap(ItemViews.attendee(["id": "p5", "username": "kim", "status": "going", "approval": "none"],
+                                                      person: ItemPerson.init(id:name:)))
+        XCTAssertNil(plain.approval)
+
+        var body = EventBody(title: "Party", text: "", startsAt: "2030-12-05T20:00:00+01:00", endsAt: "2030-12-06T02:00:00+01:00",
+                             timezone: "Europe/Berlin", place: EventPlace(address: "Kastanienallee 12", visibility: .attendees),
+                             signup: EventSignup(approval: true, questions: [SignupQuestion(id: "q1", text: " ", required: true)]))
+        XCTAssertThrowsError(try ItemValidation.check(body, audience: .everyone, invitees: [])) {
+            XCTAssertEqual(($0 as? ItemValidationError)?.code, "question_required")
+        }
+        body.signup?.questions = questions
+        XCTAssertNoThrow(try ItemValidation.check(body, audience: .everyone, invitees: []))
+        let json = ItemViews.json(body)
+        XCTAssertEqual(json["signup"]["approval"], true)
+        XCTAssertEqual(json["signup"]["questions"][0]["required"], true)
+        XCTAssertEqual(json["place"]["visibility"], "attendees")
+
+        // The demo: an approval event's sign-up waits; leaving withdraws it.
+        var state = DemoState(fixtures: try SocialHubKitTests.fixtures())
+        state.events = []
+        let id = try ItemFixtures.saveEvent(body, audience: .everyone, invitees: [], cover: nil, keepCover: false, id: nil, meId: "me", in: &state)
+        XCTAssertThrowsError(try ItemFixtures.signup(id, answers: [:], in: &state))
+        try ItemFixtures.signup(id, answers: ["q1": "None"], in: &state)
+        XCTAssertEqual(state.events[0].rsvp?.approval, .pending)
+        XCTAssertEqual(state.events[0].rsvp?.going, 0)
+        XCTAssertFalse(state.events[0].going)
+        ItemFixtures.rsvp(id, status: nil, in: &state)
+        XCTAssertNil(state.events[0].rsvp?.approval)
+        XCTAssertEqual(state.events[0].rsvp?.going, 0)
+    }
+
     func testDemoEventsAndProjectsAreSavedInTheState() throws {
         var state = DemoState(fixtures: try SocialHubKitTests.fixtures())
         state.events = []
@@ -257,6 +338,25 @@ final class ItemsLiveTests: XCTestCase {
         try await live.reportItem("ev1", reason: "spam", note: "")
         XCTAssertEqual(bridge.args(of: "report")?["kind"], "post")
         XCTAssertTrue(live.events?.isEmpty ?? false, "a reported event is hidden for the reporter")
+    }
+
+    func testLiveSignupSendsAnswersAndTheHostDecides() async throws {
+        let bridge = FakeBridge()
+        bridge.items = [Self.coreEvent()]
+        bridge.rsvpResult = ["going": 3, "interested": 1, "mine": "going", "approval": "pending", "connections_going": []]
+        bridge.attendeeList = [["id": "p4", "username": "lea", "status": "going", "approval": "pending", "answers": ["q1": "None"]]]
+        let live = try await signedIn(bridge)
+        try await live.refreshEvents()
+        try await live.signup("ev1", answers: ["q1": "None"])
+        XCTAssertEqual(bridge.args(of: "event_signup")?["answers"], ["q1": "None"])
+        XCTAssertEqual(live.events?.first?.rsvp?.approval, .pending)
+        XCTAssertEqual(live.events?.first?.going, false)
+        let list = try await live.attendees("ev1")
+        XCTAssertEqual(list.first?.approval, .pending)
+        XCTAssertEqual(list.first?.answers, ["q1": "None"])
+        try await live.decideSignup("ev1", person: try XCTUnwrap(list.first?.id), accepted: true)
+        XCTAssertEqual(bridge.args(of: "event_decide")?["account"], "p4")
+        XCTAssertEqual(bridge.args(of: "event_decide")?["decision"], "accepted")
     }
 
     func testSavingAnInvitedEventSendsTheCoreArgs() async throws {

@@ -309,6 +309,20 @@ public struct EventItem: Codable, Hashable, Identifiable, Sendable {
     public var moderationReason: String? = nil
     /// From the live core: never written to the demo JSON.
     public var live: Bool? = nil
+    /// The address is shown only to people who signed up and this reader doesn't see it: the
+    /// map shows `area` instead (web `addressHidden`, `area`).
+    public var addressHidden: Bool? = nil
+    public var area: EventAreaCircle? = nil
+}
+
+/// The circle shown instead of a hidden address: a randomly offset centre and its radius.
+public struct EventAreaCircle: Codable, Hashable, Sendable {
+    public var latitude: Double
+    public var longitude: Double
+    public var radiusM: Double
+    public init(latitude: Double, longitude: Double, radiusM: Double) {
+        self.latitude = latitude; self.longitude = longitude; self.radiusM = radiusM
+    }
 }
 
 public struct SpaceItem: Codable, Hashable, Identifiable, Sendable {
@@ -578,9 +592,45 @@ public struct EventRsvp: Codable, Hashable, Sendable {
     public var interested: Int
     public var mine: RsvpStatus?
     public var connectionsGoing: [ItemPerson]
-    public init(going: Int = 0, interested: Int = 0, mine: RsvpStatus? = nil, connectionsGoing: [ItemPerson] = []) {
+    /// Sign-ups the host approves: your sign-up's state; `pending` counts waiting sign-ups (host only).
+    public var approval: SignupApproval? = nil
+    public var pending: Int? = nil
+    public init(going: Int = 0, interested: Int = 0, mine: RsvpStatus? = nil, connectionsGoing: [ItemPerson] = [],
+                approval: SignupApproval? = nil, pending: Int? = nil) {
         self.going = going; self.interested = interested; self.mine = mine; self.connectionsGoing = connectionsGoing
+        self.approval = approval; self.pending = pending
     }
+}
+
+/// A sign-up the host approves: waiting, accepted or declined.
+public enum SignupApproval: String, Codable, Hashable, Sendable { case pending, accepted, declined }
+
+/// Who sees a public event's address: everyone, or only people who signed up (others see an area).
+public enum AddressVisibility: String, Codable, Hashable, Sendable { case everyone, attendees }
+
+/// The area circle as the core sends it (`item.place.area`).
+public struct EventArea: Codable, Hashable, Sendable {
+    public var latE6: Int
+    public var lonE6: Int
+    public var radiusM: Int
+    enum CodingKeys: String, CodingKey { case latE6 = "lat_e6", lonE6 = "lon_e6", radiusM = "radius_m" }
+    public init(latE6: Int, lonE6: Int, radiusM: Int) { self.latE6 = latE6; self.lonE6 = lonE6; self.radiusM = radiusM }
+}
+
+/// One custom text question of an event's sign-up form.
+public struct SignupQuestion: Codable, Hashable, Identifiable, Sendable {
+    public var id: String
+    public var text: String
+    public var required: Bool
+    public init(id: String, text: String, required: Bool) { self.id = id; self.text = text; self.required = required }
+}
+
+/// An event's sign-up rules: approval by the host and the sign-up form
+/// (docs/specs/events-projects.md "Address and sign-ups").
+public struct EventSignup: Codable, Hashable, Sendable {
+    public var approval: Bool?
+    public var questions: [SignupQuestion]?
+    public init(approval: Bool? = nil, questions: [SignupQuestion]? = nil) { self.approval = approval; self.questions = questions }
 }
 
 public struct ItemLink: Codable, Hashable, Sendable {
@@ -589,15 +639,41 @@ public struct ItemLink: Codable, Hashable, Sendable {
     public init(url: String, label: String? = nil) { self.url = url; self.label = label }
 }
 
-/// Where an event takes place: the address (required unless online) and its map position.
+/// Where an event takes place: the address (required unless online) and its map position. A
+/// place only attendees see comes back as `{visibility: attendees, hidden: true, area}` for
+/// everyone else (no address).
 public struct EventPlace: Codable, Hashable, Sendable {
     public var address: String
     public var label: String?
     public var latE6: Int?
     public var lonE6: Int?
-    enum CodingKeys: String, CodingKey { case address, label, latE6 = "lat_e6", lonE6 = "lon_e6" }
-    public init(address: String, label: String? = nil, latE6: Int? = nil, lonE6: Int? = nil) {
+    public var visibility: AddressVisibility?
+    public var hidden: Bool?
+    public var area: EventArea?
+    enum CodingKeys: String, CodingKey { case address, label, latE6 = "lat_e6", lonE6 = "lon_e6", visibility, hidden, area }
+    public init(address: String, label: String? = nil, latE6: Int? = nil, lonE6: Int? = nil,
+                visibility: AddressVisibility? = nil, hidden: Bool? = nil, area: EventArea? = nil) {
         self.address = address; self.label = label; self.latE6 = latE6; self.lonE6 = lonE6
+        self.visibility = visibility; self.hidden = hidden; self.area = area
+    }
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        address = try c.decodeIfPresent(String.self, forKey: .address) ?? ""
+        label = try c.decodeIfPresent(String.self, forKey: .label)
+        latE6 = try c.decodeIfPresent(Int.self, forKey: .latE6)
+        lonE6 = try c.decodeIfPresent(Int.self, forKey: .lonE6)
+        visibility = try c.decodeIfPresent(AddressVisibility.self, forKey: .visibility)
+        hidden = try c.decodeIfPresent(Bool.self, forKey: .hidden)
+        area = try c.decodeIfPresent(EventArea.self, forKey: .area)
+    }
+    /// Saving sends what the host typed and chose; the circle and the hidden flag are the server's.
+    public func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(address, forKey: .address)
+        try c.encodeIfPresent(label, forKey: .label)
+        try c.encodeIfPresent(latE6, forKey: .latE6)
+        try c.encodeIfPresent(lonE6, forKey: .lonE6)
+        try c.encodeIfPresent(visibility, forKey: .visibility)
     }
 }
 
@@ -612,14 +688,16 @@ public struct EventBody: Codable, Hashable, Sendable {
     public var online: ItemLink?
     public var external: ItemLink?
     public var interests: [String]?
+    public var signup: EventSignup?
     enum CodingKeys: String, CodingKey {
-        case title, text, timezone, place, online, external, interests
+        case title, text, timezone, place, online, external, interests, signup
         case startsAt = "starts_at", endsAt = "ends_at"
     }
     public init(title: String, text: String, startsAt: String, endsAt: String, timezone: String,
-                place: EventPlace? = nil, online: ItemLink? = nil, external: ItemLink? = nil, interests: [String]? = nil) {
+                place: EventPlace? = nil, online: ItemLink? = nil, external: ItemLink? = nil, interests: [String]? = nil,
+                signup: EventSignup? = nil) {
         self.title = title; self.text = text; self.startsAt = startsAt; self.endsAt = endsAt; self.timezone = timezone
-        self.place = place; self.online = online; self.external = external; self.interests = interests
+        self.place = place; self.online = online; self.external = external; self.interests = interests; self.signup = signup
     }
 }
 

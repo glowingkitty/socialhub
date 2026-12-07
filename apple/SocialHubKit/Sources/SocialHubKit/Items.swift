@@ -49,6 +49,54 @@ public enum ItemCopy {
     public static let createHeading = "Make a plan. Invite your people."
     public static let projectHeading = "Share what you’re making"
 
+    // Address and sign-ups (web gatherings.ts "address and sign-ups").
+    /// The area circle's radius (the server's `AREA_RADIUS_M`).
+    public static let areaRadiusM = 500.0
+    public static let addressChoiceLegend = "Who sees the address"
+    public static let addressChoices: [(AddressVisibility, String, String)] = [
+        (.attendees, "Only people who sign up", "Everyone else sees an area of about 500 m on the map, not the exact place."),
+        (.everyone, "Show it to everyone", "Anyone who can see the event sees the address."),
+    ]
+    public static let addressPrivateHint = "Only the people who can see this event see the address."
+    public static let addressHidden = "The exact address is shown to people who sign up."
+    public static let addressPending = "You’ll see the exact address once the host accepts your sign-up."
+    public static let addressArea = "Somewhere in this area"
+    public static let signupLegend = "Sign-ups"
+    public static let approvalLabel = "Approve each sign-up"
+    public static let approvalHint = "People who sign up wait until you accept them."
+    public static let questionsLabel = "Questions for people who sign up (optional)"
+    public static let questionsHint = "Only you see the answers. They’re deleted 30 days after the event."
+    public static let addQuestion = "Add a question"
+    public static let requiredLabel = "Required"
+    public static let questionPlaceholder = "What should people tell you?"
+    public static let signupFormHint = "Only the host sees your answers."
+    public static let hostListHint = "Only you as the host see this list and the answers."
+    public static let maxQuestions = 10
+    public static let maxQuestion = 200
+    public static let maxAnswer = 1000
+    public static let ask = "Ask to join"
+    public static let pending = "Waiting for the host · Withdraw"
+    public static let declined = "The host declined your sign-up."
+    public static let askedHost = "Asked the host. You’ll get a notice when they decide."
+    public static func signupTitle(_ title: String) -> String { "Sign up for \(title)" }
+    public static func approvalText(_ a: SignupApproval) -> String {
+        switch a {
+        case .pending: "Waiting for you"
+        case .accepted: "Accepted"
+        case .declined: "Declined"
+        }
+    }
+    public static func seeWhoIsComing(pending: Int) -> String {
+        pending > 0 ? "See who’s coming (\(pending) waiting)" : "See who’s coming"
+    }
+    public static func decided(_ name: String, accepted: Bool) -> String {
+        accepted ? "\(name) can come. They get a notice." : "\(name)’s sign-up was declined."
+    }
+    /// What a reader who can't see the address is told.
+    public static func hiddenAddress(_ rsvp: EventRsvp?) -> String {
+        rsvp?.approval == .pending ? addressPending : addressHidden
+    }
+
     public static let join = "Join event"
     public static let leave = "Going · Leave event"
     public static let interested = "Interested"
@@ -88,6 +136,9 @@ public enum ItemCopy {
         case .invited: "You’re invited to \(title)."
         case .changed: "\(title) has changed. Check the time and place."
         case .cancelled: "\(title) was cancelled."
+        case .signup: "Someone asked to join \(title)."
+        case .accepted: "You’re in! The host accepted your sign-up for \(title)."
+        case .declined: "The host declined your sign-up for \(title)."
         }
     }
 
@@ -142,6 +193,14 @@ public enum ItemCopy {
         ("item_not_editable", "This can’t be changed while it’s being checked. Try again in a moment."),
         ("too_many_media", "Events have one cover photo or video."),
         ("host_only", "Only the host sees who is coming."),
+        ("answers_required", "Answer the required questions."),
+        ("answer_too_long", "Answers can be at most 1,000 characters."),
+        ("signup_declined", "The host declined your sign-up for this event."),
+        ("address_choice_public_only", "Only public events can hide the address."),
+        ("question_required", "Each question needs some text."),
+        ("invalid_signup", "Each question needs some text."),
+        ("too_many_questions", "An event can have at most 10 questions."),
+        ("no_signup", "This sign-up is no longer there."),
         ("transport_failed", "The server can’t be reached. Check your connection."),
     ]
 
@@ -235,6 +294,28 @@ public enum ItemValidation {
         if let online = body.online, !ItemLinks.validHttps(online.url) { throw ItemValidationError("online_link_required") }
         if let external = body.external, !ItemLinks.validHttps(external.url) { throw ItemValidationError("invalid_external_link") }
         if audience == .invited && invitees.isEmpty { throw ItemValidationError("invites_required") }
+        let questions = body.signup?.questions ?? []
+        if questions.count > ItemCopy.maxQuestions { throw ItemValidationError("too_many_questions") }
+        if questions.contains(where: { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || $0.text.count > ItemCopy.maxQuestion }) {
+            throw ItemValidationError("question_required")
+        }
+    }
+
+    /// Required questions answered, nothing too long (web `checkAnswers`; the core checks again).
+    public static func checkAnswers(_ questions: [SignupQuestion], _ answers: [String: String]) -> String? {
+        for q in questions {
+            let a = (answers[q.id] ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if q.required && a.isEmpty { return "answers_required" }
+            if a.count > ItemCopy.maxAnswer { return "answer_too_long" }
+        }
+        return nil
+    }
+
+    /// A fresh question id (web `questionId`).
+    public static func questionId(_ existing: [SignupQuestion]) -> String {
+        var n = existing.count + 1
+        while existing.contains(where: { $0.id == "q\(n)" }) { n += 1 }
+        return "q\(n)"
     }
 
     public static func check(_ body: ProjectBody) throws {
@@ -245,7 +326,7 @@ public enum ItemValidation {
 
 // MARK: Notices
 
-public enum ItemNoticeKind: String, Codable, Sendable { case invited, changed, cancelled }
+public enum ItemNoticeKind: String, Codable, Sendable { case invited, changed, cancelled, signup, accepted, declined }
 
 public struct ItemNotice: Equatable, Identifiable, Sendable {
     public var id: String
@@ -262,7 +343,16 @@ public struct ItemAttendee: Equatable, Identifiable, Sendable {
     public var id: String
     public var name: String
     public var status: RsvpStatus
-    public init(id: String, name: String, status: RsvpStatus) { self.id = id; self.name = name; self.status = status }
+    /// A sign-up the host approves (nil: no approval needed).
+    public var approval: SignupApproval?
+    /// The sign-up form's answers by question id, opened on the host's device.
+    public var answers: [String: String]
+    public var answersUnreadable: Bool
+    public init(id: String, name: String, status: RsvpStatus, approval: SignupApproval? = nil,
+                answers: [String: String] = [:], answersUnreadable: Bool = false) {
+        self.id = id; self.name = name; self.status = status
+        self.approval = approval; self.answers = answers; self.answersUnreadable = answersUnreadable
+    }
 }
 
 // MARK: Core views → items
@@ -297,7 +387,20 @@ public enum ItemViews {
                          mine: r["mine"].string.flatMap(RsvpStatus.init(rawValue:)),
                          connectionsGoing: (r["connections_going"].array ?? []).compactMap { p in
                              p["id"].text.map { person($0, p["username"].string ?? "") }
-                         })
+                         },
+                         approval: r["approval"].string.flatMap(SignupApproval.init(rawValue:)),
+                         pending: r["pending"].int)
+    }
+
+    /// The host's list (`event_attendees`) → entries with approval and opened answers.
+    public static func attendee(_ a: JSONValue, person: (String, String) -> ItemPerson) -> ItemAttendee? {
+        guard let account = a["id"].text, let status = a["status"].string.flatMap(RsvpStatus.init(rawValue:)) else { return nil }
+        let p = person(account, a["username"].string ?? "")
+        var answers: [String: String] = [:]
+        for (key, value) in a["answers"].object ?? [:] { if let text = value.string { answers[key] = text } }
+        return ItemAttendee(id: p.id, name: p.name, status: status,
+                            approval: a["approval"].string.flatMap(SignupApproval.init(rawValue:)),
+                            answers: answers, answersUnreadable: a["answers_unreadable"].bool == true)
     }
 
     /// One event view (`events`, `event_get`, `author_items`) → the card/detail item (web `toEventItem`).
@@ -317,6 +420,17 @@ public enum ItemViews {
                              image: "", description: body.text, category: "", attendees: [],
                              going: view["rsvp"]["mine"].string == "going", address: body.place?.address ?? "", x: 0, y: 0,
                              latitude: body.place?.latE6.map { Double($0) / 1e6 }, longitude: body.place?.lonE6.map { Double($0) / 1e6 })
+        // A place only attendees see: everyone else gets the area circle instead of the address.
+        if body.place?.visibility == .attendees && (body.place?.address ?? "").isEmpty {
+            let area = body.place?.area ?? decode(view["area"], as: EventArea.self)
+            item.addressHidden = true
+            item.address = ""
+            item.venue = ""
+            item.latitude = area.map { Double($0.latE6) / 1e6 }
+            item.longitude = area.map { Double($0.lonE6) / 1e6 }
+            item.area = area.map { EventAreaCircle(latitude: Double($0.latE6) / 1e6, longitude: Double($0.lonE6) / 1e6, radiusM: Double($0.radiusM)) }
+        }
+        if let approval = view["rsvp"]["approval"].string, approval == "pending" || approval == "declined" { item.going = false }
         if item.latitude == nil || item.longitude == nil { item.latitude = nil; item.longitude = nil }
         item.startsAt = body.startsAt
         item.endsAt = body.endsAt
@@ -450,6 +564,22 @@ public enum ItemFixtures {
         return item.id
     }
 
+    /// The demo's sign-up with the form (web `fixtureEvents.signup`): no host on the other side,
+    /// so an approval sign-up stays waiting.
+    public static func signup(_ id: String, answers: [String: String], in state: inout DemoState) throws {
+        guard let index = state.events.firstIndex(where: { $0.id == id }) else { return }
+        if let problem = ItemValidation.checkAnswers(state.events[index].body?.signup?.questions ?? [], answers) {
+            throw ItemValidationError(problem)
+        }
+        rsvp(id, status: .going, in: &state)
+        if state.events[index].body?.signup?.approval == true, var r = state.events[index].rsvp {
+            r.going -= 1
+            r.approval = .pending
+            state.events[index].rsvp = r
+            state.events[index].going = false
+        }
+    }
+
     /// The demo's RSVP: counts follow your answer (web `fixtureEvents.rsvp`).
     public static func rsvp(_ id: String, status: RsvpStatus?, in state: inout DemoState) {
         guard let index = state.events.firstIndex(where: { $0.id == id }) else { return }
@@ -457,6 +587,10 @@ public enum ItemFixtures {
         var rsvp = item.rsvp ?? EventRsvp(going: item.attendees.count + (item.going ? 1 : 0), interested: 0,
                                           mine: item.going ? .going : nil,
                                           connectionsGoing: item.attendees.map { ItemPerson(id: $0, name: "") })
+        if rsvp.approval == .pending {
+            rsvp.going += 1
+            rsvp.approval = nil
+        }
         if rsvp.mine == .going { rsvp.going -= 1 }
         if rsvp.mine == .interested { rsvp.interested -= 1 }
         rsvp.mine = status

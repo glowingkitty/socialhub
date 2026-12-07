@@ -13,12 +13,15 @@ enum ItemSheet: Equatable, Identifiable {
     case event(EventItem?)
     case project(Project?)
     case report(kind: String, id: String, encrypted: Bool)
+    /// The sign-up form of an event with questions (web `SignupForm`).
+    case signup(EventItem)
 
     var id: String {
         switch self {
         case .event(let e): "event-\(e?.id ?? "new")"
         case .project(let p): "project-\(p?.id ?? "new")"
         case .report(let kind, let id, _): "report-\(kind)-\(id)"
+        case .signup(let e): "signup-\(e.id)"
         }
     }
 }
@@ -114,10 +117,30 @@ extension AppModel {
         Haptics.like()
     }
 
+    /// Sign up with the event's form; the core seals the answers to the host (web `events.signup`).
+    func signup(_ id: String, answers: [String: String]) async throws {
+        if let live = liveItems {
+            try await live.signup(id, answers: answers)
+            mirrorLive()
+        } else {
+            var next = state
+            try ItemFixtures.signup(id, answers: answers, in: &next)
+            state = next
+        }
+        Haptics.like()
+    }
+
     func attendees(_ id: String) async throws -> [ItemAttendee] {
         if let live = liveItems { return try await live.attendees(id) }
         guard event(id)?.rsvp?.mine == .going else { return [] }
         return [ItemAttendee(id: "me", name: state.me.name, status: .going)]
+    }
+
+    /// The host accepts or declines a sign-up (web `events.decide`).
+    func decideSignup(_ id: String, person: String, accepted: Bool) async throws {
+        guard let live = liveItems else { return }
+        try await live.decideSignup(id, person: person, accepted: accepted)
+        mirrorLive()
     }
 
     /// The event's calendar file in a temporary folder, for the share sheet.

@@ -383,7 +383,8 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "author_items": return ["items": .array(args["kind"] == "project" ? projectItems : items)]
             case "item_create", "item_update": return itemResult
             case "item_delete": return ["id": args["id"], "deleted": true]
-            case "event_rsvp", "event_leave": return rsvpResult
+            case "event_rsvp", "event_leave", "event_signup": return rsvpResult
+            case "event_decide": return ["approval": args["decision"]]
             case "event_attendees": return ["attendees": .array(attendeeList)]
             case "event_ics": return ["ics": "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n", "filename": "picnic.ics"]
             case "item_notices": return ["notices": .array(itemNotices)]

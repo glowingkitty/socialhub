@@ -91,7 +91,13 @@ extension AppModel {
     var hereCenter: GeoPoint? { grouper.knownCity(here) }
 
     func mapPlaces(_ events: [EventItem]) -> [MapPlace] {
-        events.map { MapPlace(id: $0.id, title: $0.title, point: point(of: $0)) }
+        events.map { event in
+            if let area = event.area {
+                return MapPlace(id: event.id, title: event.title, point: GeoPoint(latitude: area.latitude, longitude: area.longitude),
+                                radiusM: area.radiusM)
+            }
+            return MapPlace(id: event.id, title: event.title, point: point(of: event))
+        }
     }
 
     func mapPlaces(_ spaces: [SpaceItem]) -> [MapPlace] {

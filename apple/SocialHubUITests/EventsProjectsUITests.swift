@@ -150,6 +150,61 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         XCTAssertTrue(app.staticTexts["Riverside clean-up"].waitForNonExistence(timeout: 5))
     }
 
+    /// Address and sign-ups (web events-projects "the address only for people who sign up"): a
+    /// public event offers who sees the address (new events: only people who sign up), approval
+    /// and questions; private audiences explain the address is theirs anyway; editing keeps it all.
+    func testAddressChoiceApprovalAndQuestionsAreSavedAndKept() {
+        let app = launch(section: "events")
+        openComposer(app)
+        typeText(into: app.textFields["event-title"], "House party")
+        typeText(into: app.textFields["event-address"], "Kastanienallee 12, Berlin")
+        let hidden = app.buttons["event-address-attendees"]
+        reveal(app, hidden)
+        XCTAssertTrue(hidden.isSelected, "new events keep the address for people who sign up")
+        XCTAssertFalse(app.buttons["event-address-everyone"].isSelected)
+        let close = app.buttons["audience-close"]
+        reveal(app, close)
+        close.tap()
+        waitFor(app.staticTexts["Only the people who can see this event see the address."])
+        XCTAssertFalse(app.buttons["event-address-attendees"].exists)
+        app.buttons["audience-everyone"].tap()
+        waitFor(app.buttons["event-address-attendees"])
+
+        let approval = app.buttons["event-approval"]
+        reveal(app, approval)
+        approval.tap()
+        XCTAssertTrue(approval.isSelected)
+        let add = app.buttons["event-add-question"]
+        reveal(app, add)
+        add.tap()
+        let question = app.textFields["event-question-0"]
+        waitFor(question)
+        let save = app.buttons["event-save"]
+        reveal(app, save)
+        save.tap()
+        waitFor(app.staticTexts["Each question needs some text."])
+        reveal(app, question)
+        typeText(into: question, "Any allergies?")
+        XCTAssertTrue(app.buttons["event-question-required-0"].isSelected, "new questions start required")
+        reveal(app, save)
+        save.tap()
+        waitFor(app.staticTexts["Event created."])
+        waitFor(app.staticTexts["House party"])
+
+        let edit = app.buttons["event-edit"]
+        reveal(app, edit, in: any(app, "event-detail"))
+        edit.tap()
+        waitFor(any(app, "event-composer"))
+        let kept = app.textFields["event-question-0"]
+        reveal(app, kept)
+        XCTAssertEqual(kept.value as? String, "Any allergies?")
+        XCTAssertTrue(app.buttons["event-approval"].isSelected)
+        reveal(app, app.buttons["event-address-attendees"])
+        XCTAssertTrue(app.buttons["event-address-attendees"].isSelected)
+        app.buttons["item-composer-close"].tap()
+        XCTAssertTrue(any(app, "event-composer").waitForNonExistence(timeout: 3))
+    }
+
     func testInvitedAudienceListsConnectionsAndEditingKeepsIt() {
         let app = launch(section: "events")
         openComposer(app)

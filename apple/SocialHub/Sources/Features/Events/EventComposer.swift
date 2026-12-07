@@ -5,6 +5,11 @@
 // never opened. Who sees it: everyone (default), people you've met, close friends or invited
 // connections; private events are end-to-end encrypted by the core.
 //
+// Address and sign-ups (docs/specs/events-projects.md "Address and sign-ups"): a public event's
+// host chooses who sees the address (new events: only people who sign up; everyone else sees an
+// area circle), whether each sign-up needs approval, and text questions for the sign-up form,
+// each required or optional.
+//
 // "Is it one of these?" (creating only): 300 ms after typing a title of 3+ characters (with the
 // start once changed and the map point once found) it suggests at most five public events of
 // other people; picking one opens that event instead (SocialHubKit SimilarEvents).
@@ -46,6 +51,9 @@ struct EventComposer: View {
     @State private var initialStart: Date?
     @State private var similar: [EventItem] = []
     @State private var dismissed = false
+    @State private var addressFor: AddressVisibility = .attendees
+    @State private var approval = false
+    @State private var questions: [SignupQuestion] = []
 
     private var editing: Bool { event != nil }
     private var zone: String { (editing ? event?.body?.timezone : nil) ?? TimeZone.current.identifier }
@@ -66,6 +74,7 @@ struct EventComposer: View {
             }
             interestsField
             audienceField
+            signupField
             let status = ItemCopy.progress(stage)
             if !status.isEmpty {
                 Text(status).font(.lexend(14.4)).foregroundStyle(theme.ink).accessibilityIdentifier("item-status")
@@ -208,6 +217,7 @@ struct EventComposer: View {
                 }
                 .onChange(of: address) { _, _ in if !settingAddress { point = nil; found = nil } }
                 ItemHint(text: point != nil ? ItemCopy.onMap : ItemCopy.addressHint, identifier: "event-address-hint")
+                addressChoice
                 if let found {
                     if found.isEmpty {
                         ItemHint(text: ItemCopy.nothingFound)
@@ -235,6 +245,63 @@ struct EventComposer: View {
     }
 
     @State private var settingAddress = false
+
+    /// Who sees the address: offered for public events only (web `address-choice`).
+    @ViewBuilder private var addressChoice: some View {
+        if audience == .everyone {
+            VStack(alignment: .leading, spacing: 6) {
+                ItemLegend(text: ItemCopy.addressChoiceLegend)
+                ForEach(ItemCopy.addressChoices, id: \.0) { choice in
+                    ItemRadio(label: choice.1, hint: choice.2, selected: addressFor == choice.0,
+                              identifier: "event-address-\(choice.0.rawValue)") { addressFor = choice.0 }
+                }
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(ItemCopy.addressChoiceLegend)
+            .accessibilityIdentifier("address-choice")
+        } else {
+            ItemHint(text: ItemCopy.addressPrivateHint)
+        }
+    }
+
+    /// Approval and the sign-up form's questions (web `signup-settings`).
+    private var signupField: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ItemLegend(text: ItemCopy.signupLegend)
+            ItemCheck(label: ItemCopy.approvalLabel, checked: approval, identifier: "event-approval") { approval.toggle() }
+            ItemHint(text: ItemCopy.approvalHint)
+            Text(ItemCopy.questionsLabel).font(.lexend(14.4, .bold)).foregroundStyle(theme.ink)
+            ForEach(Array(questions.enumerated()), id: \.element.id) { entry in
+                let index = entry.offset
+                VStack(alignment: .leading, spacing: 4) {
+                    ItemTextField(label: "Question \(index + 1)", identifier: "event-question-\(index)",
+                                  text: Binding(get: { questions[safe: index]?.text ?? "" },
+                                                set: { if questions.indices.contains(index) { questions[index].text = $0 } }),
+                                  limit: ItemCopy.maxQuestion)
+                    HStack(spacing: 12) {
+                        ItemCheck(label: ItemCopy.requiredLabel, checked: entry.element.required, identifier: "event-question-required-\(index)") {
+                            if questions.indices.contains(index) { questions[index].required.toggle() }
+                        }
+                        .fixedSize()
+                        Spacer(minLength: 0)
+                        ItemButton(title: "Remove", kind: .plain, identifier: "event-question-remove-\(index)") {
+                            if questions.indices.contains(index) { questions.remove(at: index) }
+                        }
+                        .accessibilityLabel("Remove question \(index + 1)")
+                    }
+                }
+            }
+            if questions.count < ItemCopy.maxQuestions {
+                ItemButton(title: ItemCopy.addQuestion, kind: .outline, identifier: "event-add-question") {
+                    questions.append(SignupQuestion(id: ItemValidation.questionId(questions), text: "", required: true))
+                }
+            }
+            ItemHint(text: ItemCopy.questionsHint)
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(ItemCopy.signupLegend)
+        .accessibilityIdentifier("signup-settings")
+    }
 
     private var nudge: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -336,6 +403,10 @@ struct EventComposer: View {
         externalUrl = body?.external?.url ?? event?.externalUrl ?? ""
         audience = event?.audience ?? (PreviewFlag.invited ? .invited : .everyone)
         invitees = event?.invitees ?? []
+        // Existing events keep their choice (no visibility: shown to everyone); new ones start hidden.
+        addressFor = editing ? (body?.place?.visibility ?? .everyone) : .attendees
+        approval = body?.signup?.approval ?? false
+        questions = body?.signup?.questions ?? []
         if let event, event.cover != nil {
             let attachment = model.itemAttachments(event.id).first
             media = [.kept(index: 0, attachment: attachment, video: event.cover == "video")]
@@ -372,13 +443,19 @@ struct EventComposer: View {
         if external && !ItemLinks.validHttps(externalUrl) { error = ItemCopy.message("invalid_external_link"); return }
         if audience == .invited && invitees.isEmpty { error = ItemCopy.message("invites_required"); return }
         let tz = TimeZone(identifier: zone) ?? .current
+        if questions.contains(where: { $0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) {
+            error = ItemCopy.message("question_required"); return
+        }
         let place = online ? nil : EventPlace(address: address.trimmingCharacters(in: .whitespaces), label: point?.label,
-                                              latE6: point?.latE6, lonE6: point?.lonE6)
+                                              latE6: point?.latE6, lonE6: point?.lonE6,
+                                              visibility: audience == .everyone ? addressFor : nil)
+        let cleaned = questions.map { SignupQuestion(id: $0.id, text: $0.text.trimmingCharacters(in: .whitespacesAndNewlines), required: $0.required) }
+        let signup = approval || !cleaned.isEmpty ? EventSignup(approval: approval, questions: cleaned) : nil
         let body = EventBody(title: title.trimmingCharacters(in: .whitespacesAndNewlines), text: text.trimmingCharacters(in: .whitespacesAndNewlines),
                              startsAt: ItemDates.rfc3339(start, timeZone: tz), endsAt: ItemDates.rfc3339(end, timeZone: tz), timezone: zone,
                              place: place, online: online ? ItemLink(url: onlineUrl.trimmingCharacters(in: .whitespaces)) : nil,
                              external: external ? ItemLink(url: externalUrl.trimmingCharacters(in: .whitespaces)) : nil,
-                             interests: interests.isEmpty ? nil : interests.map(\.key))
+                             interests: interests.isEmpty ? nil : interests.map(\.key), signup: signup)
         saving = true
         Task {
             defer { saving = false; stage = nil }

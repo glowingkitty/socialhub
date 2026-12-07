@@ -231,6 +231,13 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   when longer (app `VoiceMessageView`, Watch `WatchVoiceTranscript`; web `chat-voice-playback.spec.ts`).
   `TranscriptionUITests.testReceivedVoiceMessageWithoutTranscriptIsTranscribedAutomatically` now
   also checks that a short transcript has no Show more. Files syntax-checked only.
+- Event address and sign-ups (7 Dec 2026, misuse fix 6; docs/specs/events-projects.md "Address
+  and sign-ups"; mirrors web `tests/real/events.spec.ts` "a house party"). New: kit
+  `ItemsTests.testHiddenAddressesMapToTheAreaCircle`, `testSignupsWaitForTheHostAndCheckTheForm`,
+  `ItemsLiveTests.testLiveSignupSendsAnswersAndTheHostDecides`; UI
+  `EventsProjectsUITests.testAddressChoiceApprovalAndQuestionsAreSavedAndKept`. Kit and its tests
+  compiled on Linux (the Linux kit test runner crashes while listing tests, as before). The
+  SwiftUI app was not compiled (no Xcode on the dev server).
 - Voice message previews in the chat list (7 Dec 2026, Marco; docs/specs/voice-transcription.md
   "Previews", mirrors web `chat-list-voice-preview.spec.ts` and `voice-preview.spec.ts`). Rows
   (iPhone, iPad, Mac, Watch) show "🎤 0:07 · <transcript>" for sent and received voice messages,
@@ -3182,6 +3189,31 @@ web states `people-map-met`, `people-map-met-card` in `apple-reference.mjs`. Dif
   you met" follow the same rules.
 - Live accounts: the address and its visibility move to the core's owner record and the padded
   peer card (docs/specs/private-profile.md); Apple reads them through the same ops as web.
+## Event address and sign-ups (7 Dec 2026)
+
+Same as web (misuse fix 6, docs/specs/events-projects.md "Address and sign-ups"): the composer
+asks a public event's host "Who sees the address" (new events: "Only people who sign up"; private
+audiences show "Only the people who can see this event see the address."), "Approve each sign-up"
+and up to 10 text questions, each Required or not. The core strips the place from the payload
+(`item_create`/`item_update` through the same dispatcher as the web). Readers who are not the host
+or an accepted attendee get `EventItem.addressHidden` and `area`: the page says "Somewhere in this
+area" and "The exact address is shown to people who sign up" (or, waiting, "You’ll see the exact
+address once the host accepts your sign-up"), the maps draw a dashed `MapCircle` of 500 m around
+the offset centre and a hidden place has no "open in Maps". Joining an event with questions opens
+the sign-up form (`ItemSheet.signup`, `SignupSheet`; answers sealed by the core op
+`event_signup`); with approval the button reads "Ask to join", then "Waiting for the host ·
+Withdraw"; a declined person sees "The host declined your sign-up." The host's list ("See who’s
+coming (N waiting)") shows each state, the answers by question and Accept / Decline
+(`event_decide`). Notices `signup`, `accepted`, `declined` use the web's sentences.
+Parity pass against web `EventComposer.tsx`, `EventDetailParts.tsx`, `EventsPage.tsx`,
+`CommunityLeaflet.tsx`, `gatherings.ts`. Remaining differences:
+- Allowed: MapKit circle instead of the OpenStreetMap (Leaflet) circle; the sign-up form is the
+  app's composer card, the web's a modal.
+- Defect, follow-up: no Apple reference screenshots yet for the new states (web proof
+  `event-signups`); add `event-composer-signup`, `event-area-circle`, `event-signup-form` and
+  `event-host-approval` to `frontend/scripts/apple-reference.mjs` with matching XCUITest shots.
+- The demo (fixture mode) has no other host, so approval and the host's Accept/Decline are live
+  only, like the web's fixture backend.
 
 ## Pending web changes
 

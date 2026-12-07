@@ -4,6 +4,10 @@
 // opened only when tapped) or the online link, description, "Where we’re meeting" (sample
 // events: the venue opens the space) with a still map, your connections who are going (never a
 // list of strangers), and Add to calendar; hosts edit, see who's coming and delete, others report.
+// Address and sign-ups: an address only for people who sign up shows as an area circle with
+// "Somewhere in this area"; joining opens the sign-up form when the host asked questions, and an
+// event with approval reads "Ask to join", then "Waiting for the host" until the host decides.
+// The host's list shows each sign-up's state and answers, with Accept and Decline.
 // Phone: full screen under the top bar; large screens: inside the context pane.
 //
 // Web counterparts: frontend/src/lib/pages/EventsPage.tsx (selected / panel-only), EventsPage.css,
@@ -118,22 +122,36 @@ struct EventDetailScreen: View {
 
     // MARK: RSVP
 
+    private func isOwn(_ event: EventItem) -> Bool { event.own == true || event.hostId == model.state.me.id }
+    private func needsApproval(_ event: EventItem) -> Bool { event.body?.signup?.approval == true }
+    private func needsForm(_ event: EventItem) -> Bool { !(event.body?.signup?.questions ?? []).isEmpty }
+
     private func rsvp(_ event: EventItem) -> some View {
         let mine = event.rsvp?.mine ?? (event.going ? .going : nil)
         let over = ItemDates.isOver(event.endsAt)
+        let pending = event.rsvp?.approval == .pending
+        let declined = event.rsvp?.approval == .declined
+        let going = mine == .going && !pending && !declined
+        let label = pending ? ItemCopy.pending : going ? ItemCopy.leave
+            : needsApproval(event) && !isOwn(event) ? ItemCopy.ask : ItemCopy.join
         return VStack(spacing: 12) {
-            Button { answer(event, mine == .going ? nil : .going) } label: {
-                Text(mine == .going ? ItemCopy.leave : ItemCopy.join)
+            Button { going || pending ? answer(event, nil) : join(event) } label: {
+                Text(label)
                     .font(.lexend(16, .bold))
-                    .foregroundStyle(mine == .going ? theme.inverse : theme.accent)
+                    .foregroundStyle(going ? theme.inverse : theme.accent)
                     .frame(maxWidth: 250, minHeight: 60)
-                    .background(Capsule().fill(mine == .going ? theme.accent : theme.accentSoft))
+                    .background(Capsule().fill(going ? theme.accent : theme.accentSoft))
+                    .overlay(Capsule().strokeBorder(pending ? theme.accent : .clear, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
                     .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
             }
             .buttonStyle(.pressable)
-            .accessibilityLabel(mine == .going ? ItemCopy.leave : ItemCopy.join)
-            .accessibilityAddTraits(mine == .going ? .isSelected : [])
+            .disabled(declined)
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(going || pending ? .isSelected : [])
             .accessibilityIdentifier("event-going")
+            if declined {
+                Text(ItemCopy.declined).font(.lexend(13)).foregroundStyle(theme.muted).accessibilityIdentifier("event-declined")
+            }
             HStack(spacing: 10) {
                 toggle(ItemCopy.interested, on: mine == .interested, identifier: "event-interested") {
                     answer(event, mine == .interested ? nil : .interested)
@@ -148,6 +166,23 @@ struct EventDetailScreen: View {
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Your answer")
         .accessibilityIdentifier("event-rsvp")
+    }
+
+    /// "Join": the form first when the host asked questions; with approval it asks the host.
+    private func join(_ event: EventItem) {
+        guard !isOwn(event), needsForm(event) || needsApproval(event) else { answer(event, .going); return }
+        if needsForm(event) { withAnimation(Motion.fade) { model.itemSheet = .signup(event) }; return }
+        guard !answering else { return }
+        answering = true
+        Task {
+            do { try await signUp(event, [:]) } catch { model.notify(ItemCopy.error(error)) }
+            answering = false
+        }
+    }
+
+    private func signUp(_ event: EventItem, _ answers: [String: String]) async throws {
+        try await model.signup(event.id, answers: answers)
+        model.notify(needsApproval(event) ? ItemCopy.askedHost : ItemCopy.rsvpNotice(.going))
     }
 
     private func toggle(_ title: String, on: Bool, identifier: String, action: @escaping () -> Void) -> some View {
@@ -239,10 +274,18 @@ struct EventDetailScreen: View {
                 } else {
                     GatheringInfoBox {
                         GatheringInfoLine(text: "Where we’re meeting", paragraph: false)
-                        if !event.venue.isEmpty {
-                            Text(event.venue).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
+                        if event.addressHidden == true {
+                            if event.area != nil {
+                                Text(ItemCopy.addressArea).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
+                            }
+                            GatheringInfoLine(text: ItemCopy.hiddenAddress(event.rsvp))
+                                .accessibilityIdentifier("address-hidden")
+                        } else {
+                            if !event.venue.isEmpty {
+                                Text(event.venue).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
+                            }
+                            GatheringInfoLine(text: event.address, query: query)
                         }
-                        GatheringInfoLine(text: event.address, query: query)
                     }
                     .accessibilityIdentifier("event-venue")
                     if event.latitude != nil {
@@ -281,14 +324,16 @@ struct EventDetailScreen: View {
     // MARK: Actions
 
     private func actions(_ event: EventItem) -> some View {
-        let own = event.own == true || event.hostId == model.state.me.id
+        let own = isOwn(event)
+        let pending = event.rsvp?.pending ?? 0
+        let questions = event.body?.signup?.questions ?? []
         return VStack(alignment: .leading, spacing: 14) {
             FlowLayout(spacing: 8) {
                 ItemButton(title: "Add to calendar", identifier: "event-calendar") { addToCalendar(event) }
                     .disabled(event.listingSource != nil && model.guest.active)
                 if own {
                     ItemButton(title: "Edit event", identifier: "event-edit") { model.itemSheet = .event(event) }
-                    ItemButton(title: "See who’s coming", identifier: "event-attendees") { loadAttendees(event) }
+                    ItemButton(title: ItemCopy.seeWhoIsComing(pending: pending), identifier: "event-attendees") { loadAttendees(event) }
                     ItemButton(title: "Delete event", kind: .danger, identifier: "event-delete") { confirming = true }
                 } else if event.body != nil && event.listingSource == nil {
                     ItemButton(title: "Report event", identifier: "event-report") {
@@ -320,13 +365,35 @@ struct EventDetailScreen: View {
                         Text(ItemCopy.nobodyAnswered).font(.lexend(14)).foregroundStyle(theme.muted)
                     }
                     ForEach(attendees) { person in
-                        HStack {
-                            Text(person.name).font(.lexend(15)).foregroundStyle(theme.ink)
-                            Spacer()
-                            Text(person.status == .going ? "Going" : "Interested").font(.lexend(13)).foregroundStyle(theme.muted)
+                        VStack(alignment: .leading, spacing: 6) {
+                            HStack {
+                                Text(person.name).font(.lexend(15, .bold)).foregroundStyle(theme.ink)
+                                Spacer()
+                                Text(person.approval.map(ItemCopy.approvalText) ?? (person.status == .going ? "Going" : "Interested"))
+                                    .font(.lexend(13)).foregroundStyle(theme.muted)
+                            }
+                            ForEach(questions.filter { !(person.answers[$0.id] ?? "").isEmpty }) { q in
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(q.text).font(.lexend(12.8, .bold)).foregroundStyle(theme.muted)
+                                    Text(person.answers[q.id] ?? "").font(.lexend(14.4)).foregroundStyle(theme.ink)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                            }
+                            if person.answersUnreadable {
+                                Text("These answers can’t be opened on this device.").font(.lexend(12.8)).foregroundStyle(theme.muted)
+                            }
+                            if person.approval == .pending {
+                                HStack(spacing: 8) {
+                                    ItemButton(title: "Accept", kind: .primary, identifier: "event-accept-\(person.id)") { decide(event, person, accepted: true) }
+                                        .accessibilityLabel("Accept \(person.name)")
+                                    ItemButton(title: "Decline", kind: .outline, identifier: "event-decline-\(person.id)") { decide(event, person, accepted: false) }
+                                        .accessibilityLabel("Decline \(person.name)")
+                                }
+                            }
                         }
+                        .padding(.vertical, 4)
                     }
-                    Text(ItemCopy.hostOnly).font(.lexend(12.8)).foregroundStyle(theme.muted)
+                    Text(questions.isEmpty ? ItemCopy.hostOnly : ItemCopy.hostListHint).font(.lexend(12.8)).foregroundStyle(theme.muted)
                 }
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel("Who’s coming")
@@ -345,6 +412,20 @@ struct EventDetailScreen: View {
                 let url = try await model.calendarFile(event.id)
                 calendarFile = url.lastPathComponent
                 PrivacyShare.present(url)
+            } catch {
+                model.notify(ItemCopy.error(error))
+            }
+        }
+    }
+
+    private func decide(_ event: EventItem, _ person: ItemAttendee, accepted: Bool) {
+        Task {
+            do {
+                try await model.decideSignup(event.id, person: person.id, accepted: accepted)
+                if let index = attendees?.firstIndex(where: { $0.id == person.id }) {
+                    attendees?[index].approval = accepted ? .accepted : .declined
+                }
+                model.notify(ItemCopy.decided(person.name, accepted: accepted))
             } catch {
                 model.notify(ItemCopy.error(error))
             }
@@ -398,5 +479,56 @@ struct ItemBadges: View {
         .foregroundStyle(theme.accent)
             .padding(.horizontal, 10).padding(.vertical, 4)
             .background(Capsule().fill(theme.accentSoft))
+    }
+}
+
+/// The sign-up form: the host's questions (required ones marked); the answers are sealed to the
+/// host on this device (web EventDetailParts `SignupForm`).
+struct SignupSheet: View {
+    @Environment(AppModel.self) private var model
+    let event: EventItem
+    let close: () -> Void
+
+    @State private var answers: [String: String] = [:]
+    @State private var error = ""
+    @State private var sending = false
+
+    private var questions: [SignupQuestion] { event.body?.signup?.questions ?? [] }
+    private var approval: Bool { event.body?.signup?.approval == true }
+
+    var body: some View {
+        ItemComposerCard(label: ItemCopy.signupTitle(event.title), identifier: "signup-form", close: close) {
+            ItemHeading(text: ItemCopy.signupTitle(event.title))
+            ForEach(questions) { q in
+                ItemTextField(label: "\(q.text) (\(q.required ? "required" : "optional"))", identifier: "signup-answer-\(q.id)",
+                              text: Binding(get: { answers[q.id] ?? "" }, set: { answers[q.id] = $0 }),
+                              limit: ItemCopy.maxAnswer, multiline: true)
+            }
+            ItemHint(text: ItemCopy.signupFormHint + (approval ? " The host accepts each sign-up." : ""))
+            if !error.isEmpty { ItemError(text: error) }
+            HStack(spacing: 10) {
+                Spacer(minLength: 0)
+                ItemButton(title: "Cancel", kind: .plain, identifier: "signup-cancel", action: close)
+                    .disabled(sending)
+                ItemButton(title: sending ? "Sending…" : approval ? ItemCopy.ask : "Sign up", kind: .primary, identifier: "signup-send") { submit() }
+                    .disabled(sending)
+            }
+        }
+    }
+
+    private func submit() {
+        if let problem = ItemValidation.checkAnswers(questions, answers) { error = ItemCopy.message(problem); return }
+        sending = true
+        error = ""
+        Task {
+            do {
+                try await model.signup(event.id, answers: answers)
+                model.notify(approval ? ItemCopy.askedHost : ItemCopy.rsvpNotice(.going))
+                close()
+            } catch {
+                self.error = ItemCopy.error(error)
+            }
+            sending = false
+        }
     }
 }
