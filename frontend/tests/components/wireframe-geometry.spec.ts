@@ -87,10 +87,12 @@ test('profile page preserves header origin in bare preview and app route',async(
 });
 // City + distance replaces the former two-line relationship heading (2.9px shorter).
 for(const screen of [
+ // Posts: the inline composer (a666093a) and the compact "Your latest post" row (fe012a23)
+ // sit above the two-line group heading, so the first other person's card starts lower.
  // People and Posts: no map above, just the two-line group heading. Events and Spaces:
  // the mini map (249px), then the heading.
  {route:'people',selector:'.people-grid .profile-card',box:{x:15,y:166.4,width:174,height:174}},
- {route:'posts',selector:'.post-card',box:{x:14,y:166.4,width:362}},
+ {route:'posts',selector:'.post-card',box:{x:14,y:416.9,width:362}},
  {route:'events',selector:'.gathering',box:{x:14,y:351.4,width:362,height:130}},
  {route:'spaces',selector:'.gathering',box:{x:14,y:351.4,width:362,height:130}},
  {route:'chats',selector:'.chat-item',box:{x:14,y:163,width:362,height:93}}
@@ -99,7 +101,9 @@ for(const screen of [
  // People: the demo's request cards sit above the grid (docs/specs/invite-links.md); the reference is the grid without them.
  if(screen.route==='people'){for(const name of ['Amina','Sofia','Ellie']){await page.getByRole('button',{name:`Reject ${name}`,exact:true}).click();}await expect(page.getByTestId('request-card')).toHaveCount(0);
   // …and the demo message request (docs/specs/message-requests.md).
-  await page.getByRole('button',{name:'Decline message request from spokeandsteel.cc',exact:true}).click();await page.reload();await expect(page.getByTestId('request-card')).toHaveCount(0);await expect(page.getByTestId('message-request-card')).toHaveCount(0);}
+  await page.getByRole('button',{name:'Decline message request from spokeandsteel.cc',exact:true}).click();
+  // The decline is stored once the card has left (its status line says so); reloading earlier raced it.
+  await expect(page.getByText('Declined spokeandsteel.cc. You can undo this in Settings.',{exact:true})).toBeVisible();await page.reload();await expect(page.getByTestId('request-card')).toHaveCount(0);await expect(page.getByTestId('message-request-card')).toHaveCount(0);}
  await geometry(page.locator(screen.selector).first(),screen.box);await healthy(page);await screenshot(page,`${screen.route}-phone-390x812`);
 });
 test('desktop profile route retains People master list and original right-panel geometry',async({page},info)=>{

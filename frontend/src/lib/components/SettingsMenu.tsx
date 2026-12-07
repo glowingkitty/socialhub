@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import "./SettingsMenu.css";
 
-export type SettingsIconName = "account" | "privacy" | "notifications" | "connected" | "appearance" | "storage" | "data" | "legal" | "about" | "delete";
+export type SettingsIconName = "account" | "privacy" | "notifications" | "connected" | "appearance" | "storage" | "data" | "legal" | "removal" | "about" | "delete";
 
 export interface SettingsGroup {
   id: string;
@@ -30,6 +30,7 @@ const ICON_PATHS: Record<SettingsIconName, string> = {
   storage: "M4.5 7.5c0-1.9 3.4-3.5 7.5-3.5s7.5 1.6 7.5 3.5-3.4 3.5-7.5 3.5-7.5-1.6-7.5-3.5Zm0 0v9c0 1.9 3.4 3.5 7.5 3.5s7.5-1.6 7.5-3.5v-9M4.5 12c0 1.9 3.4 3.5 7.5 3.5s7.5-1.6 7.5-3.5",
   data: "M8 4v13M8 4 4.5 7.5M8 4l3.5 3.5M16 20V7M16 20l-3.5-3.5M16 20l3.5-3.5",
   legal: "M7 3.5h7l4 4V20.5H7zM14 3.5v4h4M9.5 12h6M9.5 15.5h6",
+  removal: "M6 20.5V4M6 4.5h11.5l-2.5 4 2.5 4H6",
   about: "M12 20.5a8.5 8.5 0 1 0 0-17 8.5 8.5 0 0 0 0 17ZM12 11v5.5M12 7.8h.01",
   delete: "M5 7h14M10 7V4.5h4V7M7 7l1 13h8l1-13M10.5 10.5v6M13.5 10.5v6",
 };

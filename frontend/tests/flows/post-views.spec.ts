@@ -81,15 +81,18 @@ test('profiles have independent posts and events views, maps and filters', async
   const nextText = fixtures.posts.find((post) => post.id === nextId)!.text;
   const media = viewer.locator('.stage[data-component="PostMediaViewer"]');
   const bounds = (await media.boundingBox())!;
-  const y = bounds.y + bounds.height * 0.44;
-  await page.mouse.move(bounds.x + bounds.width * 0.72, y);
+  // The viewer moves between posts by swiping up and down only (b0f50f1c): swipe up for the next.
+  const x = bounds.x + bounds.width / 2;
+  await page.mouse.move(x, bounds.y + bounds.height * 0.7);
   await page.mouse.down();
-  await page.mouse.move(bounds.x + bounds.width * 0.25, y, { steps: 6 });
+  await page.mouse.move(x, bounds.y + bounds.height * 0.35, { steps: 10 });
   await page.mouse.up();
   await expect(viewer.getByText(nextText, { exact: true }).first()).toBeVisible();
   await viewer.getByRole('button', { name: 'View post' }).click();
   const detail = page.getByRole('region', { name: 'Post details' });
-  await expect(detail.locator('.author')).toContainText('Lena');
+  // Public posts show the author's username (lib/display-name.ts, 85ba55ce).
+  await expect(detail.locator('.author')).toHaveAccessibleName('Open lena’s profile');
+  await expect(detail.locator('.author strong')).toHaveText('lena');
   await detail.getByRole('button', { name: 'Back to Lena' }).click();
   await expect(tiles.first()).toBeVisible();
 
@@ -99,12 +102,16 @@ test('profiles have independent posts and events views, maps and filters', async
   const postFilter = page.getByRole('dialog', { name: 'Filter posts' });
   await postFilter.getByRole('textbox', { name: 'Search posts' }).fill('printing table');
   await postFilter.getByRole('button', { name: 'Show results' }).click();
-  await expect(profile.locator('.post-entry')).toHaveCount(0);
+  // Lena's own "printing table" post is the one match (as in a666093a; 83e36419 changed the
+  // counts to 0, which contradicts the toBeVisible below and the fixture).
+  await expect(profile.locator('.post-entry')).toHaveCount(1);
+  await expect(profile.locator('.post-entry')).toContainText('printing table');
   await postControls.getByRole('button', { name: 'Show map' }).click();
   const postsMap = profile.getByRole('region', { name: 'Map of posts' });
-  await expect(postsMap.getByRole('button', { name: /^Lena:/ })).toBeVisible();
+  // A pin's name may start with the post time when zoomed in (83e36419); it names the match.
+  await expect(postsMap.getByRole('button', { name: /Lena: I filmed a few seconds at the printing table/ })).toBeVisible();
   await page.keyboard.press('Escape');
-  await expect(profile.locator('.post-entry')).toHaveCount(0);
+  await expect(profile.locator('.post-entry')).toHaveCount(1);
   await expect(profile.locator('.post-entry')).toBeVisible();
 
   await profile.getByRole('tab', { name: 'Events' }).click();

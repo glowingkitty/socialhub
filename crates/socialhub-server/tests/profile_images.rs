@@ -480,7 +480,16 @@ fn a_used_up_sightengine_plan_falls_back_to_jev_and_alerts_the_owner() {
         row,
         json!({"ok":false,"problem":"quota_exhausted","alerted":true})
     );
-    let health = s.request("GET", "/health/providers", None, json!(null));
+    // Admin only (tests/fail_loudly.rs covers the refusals): alice is made the admin here.
+    s.sql(&format!(
+        "UPDATE accounts SET email='admin@example.test' WHERE id='{me}'"
+    ));
+    let health = s.request(
+        "GET",
+        "/health/providers",
+        alice.token.as_str(),
+        json!(null),
+    );
     assert_eq!(health.status(), 200);
     let health: serde_json::Value = health.json().unwrap();
     assert_eq!(

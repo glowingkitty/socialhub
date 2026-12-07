@@ -175,7 +175,7 @@ final class InviteLinksUITests: SocialHubUITestCase {
     func testContactInviteOpensTheInviteSheetOverPeople() {
         let token = String(repeating: "A", count: 43)
         let fingerprint = String(repeating: "0a", count: 32)
-        let app = launch(section: "posts", extra: ["-SHOpenURL", "https://socialhub.glowingkitty.com/i/\(token)#f=\(fingerprint)&n=Ari&a=1"])
+        let app = launch(section: "posts", extra: ["-SHOpenURL", "https://socialhub.glowingkitty.com/i/\(token)#f=\(fingerprint)&a=1"])
         waitFor(any(app, "invite-sheet"))
         XCTAssertTrue(app.buttons["tab-people"].isSelected)
         // The fixture demo has no server: the live app connects.
@@ -189,10 +189,12 @@ final class InviteLinksUITests: SocialHubUITestCase {
     func testContactInviteAsksAGuestToSignUp() {
         let token = String(repeating: "A", count: 43)
         let fingerprint = String(repeating: "0a", count: 32)
+        // An older link's name is ignored: the sheet names nobody.
         let app = launch(extra: ["-SHGuestPreview", "-SHOpenURL", "https://socialhub.glowingkitty.com/i/\(token)#f=\(fingerprint)&n=Ari&a=1"])
         waitFor(any(app, "invite-sheet"))
-        waitFor(app.staticTexts["Ari invited you to SocialHub"])
-        waitFor(app.staticTexts["Create an account to connect with Ari."])
+        waitFor(app.staticTexts["You’re invited to SocialHub"])
+        waitFor(app.staticTexts["Create an account to connect with the person who sent you this invite."])
+        XCTAssertFalse(app.staticTexts["Ari invited you to SocialHub"].exists)
         snapshot(app, "\(device)-light-invite-sheet-signed-out")
     }
 }

@@ -16,6 +16,13 @@ public struct GeoPoint: Codable, Hashable, Sendable {
 }
 
 /// Home address picked from search or typed. Sensitive: kept on the device only.
+/// Who sees a profile home address (web `HomeVisibility`): close friends only (the default) or
+/// everyone the owner has met. Never public.
+public enum HomeVisibility: String, Codable, Hashable, Sendable, CaseIterable {
+    case closeFriends = "close_friends"
+    case met
+}
+
 public struct HomeAddress: Codable, Hashable, Sendable {
     public var label: String
     public var street: String?
@@ -94,6 +101,9 @@ public struct Person: Codable, Hashable, Identifiable, Sendable {
     public var contacts: ProfileContacts?
     public var homeAddress: HomeAddress?
     public var meetingPlace: MeetingPlace?
+    /// Who the owner shares their home address with: close friends only (default) or everyone
+    /// they've met (web `Person.homeAddressVisibility`, docs/specs/people-map.md).
+    public var homeAddressVisibility: HomeVisibility? = nil
     /// Demo filler (sample population, guest preview samples): never a real connection
     /// (`DemoFiller.swift`, web `Person.dummy`).
     public var dummy: Bool? = nil

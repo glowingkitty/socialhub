@@ -39,7 +39,7 @@ import Modal from "#lib/Modal";
 import { demo } from "#lib/demo";
 import { LegalDialog } from "#lib/legal/LegalDocument";
 import { locationText } from "#lib/post-location";
-import { PostListScopeContext, showPostOnMap } from "#lib/post-place";
+import { PostListScopeContext, PostsAsPublicContext, showPostOnMap } from "#lib/post-place";
 import { easeInOut, reducedMotion } from "#lib/motion";
 import { avatarSrc, picturePlaceholder, pictureSrc, videoOff } from "#lib/media";
 interface Props {
@@ -88,6 +88,8 @@ export default function PostCard(props: Props) {
   const shared = !!props.sharedLink;
   // The list this card is in (feed or a profile's Posts tab): its place opens that list's map.
   const listScope = useContext(PostListScopeContext);
+  // Your own profile seen as everyone sees it (`?view=public`).
+  const asPublic = useContext(PostsAsPublicContext);
   const Author = props.guestPublic ? "div" : "button";
   const authorMetaId = useId();
   function openLocation() {
@@ -244,7 +246,7 @@ export default function PostCard(props: Props) {
               </small>
             </span>
           </Author>
-          {own ? (
+          {own && !asPublic ? (
             // Only the author sees who a post is for (owner request, 29 Nov 2026): icons, each its
             // own tap target, never part of the name's tap area.
             <span className="post-own-icons" data-component="PostCard">

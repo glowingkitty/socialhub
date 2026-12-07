@@ -29,7 +29,12 @@ async function expectSheetInView(page: Page, sheet: Locator, close: Locator) {
   expect(box.x).toBeGreaterThanOrEqual(0);
   expect(box.x + box.width).toBeLessThanOrEqual(view.width + 1);
   if (view.width < 900) expect(Math.round(box.y + box.height)).toBe(view.height); // a bottom sheet
-  else expect(Math.abs(box.x + box.width / 2 - view.width / 2)).toBeLessThanOrEqual(2); // centred
+  else {
+    // Centred in the page area: an open modal keeps a scrollbar's gutter when the page had a
+    // scrollbar (c4411d76), so the centre is that of the layout width.
+    const layoutWidth = await page.evaluate(() => document.documentElement.clientWidth);
+    expect(Math.abs(box.x + box.width / 2 - layoutWidth / 2)).toBeLessThanOrEqual(2);
+  }
   const closeBox = (await close.boundingBox())!;
   expect(closeBox.x + closeBox.width).toBeGreaterThan(box.x + box.width - 60);
   expect(closeBox.y).toBeLessThan(box.y + 60);

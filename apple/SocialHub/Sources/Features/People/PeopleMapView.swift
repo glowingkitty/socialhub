@@ -1,13 +1,16 @@
 // The People map (map/list button): full-bleed MapKit map with round 48pt photo pins (3pt
-// page-coloured ring, house badge for a visible home address) that merge into 56pt
+// page-coloured ring, house badge for a visible home address, handshake badge and dashed ring
+// for where you met; docs/specs/people-map.md) that merge into 56pt
 // clusters (accent ring, up to three photos, count bubble at the bottom left) when they
 // come within 60pt. A tap on a pin opens the person or contact; a tap on a cluster zooms in
 // until it splits. The first view fits the pins around the current city (like the web
 // fitBounds with the top bar and tab bar padding, at most zoom 14). +/− buttons on the left
-// like the web map. The map follows the app's light/dark appearance.
+// like the web map. The map follows the app's light/dark appearance. A tap on a where-we-met pin
+// shows a card above it (name, "You met at …", date, View profile). The legend under the top bar
+// (centred on wide screens) toggles Home and Where we met, remembered on this device.
 //
 // Web counterparts: frontend/src/lib/components/PeopleMap.tsx, PeopleMap.css,
-// frontend/src/lib/people-map.ts, frontend/src/lib/map-pin.css
+// PeopleMapLegend.tsx, frontend/src/lib/people-map.ts, frontend/src/lib/map-pin.css
 import SwiftUI
 import MapKit
 import SocialHubKit
@@ -22,19 +25,42 @@ struct PeopleMapView: View {
     @State private var position: MapCameraPosition = .automatic
     @State private var region: MKCoordinateRegion?
     @State private var fitted: String?
+    /// The legend's switches (web `socialhub.peopleMapLayers`).
+    @State private var layers = PeopleMapLayers.load(UserDefaults.standard.string(forKey: PeopleMapLayers.storageKey))
+    /// The where-we-met pin whose card is open.
+    @State private var metCard: PeopleMapPin?
 
-    private var pinKey: String { pins.map(\.id).sorted().joined(separator: "|") }
+    private var shown: [PeopleMapPin] { pins.filter(layers.allows) }
+    private var pinKey: String { shown.map(\.id).sorted().joined(separator: "|") }
 
     var body: some View {
+        // The outer reader keeps the safe area (for the legend under the top bar); the map fills it all.
+        GeometryReader { outer in
+            map(safeTop: outer.safeAreaInsets.top)
+        }
+    }
+
+    private func map(safeTop: CGFloat) -> some View {
         GeometryReader { proxy in
             let size = proxy.size
             let zoom = currentZoom(width: size.width)
-            let clusters = PeopleMapClusters.clusters(pins, zoom: zoom)
+            let clusters = PeopleMapClusters.clusters(shown, zoom: zoom)
             ZStack(alignment: .leading) {
                 Map(position: $position) {
                     ForEach(clusters) { cluster in
                         Annotation(label(cluster), coordinate: coordinate(cluster), anchor: .center) {
                             marker(cluster, zoom: zoom, width: size.width)
+                        }
+                        .annotationTitles(.hidden)
+                    }
+                    if let card = metCard, shown.contains(card) {
+                        // Above its pin (anchored at the card's bottom, clear of the 48pt pin).
+                        Annotation("", coordinate: CLLocationCoordinate2D(latitude: card.latitude, longitude: card.longitude), anchor: .bottom) {
+                            MetCard(pin: card, close: { metCard = nil }, openProfile: {
+                                metCard = nil
+                                open(card.personId)
+                            })
+                            .padding(.bottom, 32)
                         }
                         .annotationTitles(.hidden)
                     }
@@ -46,6 +72,16 @@ struct PeopleMapView: View {
 
                 zoomControl(width: size.width)
                     .padding(.leading, 10)
+            }
+            .overlay(alignment: size.width >= 760 ? .top : .topLeading) {
+                PeopleMapLegend(kinds: PeopleMapLayers.kinds(pins), layers: $layers)
+                    .padding(.top, safeTop + TopBar.height + 4)
+                    .padding(.leading, size.width >= 760 ? 0 : 12)
+            }
+            .onChange(of: layers) { _, next in
+                if let stored = next.stored { UserDefaults.standard.set(stored, forKey: PeopleMapLayers.storageKey) }
+                else { UserDefaults.standard.removeObject(forKey: PeopleMapLayers.storageKey) }
+                if let card = metCard, !next.allows(card) { metCard = nil }
             }
             .onChange(of: size, initial: true) { _, newSize in fit(size: newSize) }
             .onChange(of: pinKey) { fit(size: size) }
@@ -60,7 +96,9 @@ struct PeopleMapView: View {
     // MARK: Markers
 
     private func label(_ cluster: PeopleMapClusters.Cluster) -> String {
-        cluster.isCluster ? "\(cluster.pins.count) people here. Zoom in" : (cluster.pins.first?.name ?? "")
+        if cluster.isCluster { return "\(cluster.pins.count) people here. Zoom in" }
+        guard let pin = cluster.pins.first else { return "" }
+        return pin.metBadge ? "\(pin.name), where you met" : pin.name
     }
 
     private func coordinate(_ cluster: PeopleMapClusters.Cluster) -> CLLocationCoordinate2D {
@@ -80,13 +118,14 @@ struct PeopleMapView: View {
             .accessibilityIdentifier("map-cluster")
         } else if let pin = cluster.pins.first {
             Button {
-                open(pin.id)
+                // Where you met: the card first (place and date); home pins open at once.
+                if pin.metBadge { metCard = metCard == pin ? nil : pin } else { open(pin.personId) }
             } label: {
                 PinMarker(pin: pin)
             }
             .buttonStyle(.pressableFlat)
-            .accessibilityLabel(pin.name)
-            .accessibilityValue(PersonPhotoState.value(id: pin.id, avatar: pin.avatar))
+            .accessibilityLabel(label(cluster))
+            .accessibilityValue(PersonPhotoState.value(id: pin.personId, avatar: pin.avatar))
             .accessibilityIdentifier("map-pin-\(pin.id)")
         }
     }
@@ -198,14 +237,22 @@ struct PinMarker: View {
     let pin: PeopleMapPin
     var body: some View {
         ZStack(alignment: .bottomTrailing) {
-            MapPhoto(id: pin.id, name: pin.name, avatar: pin.avatar)
+            MapPhoto(id: pin.personId, name: pin.name, avatar: pin.avatar)
                 .frame(width: 42, height: 42)
                 .clipShape(Circle())
                 .padding(3)
                 .background(Circle().fill(theme.page))
+                .overlay {
+                    // Where you met: a dashed ring in the handshake colour (web `.people-map-pin.met`).
+                    if pin.metBadge {
+                        Circle().strokeBorder(MetBadge.color, style: StrokeStyle(lineWidth: 3, dash: [5, 3]))
+                    }
+                }
                 .shadow(color: Color.black.opacity(0.33), radius: 4, x: 0, y: 2)
             if pin.homeBadge {
                 HomeBadge().offset(x: 4, y: 4)
+            } else if pin.metBadge {
+                MetBadge().offset(x: 4, y: 4)
             }
         }
         .frame(width: 48, height: 48)
@@ -247,6 +294,11 @@ struct ClusterMarker: View {
         }
         .overlay(alignment: .bottomTrailing) {
             if cluster.homeBadge { HomeBadge().offset(x: 6, y: 6) }
+            else if cluster.metBadge { MetBadge().offset(x: 6, y: 6) }
+        }
+        .overlay(alignment: .topTrailing) {
+            // Both kinds: the handshake at the top right, the house keeps the bottom right.
+            if cluster.homeBadge && cluster.metBadge { MetBadge().offset(x: 6, y: -6) }
         }
     }
 }
@@ -286,5 +338,163 @@ struct MapPhoto: View {
     let avatar: String
     var body: some View {
         PersonPhotoFill(id: id, name: name, avatar: avatar)
+    }
+}
+
+/// 22pt handshake badge: page-coloured circle, two hands meeting (web HANDSHAKE_ICON, 15pt stroke).
+struct MetBadge: View {
+    @Environment(\.theme) private var theme
+    /// Web `--met-pin` (#b2541a), the same in light and dark.
+    static let color = Color(red: 0xb2 / 255, green: 0x54 / 255, blue: 0x1a / 255)
+    var body: some View {
+        HandshakeShape()
+            .stroke(Self.color, style: StrokeStyle(lineWidth: 2.2 * 15 / 24, lineCap: .round, lineJoin: .round))
+            .frame(width: 15, height: 15)
+            .frame(width: 22, height: 22)
+            .background(Circle().fill(theme.page))
+            .shadow(color: Color.black.opacity(0.33), radius: 2, x: 0, y: 1)
+            .accessibilityLabel("Where you met")
+    }
+}
+
+/// The web HANDSHAKE_ICON paths in a 24×24 box (an original drawing: two arms, the clasped hands,
+/// the thumb and two finger lines).
+struct HandshakeShape: Shape {
+    func path(in rect: CGRect) -> Path {
+        let s = min(rect.width, rect.height) / 24
+        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * s, y: rect.minY + y * s) }
+        var path = Path()
+        // M1.5 10.5 6 7 · M22.5 10.5 18 7
+        path.move(to: p(1.5, 10.5)); path.addLine(to: p(6, 7))
+        path.move(to: p(22.5, 10.5)); path.addLine(to: p(18, 7))
+        // M6 7v6l5.2 4.6a1.2 1.2 0 0 0 1.6 0L18 13V7
+        path.move(to: p(6, 7)); path.addLine(to: p(6, 13)); path.addLine(to: p(11.2, 17.6))
+        path.addQuadCurve(to: p(12.8, 17.6), control: p(12, 18.3))
+        path.addLine(to: p(18, 13)); path.addLine(to: p(18, 7))
+        // m8.6 10.6 3.6-2.8a1.6 1.6 0 0 1 2 0L18 10.8
+        path.move(to: p(8.6, 10.6)); path.addLine(to: p(12.2, 7.8))
+        path.addQuadCurve(to: p(14.2, 7.8), control: p(13.2, 7.1))
+        path.addLine(to: p(18, 10.8))
+        // m9.5 14.2 1.6 1.4 · M12 12.6l2 1.7
+        path.move(to: p(9.5, 14.2)); path.addLine(to: p(11.1, 15.6))
+        path.move(to: p(12, 12.6)); path.addLine(to: p(14, 14.3))
+        return path
+    }
+}
+
+/// The card above a where-we-met pin: name, "You met at …", the date, View profile
+/// (web `.people-map-met-card` in a Leaflet popup).
+struct MetCard: View {
+    @Environment(\.theme) private var theme
+    let pin: PeopleMapPin
+    let close: () -> Void
+    let openProfile: () -> Void
+    @AccessibilityFocusState private var focused: Bool
+
+    var body: some View {
+        let name = pin.metName ?? ""
+        let when = MeetingDate.detail(pin.metDate)
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top) {
+                Text(pin.name).font(.lexend(16, .bold)).foregroundStyle(theme.ink)
+                Spacer(minLength: 24)
+                Button(action: close) {
+                    Text("×").font(.lexend(20)).foregroundStyle(theme.muted).frame(width: 32, height: 32)
+                }
+                .buttonStyle(.pressableFlat)
+                .accessibilityLabel("Close")
+                .accessibilityIdentifier("met-card-close")
+            }
+            HStack(spacing: 6) {
+                HandshakeShape()
+                    .stroke(MetBadge.color, style: StrokeStyle(lineWidth: 2.2 * 16 / 24, lineCap: .round, lineJoin: .round))
+                    .frame(width: 16, height: 16)
+                Text(name.isEmpty ? "Where you met" : "You met at \(name)")
+                    .font(.lexend(15)).foregroundStyle(theme.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let when {
+                Text(when).font(.lexend(13)).foregroundStyle(theme.muted)
+            }
+            Button(action: openProfile) {
+                Text("View profile")
+                    .font(.lexend(15, .bold))
+                    .foregroundStyle(theme.inverse)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(theme.accent))
+            }
+            .buttonStyle(.pressable)
+            .padding(.top, 6)
+            .accessibilityFocused($focused)
+            .accessibilityIdentifier("met-card-open")
+        }
+        .padding(EdgeInsets(top: 8, leading: 14, bottom: 12, trailing: 6))
+        .frame(width: 260, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.surface))
+        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(theme.line))
+        .shadow(color: Color.black.opacity(0.25), radius: 10, x: 0, y: 6)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Where you met \(pin.name)")
+        .accessibilityIdentifier("met-card")
+        .onAppear { focused = true }
+    }
+}
+
+/// The legend: what the badges mean and a toggle per kind (web PeopleMapLegend.tsx). Only kinds
+/// that exist get a toggle.
+struct PeopleMapLegend: View {
+    @Environment(\.theme) private var theme
+    let kinds: PeopleMapLayers
+    @Binding var layers: PeopleMapLayers
+
+    var body: some View {
+        if kinds.home || kinds.met {
+            HStack(spacing: 6) {
+                if kinds.home { toggle("Home", on: layers.home, id: "map-layer-home") { layers.home.toggle() } icon: { HomeLegendIcon() } }
+                if kinds.met { toggle("Where we met", on: layers.met, id: "map-layer-met") { layers.met.toggle() } icon: { MetLegendIcon() } }
+            }
+            .padding(4)
+            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(theme.page.opacity(0.92)))
+            .shadow(color: theme.shadow, radius: 9, x: 0, y: 5)
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Map pins")
+            .accessibilityIdentifier("people-map-legend")
+        }
+    }
+
+    private func toggle<Icon: View>(_ title: String, on: Bool, id: String, action: @escaping () -> Void, @ViewBuilder icon: () -> Icon) -> some View {
+        Button(action: action) {
+            HStack(spacing: 6) {
+                icon()
+                    .frame(width: 24, height: 24)
+                    .background(Circle().fill(theme.page))
+                    .shadow(color: Color.black.opacity(0.25), radius: 1.5, x: 0, y: 1)
+                    .opacity(on ? 1 : 0.5)
+                Text(title).font(.lexend(13.6, .semibold)).foregroundStyle(on ? theme.ink : theme.muted)
+            }
+            .padding(.leading, 8).padding(.trailing, 12)
+            .frame(minHeight: 40)
+            .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(on ? theme.surface : Color.clear))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .strokeBorder(theme.line, style: StrokeStyle(lineWidth: 1, dash: on ? [] : [4, 3])))
+        }
+        .buttonStyle(.pressableFlat)
+        .accessibilityLabel(title)
+        .accessibilityAddTraits(on ? .isSelected : [])
+        .accessibilityValue(on ? "Shown" : "Hidden")
+        .accessibilityIdentifier(id)
+    }
+}
+
+private struct HomeLegendIcon: View {
+    @Environment(\.theme) private var theme
+    var body: some View { HouseShape().fill(theme.accent).frame(width: 15, height: 15) }
+}
+
+private struct MetLegendIcon: View {
+    var body: some View {
+        HandshakeShape()
+            .stroke(MetBadge.color, style: StrokeStyle(lineWidth: 2.2 * 15 / 24, lineCap: .round, lineJoin: .round))
+            .frame(width: 15, height: 15)
     }
 }

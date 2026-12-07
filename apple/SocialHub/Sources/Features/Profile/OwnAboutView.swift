@@ -258,12 +258,14 @@ struct OwnAboutView: View {
     }
 }
 
-/// The fixtures demo's optional home address, for close friends only (the fixtures People map).
-/// Accounts don't have it on the profile yet (web OwnAbout `DemoHomeAddress`).
+/// Your optional home address and who sees it: close friends only (the default) or everyone
+/// you've met. Never public, never in a share link or the QR profile (docs/specs/people-map.md,
+/// web OwnAbout `DemoHomeAddress`).
 struct DemoHomeAddressView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     @State private var draft: HomeAddress?
+    @State private var visibility: HomeVisibility = .closeFriends
     @State private var loaded = false
     @State private var saved = false
 
@@ -271,10 +273,26 @@ struct DemoHomeAddressView: View {
         ProfilePanel(spacing: 14) {
             Text("Home address").font(.lexend(20, .bold)).accessibilityAddTraits(.isHeader)
             ProfileHomeAddressField(value: Binding(get: { draft }, set: { draft = $0; saved = false }),
-                                    hint: "Visible to close friends only")
+                                    hint: visibility == .met ? "Visible to everyone you’ve met" : "Visible to close friends only")
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Who sees it").font(.lexend(15, .bold)).accessibilityAddTraits(.isHeader)
+                ItemRadio(label: "Close friends only", selected: visibility == .closeFriends, identifier: "own-address-close") {
+                    visibility = .closeFriends; saved = false
+                }
+                ItemRadio(label: "Everyone I’ve met", selected: visibility == .met, identifier: "own-address-met") {
+                    visibility = .met; saved = false
+                }
+                Text("Never public and never in your share link. Shown on the map as a house.")
+                    .font(.lexend(13.6)).foregroundStyle(theme.muted)
+            }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel("Who sees it")
             HStack(spacing: 10) {
                 ProfileButton(title: "Save address", kind: .outline, identifier: "own-address-save") {
-                    model.updatePerson("me") { $0.homeAddress = draft }
+                    model.updatePerson("me") {
+                        $0.homeAddress = draft
+                        $0.homeAddressVisibility = draft == nil ? nil : visibility
+                    }
                     saved = true
                 }
                 if saved {
@@ -293,6 +311,7 @@ struct DemoHomeAddressView: View {
             guard !loaded else { return }
             loaded = true
             draft = model.state.me.homeAddress
+            visibility = model.state.me.homeAddressVisibility ?? .closeFriends
         }
     }
 }

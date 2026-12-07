@@ -375,8 +375,19 @@ struct LocalPostImage: View {
     let attachment: PostAttachment
     var part: LocalMediaPart = .full
     var contentMode: ContentMode = .fill
+    /// A received post's author: its photos are checked when Sensitive Content Warning is on and
+    /// the author isn't a close friend (SensitiveImageGuard.swift). Nil: never checked.
+    var sensitiveAuthor: String?
     @State private var base: Data?
     @State private var top: Data?
+
+    /// The same image, blurred with "Show anyway" when the system finds nudity in a photo from
+    /// `author` (someone else, not a close friend, with the system setting on).
+    func checkingSensitive(from author: String?) -> LocalPostImage {
+        var copy = self
+        copy.sensitiveAuthor = author
+        return copy
+    }
 
     init(attachment: PostAttachment, part: LocalMediaPart, contentMode: ContentMode = .fill) {
         self.attachment = attachment
@@ -434,6 +445,9 @@ struct LocalPostImage: View {
                 image.resizable().aspectRatio(contentMode: contentMode)
             }
         }
+        .sensitiveImageGuard(key: attachment.id.uuidString,
+                             check: sensitiveAuthor != nil && !attachment.isVideo && model.checksImages(from: sensitiveAuthor),
+                             data: shownTop ?? shownBase, compact: part == .thumb)
         .task(id: "\(attachment.id)-\(part)-\(model.liveMediaRevision)") {
             let loaded = await Task.detached { Self.load(store, attachment, part) }.value
             guard !Task.isCancelled else { return }

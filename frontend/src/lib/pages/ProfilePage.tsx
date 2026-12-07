@@ -655,7 +655,7 @@ export default function ProfilePage({
             )
           ) : state.tab === "Posts" ? (
             <ProfilePosts key={person.id} personId={person.id} posts={personPosts} name={person.name}
-              own={own && !publicProfile} dummy={guestSample} target={target} />
+              own={own && !publicProfile} publicView={own && publicProfile} dummy={guestSample} target={target} />
           ) : (
             <>
               {state.tab === "About me" ? (

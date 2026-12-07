@@ -45,7 +45,8 @@ test('a home-address cluster keeps its house badge (bottom right) next to the co
   await page.getByRole('button', { name: 'Show map' }).click();
   const map = page.getByRole('region', { name: 'Map of people' });
   await expect(map.locator('.leaflet-tile-loaded').first()).toBeVisible();
-  const cluster = map.getByRole('button', { name: /people here\. Zoom in/ }).first();
+  // A cluster that holds a home address (others may hold only where-we-met pins).
+  const cluster = map.getByRole('button', { name: /people here\. Zoom in/ }).filter({ has: page.locator('[data-badge="home"]') }).first();
   for (let step = 0; step < 8 && !(await cluster.count()); step++) {
     await map.getByRole('button', { name: 'Zoom out', exact: true }).click();
     await page.waitForTimeout(400);

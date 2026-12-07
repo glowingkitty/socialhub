@@ -12,7 +12,8 @@
 //! - the worker probes each configured provider every [`PROBE_HOURS`] unless real traffic proved
 //!   it healthy meanwhile (one cheap call: a plain grey picture with the `genai` model only, a
 //!   one-word text for Jev), so an outage is noticed without anyone uploading a picture;
-//! - `GET /health/providers` and `socialhub-server providers [--probe]` show the state.
+//! - `GET /health/providers` (the admin's session only) and `socialhub-server providers
+//!   [--probe]` show the state.
 use crate::{ai_detect, error::Result, moderation, state::AppState};
 use serde_json::{json, Value};
 
@@ -123,8 +124,10 @@ pub async fn failed(s: &AppState, provider: &str, problem: &str, detail: &str) {
     } else {
         "This may be temporary; you get another email if it is still failing in a few hours."
     };
-    let meanwhile = if provider == "sightengine" {
-        "Users don't notice: posts and uploads keep working. Nudity checks fall back to Jev (synchronously, as before). AI-generated detection of public posts, profile pictures and backgrounds goes to the recheck queue; the worker checks it again with back-off once Sightengine answers and adds the AI labels then. You get one recovery email with how many queued items were checked. CSAM hash matching does not depend on Sightengine and is never skipped."
+    let meanwhile = if provider == "csam" {
+        "While it fails, public posts and events with pictures stay pending (their authors only see a longer wait; nothing with a picture is published unchecked), new profile pictures, backgrounds and group photos can't be saved, and reported pictures are not matched. Posts are retried every few minutes and publish by themselves once matching works again."
+    } else if provider == "sightengine" {
+        "Users don't notice: posts and uploads keep working. Nudity checks fall back to Jev (synchronously, as before); a post whose pictures Jev can't read either is held and rechecked for nudity once Sightengine answers. AI-generated detection of public posts, profile pictures and backgrounds goes to the recheck queue; the worker checks it again with back-off once Sightengine answers and adds the AI labels then. You get one recovery email with how many queued items were checked. CSAM hash matching does not depend on Sightengine and is never skipped."
     } else {
         "While it fails, new profile pictures, backgrounds and group photos can't be checked, so nothing is saved; people see \"Photo checks are paused\". Public posts wait for their check."
     };
@@ -234,7 +237,8 @@ async fn alert(s: &AppState, subject: &str, body: &str, meta: Value) {
     }
 }
 
-/// Every provider's last state, without the provider's messages (public health endpoint).
+/// Every provider's last state, without the provider's messages (`GET /health/providers`, admin
+/// only; the CLI `providers` passes `details`).
 pub async fn status(s: &AppState, details: bool) -> Result<Value> {
     let rows: Vec<StatusRow> = sqlx::query_as(
         "SELECT provider,ok,problem,detail,since,checked_at FROM provider_status ORDER BY provider",
@@ -252,6 +256,7 @@ pub async fn status(s: &AppState, details: bool) -> Result<Value> {
     let configured = json!({
         "sightengine": s.settings.ai_detection.provider == "sightengine",
         "jev": s.settings.moderation.provider == "jev",
+        "csam": !s.settings.csam.hash_providers.is_empty(),
     });
     let ok = out.values().all(|v| v["ok"] == true);
     Ok(json!({"ok":ok,"providers":out,"configured":configured}))
@@ -290,6 +295,20 @@ async fn due(s: &AppState, provider: &str, force: bool) -> bool {
 /// Probe the configured providers that nothing checked for [`PROBE_HOURS`] (all with `force`).
 pub async fn probe(s: &AppState, force: bool) -> Result<Value> {
     let mut probed = vec![];
+    // A production server without CSAM matching tells the admin even before anyone posts.
+    if !s.settings.development
+        && s.settings.csam.hash_providers.is_empty()
+        && due(s, "csam", force).await
+    {
+        failed(
+            s,
+            "csam",
+            "not_configured",
+            "no CSAM hash provider is configured (SOCIALHUB_CSAM hash_providers is empty)",
+        )
+        .await;
+        probed.push("csam");
+    }
     let ai = &s.settings.ai_detection;
     if ai.provider == "sightengine" && due(s, "sightengine", force).await {
         match ai_detect::analyze_checked(ai, &probe_image(), "genai").await {

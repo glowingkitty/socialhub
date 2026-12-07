@@ -16,17 +16,21 @@ test('the collapsed control restores all three options with the keyboard', async
   await expect.poll(() => events(page)).toContain('grid');
 });
 
-test('the post footer displays zero comments without a commenter prefix', async ({ page }) => {
+// The comments button reads "Comment" without comments and "count · names" with them, without
+// commenter avatars (83e36419 replaced "0" and the "by" avatar row).
+test('the post footer reads Comment without comments and count with names otherwise', async ({ page }) => {
   await preview(page, 'PostCard', 'textOnly');
   const counts = page.locator('footer .counts');
-  await expect(counts).toHaveText('0');
+  await expect(counts).toHaveText('Comment');
   await expect(counts.locator('.commenters')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Show comments' }).click();
+  await expect(counts).toHaveAttribute('aria-expanded', 'false');
+  await counts.click();
+  await expect(counts).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByRole('textbox', { name: 'Add a comment' })).toBeVisible();
 
   await preview(page, 'PostCard');
-  await expect(page.locator('footer .counts')).toContainText('by');
-  await expect(page.locator('footer .commenters img').first()).toBeVisible();
+  await expect(page.locator('footer .counts')).toHaveText('1 · Lena');
+  await expect(page.locator('footer .commenters')).toHaveCount(0);
 });
 
 test('an active map keeps its fixed glyph and the remembered list action', async ({ page }) => {

@@ -89,24 +89,29 @@ test('schema 3 migration appends circle seeds and preserves saved relations, edi
 
 test('profile origins and post audiences stay explicit in bare profiles',async({page})=>{
  await preview(page,'pages/ProfilePage','originAbout');
- await expect(page.getByText('From Hamburg, Germany · @lena',{exact:true})).toBeVisible();
- await expect(page.getByText('Based in Berlin · @lena',{exact:true})).toHaveCount(0);
+ await expect(page.getByText('From Hamburg, Germany',{exact:true})).toBeVisible();
+ await expect(page.getByText(/^Based in /)).toHaveCount(0);
  await preview(page,'pages/ProfilePage','following');
  await page.getByRole('button',{name:'Show list',exact:true}).click();
  await expect(page.getByText(posts.find(post=>post.id==='jonas-public-notebook')!.text,{exact:true})).toBeVisible();
  await expect(page.getByText(posts.find(post=>post.id==='canal-loop')!.text,{exact:true})).toHaveCount(0);
- const expectPublic = async () => {
-  await page.getByRole('button',{name:'Show list',exact:true}).click();
+ // Your own posts open as a list already (415efe55); other people's as a grid.
+ const showList = async (own:boolean) => {
+  if(own)await expect(page.getByRole('button',{name:'Show grid',exact:true})).toBeVisible();
+  else await page.getByRole('button',{name:'Show list',exact:true}).click();
+ };
+ const expectPublic = async (own=false) => {
+  await showList(own);
   // Someone else's posts never show their audience (owner, 29 Nov 2026).
   await expect(page.locator('.post-card').first()).toBeVisible();
   await expect(page.locator('.post-card .post-own-icons, .post-card [data-audience-icon]')).toHaveCount(0);
  };
  await preview(page,'pages/ProfilePage','public');await expectPublic();
  await preview(page,'pages/ProfilePage','own');
- await page.getByRole('button',{name:'Show list',exact:true}).click();
+ await showList(true);
  await expect(page.getByText(posts.find(post=>post.id==='my-community-note')!.text,{exact:true})).toBeVisible();
  await page.goto(page.url()+'&view=public');await expect(page.locator('[data-preview-ready="true"]')).toBeAttached();
- await expectPublic();
+ await expectPublic(true);
  await healthy(page);
 });
 
@@ -150,8 +155,8 @@ test('synthetic deep links resolve outside the selected population',async({page}
  await preview(page,'pages/PeoplePage');
  await page.goto(page.url()+'&person=example-person-480');
  await expect(page.getByRole('heading',{name:examplePopulation(480)[479].name,exact:true})).toBeVisible();
- await expect(page.getByText('From Hamburg, Germany · @example.480',{exact:true})).toHaveCount(0);
+ await expect(page.getByText('From Hamburg, Germany',{exact:true})).toHaveCount(0);
  await page.getByRole('tab',{name:'About me',exact:true}).click();
- await expect(page.getByText('From Hamburg, Germany · @example.480',{exact:true})).toBeVisible();
+ await expect(page.getByText('From Hamburg, Germany',{exact:true})).toBeVisible();
  await healthy(page);
 });

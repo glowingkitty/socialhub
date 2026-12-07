@@ -81,7 +81,9 @@ test('profile controls track only the profile scroller and respect the Posts rea
   const pane = page.getByRole('region', { name: 'Profile details' });
   const postControls = pane.getByRole('group', { name: 'Profile post views' });
   const grid = pane.locator('.post-grid');
-  const tabBody = pane.locator('.page-content');
+  // The tab body (the page-content that holds the tab bar); the Block · Report row above it is a
+  // sibling page-content since b47fa766.
+  const tabBody = pane.locator('.page-content').filter({ has: page.getByRole('tablist', { name: 'Profile sections' }) });
   await widthMatches(grid, tabBody);
   await postControls.getByRole('button', { name: 'Show list' }).click();
   const feed = pane.getByRole('region', { name: 'Profile posts' });

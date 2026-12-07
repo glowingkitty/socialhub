@@ -11,10 +11,17 @@ import "./InviteSheet.css";
 
 type State = { step: "loading" } | { step: "connected" } | { step: "error"; message: string };
 
+/** The sheet's copy. The link names nobody: the invitee sees the name only after connecting. */
+export const INVITE_COPY = {
+  invited: "You’re invited to SocialHub",
+  signUp: "Create an account to connect with the person who sent you this invite.",
+  connected: "Their name and photo are in People now.",
+} as const;
+
 /** What a failed contact invite means for the visitor. */
-function inviteError(error: unknown, name: string) {
+function inviteError(error: unknown) {
   const code = error instanceof Error ? error.message : "";
-  if (/invite_link_unavailable|contact_invite/.test(code)) return `This invite has been used or has expired. Ask ${name} for a new one, or scan their code when you meet.`;
+  if (/invite_link_unavailable|contact_invite/.test(code)) return "This invite has been used or has expired. Ask for a new one, or scan their code when you meet.";
   if (/verification_failed|identity_changed/.test(code)) return "This invite doesn’t match the person it names. Ask them to send it again.";
   return friendlyError(error, "Couldn’t open this invite. Try again.");
 }
@@ -33,8 +40,6 @@ export default function InviteSheet() {
   const signedIn = !!invites?.available() && (!REAL_BACKEND || !openAccount);
   const [state, setState] = useState<State>({ step: "loading" });
   const [away, setAway] = useState(false);
-  const name = link?.name || "them";
-  const title = link?.name || "Someone";
 
   useEffect(() => {
     if (!link?.forContact || !signedIn || !invites?.redeemContact) return;
@@ -42,7 +47,7 @@ export default function InviteSheet() {
     setState({ step: "loading" });
     void invites.redeemContact(link).then(
       () => { if (active) setState({ step: "connected" }); },
-      (error) => { if (active) setState({ step: "error", message: inviteError(error, name) }); },
+      (error) => { if (active) setState({ step: "error", message: inviteError(error) }); },
     );
     return () => { active = false; };
   }, [link?.token, signedIn]);
@@ -57,8 +62,8 @@ export default function InviteSheet() {
       </span>
       {!signedIn ? (
         <>
-          <h2 id="invite-sheet-title" data-component="InviteSheet">{title} invited you to SocialHub</h2>
-          <p data-component="InviteSheet">Create an account to connect with {name}.</p>
+          <h2 id="invite-sheet-title" data-component="InviteSheet">{INVITE_COPY.invited}</h2>
+          <p data-component="InviteSheet">{INVITE_COPY.signUp}</p>
           {openAccount ? (
             <>
               <button type="button" className="button primary" onClick={() => { setAway(true); openAccount("signup"); }} data-component="InviteSheet">Sign up</button>
@@ -76,13 +81,13 @@ export default function InviteSheet() {
         </>
       ) : state.step === "loading" ? (
         <>
-          <h2 id="invite-sheet-title" data-component="InviteSheet">{title} invited you to SocialHub</h2>
+          <h2 id="invite-sheet-title" data-component="InviteSheet">{INVITE_COPY.invited}</h2>
           <p role="status" data-component="InviteSheet">Checking the invite…</p>
         </>
       ) : (
         <>
           <h2 id="invite-sheet-title" data-component="InviteSheet">You’re connected</h2>
-          <p data-component="InviteSheet">You and {name} are connected.</p>
+          <p data-component="InviteSheet">{INVITE_COPY.connected}</p>
           <button type="button" className="button primary" onClick={close} data-component="InviteSheet">Done</button>
         </>
       )}

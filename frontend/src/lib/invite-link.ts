@@ -1,10 +1,12 @@
 /**
- * Contact invites (docs/specs/invite-links.md): `/i/<token>#f=<fingerprint>&n=<name>&a=1`, a
+ * Contact invites (docs/specs/invite-links.md): `/i/<token>#f=<fingerprint>&a=1`, a
  * single-use sign-up link for one saved contact. (`/i/` links without `a=1` are profile links
  * shared before 6 Dec 2026: lib/profile-link.ts opens them as the owner's profile.)
  *
  * The token names the invite (the server knows only its hash). The fragment, which browsers never
- * send to a server, carries the owner's identity fingerprint and private name.
+ * send to a server, carries the owner's identity fingerprint, and no name (owner, 6 Dec 2026): a
+ * forwarded link shows nobody's name, and the invitee sees it only after connecting. A name in
+ * older links (`n=`) is ignored.
  *
  * `captureInviteLink` runs first thing on page load: it keeps the link in memory (and in this
  * tab's sessionStorage, so signing up in between keeps it) and replaces the address with People,
@@ -19,8 +21,6 @@ const STORAGE = "socialhub-invite";
 export interface InviteLink {
   token: string;
   fingerprint: string;
-  /** The owner's private name from the link (may be empty). */
-  name: string;
   forContact?: boolean;
 }
 
@@ -33,14 +33,12 @@ export function parseInviteLink(pathname: string, hash: string): InviteLink | nu
   const fingerprint = params.get("f") ?? "";
   if (!FINGERPRINT.test(fingerprint)) return null;
   if (params.get("a") !== "1") return null;
-  const name = (params.get("n") ?? "").replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 60);
-  return { token: match[1], fingerprint, name, forContact: true };
+  return { token: match[1], fingerprint, forContact: true };
 }
 
 export function inviteUrl(link: InviteLink, origin = location.origin): string {
   const fragment = new URLSearchParams({ f: link.fingerprint });
   if (link.forContact) fragment.set("a", "1");
-  if (link.name.trim()) fragment.set("n", link.name.trim());
   return `${origin}/i/${link.token}#${fragment.toString()}`;
 }
 
@@ -65,7 +63,7 @@ export function captureInviteLink(location: Location = window.location, history:
   }
   try {
     const saved = JSON.parse(sessionStorage.getItem(STORAGE) ?? "null") as InviteLink | null;
-    if (saved?.forContact && /^[A-Za-z0-9_-]{43}$/.test(saved.token) && FINGERPRINT.test(saved.fingerprint)) invite.link = { ...saved, name: String(saved.name ?? "") };
+    if (saved?.forContact && /^[A-Za-z0-9_-]{43}$/.test(saved.token) && FINGERPRINT.test(saved.fingerprint)) invite.link = { token: saved.token, fingerprint: saved.fingerprint, forContact: true };
   } catch {
   }
   return invite.link;

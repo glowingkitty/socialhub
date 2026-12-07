@@ -2,6 +2,7 @@ import { matchesPost } from "#lib/search-text";
 import SharedVisitPost from "./SharedVisitPost";
 import { sharedVisitFor } from "#lib/shared-visit";
 import { useEffect, useId, useRef, useState } from "react";
+import { PostsAsPublicContext } from "#lib/post-place";
 import { REAL_BACKEND } from "#lib/backend";
 import { DEMO_TODAY, flatList, groupByNewest, postDate } from "#lib/list-groups";
 import { profileViewsOf } from "#lib/floating";
@@ -29,11 +30,13 @@ interface Props {
   name: string;
   personId: string;
   own?: boolean;
+  /** Your own profile seen as everyone sees it: posts without their audience icons. */
+  publicView?: boolean;
   dummy?: boolean;
   target?: ReturnType<typeof ownPostTarget>;
 }
 
-export default function ProfilePosts({ posts, name, personId, own, dummy, target }: Props) {
+export default function ProfilePosts({ posts, name, personId, own, publicView, dummy, target }: Props) {
   useStore();
   const id = useId();
   const view = profileViewsOf(personId).posts;
@@ -77,6 +80,7 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
   const open = (postId: string) => openPanel({ kind: "post", id: postId }, { preserveParent: true });
 
   return (
+    <PostsAsPublicContext.Provider value={!!publicView}>
     <div className="profile-view-section">
       {own ? (
         <>
@@ -150,5 +154,6 @@ export default function ProfilePosts({ posts, name, personId, own, dummy, target
         </PostSheet>
       ) : null}
     </div>
+    </PostsAsPublicContext.Provider>
   );
 }

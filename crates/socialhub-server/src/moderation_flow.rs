@@ -394,7 +394,7 @@ pub async fn moderate_post_nudged(
         .unwrap_or_default();
     // Known CSAM: blocked, preserved as evidence, reported, account suspended (csam.rs).
     if let Some(c) = &collected {
-        let outcome = crate::csam::check(&state.settings.csam, &c.images).await;
+        let outcome = crate::csam::check_recorded(state, &c.images).await;
         if outcome.matched {
             let author: String = sqlx::query_scalar("SELECT author_id FROM posts WHERE id=$1")
                 .bind(id)
@@ -449,13 +449,22 @@ pub async fn moderate_post_nudged(
     // quota, slow, or failing moments ago), nobody waits for it: Jev reads the same pictures for
     // nudity, synchronously, and the AI check goes to the recheck queue (ai_recheck.rs).
     let mut media_pass = None;
+    // Neither Sightengine nor Jev could read the pictures for nudity: unknown, never "not
+    // explicit" (owner, 6 Dec 2026). The post is held and rechecked once Sightengine answers.
+    let mut nudity_unknown = false;
     let verdict = match verdict {
         Ok(v) if v.outcome != Outcome::Block => {
             let pass = media_pass_of(state, &payload["media"], &ai_items, &declared).await;
             let explicit_by = if pass.explicit {
                 Some("sightengine")
             } else if pass.deferred.is_some() && !ai_items.is_empty() {
-                jev_explicit(state, &ai_items).await.then_some("jev")
+                match jev_explicit(state, &ai_items).await {
+                    Some(explicit) => explicit.then_some("jev"),
+                    None => {
+                        nudity_unknown = true;
+                        None
+                    }
+                }
             } else {
                 None
             };
@@ -514,6 +523,12 @@ pub async fn moderate_post_nudged(
         _ => "held",
     };
     let mut value = v.value();
+    if nudity_unknown {
+        // Held, not for a person: the recheck publishes it when the pictures are clean.
+        value["nudity_unchecked"] = json!(true);
+        value["nudity_then"] = json!(next);
+        next = "held";
+    }
     if nudge && v.paid_promotion == Some(true) {
         let answered: Option<Option<bool>> =
             sqlx::query_scalar("SELECT paid_partnership FROM posts WHERE id=$1")
@@ -533,7 +548,7 @@ pub async fn moderate_post_nudged(
     value["ai_detection_calls"] = json!(pass.calls);
     if let Some((problem, items)) = &pass.deferred {
         value["ai_detection_deferred"] = json!(!items.is_empty());
-        value["explicit_check"] = json!("jev");
+        value["explicit_check"] = json!(if nudity_unknown { "pending" } else { "jev" });
         value["sightengine_problem"] = json!(problem);
     }
     let updated = sqlx::query(
@@ -549,6 +564,12 @@ pub async fn moderate_post_nudged(
     if updated == 0 {
         return current_check_outcome(state, id).await;
     }
+    if let (true, Some((problem, _))) = (nudity_unknown, &pass.deferred) {
+        let fingerprint = media_fingerprint(&payload["media"]);
+        if let Err(e) = crate::ai_recheck::enqueue_nudity(state, id, &fingerprint, problem).await {
+            eprintln!("nudity recheck: could not queue a post: {}", e.detail);
+        }
+    }
     if let Some((problem, items)) = &pass.deferred {
         for index in items {
             let fingerprint = ai_fingerprint(&payload["media"][*index]);
@@ -563,7 +584,7 @@ pub async fn moderate_post_nudged(
         return Ok(("needs_paid_promotion_answer".into(), value));
     }
     crate::gatherings::after_check(state, id, next).await?;
-    if next == "held" {
+    if next == "held" && !nudity_unknown {
         notify_review(state, id, &value).await;
     }
     Ok((next.into(), value))
@@ -592,7 +613,8 @@ async fn current_check_outcome(state: &AppState, id: &str) -> Result<(String, Va
 /// The check could not run this time: record the attempt (count, cause, next try) on the post,
 /// so the worker backs off instead of calling the provider every few seconds, and the author's
 /// app can say what is happening. After [`MAX_CHECK_ATTEMPTS`] or [`MAX_PENDING_MINUTES`] the
-/// post goes to a person (`held`) and the admin is told: a post never stays pending for days.
+/// post goes to a person (`held`) and the admin is told. The exception is CSAM matching that
+/// can't run: those pictures wait (pending) until it runs again.
 async fn still_pending(state: &AppState, id: &str, cause: &str) -> Result<(String, Value)> {
     let mut tx = state.pool.begin().await?;
     let row: Option<(String, Option<Value>, chrono::DateTime<chrono::Utc>)> =
@@ -621,8 +643,12 @@ async fn still_pending(state: &AppState, id: &str, cause: &str) -> Result<(Strin
         .map(|t| t.with_timezone(&chrono::Utc))
         .unwrap_or(submitted_at);
     eprintln!("moderation: post check attempt {attempts} did not finish ({cause})");
-    if attempts >= MAX_CHECK_ATTEMPTS
-        || now - first >= chrono::Duration::minutes(MAX_PENDING_MINUTES)
+    // Without CSAM matching nobody may publish the pictures, a person included: the post keeps
+    // waiting (retried every 10 minutes at most) and the admin has the urgent provider alert.
+    let csam_wait = cause == "csam_unavailable";
+    if !csam_wait
+        && (attempts >= MAX_CHECK_ATTEMPTS
+            || now - first >= chrono::Duration::minutes(MAX_PENDING_MINUTES))
     {
         let value = json!({
             "outcome": "review",
@@ -843,25 +869,153 @@ async fn media_pass_of(
 }
 
 /// Jev's reading of a post's pictures for explicit nudity, when Sightengine can't answer (the
-/// same question as for profile pictures). `false` when Jev can't answer either: its guideline
-/// check of the same pictures, which blocks sexual content, has already passed.
-async fn jev_explicit(state: &AppState, items: &[(usize, Vec<Image>)]) -> bool {
+/// same question as for profile pictures). `None` when Jev can't answer either: unknown, so
+/// the caller holds the post for the nudity recheck.
+async fn jev_explicit(state: &AppState, items: &[(usize, Vec<Image>)]) -> Option<bool> {
     let images: Vec<Image> = items.iter().flat_map(|(_, i)| i.clone()).collect();
     match check(state, "public_media", "", images).await {
-        Ok(v) => {
+        Ok(v) => Some(
             v.photo
                 .as_ref()
                 .is_some_and(|p| p.explicit >= crate::ai_detect::EXPLICIT_AT)
-                || (v.outcome == Outcome::Block && v.category == "sexual")
-        }
+                || (v.outcome == Outcome::Block && v.category == "sexual"),
+        ),
         Err(e) => {
             eprintln!(
                 "moderation: jev could not read post media for nudity: {}",
                 e.detail
             );
-            false
+            None
         }
     }
+}
+
+/// Which media a nudity recheck looks at: every item's objects, so an edit makes it stale.
+pub fn media_fingerprint(media: &Value) -> String {
+    media
+        .as_array()
+        .map(|items| {
+            items
+                .iter()
+                .map(ai_fingerprint)
+                .collect::<Vec<_>>()
+                .join(";")
+        })
+        .unwrap_or_default()
+}
+
+/// What a nudity recheck of a held post did.
+pub(crate) enum NudityRecheck {
+    /// Clean: published (or back to what its check decided).
+    Clean,
+    /// Explicit nudity: not published, the same rejected attempt as a check up front.
+    Explicit,
+    /// Edited, deleted, decided by a person meanwhile, or unreadable.
+    Stale,
+    /// Waiting for the author's paid-partnership answer first.
+    Later,
+}
+
+/// The recheck of a post held because nobody could read its pictures for nudity
+/// (`ai_recheck` kind `post_nudity`): Sightengine reads them now. `Err` when it still can't.
+pub(crate) async fn recheck_nudity(
+    state: &AppState,
+    post: &str,
+    fingerprint: &str,
+) -> std::result::Result<NudityRecheck, crate::ai_detect::Failure> {
+    let db = |e: crate::error::ApiError| {
+        crate::ai_detect::Failure::BadResponse(format!("database: {}", e.detail))
+    };
+    let sql = |e: sqlx::Error| crate::ai_detect::Failure::BadResponse(format!("database: {e}"));
+    let row: Option<(String, Value, Option<Value>)> =
+        sqlx::query_as("SELECT status,payload,moderation FROM posts WHERE id=$1")
+            .bind(post)
+            .fetch_optional(&state.pool)
+            .await
+            .map_err(sql)?;
+    let Some((status, payload, moderation)) = row else {
+        return Ok(NudityRecheck::Stale);
+    };
+    if status == "awaiting_paid_answer" {
+        return Ok(NudityRecheck::Later);
+    }
+    let unchecked = moderation
+        .as_ref()
+        .is_some_and(|m| m["nudity_unchecked"] == true);
+    if status != "held" || !unchecked || media_fingerprint(&payload["media"]) != fingerprint {
+        return Ok(NudityRecheck::Stale);
+    }
+    let Some(collected) = collect(state, &payload["media"]).await else {
+        return Ok(NudityRecheck::Stale);
+    };
+    let mut explicit = false;
+    for (_, images) in &collected.ai {
+        for image in images {
+            let a = crate::ai_detect::analyze_checked(
+                &state.settings.ai_detection,
+                image,
+                "nudity-2.1",
+            )
+            .await?;
+            explicit |= a.explicit >= crate::ai_detect::EXPLICIT_AT;
+        }
+    }
+    if explicit {
+        // Back to pending (with the retry pushed out) so the normal rejection applies: the
+        // admin-only record, a rejected attempt, and an edit's published version restored.
+        let n = sqlx::query(
+            "UPDATE posts SET status='pending_moderation',moderation=coalesce(moderation,'{}'::jsonb)||jsonb_build_object('next_attempt_at',(now()+interval '1 hour')::text)
+              WHERE id=$1 AND status='held' AND moderation->>'nudity_unchecked'='true'",
+        )
+        .bind(post)
+        .execute(&state.pool)
+        .await
+        .map_err(sql)?
+        .rows_affected();
+        if n == 0 {
+            return Ok(NudityRecheck::Stale);
+        }
+        let verdict = Verdict {
+            outcome: Outcome::Block,
+            category: "sexual".into(),
+            reason: moderation::reason("sexual").into(),
+            violation: 0.97,
+            provider: "sightengine".into(),
+            latency_ms: 0,
+            calls: 0,
+            paid_promotion: None,
+            photo: None,
+        };
+        crate::strikes::reject_post(state, post, &verdict)
+            .await
+            .map_err(db)?;
+        return Ok(NudityRecheck::Explicit);
+    }
+    let next: Option<String> = sqlx::query_scalar(
+        "UPDATE posts SET status=CASE WHEN moderation->>'nudity_then'='held' THEN 'held' ELSE 'published' END,
+                moderation=(moderation-'nudity_unchecked'-'nudity_then')||'{\"explicit_check\":\"sightengine\",\"nudity_rechecked\":true}'::jsonb
+          WHERE id=$1 AND status='held' AND moderation->>'nudity_unchecked'='true' RETURNING status",
+    )
+    .bind(post)
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(sql)?;
+    let Some(next) = next else {
+        return Ok(NudityRecheck::Stale);
+    };
+    sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.updated',$1)")
+        .bind(post)
+        .execute(&state.pool)
+        .await
+        .map_err(sql)?;
+    crate::gatherings::after_check(state, post, &next)
+        .await
+        .map_err(db)?;
+    if next == "held" {
+        let value = json!({"reason": "It is waiting for a person to review it."});
+        notify_review(state, post, &value).await;
+    }
+    Ok(NudityRecheck::Clean)
 }
 
 /// The upload-time check of one public-draft media item (`POST /media/ai-check`): the same

@@ -43,7 +43,7 @@ One transaction, idempotent (an absent identity returns `{kind: "absent"}`):
 7. Encrypted records and record sync.
 8. Social graph: `peer_removals` rows for every connected person, then connections, requests, codes, peer cards, follows.
 9. Events, attendance, spaces, saves, guest usage counters, reports it filed, throttles, email codes, its allowlist entry.
-10. Moderation (when present): an active suspension or public-post ban becomes a `moderation_holds` row keyed by a hash of the email (until the restriction ends, at most 90 days; signup refuses that email with `403 account_suspended`); then strikes, restrictions, rejected posts, image checks and profile images go.
+10. Moderation (when present): an active suspension or public-post ban becomes a `moderation_holds` row keyed by a hash of the email (until the restriction ends, however long; signup refuses that email with `403 account_suspended`); then strikes, restrictions, rejected posts, image checks and profile images go.
 11. The account row; `account_tombstones` (id only, 90 days); `outbox` event `account.deleted`; `deletion_log` with counts only.
 
 After commit the endpoint deletes queued objects at once; the worker retries leftovers every run (`drain_objects`, a row is removed only after its object is gone). A confirmation email goes to an account's address (in development: `.local/development-mailbox/deleted-<uuid>`).

@@ -8,7 +8,7 @@ import QRCode from "qrcode";
 import Modal from "#lib/Modal";
 import { friendlyError } from "#lib/backend/errors";
 import { GROUP_MEMBER_MAX, groupFullText } from "#lib/group-chats";
-import { EXPIRY_CHOICES, MAX_JOIN_CHOICES, expiryText, groupInviteUrl, type GroupInviteLink } from "#lib/group-invite";
+import { DEFAULT_EXPIRY_DAYS, EXPIRY_CHOICES, MAX_JOIN_CHOICES, expiryText, groupInviteUrl, type GroupInviteLink } from "#lib/group-invite";
 import "./GroupInviteLink.css";
 
 export interface InviteLinkActions {
@@ -58,11 +58,11 @@ function Choices({ title, items, selected, disabled, pick }: {
   );
 }
 
-/** The expiry choice closest to a link's remaining time (7 days for a fresh link). */
+/** The expiry choice closest to a link's remaining time (30 days for a fresh link). */
 function expiryChoice(link: GroupInviteLink | null): number {
-  if (!link?.expiresAt) return link ? 0 : 7;
+  if (!link?.expiresAt) return link ? 0 : DEFAULT_EXPIRY_DAYS;
   const days = (new Date(link.expiresAt).getTime() - Date.now()) / 86_400_000;
-  return EXPIRY_CHOICES.filter((c) => c.days).reduce((best, c) => (Math.abs(c.days - days) < Math.abs(best - days) ? c.days : best), 7);
+  return EXPIRY_CHOICES.filter((c) => c.days).reduce((best, c) => (Math.abs(c.days - days) < Math.abs(best - days) ? c.days : best), DEFAULT_EXPIRY_DAYS);
 }
 
 export default function GroupInviteLink({ groupName, actions, initial, onNotice, members }: Props) {

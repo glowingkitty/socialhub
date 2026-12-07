@@ -132,6 +132,7 @@ private struct PostGridTile: View {
                         Rectangle().fill(theme.surfaceStrong)
                     } else if let first {
                         LocalPostImage(attachment: first, part: .thumb)
+                            .checkingSensitive(from: post.authorId)
                     } else if PostsMediaGrid.hasMedia(post) {
                         WebPhoto(path: post.image ?? "media:post/\(post.id)", placeholderKey: "post/\(post.id)", shape: .square)
                     } else {

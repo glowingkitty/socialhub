@@ -149,7 +149,7 @@ async fn send(
     if !open || suspended || blocked(&mut tx, &a.id, &d.recipient_id).await? {
         return Err(ApiError::new(403, "message_requests_off"));
     }
-    limits::check_actor(
+    limits::check_actor_strict(
         &s,
         &a,
         &ip,

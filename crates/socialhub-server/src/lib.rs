@@ -26,6 +26,7 @@ mod media_sync;
 pub mod message_requests;
 pub mod moderation;
 pub mod moderation_flow;
+pub mod notices;
 pub mod notifications;
 pub mod pairing;
 pub mod passkeys;
@@ -91,6 +92,7 @@ pub fn app(state: AppState) -> Router {
         .merge(share_links::router())
         .merge(gatherings::router())
         .merge(reports::router())
+        .merge(notices::router())
         .merge(strikes::router())
         .merge(quota::router())
         .merge(profile_images::router())

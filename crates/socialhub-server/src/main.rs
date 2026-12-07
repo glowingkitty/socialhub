@@ -65,9 +65,11 @@ enum Command {
 }
 #[derive(Subcommand)]
 enum Review {
-    /// Held, pending and restricted posts and open reports, as JSON lines.
+    /// Held, pending and restricted posts, open reports and removal requests, as JSON lines.
+    /// Priority reports and removal requests (`"priority":true`) come first.
     Queue,
-    /// Decide a post or report: allow (publish/restore), remove, or dismiss a report.
+    /// Decide a post, report or removal request: allow (publish/restore), remove, or dismiss.
+    /// A removal request's sender gets the decision by email, with `--note` as the reason.
     Decide {
         id: String,
         action: String,

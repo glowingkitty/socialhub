@@ -33,6 +33,7 @@
         "longitude": 13.4189,
         "source": "search"
       },
+      "homeAddressVisibility": "close_friends",
       "meetingPlace": {
         "name": "xHain Hack & Makespace",
         "address": "Grünberger Straße 16",
@@ -78,6 +79,7 @@
         "longitude": 9.9442,
         "source": "search"
       },
+      "homeAddressVisibility": "close_friends",
       "meetingPlace": {
         "date": "2025-06-14T16:30:00+02:00",
         "name": "Neighbourhood Garden",
@@ -125,6 +127,7 @@
         "longitude": 13.4236,
         "source": "search"
       },
+      "homeAddressVisibility": "close_friends",
       "meetingPlace": {
         "name": "xHain Hack & Makespace",
         "address": "Grünberger Straße 16",
@@ -227,7 +230,19 @@
       "currentCity": "Hamburg",
       "homeCity": "Hamburg",
       "country": "Germany",
-      "closeFriend": false
+      "closeFriend": false,
+      "homeAddress": {
+        "label": "Kastanienallee 18, 20359 Hamburg, Germany",
+        "street": "Kastanienallee",
+        "housenumber": "18",
+        "postcode": "20359",
+        "city": "Hamburg",
+        "country": "Germany",
+        "latitude": 53.5503,
+        "longitude": 9.9601,
+        "source": "search"
+      },
+      "homeAddressVisibility": "met"
     },
     {
       "id": "ellie",
@@ -285,7 +300,8 @@
         "latitude": 53.5712,
         "longitude": 10.0251,
         "source": "search"
-      }
+      },
+      "homeAddressVisibility": "close_friends"
     },
     {
       "id": "ben",

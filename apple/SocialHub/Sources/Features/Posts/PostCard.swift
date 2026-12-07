@@ -490,6 +490,7 @@ struct PostCard: View {
                     if let local {
                         // Cards show the feed size over the thumb (web PostCard).
                         LocalPostImage(attachment: local, part: .feed, contentMode: .fit)
+                            .checkingSensitive(from: item.authorId)
                     } else {
                         WebPhoto(path: item.image ?? item.video, contentMode: .fit,
                                  placeholderKey: "post/\(item.id)", shape: portrait ? .portrait : .landscape)

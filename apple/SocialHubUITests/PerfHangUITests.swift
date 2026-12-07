@@ -27,7 +27,7 @@ final class PerfHangUITests: SocialHubUITestCase {
     func testEventsAndSpacesHangs() {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHAppearance", "light", "-SHSection", "posts"]
-        app.launchEnvironment = ["SH_HANG_LOG": "1", "SH_LIVE_UI_TESTS": "1", "SOCIALHUB_TEST_ACCOUNT": "1"]
+        app.launchEnvironment = ["SH_HANG_LOG": "1", "SH_LIVE_UI_TESTS": "1", "SOCIALHUB_TEST_ACCOUNT": ProcessInfo.processInfo.environment["SOCIALHUB_TEST_ACCOUNT_SECRET"] ?? "1"]
         var log = "1"
         for section in ["events", "spaces"] {
             mark("\(section)-launch")

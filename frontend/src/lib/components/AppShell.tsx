@@ -64,6 +64,8 @@ import VoiceRecordingPill from "./VoiceRecordingPill";
 import CallRelaySetting from "./CallRelaySetting";
 import LocalProfileSheet from "./LocalProfileSheet";
 import { LegalDialog, LegalLinks, type LegalDoc } from "#lib/legal/LegalDocument";
+import RemovalRequestForm from "./RemovalRequestForm";
+import { REMOVAL_REQUEST_PATH } from "#lib/report-reasons";
 import { DeleteAccountDialog, ExportDialog } from "./PrivacyDialogs";
 import { VerificationFlowHost } from "./VerificationFlow";
 import VerifiedBadge from "./VerifiedBadge";
@@ -1027,6 +1029,14 @@ export default function AppShell({
                 {
                   id: "legal", label: "Legal", icon: "legal",
                   content: <LegalLinks className="sc-appshell menu-legal" onOpen={setLegalDoc} />,
+                },
+                {
+                  // DSA Art. 16 notice form, also public at /removal-request (no account needed).
+                  id: "removal", label: "Request removal of content", icon: "removal",
+                  content: <>
+                    <p className="sc-appshell settings-note">Anyone can also use this form without an account at <a href={REMOVAL_REQUEST_PATH}>{location.host}{REMOVAL_REQUEST_PATH}</a>.</p>
+                    <RemovalRequestForm submit={(request) => backend().removalRequest(request)} />
+                  </>,
                 },
                 {
                   id: "about", label: "About", icon: "about",

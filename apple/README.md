@@ -219,6 +219,14 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   chat"), `SettingsMenuUITests`, `ShellUITests` (storage group). Kit and kit tests compiled on
   Linux (`swift build --build-tests`; `swift test` crashes at test discovery on Linux, existing),
   app and UI test files syntax-checked (`swiftc -parse`) only. No Apple tests on the Mac.
+- People map: where-we-met pins, legend, own home address visibility (7 Dec 2026, Marco;
+  docs/specs/people-map.md, web `people-map-met.spec.ts`). `PeopleUITests.testWhereWeMetPinsCardAndLegend`
+  (handshake pin `map-pin-lena#met`, the tap card `met-card` with "You met at Neighbourhood Garden",
+  View profile, legend `map-layer-home`/`map-layer-met` remembered across a relaunch with
+  `-SHKeepMapLayers`; screenshots `people-map-met`, `people-map-met-card`). Kit `PeopleTests`
+  (`testProfileAddressVisibility`, `testWhereYouMetPinsAndLayers`, `testMixedClusterKnowsBothKinds`)
+  compiled on Linux (`swift build --build-tests`); app, Watch and UI test files syntax-checked only.
+
 - Voice message transcript shows two lines in the bubble (7 Dec 2026, Marco), "Show more" only
   when longer (app `VoiceMessageView`, Watch `WatchVoiceTranscript`; web `chat-voice-playback.spec.ts`).
   `TranscriptionUITests.testReceivedVoiceMessageWithoutTranscriptIsTranscribedAutomatically` now
@@ -244,6 +252,16 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   reminder card with "Turn on in Settings" when denied; granted shows nothing; screenshots
   `<device>-light-notification-ask-explain`, `-remind` and `-banner`). Kit compiled on Linux, app
   and UI test files syntax-checked (`swiftc -parse`) only. No Apple tests on the Mac.
+- Priority reports, removal requests, nude image blurring (7 Dec 2026,
+  docs/specs/removal-requests.md, mirrors web `removal-request.spec.ts`). New: kit
+  `RemovalRequestsTests` (reasons and words, readiness and op args, receipt and failures, the demo
+  never dismisses priority reports, the blur policy); updated `LivePostsTests`
+  (`testReportReasonsDisclosureAndToasts`), `ModerationTests` (`testReportSheetWording`),
+  `SettingsGroupsTests`. UI: `RemovalRequestUITests` (Settings form to the receipt, screenshots
+  `settings-removal` and `settings-removal-received`; the Privacy note), updated
+  `PostActionsUITests` (sheet categories), `SettingsMenuUITests` (groups), `StickerPacksUITests`
+  (priority reasons in a message report). The blur itself needs a device or simulator with
+  Sensitive Content Warning on (Apple's test image); not automated.
 - Disappearing messages for whole chats (6 Dec 2026, docs/specs/disappearing-messages.md, mirrors
   web `disappearing.spec.ts`). New: kit `DisappearingTests` (options and labels, top line, system
   lines, "Disappears in …", who may change it, demo change/stamp/prune, refused values and
@@ -3098,6 +3116,58 @@ Parity pass against web `StorageAndData.tsx`, `StorageSettings.tsx`, `AutoDownlo
 - Not done: removing stored files of messages deleted later (the store keeps them until the chat's
   media is deleted or sign-out); the five web reference states in
   `frontend/scripts/apple-reference.mjs` (frontend/ was out of scope).
+## Priority reports, removal requests and nude image blurring (7 Dec 2026)
+
+Same as web (docs/specs/removal-requests.md): the priority reasons "Intimate image shared without
+consent", "Threatening to share intimate images (sextortion)", "Fake or AI image of me",
+"Impersonation" (profiles, messages and message requests only) and "Child safety" in the report
+dialog (`ReportReason.offered(for:)`) and the post report sheet (`ReportCategory`); the demo never
+dismisses them (`DemoModerationStore.report`), like web `demoReport`. Settings → "Request removal of
+content" (`SettingsGroup.removal`, `RemovalRequestFormView`) is a native form with the web's fields
+and words, sent through the core op `removal_request` (`LiveSession.removalRequest`); the fixture
+demo answers locally. Parity pass against web `RemovalRequestForm.tsx`, `ReportDialog.tsx`,
+`ReportSheet.tsx`, `AppShell.tsx` (states `settings-removal` in `apple-reference.mjs`). Differences:
+- Apple only (allowed, owner decision): nude image blurring through SensitiveContentAnalysis when
+  the system's Sensitive Content Warning is on (`SensitiveImageGuard.swift`: chat photos in the
+  bubble and the viewer, post photos in the feed, the grid and the viewer, from people who are not
+  close friends), and the note under Settings → Privacy and security (Mac: "System Settings").
+  Entitlement `com.apple.developer.sensitivecontentanalysis.client` in `project.yml`.
+- Web only (allowed): the public page `/removal-request` (URL routing); Apple shows its address.
+- Platform: radio and checkbox marks are custom rows; the privacy policy link opens the legal sheet.
+
+## Invite links without the private name, group links for 30 days (6 Dec 2026)
+
+Misuse fix 9 (owner): a contact invite link no longer carries the sender's private name (`n=` is
+neither written nor read; links made before still open, the name in them is ignored). The invite
+sheet says "You’re invited to SocialHub" and, after connecting, "Their name and photo are in
+People now"; the name arrives only with the sealed introduction. Group invite links default to
+30 days (`GroupInviteLinks.defaultExpiryDays`), "Never" stays a choice. Same as web
+(`frontend/src/lib/invite-link.ts`, `InviteSheet.tsx`, `group-invite.ts`). Kit tests
+`InviteLinksTests`, `GroupInvitesTests` and `InviteLinksUITests` updated; written but unrun.
+Live UI tests send `SOCIALHUB_TEST_ACCOUNT_SECRET` from the runner environment
+(`TEST_RUNNER_SOCIALHUB_TEST_ACCOUNT_SECRET`) as the test-account marker, else `1`.
+Parity: no differences.
+
+## People map: home and where-we-met pins (7 Dec 2026)
+
+Same as web (docs/specs/people-map.md, web `PeopleMap.tsx`, `PeopleMapLegend.tsx`, `people-map.ts`,
+`OwnAbout.tsx`): kit `PeopleDirectory.mapPins` adds a where-we-met pin per person you've met
+(`<id>#met`, handshake badge, dashed ring in #b2541a), `sharedProfileAddress`/`visibleProfileAddress`
+follow the owner's choice (`HomeVisibility`: close friends only, the default, or everyone met),
+`PeopleMapLayers` (legend switches, `socialhub.peopleMapLayers` in UserDefaults like web
+localStorage), clusters know both kinds (house bottom right, handshake top right next to it).
+`PeopleMapView`: the `MetCard` above a tapped met pin (name, "You met at …", date, View profile),
+`PeopleMapLegend` under the top bar (centred from 760pt). `DemoHomeAddressView`: "Who sees it"
+radios. `ProfileCardsView` and the Watch person screen show a profile address only when shared
+with you (the Watch showed any profile address's point before: fixed). Parity pass against the
+web states `people-map-met`, `people-map-met-card` in `apple-reference.mjs`. Differences:
+- Allowed (Maps): MapKit tiles instead of OpenStreetMap; pins, clusters, badges and controls match.
+- Platform: the card is a map annotation above the pin instead of a Leaflet popup (same content,
+  same size); its × is a 32pt button like the popup's.
+- Watch: no People map on the watch (it has none); the person screen's "Lives in" and "Where
+  you met" follow the same rules.
+- Live accounts: the address and its visibility move to the core's owner record and the padded
+  peer card (docs/specs/private-profile.md); Apple reads them through the same ops as web.
 
 ## Pending web changes
 

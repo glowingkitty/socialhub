@@ -58,7 +58,9 @@ export interface GroupInvitePreview {
   capacity: number;
 }
 
-/** Expiry choices (days; 0 = never). 7 days is the default for a new link. */
+/** A new link works for 30 days unless the admin picks another expiry (owner, 6 Dec 2026). */
+export const DEFAULT_EXPIRY_DAYS = 30;
+/** Expiry choices (days; 0 = never). */
 export const EXPIRY_CHOICES = [
   { days: 1, label: "1 day" },
   { days: 7, label: "7 days" },

@@ -2,7 +2,12 @@ import { useState } from "react";
 import Modal from "#lib/Modal";
 import type { ReportReason, ReportTarget } from "#lib/backend/types";
 import { LegalDialog } from "#lib/legal/LegalDocument";
+import { PRIORITY_REASONS } from "#lib/report-reasons";
 import "./ReportDialog.css";
+
+/** Impersonation is about an account: profiles, messages and message requests, not posts. */
+export const reportReasons = (kind: ReportTarget["kind"]) =>
+  REPORT_REASONS.filter(([value]) => value !== "impersonation" || kind !== "post");
 
 export const REPORT_REASONS: [ReportReason, string][] = [
   ["harassment", "Harassment or bullying"],
@@ -10,7 +15,8 @@ export const REPORT_REASONS: [ReportReason, string][] = [
   ["threat", "Threat of violence"],
   ["violence", "Graphic violence"],
   ["sexual", "Sexual content"],
-  ["child_safety", "Endangers a child"],
+  // Priority reasons: a person reviews them first (lib/report-reasons.ts).
+  ...PRIORITY_REASONS,
   ["self_harm", "Encourages self-harm"],
   ["disinformation", "False conspiracy claims"],
   ["toxic", "Insulting or abusive"],
@@ -56,8 +62,8 @@ export default function ReportDialog({ kind, encrypted, onSend, onClose, noun: n
         <h2>Report {noun}</h2>
         <fieldset>
           <legend>What’s wrong with it?</legend>
-          {REPORT_REASONS.map(([value, label]) => (
-            <label key={value} className="report-reason">
+          {reportReasons(kind).map(([value, label]) => (
+            <label key={value} className="report-reason" data-reason={value}>
               <input type="radio" name="reason" value={value} checked={reason === value} onChange={() => setReason(value)} />
               {label}
             </label>

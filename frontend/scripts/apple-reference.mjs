@@ -553,6 +553,10 @@ export const STATES = [
   // Last: the page keeps its state across hash navigations, and the map choice would hide
   // the grid for the states above (people-filter switches back to the grid first).
   { id: "people-map", hash: "people", click: ".view-fab", measure: [...shell, ".people-map", ".people-map-pin", ".people-map-cluster", ".people-map-count", ".people-map-badge"] },
+  // Where-we-met pins, the legend and the tap card (docs/specs/people-map.md; PeopleUITests
+  // testWhereWeMetPinsCardAndLegend screenshots people-map-met, people-map-met-card).
+  { id: "people-map-met", hash: "people", fresh: true, click: ".view-fab", measure: [".people-map", ".people-map-legend", ".people-map-legend button", ".people-map-pin.met", ".people-map-badge.met"] },
+  { id: "people-map-met-card", hash: "people", fresh: true, click: [".view-fab", 'role=button[name="Lena, where you met"]'], measure: [".people-map-met-card", ".people-map-met-card .who", ".people-map-met-card .where", ".people-map-met-card .when", ".people-map-met-open"] },
   { id: "people-filter", hash: "people", click: [".view-fab", ".filter-fab"], measure: [".filter-panel", ".filter-panel-header h2", ".filter-panel-header button", ".filter-search", ".filter-search input", ".filter-sort-option span", ".filter-panel .tabs button", ".interest-options span", ".filter-hint", ".filter-panel-footer .button"] },
   // A contact saved through the form (same entries as ContactProfileUITests), then its
   // unified profile after the "saved" toast. Fresh reload: starts from an empty demo state.
@@ -699,6 +703,9 @@ STATES.push(
     measure: [".settings-back", ".settings-title", ".menu-legal a"] },
   { id: "settings-appearance", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("appearance")],
     measure: [".settings-back", ".settings-title", ".settings-page select"] },
+  // Removal requests (DSA Art. 16; docs/specs/removal-requests.md): Apple RemovalRequestUITests.
+  { id: "settings-removal", hash: "people", devices: guestSocialDevices, explicit: true, steps: [openSettings, settingsGroup("removal")],
+    measure: [".settings-back", ".settings-title", ".removal-reason", ".removal-field textarea"] },
   { id: "privacy-export", hash: "people", devices: guestSocialDevices, explicit: true,
     steps: [openSettings, settingsGroup("data"), { click: 'role=button[name="Export my data"]', waitFor: ".privacy-dialog h2" }],
     measure: [".privacy-dialog", ".privacy-dialog h2", ".privacy-dialog p", ".privacy-actions .button"] },

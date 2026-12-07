@@ -96,7 +96,7 @@ struct GroupInviteLinkView: View {
             .padding(10)
             .frame(width: 200, height: 200)
             .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(Color.white))
-            Text(url).font(.system(size: 12, design: .monospaced)).foregroundStyle(theme.ink)
+            Text(url).font(.lexend(12)).foregroundStyle(theme.ink)
                 .textSelection(.enabled)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(10)

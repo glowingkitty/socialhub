@@ -89,7 +89,10 @@ impl<T: Transport> Client<T> {
         digest(&identity_fields(&self.own_identity()))
     }
 
-    /// One transferable, single-use signup link for a particular encrypted contact entry.
+    /// One transferable, single-use signup link for a particular encrypted contact entry. The
+    /// link carries the token and the identity fingerprint only, never the private name (owner,
+    /// 6 Dec 2026): whoever holds a forwarded link learns nothing about the inviter, and the
+    /// invitee sees the name only after connecting (the sealed introduction and peer card).
     pub fn create_contact_invite(&mut self, contact: &str) -> Result<Value> {
         ensure!(!self.is_anonymous(), "account_required");
         let entry = self.contact_show(contact)?;
@@ -104,7 +107,7 @@ impl<T: Transport> Client<T> {
         )?;
         let server = self.post_json("/contact-invites", json!({"token_hash":hash}))?;
         Ok(
-            json!({"token":token,"expires_at":server["expires_at"],"fingerprint":self.own_fingerprint()?,"name":self.own_private_name()}),
+            json!({"token":token,"expires_at":server["expires_at"],"fingerprint":self.own_fingerprint()?}),
         )
     }
 

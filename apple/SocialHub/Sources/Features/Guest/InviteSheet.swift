@@ -23,7 +23,7 @@ struct InviteSheet: View {
     var body: some View {
         Group {
             if !(away && !signedIn) && !model.guest.signupOpen {
-                ProfileDialog(label: InviteLinks.invited(link.name), closeLabel: "Close invite", maxWidth: 400, onClose: close) {
+                ProfileDialog(label: InviteLinks.invited, closeLabel: "Close invite", maxWidth: 400, onClose: close) {
                     GeneratedAvatarView(personId: link.fingerprint, size: 88)
                         .accessibilityHidden(true)
                         .frame(maxWidth: .infinity)
@@ -40,8 +40,8 @@ struct InviteSheet: View {
 
     @ViewBuilder private var content: some View {
         if !signedIn {
-            title(InviteLinks.invited(link.name))
-            line(InviteLinks.signUp(link.name))
+            title(InviteLinks.invited)
+            line(InviteLinks.signUp)
             if model.guest.isLive {
                 wide(ProfileButton(title: "Sign up", kind: .primary, identifier: "invite-sign-up") { openAccount("Sign up") })
                 wide(ProfileButton(title: "Log in", kind: .outline, identifier: "invite-log-in") { openAccount("Log in") })
@@ -55,11 +55,11 @@ struct InviteSheet: View {
                 line(message).accessibilityIdentifier("invite-error")
                 wide(ProfileButton(title: "Close", kind: .outline, identifier: "invite-close", action: close))
             case .loading:
-                title(InviteLinks.invited(link.name))
+                title(InviteLinks.invited)
                 line(InviteLinks.checking).accessibilityIdentifier("invite-status")
             case .connected:
                 title("You’re connected")
-                line(InviteLinks.connected(link.name))
+                line(InviteLinks.connected)
                 wide(ProfileButton(title: "Done", kind: .primary, identifier: "invite-done", action: close))
             }
         }
@@ -105,7 +105,7 @@ struct InviteSheet: View {
             try await live.redeemContactInvite(link)
             step = .connected
         } catch {
-            step = .error(InviteLinks.errorMessage(code: CoreErrors.code(error), name: link.name)
+            step = .error(InviteLinks.errorMessage(code: CoreErrors.code(error))
                           ?? CoreErrors.message(error, fallback: "Couldn’t open this invite. Try again."))
         }
     }

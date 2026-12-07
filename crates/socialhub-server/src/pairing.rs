@@ -2,6 +2,7 @@
 use crate::api::ApiJson;
 use crate::{
     error::{ApiError, Result},
+    limits::{self, ClientIp},
     security::{self},
     state::{public, Account},
     AppState,
@@ -63,8 +64,20 @@ fn authorize(pair: &Pair, headers: &HeaderMap) -> Result<()> {
 
 async fn create(
     State(state): State<AppState>,
+    ip: ClientIp,
     ApiJson(data): ApiJson<Value>,
 ) -> Result<Json<Value>> {
+    // No session: counted per client address (a keyed hash).
+    limits::check(
+        &state,
+        &[limits::Subject {
+            scope: "pairing-create",
+            who: &ip.key(),
+            window: &state.settings.limits.lookups.pairing_creates,
+        }],
+        "rate_limited",
+    )
+    .await?;
     if !data
         .as_object()
         .is_some_and(|m| m.len() == 1 && m.contains_key("receiving_public_key"))
@@ -91,10 +104,22 @@ async fn create(
 
 async fn lookup(
     State(state): State<AppState>,
+    ip: ClientIp,
     headers: HeaderMap,
     ApiJson(data): ApiJson<Value>,
 ) -> Result<Json<Value>> {
-    let _account = security::current(&state, &headers).await?;
+    let account = security::current(&state, &headers).await?;
+    let window = &state.settings.limits.lookups.pairing_lookups;
+    limits::check_actor(
+        &state,
+        &account,
+        &ip,
+        "pairing-lookup",
+        window,
+        window,
+        "rate_limited",
+    )
+    .await?;
     // A link carries only a commitment to an X-Wing pairing key: the approving device fetches
     // the key by pairing id and checks it against the link (client-core `resolve_pair_key`).
     if let Some(id) = data.get("pair_id") {

@@ -1,0 +1,70 @@
+.removal-request[data-component="RemovalRequestForm"] {
+  display: grid;
+  gap: 14px;
+  max-width: 640px;
+  container: removal / inline-size;
+  width: 100%;
+  margin: 0 auto;
+  font-size: 0.95rem;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.removal-request p { margin: 0; }
+.removal-request h2 { margin: 0 0 6px; font-size: 1.15rem; }
+.removal-intro { font-size: inherit; }
+.removal-hint { color: var(--muted); font-size: 0.85rem; font-weight: 400; }
+.removal-hint a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
+.removal-field { display: grid; gap: 4px; font-weight: 600; }
+.removal-field textarea,
+.removal-field input {
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  padding: 10px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface-soft);
+  color: var(--ink);
+}
+.removal-field textarea { resize: vertical; }
+.removal-reasons { display: grid; gap: 2px; margin: 0; padding: 0; border: 0; }
+.removal-reasons legend { margin-bottom: 6px; font-weight: 600; }
+.removal-reason,
+.removal-good-faith {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.removal-reason:hover, .removal-good-faith:hover { background: var(--surface-soft); }
+.removal-reason input, .removal-good-faith input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 2px 0 0;
+  accent-color: var(--accent, currentColor);
+}
+.removal-error { color: #c62f2f; }
+.removal-actions { display: flex; justify-content: flex-end; }
+.removal-receipt {
+  display: grid;
+  gap: 4px;
+  padding: 14px;
+  border-radius: 14px;
+  background: var(--accent-soft, var(--surface-soft));
+}
+.removal-reference { font-weight: 600; overflow-wrap: anywhere; }
+.removal-request > .button { justify-self: start; }
+.removal-page {
+  min-height: 100dvh;
+  background: var(--page);
+  color: var(--ink);
+  padding: calc(env(safe-area-inset-top, 0px) + 16px) 16px 48px;
+}
+.removal-page h1 { max-width: 640px; margin: 18px auto 12px; font-size: 1.6rem; }
+@container removal (min-width: 520px) {
+  .removal-reasons { grid-template-columns: 1fr 1fr; column-gap: 8px; }
+  .removal-reasons legend { grid-column: 1 / -1; }
+}

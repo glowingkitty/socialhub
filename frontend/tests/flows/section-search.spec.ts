@@ -31,7 +31,8 @@ test('keyboard search filters People and Chats and escapes without capturing bro
   await expect(page.locator('.profile-card').first()).toBeVisible();
 
   await page.goto('/#chats');
-  await shortcut(page, 'chats', '🍰');
+  // Chats match the title and the last message; the group's last message is now Marco's (be9c5b27).
+  await shortcut(page, 'chats', 'EXTENSION CORD');
   await expect(page.locator('.chat-item').filter({ hasText: 'Friday Makers' })).toBeVisible();
   await expect(page.locator('.global-search-status')).toHaveText('1 result');
 
@@ -60,7 +61,10 @@ test('Posts search highlights in cards and the viewer and retains the matching s
   const viewer = page.getByRole('dialog', { name: 'Fullscreen post media' });
   await expect(viewer.locator('.viewer-caption-preview mark')).toHaveText('lamp prototype');
   await expect(viewer.locator('.stage')).toBeFocused();
-  for (const element of [viewer, viewer.locator('.stage'), viewer.locator('.viewer-media'), post]) {
+  // The open viewer's item carries the same data-post-id (2eb4d53f): check the grid tile itself.
+  const tile = main.locator('.post-grid-tile[data-post-id="demo-post-folded-light"]');
+  await expect(tile).toHaveCount(1);
+  for (const element of [viewer, viewer.locator('.stage'), viewer.locator('.viewer-media'), tile]) {
     await expect(element).toHaveCSS('outline-style', 'none');
     await expect(element).toHaveCSS('border-top-width', '0px');
   }

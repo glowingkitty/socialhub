@@ -23,7 +23,8 @@ final class LiveCatalogUITests: SocialHubUITestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-SHUITest", "-SHReduceMotion", "-SHAppearance", "light", "-SHSection", section]
         app.launchEnvironment["SH_LIVE_UI_TESTS"] = "1"
-        app.launchEnvironment["SOCIALHUB_TEST_ACCOUNT"] = "1"
+        // The server's test-account secret (xcodebuild: TEST_RUNNER_SOCIALHUB_TEST_ACCOUNT_SECRET); `1` on development servers.
+        app.launchEnvironment["SOCIALHUB_TEST_ACCOUNT"] = ProcessInfo.processInfo.environment["SOCIALHUB_TEST_ACCOUNT_SECRET"] ?? "1"
         app.launch()
         return app
     }

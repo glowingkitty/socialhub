@@ -60,6 +60,16 @@ the content key. This is the post form of message franking.
     stored, author-signed ciphertext only opens with the author's honestly generated key, so they
     stay verifiable.
 
+## Priority reports
+
+Reports about intimate images shared without consent, threats to share them (sextortion), fake or
+AI images, impersonation and child safety are priority reports (6 Dec 2026,
+`docs/specs/removal-requests.md`). The evidence rules above do not change: a priority report on a
+chat, profile or message request is still unverified and never leads to a strike, a removal or a
+suspension by itself. What changes is the queue: the model never dismisses a priority report
+(only a verified post can still be removed at once), it goes to the top of the human queue, and
+the admin gets an email with ids only.
+
 ## Chats: plan (not built yet)
 
 Chat messages are MLS ciphertext that the server deletes after 30 days (or the chat's timer), so a

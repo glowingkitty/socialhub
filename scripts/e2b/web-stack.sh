@@ -8,8 +8,9 @@ start_web_stack() {
   export SOCIALHUB_AI_DETECTION='{"provider":"mock"}' SOCIALHUB_CSAM='{"hash_providers":["mock"],"classifier":"mock"}'
   # The seeded-feed spec publishes hundreds of posts through the API: no per-account post limit
   # (and the every-messenger-form spec saves 12 profile changes in a minute)
-  # and no plan quotas (docs/specs/subscriptions.md).
-  export SOCIALHUB_LIMITS='{"account":{"messages":{"minute":60,"hour":1500,"day":5000},"connection_requests":{"day":100},"qr_codes":{"minute":20,"hour":400},"profile_updates":{"minute":30,"hour":300},"posts":{},"reports":{}},"quotas":{"enabled":false},"calls":{"ring_seconds":12}}'
+  # and no plan quotas (docs/specs/subscriptions.md). Every spec signs up and pairs from
+  # 127.0.0.1: no per-address signup or lookup limits, no proof-of-work spike (Rust tests cover them).
+  export SOCIALHUB_LIMITS='{"account":{"messages":{"minute":60,"hour":1500,"day":5000},"connection_requests":{"day":100},"qr_codes":{"minute":20,"hour":400},"profile_updates":{"minute":30,"hour":300},"posts":{},"reports":{}},"quotas":{"enabled":false},"calls":{"ring_seconds":12},"signups_per_ip":{},"guest_pow":{"per_minute":100000},"lookups":{"code_inspects":{},"contact_invite_inspects":{},"pairing_creates":{},"pairing_lookups":{}}}'
   export SOCIALHUB_RP_ID=localhost SOCIALHUB_ORIGIN=http://localhost:5188
   export SOCIALHUB_WEB_URL="$SOCIALHUB_ORIGIN" SOCIALHUB_CORS_ORIGINS='["http://localhost:5188"]'
   export SOCIALHUB_API_URL="$SOCIALHUB_ORIGIN/api" SOCIALHUB_CLI="$root/target/debug/socialhub"

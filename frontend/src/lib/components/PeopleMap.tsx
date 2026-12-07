@@ -1,5 +1,6 @@
 import { formatPostTime, usePostClock } from "#lib/post-time";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { meetingDetail } from "#lib/meeting-date";
 import L from "leaflet";
 import "#lib/leaflet-focus";
 import "leaflet/dist/leaflet.css";
@@ -33,20 +34,25 @@ interface Props {
   onTap?: () => void;
   /** Centre on this spot, close up (a tapped post place); `stamp` repeats it for a new tap. */
   focus?: { latitude: number; longitude: number; stamp: number } | null;
+  /** Shown over the map (the People legend with its pin filters). */
+  children?: ReactNode;
 }
 
 const escape = (text: string) => text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 type PinProps = { pin: MapPin };
-// Status badge (bottom right): a house for a home address.
-const HOUSE = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.2 12 4l8.5 7.2V20h-6v-5.2h-5V20h-6z"/></svg>`;
-const badge = (kind: "home") => `<span class="people-map-badge ${kind}" data-badge="${kind}">${HOUSE}</span>`;
+type ClusterKinds = { home: number; met: number };
+// Badges (bottom right): a house for a home address, two hands meeting for where you met.
+export const HOUSE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 11.2 12 4l8.5 7.2V20h-6v-5.2h-5V20h-6z"/></svg>`;
+export const HANDSHAKE_ICON = `<svg viewBox="0 0 24 24" aria-hidden="true" class="stroke"><path d="M1.5 10.5 6 7"/><path d="M22.5 10.5 18 7"/><path d="M6 7v6l5.2 4.6a1.2 1.2 0 0 0 1.6 0L18 13V7"/><path d="m8.6 10.6 3.6-2.8a1.6 1.6 0 0 1 2 0L18 10.8"/><path d="m9.5 14.2 1.6 1.4M12 12.6l2 1.7"/></svg>`;
+const badge = (kind: "home" | "met", corner = "") =>
+  `<span class="people-map-badge ${kind}${corner ? ` ${corner}` : ""}" data-badge="${kind}">${kind === "home" ? HOUSE_ICON : HANDSHAKE_ICON}</span>`;
 
 /**
  * People on an OpenStreetMap map (Leaflet + supercluster). Round photo pins; nearby
  * pins merge into a numbered cluster when zoomed out. Tiles come from the public OSM
  * tile server (prototype only: tile requests reveal the viewed area to that server).
  */
-export default function PeopleMap({ pins, active = true, center, onOpen, label = "Map of people", noun = "people", onOpenMany, gestures = "full", onTap, focus }: Props) {
+export default function PeopleMap({ pins, active = true, center, onOpen, label = "Map of people", noun = "people", onOpenMany, gestures = "full", onTap, focus, children }: Props) {
   const focusRef = useRef(focus);
   focusRef.current = focus;
   // The focus stamp already shown (a refit for new pins must not undo a later pan).
@@ -63,7 +69,7 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
   const map = useRef<L.Map | null>(null);
   const [measured, setMeasured] = useState(false);
   const layer = useRef<L.LayerGroup | null>(null);
-  const index = useRef<Supercluster<PinProps> | null>(null);
+  const index = useRef<Supercluster<PinProps, ClusterKinds> | null>(null);
   // Highlighted pins (a tapped post place) never join a cluster: they are drawn on their own.
   const standalone = useRef<MapPin[]>([]);
   const open = useRef(onOpen);
@@ -76,7 +82,7 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
   const fitted = useRef<string | null>(null);
   const fit = useRef(() => {});
   // Rebuild clusters only when the pins themselves change, not on every parent render.
-  const pinKey = JSON.stringify(pins.map((pin) => [pin.id, pin.name, pin.latitude, pin.longitude, pin.avatar, pin.created, pin.latest, pin.highlight]));
+  const pinKey = JSON.stringify(pins.map((pin) => [pin.id, pin.name, pin.latitude, pin.longitude, pin.avatar, pin.created, pin.latest, pin.highlight, pin.met?.name, pin.met?.date]));
 
   useLayoutEffect(() => {
     const element = node.current;
@@ -183,14 +189,18 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
       if (props.cluster) {
         const leaves = clusters.getLeaves(props.cluster_id!, 3).map((leaf) => leaf.properties.pin);
         const count = props.point_count!;
-        // Count at the bottom left; the status badge keeps the bottom right.
-        const home = leaves.some((pin) => pin.badge === "home");
+        // Count at the bottom left; the house keeps the bottom right, a handshake goes there
+        // alone or at the top right next to the house.
+        const kinds = props as Partial<ClusterKinds>;
+        const home = (kinds.home ?? 0) > 0;
+        const met = (kinds.met ?? 0) > 0;
+        const badges = `${home ? badge("home") : ""}${met ? badge("met", home ? "top" : "") : ""}`;
         const marker = L.marker([latitude, longitude], {
           icon: L.divIcon({
             className: "people-map-marker",
             iconSize: [56, 56],
             iconAnchor: [28, 28],
-            html: `<span class="people-map-cluster">${leaves.map((pin) => `<img src="${escape(avatarSrc(pin))}" alt="">`).join("")}<b class="people-map-count">${count}</b>${home ? badge("home") : ""}<span class="sr-only">${count} ${nounRef.current} here. Zoom in</span></span>`,
+            html: `<span class="people-map-cluster">${leaves.map((pin) => `<img src="${escape(avatarSrc(pin))}" alt="">`).join("")}<b class="people-map-count">${count}</b>${badges}<span class="sr-only">${count} ${nounRef.current} here. Zoom in</span></span>`,
           }),
           keyboard: true,
           riseOnHover: true,
@@ -215,12 +225,34 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
             className: ["people-map-marker", pin.latest ? "latest-post-marker" : "", pin.highlight ? "focused-post-marker" : ""].filter(Boolean).join(" "),
             iconSize: [48, 48],
             iconAnchor: [24, 24],
-            html: `<span class="people-map-avatar"><span class="people-map-pin ${pin.source}" title="${escape(pin.name)}"><img src="${escape(avatarSrc(pin))}" alt=""></span>${pin.badge ? badge(pin.badge) : ""}${time}<span class="sr-only">${escape(pin.latest ? `Your latest post: ${pin.name}` : pin.name)}</span></span>`,
+            html: `<span class="people-map-avatar"><span class="people-map-pin ${pin.source}" title="${escape(pin.met ? `${pin.name} · where you met` : pin.name)}"><img src="${escape(avatarSrc(pin))}" alt=""></span>${pin.badge ? badge(pin.badge) : ""}${time}<span class="sr-only">${escape(pin.latest ? `Your latest post: ${pin.name}` : pin.met ? `${pin.name}, where you met` : pin.name)}</span></span>`,
           }),
           keyboard: true,
           riseOnHover: true,
         });
-        marker.on("click", () => open.current(pin.id));
+        if (pin.met) {
+          // Where you met: a tap shows the place and date first; the card opens the profile.
+          const met = pin.met;
+          const when = met.date ? meetingDetail(met.date) : "";
+          const card = document.createElement("div");
+          card.className = "people-map-met-card";
+          card.setAttribute("role", "group");
+          card.setAttribute("aria-label", `Where you met ${pin.name}`);
+          card.innerHTML = `<p class="who">${escape(pin.name)}</p><p class="where"><span class="people-map-met-icon">${HANDSHAKE_ICON}</span><span>${escape(met.name ? `You met at ${met.name}` : "Where you met")}</span></p>${when ? `<p class="when">${escape(when)}</p>` : ""}<button type="button" class="people-map-met-open">View profile</button>`;
+          card.querySelector("button")!.addEventListener("click", () => {
+            instance.closePopup();
+            open.current(pin.personId ?? pin.id);
+          });
+          // A popup of the map, not of the marker: markers are redrawn on every move (the
+          // popup's own auto-pan too), which would close a marker's popup at once.
+          marker.on("click", () => {
+            L.popup({ className: "people-map-met-popup", closeButton: true, autoPanPadding: [24, 96], offset: [0, -18], maxWidth: 260 })
+              .setLatLng([latitude, longitude])
+              .setContent(card)
+              .openOn(instance);
+            requestAnimationFrame(() => card.querySelector("button")?.focus({ preventScroll: true }));
+          });
+        } else marker.on("click", () => open.current(pin.personId ?? pin.id));
         // The tapped post's pin: its excerpt stays open above it like a small preview card.
         if (pin.highlight) marker.bindTooltip(escape(pin.name), { permanent: true, direction: "top", offset: [0, -26], className: "focused-post-tip" });
         layer.current.addLayer(marker);
@@ -231,7 +263,13 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
   useEffect(() => {
     const instance = map.current;
     if (!instance) return;
-    const clusters = new Supercluster<PinProps>({ radius: 60, extent: 256, maxZoom: 17 });
+    const clusters = new Supercluster<PinProps, ClusterKinds>({
+      radius: 60,
+      extent: 256,
+      maxZoom: 17,
+      map: ({ pin }) => ({ home: pin.badge === "home" ? 1 : 0, met: pin.badge === "met" ? 1 : 0 }),
+      reduce: (into, from) => { into.home += from.home; into.met += from.met; },
+    });
     standalone.current = pins.filter((pin) => pin.highlight);
     clusters.load(pins.filter((pin) => !pin.highlight).map((pin) => ({ type: "Feature", geometry: { type: "Point", coordinates: [pin.longitude, pin.latitude] }, properties: { pin } })));
     index.current = clusters;
@@ -295,6 +333,7 @@ export default function PeopleMap({ pins, active = true, center, onOpen, label =
   return (
     <div className="people-map" role="region" aria-label={label} data-gestures={gestures} data-component="PeopleMap">
       <div ref={node} className="people-map-canvas" />
+      {children}
       <p className="map-mode-hint" data-shown={hint || undefined} aria-hidden="true">
         Use two fingers to move the map
       </p>

@@ -128,7 +128,7 @@ fn guests_and_accounts_join_through_the_link_end_to_end() {
         .unwrap();
     assert_eq!(made["version"], 1);
     assert_eq!(made["active"], true);
-    assert!(made["expires_at"].is_string(), "7 days by default");
+    assert!(made["expires_at"].is_string(), "30 days by default");
     let (token, key) = (field(&made, "token"), field(&made, "key"));
     // Every member's device reads the same link from the sealed record.
     assert_eq!(link(&mut bob, &chat), (token.clone(), key.clone()));

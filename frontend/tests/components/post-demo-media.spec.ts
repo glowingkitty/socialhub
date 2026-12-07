@@ -28,7 +28,15 @@ for (const media of ['full', 'none'] as const) {
     const article = page.getByRole('article');
     const poster = article.getByRole('img', { name: 'A hand pressing inked letter stamps onto paper' });
     await expect(poster).toHaveAttribute('src', expectedImage('ink-in-motion'));
-    await expect(article.locator('video')).toHaveCount(0);
+    // A visible card plays its clip silently in the feed (3311d9d4); media-off mode loads no video.
+    if (media === 'full') {
+      const feedVideo = article.locator('video');
+      await expect(feedVideo).toHaveCount(1);
+      await expect(feedVideo).toHaveAttribute('src', '/media/demo-posts/ink-in-motion.mp4');
+      await expect(feedVideo).toHaveJSProperty('muted', true);
+    } else {
+      await expect(article.locator('video')).toHaveCount(0);
+    }
     await article.getByRole('button', { name: 'Open video fullscreen' }).click();
     const viewer = page.getByRole('dialog', { name: 'Fullscreen post media' });
     await expect(viewer).toBeVisible();

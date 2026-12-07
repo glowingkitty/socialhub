@@ -1,5 +1,6 @@
 /**
- * Report a post or comment (owner request, 30 Nov 2026): a short sheet with six categories.
+ * Report a post or comment (owner request, 30 Nov 2026): a short sheet with the categories
+ * (priority reasons since 6 Dec 2026: a person reviews them first, the model never dismisses them).
  * Picking one is the confirmation; the answer comes back within seconds ("Removed", "doesn't
  * break the guidelines", or "a person will look at it"). Either way it offers Hide, Block the
  * author and Request human review. Native: ReportSheet.swift.
@@ -9,6 +10,7 @@ import PostSheet from "./PostSheet";
 import type { ReportAnswer, ReportCategory } from "#lib/backend/types";
 import { categoryLabel } from "./StatementOfReasons";
 import { LegalDialog } from "#lib/legal/LegalDocument";
+import { PRIORITY_REASONS } from "#lib/report-reasons";
 import "./ReportSheet.css";
 
 export const REPORT_CATEGORIES: [ReportCategory, string][] = [
@@ -16,6 +18,8 @@ export const REPORT_CATEGORIES: [ReportCategory, string][] = [
   ["hate", "Hate"],
   ["violence", "Violence"],
   ["sexual", "Sexual content"],
+  // Priority reasons: a person reviews them first. Impersonation is reported on the profile.
+  ...PRIORITY_REASONS.filter(([value]) => value !== "impersonation"),
   ["spam", "Spam or ads"],
   ["other", "Other"],
 ];

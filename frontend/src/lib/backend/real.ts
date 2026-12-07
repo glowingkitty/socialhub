@@ -33,7 +33,7 @@ import type { DiscoverySettings, PublicProfileFields } from "./types";
 import type { PictureVerification } from "./types";
 import type { BufferView, CrosspostProblem, CrosspostResult } from "../crosspost";
 import type { Backend, NotificationSwitches, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile, VerificationStatus } from "./types";
-import type { ItemNotice, ItemSave, PublishProgress, PublishResult, ReportAnswer, ReportCategory } from "./types";
+import type { ItemNotice, ItemSave, PublishProgress, PublishResult, RemovalReceipt, ReportAnswer, ReportCategory } from "./types";
 import { isBlocked, syncBlocks } from "../blocks";
 import type { PreparedPostMedia } from "../demo-post-media";
 import type { EventItem, ListingSource, Project } from "../types";
@@ -74,15 +74,17 @@ export const session = observable({
 let worker: Worker | null = null;
 let nextId = 1;
 /**
- * Test runs and scripts against a shared server set `localStorage["socialhub-test-account"] = "1"`
- * before the app starts: accounts this browser creates are then test accounts, hidden from real
- * people and erased a day later (docs/specs/test-accounts.md).
+ * Test runs and scripts against a shared server set `localStorage["socialhub-test-account"]` to the
+ * server's test-account secret (`1` on development servers) before the app starts: accounts this
+ * browser creates are then test accounts, hidden from real people and erased a day later
+ * (docs/specs/test-accounts.md). Servers ignore any other value.
  */
 const TEST_ACCOUNT = (() => {
   try {
-    return localStorage.getItem("socialhub-test-account") === "1";
+    const value = localStorage.getItem("socialhub-test-account") ?? "";
+    return /^[\x21-\x7e]{1,256}$/.test(value) ? value : null;
   } catch {
-    return false;
+    return null;
   }
 })();
 const waiting = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
@@ -2016,6 +2018,8 @@ const realBackend: Backend = {
   interests,
   verification,
   checkUsername: (name) => core<{ valid: boolean; available: boolean; suggestions: string[] }>("username_check", { username: name }),
+  removalRequest: ({ about, reason, explanation, email, goodFaith }) =>
+    core<RemovalReceipt>("removal_request", { about, reason, explanation, email, good_faith: goodFaith }),
   canSearchPeople: () => session.phase === "signed_in" && session.peopleSearchAllowed,
   async searchPeople(query) {
     if (!realBackend.canSearchPeople?.()) return [];
@@ -2048,8 +2052,8 @@ const realBackend: Backend = {
   invites: {
     available: () => session.phase === "signed_in",
     async contactLink(id) {
-      const link = await core<{ token: string; fingerprint: string; name?: string | null }>("contact_invite_create", { contact_id: id });
-      return inviteUrl({ token: link.token, fingerprint: link.fingerprint, name: link.name ?? demo.me.privateName ?? "", forContact: true });
+      const link = await core<{ token: string; fingerprint: string }>("contact_invite_create", { contact_id: id });
+      return inviteUrl({ token: link.token, fingerprint: link.fingerprint, forContact: true });
     },
     async redeemContact(link) {
       await core("contact_invite_redeem", { token: link.token, fingerprint: link.fingerprint });

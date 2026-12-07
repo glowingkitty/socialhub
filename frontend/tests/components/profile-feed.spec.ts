@@ -18,7 +18,9 @@ test('People cover returns to colour on hover and focus while the avatar stays o
  await expect(avatar).toHaveAttribute('src',MEDIA_OFF?/^data:image\/svg\+xml/:/\/marco\.jpg$/);
  await expect(card.locator('.identity')).toHaveText('Marco');
  await expect(card.getByText('Berlin',{exact:true})).toHaveCount(0);
- expect(await cover.evaluate(element=>parseFloat(getComputedStyle(element).transitionDuration))).toBeGreaterThan(.2);
+ // A visible fade on the shared collection hover timing (180 ms since 6116735b, was 240 ms).
+ const fade=await cover.evaluate(element=>({duration:parseFloat(getComputedStyle(element).transitionDuration),token:getComputedStyle(element).getPropertyValue('--collection-hover-duration').trim()}));
+ expect(fade.token).toBe('180ms');expect(fade.duration).toBeCloseTo(.18,3);
  expect(await card.evaluate(element=>getComputedStyle(element).filter)).toContain('drop-shadow(');
  await page.screenshot({path:testInfo.outputPath('profile-rest.png')});
  await card.hover();

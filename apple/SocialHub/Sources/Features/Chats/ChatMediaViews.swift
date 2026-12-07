@@ -138,6 +138,11 @@ struct ChatMediaTile: View {
                     .onPinchOpen(open)
                     .accessibilityLabel(accessibility ?? label)
                     .accessibilityIdentifier(identifier ?? "chat-media-tile-\(index)")
+                    // Sensitive Content Warning (system setting): received photos from people who
+                    // aren't close friends are checked on this device and blurred with "Show anyway".
+                    .sensitiveImageGuard(key: "\(chat.id)/\(message.id)/\(index)",
+                                         check: item?.kind == .image && model.checksImages(from: message.authorId),
+                                         image: thumb, compact: true)
             }
         }
         .onGeometryChange(for: CGSize.self) { $0.size } action: { tileSize = $0 }
@@ -673,6 +678,10 @@ private struct ChatMediaPage: View {
                         .scaleEffect(scale * pinch)
                         .offset(x: offset.width + (scale > 1 ? drag.width : 0), y: offset.height + (scale > 1 ? drag.height : 0))
                         .frame(width: proxy.size.width, height: proxy.size.height)
+                        // Sensitive Content Warning (system setting): blurred with "Show anyway".
+                        .sensitiveImageGuard(key: "\(chat.id)/\(message.id)/\(index)",
+                                             check: item?.kind == .image && model.checksImages(from: message.authorId),
+                                             data: full ?? preview)
                         .gesture(MagnifyGesture().updating($pinch) { value, state, _ in state = value.magnification }
                             .onEnded { value in
                                 switch ViewerZoom.afterPinch(current: Double(scale), magnification: Double(value.magnification)) {

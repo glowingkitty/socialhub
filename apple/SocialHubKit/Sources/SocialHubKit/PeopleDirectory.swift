@@ -36,19 +36,64 @@ public struct PeopleEntry: Identifiable, Sendable {
     public var id: String { "\(person.id)|\(person.currentCity ?? "")" }
 }
 
-/// A round photo pin on the People map (web `MapPin`).
+/// A round photo pin on the People map (web `MapPin`): a home address (house badge) or where
+/// you met (handshake badge; docs/specs/people-map.md).
 public struct PeopleMapPin: Identifiable, Hashable, Sendable {
-    public enum Source: String, Sendable { case contact, closeFriend = "close-friend" }
+    public enum Source: String, Sendable { case contact, closeFriend = "close-friend", met }
+    public enum Badge: String, Sendable { case home, met }
+    /// Unique per pin: a person's where-we-met pin is `<id>#met`.
     public var id: String
+    /// The person or contact the pin opens.
+    public var personId: String
     public var name: String
     public var avatar: String
     public var latitude: Double
     public var longitude: Double
     public var source: Source
     public var place: String
-    /// Home address badge (house) at the pin's bottom right.
-    public var homeBadge: Bool
+    public var badge: Badge
+    /// Where you met: the place's name and date (ISO; may be missing), shown on tap.
+    public var metName: String?
+    public var metDate: String?
+    public var homeBadge: Bool { badge == .home }
+    public var metBadge: Bool { badge == .met }
     public var point: GeoPoint { GeoPoint(latitude: latitude, longitude: longitude) }
+
+    public init(id: String, personId: String? = nil, name: String, avatar: String, latitude: Double, longitude: Double,
+                source: Source, place: String, badge: Badge = .home, metName: String? = nil, metDate: String? = nil) {
+        self.id = id; self.personId = personId ?? id; self.name = name; self.avatar = avatar
+        self.latitude = latitude; self.longitude = longitude; self.source = source; self.place = place
+        self.badge = badge; self.metName = metName; self.metDate = metDate
+    }
+    /// Older call sites: a home pin.
+    public init(id: String, name: String, avatar: String, latitude: Double, longitude: Double,
+                source: Source, place: String, homeBadge: Bool) {
+        self.init(id: id, name: name, avatar: avatar, latitude: latitude, longitude: longitude, source: source,
+                  place: place, badge: homeBadge ? .home : .met)
+    }
+}
+
+/// Which pin kinds the People map shows (legend toggles, remembered on this device; web `MapLayers`).
+public struct PeopleMapLayers: Codable, Hashable, Sendable {
+    public var home: Bool
+    public var met: Bool
+    public init(home: Bool = true, met: Bool = true) { self.home = home; self.met = met }
+    public static let all = PeopleMapLayers()
+    public static let storageKey = "socialhub.peopleMapLayers"
+    public func allows(_ pin: PeopleMapPin) -> Bool { pin.homeBadge ? home : met }
+    /// The kinds present in a set of pins (the legend shows only these).
+    public static func kinds(_ pins: [PeopleMapPin]) -> PeopleMapLayers {
+        PeopleMapLayers(home: pins.contains { $0.homeBadge }, met: pins.contains { $0.metBadge })
+    }
+    /// Stored value: nil when both are on (nothing to remember).
+    public var stored: String? {
+        guard !(home && met), let data = try? JSONEncoder().encode(self) else { return nil }
+        return String(decoding: data, as: UTF8.self)
+    }
+    public static func load(_ stored: String?) -> PeopleMapLayers {
+        guard let stored, let value = try? JSONDecoder().decode(PeopleMapLayers.self, from: Data(stored.utf8)) else { return .all }
+        return value
+    }
 }
 
 public enum PeopleDirectory {
@@ -171,24 +216,59 @@ public enum PeopleDirectory {
         }.map(\.person)
     }
 
-    public static func mapPins(_ people: [Person], contacts: [SavedContact]) -> [PeopleMapPin] {
+    /// A profile address reaches you only if its owner allows it: close friends only (the
+    /// default) or everyone they've met. Never for people you haven't met (web `sharedProfileAddress`).
+    public static func sharedProfileAddress(_ person: Person) -> HomeAddress? {
+        guard CircleOrder.isMet(person), let address = person.homeAddress else { return nil }
+        return person.homeAddressVisibility == .met || person.closeFriend == true ? address : nil
+    }
+
+    /// The shared profile address when it has a map point (web `visibleProfileAddress`).
+    public static func visibleProfileAddress(_ person: Person) -> HomeAddress? {
+        guard let address = sharedProfileAddress(person), address.latitude != nil, address.longitude != nil else { return nil }
+        return address
+    }
+
+    /// Where you met someone you've met, with a map point: your linked private record first, else
+    /// the profile's place (web `meetingPlaceOf`).
+    public static func meetingPlace(of person: Person, contacts: [SavedContact]) -> MeetingPlace? {
+        let place: MeetingPlace?
+        if person.id.hasPrefix(contactPrefix) {
+            let id = String(person.id.dropFirst(contactPrefix.count))
+            place = contacts.first(where: { $0.id == id })?.meetingPlace
+        } else {
+            guard CircleOrder.isMet(person) else { return nil }
+            if let record = PrivateMessengers.record(for: person.id, in: contacts), let own = record.meetingPlace {
+                place = own
+            } else {
+                place = person.meetingPlace
+            }
+        }
+        guard let place, place.latitude != nil, place.longitude != nil else { return nil }
+        return place
+    }
+
+    public static func mapPins(_ people: [Person], contacts: [SavedContact], layers: PeopleMapLayers = .all) -> [PeopleMapPin] {
         var pins: [PeopleMapPin] = []
         var seen = Set<String>()
         for person in people where !seen.contains(person.id) {
             seen.insert(person.id)
-            if person.id.hasPrefix(contactPrefix) {
-                let id = String(person.id.dropFirst(contactPrefix.count))
-                if let address = contacts.first(where: { $0.id == id })?.homeAddress,
-                   let latitude = address.latitude, let longitude = address.longitude {
-                    pins.append(PeopleMapPin(id: person.id, name: person.name, avatar: person.avatar, latitude: latitude,
-                                             longitude: longitude, source: .contact, place: address.street ?? address.label, homeBadge: true))
-                }
-                continue
-            }
-            if person.closeFriend == true, let address = person.homeAddress,
-               let latitude = address.latitude, let longitude = address.longitude {
+            let isContact = person.id.hasPrefix(contactPrefix)
+            let address = isContact
+                ? contacts.first(where: { $0.id == String(person.id.dropFirst(contactPrefix.count)) })?.homeAddress
+                : visibleProfileAddress(person)
+            if layers.home, let address, let latitude = address.latitude, let longitude = address.longitude {
                 pins.append(PeopleMapPin(id: person.id, name: person.name, avatar: person.avatar, latitude: latitude,
-                                         longitude: longitude, source: .closeFriend, place: address.street ?? address.label, homeBadge: true))
+                                         longitude: longitude, source: isContact ? .contact : .closeFriend,
+                                         place: address.street ?? address.label, badge: .home))
+            }
+            if layers.met, let met = meetingPlace(of: person, contacts: contacts),
+               let latitude = met.latitude, let longitude = met.longitude {
+                let name = met.name.trimmingCharacters(in: .whitespaces).isEmpty
+                    ? (met.city ?? "").trimmingCharacters(in: .whitespaces) : met.name.trimmingCharacters(in: .whitespaces)
+                pins.append(PeopleMapPin(id: "\(person.id)#met", personId: person.id, name: person.name, avatar: person.avatar,
+                                         latitude: latitude, longitude: longitude, source: .met, place: name,
+                                         badge: .met, metName: name, metDate: met.date))
             }
         }
         return pins
@@ -317,6 +397,7 @@ public enum PeopleMapClusters {
         public var id: String { pins.map(\.id).joined(separator: "|") }
         public var isCluster: Bool { pins.count > 1 }
         public var homeBadge: Bool { pins.contains { $0.homeBadge } }
+        public var metBadge: Bool { pins.contains { $0.metBadge } }
     }
 
     public static let radius: Double = 60

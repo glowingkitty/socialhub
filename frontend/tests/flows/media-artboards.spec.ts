@@ -42,7 +42,7 @@ test('real video advances; mute, reactions and comments survive fullscreen reope
  await expect(viewer(page).locator('video')).toHaveJSProperty('muted',false);
 });
 
-test('scrolling never opens media or starts playback, including an old saved opt-in',async({page})=>{
+test('scrolling never opens media; only the visible card plays, muted, including an old saved opt-in',async({page})=>{
  await page.setViewportSize({width:390,height:844});
  await page.addInitScript(()=>localStorage.setItem('socialhub-media-focus','true'));
  for(const variant of ['portrait','video']){
@@ -50,7 +50,11 @@ test('scrolling never opens media or starts playback, including an old saved opt
   await page.getByRole('button',{name:variant==='video'?'Open video fullscreen':'Open photo fullscreen',exact:true}).scrollIntoViewIfNeeded();
   await page.mouse.wheel(0,400);await page.mouse.wheel(0,-400);await page.waitForTimeout(400);
   await expect(viewer(page)).toHaveCount(0);
-  if(variant==='video')await expect(page.locator('video')).toHaveCount(0);
+  // A visible card plays its clip silently, one video at a time (3311d9d4); media-off loads none.
+  if(variant==='video'){
+   if(MEDIA_OFF)await expect(page.locator('video')).toHaveCount(0);
+   else{const feed=page.getByRole('article').locator('video');await expect(page.locator('video')).toHaveCount(1);await expect(feed).toHaveCount(1);await expect(feed).toHaveJSProperty('muted',true);}
+  }
   await page.getByRole('button',{name:variant==='video'?'Open video fullscreen':'Open photo fullscreen',exact:true}).click();await expect(viewer(page)).toBeVisible();
   if(variant==='video')await (MEDIA_OFF?expect(viewer(page).locator('video')).toHaveCount(0):expect(viewer(page).locator('video')).toHaveJSProperty('paused',false));
   await page.keyboard.press('Escape');await expect(viewer(page)).toHaveCount(0);
@@ -71,7 +75,14 @@ for(const viewport of [{width:162,height:300},{width:390,height:844},{width:768,
     // portrait/compact media heights follow the metadata-based implementation.
     // Fresh exact variant references remain unavailable because of Figma quota.
     const expected=viewport.width<=250?(variant==='portrait'?154/235:154/116):viewport.width>=900?(variant==='portrait'?700/766:700/437):(variant==='portrait'?362/580:1.6);
-    expect(media!.width/media!.height).toBeCloseTo(expected,2);
+    // Wide windows fit the whole card into the viewport (7a40c649, 118e1eb6): a 700/766 portrait
+    // card is taller than 900px, so its frame gives up height and the photo is contained, uncropped.
+    if(viewport.width>=900&&variant==='portrait'){
+     expect(Math.abs(cardBox!.height-viewport.height)).toBeLessThanOrEqual(1);
+     expect(Math.abs(media!.width-cardBox!.width)).toBeLessThanOrEqual(2);
+     expect(media!.width/media!.height).toBeGreaterThan(expected+.01);
+     await expect(card.locator('img.post-media')).toHaveCSS('object-fit','contain');
+    }else expect(media!.width/media!.height).toBeCloseTo(expected,2);
    }
    await capture(page,`${variant||'landscape'}-${viewport.width}`);
   }

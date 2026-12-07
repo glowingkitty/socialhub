@@ -344,14 +344,15 @@ struct ProfileAboutMe: View {
     }
 }
 
-/// The home address (close friends) and where you met, tappable to Maps.
+/// The home address (when its owner shares it with you: close friends, or everyone they've met)
+/// and where you met, tappable to Maps.
 struct ProfileCardsView: View {
     @Environment(\.openURL) private var openURL
     static let metHereId = "profile-met-here"
     let person: Person
 
     var body: some View {
-        let address = person.isCloseFriend && CircleOrder.isMet(person) ? person.homeAddress : nil
+        let address = PeopleDirectory.sharedProfileAddress(person)
         let place = CircleOrder.isMet(person) ? person.meetingPlace : nil
         VStack(spacing: 16) {
             if address != nil || place != nil {

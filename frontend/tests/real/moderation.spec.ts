@@ -73,7 +73,7 @@ test('reports answer at once both ways, human review, the statement of reasons w
     await b.goto('/#posts');
     await expect(article(b, spam)).toBeVisible();
     let sheet = await report(b, spam);
-    await expect(sheet.locator('.report-sheet-category')).toHaveCount(6);
+    await expect(sheet.locator('.report-sheet-category')).toHaveCount(10);
     const sent = b.waitForRequest((req) => req.url() === API_URL + '/reports' && req.method() === 'POST');
     await sheet.getByRole('button', { name: 'Spam or ads' }).click();
     const body = (await sent).postDataJSON();

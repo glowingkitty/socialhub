@@ -7,7 +7,7 @@ import { openSettings, type SettingsGroup } from '../settings';
 import { MEDIA_OFF } from '../media';
 
 const GROUPS = ['Account and profile', 'Privacy and security', 'Notifications and reminders', 'Connected accounts', 'Appearance',
-  'Storage & data', 'Data: export and import', 'Legal', 'About', 'Delete account'];
+  'Storage & data', 'Data: export and import', 'Legal', 'Request removal of content', 'About', 'Delete account'];
 
 /** Every item of the former flat menu, by the group it lives in now (fixtures build). */
 const ITEMS: [SettingsGroup, string, string][] = [
@@ -30,6 +30,7 @@ const ITEMS: [SettingsGroup, string, string][] = [
   ['Legal', 'link', 'Terms of Use'],
   ['Legal', 'link', 'Privacy Policy'],
   ['Legal', 'link', 'Community Guidelines'],
+  ['Request removal of content', 'button', 'Send request'],
   ['About', 'combobox', 'Sample population'],
   ['About', 'button', 'Search this section'],
   ['About', 'link', 'Artboard explorer'],

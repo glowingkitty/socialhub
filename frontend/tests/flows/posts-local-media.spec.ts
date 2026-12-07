@@ -105,7 +105,9 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
     const exif = bytes.some((byte, index) => byte === 0xff && bytes[index + 1] === 0xe1);
     return { width: img.naturalWidth, height: img.naturalHeight, exif };
   });
-  expect(asset).toEqual({ width: 819, height: 2048, exif: false });
+  // Cards show the feed size, long edge PHOTO_FEED_EDGE = 1280 (thumb, feed and full sizes since
+  // 29acd7ac): the 2250×900 photo, rotated upright by its EXIF orientation, becomes 512×1280.
+  expect(asset).toEqual({ width: 512, height: 1280, exif: false });
 
   await page.reload();
   await expect((await ownPostOnProfile(page, id)).locator('.post-media').first()).toHaveAttribute('src', /^blob:/);
@@ -118,9 +120,11 @@ test('generated JPEG and PNG are prepared, posted locally, shown in grid and kep
   await tile.click();
   const viewer = page.getByRole('dialog', { name: 'Fullscreen post media' });
   await expect(viewer).toContainText(caption);
-  const first = await viewer.locator('.stage img').getAttribute('src');
+  // The stage also holds the neighbouring post's picture for swiping (d3a67f2c): use the current one.
+  const shown = viewer.locator('.stage img:not(.viewer-neighbor)');
+  const first = await shown.getAttribute('src');
   await viewer.getByRole('button', { name: 'Next media' }).click();
-  await expect(viewer.locator('.stage img')).not.toHaveAttribute('src', first!);
+  await expect(shown).not.toHaveAttribute('src', first!);
   await viewer.getByRole('button', { name: 'Close fullscreen media' }).click();
   await expect(viewer).toHaveCount(0);
 

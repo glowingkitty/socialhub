@@ -141,7 +141,11 @@ test('About me: messenger circles open their links; the plus adds a private one'
   await expect(circles.locator(".lock-badge")).toHaveCount(0);
   // No broken empty items: only filled messengers and the plus.
   await expect(circles.locator('li')).toHaveCount(4);
-  // Simple rows, no map cards.
+  // Simple rows, no map cards: the only map is the small one inside the We met here row
+  // (restored with the meeting date in 2805acc5).
   await expect(pane.locator('.about-rows')).toBeVisible();
-  await expect(pane.locator('.profile-cards .leaflet-container, .profile-cards .map-preview')).toHaveCount(0);
+  await expect(pane.locator('.profile-cards .leaflet-container')).toHaveCount(0);
+  await expect(pane.locator('.profile-cards .map-preview')).toHaveCount(1);
+  await expect(pane.locator('.about-rows .met-here .map-preview.small')).toHaveCount(1);
+  await expect(pane.getByRole('link', { name: 'Open map of Neighbourhood Garden', exact: true })).toBeVisible();
 });

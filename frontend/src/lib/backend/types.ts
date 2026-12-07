@@ -287,7 +287,7 @@ export interface MediaSyncBackend {
   refillsApply(): Promise<MediaItemRef[]>;
 }
 /** What a person can report and why (matches the server's reasons). */
-export type ReportReason = "harassment" | "hate" | "threat" | "violence" | "sexual" | "child_safety" | "self_harm" | "disinformation" | "toxic" | "spam" | "other";
+export type ReportReason = "harassment" | "hate" | "threat" | "violence" | "sexual" | "child_safety" | "self_harm" | "disinformation" | "toxic" | "spam" | "other" | "sextortion" | "intimate_image" | "fake_image" | "impersonation";
 export interface ReportTarget { kind: "post" | "profile" | "message" | "message_request"; id: string; reason: ReportReason; note?: string; text?: string; chatId?: string; /** Message reports: decrypted images as evidence (base64 PNG/JPEG/WebP, at most four). */ images?: string[] }
 /** An account's strikes and restrictions (`moderation_status`, or `moderation.strikes` of a post). */
 export interface ModerationStanding {
@@ -335,7 +335,20 @@ export interface ModerationStrike {
   attempts_counted?: number;
 }
 /** Report categories (the DSA reason; docs/specs/posting.md "Reports"). */
-export type ReportCategory = "harassment" | "hate" | "violence" | "sexual" | "spam" | "other";
+export type ReportCategory = "harassment" | "hate" | "violence" | "sexual" | "spam" | "other" | "sextortion" | "intimate_image" | "fake_image" | "impersonation" | "child_safety";
+/** What a removal request (DSA Art. 16 notice, open to anyone) can be about. */
+export type RemovalReason = "sextortion" | "intimate_image" | "fake_image" | "impersonation" | "child_safety" | "illegal_content";
+/** A removal request from anyone, signed in or not (`removal_request` in the core). */
+export interface RemovalRequest {
+  /** A link to the content, or where it is. */
+  about: string;
+  reason: RemovalReason;
+  explanation: string;
+  /** Used only to confirm receipt and to answer. */
+  email: string;
+  goodFaith: boolean;
+}
+export interface RemovalReceipt { id: string; status: "received"; message?: string }
 /** The immediate answer to a report of a post or comment. */
 export interface ReportAnswer {
   id: string;
@@ -585,6 +598,8 @@ export interface Backend {
   canCreateGroups?: () => boolean;
   /** Global availability of a username for signup, with free alternatives. */
   checkUsername?: (name: string) => Promise<{ valid: boolean; available: boolean; suggestions: string[] }>;
+  /** Removal requests (DSA Art. 16): anyone, no account needed. */
+  removalRequest: (request: RemovalRequest) => Promise<RemovalReceipt>;
   /** Events (docs/specs/events-projects.md): the list lives in `demo.events`. */
   events?: EventsBackend;
   /** Projects: a person's projects (profile tab) and one's own composer. */

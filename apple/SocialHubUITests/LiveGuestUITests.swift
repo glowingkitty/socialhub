@@ -23,7 +23,8 @@ final class LiveGuestUITests: SocialHubUITestCase {
         if let section { app.launchArguments += ["-SHSection", section] }
         app.launchEnvironment["SH_LIVE_UI_TESTS"] = "1"
         // Accounts this run creates are test accounts: hidden, erased a day later (docs/specs/test-accounts.md).
-        app.launchEnvironment["SOCIALHUB_TEST_ACCOUNT"] = "1"
+        // The server's test-account secret (xcodebuild: TEST_RUNNER_SOCIALHUB_TEST_ACCOUNT_SECRET); `1` on development servers.
+        app.launchEnvironment["SOCIALHUB_TEST_ACCOUNT"] = ProcessInfo.processInfo.environment["SOCIALHUB_TEST_ACCOUNT_SECRET"] ?? "1"
         app.launch()
         return app
     }

@@ -204,6 +204,7 @@ Basis: Contract.
 | **[branch]** `rejected_posts` | full rejected public post, media refs, verdict | 90 days, longer while a strike it caused is active | LI |
 | `rejected_attempts` | account, time, category, the attempted post's opaque id (no content), the strike it counted towards | 30 days (counts for 7: 3 within 7 days are one strike) | LI |
 | `moderation_notices` | account, hidden post or comment id, category, generic reason, strike, sent/seen times (no content, never the reporter) | 90 days | LI; DSA Art. 17 |
+| `removal_notices` (DSA Art. 16 removal requests from anyone, no account) | what it is about (link or description), reason, **free-text explanation**, **contact email** (used only to confirm receipt and to answer), status, decision. The sender's address is rate-limited by a keyed hash in Dragonfly (counter only, expires with its window); confirmation emails per address are capped the same way | 183 days after the decision, or after it was sent while still open | Legal (DSA Art. 16) / LI |
 | `csam_reports` (no content stored, ever) | account (for an unverified match in report pictures: the reporter), the reported account (`related_account_id`), `verified`, context, reference, provider, image SHA-256s, status, `retain_until` | deleted after `retain_until` once reported; never automatically while unreported | Legal (Art. 18 DSA) / LI |
 
 Access: operators (moderation CLI), and for reports the decision is shown to the parties.
@@ -228,6 +229,12 @@ Rate-limit counters, keyed by account/device id, an **unsalted SHA-256 of the em
 window + 5 s. No persistence volume. Pub/sub notifications (`socialhub:events`). IPv4 hashes can be
 reversed by brute force **(F19)**.
 
+Since 6 Dec 2026 signups are also counted per client address (`signup-ip`, keyed hash, windows up
+to a day, nothing in PostgreSQL). When Dragonfly is unreachable, the counters for signup, guest
+registration, reports and message requests are kept in the server process's memory instead
+(same keys, at most 50,000, dropped when their window ends or the process restarts). The guest
+proof-of-work level keeps only a per-minute count, no identifiers.
+
 ## 5. Logs and IP addresses
 
 - The server has **no request logging**: no tracing, no access log. The only lines are
@@ -249,6 +256,9 @@ reversed by brute force **(F19)**.
 | Verification code (signup, sign-in on a new device, guest upgrade) | the user | 6-digit code, 10-minute validity | Brevo HTTP API (staging), else SMTP |
 | **[branch]** CSAM match | `SOCIALHUB_ADMIN_EMAIL` | report id, account id, context, no content | same |
 | **[branch]** suspension after 3 strikes | admin | account id, username, strike list | same |
+| Priority report (sextortion, intimate image, fake image, impersonation, child safety) | `SOCIALHUB_ADMIN_EMAIL` | report id, reported item's kind and id, category; no content, never the reporter; once per reported item a day | same |
+| Removal request received | admin; the sender | admin: notice id and reason only. Sender: confirmation with the reference (DSA Art. 16(4)), at most 3 a day per address | same |
+| Decision on a removal request | the sender | the decision, the reviewer's note, the reference and how to dispute it (DSA Art. 16(5)) | same |
 | Post or comment hidden after a confirmed report | the author | the category, a link to the hidden post, what the strike means next; no post content, never who reported it | same |
 | Account deletion confirmation | the user | that the account was deleted, what stays with recipients | same |
 | Account deletion code | the user | 6-digit code, 10-minute validity | same |
@@ -305,7 +315,7 @@ reversed by brute force **(F19)**.
 | `account_tombstones` | the deleted identity's random id | 90 days |
 | `revoked_sessions` | token hashes of a deleted identity | until they would have expired (≤1 day) |
 | `peer_removals` | for a surviving person: which connection deleted their account | 90 days |
-| `moderation_holds` | hash of the email of an account deleted while suspended, restriction end | until the restriction ends, ≤90 days |
+| `moderation_holds` | hash of the email of an account deleted while suspended, restriction end | until the restriction ends (as long as the suspension or posting ban; since 6 Dec 2026 no 90-day cap, so a long suspension can't be escaped by signing up again) |
 | `connection_requests.created_at/decided_at` | timestamps for request retention | with the row |
 
 ## 10. Owner decisions of 28 November 2026 (implemented)

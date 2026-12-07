@@ -14,7 +14,10 @@ dialog.modal:modal {
 }
 html[data-modal-open] {
   overflow: hidden;
-  /* Keep the scrollbar's space: removing it would widen the page under the sheet and jolt
-     layouts and animations behind and inside it. */
+}
+/* Keep the scrollbar's space when the page had a scrollbar (Modal.tsx): removing it would widen
+   the page under the sheet and jolt layouts and animations behind and inside it. A page without
+   one gets no gutter, which would narrow it instead. */
+html[data-modal-open][data-modal-gutter] {
   scrollbar-gutter: stable;
 }

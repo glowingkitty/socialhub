@@ -64,7 +64,9 @@ try {
     // On a shared server every account the capture creates is a test account: hidden from real
     // people and erased by the worker a day later (docs/specs/test-accounts.md).
     if (!/^https?:\/\/(127\.0\.0\.1|localhost)[:/]/.test(base)) {
-      await context.addInitScript(() => localStorage.setItem("socialhub-test-account", "1"));
+      // The server's secret when set (docs/specs/test-accounts.md); `1` works on development servers only.
+      const marker = process.env.SOCIALHUB_TEST_ACCOUNT_SECRET || "1";
+      await context.addInitScript((value) => localStorage.setItem("socialhub-test-account", value), marker);
     }
     const page = await context.newPage();
     const started = performance.now();

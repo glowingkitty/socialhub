@@ -19,7 +19,17 @@ async function scrollPage(page: Page, y: number) {
 
 test('own About me edited in place from far down the Posts page is in view; Back restores the Posts scroll', async ({ page }) => {
   await page.goto('/#posts');
-  const before = await scrollPage(page, 4000);
+  await scrollPage(page, 4000);
+  // The windowed feed measures the posts it renders after the jump (23dce354) and the page
+  // settles a little above 4000 (about 130px on laptop); take the position once it is still.
+  let last = -1;
+  await expect.poll(async () => {
+    const y = await page.evaluate(() => scrollY);
+    const still = y === last;
+    last = y;
+    return still;
+  }, { intervals: [250] }).toBe(true);
+  const before = last;
   await page.getByRole('button', { name: 'Your profile', exact: true }).click();
   const profile = page.getByRole('region', { name: 'Profile details' });
   await expect(profile).toBeVisible();
@@ -36,8 +46,8 @@ test('own About me edited in place from far down the Posts page is in view; Back
   await expect(box).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(profile).toHaveCount(0);
-  // Lazy media may shift the page a little; it is not thrown back to the top.
-  await expect.poll(async () => Math.abs(await page.evaluate(() => scrollY) - before)).toBeLessThanOrEqual(120);
+  // Back to where it was (measured once the feed settled, so no lazy-media allowance is needed).
+  await expect.poll(async () => Math.abs(await page.evaluate(() => scrollY) - before)).toBeLessThanOrEqual(10);
 });
 
 test('an event opened from a far-scrolled Events list starts at its top; Back restores the list', async ({ page }) => {
