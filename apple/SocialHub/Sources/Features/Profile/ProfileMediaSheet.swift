@@ -5,8 +5,12 @@
 // profile-images.md "Crop before upload"), and full screen shows exactly the crop the circle and
 // the header show (`CroppedProfileMedia` for backgrounds saved whole before 5 Dec 2026).
 //
+// Pictures also have a Past tab (docs/specs/profile-picture-history.md): each past picture with
+// its visibility, its likes and Delete (OwnPastPicturesView); the current ones show their likes
+// ("Liked by").
+//
 // Web counterparts: frontend/src/lib/components/ProfileMediaSheet.tsx, ProfileMediaSheet.css,
-// frontend/src/lib/pages/ProfilePage.tsx (mediaSheet)
+// frontend/src/lib/pages/ProfilePage.tsx (mediaSheet), ProfilePictureCarousel.tsx, PictureLikes.tsx
 import PhotosUI
 import SwiftUI
 import SocialHubKit
@@ -21,22 +25,36 @@ struct ProfileMediaSheet: View {
     @State private var audience: ProfileImageKind = .private
     @State private var editingBackground = false
     @State private var showBackgroundControls = false
+    /// The Past tab of the picture sheet (profile-picture-history.md).
+    @State private var past = false
+    /// All own pictures (`profile_pictures` "me") and the past ones the Past tab swipes through.
+    @State private var pictures: [ProfilePicture] = []
+    @State private var pastCarousel = ProfilePictureCarousel(pictures: [])
+    @State private var likedBy: [ProfilePictureLike]?
+    @State private var likedByOpen = false
     private var background: ProfileBackground? { live.currentBackground(audience == .private ? .private : .public) }
     /// "AI generated" top right (the post viewer's label): the public picture or either
     /// background; the private picture is never AI generated (web ProfileMediaSheet `ai`).
     private var ai: Bool {
-        kind == .picture ? audience == .public && live.currentProfileImage(.public)?.ai == true
+        kind == .picture ? (past ? pastCarousel.current?.ai == true : audience == .public && live.currentProfileImage(.public)?.ai == true)
             : !showBackgroundControls && background?.ai == true
     }
 
     var body: some View {
         FullProfileMediaViewer(title: kind.title, picture: kind == .picture || (background != nil && !showBackgroundControls),
                                ai: ai, origin: origin, close: close) {
-            if kind == .picture {
+            if kind == .picture, past {
+                OwnPastPicturesView(live: live, carousel: $pastCarousel, tabs: AnyView(tabs), openLikes: openLikes)
+            } else if kind == .picture {
                 ProfilePictureSlot(kind: audience, live: live, previewSize: 280)
                     .id(audience)
                     .overlay(alignment: .top) {
-                        ProfilePictureControls(top: true) { tabs }
+                        ProfilePictureControls(top: true) {
+                            tabs
+                            if let current = pictures.first(where: { $0.current && $0.kind == audience }) {
+                                PictureLikesCount(likes: current.likes) { openLikes(current) }
+                            }
+                        }
                     }
             } else if let background, !showBackgroundControls {
                 FullscreenProfilePicture { _ in CroppedProfileMedia(path: background.header, shape: .header, point: background.crop.header) }
@@ -58,21 +76,60 @@ struct ProfileMediaSheet: View {
         }
         .id(kind == .background && background != nil && !showBackgroundControls)
         .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { drag in
-            guard !editingBackground, abs(drag.translation.width) > abs(drag.translation.height) * 1.5 else { return }
+            // The Past tab swipes through the past pictures instead.
+            guard !editingBackground, !past, abs(drag.translation.width) > abs(drag.translation.height) * 1.5 else { return }
             audience = drag.translation.width < 0 ? .public : .private
         })
+        .overlay {
+            if likedByOpen {
+                PictureLikedByPanel(likes: likedBy) { likedByOpen = false }
+                    .transition(.opacity)
+            }
+        }
+        .task(id: ownPicturesKey) { await loadPictures() }
+    }
+
+    /// Changes when a current picture is set, repositioned or removed (the list is read again).
+    private var ownPicturesKey: String {
+        "\(kind.rawValue)|\(live.ownProfileImages[.private]?.path ?? "")|\(live.ownProfileImages[.public]?.path ?? "")"
+    }
+
+    private func loadPictures() async {
+        guard kind == .picture, let list = try? await live.profilePictures(of: "me") else { return }
+        pictures = list
+        pastCarousel.replace(list.filter(\.past))
+    }
+
+    /// The owner's count opens "Liked by" (owner only).
+    private func openLikes(_ picture: ProfilePicture) {
+        Haptics.tap()
+        likedBy = nil
+        withAnimation(Motion.fade) { likedByOpen = true }
+        Task { @MainActor in
+            likedBy = (try? await live.profilePictureLikes(picture.id)) ?? []
+        }
     }
 
     private var tabs: some View {
         HStack(spacing: 16) {
-            ProfileButton(title: L10n.Profile.audiencePrivateShort, kind: audience == .private ? .primary : .outline, identifier: "profile-media-private") {
+            ProfileButton(title: L10n.Profile.audiencePrivateShort, kind: !past && audience == .private ? .primary : .outline, identifier: "profile-media-private") {
                 audience = .private
+                past = false
             }
-            .accessibilityAddTraits(audience == .private ? .isSelected : [])
-            ProfileButton(title: L10n.Profile.audiencePublicShort, kind: audience == .public ? .primary : .outline, identifier: "profile-media-public") {
+            .accessibilityAddTraits(!past && audience == .private ? .isSelected : [])
+            ProfileButton(title: L10n.Profile.audiencePublicShort, kind: !past && audience == .public ? .primary : .outline, identifier: "profile-media-public") {
                 audience = .public
+                past = false
             }
-            .accessibilityAddTraits(audience == .public ? .isSelected : [])
+            .accessibilityAddTraits(!past && audience == .public ? .isSelected : [])
+            // Past pictures (profile-picture-history.md): with the count, while there are any.
+            if kind == .picture, past || pastCarousel.count > 0 {
+                ProfileButton(title: ProfilePictureCopy.pastTab(pastCarousel.count), kind: past ? .primary : .outline,
+                              identifier: "profile-media-past") {
+                    past = true
+                }
+                .accessibilityAddTraits(past ? .isSelected : [])
+            }
         }
     }
 }

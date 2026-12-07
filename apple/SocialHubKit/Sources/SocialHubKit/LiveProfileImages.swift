@@ -65,10 +65,20 @@ extension LiveSession: ProfileImageBackend {
     /// The own top-bar avatar keeps the small size; the profile circle (medium) and full screen
     /// (large) come from `profileImagePath`, seeded here with the sizes this device just made.
     public func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePicture) async throws -> Bool {
+        try await setProfileImage(kind, photo, samePicture: false)
+    }
+
+    /// `samePicture`: Reposition keeps it the same picture (no past picture, likes kept;
+    /// docs/specs/profile-picture-history.md).
+    public func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePicture, samePicture: Bool) async throws -> Bool {
         guard phase == .signedIn else { throw CoreError("403: account_required") }
         var args: [String: JSONValue] = ["kind": .string(kind.rawValue),
                                          "small": .string(photo.small.base64EncodedString()),
                                          "medium": .string(photo.medium.base64EncodedString())]
+        if samePicture, ownProfileImages[kind] != nil {
+            // Reposition: the same picture in a new crop (no past picture, likes kept).
+            args["same_picture"] = .bool(true)
+        }
         if kind == .private {
             guard let privatePhotoEvidence else { throw CoreError("503: image_check_unavailable") }
             if let evidence = try await privatePhotoEvidence(photo) { args["evidence"] = evidence }

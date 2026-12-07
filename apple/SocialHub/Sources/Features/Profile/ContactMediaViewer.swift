@@ -32,6 +32,18 @@ struct ReadOnlyProfileMediaViewer: View {
     var body: some View {
         FullProfileMediaViewer(title: selection.kind == .picture ? L10n.AddContact.mediaPicture : L10n.AddContact.mediaProfileBackground,
                                picture: true, ai: selection.ai, origin: selection.origin, close: close) {
+            if selection.kind == .picture, let personId = selection.personId, let person = model.person(personId) {
+                // Their pictures, current first, with likes and the reply button
+                // (docs/specs/profile-picture-history.md; ProfilePictureCarouselViews.swift).
+                ProfilePictureCarouselView(person: person, shown: selection.path)
+            } else {
+                singlePicture
+            }
+        }
+    }
+
+    private var singlePicture: some View {
+        Group {
             FullscreenProfilePicture { expanded in
                 if selection.kind == .background {
                     CroppedProfileMedia(path: selection.path, shape: .header, point: selection.crop ?? .center)

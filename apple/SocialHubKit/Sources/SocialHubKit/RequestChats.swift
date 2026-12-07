@@ -39,6 +39,7 @@ public enum RequestChats {
                               time: "Sent", sentAt: SharedFormatters.parseISO(request.createdAt))
         var details = ChatMessageDetails()
         details.messageRequest = true
+        details.pictureReply = request.pictureReply
         message.details = details
         return message
     }

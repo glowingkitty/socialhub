@@ -242,6 +242,11 @@ final class AppModel: DemoStateHolder {
     var contactMedia: ContactMediaSelection?
     var visibleProfileMedia: VisibleProfileMedia?
     var profilePictureOrigin: CGRect?
+    /// A reply to someone's profile picture waiting above the composer of the one-to-one chat with
+    /// them (docs/specs/profile-picture-history.md; AppModel+ProfilePictures.swift).
+    var pictureReplyDraft: PictureReplyDraft?
+    /// Demo likes of profile pictures (person id → liked), kept in this session only.
+    var demoPictureLikes: [String: Bool] = [:]
     /// A contact invite link the app opened (docs/specs/invite-links.md): kept in memory only,
     /// never logged; the invite sheet shows while it is set (Features/Guest/InviteSheet.swift).
     var inviteLink: InviteLink?

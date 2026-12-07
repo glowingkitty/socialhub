@@ -52,9 +52,10 @@ extension AppModel {
     }
 
     func sendChatMessage(_ text: String, in conversationId: String, replyTo: String? = nil, linkPreview: ChatLinkPreview? = nil,
-                         mentions: [ChatMention] = []) {
+                         mentions: [ChatMention] = [], pictureReply: PictureReply? = nil) {
         if guest.isLive {
-            sendLive(text, in: conversationId, replyTo: replyTo, linkPreview: linkPreview, mentions: mentions)
+            sendLive(text, in: conversationId, replyTo: replyTo, linkPreview: linkPreview, mentions: mentions,
+                     pictureReply: pictureReply)
             return
         }
         var message = ChatMessages.make(text: text)
@@ -63,6 +64,8 @@ extension AppModel {
         details.replyTo = replyTo
         details.linkPreview = linkPreview
         details.mentions = mentions.isEmpty ? nil : mentions
+        // A reply to a profile picture (docs/specs/profile-picture-history.md).
+        details.pictureReply = pictureReply
         details.sequence = Int(Date().timeIntervalSince1970 * 1000)
         message.details = details
         state.sendMessage(message, to: conversationId)
@@ -202,7 +205,7 @@ extension AppModel {
     /// Sends text (and for accounts a file) through the core. The message is in the chat at once
     /// ("Sending…"); a failure shows "Not sent · Retry" under it (docs/specs/chat-sending.md).
     func sendLive(_ text: String, in conversationId: String, file: URL? = nil, replyTo: String? = nil,
-                  linkPreview: ChatLinkPreview? = nil, mentions: [ChatMention] = []) {
+                  linkPreview: ChatLinkPreview? = nil, mentions: [ChatMention] = [], pictureReply: PictureReply? = nil) {
         guard let live = guest.live else { return }
         var attachment: (name: String, bytes: Data)?
         if let file {
@@ -219,7 +222,7 @@ extension AppModel {
                 let id = LiveSession.newMessageId()
                 animateOutgoingMessage(id)
                 try await live.send(text, in: conversationId, file: attachment, replyTo: replyTo, linkPreview: linkPreview,
-                                    mentions: attachment == nil ? mentions : [], messageId: id)
+                                    mentions: attachment == nil ? mentions : [], pictureReply: pictureReply, messageId: id)
             } catch let error as CoreError where error.raw == CoreError.accountRequired.raw || error.raw == "attachment_too_large" {
                 // Refused before it was shown: say why.
                 notify(CoreErrors.message(error, fallback: L10n.Chats.sendError))

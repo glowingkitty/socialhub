@@ -60,6 +60,9 @@ import { askNotificationPermission, setChatReminder } from "#lib/chat-reminders"
 import { isUnanswered } from "#lib/reply-reminders";
 import type { Conversation } from "#lib/types";
 import MessageBubble from "#lib/components/MessageBubble";
+import PictureQuote from "#lib/components/PictureQuote";
+import { clearPictureReplyDraft, draftLabel, pictureReplyDrafts, pictureReplyLabel } from "#lib/picture-reply";
+import type { PictureReply } from "#lib/backend/types";
 import MessageComposer from "#lib/components/MessageComposer";
 import RequestComposer from "#lib/components/RequestComposer";
 import { isRequestChat, REQUEST_CHAT_PREFIX, syncRequestChats } from "#lib/request-chats";
@@ -111,7 +114,7 @@ import { chatReadAt, connectivity, offlineChatNotice } from "../offline";
 /** Prepared items of the sender's own messages still sending (for Retry), by message id. */
 const sendingMedia = new Map<string, { chatId: string; text: string; items: ChatItem[]; media: ChatMedia[]; submitted: boolean; controller: AbortController; expiry?: ChatMediaPolicy; replyTo?: string }>();
 /** Text and sticker messages on their way, by their local id (= the message's id). */
-const sendingText = new Map<string, { chatId: string; text: string; controller: AbortController; file?: File; replyTo?: string; linkPreview?: LinkPreview; sticker?: import("#lib/types").MessageSticker; mentions?: MessageMention[] }>();
+const sendingText = new Map<string, { chatId: string; text: string; controller: AbortController; file?: File; replyTo?: string; linkPreview?: LinkPreview; sticker?: import("#lib/types").MessageSticker; mentions?: MessageMention[]; pictureReply?: PictureReply }>();
 interface Props {
   initialSelectedId?: string;
   inShell?: boolean;
@@ -368,6 +371,12 @@ export default function ChatsPage({
     if (!selected) return;
     const message = appendFixtureMessage(selected, text, sticker, undefined, sticker ? undefined : state.reply?.id, linkPreview, mentions);
     animatedSends.add(message.id);
+    // A reply to a profile picture (docs/specs/profile-picture-history.md): the reference only.
+    const draft = sticker ? undefined : pictureReplyDrafts[selected.id];
+    if (draft) {
+      message.pictureReply = { owner: draft.owner, picture: draft.picture };
+      clearPictureReplyDraft(selected.id);
+    }
     if (!sticker) state.reply = null;
     saveDemo();
     askAt("message", selected.title);
@@ -381,18 +390,22 @@ export default function ChatsPage({
     if (!selected || !remoteChats) return;
     const id = crypto.randomUUID();
     const replyTo = sticker ? undefined : state.reply?.id;
+    const draft = sticker || file ? undefined : pictureReplyDrafts[selected.id];
+    const pictureReply = draft ? { owner: draft.owner, picture: draft.picture } : undefined;
+    if (draft) clearPictureReplyDraft(selected.id);
     const now = new Date();
     performance.mark(`socialhub:send:${id}`);
     animatedSends.add(id);
     selected.messages = [...selected.messages, {
       id, authorId: "me", text: sticker ? `Sticker: ${sticker.alt}` : text, replyTo, linkPreview, sticker,
       ...(mentions?.length && !file ? { mentions } : {}),
+      ...(pictureReply ? { pictureReply } : {}),
       ...(file ? { attachment: file.name } : {}),
       time: now.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }), sentAt: now.toISOString(),
       upload: { phase: "sending", done: 0, total: 0 },
     }];
     if (!sticker) state.reply = null;
-    sendingText.set(id, { chatId: selected.id, text, controller: new AbortController(), file, replyTo, linkPreview, sticker, mentions });
+    sendingText.set(id, { chatId: selected.id, text, controller: new AbortController(), file, replyTo, linkPreview, sticker, mentions, pictureReply });
     void deliver(id);
     askAt("message", selected.title);
   }
@@ -408,7 +421,7 @@ export default function ChatsPage({
     patch({ phase: "sending", done: 0, total: 0 });
     try {
       if (job.sticker) await remoteChats.sendSticker?.(job.chatId, job.sticker, id, job.controller.signal);
-      else await remoteChats.send(job.chatId, job.text, job.file, job.replyTo, job.linkPreview, job.mentions, id, job.controller.signal);
+      else await remoteChats.send(job.chatId, job.text, job.file, job.replyTo, job.linkPreview, job.mentions, id, job.controller.signal, job.pictureReply);
       if (!sendingText.delete(id)) return;
       // Only if the server's copy isn't here yet (a poll may have brought it already).
       if (chat.messages.find((m) => m.id === id)?.upload) patch({ phase: "sent", done: 0, total: 0 });
@@ -1323,7 +1336,10 @@ export default function ChatsPage({
                         message={message}
                         animateSend={animatedSends.has(message.id) ? () => animatedSends.delete(message.id) : undefined}
                         own={message.authorId === "me"}
-                        quote={message.replyTo && <Quote message={selected.messages.find(({ id }) => id === message.replyTo)} onClick={() => jump(message.replyTo!)} />}
+                        quote={message.pictureReply ? (
+                          <PictureQuote reply={message.pictureReply}
+                            label={pictureReplyLabel(message.pictureReply, personById(message.pictureReply.owner).name.split(" ")[0], message.authorId === "me", message.pictureReply.owner === "me")} />
+                        ) : message.replyTo && <Quote message={selected.messages.find(({ id }) => id === message.replyTo)} onClick={() => jump(message.replyTo!)} />}
                         media={message.callTranscript ? (
                           <CallTranscript message={message} otherName={groupChat ? undefined : selected.title} />
                         ) : message.expiry && message.expiry.status !== "opened" && !message.upload ? (
@@ -1401,6 +1417,12 @@ export default function ChatsPage({
               </button>}
               </div>
               <Fragment key={selected.id}>
+                {pictureReplyDrafts[selected.id] && !selected.request?.state?.startsWith("pending") ? (
+                  <div className="chat-reply-draft" data-testid="picture-reply-draft">
+                    <PictureQuote reply={pictureReplyDrafts[selected.id]} label={draftLabel(pictureReplyDrafts[selected.id])}
+                      onDismiss={() => clearPictureReplyDraft(selected!.id)} />
+                  </div>
+                ) : null}
                 {quoted && <div className="chat-reply-draft"><Quote message={quoted} reply onClick={() => jump(quoted.id)} />
                   <button type="button" className="button outline" aria-label={t("chats.a11yDismissReply")} onClick={() => (state.reply = null)}>×</button></div>}
                 {keepNoteShown && !state.checked ? <MediaKeepNote onDismiss={dismissKeepNote} /> : null}

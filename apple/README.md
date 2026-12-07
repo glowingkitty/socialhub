@@ -473,6 +473,16 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `EventsProjectsUITests.testAddressChoiceApprovalAndQuestionsAreSavedAndKept`. Kit and its tests
   compiled on Linux (the Linux kit test runner crashes while listing tests, as before). The
   SwiftUI app was not compiled (no Xcode on the dev server).
+- Profile picture likes, replies and history (7 Dec 2026, docs/specs/profile-picture-history.md).
+  New: kit `ProfilePicturesTests` (list/likes/reply parsing, `picture_reply` in chat bubbles and
+  message requests, the exact copy, the carousel model, and the live ops against the fake core:
+  `profile_pictures`, bytes by `picture:<id>`, like, likes, visibility, delete, `chat_send` and
+  `message_request_send` with `picture_reply`, Reposition's `same_picture`); UI
+  `ProfilePictureHistoryUITests` (demo: like, reply → chat with the quote, send, ✕ drops it;
+  screenshots `<device>-light-profile-picture-viewer`, `<device>-light-picture-reply-composer`).
+  Kit compiled on Linux (tests built, not run: the Linux kit test runner crashes while listing
+  `CallTranscribeTests`, on main before this change); the parsing, copy and carousel cases were
+  checked through a scratch program against the same kit (all matched). No Apple tests on the Mac.
 - Voice message previews in the chat list (7 Dec 2026, Marco; docs/specs/voice-transcription.md
   "Previews", mirrors web `chat-list-voice-preview.spec.ts` and `voice-preview.spec.ts`). Rows
   (iPhone, iPad, Mac, Watch) show "🎤 0:07 · <transcript>" for sent and received voice messages,
@@ -3539,6 +3549,37 @@ signed in with the password and reached the demo contact and Sunday Walk without
 The web and iPhone recordings show the same two seeded conversations. TestFlight build
 `202612072339` compiled and processed for iOS and macOS. The remaining login and protection
 UI cases are listed under "Written but unrun".
+
+## Profile picture likes, replies and history (7 Dec 2026)
+
+Same as web (docs/specs/profile-picture-history.md), through the same core ops
+(`LiveProfilePictures.swift`, kit `ProfilePictures.swift`):
+- **Viewer** (someone's picture, `ProfilePictureCarouselView` in `ReadOnlyProfileMediaViewer`): the
+  pictures this viewer may see, current first, swiped sideways and with ‹ › ("Previous picture",
+  "Next picture"; arrow keys on iPad/Mac keyboards), "2 of 5" and "From <month year>" on past ones;
+  the heart with the count ("Like picture"/"Unlike picture", haptic on like; accounts only, never
+  your own) and the reply button ("Reply to picture") wherever the profile shows Message.
+- **Reply**: the same path as the profile's Message button (`AppModel.messagePerson`, shared with
+  `ProfilePage`): chat, request chat, profile link, shared group, guest sign-up; blocked people and
+  message-requests-off strangers get no button. "Replying to Ana’s profile picture" with the small
+  picture and ✕ above the composer (also the request composer); the message carries
+  `picture_reply {owner, picture}` (`chat_send` / `message_request_send`). Bubbles and incoming
+  request cards show the quote; the owner reads "Replied to your profile picture"; a deleted or
+  hidden picture shows "Profile picture no longer available". Past pictures keep only their large
+  size; the quote decodes it at the drawn size (`ProfileImageFill`).
+- **Own pictures** (`ProfileMediaSheet`): Private · Public · Past (n); each past picture with Only
+  me · People I’ve met · Everyone ("Making it public…" while an encrypted one is revealed), its
+  likes ("Liked by" panel) and Delete (one tap, "Deleted" toast). The current pictures show their
+  count, which opens "Liked by". Reposition sends `same_picture` (no past picture, likes kept).
+- **Demo** (fixtures): one current picture per person, likes kept in the session, replies with the
+  quote (generated/fixture avatars only, no new media).
+- **Watch**: no full-screen profile picture viewer on watchOS, so nothing to add there.
+
+Parity differences: allowed — haptic on like; swipes are a SwiftUI drag (web pointer events).
+Parity pass (7 Dec 2026, against web `ProfilePictureCarousel`, `PictureLikers`, `PictureQuote`,
+`ProfileMediaSheet`): wording, labels, the Past (n) tab rule (shown while there are past pictures
+or while open) and "No past pictures." match; "Liked by" is a modal on web and a panel over the
+viewer on Apple (same content).
 
 ## Pending web changes
 

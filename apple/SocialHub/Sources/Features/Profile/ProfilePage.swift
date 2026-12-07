@@ -559,37 +559,13 @@ struct ProfilePage: View {
     @ViewBuilder
     private func messageAction(_ person: Person) -> some View {
         let request = model.messageRequestApplies(to: person)
-        // Opened through their profile link: a normal chat at once, for accounts and guests alike;
-        // without an identity on this device, the name sheet first (web ProfilePage `viaLink`).
-        let viaLink = !person.connected && !CircleOrder.isMet(person) && model.linkFor(person.id) != nil
+        let viaLink = model.messagesViaProfileLink(person)
         let sent = request && !viaLink ? model.sentMessageRequest(to: person.id) : nil
         ProfilePrimaryAction(title: sent?.isPending == true ? L10n.Profile.requestSent : L10n.Profile.message,
                              accessibility: sent?.isPending == true ? nil : L10n.Profile.a11yMessage(name: ProfileInfo.firstName(person.name))) {
             Haptics.tap()
-            if viaLink {
-                model.messageViaProfileLink(person.id, reduced: reduced)
-                return
-            }
-            // A guest you share a group with (or you're the guest): a one-to-one chat right away,
-            // the shared group vouches for it (web ProfilePage `message()`).
-            if GroupProfiles.directChatWithGuest(person, viewerIsGuest: model.viewerIsLinkGuest, in: model.state.conversations) {
-                animate(reduced, Motion.page(reduced:)) { model.openGroupGuestChat(person.id) }
-                return
-            }
-            guard request else {
-                model.guest.require(.chat) {
-                    animate(reduced, Motion.page(reduced:)) { model.profileMessage(person.id) }
-                }
-                return
-            }
-            if model.guest.active {
-                // Same button for guests (web): it explains, then offers sign-up.
-                model.notify(MessageRequestCopy.guest + ".")
-                model.guest.signupOpen = true
-            } else {
-                // A normal chat with them; the first message sent there is the request.
-                animate(reduced, Motion.page(reduced:)) { model.push(.chat(model.openRequestChat(with: person))) }
-            }
+            // Shared with the profile picture viewer's reply button (AppModel+ProfilePictures.swift).
+            model.messagePerson(person, reduced: reduced)
         }
     }
 

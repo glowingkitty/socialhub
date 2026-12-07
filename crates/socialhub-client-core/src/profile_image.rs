@@ -268,8 +268,9 @@ impl<T: Transport> Client<T> {
         small: &[u8],
         medium: &[u8],
         large: &[u8],
+        evidence: Option<&Value>,
     ) -> Result<Value> {
-        self.save_private_profile_image(small, medium, large, None, true)
+        self.save_private_profile_image(small, medium, large, evidence, true)
     }
 
     pub fn private_photo_attest_challenge(&mut self, key_id: &str) -> Result<Value> {

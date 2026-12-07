@@ -33,7 +33,7 @@ import { API_URL } from "./mode";
 import { sharedToDraft, toCoreForm, toSavedContact } from "./contact-map";
 import type { GroupBackend, GroupPhoto } from "./types";
 import type { DiscoverySettings, PublicProfileFields } from "./types";
-import type { PictureVerification } from "./types";
+import type { PictureReply, PictureVerification, PictureVisibility, ProfilePicture } from "./types";
 import type { BufferView, CrosspostProblem, CrosspostResult } from "../crosspost";
 import type { Backend, NotificationSwitches, RemindersBackend, CoreConnection, CoreContact, CorePerson, CorePost, CoreStatus, CoreSyncResult, ModerationStanding, PostModeration, ProfileImageKind, SharedProfile } from "./types";
 import type { EventAttendee, ItemNotice, ItemSave, PublishProgress, PublishResult, RemovalReceipt, ReportAnswer } from "./types";
@@ -580,7 +580,7 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
   async confirmPhoto(person, check, yes) {
     await core("profile_photo_confirm", { person: person.replace(/^acct:/, ""), check_id: check, looks_like_them: yes });
   },
-  async set(kind, { small, medium, large }) {
+  async set(kind, { small, medium, large }, options) {
     if (session.phase !== "signed_in") throw new Error("403: account_required");
     if (kind === "private") {
       const { checkPrivatePhoto } = await import("../private-photo/check");
@@ -588,7 +588,7 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
     }
     const r = await core<{ kind: string; ai?: boolean; version?: number; verification?: PictureVerification }>(
       kind === "private" ? "private_profile_image_set_checked" : "profile_image_set",
-      { kind, small: await base64(small), medium: await base64(medium) },
+      { kind, small: await base64(small), medium: await base64(medium), ...(options?.samePicture ? { same_picture: true } : {}) },
       await large.arrayBuffer());
     const url = URL.createObjectURL(small);
     setOwnImage(kind, { url, ai: kind === "public" && !!r.ai, sizes: 3 });
@@ -636,6 +636,86 @@ const profileImages: NonNullable<Backend["profileImages"]> = {
   },
 };
 
+// ---- profile picture likes and history (docs/specs/profile-picture-history.md) ---------------
+
+type CorePicture = {
+  id: string; kind: "public" | "private"; current: boolean; encrypted?: boolean; sizes: number; ai: boolean;
+  set_at: number; retired_at?: number | null; likes: number; liked: boolean; visibility?: PictureVisibility;
+};
+/** A person id ("me", "acct:<id>") as the core names it; null for demo people. */
+function corePersonOf(id: string): string | null {
+  if (id === "me") return "me";
+  return id.startsWith(AUTHOR_PREFIX) ? id.slice(AUTHOR_PREFIX.length) : null;
+}
+function wirePictureReply(reply: PictureReply) {
+  const owner = reply.owner === "me" ? session.status?.account?.id ?? "" : reply.owner.slice(AUTHOR_PREFIX.length);
+  return { owner, picture: reply.picture };
+}
+const fromCorePicture = (p: CorePicture): ProfilePicture => ({
+  id: p.id, kind: p.kind, current: p.current, setAt: p.set_at, ...(p.retired_at ? { retiredAt: p.retired_at } : {}),
+  likes: p.likes, liked: p.liked, ...(p.visibility ? { visibility: p.visibility } : {}), ai: p.ai, sizes: p.sizes,
+});
+/** Past pictures don't change: their large image is loaded once (by id). */
+const pastPictureUrls = new Map<string, Promise<string | null>>();
+const withCore = () => session.phase === "signed_in" || !!session.status?.guest_online;
+const profilePictures: NonNullable<Backend["profilePictures"]> = {
+  async list(id) {
+    const person = corePersonOf(id);
+    if (!person) return [];
+    if (withCore()) {
+      const r = await core<{ pictures: CorePicture[] }>("profile_pictures", { person });
+      return r.pictures.map(fromCorePicture);
+    }
+    // Signed out (public profile, share link): only what everyone may see, straight from the server.
+    if (person === "me") return [];
+    const response = await fetch(`${API_URL}/people/${encodeURIComponent(person)}/profile-pictures`);
+    if (!response.ok) return [];
+    const r = await response.json() as { pictures: CorePicture[] };
+    return r.pictures.filter((p) => !p.encrypted).map(fromCorePicture);
+  },
+  image(id, picture, size) {
+    const person = corePersonOf(id);
+    if (!person) return Promise.resolve(null);
+    const load = async () => {
+      const bytes = withCore()
+        ? await core<ArrayBuffer>("profile_image", { person, kind: `picture:${picture.id}`, size })
+        : await fetch(`${API_URL}/profile-pictures/${encodeURIComponent(picture.id)}/image?size=${size}`).then((r) => {
+          if (!r.ok) throw new Error(`${r.status}: profile_picture_unavailable`);
+          return r.arrayBuffer();
+        });
+      return URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
+    };
+    if (picture.current) return load().catch(() => null);
+    const cached = pastPictureUrls.get(picture.id);
+    if (cached) return cached;
+    const loading = load().catch(() => {
+      pastPictureUrls.delete(picture.id);
+      return null;
+    });
+    pastPictureUrls.set(picture.id, loading);
+    return loading;
+  },
+  async like(id, liked) {
+    await core("profile_picture_like", { id, liked });
+  },
+  async likes(id) {
+    const r = await core<{ likes: { account_id: string; username: string; at: number }[] }>("profile_picture_likes", { id });
+    return r.likes.map((l) => {
+      const pid = personId(l.account_id);
+      const known = demo.people.find((p) => p.id === pid);
+      return { personId: pid, name: known?.name ?? l.username, handle: l.username, at: l.at };
+    });
+  },
+  async setVisibility(id, visibility) {
+    await core("profile_picture_visibility", { id, visibility });
+  },
+  async remove(id) {
+    await core("profile_picture_delete", { id });
+    const url = pastPictureUrls.get(id);
+    pastPictureUrls.delete(id);
+    void url?.then((u) => u && URL.revokeObjectURL(u));
+  },
+};
 type FeedPage = { posts: CorePost[]; pinned_posts?: CorePost[]; next_cursor: number | null };
 
 async function publicCatalog<T>(path: string): Promise<T> {
@@ -868,6 +948,8 @@ type ChatMessage = {
   id: string; sender: string; sender_id?: string; text: string; created_at: string; attachment?: string; system?: GroupEvent | null;
   /** Disappearing messages (docs/specs/disappearing-messages.md): when it vanishes (RFC 3339). */
   expires_at?: string | null;
+  /** A reply to a profile picture: its owner's account id and the picture id. */
+  picture_reply?: { owner: string; picture: string } | null;
   sequence?: number; reply_to?: string; forwarded?: boolean; message_request?: boolean; edited?: boolean; edited_at?: number; deleted?: boolean; pinned_at?: number;
   link_preview?: import("../types").LinkPreview | null;
   /** Spaces and events named with "@" (core snapshot, snake_case). */
@@ -1132,6 +1214,7 @@ function chatMessagesFrom(list: ChatMessage[], chat: Conversation): Conversation
     id: message.id,
     sequence: message.sequence,
     replyTo: message.reply_to ?? undefined,
+    ...(message.picture_reply ? { pictureReply: { owner: personId(message.picture_reply.owner), picture: message.picture_reply.picture } } : {}),
     linkPreview: message.link_preview ?? undefined,
     ...(message.mentions?.length ? { mentions: message.mentions.map((m) => ({ kind: m.kind, id: m.id, name: m.name,
       ...(m.starts_at ? { startsAt: m.starts_at } : {}), ...(m.area ? { area: m.area } : {}) })) } : {}),
@@ -1592,6 +1675,7 @@ const emailView = (r: CoreEmail) => ({ connectionRequests: r.connection_requests
 /** A core `message_requests` row as presentation state (docs/specs/message-requests.md). */
 interface CoreMessageRequest {
   id: string; state: "pending" | "accepted" | "declined"; chat_id: string | null; text: string | null;
+  picture_reply?: { owner: string; picture: string } | null;
   person: { id: string; username: string; name: string; city: string | null; photo_version: number | null };
 }
 function messageRequestView(row: CoreMessageRequest): MessageRequest {
@@ -1602,6 +1686,7 @@ function messageRequestView(row: CoreMessageRequest): MessageRequest {
     id: row.id, personId: id, name: row.person.name || row.person.username, username: row.person.username,
     city: row.person.city, avatar: avatar || avatarSrc({ id, name: row.person.name, avatar: "" }),
     text: row.text, state: row.state, chatId: row.chat_id,
+    ...(row.picture_reply ? { pictureReply: { owner: personId(row.picture_reply.owner), picture: row.picture_reply.picture } } : {}),
   };
 }
 async function messageRequestList(declined = false) {
@@ -2290,6 +2375,7 @@ const realBackend: Backend = {
   canAttachFiles: () => session.phase === "signed_in",
   canCreateGroups: () => session.phase === "signed_in",
   profileImages,
+  profilePictures,
   profileBackgrounds,
   interests,
   checkUsername: (name) => core<{ valid: boolean; available: boolean; suggestions: string[] }>("username_check", { username: name }),
@@ -2459,8 +2545,9 @@ const realBackend: Backend = {
     set: (settings) => core<DiscoverySettings>("discovery_settings_set", settings),
   },
   messageRequests: {
-    async send(id, text) {
-      const r = await core<{ id: string; state: string }>("message_request_send", { recipient_id: id.slice(AUTHOR_PREFIX.length), text });
+    async send(id, text, pictureReply) {
+      const r = await core<{ id: string; state: string }>("message_request_send", { recipient_id: id.slice(AUTHOR_PREFIX.length), text,
+        ...(pictureReply ? { picture_reply: wirePictureReply(pictureReply) } : {}) });
       void pollSocial();
       return r;
     },
@@ -2526,14 +2613,15 @@ const realBackend: Backend = {
       await core("chat_mute", { id, until });
     },
     read: readChat,
-    async send(id, text, file, replyTo, preview, mentions, messageId, signal) {
+    async send(id, text, file, replyTo, preview, mentions, messageId, signal, pictureReply) {
       // Files are for accounts only (the server refuses guest uploads as well).
       if (file && session.phase !== "signed_in") throw new Error("account_required");
       if (file && file.size > 4 * 1024 * 1024) throw new Error("The attachment is larger than 4 MiB.");
       // Mentions go only inside the encrypted message (docs/specs/chat-mentions.md).
       const wireMentions = !file && mentions?.length
         ? mentions.map((m) => ({ kind: m.kind, id: m.id, name: m.name, starts_at: m.startsAt, area: m.area })) : undefined;
-      await core("chat_send", { id, text, filename: file?.name, reply_to: replyTo, link_preview: preview, mentions: wireMentions, message_id: messageId }, await file?.arrayBuffer(), { signal });
+      await core("chat_send", { id, text, filename: file?.name, reply_to: replyTo, link_preview: preview, mentions: wireMentions, message_id: messageId,
+        ...(pictureReply && !file ? { picture_reply: wirePictureReply(pictureReply) } : {}) }, await file?.arrayBuffer(), { signal });
       // You replied: the wait ends here at once (the server agrees on the next refresh), and the
       // core has ended this chat's manual reminder on every device.
       const chat = demo.conversations.find((entry) => entry.id === id);

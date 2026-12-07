@@ -91,3 +91,16 @@ dialog.profile-media-viewer {
 .profile-media-viewer .profile-media-sheet { max-width: 880px; margin: auto; }
 .profile-media-viewer .pms-avatar { width: min(60vw, 58dvh, 500px); }
 .profile-media-viewer .pms-avatar > img { border-radius: var(--radius); object-fit: contain; }
+
+/* The owner's likes on a current picture ("♥ 3 likes" opens "Liked by"). */
+.pms-likes[data-component="ProfileMediaSheet"] {
+  justify-self: center;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  min-height: 36px;
+  cursor: pointer;
+}
+.pms-likes[data-component="ProfileMediaSheet"]:disabled { cursor: default; opacity: 0.8; }

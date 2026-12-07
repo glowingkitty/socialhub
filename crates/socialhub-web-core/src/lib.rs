@@ -1128,6 +1128,11 @@ impl<T: Transport + Clone> Session<T> {
                     );
                     message["mentions"] = if mentions.is_empty() { Value::Null } else { json!(mentions) };
                     message["reply_to"] = message["body"]["reply_to"].clone();
+                    // A reply to a profile picture: its reference only (docs/specs/profile-picture-history.md).
+                    let picture = &message["body"]["picture_reply"];
+                    message["picture_reply"] = socialhub_client_core::profile_pictures::picture_reference(
+                        picture["owner"].as_str().unwrap_or_default(), picture["picture"].as_str().unwrap_or_default(),
+                    ).unwrap_or(Value::Null);
                     message["forwarded"] = message["body"]["forwarded"].clone();
                     message["message_request"] = message["body"]["message_request"].clone();
                     message.as_object_mut().context("invalid_message")?.remove("sender_device_id");
@@ -2062,9 +2067,17 @@ impl<T: Transport + Clone> Session<T> {
                 let large = bytes.context("missing_bytes")?;
                 let small = socialhub_client_core::decoded(&args["small"])?;
                 let medium = socialhub_client_core::decoded(&args["medium"])?;
-                let result = self.authed(|client| client.set_private_profile_image_after_check(
-                    &small, &medium, large, args.get("evidence"),
-                ))?;
+                // `same_picture`: Reposition, the same picture in a new crop (no past picture,
+                // likes kept; docs/specs/profile-picture-history.md).
+                let result = if args["same_picture"] == true {
+                    self.authed(|client| client.reposition_private_profile_image_checked(
+                        &small, &medium, large, args.get("evidence"),
+                    ))?
+                } else {
+                    self.authed(|client| client.set_private_profile_image_after_check(
+                        &small, &medium, large, args.get("evidence"),
+                    ))?
+                };
                 let _ = self.authed(|client| client.sync_peer_cards());
                 result
             }

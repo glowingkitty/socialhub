@@ -172,6 +172,19 @@ struct ChatScreen: View {
                         }.padding(.horizontal, 12).padding(.vertical, 4)
                             .blur(radius: focusedMessage == nil ? 0 : 7)
                     }
+                    // A reply to their profile picture (docs/specs/profile-picture-history.md):
+                    // the picture quoted above the composer, ✕ drops it.
+                    if chat.request?.state != .pending, !model.chatBlocked(chat), selection == nil,
+                       let draft = model.waitingPictureReply(in: chat) {
+                        HStack(spacing: 8) {
+                            PictureReplyQuote(reply: draft.reply, draftName: draft.name)
+                            ChatControlButton(title: "×") { model.pictureReplyDraft = nil }
+                                .accessibilityLabel(ProfilePictureCopy.dropReply)
+                                .accessibilityIdentifier("picture-reply-drop")
+                            Spacer()
+                        }.padding(.horizontal, 12).padding(.vertical, 4)
+                            .blur(radius: focusedMessage == nil ? 0 : 7)
+                    }
                     if let request = chat.request {
                         RequestComposer(chat: chat, state: request.state)
                             .id(chat.id)
@@ -396,9 +409,13 @@ struct ChatScreen: View {
     private func send(_ text: String, preview: ChatLinkPreview?, mentions: [ChatMention]) {
         model.guest.require(.chat) {
             Haptics.tap()
+            // A waiting reply to their profile picture travels with this message.
+            let pictureReply = model.conversation(conversationId).flatMap { model.waitingPictureReply(in: $0) }?.reply
             withAnimation(Motion.small(reduced: reduced)) {
-                model.sendChatMessage(text, in: conversationId, replyTo: reply?.id, linkPreview: preview, mentions: mentions)
+                model.sendChatMessage(text, in: conversationId, replyTo: reply?.id, linkPreview: preview, mentions: mentions,
+                                      pictureReply: pictureReply)
             }
+            if pictureReply != nil { model.pictureReplyDraft = nil }
             reply = nil
             askAfterSend()
         }
@@ -479,9 +496,12 @@ struct RequestComposer: View {
         guard !body.isEmpty else { return }
         Haptics.tap()
         let id = chat.id
+        // A reply to their profile picture: the request carries its reference.
+        let pictureReply = model.waitingPictureReply(in: chat)?.reply
         Task { @MainActor in
             do {
-                try await model.sendRequestChat(id, text: body)
+                try await model.sendRequestChat(id, text: body, pictureReply: pictureReply)
+                if pictureReply != nil { model.pictureReplyDraft = nil }
                 Haptics.success()
                 AccessibilityNotification.Announcement(MessageRequestCopy.requestWaiting(chat.title)).post()
             } catch {
@@ -1132,6 +1152,10 @@ struct MessageBubble: View {
             }
             if message.details?.deleted != true, message.details?.replyTo != nil {
                 GridRow { ChatMessageQuote(original: quote, jump: jump).padding(.bottom, 4) }
+            }
+            // A reply to a profile picture (docs/specs/profile-picture-history.md).
+            if let pictureReply = message.details?.pictureReply {
+                GridRow { PictureReplyQuote(reply: pictureReply).padding(.bottom, 4) }
             }
             if let expiry = message.details?.expiry, expiry.status != .opened, message.upload == nil {
                 GridRow { ChatExpiryIndicator(message: message, open: { openMedia(0) }) }

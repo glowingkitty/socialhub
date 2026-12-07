@@ -145,10 +145,10 @@ extension AppModel {
 
     /// Sends a request chat's first message as the message request (web `sendRequestChat`);
     /// throws the core's refusal for `MessageRequestCopy.error`.
-    func sendRequestChat(_ chatId: String, text: String) async throws {
+    func sendRequestChat(_ chatId: String, text: String, pictureReply: PictureReply? = nil) async throws {
         guard let personId = conversation(chatId)?.request?.personId else { return }
         if let live = guest.live {
-            try await live.sendMessageRequest(to: personId, text: text)
+            try await live.sendMessageRequest(to: personId, text: text, pictureReply: pictureReply)
         } else {
             let checked: String
             switch MessageRequestText.checked(text) {
@@ -160,8 +160,10 @@ extension AppModel {
                                          text: checked,
                                          person: .init(id: personId, username: who?.handle ?? "", name: who?.name ?? ""),
                                          personId: personId)
+            var sent = request
+            sent.pictureReply = pictureReply
             demoMessageOutgoing.removeAll { $0.personId == personId }
-            demoMessageOutgoing.append(request)
+            demoMessageOutgoing.append(sent)
         }
         syncRequestChats()
     }

@@ -30,6 +30,7 @@ function hideTarget(id: string, parent?: string) {
 import { fixtureEvents, fixtureProjects } from "../gatherings";
 import { demoAppLockPin, demoSecurity } from "../demo-security";
 import { demoHistory } from "../demo-history";
+import { fixtureProfilePictures } from "../profile-pictures";
 
 /** The demo's invite link version and email setting (this page only). */
 const demoInvite = { version: 1, email: true };
@@ -40,6 +41,8 @@ export const fixtureBackend: Backend = {
   appLockPin: demoAppLockPin,
   // Test builds only: specs may stand in for the real profile picture and background uploads.
   get profileImages() { return testProfileMediaEnabled() ? testProfileImages : undefined; },
+  // Likes and past pictures in this browser (generated pictures for demo people).
+  get profilePictures() { return fixtureProfilePictures; },
   get profileBackgrounds() { return testProfileMediaEnabled() ? testProfileBackgrounds : undefined; },
   savedWhere: "in this browser",
   deletedWhere: "from this browser",

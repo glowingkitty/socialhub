@@ -71,6 +71,16 @@ struct MessageRequestCardsView: View {
 
     /// Their first message under the card, as a chat bubble (web `.message-request-text`).
     private func firstMessage(_ request: MessageRequest) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            // A reply to your profile picture (docs/specs/profile-picture-history.md).
+            if let reply = request.pictureReply {
+                PictureReplyQuote(reply: reply).padding(.top, 6)
+            }
+            firstMessageText(request)
+        }
+    }
+
+    private func firstMessageText(_ request: MessageRequest) -> some View {
         Text(request.text ?? MessageRequestCopy.unreadable)
             .font(.lexend(15.2))
             .lineSpacing(3)

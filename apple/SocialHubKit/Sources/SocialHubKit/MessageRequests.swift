@@ -41,6 +41,8 @@ public struct MessageRequest: Identifiable, Equatable, Sendable {
     public var personId: String
     /// The card picture (live: the public picture URL; demo: the fixture avatar).
     public var avatar: String
+    /// The request replies to a profile picture (docs/specs/profile-picture-history.md).
+    public var pictureReply: PictureReply?
 
     public init(id: String, state: String = "pending", chatId: String? = nil, createdAt: String = "", text: String?,
                 unreadable: Bool = false, person: Person, personId: String? = nil, avatar: String = "") {
@@ -61,6 +63,7 @@ public struct MessageRequest: Identifiable, Equatable, Sendable {
                   createdAt: json["created_at"].string ?? "", text: text,
                   unreadable: json["unreadable"].bool ?? (text == nil), person: person,
                   avatar: PublicPreviewAPI.photoURL(api: api, author: personId, version: person.photoVersion))
+        pictureReply = PictureReply(wire: json["picture_reply"])
     }
 
     /// The name on the card: the public name, else the username.

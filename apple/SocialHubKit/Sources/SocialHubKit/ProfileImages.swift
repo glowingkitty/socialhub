@@ -521,6 +521,9 @@ public protocol ProfileImageBackend: AnyObject {
     func currentProfileImage(_ kind: ProfileImageKind) -> OwnProfileImage?
     /// Checks (once, on the server) and saves a prepared picture (three sizes); returns its AI label.
     func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePicture) async throws -> Bool
+    /// Reposition (`samePicture`): the same picture in a new crop, no past picture, likes kept
+    /// (docs/specs/profile-picture-history.md).
+    func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePicture, samePicture: Bool) async throws -> Bool
     func removeProfileImage(_ kind: ProfileImageKind) async throws
     var profileImageStore: ProfileImageStore { get }
     /// The saved picture's large size (Reposition crops it again); nil: use the small one.
@@ -529,6 +532,9 @@ public protocol ProfileImageBackend: AnyObject {
 
 extension ProfileImageBackend {
     public func largeProfileImage(_ kind: ProfileImageKind) async -> Data? { nil }
+    public func setProfileImage(_ kind: ProfileImageKind, _ photo: PreparedProfilePicture, samePicture: Bool) async throws -> Bool {
+        try await setProfileImage(kind, photo)
+    }
 }
 
 /// An own saved image: its small size's path, (public) AI label and how many sizes it has
@@ -566,6 +572,8 @@ public final class ProfileImagePickerModel {
     /// The picture being cropped (in memory only; never uploaded).
     @ObservationIgnored private var source: Data?
     @ObservationIgnored private var prepared: PreparedProfilePicture?
+    /// The prepared crop is a reposition of the saved picture (the same picture, no past one).
+    @ObservationIgnored private var repositioning = false
     /// Previews this picker added to the store (removed on reset and when it goes away).
     @ObservationIgnored private var previews: [String] = []
     @ObservationIgnored private let store: ProfileImageStore
@@ -632,6 +640,7 @@ public final class ProfileImagePickerModel {
         if case .cropping(let preview, let current, _) = state {
             guard let source else { return }
             let at = (point ?? current).cleaned
+            if case .cropping(_, _, let fresh) = state { repositioning = !fresh }
             state = .checking(preview: preview)
             do {
                 if kind == .public, !strokes.isEmpty, let prepareAnnotated {
@@ -657,8 +666,9 @@ public final class ProfileImagePickerModel {
     private func upload(_ backend: ProfileImageBackend, _ photo: PreparedProfilePicture, preview: String) async {
         state = .checking(preview: preview)
         do {
-            let ai = try await backend.setProfileImage(kind, photo)
+            let ai = try await backend.setProfileImage(kind, photo, samePicture: repositioning)
             prepared = nil
+            repositioning = false
             state = .done(preview: backend.currentProfileImage(kind)?.path ?? preview, ai: ai)
         } catch {
             state = .rejected(preview: preview, reason: ProfileImageRejection.from(error))

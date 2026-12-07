@@ -1,6 +1,10 @@
 import AvatarViewer, { ViewerAiLabel } from "#lib/components/AvatarViewer";
 import ProfileZoomImage from "#lib/components/ProfileZoomImage";
 import { language, t, tRich, useLanguage, type MessageKey, type MessageParams } from "#lib/i18n";
+import ProfilePictureCarousel from "#lib/components/ProfilePictureCarousel";
+import { useProfilePictures } from "#lib/profile-pictures";
+import { setPictureReplyDraft } from "#lib/picture-reply";
+import type { ProfilePicture } from "#lib/backend/types";
 import { backgroundOf } from "#lib/profile-backgrounds";
 import { CENTER, HEADER_ASPECT, PICTURE_ASPECT } from "#lib/profile-crop";
 import { useCroppedImage } from "#lib/use-cropped-image";
@@ -275,6 +279,14 @@ export default function ProfilePage({
     state.mediaSheet === "background" ? shownBackground?.header : state.mediaSheet && displayPerson.avatar ? largeAvatar || undefined : undefined,
     state.mediaSheet === "background" ? HEADER_ASPECT : PICTURE_ASPECT,
     state.mediaSheet === "background" ? shownBackground?.crop.header ?? CENTER : CENTER);
+  // Profile picture history (docs/specs/profile-picture-history.md): the pictures this viewer
+  // may see, swiped in the full-screen viewer, with likes and Reply.
+  const pictureViewer = state.mediaSheet === "picture" && !mediaContact && !ownMediaEditable && !guestSample && !person.dummy;
+  const { pictures: allPictures, setPictures } = useProfilePictures(own ? "me" : person.id, pictureViewer);
+  // Your own public view shows what everyone sees: the public picture and past ones for everyone.
+  const shownPictures = own && publicProfile
+    ? allPictures?.filter((p) => p.current ? p.kind === "public" : p.visibility === "everyone") ?? null
+    : allPictures;
   const tabKey = contact ? `contact:${contact.id}` : personId;
   // Only real shared connections; the tab is left out when there are none.
   const mutuals = contact || own ? [] : mutualConnections(person, demo.people);
@@ -359,7 +371,13 @@ export default function ProfilePage({
     saveDemo();
   }
 
-  function message() {
+  /** Reply to a profile picture: the same chat as Message, with the picture quoted above the composer. */
+  function replyToPicture(picture: ProfilePicture) {
+    state.mediaSheet = null;
+    message({ owner: person.id, picture: picture.id, name: (person.privateName || person.name).split(" ")[0] });
+  }
+
+  function message(reply?: { owner: string; picture: string; name: string }) {
     // A saved contact without SocialHub: open their messenger directly (Signal →
     // WhatsApp → Telegram → Instagram, then other links, then SMS).
     if (contact) {
@@ -381,6 +399,7 @@ export default function ProfilePage({
       return;
     }
     function showChat(id: string) {
+      if (reply) setPictureReplyDraft(id, reply);
       if (panel) openPanel({ kind: "chat", id });
       else void goto(sectionHref("chats", { query: { panel: `chat:${id}` } }));
     }
@@ -559,7 +578,7 @@ export default function ProfilePage({
           hideMeet={!!guestAccount || !!displayPerson.publicDirectory || guestPerson}
           tag={guestPerson ? t("profile.guestTag") : undefined}
           onFollow={guestPerson ? undefined : follow}
-          onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false && !viaLink ? undefined : message}
+          onMessage={!contact && !displayPerson.connected && displayPerson.messageRequests === false && !viaLink ? undefined : () => message()}
           onMeet={sendMeetingRequest}
           onWithdraw={withdrawMeetingRequest}
           onRelation={setRelation}
@@ -637,7 +656,12 @@ export default function ProfilePage({
                   header={(close) => <div className="av-heading"><h2>{state.mediaSheet === "picture" ? t("profile.pictureTitle") : t("profile.backgroundTitle")}</h2>
                     {(state.mediaSheet === "picture" ? displayPerson.avatarAi : shownBackground?.ai) ? <ViewerAiLabel /> : null}
                     <button className="button outline" type="button" onClick={close}>{t("common.close")}</button></div>}>
-                  <ProfileZoomImage key={readOnlyMedia} src={readOnlyMedia} alt={displayPerson.name} />
+                  {pictureViewer && shownPictures?.length ? (
+                    <ProfilePictureCarousel personId={own ? "me" : person.id} own={own} pictures={shownPictures} alt={displayPerson.name}
+                      current={readOnlyMedia} onChange={setPictures}
+                      onReply={!own && !contact && !blocked && !guestPerson && !(!displayPerson.connected && displayPerson.messageRequests === false && !viaLink)
+                        ? replyToPicture : undefined} />
+                  ) : <ProfileZoomImage key={readOnlyMedia} src={readOnlyMedia} alt={displayPerson.name} />}
                 </AvatarViewer> : null
         ) : null}
         <p role="status" className="sc-profilepage sr-only">

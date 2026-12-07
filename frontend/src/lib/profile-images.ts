@@ -93,6 +93,8 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
     saved ? { step: "done", preview: saved.url, ai: saved.ai } : { step: "empty" });
   /** The picture being cropped (stays on this device). */
   const source = useRef<CropSource | null>(null);
+  /** Reposition: the same picture in a new crop (no past picture; likes kept). */
+  const samePicture = useRef(false);
   /** The prepared crop, kept for "Try again". */
   const prepared = useRef<ProfilePicture | null>(null);
   const urls = useRef<string[]>([]);
@@ -117,6 +119,7 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
       const picture = await openCropSource(blob, { check });
       if (version !== openVersion.current) { picture.dispose(); return; }
       source.current = picture;
+      samePicture.current = !fresh;
       const face = fresh ? await import("./private-photo/check")
         .then(({ locateProfileFace }) => locateProfileFace(blob)).catch(() => undefined) : undefined;
       if (version !== openVersion.current) return;
@@ -166,7 +169,7 @@ export function useProfileImagePicker(kind: ProfileImageKind) {
     if (!images) return;
     setState({ step: "checking", preview });
     try {
-      const { ai } = await images.set(kind, photo);
+      const { ai } = await images.set(kind, photo, { samePicture: samePicture.current });
       prepared.current = null;
       setState({ step: "done", preview: images.current(kind)?.url ?? preview, ai });
     } catch (error) {

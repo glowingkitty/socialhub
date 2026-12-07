@@ -14,6 +14,7 @@ import { demo } from "./demo";
 import { avatarSrc } from "./media";
 import { openPanel, panels } from "./panels";
 import { onMessageOutgoing, social, type MessageRequest } from "./social";
+import { clearPictureReplyDraft, pictureReplyDrafts } from "./picture-reply";
 import type { Conversation, Person } from "./types";
 import { t } from "./i18n";
 
@@ -38,7 +39,7 @@ export function messageRequestError(message: string) {
 function requestMessage(request: MessageRequest) {
   return {
     id: `request-message:${request.id}`, authorId: "me", text: request.text ?? "", time: t("chats.statusSent"),
-    messageRequest: true,
+    messageRequest: true, ...(request.pictureReply ? { pictureReply: request.pictureReply } : {}),
   };
 }
 
@@ -117,19 +118,25 @@ export async function sendRequestChat(chat: Conversation, text: string) {
   if ([...body].length > MESSAGE_REQUEST_CHARS) throw new Error("too_long");
   const api = backend().messageRequests;
   const person = demo.people.find((p) => p.id === personId);
+  // A reply to their profile picture carries its reference (docs/specs/profile-picture-history.md).
+  const draft = pictureReplyDrafts[chat.id];
+  const pictureReply = draft ? { owner: draft.owner, picture: draft.picture } : undefined;
   let request: MessageRequest;
   if (api) {
-    const sent = await api.send(personId, body);
+    const sent = await api.send(personId, body, pictureReply);
     request = {
       id: sent.id, personId, name: person?.name ?? chat.title, username: person?.handle ?? "",
       city: person?.homeCity ?? null, avatar: person ? avatarSrc(person) : "", text: body, state: "pending", chatId: null,
+      ...(pictureReply ? { pictureReply } : {}),
     };
   } else {
     request = {
       id: `demo-sent-${personId}`, personId, name: person?.name ?? chat.title, username: person?.handle ?? "",
       city: person?.homeCity ?? null, avatar: person ? avatarSrc(person) : "", text: body, state: "pending", chatId: null,
+      ...(pictureReply ? { pictureReply } : {}),
     };
   }
+  clearPictureReplyDraft(chat.id);
   social.messageOutgoing = [...social.messageOutgoing.filter((r) => r.personId !== personId), request];
   syncRequestChats();
 }

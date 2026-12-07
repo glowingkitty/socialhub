@@ -1672,7 +1672,7 @@ public final class LiveSession {
     /// takes its place. Throws (and the bubble says "Not sent · Retry") when it couldn't be sent.
     public func send(_ text: String, in chatId: String, file: (name: String, bytes: Data)? = nil,
                      replyTo: String? = nil, linkPreview: ChatLinkPreview? = nil, mentions: [ChatMention] = [],
-                     messageId: String = LiveSession.newMessageId()) async throws {
+                     pictureReply: PictureReply? = nil, messageId: String = LiveSession.newMessageId()) async throws {
         if let file {
             // Guests never reach the core with a file (the server refuses them as well).
             guard phase == .signedIn else { throw CoreError.accountRequired }
@@ -1693,8 +1693,15 @@ public final class LiveSession {
             details.mentions = mentions
             message.details = details
         }
+        // A reply to a profile picture: the reference travels inside the encrypted message.
+        let pictureReply = file == nil ? pictureReply : nil
+        if let pictureReply {
+            var details = message.details ?? ChatMessageDetails()
+            details.pictureReply = pictureReply
+            message.details = details
+        }
         try await begin(PendingSend(chatId: chatId, message: message, file: file, replyTo: replyTo, linkPreview: linkPreview,
-                                    mentions: mentions))
+                                    mentions: mentions, pictureReply: pictureReply))
     }
 
     public func messageAction(_ action: ChatMessageAction, in chatId: String) async throws {

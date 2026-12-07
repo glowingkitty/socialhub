@@ -84,6 +84,11 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     /// `profile_image_status` per person ("me" or a core id); none: no images.
     var imageStatus: [String: JSONValue] = [:]
     var imageSetResult: JSONValue = ["kind": "public", "version": 1]
+    /// Profile picture history (ProfilePicturesTests): `profile_pictures` per person, the likes list
+    /// and the like count `profile_picture_like` answers.
+    var profilePictureLists: [String: JSONValue] = [:]
+    var profilePictureLikes: JSONValue = ["likes": []]
+    var profilePictureLikeCount: Int?
     /// `profile_background_status` per person ("me" or a core id); none: no backgrounds.
     var backgroundStatus: [String: JSONValue] = [:]
     var backgroundSetResult: JSONValue = ["kind": "public", "ai": false]
@@ -307,7 +312,7 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 if echoSends {
                     messages[args["id"].string ?? "", default: []].append(
                         ["id": .string(id), "sender": "ari", "sender_id": "me1", "text": args["text"],
-                         "attachment": args["filename"], "sticker": args["sticker"],
+                         "attachment": args["filename"], "sticker": args["sticker"], "picture_reply": args["picture_reply"],
                          "created_at": "2026-12-06T16:00:00Z", "sequence": .number(Double((messages[args["id"].string ?? ""]?.count ?? 0) + 1))])
                 }
                 return ["id": .string(id)]
@@ -429,6 +434,12 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "profile_image_status": return imageStatus[args["person"].string ?? ""] ?? ["public": .null, "private": false]
             case "profile_image_set": return imageSetResult
             case "profile_image_remove": return ["removed": true]
+            case "profile_pictures": return profilePictureLists[args["person"].string ?? ""] ?? ["pictures": []]
+            case "profile_picture_like":
+                return ["liked": args["liked"], "likes": profilePictureLikeCount.map { .number(Double($0)) } ?? .null]
+            case "profile_picture_likes": return profilePictureLikes
+            case "profile_picture_visibility": return ["id": args["id"], "visibility": args["visibility"]]
+            case "profile_picture_delete": return ["deleted": true]
             case "profile_background_status": return backgroundStatus[args["person"].string ?? ""] ?? ["public": .null, "private": .null]
             case "profile_background_set": return backgroundSetResult
             case "profile_background_crop": return ["kind": args["kind"], "crop": args["crop"]]

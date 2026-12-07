@@ -35,6 +35,8 @@ export interface MessageRequest {
   city: string | null;
   avatar: string;
   text: string | null;
+  /** The profile picture the request replies to (docs/specs/profile-picture-history.md). */
+  pictureReply?: import("./backend/types").PictureReply;
   /** Outgoing requests show a silent decline as pending. */
   state: "pending" | "accepted" | "declined";
   chatId: string | null;

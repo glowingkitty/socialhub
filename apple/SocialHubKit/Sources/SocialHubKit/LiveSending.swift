@@ -18,10 +18,13 @@ struct PendingSend: Equatable, Sendable {
     var sticker: MessageSticker?
     /// Spaces and events named with "@" (docs/specs/chat-mentions.md).
     var mentions: [ChatMention] = []
+    /// A reply to a profile picture (docs/specs/profile-picture-history.md).
+    var pictureReply: PictureReply? = nil
 
     static func == (a: PendingSend, b: PendingSend) -> Bool {
         a.chatId == b.chatId && a.message == b.message && a.file?.name == b.file?.name && a.file?.bytes == b.file?.bytes
             && a.replyTo == b.replyTo && a.linkPreview == b.linkPreview && a.sticker == b.sticker && a.mentions == b.mentions
+            && a.pictureReply == b.pictureReply
     }
 }
 
@@ -97,11 +100,12 @@ extension LiveSession {
             if let file = pending.file { object["filename"] = .string(file.name) }
             if let sticker = pending.sticker { object["sticker"] = ["id": .string(sticker.id), "alt": .string(sticker.alt)] }
             if !pending.mentions.isEmpty { object["mentions"] = .array(pending.mentions.map(\.wire)) }
+            if let reply = pending.pictureReply { object["picture_reply"] = reply.wire }
             args = .object(object)
         }
         do {
             try await dispatchSend(id, args, bytes: pending.file?.bytes)
-        } catch let error as CoreError where pending.file == nil && pending.sticker == nil
+        } catch let error as CoreError where pending.file == nil && pending.sticker == nil && pending.pictureReply == nil
                     && error.raw.contains("device_enrollment_pending") {
             guard pendingSends.contains(where: { $0.message.id == id }) else { return }
             // Not an error for the person: it goes out (same id) once this device was added.

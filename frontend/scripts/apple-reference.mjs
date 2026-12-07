@@ -1277,6 +1277,16 @@ STATES.push(
   { id: "interests-picker-synonym", path: "/profile", devices: guestSocialDevices, fresh: true,
     steps: [{ click: aboutTab }, { click: 'role=button[name="Edit interests"]' }, { fill: 'role=searchbox[name="Search interests"]', value: "bouldering" },
       { scroll: ".ip-options" }], measure: pickerMeasure },
+  // Profile picture likes, replies and history (docs/specs/profile-picture-history.md).
+  // Apple: ProfilePictureHistoryUITests.
+  { id: "profile-picture-viewer", path: "/people", query: { person: "christopher" }, devices: composerDevices, fresh: true,
+    steps: [{ click: 'role=region[name="Profile details"] >> role=button[name="View profile picture"]', waitFor: ".ppc img[data-avatar-image]" },
+      { click: 'role=button[name="Next picture"]', waitFor: '.ppc[data-index="1"]' }],
+    measure: ["dialog.avatar-viewer", ".ppc .ppc-where", ".ppc .ppc-actions"] },
+  { id: "picture-reply-composer", path: "/people", query: { person: "christopher" }, devices: composerDevices, fresh: true,
+    steps: [{ click: 'role=region[name="Profile details"] >> role=button[name="View profile picture"]', waitFor: ".ppc" },
+      { click: 'role=button[name="Reply to picture"]', waitFor: '[data-testid="picture-reply-draft"] img' }],
+    measure: ['[data-testid="picture-reply-draft"]'] },
   { id: "interests-person-shared", path: "/people", query: { person: "lena" }, devices: guestSocialDevices, fresh: true,
     steps: [{ click: `.context-pane >> ${aboutTab}` }, { scroll: ".context-pane .interest-chip-row" }], measure: interestMeasure },
   { id: "interests-people-filter", hash: "people", devices: guestSocialDevices, fresh: true,

@@ -15,6 +15,10 @@ import { CENTER, HEADER_ASPECT, PICTURE_ASPECT, type CropPoint } from "#lib/prof
 import { useCroppedImage } from "#lib/use-cropped-image";
 import ProfileCropEditor from "./ProfileCropEditor";
 import { t } from "#lib/i18n";
+import ProfilePictureCarousel from "./ProfilePictureCarousel";
+import PictureLikers from "./PictureLikers";
+import { likesLabel, useProfilePictures } from "#lib/profile-pictures";
+import type { ProfilePicture } from "#lib/backend/types";
 import "./ProfileMediaSheet.css";
 
 export type ProfileMediaKind = "picture" | "background";
@@ -28,9 +32,20 @@ export default function ProfileMediaSheet({ kind, origin, onClose }: {
   useStore();
   const titleId = useId();
   const title = kind === "picture" ? t("profile.mediaPictures") : t("profile.mediaBackgrounds");
-  const [audience, setAudience] = useState<ProfileImageKind>("private");
+  const [audience, setAudience] = useState<ProfileImageKind | "past">("private");
+  // Your pictures with their likes, and the past ones (docs/specs/profile-picture-history.md).
+  const history = kind === "picture" && !!backend().profilePictures;
+  const { pictures, setPictures, reload } = useProfilePictures("me", history);
+  const ownUrls = `${backend().profileImages?.current("private")?.url ?? ""}|${backend().profileImages?.current("public")?.url ?? ""}`;
+  useEffect(() => {
+    if (pictures) reload();
+  }, [ownUrls]);
+  const past = pictures?.filter((p) => !p.current) ?? [];
+  // Past (n) shows while there are past pictures (and stays while it is open); Apple the same.
+  const tabOrder: (ProfileImageKind | "past")[] = history && (past.length || audience === "past") ? ["private", "public", "past"] : ["private", "public"];
   const [editingBackground, setEditingBackground] = useState(false);
-  const ownBackground = kind === "background" ? backend().profileBackgrounds?.current(audience) : undefined;
+  const backgroundAudience: ProfileImageKind = audience === "past" ? "private" : audience;
+  const ownBackground = kind === "background" ? backend().profileBackgrounds?.current(backgroundAudience) : undefined;
   // Full screen shows the header's crop in high resolution (older backgrounds: cut from the whole picture).
   const fullBackground = useCroppedImage(ownBackground?.header, HEADER_ASPECT, ownBackground?.crop.header ?? CENTER);
   const touch = useRef<{ x: number; y: number } | null>(null);
@@ -45,7 +60,10 @@ export default function ProfileMediaSheet({ kind, origin, onClose }: {
     if (!start) return;
     const { clientX, clientY } = event.changedTouches[0];
     const distance = clientX - start.x;
-    if (Math.abs(distance) > 60 && Math.abs(clientY - start.y) < 40) setAudience(distance < 0 ? "public" : "private");
+    if (Math.abs(distance) > 60 && Math.abs(clientY - start.y) < 40) {
+      const at = Math.max(0, tabOrder.indexOf(audience));
+      setAudience(tabOrder[Math.min(tabOrder.length - 1, Math.max(0, at + (distance < 0 ? 1 : -1)))]);
+    }
   };
   // "AI generated" top right (the post viewer's label): the public picture or either background.
   // The private picture is never AI generated (the server refuses it).
@@ -61,15 +79,18 @@ export default function ProfileMediaSheet({ kind, origin, onClose }: {
   );
   const tabs = (
     <div className="profile-media-tabs" role="group" aria-label={t("profile.a11yPictureAudience")}>
-        {(["private", "public"] as const).map((value) =>
+        {(kind === "picture" ? tabOrder : ["private", "public"] as const).map((value) =>
           <button key={value} type="button" className="button outline" aria-pressed={audience === value}
-            onClick={() => setAudience(value)}>{value === "private" ? t("profile.audiencePrivateShort") : t("profile.audiencePublicShort")}</button>)}
+            onClick={() => setAudience(value)}>{value === "private" ? t("profile.audiencePrivateShort") : value === "public" ? t("profile.audiencePublicShort") : `Past (${past.length})`}</button>)}
     </div>
   );
   if (kind === "picture") return (
     <AvatarViewer origin={origin} aria-labelledby={titleId} onClose={onClose} onTouchStart={startSwipe} onTouchEnd={endSwipe}
       header={(close) => <><div className="av-heading">{heading(close)}</div>{tabs}</>}>
-      <PictureSlot key={audience} kind={audience} />
+      {audience === "past" ? (
+        <ProfilePictureCarousel personId="me" own pictures={past} alt="Your past profile picture"
+          onChange={(next) => setPictures([...(pictures ?? []).filter((p) => p.current), ...next])} />
+      ) : <PictureSlot key={audience} kind={audience} picture={pictures?.find((p) => p.current && p.kind === audience)} />}
     </AvatarViewer>
   );
   if (editingBackground || !ownBackground) return (
@@ -77,7 +98,7 @@ export default function ProfileMediaSheet({ kind, origin, onClose }: {
       <header>{heading(onClose)}</header>
       {tabs}
       <div className={`profile-media-sheet ${kind}`} data-component="ProfileMediaSheet">
-        <BackgroundSlot key={audience} kind={audience} />
+        <BackgroundSlot key={backgroundAudience} kind={backgroundAudience} />
       </div>
       {ownBackground ? <button className="button outline" onClick={() => setEditingBackground(false)}>{t("profile.viewFullBackground")}</button> : null}
     </Modal>
@@ -106,8 +127,9 @@ function BackgroundSlot({ kind }: { kind: BackgroundKind }) {
  * One profile picture slot: the picture full screen, audience, Replace/Add, Reposition, Remove.
  * A chosen photo (or Reposition) opens the square crop editor; the crop is checked on "Use this photo".
  */
-function PictureSlot({ kind }: { kind: ProfileImageKind }) {
+function PictureSlot({ kind, picture }: { kind: ProfileImageKind; picture?: ProfilePicture }) {
   const id = useId();
+  const [likers, setLikers] = useState(false);
   const picker = useProfileImagePicker(kind);
   const { state } = picker;
   const chosen = "preview" in state && state.step !== "cropping" ? state.preview : undefined;
@@ -135,6 +157,11 @@ function PictureSlot({ kind }: { kind: ProfileImageKind }) {
         )}
       <div className="av-bottom av-chrome">
       <p id={`${id}-title`} data-component="ProfileMediaSheet">{audienceLine(kind)}</p>
+      {picture && state.step === "done" ? (
+        <button type="button" className="pms-likes" disabled={!picture.likes} onClick={() => setLikers(true)}
+          aria-label={`${likesLabel(picture.likes)}. Show who liked it`} data-component="ProfileMediaSheet">♥ {likesLabel(picture.likes)}</button>
+      ) : null}
+      {likers && picture ? <PictureLikers picture={picture} onClose={() => setLikers(false)} /> : null}
       <p className="pms-status" role="status" data-component="ProfileMediaSheet">
         {state.step === "preparing" ? t("profile.preparingPhoto") : state.step === "cropping" ? t("profile.cropPictureStatus") : state.step === "checking" ? t("profile.checkingPhoto") : state.step === "done" ? (state.ai ? t("profile.savedAiShort") : t("profile.saved")) : ""}
       </p>
