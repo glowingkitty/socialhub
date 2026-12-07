@@ -173,6 +173,19 @@ final class AppModel: DemoStateHolder {
     /// hidden comment's notice; Shell/DemoMenu.swift takes it, Features/Posts/ModerationStatusView.swift).
     var moderationStatusPending = false
     var deviceApprovalCode: String?
+    /// Settings should open at Security (a security alert was tapped; Shell/DemoMenu.swift takes it).
+    var securitySettingsPending = false
+    /// Settings → Security dialogs (Features/Security/SecuritySheets.swift).
+    var securitySheet: SecuritySheetKind?
+    /// Fixture demo: the sample devices of Settings → Security (signing one out acts locally).
+    var demoSecurityDevices = SecurityCopy.demoDevices()
+    var demoRecoveryKey = false
+    /// The fixture demo asks "Confirm it’s you" once, like the web demo; then 10 minutes without.
+    var demoReauthUntil = Date.distantPast
+    /// Bumped after a security change so Settings → Security reloads.
+    var securityRevision = 0
+    /// The app lock (Features/Security/AppLock.swift): off by default, this device only.
+    let appLock = AppLockController()
     /// Hidden-post notices announced this launch (each once; AppModel+Moderation.swift).
     var announcedNotices: Set<String> = []
     /// Live guests without an account: public profiles and posts from the server (web
@@ -300,6 +313,8 @@ final class AppModel: DemoStateHolder {
         }
         // Deleted on another device: clear this one too (Features/Privacy/AppModel+Privacy.swift).
         live?.onAccountDeleted = { [weak self] in self?.wipeDeletedElsewhere() }
+        // Signed out from another device (Settings → Security): clear this one too.
+        live?.onDeviceSignedOut = { [weak self] in self?.wipeSignedOutElsewhere() }
         // Chats shows the list of the last visit at once, before the core opens (docs/specs/chat-list.md).
         restoreChatListCache()
         voice.notify = { [weak self] message in self?.notify(message) }
@@ -332,13 +347,10 @@ final class AppModel: DemoStateHolder {
     /// Adds a passkey to the account through the OS passkey sheet (web AccountGate "Add a passkey").
     func addPasskey() {
         guard let live = guest.live, live.isSignedIn else { return }
+        // A passkey change needs a recent "Confirm it’s you" (docs/specs/account-security.md):
+        // runSecurity asks for it and retries (Features/Security/AppModel+Security.swift).
         Task {
-            do {
-                try await live.enrollPasskey(SystemPasskeys())
-                notify("Passkey added. You can log in with it now.")
-            } catch {
-                notify(CoreErrors.accountMessage(error))
-            }
+            if let message = await runSecurity(.addPasskey) { notify(message) }
         }
     }
 

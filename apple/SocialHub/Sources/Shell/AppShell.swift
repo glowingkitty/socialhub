@@ -421,6 +421,12 @@ struct AppShell: View {
                     }
                     .zIndex(35)
                 }
+                // Settings → Security dialogs, over the open settings menu (Features/Security).
+                if let sheet = model.securitySheet {
+                    SecuritySheetLayer(sheet: sheet)
+                        .id(sheet.id)
+                        .zIndex(35)
+                }
                 if let doc = model.guest.legalDoc, model.postActionCovers == 0 {
                     LegalDocumentView(doc: doc, section: model.guest.legalSection, open: { model.guest.openLegal($0) }, close: {
                         animate(reduced, Motion.small(reduced:)) { model.guest.closeLegal() }

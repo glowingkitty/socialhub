@@ -7,7 +7,7 @@
 import Foundation
 
 public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
-    case account, privacy, notifications, connected, appearance, storage, data, legal, removal, about, delete
+    case account, privacy, security, notifications, connected, appearance, storage, data, legal, removal, about, delete
 
     public var id: String { rawValue }
 
@@ -15,6 +15,7 @@ public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
         switch self {
         case .account: "Account and profile"
         case .privacy: "Privacy and security"
+        case .security: "Security"
         case .notifications: "Notifications and reminders"
         case .connected: "Connected accounts"
         case .appearance: "Appearance"
@@ -35,6 +36,7 @@ public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
         switch self {
         case .account: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7 8c.8-3.4 3.6-5.5 7-5.5s6.2 2.1 7 5.5"
         case .privacy: "M7 10V7.5a5 5 0 0 1 10 0V10M6 10h12v10H6zM12 14v2.5"
+        case .security: "M12 3.5 5 6.5v5c0 4.3 2.9 7.9 7 9 4.1-1.1 7-4.7 7-9v-5zM9 12l2 2 4-4"
         case .notifications: "M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5a2.2 2.2 0 0 0 4 0"
         case .connected: "M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.2 1.2M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.2-1.2"
         case .appearance: "M12 3.5a8.5 8.5 0 1 0 0 17c1.2 0 1.8-.8 1.8-1.7 0-1.3-1-1.6-1-2.6 0-.9.7-1.5 1.7-1.5H17a3.5 3.5 0 0 0 3.5-3.5c0-4.3-3.8-7.7-8.5-7.7ZM8 11h.01M11 7.5h.01M15.5 8.5h.01"
@@ -61,6 +63,7 @@ public enum SettingsGroup: String, CaseIterable, Sendable, Identifiable {
             if item.hasPrefix("menu-legal-") { .legal }
             else if item.hasPrefix("reply-reminders") || item.hasPrefix("email-") { .notifications }
             else if item.hasPrefix("rejected-") { .privacy }
+            else if item.hasPrefix("security-") || item.hasPrefix("app-lock") { .security }
             else if item.hasPrefix("appearance-") || item.hasPrefix("palette-") || item.hasPrefix("card-style-") || (item.hasPrefix("Use ") && item.hasSuffix(" palette")) { .appearance }
             else if item.hasPrefix("population-") { .about }
             else if item.hasPrefix("auto-download-") || item.hasPrefix("storage-") { .storage }

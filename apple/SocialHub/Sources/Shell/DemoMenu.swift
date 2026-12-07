@@ -10,6 +10,7 @@ import SocialHubKit
 // Web counterparts: frontend/src/lib/components/SettingsMenu.tsx (SettingsSubpage), AppShell.tsx
 // (group contents), ConnectionSettings.tsx (Rejected requests, Email notifications),
 // MessageRequestSettings.tsx (Message requests and People), StorageSettings.tsx (Storage & data),
+// SecuritySettings.tsx (Security),
 // frontend/tests/flows/settings-menu.spec.ts
 struct DemoMenu: View {
     @Environment(AppModel.self) private var model
@@ -57,6 +58,16 @@ struct DemoMenu: View {
         }
         .onAppear(perform: takeModerationRequest)
         .onChange(of: model.moderationStatusPending) { _, _ in takeModerationRequest() }
+        .onAppear(perform: takeSecurityRequest)
+        .onChange(of: model.securitySettingsPending) { _, _ in takeSecurityRequest() }
+    }
+
+    /// A tapped security alert: Settings → Security.
+    private func takeSecurityRequest() {
+        guard model.securitySettingsPending else { return }
+        model.securitySettingsPending = false
+        group = .security
+        moderation = false
     }
 
     /// `?moderation=status` or a hidden comment's notice: Account and profile → Moderation status.
@@ -276,6 +287,10 @@ struct DemoMenu: View {
                 // Read receipts default (docs/specs/chat-receipts.md).
                 ReadReceiptSettingsView()
             }
+        case .security:
+            // Devices, password and passkeys, recovery key, alerts, app lock
+            // (docs/specs/account-security.md; Features/Security).
+            SecuritySettingsView()
         case .notifications:
             ReminderSettingsView()
             SpeechModelSettingsView()

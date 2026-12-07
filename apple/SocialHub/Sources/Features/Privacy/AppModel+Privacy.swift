@@ -116,6 +116,11 @@ extension AppModel {
         sorts = [:]
         hideAiMedia = false
         UserDefaults.standard.removeObject(forKey: AiMediaFilter.storageKey)
+        // The app lock belongs to this device's identity: off again after a wipe.
+        appLock.reset()
+        securitySheet = nil
+        demoSecurityDevices = SecurityCopy.demoDevices()
+        demoRecoveryKey = false
     }
 
     /// "Start over" after a deletion.
@@ -128,5 +133,11 @@ extension AppModel {
     func wipeDeletedElsewhere() {
         wipeDevice()
         notify("This account was deleted. This device has been cleared.")
+    }
+
+    /// Signed out from another device (Settings → Security, docs/specs/account-security.md).
+    func wipeSignedOutElsewhere() {
+        wipeDevice()
+        notify("This device was signed out from another device. It has been cleared.")
     }
 }

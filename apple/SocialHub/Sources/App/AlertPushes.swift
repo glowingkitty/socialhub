@@ -233,7 +233,9 @@ final class AlertPushes: NSObject {
                 ringInApp()
             }
         default:
-            break
+            // A security alert (new sign-in, password/passkey/recovery key change; docs/specs/
+            // account-security.md): Settings → Security. Not a content kind, so not in NotificationKind.
+            if payload.kind == "security" { model.openSecuritySettings() }
         }
     }
 

@@ -110,6 +110,13 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var blocked: [String] = []
     /// Fixed answers for ops the switch doesn't know (media sync: `media_items`, `media_requests` …).
     var stubs: [String: JSONValue] = [:]
+    /// Account security (SecurityTests): the devices, a recent "Confirm it’s you", the recovery key.
+    var securityDevices: [JSONValue] = [
+        ["id": "d1", "platform": "iphone", "label": "iPhone", "created_at": "2026-12-01T09:00:00Z", "last_seen_at": "2026-12-07T08:00:00Z", "current": true],
+        ["id": "d2", "platform": "web", "label": "Firefox on Linux", "created_at": "2026-11-20T09:00:00Z", "last_seen_at": "2026-12-06T18:00:00Z", "current": false],
+    ]
+    var reauthed = false
+    var hasRecoveryKey = false
 
     init(apiURL: String = "https://example.org/api") { self.apiURL = apiURL }
 
@@ -425,6 +432,25 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
                 if !anonymous && args["method"].isNull { throw CoreError("403: reauthentication_required") }
                 signedIn = false; guestOnline = false; masterKey = nil
                 return ["deleted": true, "kind": anonymous ? "guest" : "account"]
+            // Account security (SecurityTests, docs/specs/account-security.md).
+            case "device_platform": return ["platform": args["platform"]]
+            case "security_devices": return ["devices": .array(securityDevices), "reauth_until": .null]
+            case "security_device_sign_out":
+                securityDevices.removeAll { $0["id"].string == args["id"].string }
+                return ["signed_out": 1]
+            case "security_sign_out_others":
+                let before = securityDevices.count
+                securityDevices.removeAll { $0["current"].bool != true }
+                return ["signed_out": .number(Double(before - securityDevices.count))]
+            case "security_reauth_options": return ["methods": ["authenticator", "email"], "email": "ari@example.test"]
+            case "security_reauth_email_code": return ["verification_id": "re1"]
+            case "security_reauth": reauthed = true; return ["reauth_until": "2026-12-07T10:10:00Z"]
+            case "change_password", "recovery_key_create", "recovery_key_remove":
+                if !reauthed { throw CoreError("403: reauthentication_required") }
+                if op == "recovery_key_create" { hasRecoveryKey = true; return ["recovery_key": "ABCD-EFGH-JKMN-PQRS"] }
+                if op == "recovery_key_remove" { hasRecoveryKey = false; return ["recovery_key": false, "password": true, "passkeys": 0] }
+                return ["changed": true]
+            case "recovery_status": return ["recovery_key": .bool(hasRecoveryKey), "password": true, "passkeys": 1]
             default: throw CoreError("unknown_op")
             }
         }

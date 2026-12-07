@@ -432,6 +432,8 @@ public final class LiveSession {
             } catch {
                 notice = Self.restoreFailedNotice
             }
+            // The device list names this device by platform (docs/specs/account-security.md).
+            if let devicePlatform { await setDevicePlatform(devicePlatform) }
             let json: JSONValue
             if let restored { json = restored } else { json = try await call("status") }
             let current = CoreStatus(json)
@@ -482,15 +484,24 @@ public final class LiveSession {
     /// This identity was deleted on another device: the app wipes this device (web real.ts
     /// `deletedElsewhere`).
     @ObservationIgnored public var onAccountDeleted: (@MainActor () -> Void)?
+    /// This device was signed out from another device (Settings → Security): the app wipes it
+    /// like after a deletion, with its own notice. Unset: `onAccountDeleted` handles it.
+    @ObservationIgnored public var onDeviceSignedOut: (@MainActor () -> Void)?
+    /// How this device appears in the account's device list; sent to the core once per start.
+    @ObservationIgnored public var devicePlatform: DevicePlatform?
 
     @discardableResult
     func call(_ op: String, _ args: JSONValue = [:], bytes: Data? = nil) async throws -> JSONValue {
         do {
             return try await client.call(op, args, bytes: bytes)
         } catch {
-            if op != "delete_account", String(describing: error).contains("account_deleted") {
+            if op != "delete_account", CoreError.wipesDevice(error) {
                 forgetIdentity()
-                onAccountDeleted?()
+                if CoreError.deviceSignedOut(error), let onDeviceSignedOut {
+                    onDeviceSignedOut()
+                } else {
+                    onAccountDeleted?()
+                }
             }
             throw error
         }

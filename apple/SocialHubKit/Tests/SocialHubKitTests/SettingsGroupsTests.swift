@@ -5,7 +5,7 @@ import XCTest
 final class SettingsGroupsTests: XCTestCase {
     func testGroupsAndOrderMatchTheWeb() {
         XCTAssertEqual(SettingsGroup.allCases.map(\.label), [
-            "Account and profile", "Privacy and security", "Notifications and reminders", "Connected accounts", "Appearance",
+            "Account and profile", "Privacy and security", "Security", "Notifications and reminders", "Connected accounts", "Appearance",
             "Storage & data", "Data: export and import", "Legal", "Request removal of content", "About", "Delete account",
         ])
         XCTAssertEqual(SettingsGroup.allCases.filter(\.actsAtOnce), [.delete])
@@ -30,6 +30,8 @@ final class SettingsGroupsTests: XCTestCase {
         XCTAssertEqual(SettingsGroup.holding("auto-download-video-cellular"), .storage)
         XCTAssertEqual(SettingsGroup.holding("Use Lagoon palette"), .appearance)
         XCTAssertEqual(SettingsGroup.holding("population-0"), .about)
+        XCTAssertEqual(SettingsGroup.holding("security-change-password"), .security)
+        XCTAssertEqual(SettingsGroup.holding("app-lock-switch"), .security)
         XCTAssertEqual(SettingsGroup.holding("Reset demo data"), .about)
         XCTAssertEqual(SettingsGroup.holding("removal-request-send"), .removal)
         XCTAssertEqual(SettingsGroup.holding("sensitive-content-note"), .privacy)

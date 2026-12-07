@@ -266,8 +266,9 @@ public actor CoreClient {
         do {
             result = try await bridge.call(op, args, bytes: bytes)
         } catch {
-            // Deleted on another device: forget this device's journal and key as well.
-            if String(describing: error).contains("account_deleted") {
+            // Deleted on another device, or this device was signed out from another one
+            // (docs/specs/account-security.md): forget this device's journal and key as well.
+            if CoreError.wipesDevice(error) {
                 forget()
                 throw error
             }

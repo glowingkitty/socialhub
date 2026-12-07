@@ -248,6 +248,8 @@ final class WatchModel: NSObject, WCSessionDelegate, CLLocationManagerDelegate {
         let session = LiveSession(client: client, profileStore: LocalProfileStore(),
                                   postFiles: PostDraftFiles(directory: URL.temporaryDirectory.appendingPathComponent("watch-drafts")))
         live = session
+        // Listed as "Apple Watch" in Settings → Security (docs/specs/account-security.md).
+        session.devicePlatform = .watch
         session.onChange = { [weak self] in self?.mirrorLive() }
         session.onAccountDeleted = { [weak self] in self?.forgetAccount() }
         // The chats of the last visit at once, before the core opens (the phone does the same).

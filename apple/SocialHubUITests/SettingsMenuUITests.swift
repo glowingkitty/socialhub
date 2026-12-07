@@ -8,14 +8,14 @@
 import XCTest
 
 final class SettingsMenuUITests: SocialHubUITestCase {
-    private let groups = ["account", "privacy", "notifications", "connected", "appearance", "storage", "data", "legal", "removal", "about"]
+    private let groups = ["account", "privacy", "security", "notifications", "connected", "appearance", "storage", "data", "legal", "removal", "about"]
 
     func testGroupsInOrderWithOneBackButton() {
         let app = launch()
         app.buttons["open-menu"].tap()
         waitFor(app.descendants(matching: .any)["demo-menu"])
         let labels = groups.map { app.buttons["settings-group-\($0)"].label }
-        XCTAssertEqual(labels, ["Account and profile", "Privacy and security", "Notifications and reminders", "Connected accounts", "Appearance",
+        XCTAssertEqual(labels, ["Account and profile", "Privacy and security", "Security", "Notifications and reminders", "Connected accounts", "Appearance",
                                 "Storage & data", "Data: export and import", "Legal", "Request removal of content", "About"])
         XCTAssertEqual(app.buttons["menu-delete-account"].label, "Delete account")
         for group in groups {

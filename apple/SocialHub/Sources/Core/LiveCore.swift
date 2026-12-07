@@ -15,6 +15,9 @@
 // frontend/src/lib/backend/real.ts (startRealBackend)
 import Foundation
 import SocialHubKit
+#if canImport(UIKit)
+import UIKit
+#endif
 
 enum DataMode {
     static let productionAPI = "https://socialhub-api.glowingkitty.com/api"
@@ -40,6 +43,18 @@ enum DataMode {
 }
 
 enum LiveCore {
+    /// iPhone, iPad or Mac for the account's device list.
+    @MainActor
+    static var currentPlatform: DevicePlatform {
+        #if os(macOS)
+        return .mac
+        #elseif canImport(UIKit)
+        return UIDevice.current.userInterfaceIdiom == .pad ? .ipad : .iphone
+        #else
+        return .iphone
+        #endif
+    }
+
     /// The live session for this launch, nil in fixture mode or when the core cannot start.
     @MainActor
     static func makeSession(profileStore: LocalProfileStore, postFiles: PostDraftFiles,
@@ -61,7 +76,10 @@ enum LiveCore {
             keys = KeychainMasterKeyStore()
         }
         let client = CoreClient(apiURL: url, bridge: bridge, journal: journal, masterStore: keys)
-        return LiveSession(client: client, profileStore: profileStore, postFiles: postFiles)
+        let session = LiveSession(client: client, profileStore: profileStore, postFiles: postFiles)
+        // How this device is named in Settings → Security (docs/specs/account-security.md).
+        session.devicePlatform = currentPlatform
+        return session
         #else
         return nil
         #endif

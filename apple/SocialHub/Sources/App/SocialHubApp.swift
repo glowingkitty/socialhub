@@ -71,6 +71,10 @@ struct SocialHubApp: App {
             UserDefaults.standard.removeObject(forKey: DemoModeration.storageKey)
             UserDefaults.standard.removeObject(forKey: BlockedPeople.storageKey)
         }
+        // UI tests: the app lock starts off unless a test relaunches to see it lock (`-SHKeepAppLock`).
+        if testing, !arguments.contains("-SHKeepAppLock") {
+            UserDefaults.standard.removeObject(forKey: AppLockSettings.storageKey)
+        }
         if testing, !arguments.contains("-SHKeepVerification") {
             UserDefaults.standard.removeObject(forKey: VerifyCard.hiddenKey)
             DemoVerificationStore().remove()
@@ -194,6 +198,14 @@ struct RootView: View {
             }
             .animation(Motion.fade, value: model.guest.signupOpen)
             .animation(Motion.fade, value: model.deviceApprovalCode)
+            // App lock (Features/Security/AppLock.swift): over everything, off by default.
+            .overlay {
+                if model.appLock.locked {
+                    AppLockOverlay().transition(.opacity)
+                }
+            }
+            .animation(Motion.fade, value: model.appLock.locked)
+            .onAppear { model.appLock.launch() }
             // Chat reminders fire wherever you are in the app (web AppShell startChatReminders).
             .task { ChatReminders.shared.start(model) }
             // The live core: reopen this device, then poll every 3 s while the app is active.
@@ -217,6 +229,7 @@ struct RootView: View {
                 if active { Task { await model.checkModerationNotices() } }
             }
             .onChange(of: scenePhase) { _, phase in
+                model.appLock.scenePhase(phase)
                 model.guest.live?.setAppActive(phase == .active)
                 (model.calls as? CallEngine)?.setAppActive(phase == .active)
                 if phase == .active { Task { await model.checkModerationNotices() } }

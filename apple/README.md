@@ -205,6 +205,34 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- Account security and app lock (7 Dec 2026, docs/specs/account-security.md, mirrors web
+  `security-settings.spec.ts`). New Settings group **Security** after "Privacy and security":
+  Devices (this device first, "Signed in … · Active …", Sign out with a confirmation, Sign out of
+  all other devices), Password and passkeys (Change password, Add a passkey), Recovery key
+  (create/replace shown once in monospace with Copy and Done, remove), Security alerts (note), App
+  lock (switch, Lock after Immediately/1/5/15 min/1 h, off by default). Changes answering
+  `reauthentication_required` open "Confirm it’s you" (passkey, authenticator app or emailed code)
+  and run again after it. A device signed out elsewhere (`device_signed_out`,
+  `device_verification_required`) is wiped like a deleted account, with its own notice. Each app
+  sends its platform once at start (`device_platform`: iphone, ipad, mac, watch). A tapped
+  `kind: "security"` alert opens Settings → Security. Fixture demo: two sample devices ("This
+  device", "iPhone") acting locally; guests see App lock and "Devices, password and recovery key
+  are for accounts." New kit `SecurityTests` (device parsing and wording, sign-out ops, re-auth then
+  retry, recovery key, password rules, remote sign-out wipe through `onDeviceSignedOut`, platform,
+  app-lock timing, labels, storage and wipe) and `SettingsGroupsTests` updated; UI
+  `SecuritySettingsUITests` (sections and sample devices, sign-out confirmation, password mismatch,
+  recovery key once, app lock on and locking at the next launch via `-SHKeepAppLock`), screenshots
+  `<device>-light-security-settings`, `-security-signout-confirm` and `-app-lock-settings` (web
+  reference states of the same names); `SettingsMenuUITests` counts the new group. Kit and kit
+  tests compiled on Linux (`swift build --build-tests`; `swift test` crashes in test discovery on
+  this toolchain), app and UI test files syntax-checked (`swiftc -parse`) only. No Apple tests on
+  the Mac. Parity: same copy, sections, ops and re-auth flow. Allowed differences: the app lock
+  unlocks with Face ID, Touch ID or the device passcode (LocalAuthentication
+  `.deviceOwnerAuthentication`, note "Unlock with Face ID, Touch ID or your device passcode.")
+  where the web uses a PIN (platform/system flow); "this device" wording; passkey re-auth uses the
+  OS passkey sheet. Both fixture demos ask "Confirm it’s you" once (any 6-digit code), then not for
+  10 minutes; success messages are toasts on both. Remaining defect to check on the next Mac
+  build: none known; the app target itself is first type-checked there.
 - Media sync (6 Dec 2026, docs/specs/media-sync.md, mirrors web `media-sync.spec.ts` and
   `settings-menu.spec.ts`). New: kit `MediaSyncLogicTests` (paths, needed/read/refill order,
   known senders, gone errors, settings defaults and storage, usage, copy), `LiveMediaSyncTests`

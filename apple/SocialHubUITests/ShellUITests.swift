@@ -158,6 +158,7 @@ enum SettingsGroupID {
             if item.hasPrefix("menu-legal-") { return "legal" }
             if item.hasPrefix("reply-reminders") || item.hasPrefix("email-") { return "notifications" }
             if item.hasPrefix("rejected-") { return "privacy" }
+            if item.hasPrefix("security-") || item.hasPrefix("app-lock") { return "security" }
             if item.hasPrefix("appearance-") || item.hasPrefix("palette-") || item.hasPrefix("card-style-")
                 || (item.hasPrefix("Use ") && item.hasSuffix(" palette")) { return "appearance" }
             if item.hasPrefix("population-") { return "about" }
