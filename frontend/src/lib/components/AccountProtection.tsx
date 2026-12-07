@@ -393,7 +393,8 @@ export function ProtectAccountHost() {
 
 /** Previews and proof (`/dev/preview/AccountProtection`): the card, the dialog, the sign-out ask, a new key. */
 export default function AccountProtectionPreview({ view, security }: { view: "card" | "dialog" | "sign-out" | "recovery-key"; security: SecurityBackend }) {
-  const [shown, setShown] = useState(view);
+  const [shown, setShown] = useState<typeof view | null>(view);
+  if (!shown) return null;
   if (shown === "card") return <ProtectAccountCard inline onPrimary={() => setShown("dialog")} onDismiss={() => {}} />;
   if (shown === "recovery-key") return (
     <div className="privacy-dialog" style={{ maxWidth: 440, margin: "16px auto", padding: 16 }}>
@@ -401,6 +402,6 @@ export default function AccountProtectionPreview({ view, security }: { view: "ca
       <RecoveryKeySave keyText="7K3M-Q9XA-2PRT-W8CD-5HNE-V4JB-6YFG-ZT2K-M8QS-3DXW-P7RA-9CVE-4HJN" email="you@example.org" onDone={() => notify(PROTECT_COPY.done)} />
     </div>
   );
-  return <ProtectAccountDialog security={security} email="you@example.org" onClose={() => setShown("card")} onProtected={() => setShown("card")}
+  return <ProtectAccountDialog security={security} email="you@example.org" onClose={() => setShown("card")} onProtected={() => setShown(null)}
     signOut={shown === "sign-out" ? () => notify("Signed out.") : undefined} />;
 }
