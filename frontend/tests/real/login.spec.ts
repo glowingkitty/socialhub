@@ -59,7 +59,9 @@ test('password only after the warning, and back on in one tap', async ({ browser
   await logIn(two, a);
   await expect(two.getByLabel('Code from the email')).toHaveCount(0);
 
-  await menu.getByRole('radio', { name: /^Email code/ }).check();
+  const emailCode = menu.getByRole('radio', { name: /^Email code/ });
+  await emailCode.click();
+  await expect(emailCode).toBeChecked();
   await expect(menu.getByText('New devices: email code')).toBeVisible();
   const sheet = await openAccount(two);
   await expect(sheet).toBeVisible();

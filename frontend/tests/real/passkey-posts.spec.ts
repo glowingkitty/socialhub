@@ -25,6 +25,7 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
   expect(bodies.some((b) => b.includes('clientExtensionResults'))).toBe(false);
 
   await sheet.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('dialog', { name: 'Before you sign out' }).getByRole('button', { name: 'Sign out anyway' }).click();
   await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
   // Signing out removed this device's journal and key.
   const left = await page.evaluate(async () => {
