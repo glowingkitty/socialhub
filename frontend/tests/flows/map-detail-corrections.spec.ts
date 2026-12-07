@@ -84,7 +84,7 @@ test('mini map: a drag pans without expanding; a tap expands it like the map but
 
 test.describe('touch', () => {
   test.use({ hasTouch: true, isMobile: true });
-  test('one finger scrolls the page past the mini map; two fingers zoom the map', async ({ page }, info) => {
+  test('one finger scrolls the page past the mini map; a two-finger pinch-out zooms and expands it', async ({ page }, info) => {
     test.skip(info.project.name !== 'phone', 'touch gestures are checked on the phone layout');
     await mockPlaces(page);
     await page.goto('/#spaces');
@@ -116,7 +116,8 @@ test.describe('touch', () => {
       await page.waitForTimeout(400);
       return page.evaluate(() => scrollY);
     }).toBe(0);
-    // Two fingers (pinch apart): the map zooms, the page itself does not scroll or zoom.
+    // Two fingers (pinch apart): the map zooms and the minimized map expands (pinch-expand,
+    // d3a67f2c, kept by 0b4cfebd); the page itself does not scroll or zoom.
     const centre = await emptySpot(map);
     await touch((step) => [
       { x: centre.x - 20 - step * 6, y: centre.y },
@@ -125,7 +126,7 @@ test.describe('touch', () => {
     await expect.poll(zoom, { timeout: 4000 }).not.toBe(startZoom);
     expect(await page.evaluate(() => scrollY)).toBe(0);
     expect(await page.evaluate(() => visualViewport?.scale ?? 1)).toBe(1);
-    await expect(wrap).not.toHaveClass(/\bexpanded\b/);
+    await expect(wrap).toHaveClass(/\bexpanded\b/);
   });
 });
 
@@ -207,7 +208,7 @@ test('an open chat is a detail page: the tab bar stays usable and only the chat 
   }
 });
 
-test('profile: "You met at" scrolls to the We met here row; places are simple rows', async ({ page }) => {
+test('profile: "You met at" scrolls to the We met here row; the place is a row with a small map', async ({ page }) => {
   await mockPlaces(page);
   await page.goto('/dev/preview/SocialContactDetail?chrome=0');
   const met = page.getByRole('button', { name: 'You met at xHain Hack & Makespace' }).first();
@@ -216,10 +217,14 @@ test('profile: "You met at" scrolls to the We met here row; places are simple ro
   await met.click();
   await expect(card).toBeInViewport();
   await expect(card).toBeFocused();
-  // Simple rows (Marco, 28 Nov): the place opens in Maps; no map cards in About me.
+  // Simple rows (Marco, 28 Nov): the place opens in Maps. Since 2805acc5 (Apple 1d7117ec) the
+  // row also has one small map below it that opens the same place; no other map cards.
   await expect(page.getByRole('heading', { name: 'We met here' }).first()).toBeVisible();
-  await expect(card.getByRole('link', { name: /xHain Hack & Makespace/ })).toHaveAttribute('href', /.+/);
-  await expect(page.locator('.profile-cards .map-preview')).toHaveCount(0);
+  const row = card.getByRole('link', { name: 'Open xHain Hack & Makespace in Maps' });
+  await expect(row).toHaveAttribute('href', /.+/);
+  await expect(card.getByRole('link', { name: 'Open map of xHain Hack & Makespace' })).toHaveAttribute('href', (await row.getAttribute('href'))!);
+  await expect(card.locator('.map-preview.small')).toHaveCount(1);
+  await expect(page.locator('.profile-cards .map-preview:not(.small)')).toHaveCount(0);
 });
 
 test('posts map opens with zero, one and many located posts, never crashing', async ({ page }) => {
