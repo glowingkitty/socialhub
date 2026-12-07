@@ -64,7 +64,7 @@ test('account protection: authenticator app instead of the email code, then pass
   await expect(menu.getByText('New devices: email code')).toBeVisible();
   await expect(menu.getByRole('radio', { name: /^Email code/ })).toBeChecked();
 
-  await menu.getByRole('radio', { name: /^Authenticator app/ }).check();
+  await menu.getByRole('radio', { name: /^Authenticator app/ }).click();
   const setup = page.getByRole('dialog', { name: 'Set up an authenticator app' });
   await expect(setup.getByRole('img', { name: 'Authenticator setup QR code' })).toBeVisible();
   await expect(setup.getByLabel('Setup key', { exact: true })).toHaveText(/^[A-Z2-7 ]+$/);
@@ -73,7 +73,7 @@ test('account protection: authenticator app instead of the email code, then pass
   await expect(setup).toHaveCount(0);
   await expect(menu.getByText('New devices: authenticator app')).toBeVisible();
 
-  await menu.getByRole('radio', { name: /^Password only/ }).check();
+  await menu.getByRole('radio', { name: /^Password only/ }).click();
   const off = page.getByRole('dialog', { name: 'Turn off the second step?' });
   await expect(off.getByRole('alert')).toHaveText('Anyone with your password can log in to your account and read your messages. Not recommended.');
   await off.getByLabel('Your password').fill('the account password 2026');

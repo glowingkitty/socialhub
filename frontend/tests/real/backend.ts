@@ -129,7 +129,7 @@ function totp(secret: string, step = Math.floor(Date.now() / 30_000)) {
  */
 export async function enrollAuthenticator(page: Page) {
   const menu = await openSettings(page, 'Security');
-  await menu.getByRole('radio', { name: /^Authenticator app/ }).check();
+  await menu.getByRole('radio', { name: /^Authenticator app/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Set up an authenticator app' });
   await expect(dialog.getByRole('img', { name: 'Authenticator setup QR code' })).toBeVisible();
   const secret = (await dialog.getByLabel('Setup key', { exact: true }).textContent())!.replace(/\s/g, '');

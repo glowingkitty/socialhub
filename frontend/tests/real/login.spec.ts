@@ -46,7 +46,7 @@ test('password only after the warning, and back on in one tap', async ({ browser
   await signUp(one, a);
   const menu = await openSettings(one, 'Security');
   await expect(menu.getByText('New devices: email code')).toBeVisible();
-  await menu.getByRole('radio', { name: /^Password only/ }).check();
+  await menu.getByRole('radio', { name: /^Password only/ }).click();
   const dialog = one.getByRole('dialog', { name: 'Turn off the second step?' });
   await expect(dialog.getByText('Anyone with your password can log in to your account and read your messages. Not recommended.')).toBeVisible();
   await dialog.getByLabel('Your password').fill(a.password);
