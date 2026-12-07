@@ -18,7 +18,7 @@ Open Log in and enter appreview@socialhub.glowingkitty.com. Enter the password a
 
 SocialHub is intended for people who have met in person. People can be empty in guest mode or on a fresh account until you connect with someone. In-person QR connecting cannot be tested remotely, so the demo account is already connected to Jamie Demo as someone you have met.
 
-Open Jamie Demo from People or Chats to see the profile and sample posts. In Chats, open the direct conversation or the Sunday Walk group and send a message. In Posts, publish a text post and a photo post using the People You've Met audience. Open Events and Spaces to browse the public listings. If chat setup is still adding your device, leave the app open briefly and try again.
+Open Jamie Demo, listed as review_contact in some views, from People or Chats to see the profile and sample posts. In Chats, open the direct conversation or the Sunday Walk group and send a message. In Posts, publish a text post and a photo post using the People You've Met audience. Open Events and Spaces to browse the public listings. If chat setup is still adding your device, leave the app open briefly and try again.
 
 Guest mode is also available without email. Return to the signed-out screen and choose the guest option to try it.
 
