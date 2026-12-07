@@ -36,9 +36,10 @@ const SUPPORTED = new Set(LANGUAGES.map((l) => l.code));
 const STORAGE_KEY = "socialhub-language";
 const CACHE = "socialhub-i18n-v1";
 
-/** `<lang>/<ns>` → hashed URL of the JSON file (only URLs are bundled, never messages). */
+/** `<lang>/<ns>` → hashed URL of the JSON file (only URLs are bundled, never messages). The server's
+ * (`server`, `email`) and the Watch's (`watch`) namespaces are never fetched by the web app. */
 const URLS: Record<string, string> = {};
-for (const [path, url] of Object.entries(import.meta.glob<string>("./messages/*/*.json", { eager: true, query: "?url", import: "default" }))) {
+for (const [path, url] of Object.entries(import.meta.glob<string>(["./messages/*/*.json", "!./messages/*/server.json", "!./messages/*/email.json", "!./messages/*/watch.json"], { eager: true, query: "?url", import: "default" }))) {
   const [, lang, file] = path.match(/messages\/([^/]+)\/([^/]+)\.json$/)!;
   URLS[`${lang}/${file}`] = url;
 }

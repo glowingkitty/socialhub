@@ -36,6 +36,8 @@ const OUT_MANIFEST = join(i18nDir, "manifest.generated.json");
 const SOURCE = "en";
 /** Namespaces the Rust server renders: plain `{arg}` placeholders only (no plurals, no tags). */
 const SERVER_NAMESPACES = new Set(["server", "email"]);
+/** Namespaces only the server uses: not in the Apple String Catalog. */
+const NOT_APPLE = new Set(["server", "email"]);
 const RTL = new Set(["ar", "fa", "he", "ur", "ps", "sd", "ug", "yi", "dv", "ckb"]);
 const PLURAL_CATEGORIES = new Set(["zero", "one", "two", "few", "many", "other", "=0"]);
 
@@ -263,6 +265,7 @@ function generateApple({ catalog, comments }, parsed) {
   const strings = {};
   const swift = new Map(); // namespace → lines
   for (const key of Object.keys(catalog[SOURCE]).sort()) {
+    if (NOT_APPLE.has(key.split(".")[0])) continue;
     const sig = signature(parsed[SOURCE][key]);
     const order = [...sig.args.keys()];
     const kinds = sig.args;
