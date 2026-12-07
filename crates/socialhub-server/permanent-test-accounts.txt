@@ -1,4 +1,6 @@
 # Permanent test accounts that test runs reuse on shared servers (docs/specs/test-accounts.md).
 # One email address per line. These are always test accounts (hidden from real people) and are
 # never erased by the daily sweep or by `erase-test-account`. Credentials never go in the repo.
+appreview@socialhub.glowingkitty.com    # TestFlight Beta App Review
+appreview-contact@socialhub.glowingkitty.com
 ipad-device-check@example.org   # real-device posting check (apple/SocialHubUITests/PhysicalDevicePostUITests.swift)

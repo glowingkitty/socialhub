@@ -34,6 +34,8 @@ pub struct Settings {
     /// (`SOCIALHUB_SIGNUP_CAP`; unset: no cap). Existing accounts can always log in.
     pub signup_cap: Option<u64>,
     pub authenticator_key: Option<String>,
+    pub app_review_login: bool,
+    pub app_review_code: Option<crate::authenticator::ReviewCode>,
     /// Secret for keyed hashes (HMAC-SHA256) of emails, IP addresses and the social graph's
     /// followers (`SOCIALHUB_IDENTIFIER_KEY`, from Vault; at least 32 characters). Without it a
     /// database copy could be matched against known emails or ids by hashing them.
@@ -105,6 +107,8 @@ impl Default for Settings {
             signup_email_allowlist: false,
             signup_cap: None,
             authenticator_key: None,
+            app_review_login: false,
+            app_review_code: None,
             identifier_key: None,
             product_name: "SocialHub".into(),
             web_url: None,
@@ -137,6 +141,7 @@ impl Settings {
                 let v = match key.as_str() {
                     "development"
                     | "allow_development_fixtures"
+                    | "app_review_login"
                     | "signup_email_allowlist"
                     | "beta_public_media_without_csam" => Value::Bool(matches!(
                         v.to_lowercase().as_str(),
@@ -144,7 +149,11 @@ impl Settings {
                     )),
                     "smtp_port" | "anonymous_pow_bits" => serde_json::from_str(&v)?,
                     // Empty means unset (the staging compose file passes them through).
-                    "signup_cap" | "signup_email_domain" if v.trim().is_empty() => continue,
+                    "signup_cap" | "signup_email_domain" | "app_review_code"
+                        if v.trim().is_empty() =>
+                    {
+                        continue
+                    }
                     "signup_cap" => serde_json::from_str(&v)?,
                     "limits" | "moderation" | "ai_detection" | "csam" | "calls"
                         if v.trim().is_empty() =>
@@ -268,6 +277,10 @@ impl Settings {
                 .as_ref()
                 .is_none_or(|k| k.len() >= 32 && k.bytes().all(|b| b.is_ascii_graphic())),
             "SOCIALHUB_TEST_ACCOUNT_SECRET must be at least 32 visible ASCII characters"
+        );
+        anyhow::ensure!(
+            !self.app_review_login || self.app_review_code.is_some(),
+            "SOCIALHUB_APP_REVIEW_LOGIN requires a six-digit SOCIALHUB_APP_REVIEW_CODE"
         );
         if self.beta_media_exception() {
             anyhow::ensure!(

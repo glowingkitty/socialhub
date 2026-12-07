@@ -24,6 +24,30 @@ use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 
+pub const REVIEW_EMAIL: &str = "appreview@socialhub.glowingkitty.com";
+
+#[derive(Clone, Deserialize)]
+#[serde(try_from = "String")]
+pub struct ReviewCode(String);
+
+impl TryFrom<String> for ReviewCode {
+    type Error = &'static str;
+
+    fn try_from(value: String) -> std::result::Result<Self, Self::Error> {
+        if value.len() == 6 && value.bytes().all(|b| b.is_ascii_digit()) {
+            Ok(Self(value))
+        } else {
+            Err("SOCIALHUB_APP_REVIEW_CODE must be six ASCII digits")
+        }
+    }
+}
+
+impl std::fmt::Debug for ReviewCode {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("[redacted]")
+    }
+}
+
 pub fn router() -> Router<AppState> {
     Router::new()
         .route("/me/authenticator", get(status))
@@ -195,6 +219,14 @@ async fn material(
         return Err(ApiError::invalid("invalid_request"));
     }
     let limit = format!("authenticator-login:{}", crate::security::email_key(&email));
+    let review = state
+        .settings
+        .app_review_code
+        .as_ref()
+        .filter(|_| state.settings.app_review_login && email == REVIEW_EMAIL);
+    if review.is_some() {
+        crate::security::rate_strict(&state, &limit, 5).await?;
+    }
     key_release::check(&state, &limit).await?;
     let mut tx = state.pool.begin().await?;
     let account: Option<Account> = sqlx::query_as("SELECT * FROM accounts WHERE email=$1")
@@ -206,44 +238,72 @@ async fn material(
         key_release::fail(&state, &limit).await?;
         return Err(invalid());
     };
+    // The operator provisions this hidden, fully entitled staging account in advance.
+    // The fixed code has no path through signup, reauthentication or account deletion.
+    let (method, accepted) =
+        if let Some(review) = review.filter(|_| account.synthetic && !account.anonymous()) {
+            (
+                "app_review",
+                bool::from(review.0.as_bytes().ct_eq(body.code.as_bytes())),
+            )
+        } else {
+            (
+                "authenticator",
+                use_totp(&state, &mut tx, &account.id, &body.code).await?,
+            )
+        };
+    if !accepted {
+        key_release::audit(&mut tx, &account.id, method, "denied", &headers).await?;
+        tx.commit().await?;
+        key_release::fail(&state, &limit).await?;
+        return Err(invalid());
+    }
+    let challenge = key_release::login_challenge(&mut tx, &account, Some(method)).await?;
+    key_release::audit(&mut tx, &account.id, method, "released", &headers).await?;
+    tx.commit().await?;
+    key_release::succeed(&state, &limit).await?;
+    if method == "authenticator" {
+        crate::account_security::alert(
+            &state,
+            &account.id,
+            crate::account_security::Alert::KeyRelease,
+            &crate::account_security::platform(&headers),
+            Some(method),
+        )
+        .await;
+    }
+    Ok(Json(
+        json!({"challenge":challenge,"bundle":account.bundle,"revision":account.revision,"account":public(&account)}),
+    ))
+}
+
+async fn use_totp(
+    state: &AppState,
+    tx: &mut sqlx::PgConnection,
+    account_id: &str,
+    code: &str,
+) -> Result<bool> {
     let registered: Option<(Vec<u8>, i64)> = sqlx::query_as(
         "SELECT secret,last_step FROM account_authenticators
         WHERE account_id=$1 AND secret IS NOT NULL FOR UPDATE",
     )
-    .bind(&account.id)
+    .bind(account_id)
     .fetch_optional(&mut *tx)
     .await?;
     let step = registered.and_then(|(record, last)| {
-        open(&state, &account.id, &record)
+        open(state, account_id, &record)
             .ok()
-            .and_then(|seed| matches_step(&seed, &body.code, last))
+            .and_then(|seed| matches_step(&seed, code, last))
     });
     let Some(step) = step else {
-        key_release::audit(&mut tx, &account.id, "authenticator", "denied", &headers).await?;
-        tx.commit().await?;
-        key_release::fail(&state, &limit).await?;
-        return Err(invalid());
+        return Ok(false);
     };
     sqlx::query("UPDATE account_authenticators SET last_step=$2 WHERE account_id=$1")
-        .bind(&account.id)
+        .bind(account_id)
         .bind(step)
-        .execute(&mut *tx)
+        .execute(tx)
         .await?;
-    let challenge = key_release::login_challenge(&mut tx, &account, Some("authenticator")).await?;
-    key_release::audit(&mut tx, &account.id, "authenticator", "released", &headers).await?;
-    tx.commit().await?;
-    key_release::succeed(&state, &limit).await?;
-    crate::account_security::alert(
-        &state,
-        &account.id,
-        crate::account_security::Alert::KeyRelease,
-        &crate::account_security::platform(&headers),
-        Some("authenticator"),
-    )
-    .await;
-    Ok(Json(
-        json!({"challenge":challenge,"bundle":account.bundle,"revision":account.revision,"account":public(&account)}),
-    ))
+    Ok(true)
 }
 
 pub(crate) async fn enrolled(conn: &mut sqlx::PgConnection, account_id: &str) -> Result<bool> {
