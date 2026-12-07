@@ -122,6 +122,7 @@ type StandingRow = (
     Option<String>,
     Option<String>,
     i64,
+    Option<DateTime<Utc>>,
 );
 
 /// What the account's active strikes mean next, in plain words (emails, notices and the
@@ -161,7 +162,7 @@ pub fn notice_link(id: &str, kind: &str, post_id: &str) -> String {
 pub async fn standing(c: &mut PgConnection, s: &AppState, account: &str) -> Result<Value> {
     let now = s.now();
     let strikes: Vec<StandingRow> = sqlx::query_as(
-        "SELECT t.id,t.post_id,t.category,t.reason,t.created_at,t.expires_at,(SELECT a.status FROM appeals a WHERE a.account_id=t.account_id AND (a.strike_id=t.id OR (a.strike_id IS NULL AND a.post_id=t.post_id)) ORDER BY a.created_at DESC LIMIT 1),t.source,(SELECT count(*) FROM rejected_attempts r WHERE r.strike_id=t.id) FROM strikes t WHERE t.account_id=$1 AND t.revoked_at IS NULL AND t.expires_at>$2 ORDER BY t.created_at",
+        "SELECT t.id,t.post_id,t.category,t.reason,t.created_at,t.expires_at,(SELECT a.status FROM appeals a WHERE a.account_id=t.account_id AND (a.strike_id=t.id OR (a.strike_id IS NULL AND a.post_id=t.post_id)) ORDER BY a.created_at DESC LIMIT 1),t.source,(SELECT count(*) FROM rejected_attempts r WHERE r.strike_id=t.id),(SELECT a.decided_at FROM appeals a WHERE a.account_id=t.account_id AND (a.strike_id=t.id OR (a.strike_id IS NULL AND a.post_id=t.post_id)) ORDER BY a.created_at DESC LIMIT 1) FROM strikes t WHERE t.account_id=$1 AND t.revoked_at IS NULL AND t.expires_at>$2 ORDER BY t.created_at",
     )
     .bind(account)
     .bind(now)
@@ -208,11 +209,13 @@ pub async fn standing(c: &mut PgConnection, s: &AppState, account: &str) -> Resu
     }
     Ok(json!({
         "active_strikes": n,
-        "strikes": strikes.iter().map(|(id, post, category, reason, at, until, appeal, source, attempts)| {
+        "strikes": strikes.iter().map(|(id, post, category, reason, at, until, appeal, source, attempts, appeal_decided)| {
             let mut v = json!({
                 "id":id,"post_id":post,"category":category,"reason":reason,
                 "created_at":at.to_rfc3339(),"expires_at":until.to_rfc3339(),
                 "appeal":appeal,
+                // When a person decided the appeal (never who: that is in the audit log).
+                "appeal_decided_at":appeal_decided.map(|t| t.to_rfc3339()),
                 // attempt (rejected before publishing), tag (a rejected interest tag) or report.
                 "source":source.as_deref().unwrap_or("attempt"),
                 "statement":statement("strike",category,reason,true,post.as_deref()),
@@ -620,7 +623,7 @@ pub async fn notify_admin(s: &AppState, account: &str, standing: &Value) -> Resu
     }
     let subject = format!("{}: account suspended for review", s.settings.product_name);
     let body = format!(
-        "An account reached three strikes within {} days and is suspended until {}.\n\nAccount: {} (@{})\n\nStrikes:\n{}\nReview on the server:\n  socialhub-server moderation account {}\n  socialhub-server moderation strike-remove <strike id> --note \"…\"\n  socialhub-server moderation lift {}\n  socialhub-server moderation extend {} --days <n>\n",
+        "An account reached three strikes within {} days and is suspended until {}.\n\nAccount: {} (@{})\n\nStrikes:\n{}\nReview on the server:\n  socialhub-server moderation account {}\n  socialhub-server moderation strike-remove <strike id> --reason \"…\"\n  socialhub-server moderation lift {} --reason \"…\"\n  socialhub-server moderation extend {} --days <n> --reason \"…\"\n",
         s.settings.moderation.strike_days,
         standing["suspended_until"].as_str().unwrap_or("?"),
         account,
@@ -823,11 +826,13 @@ async fn deliver_notice(s: &AppState, notice: &str) -> anyhow::Result<()> {
 pub async fn expire_rejected(s: &AppState, tx: &mut PgConnection) -> Result<u64> {
     let now = s.now();
     let cutoff = now - Duration::days(s.settings.moderation.rejected_retention_days);
-    Ok(sqlx::query(
+    Ok(sqlx::query(&format!(
         "DELETE FROM rejected_posts r WHERE r.rejected_at<$1
            AND NOT EXISTS (SELECT 1 FROM strikes t WHERE t.post_id=r.id AND t.revoked_at IS NULL AND t.expires_at>$2)
-           AND NOT EXISTS (SELECT 1 FROM account_restrictions x WHERE x.account_id=r.account_id AND x.suspended_until>$2)",
-    )
+           AND NOT EXISTS (SELECT 1 FROM account_restrictions x WHERE x.account_id=r.account_id AND x.suspended_until>$2)
+           AND r.account_id NOT IN ({})",
+        crate::legal::HELD
+    ))
     .bind(cutoff)
     .bind(now)
     .execute(tx)

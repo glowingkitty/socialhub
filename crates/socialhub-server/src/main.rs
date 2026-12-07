@@ -53,10 +53,23 @@ enum Command {
         #[arg(long)]
         probe: bool,
     },
-    /// Human review of held posts and reports.
+    /// Human review of held posts and reports. Every action is written to the moderator audit
+    /// log with the operator's name (`--operator` or SOCIALHUB_OPERATOR).
     Moderation {
+        /// Who runs this (required; goes into the moderator audit log).
+        #[arg(long, global = true)]
+        operator: Option<String>,
         #[command(subcommand)]
         action: Review,
+    },
+    /// Legal operations: legal holds, data requests, removal orders, transparency counts and the
+    /// audit log (docs/legal/authorities.md). Audited like `moderation`.
+    Legal {
+        /// Who runs this (required; goes into the moderator audit log).
+        #[arg(long, global = true)]
+        operator: Option<String>,
+        #[command(subcommand)]
+        action: Legal,
     },
     Worker {
         #[arg(long, default_value_t = 5)]
@@ -66,27 +79,35 @@ enum Command {
 #[derive(Subcommand)]
 enum Review {
     /// Held, pending and restricted posts, open reports and removal requests, as JSON lines.
-    /// Priority reports and removal requests (`"priority":true`) come first.
+    /// Priority reports and removal requests (`"priority":true`) come first. Shows report
+    /// evidence, so the read is logged.
     Queue,
     /// Decide a post, report or removal request: allow (publish/restore), remove, or dismiss.
-    /// A removal request's sender gets the decision by email, with `--note` as the reason.
+    /// The reason is required and logged; for a removal it is also what the author is told, and
+    /// a removal request's sender gets the decision by email with it.
     Decide {
         id: String,
         action: String,
-        #[arg(long, default_value = "")]
-        note: String,
+        #[arg(long, alias = "note")]
+        reason: String,
     },
     /// Suspended accounts and accounts whose public posting is paused.
     Suspended,
-    /// One account (id or username): strikes, restrictions and rejected posts.
+    /// One account (id or username): strikes, restrictions and rejected posts (logged).
     Account { account: String },
     /// Decrypt a rejected post's media into a directory for review (delete it afterwards).
-    RejectedMedia { id: String, dir: String },
+    /// Logged with the reason before anything is written.
+    RejectedMedia {
+        id: String,
+        dir: String,
+        #[arg(long)]
+        reason: String,
+    },
     /// Remove a strike (false positive); restrictions it caused are recomputed.
     StrikeRemove {
         strike: String,
-        #[arg(long, default_value = "")]
-        note: String,
+        #[arg(long, alias = "note")]
+        reason: String,
     },
     /// Re-apply the attempt rule (30 Nov 2026) to strikes from rejected attempts: a single
     /// attempt no longer gives a strike, 3 within 7 days give one, a threat counts at once.
@@ -95,12 +116,15 @@ enum Review {
         /// Only print what would change.
         #[arg(long)]
         dry_run: bool,
+        /// Required unless --dry-run.
+        #[arg(long, alias = "note", default_value = "")]
+        reason: String,
     },
     /// Lift a suspension and a public-posting pause now.
     Lift {
         account: String,
-        #[arg(long, default_value = "")]
-        note: String,
+        #[arg(long, alias = "note")]
+        reason: String,
     },
     /// Known-CSAM matches awaiting or past their report (metadata only; evidence is never shown).
     CsamReports,
@@ -115,8 +139,76 @@ enum Review {
         account: String,
         #[arg(long)]
         days: i64,
-        #[arg(long, default_value = "")]
-        note: String,
+        #[arg(long, alias = "note")]
+        reason: String,
+    },
+}
+#[derive(Subcommand)]
+enum Legal {
+    /// Set a legal hold on a named account, only on a valid order (docs/legal/data-requests.md).
+    /// Retention keeps the account's existing server data until it ends; nothing new is collected.
+    HoldSet {
+        account: String,
+        /// The order's reference (court, file number, date).
+        #[arg(long)]
+        order: String,
+        /// How long the hold lasts (at most 365; a renewed order sets it again).
+        #[arg(long)]
+        days: i64,
+    },
+    /// End a legal hold (the order ended or was withdrawn).
+    HoldClear {
+        account: String,
+        #[arg(long)]
+        reason: String,
+    },
+    /// Active legal holds.
+    Holds,
+    /// Record a data request from an authority and its outcome (handed_over, nothing_held,
+    /// refused). With --export FILE, writes what the server holds for the account to FILE.
+    DataRequest {
+        account: String,
+        /// The court order's reference.
+        #[arg(long)]
+        order: String,
+        #[arg(long)]
+        outcome: String,
+        #[arg(long)]
+        export: Option<String>,
+    },
+    /// A removal order (TCO, one hour; docs/legal/tco-runbook.md): remove the named posts now,
+    /// and with --account suspend that account until a person reviews it and remove all its
+    /// public posts.
+    RemovalOrder {
+        /// The order's reference.
+        #[arg(long)]
+        order: String,
+        /// The competent authority that issued it.
+        #[arg(long)]
+        issuer: String,
+        /// A post or comment id (repeatable).
+        #[arg(long = "post")]
+        posts: Vec<String>,
+        #[arg(long)]
+        account: Option<String>,
+        /// The authority asked us not to tell the person yet: the author sees a generic reason.
+        #[arg(long)]
+        confidential: bool,
+    },
+    /// Yearly counts for the transparency report (no personal data).
+    Transparency {
+        #[arg(long)]
+        year: i32,
+        /// JSON instead of text.
+        #[arg(long)]
+        json: bool,
+    },
+    /// The moderator audit log, newest first (optionally for one account).
+    Audit {
+        #[arg(long)]
+        account: Option<String>,
+        #[arg(long, default_value_t = 100)]
+        limit: i64,
     },
 }
 #[derive(Subcommand)]
@@ -265,66 +357,131 @@ async fn main() -> anyhow::Result<()> {
                 serde_json::json!({"swept": swept.len(), "dry_run": dry_run})
             );
         }
-        Command::Moderation { action } => match action {
-            Review::Queue => {
-                for item in socialhub_server::reports::queue(&state).await? {
-                    println!("{item}");
+        Command::Moderation { operator, action } => {
+            use socialhub_server::audit;
+            let op = audit::Operator::from_flag_or_env(operator.as_deref())?;
+            match action {
+                Review::Queue => {
+                    for item in audit::queue(&state, &op).await? {
+                        println!("{item}");
+                    }
                 }
-            }
-            Review::Decide { id, action, note } => println!(
-                "{}",
-                socialhub_server::reports::decide(&state, &id, &action, &note).await?
-            ),
-            Review::Suspended => {
-                for item in socialhub_server::strikes::restricted(&state).await? {
-                    println!("{item}");
-                }
-            }
-            Review::Account { account } => println!(
-                "{}",
-                serde_json::to_string_pretty(
-                    &socialhub_server::strikes::account(&state, &account).await?
-                )?
-            ),
-            Review::RejectedMedia { id, dir } => {
-                for path in socialhub_server::strikes::export_media(&state, &id, &dir).await? {
-                    println!("{path}");
-                }
-            }
-            Review::CsamReports => {
-                for item in socialhub_server::csam::reports(&state).await? {
-                    println!("{item}");
-                }
-            }
-            Review::CsamReported { id, reference } => println!(
-                "{}",
-                socialhub_server::csam::mark_reported(&state, &id, &reference).await?
-            ),
-            Review::StrikeRemove { strike, note } => println!(
-                "{}",
-                socialhub_server::strikes::remove_strike(&state, &strike, &note).await?
-            ),
-            Review::ReevaluateAttemptStrikes { dry_run } => {
-                let changes =
-                    socialhub_server::strikes::reevaluate_attempt_strikes(&state, dry_run).await?;
-                print!(
+                Review::Decide { id, action, reason } => println!(
                     "{}",
-                    socialhub_server::strikes::reevaluation_report(&changes, dry_run)
-                );
+                    audit::decide(&state, &op, &id, &action, &reason).await?
+                ),
+                Review::Suspended => {
+                    for item in audit::restricted(&state, &op).await? {
+                        println!("{item}");
+                    }
+                }
+                Review::Account { account } => println!(
+                    "{}",
+                    serde_json::to_string_pretty(&audit::account(&state, &op, &account).await?)?
+                ),
+                Review::RejectedMedia { id, dir, reason } => {
+                    for path in audit::rejected_media(&state, &op, &id, &dir, &reason).await? {
+                        println!("{path}");
+                    }
+                }
+                Review::CsamReports => {
+                    for item in audit::csam_reports(&state, &op).await? {
+                        println!("{item}");
+                    }
+                }
+                Review::CsamReported { id, reference } => println!(
+                    "{}",
+                    audit::csam_reported(&state, &op, &id, &reference).await?
+                ),
+                Review::StrikeRemove { strike, reason } => println!(
+                    "{}",
+                    audit::strike_remove(&state, &op, &strike, &reason).await?
+                ),
+                Review::ReevaluateAttemptStrikes { dry_run, reason } => {
+                    let changes = audit::reevaluate(&state, &op, dry_run, &reason).await?;
+                    print!(
+                        "{}",
+                        socialhub_server::strikes::reevaluation_report(&changes, dry_run)
+                    );
+                }
+                Review::Lift { account, reason } => {
+                    println!("{}", audit::lift(&state, &op, &account, &reason).await?)
+                }
+                Review::Extend {
+                    account,
+                    days,
+                    reason,
+                } => println!(
+                    "{}",
+                    audit::extend(&state, &op, &account, days, &reason).await?
+                ),
             }
-            Review::Lift { account, note } => println!(
-                "{}",
-                socialhub_server::strikes::lift(&state, &account, &note).await?
-            ),
-            Review::Extend {
-                account,
-                days,
-                note,
-            } => println!(
-                "{}",
-                socialhub_server::strikes::extend(&state, &account, days, &note).await?
-            ),
-        },
+        }
+        Command::Legal { operator, action } => {
+            use socialhub_server::{audit, legal};
+            let op = audit::Operator::from_flag_or_env(operator.as_deref())?;
+            match action {
+                Legal::HoldSet {
+                    account,
+                    order,
+                    days,
+                } => println!(
+                    "{}",
+                    legal::hold_set(&state, &op, &account, &order, days).await?
+                ),
+                Legal::HoldClear { account, reason } => println!(
+                    "{}",
+                    legal::hold_clear(&state, &op, &account, &reason).await?
+                ),
+                Legal::Holds => {
+                    for item in legal::holds(&state, &op).await? {
+                        println!("{item}");
+                    }
+                }
+                Legal::DataRequest {
+                    account,
+                    order,
+                    outcome,
+                    export,
+                } => println!(
+                    "{}",
+                    legal::data_request(&state, &op, &order, &account, &outcome, export.as_deref())
+                        .await?
+                ),
+                Legal::RemovalOrder {
+                    order,
+                    issuer,
+                    posts,
+                    account,
+                    confidential,
+                } => println!(
+                    "{}",
+                    legal::removal_order(
+                        &state,
+                        &op,
+                        &order,
+                        &issuer,
+                        &posts,
+                        account.as_deref(),
+                        confidential
+                    )
+                    .await?
+                ),
+                Legal::Transparency { year, json } => {
+                    let report = legal::transparency(&state, year).await?;
+                    if json {
+                        println!("{report}");
+                    } else {
+                        print!("{}", legal::transparency_text(&report));
+                    }
+                }
+                Legal::Audit { account, limit } => {
+                    for row in audit::list(&state, account.as_deref(), limit).await? {
+                        println!("{row}");
+                    }
+                }
+            }
+        }
         Command::Maintain => println!(
             "{}",
             socialhub_server::worker::maintain(&state)

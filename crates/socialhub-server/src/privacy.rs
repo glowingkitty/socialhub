@@ -96,7 +96,12 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
     )
     .await?;
     let mut conn = s.pool.acquire().await?;
-    let c = &mut *conn;
+    Ok(Json(export_document(&mut conn, &a).await?))
+}
+
+/// Everything the server holds for one identity, as the export document (also what a legal
+/// hold preserves when a held account is deleted, legal.rs).
+pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value> {
     let id = a.id.as_str();
     let guest = a.anonymous();
     let mut out = Map::new();
@@ -223,7 +228,7 @@ async fn export(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> 
         );
     }
     out.insert("metadata_kept".into(), metadata_notes(guest));
-    Ok(Json(Value::Object(out)))
+    Ok(Value::Object(out))
 }
 
 /// What a deletion needs: guests confirm on the device; accounts re-authenticate with a passkey
@@ -422,6 +427,8 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
     let kind = if a.anonymous() { "guest" } else { "account" };
     let mut counts = Map::new();
     let c = &mut *tx;
+    // A legal hold (legal.rs) keeps a copy of what this deletion removes until the hold ends.
+    let held = crate::legal::preserve_before_erase(c, &a).await?;
 
     // 0. Group chats with other members stay open: another member becomes their creator and
     //    admin first (docs/specs/group-chats.md), so only direct chats close below.
@@ -987,6 +994,9 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         .bind(id)
         .execute(&mut *c)
         .await?;
+    if held {
+        crate::legal::hold_queued_objects(c, id).await?;
+    }
     let queued: i64 = sqlx::query_scalar("SELECT count(*) FROM object_deletions")
         .fetch_one(&mut *c)
         .await?;
@@ -1080,7 +1090,7 @@ pub async fn held(conn: &mut PgConnection, email: &str) -> Result<bool> {
 /// deleting a missing object succeeds).
 pub async fn drain_objects(s: &AppState, limit: i64) -> Result<u64> {
     let keys: Vec<String> =
-        sqlx::query_scalar("SELECT key FROM object_deletions ORDER BY created_at LIMIT $1")
+        sqlx::query_scalar("SELECT key FROM object_deletions d WHERE NOT EXISTS (SELECT 1 FROM legal_hold_objects h WHERE h.key=d.key) ORDER BY created_at LIMIT $1")
             .bind(limit)
             .fetch_all(&s.pool)
             .await?;
@@ -1098,40 +1108,42 @@ pub async fn drain_objects(s: &AppState, limit: i64) -> Result<u64> {
 }
 
 /// Retention limits from the data inventory (docs/legal/data-inventory.md "Findings").
+/// Rows of an account under a legal hold (legal.rs) are skipped while the hold is active.
 pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
+    use crate::legal::HELD as H;
     let jobs: &[(&str, String)] = &[
         // F8: throttles idle for a day no longer count (key_release resets them after a day).
         ("auth_throttle", "DELETE FROM auth_throttle WHERE updated_at < now() - interval '1 day' AND (locked_until IS NULL OR locked_until < now())".into()),
         // F9: key-release audit log (with user agent), 90 days.
-        ("key_material_audit", "DELETE FROM key_material_audit WHERE created_at < now() - interval '90 days'".into()),
+        ("key_material_audit", format!("DELETE FROM key_material_audit WHERE created_at < now() - interval '90 days' AND account_id NOT IN ({H})")),
         // F10: declined requests after 30 days, unanswered ones after 90 days.
-        ("connection_requests_declined", "DELETE FROM connection_requests r WHERE r.state='declined' AND coalesce(r.decided_at, r.created_at) < now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM connections c WHERE c.request_id=r.id)".into()),
-        ("connection_requests_pending", "DELETE FROM connection_requests r WHERE r.state='pending' AND r.created_at < now() - interval '90 days' AND NOT EXISTS (SELECT 1 FROM connections c WHERE c.request_id=r.id)".into()),
+        ("connection_requests_declined", format!("DELETE FROM connection_requests r WHERE r.state='declined' AND coalesce(r.decided_at, r.created_at) < now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM connections c WHERE c.request_id=r.id) AND r.sender_id NOT IN ({H}) AND r.recipient_id NOT IN ({H})")),
+        ("connection_requests_pending", format!("DELETE FROM connection_requests r WHERE r.state='pending' AND r.created_at < now() - interval '90 days' AND NOT EXISTS (SELECT 1 FROM connections c WHERE c.request_id=r.id) AND r.sender_id NOT IN ({H}) AND r.recipient_id NOT IN ({H})")),
         // F12: metadata of expired files, 30 days after expiry.
         ("attachments", "DELETE FROM attachments WHERE status='expired' AND expires_at < now() - interval '30 days'".into()),
         ("media_objects", "DELETE FROM media_objects m WHERE m.status='expired' AND m.expires_at < now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM post_media p WHERE p.object_id=m.id)".into()),
         // F15: decided reports 6 months after the decision (the DSA Art. 20 complaint window);
         // evidence of reports still undecided after 6 months is erased.
-        ("reports", format!("DELETE FROM reports WHERE decided_at < now() - interval '{REPORT_DAYS} days'")),
-        ("report_evidence_open", format!("UPDATE reports SET evidence='{{}}'::jsonb WHERE decided_at IS NULL AND created_at < now() - interval '{REPORT_DAYS} days' AND evidence<>'{{}}'::jsonb")),
+        ("reports", format!("DELETE FROM reports WHERE decided_at < now() - interval '{REPORT_DAYS} days' AND reporter_id NOT IN ({H}) AND coalesce(subject_id,'') NOT IN ({H})")),
+        ("report_evidence_open", format!("UPDATE reports SET evidence='{{}}'::jsonb WHERE decided_at IS NULL AND created_at < now() - interval '{REPORT_DAYS} days' AND evidence<>'{{}}'::jsonb AND reporter_id NOT IN ({H}) AND coalesce(subject_id,'') NOT IN ({H})")),
         // Removal requests from anyone (DSA Art. 16): like reports, 183 days after the decision
         // (or after they were sent, if still open).
         ("removal_notices", format!("DELETE FROM removal_notices WHERE coalesce(decided_at, created_at) < now() - interval '{REPORT_DAYS} days'")),
         // Owner decisions 28 Nov 2026: strikes 90 days after they end, image checks after a day
         // unless a profile image uses them, reported CSAM records after their retention date.
-        ("strikes", "DELETE FROM strikes WHERE coalesce(revoked_at, expires_at) < now() - interval '90 days'".into()),
+        ("strikes", format!("DELETE FROM strikes WHERE coalesce(revoked_at, expires_at) < now() - interval '90 days' AND account_id NOT IN ({H})")),
         // Owner decisions 30 Nov 2026: rejected attempts (account, time, category) count for 7
         // days and are kept 30; hidden-post notices 90 days.
-        ("rejected_attempts", "DELETE FROM rejected_attempts WHERE created_at < now() - interval '30 days'".into()),
-        ("moderation_notices", "DELETE FROM moderation_notices WHERE created_at < now() - interval '90 days'".into()),
-        ("account_restrictions", "DELETE FROM account_restrictions WHERE coalesce(suspended_until, now() - interval '91 days') < now() - interval '90 days' AND coalesce(public_posts_until, now() - interval '91 days') < now() - interval '90 days'".into()),
+        ("rejected_attempts", format!("DELETE FROM rejected_attempts WHERE created_at < now() - interval '30 days' AND account_id NOT IN ({H})")),
+        ("moderation_notices", format!("DELETE FROM moderation_notices WHERE created_at < now() - interval '90 days' AND account_id NOT IN ({H})")),
+        ("account_restrictions", format!("DELETE FROM account_restrictions WHERE coalesce(suspended_until, now() - interval '91 days') < now() - interval '90 days' AND coalesce(public_posts_until, now() - interval '91 days') < now() - interval '90 days' AND account_id NOT IN ({H})")),
         // Owner decision 5 Dec 2026: a replaced verified private picture is kept 30 days for
         // "Restore previous picture"; then its row goes and its media objects expire.
         ("previous_private_images", "WITH gone AS (DELETE FROM previous_private_images WHERE expires_at < now() RETURNING account_id) DELETE FROM profile_images i USING gone WHERE i.account_id=gone.account_id AND i.kind='private_previous'".into()),
         ("image_checks", "DELETE FROM image_checks c WHERE c.created_at < now() - interval '1 day' AND NOT EXISTS (SELECT 1 FROM profile_images p WHERE p.check_id=c.id)".into()),
-        ("csam_reports", "DELETE FROM csam_reports WHERE status='reported' AND retain_until < now()".into()),
+        ("csam_reports", format!("DELETE FROM csam_reports WHERE status='reported' AND retain_until < now() AND account_id NOT IN ({H})")),
         // Unanswered connection requests (declined ones are deleted at once).
-        ("connection_requests_pending_30", "DELETE FROM connection_requests r WHERE r.state='pending' AND r.created_at < now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM connections c WHERE c.request_id=r.id)".into()),
+        ("connection_requests_pending_30", format!("DELETE FROM connection_requests r WHERE r.state='pending' AND r.created_at < now() - interval '30 days' AND NOT EXISTS (SELECT 1 FROM connections c WHERE c.request_id=r.id) AND r.sender_id NOT IN ({H}) AND r.recipient_id NOT IN ({H})")),
         // F18: delivered notifications after a day.
         ("outbox", "DELETE FROM outbox WHERE delivered_at < now() - interval '1 day'".into()),
         // Deletion bookkeeping.
@@ -1168,9 +1180,9 @@ pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
         out.insert("empty_conversations".into(), json!(empty.len()));
     }
     // Deleted posts kept for an open report: gone once every report on them is decided.
-    let investigated: Vec<String> = sqlx::query_scalar(
-        "SELECT p.id FROM posts p WHERE p.status='deleted' AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.target_kind='post' AND r.target_id=p.id AND r.decided_at IS NULL) LIMIT 200",
-    )
+    let investigated: Vec<String> = sqlx::query_scalar(&format!(
+        "SELECT p.id FROM posts p WHERE p.status='deleted' AND NOT EXISTS (SELECT 1 FROM reports r WHERE r.target_kind='post' AND r.target_id=p.id AND r.decided_at IS NULL) AND p.author_id NOT IN ({H}) LIMIT 200",
+    ))
     .fetch_all(&mut *conn)
     .await?;
     let n = purge_posts(conn, &investigated).await?;
@@ -1182,6 +1194,18 @@ pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
         if n > 0 {
             out.insert((*name).into(), json!(n));
         }
+    }
+    // Moderator audit log (at least a year) and the data of legal holds that ended.
+    let n = crate::audit::expire(conn).await?;
+    if n > 0 {
+        out.insert("moderator_audit".into(), json!(n));
+    }
+    let holds = crate::legal::expire(conn).await?;
+    if holds
+        .as_object()
+        .is_some_and(|o| o.values().any(|v| v != 0))
+    {
+        out.insert("legal_holds".into(), holds);
     }
     Ok(Value::Object(out))
 }
@@ -1222,7 +1246,8 @@ pub async fn tombstoned(conn: &mut PgConnection, id: &str) -> Result<bool> {
 }
 
 /// Delete guest identities whose device has not connected for [`GUEST_INACTIVE_DAYS`] (F7).
-/// Never an identity under moderation (suspended, pending review or with an active strike):
+/// Never an identity under moderation (suspended, pending review or with an active strike) or
+/// under a legal hold:
 /// moderation never deletes an account; a person decides first (owner decision 30 Nov 2026).
 /// Runs outside the maintenance transaction (each erasure is its own transaction).
 pub async fn expire_inactive_guests(s: &AppState) -> Result<u64> {
@@ -1230,7 +1255,9 @@ pub async fn expire_inactive_guests(s: &AppState) -> Result<u64> {
         "SELECT a.id FROM accounts a WHERE a.device_origin AND a.last_seen_at < now() - interval '{GUEST_INACTIVE_DAYS} days'
            AND NOT EXISTS (SELECT 1 FROM account_restrictions r WHERE r.account_id=a.id AND (r.review_required OR r.suspended_until > now()))
            AND NOT EXISTS (SELECT 1 FROM strikes t WHERE t.account_id=a.id AND t.revoked_at IS NULL AND t.expires_at > now())
-           LIMIT 20"
+           AND a.id NOT IN ({held})
+           LIMIT 20",
+        held = crate::legal::HELD
     ))
     .fetch_all(&s.pool)
     .await?;

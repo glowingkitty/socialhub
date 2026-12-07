@@ -699,7 +699,7 @@ async fn notify_review(state: &AppState, id: &str, moderation: &Value) {
     };
     let subject = format!("{}: a post waits for review", state.settings.product_name);
     let body = format!(
-        "A post is waiting for a person to review it.\n\nPost: {id}\nWhy: {}\n\nReview on the server:\n  socialhub-server moderation queue\n  socialhub-server moderation decide {id} allow|remove\n",
+        "A post is waiting for a person to review it.\n\nPost: {id}\nWhy: {}\n\nReview on the server:\n  socialhub-server moderation queue\n  socialhub-server moderation decide {id} allow|remove --reason \"…\"\n",
         moderation["reason"].as_str().unwrap_or("")
     );
     let mail = uuid::Uuid::new_v4().to_string();

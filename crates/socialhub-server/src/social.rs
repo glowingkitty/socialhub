@@ -522,15 +522,17 @@ pub(crate) async fn projection(
                 }
                 if ["restricted", "removed"].contains(&p.status.as_str()) {
                     // The author's appeal against the removal, if any (`POST /posts/{id}/appeal`).
-                    let appeal: Option<(String, String)> = sqlx::query_as(
-                        "SELECT id,status FROM appeals WHERE post_id=$1 AND account_id=$2 ORDER BY created_at DESC LIMIT 1",
-                    )
-                    .bind(&p.id)
-                    .bind(reader)
-                    .fetch_optional(&mut *c)
-                    .await?;
+                    // `decided_at`: when a person decided it (never who; audit.rs).
+                    let appeal: Option<(String, String, Option<chrono::DateTime<chrono::Utc>>)> =
+                        sqlx::query_as(
+                            "SELECT id,status,decided_at FROM appeals WHERE post_id=$1 AND account_id=$2 ORDER BY created_at DESC LIMIT 1",
+                        )
+                        .bind(&p.id)
+                        .bind(reader)
+                        .fetch_optional(&mut *c)
+                        .await?;
                     view["appeal"] = appeal
-                        .map(|(id, status)| json!({"id":id,"status":status}))
+                        .map(|(id, status, decided)| json!({"id":id,"status":status,"decided_at":decided.map(|t| t.to_rfc3339())}))
                         .unwrap_or(Value::Null);
                 }
             }
@@ -1920,7 +1922,10 @@ async fn remove_post(tx: &mut PgConnection, id: &str, status: &str) -> Result<()
     // Deleting removes everything at once (post, replies, likes, media), unless a report is
     // still open: then it is hidden and kept until the investigation is finished (the worker
     // purges it once every report on it is decided). docs/legal/data-inventory.md F13.
-    if crate::privacy::under_investigation(&mut *tx, id).await? {
+    // The same while its author is under a legal hold (legal.rs).
+    if crate::privacy::under_investigation(&mut *tx, id).await?
+        || crate::legal::post_author_held(&mut *tx, id).await?
+    {
         if status != "deleted" {
             sqlx::query("UPDATE posts SET status='deleted',deleted_at=now() WHERE id=$1")
                 .bind(id)

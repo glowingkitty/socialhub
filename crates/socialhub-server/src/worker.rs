@@ -103,9 +103,13 @@ pub async fn maintain(state: &AppState) -> Result<Value> {
             .execute(&mut *tx)
             .await?;
     }
-    sqlx::query("DELETE FROM chat_messages WHERE expires_at <= now()")
-        .execute(&mut *tx)
-        .await?;
+    // Messages a held account sent stay (encrypted) while the legal hold lasts (legal.rs).
+    sqlx::query(&format!(
+        "DELETE FROM chat_messages WHERE expires_at <= now() AND sender_id NOT IN ({})",
+        crate::legal::HELD
+    ))
+    .execute(&mut *tx)
+    .await?;
     // Keep the current live epoch and any epoch still referenced by retained messages.
     let unused: Vec<String> = sqlx::query_scalar(
         "SELECT id FROM chat_epochs WHERE id NOT IN (SELECT epoch_id FROM chat_messages WHERE epoch_id IS NOT NULL) AND id NOT IN (SELECT epoch_id FROM conversations WHERE epoch_id IS NOT NULL)",

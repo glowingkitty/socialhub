@@ -705,7 +705,7 @@ async fn notify_priority(s: &AppState, report: &str, kind: &str, target: &str, c
         category.replace('_', " ")
     );
     let body = format!(
-        "A priority report waits for a person ({}).\n\nReport: {report}\nReported {}: {target}\n\nNo content is attached. Review on the server:\n  socialhub-server moderation queue\n  socialhub-server moderation decide {report} dismiss|remove\n",
+        "A priority report waits for a person ({}).\n\nReport: {report}\nReported {}: {target}\n\nNo content is attached. Review on the server:\n  socialhub-server moderation queue\n  socialhub-server moderation decide {report} dismiss|remove --reason \"…\"\n",
         category.replace('_', " "),
         kind.replace('_', " "),
     );
@@ -997,7 +997,8 @@ async fn decide_post(
 
 /// Maintenance: erase evidence of reports decided more than 90 days ago.
 pub async fn expire_evidence(tx: &mut sqlx::PgConnection) -> Result<u64> {
-    Ok(sqlx::query(&format!("UPDATE reports SET evidence='{{}}'::jsonb WHERE decided_at < now()-interval '{EVIDENCE_RETENTION_DAYS} days' AND evidence<>'{{}}'::jsonb"))
+    // Not while the reporter or the reported account is under a legal hold (legal.rs).
+    Ok(sqlx::query(&format!("UPDATE reports SET evidence='{{}}'::jsonb WHERE decided_at < now()-interval '{EVIDENCE_RETENTION_DAYS} days' AND evidence<>'{{}}'::jsonb AND reporter_id NOT IN ({held}) AND coalesce(subject_id,'') NOT IN ({held})", held = crate::legal::HELD))
         .execute(tx)
         .await?
         .rows_affected())
