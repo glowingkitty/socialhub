@@ -28,6 +28,8 @@ test('the composer uses the shared place picker: a nearby venue is posted with i
   await expect(picker.getByRole('group', { name: 'Where is this post from?' })).toBeVisible();
   const nearby = picker.getByRole('radiogroup', { name: 'Nearby places' });
   await expect(nearby.getByRole('radio', { name: /Mainzer Straße/ })).toHaveCount(0);
+  // The space here is also on the map: one row, the space with the map venue's city.
+  await expect(nearby.getByRole('radio', { name: /xHain Hack & Makespace/ })).toHaveCount(1);
   await nearby.getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
   await expect(composer.getByRole('button', { name: 'Change location xHain Hack & Makespace, Berlin' })).toBeVisible();
   await expect(composer.getByRole('button', { name: 'Remove location xHain Hack & Makespace, Berlin' })).toBeVisible();
@@ -39,7 +41,7 @@ test('the composer uses the shared place picker: a nearby venue is posted with i
   await composer.getByRole('button', { name: 'Post', exact: true }).click();
   await expect(page.locator('[data-pinned-post]')).toContainText('Soldering evening.');
   const post = ((await stored(page)).posts as { text: string; location?: unknown }[]).find((entry) => entry.text === 'Soldering evening.');
-  expect(post?.location).toEqual({ precision: 'exact', label: 'xHain Hack & Makespace, Berlin', latitude: 52.51325, longitude: 13.45375 });
+  expect(post?.location).toEqual({ precision: 'exact', label: 'xHain Hack & Makespace, Berlin', latitude: 52.5132, longitude: 13.4537 });
 });
 
 test('composer place: pick a nearby venue, change it to just the city, then remove it', async ({ page, context }) => {
@@ -56,6 +58,7 @@ test('composer place: pick a nearby venue, change it to just the city, then remo
   // The event or space right here comes first and is preselected, as in "Where you met".
   await expect(nearby.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true');
   await expect(nearby.getByRole('radio', { name: /Bench/ })).toHaveCount(0);
+  await expect(nearby.getByRole('radio', { name: /xHain Hack & Makespace/ })).toHaveCount(1);
   await nearby.getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
   await expect(nearby.getByRole('radio', { name: /xHain Hack & Makespace/ })).toHaveAttribute('aria-checked', 'true');
   const venue = composer.getByRole('button', { name: 'Change location xHain Hack & Makespace' });

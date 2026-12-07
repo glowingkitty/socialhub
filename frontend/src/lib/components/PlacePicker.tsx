@@ -3,7 +3,7 @@ import "./PlacePicker.css";
 import "#lib/map-pin.css";
 import { currentPosition, locationGranted, nearbyPlaces, searchPlaces, type NearbyPlace } from "#lib/places";
 import { placePinSvg } from "#lib/map-pin-svg";
-import { metres, nearestGathering, type GatheringPlace } from "#lib/gathering-geo";
+import { mergeGatheringVenue, metres, nearestGathering, type GatheringPlace } from "#lib/gathering-geo";
 import type { GeoPoint, MeetingPlace } from "#lib/types";
 
 // The Leaflet map loads with the picker's first opening, not with every form.
@@ -134,7 +134,9 @@ export default function PlacePicker({ value, onChange, onLocated, fallback, auto
     try {
       const found = await nearbyPlaces(here.latitude, here.longitude, AbortSignal.timeout(12000));
       if (!open.current) return;
-      const ranked = [...previous, ...[...nearGathering, ...found].filter(notUsed)];
+      // A space that is also on the map is listed once (as the space, with the map's city).
+      const merged = mergeGatheringVenue(nearGathering[0], found);
+      const ranked = [...previous, ...[...(merged.gathering ? [merged.gathering] : []), ...merged.found].filter(notUsed)];
       setNearby(ranked);
       setNearbyState("ready");
       if (!valueRef.current) onChange(ranked[0] ?? { name: "Here", ...here, source: "here" });

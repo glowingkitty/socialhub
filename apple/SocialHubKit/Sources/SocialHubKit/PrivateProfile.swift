@@ -248,6 +248,30 @@ public enum PrivateProfile {
         return best
     }
 
+    /// Two entries closer than this with the same name are one place (web `SAME_PLACE_M`).
+    public static let samePlaceRadius: Double = 30
+
+    /// The same place: the same name (ignoring case) within 30 m (web `samePlace`).
+    public static func samePlace(_ a: MeetingPlace, _ b: MeetingPlace) -> Bool {
+        guard let pa = a.point, let pb = b.point else { return false }
+        return a.name.trimmingCharacters(in: .whitespaces).lowercased() == b.name.trimmingCharacters(in: .whitespaces).lowercased()
+            && metres(pa, pb) < samePlaceRadius
+    }
+
+    /// A space (or event) that is also on the map under its own name is listed once, as the space
+    /// or event, filled in with the map venue's address, city and country; the map duplicate's index
+    /// is returned so the picker drops it. An event at a venue keeps the venue (web
+    /// gathering-geo.ts `mergeGatheringVenue`).
+    public static func mergeGatheringVenue(_ gathering: MeetingPlace, into found: [MeetingPlace]) -> (place: MeetingPlace, duplicate: Int?) {
+        guard let index = found.firstIndex(where: { samePlace($0, gathering) }) else { return (gathering, nil) }
+        let venue = found[index]
+        var merged = gathering
+        merged.address = gathering.address ?? venue.address
+        merged.city = gathering.city ?? venue.city
+        merged.country = gathering.country ?? venue.country
+        return (merged, index)
+    }
+
     /// Events and spaces as places to pick (web gathering-geo.ts `gatheringPlaces`).
     public static func gatheringPlaces(events: [EventItem], spaces: [SpaceItem], fixtures: DemoFixtures? = nil) -> [GatheringPlace] {
         func place(_ item: some GatheringRecord) -> MeetingPlace {

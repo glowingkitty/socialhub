@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { gatheringLabel, gatheringPlaces, nearestGathering, type GatheringPlace } from '../../src/lib/gathering-geo';
-import type { EventItem, SpaceItem } from '../../src/lib/types';
+import { gatheringLabel, gatheringPlaces, mergeGatheringVenue, nearestGathering, type GatheringPlace } from '../../src/lib/gathering-geo';
+import type { EventItem, MeetingPlace, SpaceItem } from '../../src/lib/types';
 
 // xHain Robotics Night, Sat 6 Dec 2026 19:00–21:00 in Berlin (UTC+1): 18:00–20:00 UTC.
 const robotics = { type: 'event' as const, startsAt: '2026-12-06T19:00:00+01:00', endsAt: '2026-12-06T21:00:00+01:00' };
@@ -78,4 +78,18 @@ test('the picker suggests the closest relevant gathering: the space while its ev
   expect(nextDay!.distance).toBeLessThan(300);
 
   expect(nearestGathering({ latitude: 52.53, longitude: 13.40 }, places, at('19:00'))).toBeNull();
+});
+
+test('a space that is also on the map is listed once, with the map venue city', () => {
+  const space: MeetingPlace = { name: 'xHain Hack & Makespace', address: 'Grünberger Straße 16, Berlin', latitude: 52.5132, longitude: 13.4537, source: 'nearby' as const };
+  const cafe: MeetingPlace = { name: 'Café Kreuzberg', city: 'Berlin', latitude: 52.51345, longitude: 13.45402, source: 'nearby' as const };
+  const venue: MeetingPlace = { name: 'xHain Hack & Makespace', address: 'Grünberger Straße 14', city: 'Berlin', country: 'Germany', latitude: 52.51321, longitude: 13.45371, source: 'nearby' as const };
+  const merged = mergeGatheringVenue(space, [cafe, venue]);
+  expect(merged.found).toEqual([cafe]);
+  expect(merged.gathering).toEqual({ ...space, city: 'Berlin', country: 'Germany' });
+  // An event at the venue (another name) or a namesake further away keeps the map place.
+  const event = { ...space, name: 'Neurodivergent Crafting Night' };
+  expect(mergeGatheringVenue(event, [cafe, venue])).toEqual({ gathering: event, found: [cafe, venue] });
+  const far = { ...space, latitude: 52.5142 };
+  expect(mergeGatheringVenue(far, [cafe, venue]).found).toHaveLength(2);
 });

@@ -752,6 +752,13 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `ConnectFlowTests.testAnEventOrSpaceWithin300MetresIsPreferred`; kit compiled locally
   (`--build-tests`). Parity differences: none (the web now also keeps the nearby event or space
   when map places fail to load, as Apple did).
+- One row per place in the place picker (web and Apple together, 7 Dec 2026): a nearby space that
+  is also a map place (same name within 30 m, e.g. xHain the space and xHain the hackerspace) is
+  listed once, as the space, with the map venue's address, city and country filled in; an event
+  at a venue still keeps the venue. Kit `PrivateProfile.samePlace` / `mergeGatheringVenue` (web
+  `gathering-geo.ts` `samePlace` / `mergeGatheringVenue`), kit test
+  `GatheringSuggestionsTests.testASpaceThatIsAlsoOnTheMapIsListedOnceWithTheMapCity` (compiled with
+  `--build-tests`, unrun); `PlacePicker.swift` only `swiftc -parse`d. Parity differences: none.
 - Message requests written in the regular chat (web `f1c9cbd`, ported 4 Dec 2026;
   docs/specs/message-requests.md): Message on a stranger's profile opens a normal chat
   (`request:<person id>`, built on the device from the sent requests in SocialHubKit

@@ -81,6 +81,30 @@ export function nearestGathering(here: GeoPoint, gatherings: GatheringPlace[], n
   return best;
 }
 
+/** Two entries closer than this with the same name are one place. */
+export const SAME_PLACE_M = 30;
+
+/** The same place: the same name (ignoring case) within 30 m. */
+export function samePlace(a: MeetingPlace, b: MeetingPlace): boolean {
+  if (typeof a.latitude !== "number" || typeof a.longitude !== "number" || typeof b.latitude !== "number" || typeof b.longitude !== "number") return false;
+  return a.name.trim().toLocaleLowerCase() === b.name.trim().toLocaleLowerCase()
+    && metres({ latitude: a.latitude, longitude: a.longitude }, { latitude: b.latitude, longitude: b.longitude }) < SAME_PLACE_M;
+}
+
+/**
+ * A space (or event) is often also on the map under its own name (xHain the space and xHain the
+ * hackerspace): the picker lists it once, as the space or event, filled in with the map venue's
+ * address, city and country, and drops the map duplicate. An event at a venue keeps the venue.
+ */
+export function mergeGatheringVenue<T extends MeetingPlace>(gathering: T | undefined, found: T[]): { gathering?: T; found: T[] } {
+  const venue = gathering ? found.find((place) => samePlace(place, gathering)) : undefined;
+  if (!gathering || !venue) return { gathering, found };
+  return {
+    gathering: { ...gathering, address: gathering.address ?? venue.address, city: gathering.city ?? venue.city, country: gathering.country ?? venue.country },
+    found: found.filter((place) => place !== venue),
+  };
+}
+
 /** Events and spaces as places to pick: the shared place picker prefers one within 300 m. */
 export function gatheringPlaces(items: (EventItem | SpaceItem)[]): GatheringPlace[] {
   return items.map((item) => {

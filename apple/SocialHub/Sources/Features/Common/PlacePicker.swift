@@ -392,8 +392,15 @@ struct PlacePicker: View {
             }.sorted { $0.distance < $1.distance }
             let preferred = history + (gathering.map { [$0] } ?? [])
             do {
-                let found = try await PlaceLookup.nearby(here)
+                var found = try await PlaceLookup.nearby(here)
                 guard open.value else { return }
+                // A space that is also on the map is listed once (as the space, with the map's city).
+                var preferred = preferred
+                if let index = preferred.firstIndex(where: { $0.id.hasPrefix("gathering:") }) {
+                    let merged = PrivateProfile.mergeGatheringVenue(preferred[index].place, into: found.map(\.place))
+                    preferred[index].place = merged.place
+                    if let duplicate = merged.duplicate { found.remove(at: duplicate) }
+                }
                 let places = preferred + found.filter { !seen.contains($0.place.name.lowercased()) }
                 nearby = places
                 nearbyState = .ready
