@@ -225,7 +225,8 @@ struct DemoMenu: View {
                 if signedIn {
                     MenuRow(title: "Link a device", trailing: "") { close(); model.deviceApprovalCode = "" }
                         .accessibilityIdentifier("menu-link-device")
-                    MenuRow(title: "Log out", trailing: "", accent: true) { close(); model.signOutLive() }
+                    // An unprotected account is asked to protect itself first ("Before you sign out").
+                    MenuRow(title: "Log out", trailing: "", accent: true) { close(); model.requestSignOut() }
                         .accessibilityIdentifier("menu-sign-out")
                 }
                 // Strikes are private: only here, never on posts, the profile or the composer.

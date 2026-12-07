@@ -70,17 +70,22 @@ final class PasskeysTests: XCTestCase {
         XCTAssertThrowsError(try WebAuthnJSON.prf(none))
     }
 
-    func testPasskeyLoginUsesOneAssertionForVerificationAndPRF() async throws {
+    func testPasskeyLoginIsDiscoverableWithTwoAssertions() async throws {
         let bridge = FakeBridge(), authorizer = FakeAuthorizer()
         let live = session(bridge)
-        try await live.passkeyLogin(email: "ari@example.org", authorizer)
+        try await live.passkeyLogin(authorizer)
         XCTAssertEqual(live.phase, .signedIn)
-        XCTAssertEqual(authorizer.requests.count, 1)
-        XCTAssertNotNil(authorizer.requests.first?.prfSalt)
-        XCTAssertEqual(bridge.args(of: "passkey_login_options")?["email"], "ari@example.org")
-        XCTAssertNil(bridge.args(of: "passkey_login_discover"))
+        // The first finds the account (no email, no PRF), the second unlocks it with PRF.
+        XCTAssertEqual(authorizer.requests.count, 2)
+        XCTAssertNil(authorizer.requests.first?.prfSalt)
+        XCTAssertEqual(authorizer.requests.first?.allowCredentialIds, [])
+        XCTAssertNotNil(authorizer.requests.last?.prfSalt)
+        XCTAssertEqual(bridge.args(of: "passkey_login_options"), [:])
+        let discover = try XCTUnwrap(bridge.args(of: "passkey_login_discover"))
+        XCTAssertEqual(discover["challenge_id"], "c1")
+        XCTAssertEqual(discover["credential"]["id"], "Cg")
         let finish = try XCTUnwrap(bridge.args(of: "passkey_login_finish"))
-        XCTAssertEqual(finish["challenge_id"], "c1")
+        XCTAssertEqual(finish["challenge_id"], "c2")
         XCTAssertEqual(finish["prf"].string, Data("prf-out".utf8).base64EncodedString())
         XCTAssertEqual(finish["credential"]["id"], "Cg")
     }

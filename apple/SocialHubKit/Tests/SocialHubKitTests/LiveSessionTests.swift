@@ -19,6 +19,12 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
     var readReceiptDefault = false
     /// `chat_send` puts the message into `messages` like the server does (under its `message_id`).
     var echoSends = true
+    /// `password_login` asks for this second step (nil: signed in at once; AccountProtectionTests).
+    var loginStep: String?
+    /// `account_protection` (AccountProtectionTests).
+    var protection: JSONValue = ["second_factor": "email", "authenticator_enrolled": false, "passkeys": 0,
+                                 "recovery_key": false, "created_at": "2026-12-01T10:00:00Z", "has_connections": true,
+                                 "email": "ari@example.org"]
 
     // Server state the tests change between polls.
     var account: JSONValue = ["id": "me1", "username": .null]
@@ -338,8 +344,28 @@ final class FakeBridge: CoreBridge, @unchecked Sendable {
             case "email_code": return ["verification_id": "ver1"]
             case "signup_prepare": return status
             case "passkey_login_options":
-                return ["challenge_id": "c1", "options": ["challenge": "AAEC", "rpId": "example.org", "userVerification": "required",
+                // Discoverable: no allowed credentials, no PRF yet.
+                return ["challenge_id": "c1", "options": ["challenge": "AAEC", "rpId": "example.org", "userVerification": "required"]]
+            case "passkey_login_discover":
+                return ["challenge_id": "c2", "options": ["challenge": "BAUG", "rpId": "example.org", "userVerification": "required",
                         "allowCredentials": [["id": "Cg", "type": "public-key"]], "extensions": ["prf": ["eval": ["first": "c2FsdA"]]]]]
+            case "password_login":
+                if let step = loginStep { return ["step": .string(step)] }
+                signedIn = true; anonymous = false; masterKey = "master-2"
+                return status
+            case "password_login_code":
+                signedIn = true; anonymous = false; masterKey = "master-2"; loginStep = nil
+                return status
+            case "password_login_resend", "second_factor_set", "authenticator_confirm": return [:]
+            case "recover_email_code": return ["verification_id": "rv1"]
+            case "recover":
+                signedIn = true; anonymous = false; masterKey = "master-2"
+                var result = status
+                if case .object(var fields) = result { fields["recovery_key"] = "NEW1-KEY2-ABCD"; result = .object(fields) }
+                return result
+            case "account_protection": return protection
+            case "authenticator_start":
+                return ["secret": "JBSWY3DPEHPK3PXP", "uri": "otpauth://totp/SocialHub:ari%40example.org?secret=JBSWY3DPEHPK3PXP&issuer=SocialHub"]
             case "passkey_register_options":
                 return ["challenge_id": "r1", "options": ["rp": ["name": "SocialHub", "id": "example.org"],
                         "user": ["id": "bWUx", "name": "ari", "displayName": "ari"], "challenge": "BgcI",

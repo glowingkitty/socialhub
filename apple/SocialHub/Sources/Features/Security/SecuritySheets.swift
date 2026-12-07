@@ -1,7 +1,8 @@
 // Settings → Security dialogs (docs/specs/account-security.md): sign a device out, sign out of
 // all other devices, change the password, "Confirm it’s you" (passkey through the OS sheet,
 // authenticator app or an emailed code; the same methods as account deletion) and the new
-// recovery key, shown once.
+// recovery key, shown once with the save flow. Account protection sheets:
+// AccountProtectionViews.swift.
 //
 // Web counterparts: frontend/src/lib/components/SecuritySettings.tsx (SecurityDialogs),
 // frontend/src/lib/components/ReauthDialog.tsx
@@ -19,6 +20,10 @@ struct SecuritySheetLayer: View {
         case .changePassword: ChangePasswordSheet(close: close)
         case .reauth(let action): ReauthSheet(action: action, close: close)
         case .recoveryKey(let key): RecoveryKeySheet(key: key, close: close)
+        case .authenticatorSetup: AuthenticatorSetupSheet(close: close)
+        case .secondFactorOff: TurnOffSecondFactorSheet(close: close)
+        case .protectAccount(let signOut): ProtectAccountSheet(signOut: signOut, close: close)
+        case .protectRecoveryKey(let key): ProtectRecoveryKeySheet(key: key, close: close)
         }
     }
 
@@ -219,39 +224,22 @@ struct ReauthSheet: View {
     }
 }
 
+/// A new recovery key from Settings → Security: shown once, saved with the same flow as the
+/// protect dialog (Passwords, PDF, copy, then the last 4 characters; AccountProtectionViews.swift).
 struct RecoveryKeySheet: View {
+    @Environment(AppModel.self) private var model
     @Environment(\.theme) private var theme
     let key: String
     let close: () -> Void
-    @State private var copied = false
+    @State private var email = ""
 
     var body: some View {
         CompactSheet(label: SecurityCopy.recoveryNewTitle, maxWidth: 480, onClose: close) {
             Text(SecurityCopy.recoveryNewTitle).font(.lexend(20, .bold)).foregroundStyle(theme.ink).accessibilityAddTraits(.isHeader)
-            Text(key)
-                .font(.system(size: 16, weight: .semibold, design: .monospaced))
-                .foregroundStyle(theme.ink)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(12)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(RoundedRectangle(cornerRadius: 12).fill(theme.surface))
-                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(theme.line, lineWidth: 1))
-                .accessibilityLabel("Recovery key")
-                .accessibilityValue(key)
-                .accessibilityIdentifier("security-recovery-key")
-            Text(SecurityCopy.recoveryNewNote).font(.lexend(13.6)).foregroundStyle(theme.muted)
-                .fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 10) {
-                Spacer(minLength: 0)
-                ProfileButton(title: copied ? "Copied" : "Copy", kind: .outline, identifier: "security-recovery-copy") {
-                    copied = Pasteboard.copy(key)
-                }
-                ProfileButton(title: "Done", kind: .primary, identifier: "security-recovery-done", action: close)
-            }
-            .padding(.top, 4)
+            RecoveryKeySaveView(key: key, email: email, onDone: close)
         }
         .accessibilityIdentifier("security-recovery-sheet")
+        .task { email = (try? await model.accountProtection())?.email ?? model.securityAccount?.status?.email ?? "" }
     }
 }
 
@@ -263,6 +251,10 @@ struct SecurityField: View {
     var secure = false
     var numeric = false
     let identifier: String
+    /// The account password (AutoFill offers it) instead of a new one.
+    var currentPassword = false
+    /// Capital letters, no autocorrection (the recovery key's last 4 characters).
+    var characters = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -271,13 +263,15 @@ struct SecurityField: View {
                 if secure {
                     SecureField("", text: $text)
                         #if os(iOS)
-                        .textContentType(.newPassword)
+                        .textContentType(currentPassword ? .password : .newPassword)
                         #endif
                 } else {
                     TextField("", text: $text)
+                        .autocorrectionDisabled(characters)
                         #if os(iOS)
                         .keyboardType(numeric ? .numberPad : .default)
                         .textContentType(numeric ? .oneTimeCode : nil)
+                        .textInputAutocapitalization(characters ? .characters : nil)
                         #endif
                 }
             }

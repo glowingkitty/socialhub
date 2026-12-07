@@ -4,7 +4,7 @@
 // reads. The PRF output stays on this device: it goes only to the core (`prf`), never into the
 // credential JSON (web `credentialJson` leaves `clientExtensionResults` out for the same reason).
 //
-// Web counterpart: frontend/src/lib/backend/real.ts (passkeyLogin, enrollPasskey, credentialJson,
+// Web counterpart: frontend/src/lib/backend/real.ts (passkeyLogin (discoverable, two assertions), enrollPasskey, credentialJson,
 // prfOf, privacy delete with method "passkey").
 import Foundation
 
@@ -131,17 +131,20 @@ public enum WebAuthnJSON {
 }
 
 extension LiveSession {
-    /// One assertion verifies the account and returns the PRF output that unlocks it.
-    public func passkeyLogin(email: String, _ authorizer: PasskeyAuthorizer) async throws {
+    /// Discoverable passkey login (docs/specs/login.md): no email, so nothing says whether an
+    /// address has an account. The first assertion finds the account, the second gets the PRF
+    /// output that unlocks it (web `passkeyLogin`).
+    public func passkeyLogin(_ authorizer: PasskeyAuthorizer) async throws {
         await start()
-        let start = try await call("passkey_login_options", ["email": .string(email.trimmingCharacters(in: .whitespacesAndNewlines))])
-        let assertion = try await authorizer.assert(try WebAuthnJSON.request(start["options"]))
-        adopt(CoreStatus(try await call("passkey_login_finish", [
-            "challenge_id": start["challenge_id"], "credential": WebAuthnJSON.credential(assertion),
+        let start = try await call("passkey_login_options", [:])
+        let found = try await authorizer.assert(try WebAuthnJSON.request(start["options"]))
+        let next = try await call("passkey_login_discover", ["challenge_id": start["challenge_id"],
+                                                             "credential": WebAuthnJSON.credential(found)])
+        let assertion = try await authorizer.assert(try WebAuthnJSON.request(next["options"]))
+        await didLogIn(CoreStatus(try await call("passkey_login_finish", [
+            "challenge_id": next["challenge_id"], "credential": WebAuthnJSON.credential(assertion),
             "prf": .string(try WebAuthnJSON.prf(assertion)),
         ])))
-        if isSignedIn { newDeviceSignIn = true }
-        _ = try? await refreshChats()
     }
 
     /// Adds a passkey to the signed-in account (web `enrollPasskey`): create, then one assertion

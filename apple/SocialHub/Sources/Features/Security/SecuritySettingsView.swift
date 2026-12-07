@@ -1,9 +1,10 @@
-// Settings → Security (docs/specs/account-security.md "UI"): Devices, Password and passkeys,
-// Recovery key, Security alerts and App lock, with the same copy as the web. Accounts read the
+// Settings → Security (docs/specs/account-security.md "UI"): Account protection, Devices, Password
+// and passkeys, Login on a new device, Recovery key, Security alerts and App lock, with the same copy as the web. Accounts read the
 // live core; guests see App lock and a note; the fixture demo shows two sample devices and acts
 // locally. Dialogs are in SecuritySheets.swift, actions in AppModel+Security.swift.
 //
 // Web counterparts: frontend/src/lib/components/SecuritySettings.tsx, SecuritySettings.css,
+// frontend/src/lib/components/AccountProtection.tsx (ProtectionSummary, SecondFactorChoice),
 // frontend/tests/flows/security-settings.spec.ts
 import SwiftUI
 import SocialHubKit
@@ -13,6 +14,7 @@ struct SecuritySettingsView: View {
     @Environment(\.theme) private var theme
     @State private var devices: [SecurityDevice]?
     @State private var recovery: RecoveryStatus?
+    @State private var protection: AccountProtection?
     @State private var error = ""
 
     private var hasAccountSections: Bool { model.securityAccount != nil || model.securityDemo }
@@ -20,8 +22,10 @@ struct SecuritySettingsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if hasAccountSections {
+                protectionSection
                 devicesSection
                 passwordSection
+                SecondFactorChoiceView(protection: protection, error: $error)
                 recoverySection
                 alertsSection
             } else {
@@ -42,6 +46,7 @@ struct SecuritySettingsView: View {
         do {
             devices = try await model.securityDevices()
             recovery = try await model.recoveryStatus()
+            protection = try await model.accountProtection()
             error = ""
         } catch {
             self.error = CoreErrors.message(error, fallback: "Couldn’t load your devices.")
@@ -63,10 +68,19 @@ struct SecuritySettingsView: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    // MARK: Account protection
+
+    @ViewBuilder private var protectionSection: some View {
+        heading(ProtectionCopy.title, first: true)
+        if let protection {
+            ProtectionSummaryView(protection: protection)
+        }
+    }
+
     // MARK: Devices
 
     @ViewBuilder private var devicesSection: some View {
-        heading(SecurityCopy.devicesTitle, first: true)
+        heading(SecurityCopy.devicesTitle)
         note(SecurityCopy.devicesNote)
         if let devices {
             VStack(spacing: 0) {

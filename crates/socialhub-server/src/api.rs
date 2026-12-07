@@ -670,7 +670,8 @@ async fn challenge(
         return Err(ApiError::invalid("invalid_request"));
     }
     let email = d.email.trim().to_lowercase();
-    rate(&s, &crate::security::email_key(&email), 20).await?;
+    // Its own counter: sharing the email-code one let session renewals use up the 5 codes.
+    rate(&s, &format!("challenge:{}", crate::security::email_key(&email)), 20).await?;
     let a = sqlx::query_as::<_, Account>("SELECT * FROM accounts WHERE email=$1")
         .bind(email)
         .fetch_optional(&s.pool)

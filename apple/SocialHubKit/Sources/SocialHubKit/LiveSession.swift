@@ -1744,7 +1744,8 @@ public final class LiveSession {
         setUsername(name)
     }
 
-    /// Password + authenticator code login on this device.
+    /// Password + authenticator code in one step (the core's older `authenticator_login`). The app
+    /// uses `passwordLogin` / `passwordLoginCode` (AccountProtection.swift); tests sign in with this.
     public func logIn(email: String, password: String, code: String) async throws {
         await start()
         adopt(CoreStatus(try await call("authenticator_login", [

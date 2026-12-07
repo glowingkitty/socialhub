@@ -1,9 +1,12 @@
 // Settings → Security actions (docs/specs/account-security.md): the device list, remote
 // sign-out, and the changes that need a recent "Confirm it’s you" (password, recovery key,
-// passkeys). A change that answers `reauthentication_required` opens the re-auth sheet, which
+// passkeys, the second step), account protection (the status, the authenticator setup and the
+// "Protect your account" card and sign-out ask). A change that answers `reauthentication_required` opens the re-auth sheet, which
 // runs the same change again once confirmed. The fixture demo acts locally.
 //
-// Web counterparts: frontend/src/lib/components/SecuritySettings.tsx, frontend/src/lib/backend/real.ts
+// Web counterparts: frontend/src/lib/components/SecuritySettings.tsx, frontend/src/lib/backend/real.ts,
+// frontend/src/lib/components/AccountProtection.tsx, frontend/src/lib/protect-account.ts,
+// frontend/src/lib/demo-security.ts, frontend/src/lib/backend/AccountGate.tsx (AccountSheet sign out)
 import Foundation
 import SocialHubKit
 
@@ -13,6 +16,11 @@ enum SecurityAction: Equatable {
     case createRecoveryKey
     case removeRecoveryKey
     case addPasskey
+    /// "Login on a new device": `off` needs the password (and a recent "Confirm it’s you").
+    case setSecondFactor(SecondFactor, password: String?)
+    /// From the "Protect your account" dialog (the same changes, its own wording after).
+    case protectWithPasskey
+    case protectWithRecoveryKey
 }
 
 /// The dialogs of Settings → Security (shown over the settings menu).
@@ -22,6 +30,12 @@ enum SecuritySheetKind: Equatable, Identifiable {
     case changePassword
     case reauth(SecurityAction)
     case recoveryKey(String)
+    case authenticatorSetup
+    case secondFactorOff
+    /// "Protect your account"; `signOut`: asked before signing out of an unprotected account.
+    case protectAccount(signOut: Bool)
+    /// A recovery key made from the protect dialog ("Your recovery key").
+    case protectRecoveryKey(String)
 
     var id: String {
         switch self {
@@ -30,6 +44,10 @@ enum SecuritySheetKind: Equatable, Identifiable {
         case .changePassword: "change-password"
         case .reauth: "reauth"
         case .recoveryKey: "recovery-key"
+        case .authenticatorSetup: "authenticator-setup"
+        case .secondFactorOff: "second-factor-off"
+        case .protectAccount(let signOut): signOut ? "protect-account-sign-out" : "protect-account"
+        case .protectRecoveryKey: "protect-recovery-key"
         }
     }
 }
@@ -121,12 +139,23 @@ extension AppModel {
                     try await live.enrollPasskey(SystemPasskeys())
                     securitySheet = nil
                     notify("Passkey added. You can log in with it now.")
+                case .setSecondFactor(let method, let password):
+                    try await live.setSecondFactor(method, password: password)
+                    securitySheet = nil
+                    notify(method == .off ? ProtectionCopy.offDone : ProtectionCopy.onDone)
+                case .protectWithPasskey:
+                    try await live.enrollPasskey(SystemPasskeys())
+                    securitySheet = nil
+                    protectAsk = nil
+                    notify(ProtectAccountPolicy.passkeyAdded)
+                case .protectWithRecoveryKey:
+                    securitySheet = .protectRecoveryKey(try await live.createRecoveryKey())
                 }
-            } else if Date() > demoReauthUntil {
+            } else if Self.demoNeedsReauth(action), Date() > demoReauthUntil {
                 securitySheet = .reauth(action)
                 return nil
             } else {
-                runDemoSecurity(action)
+                try runDemoSecurity(action)
             }
             securityRevision += 1
             return nil
@@ -136,11 +165,20 @@ extension AppModel {
                 return nil
             }
             if action == .addPasskey { return CoreErrors.accountMessage(error) }
-            return SecurityCopy.friendly(error)
+            switch action {
+            case .setSecondFactor, .protectWithPasskey, .protectWithRecoveryKey: return ProtectionCopy.errorText(error)
+            default: return SecurityCopy.friendly(error)
+            }
         }
     }
 
-    private func runDemoSecurity(_ action: SecurityAction) {
+    /// The web demo asks "Confirm it’s you" for these (demo-security.ts `confirmed()`).
+    private static func demoNeedsReauth(_ action: SecurityAction) -> Bool {
+        if case .setSecondFactor(let method, _) = action { return method == .off }
+        return true
+    }
+
+    private func runDemoSecurity(_ action: SecurityAction) throws {
         switch action {
         case .changePassword:
             securitySheet = nil
@@ -153,8 +191,92 @@ extension AppModel {
             securitySheet = nil
             notify("Recovery key removed.")
         case .addPasskey:
+            demoPasskeys += 1
             securitySheet = nil
             notify("Passkey added. You can log in with it now.")
+        case .setSecondFactor(let method, let password):
+            if method == .off, (password ?? "").count < 12 { throw CoreError("wrong_password") }
+            if method == .authenticator, !demoAuthenticator { throw CoreError("409: authenticator_not_enrolled") }
+            demoSecondFactor = method
+            securitySheet = nil
+            notify(method == .off ? ProtectionCopy.offDone : ProtectionCopy.onDone)
+        case .protectWithPasskey:
+            demoPasskeys += 1
+            securitySheet = nil
+            protectAsk = nil
+            notify(ProtectAccountPolicy.passkeyAdded)
+        case .protectWithRecoveryKey:
+            demoRecoveryKey = true
+            securitySheet = .protectRecoveryKey(Self.sampleRecoveryKey())
+        }
+    }
+
+    // MARK: Account protection
+
+    /// The fixture demo's account protection (web demo-security.ts).
+    private var demoProtection: AccountProtection {
+        AccountProtection(secondFactor: demoSecondFactor, authenticatorEnrolled: demoAuthenticator, passkeys: demoPasskeys,
+                          recoveryKey: demoRecoveryKey, createdAt: Date().addingTimeInterval(-12 * 86_400),
+                          hasConnections: true, email: "you@example.org")
+    }
+
+    func accountProtection() async throws -> AccountProtection? {
+        if let live = securityAccount { return try await live.accountProtection() }
+        return securityDemo ? demoProtection : nil
+    }
+
+    /// The setup key and `otpauth://` URI for the authenticator QR code.
+    func startAuthenticator() async throws -> (secret: String, uri: String) {
+        if let live = securityAccount { return try await live.startAuthenticator() }
+        demoAuthenticatorPending = true
+        // A sample setup key (not a real account secret), as in the web demo.
+        let secret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP"
+        return (secret, "otpauth://totp/SocialHub:you%40example.org?secret=\(secret)&issuer=SocialHub&algorithm=SHA1&digits=6&period=30")
+    }
+
+    func confirmAuthenticator(_ code: String) async throws {
+        if let live = securityAccount { return try await live.confirmAuthenticator(code) }
+        guard demoAuthenticatorPending, LoginCopy.isCode(code) else { throw CoreError("403: invalid_authenticator_code") }
+        demoAuthenticator = true
+        demoAuthenticatorPending = false
+    }
+
+    /// Whether the card may show: real accounts only (web `ProtectAccountHost`); UI tests keep
+    /// it away unless they ask for it with `-SHProtectCard` (which also allows the demo).
+    private var protectCardAllowed: Bool {
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-SHUITest") { return arguments.contains("-SHProtectCard") }
+        return securityAccount != nil
+    }
+
+    /// Checks whether to show the "Protect your account" card (on start, then every 10 minutes).
+    func refreshProtectAsk(now: Date = Date()) async {
+        guard protectCardAllowed, let protection = try? await accountProtection() else {
+            protectAsk = nil
+            return
+        }
+        let email = protection.email ?? ""
+        protectEmail = email
+        protectAsk = ProtectAccountPolicy.ask(protection, ProtectAccountPolicy.load(email), now: now)
+    }
+
+    /// "Not now" (or closing the dialog): the first time starts the 7-day wait, the reminder ends it.
+    func dismissProtectCard() {
+        guard protectAsk != nil else { return }
+        ProtectAccountPolicy.save(protectEmail, ProtectAccountPolicy.dismissed(ProtectAccountPolicy.load(protectEmail), protectAsk))
+        protectAsk = nil
+    }
+
+    /// Log out, but first offer to protect an account without a passkey or recovery key (web
+    /// AccountSheet "Before you sign out").
+    func requestSignOut() {
+        guard let live = securityAccount else { return signOutLive() }
+        Task {
+            if let protection = try? await live.accountProtection(), !protection.isProtected {
+                securitySheet = .protectAccount(signOut: true)
+            } else {
+                signOutLive()
+            }
         }
     }
 

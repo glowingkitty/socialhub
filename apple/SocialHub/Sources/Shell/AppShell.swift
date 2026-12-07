@@ -446,6 +446,11 @@ struct AppShell: View {
                 NotificationAskLayer()
                     .padding(.top, 8)
                     .zIndex(21)
+                // "Protect your account" (Features/Security/AccountProtectionViews.swift): same place,
+                // only while no notification card is up.
+                ProtectAccountLayer()
+                    .padding(.top, 8)
+                    .zIndex(21)
             }
             .environment(\.postViewportHeight, proxy.size.height)
             .environment(\.screenLayout, screen)

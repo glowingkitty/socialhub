@@ -1,10 +1,12 @@
 // Live account forms of the compact account sheet: Sign up (email code, then the code, username
-// with availability check and suggestions, password) and Log in (email, password, authenticator
-// code, or a passkey through the OS passkey sheet). Every step is a core op through
+// with availability check and suggestions, password), Log in (a passkey through the OS passkey
+// sheet without an email, or email + password, then the email or authenticator code only when
+// the password was right) and the recovery-key login (a new password, then the new key saved). Every step is a core op through
 // `LiveSession`; errors show the web's sentences.
 //
-// Web counterparts: frontend/src/lib/backend/AccountGate.tsx (SignUp, LogIn, UsernameField,
-// useUsernameCheck, message), AccountGate.css
+// Web counterparts: frontend/src/lib/backend/AccountGate.tsx (SignUp, LogIn, Recover, UsernameField,
+// useUsernameCheck, message), AccountGate.css, frontend/src/lib/components/AccountProtection.tsx
+// (RecoveryKeySave)
 import SwiftUI
 import SocialHubKit
 #if canImport(UIKit)
@@ -14,10 +16,13 @@ import UIKit
 /// What a field holds (iOS text content type for AutoFill).
 enum AccountFieldKind {
     case email, username, password, newPassword, code
+    /// A recovery key: no AutoFill, capital letters.
+    case key
 
     #if os(iOS)
-    var contentType: UITextContentType {
+    var contentType: UITextContentType? {
         switch self {
+        case .key: nil
         case .email: .emailAddress
         case .username: .username
         case .password: .password
@@ -55,7 +60,7 @@ struct AccountField: View {
             .autocorrectionDisabled()
             .disabled(readOnly)
             #if os(iOS)
-            .textInputAutocapitalization(.never)
+            .textInputAutocapitalization(kind == .key ? .characters : .never)
             .textContentType(kind.contentType)
             .keyboardType(numeric ? .numberPad : .default)
             #endif
@@ -171,12 +176,18 @@ struct LiveSignupForm: View {
 
 }
 
+/// Log in (docs/specs/login.md): a passkey (no email needed), or email + password. The password
+/// field is always there; the second step (email code or authenticator) appears only after a
+/// correct password, so the form never shows whether an address has an account.
 struct LiveLoginForm: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
     let done: () -> Void
     @State private var email = ""
     @State private var password = ""
+    @State private var step: PasswordLoginStep?
     @State private var code = ""
+    @State private var recovering = false
     @State private var busy = false
     @State private var error = ""
 
@@ -184,24 +195,19 @@ struct LiveLoginForm: View {
     @State private var passkeyWindow = PasskeyWindowSource()
     #endif
 
-    private var byEmail: Bool { email.trimmingCharacters(in: .whitespaces).contains("@") }
-    private var ready: Bool { byEmail && !password.isEmpty && code.count == 6 && code.allSatisfy(\.isNumber) }
+    private var codeBinding: Binding<String> {
+        Binding(get: { code }, set: { code = String($0.filter(\.isNumber).prefix(6)) })
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            AccountField(label: "Email", text: $email, identifier: "login-email", kind: .email)
-            ProfileButton(title: "Log in with a passkey", kind: .primary, identifier: "login-passkey", fillsRow: true, action: passkey)
-                .disabled(busy || !byEmail)
-                .opacity(busy || !byEmail ? 0.6 : 1)
-            if byEmail {
-                AccountField(label: "Password", text: $password, secure: true, identifier: "login-password", kind: .password)
-                AccountField(label: "Authenticator code", text: Binding(get: { code }, set: { code = String($0.filter(\.isNumber).prefix(6)) }),
-                             identifier: "login-code", numeric: true, kind: .code)
-                ProfileButton(title: "Log in with password", kind: .outline, identifier: "login-submit", fillsRow: true, action: submit)
-                    .disabled(busy || !ready)
-                    .opacity(busy || !ready ? 0.6 : 1)
+        Group {
+            if recovering {
+                LiveRecoverForm(initialEmail: email, done: done, back: { recovering = false })
+            } else if let step {
+                stepForm(step)
+            } else {
+                credentialsForm
             }
-            AccountError(text: error)
         }
         #if canImport(UIKit)
         .background {
@@ -212,46 +218,222 @@ struct LiveLoginForm: View {
         #endif
     }
 
-    private func passkey() {
-        guard let live = model.guest.live, !busy, byEmail else { return }
-        let accountEmail = email
-        #if canImport(UIKit)
-        let authorizer = passkeyWindow.begin()
-        #else
-        let authorizer = SystemPasskeys()
-        #endif
+    private var credentialsForm: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            ProfileButton(title: LoginCopy.passkey, kind: .primary, identifier: "login-passkey", fillsRow: true, action: passkey)
+                .disabled(busy)
+                .opacity(busy ? 0.6 : 1)
+            HStack(spacing: 10) {
+                Rectangle().fill(theme.line).frame(height: 1)
+                Text(LoginCopy.or).font(.lexend(12.8)).foregroundStyle(theme.muted)
+                Rectangle().fill(theme.line).frame(height: 1)
+            }
+            .accessibilityHidden(true)
+            AccountField(label: LoginCopy.email, text: $email, identifier: "login-email", kind: .email)
+            AccountField(label: LoginCopy.password, text: $password, secure: true, identifier: "login-password", kind: .password)
+            let ready = !email.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
+            ProfileButton(title: busy ? LoginCopy.loggingIn : LoginCopy.withPassword, kind: .outline, identifier: "login-submit",
+                          fillsRow: true, action: submit)
+                .disabled(busy || !ready)
+                .opacity(busy || !ready ? 0.6 : 1)
+            TextLink(title: LoginCopy.forgot) { error = ""; recovering = true }
+                .accessibilityIdentifier("login-forgot")
+            AccountError(text: error)
+        }
+    }
+
+    private func stepForm(_ step: PasswordLoginStep) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(step == .emailCode ? LoginCopy.emailCodeNote(email.trimmingCharacters(in: .whitespacesAndNewlines))
+                                    : LoginCopy.authenticatorNote)
+                .font(.lexend(13.6)).foregroundStyle(theme.muted)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("login-step-note")
+            AccountField(label: step == .emailCode ? LoginCopy.emailCodeLabel : LoginCopy.authenticatorLabel,
+                         text: codeBinding, identifier: "login-code", numeric: true, kind: .code)
+            ProfileButton(title: LoginCopy.logIn, kind: .primary, identifier: "login-code-submit", fillsRow: true, action: submitCode)
+                .disabled(busy || code.count != 6)
+                .opacity(busy || code.count != 6 ? 0.6 : 1)
+            if step == .emailCode {
+                ProfileButton(title: LoginCopy.resend, kind: .outline, identifier: "login-resend", fillsRow: true, action: resend)
+                    .disabled(busy)
+            }
+            TextLink(title: LoginCopy.startOver) {
+                self.step = nil
+                code = ""
+                error = ""
+            }
+            .accessibilityIdentifier("login-start-over")
+            if step == .authenticator {
+                TextLink(title: LoginCopy.lostAuthenticator) { error = ""; recovering = true }
+                    .accessibilityIdentifier("login-lost-authenticator")
+            }
+            AccountError(text: error)
+        }
+    }
+
+    private func run(_ task: @escaping (LiveSession) async throws -> Void) {
+        guard let live = model.guest.live, !busy else { return }
         busy = true
         error = ""
         Task {
             defer { busy = false }
             do {
-                try await live.passkeyLogin(email: accountEmail, authorizer)
-                model.mirrorLive()
-                model.notify("You’re logged in.")
-                done()
+                try await task(live)
             } catch {
                 self.error = (error as? PasskeySystemFailure)?.errorDescription ?? CoreErrors.accountMessage(error)
             }
         }
     }
 
+    private func loggedIn() {
+        model.mirrorLive()
+        model.notify(LoginCopy.loggedIn)
+        done()
+    }
+
+    private func passkey() {
+        #if canImport(UIKit)
+        let authorizer = passkeyWindow.begin()
+        #else
+        let authorizer = SystemPasskeys()
+        #endif
+        run { live in
+            try await live.passkeyLogin(authorizer)
+            loggedIn()
+        }
+    }
+
     private func submit() {
-        guard let live = model.guest.live, ready, !busy else { return }
+        guard LoginCopy.emailLooksValid(email) else {
+            error = LoginCopy.invalidEmail
+            return
+        }
+        guard !password.isEmpty else { return }
+        let address = email, secret = password
+        run { live in
+            if let next = try await live.passwordLogin(email: address, password: secret) {
+                step = next
+                code = ""
+            } else {
+                loggedIn()
+            }
+        }
+    }
+
+    private func submitCode() {
+        guard LoginCopy.isCode(code) else { return }
+        let value = code
+        run { live in
+            try await live.passwordLoginCode(value)
+            loggedIn()
+        }
+    }
+
+    private func resend() {
+        run { live in
+            try await live.passwordLoginResend()
+            model.notify(LoginCopy.resent)
+        }
+    }
+}
+
+/// Forgotten password with the recovery key: email → code → key + new password, then the new
+/// key is shown once with the save flow (web AccountGate `Recover`). The code is only sent when
+/// the address has a recovery key; the screen reads the same either way.
+struct LiveRecoverForm: View {
+    @Environment(AppModel.self) private var model
+    @Environment(\.theme) private var theme
+    let initialEmail: String
+    let done: () -> Void
+    let back: () -> Void
+    @State private var email = ""
+    @State private var verification = ""
+    @State private var code = ""
+    @State private var key = ""
+    @State private var password = ""
+    @State private var repeated = ""
+    @State private var recovered: RecoveredAccount?
+    @State private var busy = false
+    @State private var error = ""
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let recovered {
+                Text(LoginCopy.newKeyNote)
+                    .font(.lexend(13.6)).foregroundStyle(theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                RecoveryKeySaveView(key: recovered.recoveryKey, email: email.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                    finish(recovered)
+                }
+            } else {
+                Text(verification.isEmpty ? LoginCopy.recoverIntro
+                                          : LoginCopy.recoverSent(email.trimmingCharacters(in: .whitespacesAndNewlines)))
+                    .font(.lexend(13.6)).foregroundStyle(theme.muted)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("recover-note")
+                AccountField(label: LoginCopy.email, text: $email, identifier: "recover-email", readOnly: !verification.isEmpty, kind: .email)
+                if verification.isEmpty {
+                    ProfileButton(title: LoginCopy.sendCode, kind: .primary, identifier: "recover-send-code", fillsRow: true, action: submit)
+                        .disabled(busy || email.trimmingCharacters(in: .whitespaces).isEmpty)
+                        .opacity(busy || email.trimmingCharacters(in: .whitespaces).isEmpty ? 0.6 : 1)
+                } else {
+                    AccountField(label: LoginCopy.emailCodeLabel,
+                                 text: Binding(get: { code }, set: { code = String($0.filter(\.isNumber).prefix(6)) }),
+                                 identifier: "recover-code", numeric: true, kind: .code)
+                    AccountField(label: LoginCopy.recoveryKey, text: $key, identifier: "recover-key", kind: .key)
+                    AccountField(label: LoginCopy.newPassword, text: $password, secure: true, identifier: "recover-password", kind: .newPassword)
+                    AccountField(label: LoginCopy.repeatPassword, text: $repeated, secure: true, identifier: "recover-repeat", kind: .newPassword)
+                    let ready = code.count == 6 && !key.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
+                    ProfileButton(title: LoginCopy.recover, kind: .primary, identifier: "recover-submit", fillsRow: true, action: submit)
+                        .disabled(busy || !ready)
+                        .opacity(busy || !ready ? 0.6 : 1)
+                }
+                TextLink(title: LoginCopy.backToLogIn, action: back)
+                    .accessibilityIdentifier("recover-back")
+                AccountError(text: error)
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("recover-form")
+        .onAppear { if email.isEmpty { email = initialEmail } }
+    }
+
+    private func submit() {
+        guard let live = model.guest.live, !busy else { return }
+        let address = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        if verification.isEmpty {
+            guard LoginCopy.emailLooksValid(address) else { error = LoginCopy.invalidEmail; return }
+        } else if let problem = SecurityCopy.passwordProblem(password, repeated: repeated) {
+            error = problem
+            return
+        }
         busy = true
         error = ""
         Task {
             defer { busy = false }
             do {
-                try await live.logIn(email: email, password: password, code: code)
-                model.mirrorLive()
-                model.notify("You’re logged in.")
-                done()
+                if verification.isEmpty {
+                    verification = try await live.recoverEmailCode(address)
+                } else {
+                    recovered = try await live.recover(email: address, verificationId: verification, code: code,
+                                                       recoveryKey: key, password: password)
+                }
             } catch {
                 self.error = CoreErrors.accountMessage(error)
             }
         }
     }
 
+    private func finish(_ recovered: RecoveredAccount) {
+        guard let live = model.guest.live else { return }
+        Task {
+            await live.finishRecovery(recovered)
+            model.mirrorLive()
+            model.notify(LoginCopy.loggedIn)
+            done()
+        }
+    }
 }
 
 #if canImport(UIKit)

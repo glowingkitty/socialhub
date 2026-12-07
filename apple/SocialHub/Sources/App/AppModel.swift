@@ -180,6 +180,16 @@ final class AppModel: DemoStateHolder {
     /// Fixture demo: the sample devices of Settings → Security (signing one out acts locally).
     var demoSecurityDevices = SecurityCopy.demoDevices()
     var demoRecoveryKey = false
+    /// Fixture demo account protection (web demo-security.ts): passkeys added, the second step,
+    /// and an authenticator set up (pending between "start" and "confirm").
+    var demoPasskeys = 0
+    var demoSecondFactor: SecondFactor = .email
+    var demoAuthenticator = false
+    var demoAuthenticatorPending = false
+    /// The "Protect your account" card (Features/Security/AccountProtectionViews.swift): shown
+    /// when `ProtectAccountPolicy.ask` says so, for this account email.
+    var protectAsk: ProtectAccountPolicy.Ask?
+    var protectEmail = ""
     /// The fixture demo asks "Confirm it’s you" once, like the web demo; then 10 minutes without.
     var demoReauthUntil = Date.distantPast
     /// Bumped after a security change so Settings → Security reloads.
