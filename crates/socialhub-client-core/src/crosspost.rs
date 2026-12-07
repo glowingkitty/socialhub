@@ -592,6 +592,7 @@ impl<T: Transport> Client<T> {
         };
         let pending = self.get("/crossposts/pending")?;
         let mut sent = Vec::new();
+        let mut results = serde_json::Map::new();
         for id in pending["post_ids"]
             .as_array()
             .into_iter()
@@ -599,19 +600,17 @@ impl<T: Transport> Client<T> {
             .take(20)
         {
             let Some(id) = id.as_str() else { continue };
-            if self
-                .with_key(
-                    &key,
-                    "POST",
-                    &format!("/posts/{id}/crossposts/send"),
-                    json!({}),
-                )
-                .is_ok()
-            {
+            if let Ok(result) = self.with_key(
+                &key,
+                "POST",
+                &format!("/posts/{id}/crossposts/send"),
+                json!({"pending_only": true}),
+            ) {
                 sent.push(id.to_owned());
+                results.insert(id.to_owned(), result["crossposts"].clone());
             }
         }
-        Ok(json!({"sent": sent}))
+        Ok(json!({"sent": sent, "results": results}))
     }
 
     /// The author's cross-posts of one post.

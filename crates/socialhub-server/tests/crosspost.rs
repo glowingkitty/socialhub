@@ -132,6 +132,11 @@ fn answer(request: &Seen, log: &[Seen]) -> (&'static str, String) {
             {"id":"c_pin","name":"pins","displayName":"Pins","service":"pinterest","type":"profile","avatar":"","isDisconnected":false,"isLocked":false,"isQueuePaused":false,"organizationId":"org1","metadata":{}}
         ]}}).to_string());
     }
+    if query.contains("GetPost") {
+        return ("200 OK", json!({"data":{"post":{
+            "id":body["variables"]["id"],"status":"error","error":{"message":"The destination refused this video."}
+        }}}).to_string());
+    }
     if query.contains("createPost") {
         let input = &body["variables"]["input"];
         let channel = input["channelId"].as_str().unwrap_or("");
@@ -348,7 +353,14 @@ fn a_public_post_goes_to_the_chosen_buffer_channels_and_the_key_stays_private() 
     ));
     assert_eq!(alice.crosspost_resume().unwrap()["sent"], json!([held]));
     let rows = alice.crossposts(&held).unwrap();
-    assert_eq!(row(&rows, "c_masto")["status"], "sent");
+    assert_eq!(row(&rows, "c_masto")["status"], "queued");
+    s.sql(&format!(
+        "UPDATE crossposts SET updated_at=now()-interval '2 minutes' WHERE post_id='{held}'"
+    ));
+    let checked = alice.crosspost_resume().unwrap();
+    let failure = &checked["results"][&held][0];
+    assert_eq!(failure["status"], "failed");
+    assert_eq!(failure["message"], "The destination refused this video.");
     assert_eq!(api.posts().last().unwrap()["mode"], "shareNow");
 
     // The server never kept the key: not in the cross-post rows nor anywhere they point to.

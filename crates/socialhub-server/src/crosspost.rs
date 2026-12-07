@@ -181,17 +181,18 @@ impl Buffer {
                 .and_then(|v| v.to_str().ok())
                 .ok_or_else(|| UNREACHABLE.to_owned())?
                 .to_owned();
-            let url = if location.starts_with("http") {
-                location
-            } else {
-                format!("{}/{}", self.uploads, location.trim_start_matches('/'))
-            };
+            let base = reqwest::Url::parse(&format!("{}/", self.uploads))
+                .map_err(|_| UNAVAILABLE.to_owned())?;
+            let url = base.join(&location).map_err(|_| UNAVAILABLE.to_owned())?;
+            if base.origin() != url.origin() {
+                return Err(UNAVAILABLE.into());
+            }
             let mut offset = 0;
             loop {
                 let end = (offset + PART).min(bytes.len());
                 response = self
                     .http
-                    .patch(&url)
+                    .patch(url.clone())
                     .bearer_auth(&self.key)
                     .header("Tus-Resumable", "1.0.0")
                     .header("Upload-Offset", offset.to_string())
@@ -240,8 +241,10 @@ impl Buffer {
             .filter(|id| !id.is_empty() && id.len() <= 80)
             .ok_or_else(|| UNAVAILABLE.to_owned())?
             .to_owned();
-        if asset["status"] == "processing" {
-            self.ready(organization, &id).await?;
+        match asset["status"].as_str() {
+            Some("ready") => {}
+            Some("processing") => self.ready(organization, &id).await?,
+            _ => return Err("Buffer couldn’t process this file. Try again.".into()),
         }
         Ok(id)
     }
@@ -389,6 +392,7 @@ struct Row {
     mode: String,
     status: String,
     message: Option<String>,
+    remote_id: Option<String>,
     remote_url: Option<String>,
     due_at: Option<chrono::DateTime<chrono::Utc>>,
     updated_at: chrono::DateTime<chrono::Utc>,
@@ -402,7 +406,7 @@ impl Row {
         })
     }
 }
-const COLUMNS: &str = "channel_id, organization_id, service, label, notification, mode, status, message, remote_url, due_at, updated_at";
+const COLUMNS: &str = "channel_id, organization_id, service, label, notification, mode, status, message, remote_id, remote_url, due_at, updated_at";
 
 /// The author's cross-posts of one post (empty for anyone else).
 pub async fn rows(c: &mut PgConnection, post: &str, author: &str) -> Result<Vec<Value>> {
@@ -542,6 +546,8 @@ struct Send {
     /// Only these channels (a retry); all waiting ones when empty.
     #[serde(default)]
     channels: Vec<String>,
+    #[serde(default)]
+    pending_only: bool,
 }
 
 /// One post's media as Buffer takes it.
@@ -630,17 +636,23 @@ async fn send(
         ));
     }
     crate::security::rate(&s, &format!("buffer-send:{}", account.id), 30).await?;
+    let buffer = Buffer::new(&s, key)?;
+    if body.pending_only {
+        refresh_delivery(&mut c, &buffer, &id, &account.id).await?;
+    }
     // Claim the rows, so two devices never send the same post twice.
     let claimed: Vec<Row> = sqlx::query_as(&format!(
         "UPDATE crossposts SET status='sending', attempts=attempts+1, message=NULL, updated_at=now()
          WHERE post_id=$1 AND author_id=$2
-           AND (status IN ('pending','failed') OR (status='sending' AND updated_at < now() - interval '10 minutes'))
+           AND (status='pending' OR (status='failed' AND NOT $4)
+                OR (status='sending' AND updated_at < now() - interval '10 minutes'))
            AND (cardinality($3::text[]) = 0 OR channel_id = ANY($3::text[]))
          RETURNING {COLUMNS}"
     ))
     .bind(&id)
     .bind(&account.id)
     .bind(&only)
+    .bind(body.pending_only)
     .fetch_all(&mut *c)
     .await?;
     if claimed.is_empty() {
@@ -649,7 +661,6 @@ async fn send(
         ));
     }
     drop(c);
-    let buffer = Buffer::new(&s, key)?;
     let text = post.payload["text"].as_str().unwrap_or("").to_owned();
     let mut results: BTreeMap<String, Outcome> = BTreeMap::new();
     match post_media(&s, &post.payload).await {
@@ -732,7 +743,7 @@ impl Outcome {
     }
 }
 
-const CREATE_POST: &str = "mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id status dueAt externalLink } } ... on MutationError { message } } }";
+const CREATE_POST: &str = "mutation CreatePost($input: CreatePostInput!) { createPost(input: $input) { ... on PostActionSuccess { post { id status dueAt externalLink error { message } } } ... on MutationError { message } } }";
 
 /// Create one Buffer post for one channel.
 async fn create_post(buffer: &Buffer, row: &Row, text: &str, assets: &[(bool, String)]) -> Outcome {
@@ -756,32 +767,8 @@ async fn create_post(buffer: &Buffer, row: &Row, text: &str, assets: &[(bool, St
         Err(error) => return Outcome::failed(failure_text(&error)),
     };
     let result = &data["createPost"];
-    if let Some(post) = result["post"].as_object() {
-        let due_at = post
-            .get("dueAt")
-            .and_then(Value::as_str)
-            .and_then(|d| chrono::DateTime::parse_from_rfc3339(d).ok())
-            .map(|d| d.with_timezone(&chrono::Utc));
-        let status = match post.get("status").and_then(Value::as_str) {
-            Some("sent") | Some("sending") => "sent",
-            _ if row.mode == "now" => "sent",
-            _ => "queued",
-        };
-        return Outcome {
-            status,
-            message: None,
-            remote_id: post
-                .get("id")
-                .and_then(Value::as_str)
-                .filter(|i| i.len() <= 80)
-                .map(str::to_owned),
-            url: post
-                .get("externalLink")
-                .and_then(Value::as_str)
-                .filter(|u| u.starts_with("https://") && u.len() <= 500)
-                .map(str::to_owned),
-            due_at,
-        };
+    if let Some(outcome) = delivery(&result["post"]) {
+        return outcome;
     }
     Outcome::failed(
         result["message"]
@@ -792,13 +779,104 @@ async fn create_post(buffer: &Buffer, row: &Row, text: &str, assets: &[(bool, St
     )
 }
 
-/// Published public posts whose cross-posts still wait for this author's device.
+/// Interpret Buffer's delivery separately from the success of the creation request.
+fn delivery(post: &Value) -> Option<Outcome> {
+    let remote_id = post["id"].as_str().filter(|id| buffer_id(id))?.to_owned();
+    let (status, message) = match post["status"].as_str()? {
+        "sent" => ("sent", None),
+        "scheduled" | "sending" => ("queued", None),
+        "needs_approval" => ("queued", Some("Waiting for approval in Buffer.".into())),
+        "error" => (
+            "failed",
+            Some(
+                post["error"]["message"]
+                    .as_str()
+                    .filter(|m| !m.is_empty())
+                    .unwrap_or("Buffer couldn’t publish this post.")
+                    .into(),
+            ),
+        ),
+        _ => return None,
+    };
+    Some(Outcome {
+        status,
+        message,
+        remote_id: Some(remote_id),
+        url: post["externalLink"]
+            .as_str()
+            .filter(|u| u.starts_with("https://") && u.len() <= 500)
+            .map(str::to_owned),
+        due_at: post["dueAt"]
+            .as_str()
+            .and_then(|d| chrono::DateTime::parse_from_rfc3339(d).ok())
+            .map(|d| d.with_timezone(&chrono::Utc)),
+    })
+}
+
+async fn refresh_delivery(
+    c: &mut PgConnection,
+    buffer: &Buffer,
+    post: &str,
+    author: &str,
+) -> Result<()> {
+    let updates: Vec<Row> = sqlx::query_as(&format!(
+        "UPDATE crossposts SET updated_at=now() WHERE post_id=$1 AND author_id=$2
+         AND status='queued' AND remote_id IS NOT NULL AND COALESCE(due_at,created_at)<=now()
+         AND updated_at < now() - interval '1 minute' RETURNING {COLUMNS}"
+    ))
+    .bind(post)
+    .bind(author)
+    .fetch_all(&mut *c)
+    .await?;
+    for row in updates {
+        let Some(id) = row.remote_id else { continue };
+        let outcome = match buffer.graphql(
+            "query GetPost($id: PostId!) { post(input: {id: $id}) { id status dueAt externalLink error { message } } }",
+            json!({"id": id}),
+        ).await {
+            Ok(data) => delivery(&data["post"]),
+            Err(error) => {
+                // Buffer already has this post. Keep its remote ID and never recreate it merely
+                // because a status lookup failed.
+                sqlx::query("UPDATE crossposts SET message=$4 WHERE post_id=$1 AND channel_id=$2 AND remote_id=$3 AND status='queued'")
+                    .bind(post).bind(&row.channel_id).bind(&id).bind(failure_text(&error))
+                    .execute(&mut *c).await?;
+                None
+            }
+        };
+        if let Some(outcome) = outcome {
+            sqlx::query(
+                "UPDATE crossposts SET status=$4,message=$5,remote_url=$6,due_at=$7
+                 WHERE post_id=$1 AND channel_id=$2 AND remote_id=$3 AND status='queued'",
+            )
+            .bind(post)
+            .bind(&row.channel_id)
+            .bind(&id)
+            .bind(outcome.status)
+            .bind(
+                outcome
+                    .message
+                    .as_deref()
+                    .map(|message| buffer.clean(message)),
+            )
+            .bind(&outcome.url)
+            .bind(outcome.due_at)
+            .execute(&mut *c)
+            .await?;
+        }
+    }
+    Ok(())
+}
+
+/// Published public posts with cross-posts waiting to be sent or checked.
 async fn pending(State(s): State<AppState>, headers: HeaderMap) -> Result<Json<Value>> {
     let account = current(&s, &headers).await?;
     let ids: Vec<String> = sqlx::query_scalar(
         "SELECT DISTINCT c.post_id FROM crossposts c JOIN posts p ON p.id=c.post_id
          WHERE c.author_id=$1 AND p.status='published' AND p.visibility='public'
-           AND (c.status='pending' OR (c.status='sending' AND c.updated_at < now() - interval '10 minutes'))
+           AND (c.status='pending' OR (c.status='sending' AND c.updated_at < now() - interval '10 minutes')
+             OR (c.status='queued' AND c.remote_id IS NOT NULL AND COALESCE(c.due_at, c.created_at)<=now()
+                 AND c.updated_at < now() - interval '1 minute'))
          LIMIT 20",
     )
     .bind(&account.id)
