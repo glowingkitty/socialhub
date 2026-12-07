@@ -1997,6 +1997,14 @@ impl<T: Transport + Clone> Session<T> {
                 strip_media(&mut self.post_media, &mut r);
                 r
             }
+            // A removal request (DSA Art. 16 notice): open to anyone, no account needed.
+            "removal_request" => self.client.removal_request(
+                arg(args, "about")?,
+                arg(args, "reason")?,
+                arg(args, "explanation")?,
+                arg(args, "email")?,
+                args["good_faith"] == true,
+            )?,
             // The reporter disagrees with the answer: a person reviews the report.
             "report_human_review" => {
                 let (id, note) = (arg(args, "id")?, args["note"].as_str().unwrap_or(""));

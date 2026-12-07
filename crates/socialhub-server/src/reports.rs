@@ -30,6 +30,12 @@
 //! (`POST /posts/{id}/appeal`, strikes.rs). People decide with
 //! `socialhub-server moderation queue|decide`. Evidence is erased with the report after the
 //! complaint window (privacy::retention).
+//!
+//! Priority reasons (`PRIORITY`: sextortion, intimate image without consent, fake or AI image,
+//! impersonation, child safety) go to the top of the queue and email the admin (ids only, once
+//! per reported item a day). The model may still remove a verified post, but it never
+//! dismisses such a report; unverified evidence still never leads to a strike. Removal requests
+//! from anyone (DSA Art. 16) are in `notices`.
 use crate::{
     api::ApiJson,
     error::{ApiError, Result},
@@ -50,7 +56,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use sqlx::PgConnection;
 
-pub const REASONS: [&str; 11] = [
+pub const REASONS: [&str; 15] = [
     "harassment",
     "hate",
     "threat",
@@ -62,17 +68,55 @@ pub const REASONS: [&str; 11] = [
     "toxic",
     "spam",
     "other",
+    // Intimate-image abuse and impersonation (docs/specs/report-evidence.md "Priority reports").
+    "sextortion",
+    "intimate_image",
+    "fake_image",
+    "impersonation",
 ];
-/// What a reporter chooses (the DSA reason): ads and spam are `spam`.
-pub const CATEGORIES: [&str; 6] = ["harassment", "hate", "violence", "sexual", "spam", "other"];
+/// What a reporter chooses (the DSA reason): ads and spam are `spam`. The last five are the
+/// priority reasons: their reports go to the top of the human queue.
+pub const CATEGORIES: [&str; 11] = [
+    "harassment",
+    "hate",
+    "violence",
+    "sexual",
+    "spam",
+    "other",
+    "sextortion",
+    "intimate_image",
+    "fake_image",
+    "impersonation",
+    "child_safety",
+];
+/// Reasons a person looks at first (owner decision 6 Dec 2026): threats to share intimate
+/// images (sextortion), intimate images shared without consent, fake or AI images of the
+/// reporter, impersonation and child safety. A model may still remove a verified post at once,
+/// but it never dismisses such a report: a person decides, and the admin gets an email.
+pub const PRIORITY: [&str; 5] = [
+    "sextortion",
+    "intimate_image",
+    "fake_image",
+    "impersonation",
+    "child_safety",
+];
+/// A report with a priority reason or category.
+pub fn priority(reason: &str, category: &str) -> bool {
+    PRIORITY.contains(&reason) || PRIORITY.contains(&category)
+}
 /// The category an older, finer reason belongs to.
 pub fn category_of(reason: &str) -> &'static str {
     match reason {
         "harassment" | "toxic" => "harassment",
         "hate" => "hate",
         "threat" | "violence" => "violence",
-        "sexual" | "child_safety" => "sexual",
+        "sexual" => "sexual",
         "spam" => "spam",
+        "sextortion" => "sextortion",
+        "intimate_image" => "intimate_image",
+        "fake_image" => "fake_image",
+        "impersonation" => "impersonation",
+        "child_safety" => "child_safety",
         _ => "other",
     }
 }
@@ -247,13 +291,15 @@ fn answer(id: &str, hidden: bool, row: Option<&CheckRow>, stored: bool) -> Value
     })
 }
 
-/// Report status and decision for a model answer.
-fn report_state(result: &str) -> (&'static str, Option<Value>) {
+/// Report status and decision for a model answer. A priority report stays open unless the
+/// model removed a verified post: only a person dismisses it.
+fn report_state(result: &str, priority: bool) -> (&'static str, Option<Value>) {
     match result {
         "removed" => (
             "actioned",
             Some(json!({"action":"remove","by":"model","automated":true})),
         ),
+        _ if priority => ("open", None),
         "allowed" => (
             "dismissed",
             Some(json!({"action":"allow","by":"model","automated":true})),
@@ -308,12 +354,14 @@ async fn create(
         return Err(ApiError::invalid("evidence_not_accepted"));
     }
     let hide = d.hide && d.target_kind == "post";
-    if let Some((existing, key)) = sqlx::query_as::<_, (String, Option<String>)>(
-        "SELECT id,version_key FROM reports WHERE reporter_id=$1 AND target_kind=$2 AND target_id=$3",
+    let urgent = priority(&reason, &category);
+    if let Some((existing, key, was_urgent)) = sqlx::query_as::<_, (String, Option<String>, bool)>(
+        "SELECT id,version_key,(reason=ANY($4) OR category=ANY($4)) FROM reports WHERE reporter_id=$1 AND target_kind=$2 AND target_id=$3",
     )
     .bind(&a.id)
     .bind(&d.target_kind)
     .bind(&d.target_id)
+    .bind(&PRIORITY[..])
     .fetch_optional(&s.pool)
     .await?
     {
@@ -323,6 +371,7 @@ async fn create(
             None => None,
         };
         let hidden = social::hidden(&mut c, &a.id, &d.target_id).await?;
+        let row = for_reporter(row, was_urgent);
         return Ok(Json(answer(&existing, hidden, row.as_ref(), true)));
     }
     crate::limits::check_actor(
@@ -414,7 +463,7 @@ async fn create(
     if let Some(k) = &key {
         let mut tx = s.pool.begin().await?;
         if let Some(row) = stored_check(&mut tx, k).await? {
-            let (status, decision) = report_state(&row.0);
+            let (status, decision) = report_state(&row.0, urgent);
             insert_report(
                 &mut tx, &d, &a.id, &subject, &reason, &category, &stored, verified, None, k,
                 status, decision,
@@ -424,7 +473,11 @@ async fn create(
                 hide_post(&mut tx, &a.id, &d.target_id).await?;
             }
             tx.commit().await?;
-            return Ok(Json(answer(&d.id, hide, Some(&row), true)));
+            if urgent {
+                notify_priority(&s, &d.id, &d.target_kind, &d.target_id, &category).await;
+            }
+            let row = for_reporter(Some(row), urgent);
+            return Ok(Json(answer(&d.id, hide, row.as_ref(), true)));
         }
     }
     // Verified content (a post: its stored media) and supplied content (what a reporter's device
@@ -506,18 +559,22 @@ async fn create(
     let Some(k) = key else {
         // Profiles and chat messages: unverified content, so no strike; an answer only.
         let result = verdict.as_ref().map(result_of).unwrap_or("unavailable");
-        // A removal needs verified content: a person confirms it.
-        let result = if result == "removed" {
+        // A removal needs verified content: a person confirms it. A priority report is never
+        // dismissed by the model either.
+        let result = if result == "removed" || (urgent && result == "allowed") {
             "review"
         } else {
             result
         };
-        let (status, decision) = report_state(result);
+        let (status, decision) = report_state(result, urgent);
         sqlx::query("INSERT INTO reports(id,reporter_id,target_kind,target_id,subject_id,reason,note,evidence,verified,verdict,category,status,decision,decided_at)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,CASE WHEN $12='open' THEN NULL ELSE now() END)")
             .bind(&d.id).bind(&a.id).bind(&d.target_kind).bind(&d.target_id).bind(&subject).bind(&reason).bind(&d.note).bind(&stored).bind(verified).bind(verdict.as_ref().map(|v| v.value())).bind(&category).bind(status).bind(decision)
             .execute(&mut *tx).await?;
         outbox(&mut tx, &d.id).await?;
         tx.commit().await?;
+        if urgent {
+            notify_priority(&s, &d.id, &d.target_kind, &d.target_id, &category).await;
+        }
         let row = verdict
             .as_ref()
             .map(|v| (result.to_owned(), v.category.clone(), v.reason.clone()));
@@ -584,7 +641,7 @@ async fn create(
         }
         row = stored_check(&mut tx, &k).await?;
     }
-    let (status, decision) = report_state(row.as_ref().map(|r| r.0.as_str()).unwrap_or(""));
+    let (status, decision) = report_state(row.as_ref().map(|r| r.0.as_str()).unwrap_or(""), urgent);
     insert_report(
         &mut tx,
         &d,
@@ -610,7 +667,60 @@ async fn create(
             crate::strikes::notify_author(&s, &notice).await;
         }
     }
+    if urgent {
+        notify_priority(&s, &d.id, &d.target_kind, &d.target_id, &category).await;
+    }
+    let row = for_reporter(row, urgent);
     Ok(Json(answer(&d.id, hide, row.as_ref(), false)))
+}
+
+/// What a priority reporter is told: unless the post was removed, a person decides.
+fn for_reporter(row: Option<CheckRow>, urgent: bool) -> Option<CheckRow> {
+    match row {
+        Some((result, category, reason)) if urgent && result != "removed" => {
+            Some(("review".into(), category, reason))
+        }
+        row => row,
+    }
+}
+
+/// Email the admin about a priority report: ids and the review commands only, never content
+/// or who reported it. One email per reported item a day (a Dragonfly key), however many
+/// people report it; without Dragonfly it is sent anyway.
+async fn notify_priority(s: &AppState, report: &str, kind: &str, target: &str, category: &str) {
+    let Some(to) = s.settings.moderation.admin_email.clone() else {
+        return;
+    };
+    let key = format!(
+        "socialhub:priority-mail:{}:{}",
+        s.settings.limits.namespace,
+        &keyed("priority-mail", &format!("{kind}\n{target}"))[..32]
+    );
+    if !crate::notices::first_today(s, &key).await {
+        return;
+    }
+    let subject = format!(
+        "{}: priority report ({}), review needed",
+        s.settings.product_name,
+        category.replace('_', " ")
+    );
+    let body = format!(
+        "A priority report waits for a person ({}).\n\nReport: {report}\nReported {}: {target}\n\nNo content is attached. Review on the server:\n  socialhub-server moderation queue\n  socialhub-server moderation decide {report} dismiss|remove\n",
+        category.replace('_', " "),
+        kind.replace('_', " "),
+    );
+    if let Err(e) = crate::api::deliver_email(
+        s,
+        &to,
+        &subject,
+        &body,
+        &uuid::Uuid::new_v4().to_string(),
+        json!({"email":to,"subject":subject,"body":body,"kind":"priority_report","report":report}),
+    )
+    .await
+    {
+        eprintln!("reports: priority notification failed: {}", e.detail);
+    }
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -707,8 +817,10 @@ async fn human_review(
 
 // ---- review (server CLI) ---------------------------------------------------------------
 
-/// What waits for a person, most urgent first: accounts suspended pending review, then
-/// appeals, reports (human-review requests first) and held or pending posts.
+/// What waits for a person, most urgent first: priority reports and removal notices
+/// (sextortion, intimate images, fake images, impersonation, child safety; `priority: true`),
+/// then accounts suspended pending review, appeals, held or pending posts, other reports
+/// (human-review requests first) and other removal notices.
 pub async fn queue(state: &AppState) -> anyhow::Result<Vec<Value>> {
     let suspensions: Vec<Value> = crate::strikes::restricted(state)
         .await?
@@ -722,17 +834,26 @@ pub async fn queue(state: &AppState) -> anyhow::Result<Vec<Value>> {
     let appeals: Vec<Value> = sqlx::query_scalar("SELECT json_build_object('kind','appeal','id',a.id,'account',a.account_id,'post_id',a.post_id,'strike_id',a.strike_id,'note',a.note,'category',t.category,'reason',t.reason,'created_at',a.created_at) FROM appeals a LEFT JOIN strikes t ON t.id=a.strike_id WHERE a.status='open' ORDER BY a.created_at")
         .fetch_all(&state.pool)
         .await?;
-    let reports: Vec<Value> = sqlx::query_scalar("SELECT json_build_object('kind','report','id',id,'target_kind',target_kind,'target_id',target_id,'reason',reason,'category',category,'note',note,'verified',verified,'verdict',verdict,'evidence',evidence,'review_requested_at',review_requested_at,'review_note',review_note,'created_at',created_at) FROM reports WHERE status='open' ORDER BY review_requested_at IS NULL, created_at")
+    let reports: Vec<Value> = sqlx::query_scalar("SELECT json_build_object('kind','report','priority',(reason=ANY($1) OR category=ANY($1)),'id',id,'target_kind',target_kind,'target_id',target_id,'reason',reason,'category',category,'note',note,'verified',verified,'verdict',verdict,'evidence',evidence,'review_requested_at',review_requested_at,'review_note',review_note,'created_at',created_at) FROM reports WHERE status='open' ORDER BY review_requested_at IS NULL, created_at")
+        .bind(&PRIORITY[..])
         .fetch_all(&state.pool)
         .await?;
     let posts: Vec<Value> = sqlx::query_scalar("SELECT json_build_object('kind','post','id',id,'status',status,'text',payload->>'text','media',json_array_length(coalesce(payload->'media','[]'::json)),'moderation',moderation,'created_at',created_at) FROM posts p WHERE status IN('held','pending_moderation') OR (status='restricted' AND EXISTS(SELECT 1 FROM reports r WHERE r.target_kind='post' AND r.target_id=p.id AND r.status='open')) ORDER BY sequence")
         .fetch_all(&state.pool)
         .await?;
-    Ok(suspensions
+    let notices = crate::notices::open(state).await?;
+    let (urgent_reports, reports): (Vec<Value>, Vec<Value>) =
+        reports.into_iter().partition(|r| r["priority"] == true);
+    let (urgent_notices, notices): (Vec<Value>, Vec<Value>) =
+        notices.into_iter().partition(|r| r["priority"] == true);
+    Ok(urgent_reports
         .into_iter()
+        .chain(urgent_notices)
+        .chain(suspensions)
         .chain(appeals)
         .chain(posts)
         .chain(reports)
+        .chain(notices)
         .collect())
 }
 
@@ -774,6 +895,10 @@ pub async fn decide(state: &AppState, id: &str, action: &str, note: &str) -> any
             }
             changed["post"] = decide_post(state, &post, "allow", note).await?;
         }
+        return Ok(changed);
+    }
+    // A removal notice (DSA Art. 16): the person acts on what it points at separately.
+    if let Some(changed) = crate::notices::decide(state, id, action, note).await? {
         return Ok(changed);
     }
     let report: Option<(String, String)> =

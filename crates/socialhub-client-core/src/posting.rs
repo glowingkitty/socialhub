@@ -7,9 +7,30 @@ use std::collections::BTreeMap;
 
 /// What a reporter can report.
 pub const REPORT_KINDS: [&str; 4] = ["post", "profile", "message", "message_request"];
-/// What a reporter picks for a post or comment (the DSA reason; ads and spam are `spam`).
-pub const REPORT_CATEGORIES: [&str; 6] =
-    ["harassment", "hate", "violence", "sexual", "spam", "other"];
+/// What a reporter picks for a post or comment (the DSA reason; ads and spam are `spam`). The
+/// last five are priority reasons: a person reviews them first.
+pub const REPORT_CATEGORIES: [&str; 11] = [
+    "harassment",
+    "hate",
+    "violence",
+    "sexual",
+    "spam",
+    "other",
+    "sextortion",
+    "intimate_image",
+    "fake_image",
+    "impersonation",
+    "child_safety",
+];
+/// What a removal request (DSA Art. 16 notice, open to anyone) can be about.
+pub const NOTICE_REASONS: [&str; 6] = [
+    "sextortion",
+    "intimate_image",
+    "fake_image",
+    "impersonation",
+    "child_safety",
+    "illegal_content",
+];
 
 impl<T: Transport> Client<T> {
     /// The content key of a private post (opened with the author's audience key).
@@ -105,6 +126,31 @@ impl<T: Transport> Client<T> {
         self.post_json(
             "/reports",
             json!({"id":uid(),"target_kind":"post","target_id":post_id,"category":category,"note":note,"evidence":evidence,"hide":hide}),
+        )
+    }
+
+    /// A removal request (DSA Art. 16 notice) from anyone, signed in or not: what it is about
+    /// (a link or a description), a reason (`NOTICE_REASONS`), an explanation, a contact email
+    /// (used only to answer) and the statement of good faith. `{id, status: "received",
+    /// message}`; the sender also gets the confirmation by email.
+    pub fn removal_request(
+        &mut self,
+        about: &str,
+        reason: &str,
+        explanation: &str,
+        email: &str,
+        good_faith: bool,
+    ) -> Result<Value> {
+        ensure!(NOTICE_REASONS.contains(&reason), "invalid_notice");
+        ensure!(
+            !about.trim().is_empty() && !explanation.trim().is_empty(),
+            "invalid_notice"
+        );
+        ensure!(email.contains('@'), "invalid_email");
+        ensure!(good_faith, "good_faith_required");
+        self.post_json(
+            "/notices",
+            json!({"about":about.trim(),"reason":reason,"explanation":explanation.trim(),"email":email.trim(),"good_faith":good_faith}),
         )
     }
 

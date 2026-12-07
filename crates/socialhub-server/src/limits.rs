@@ -213,6 +213,9 @@ pub struct Limits {
     /// Public People directory pages per address (and per account with a session).
     #[serde(default = "default_directory")]
     pub directory: Window,
+    /// Removal requests (DSA Art. 16 notices, open to anyone) per address. No captcha.
+    #[serde(default = "default_notices")]
+    pub notices: Window,
     /// Group invite links (docs/specs/group-invite-links.md).
     #[serde(default)]
     pub group_links: GroupLinkLimits,
@@ -304,6 +307,9 @@ fn default_like_push_window() -> i64 {
 }
 fn default_directory() -> Window {
     Window::new(Some(60), Some(600), Some(3000))
+}
+fn default_notices() -> Window {
+    Window::new(Some(2), Some(5), Some(10))
 }
 fn default_contact_invites() -> Window {
     Window::new(Some(10), Some(60), Some(200))
@@ -416,6 +422,7 @@ impl Default for Limits {
             profile_links: ProfileLinkLimits::default(),
             message_requests: default_message_requests(),
             directory: default_directory(),
+            notices: default_notices(),
             group_links: GroupLinkLimits::default(),
             like_push_window_seconds: default_like_push_window(),
         }

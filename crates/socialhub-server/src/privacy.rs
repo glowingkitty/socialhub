@@ -1091,6 +1091,9 @@ pub async fn retention(conn: &mut PgConnection) -> Result<Value> {
         // evidence of reports still undecided after 6 months is erased.
         ("reports", format!("DELETE FROM reports WHERE decided_at < now() - interval '{REPORT_DAYS} days'")),
         ("report_evidence_open", format!("UPDATE reports SET evidence='{{}}'::jsonb WHERE decided_at IS NULL AND created_at < now() - interval '{REPORT_DAYS} days' AND evidence<>'{{}}'::jsonb")),
+        // Removal requests from anyone (DSA Art. 16): like reports, 183 days after the decision
+        // (or after they were sent, if still open).
+        ("removal_notices", format!("DELETE FROM removal_notices WHERE coalesce(decided_at, created_at) < now() - interval '{REPORT_DAYS} days'")),
         // Owner decisions 28 Nov 2026: strikes 90 days after they end, image checks after a day
         // unless a profile image uses them, reported CSAM records after their retention date.
         ("strikes", "DELETE FROM strikes WHERE coalesce(revoked_at, expires_at) < now() - interval '90 days'".into()),
