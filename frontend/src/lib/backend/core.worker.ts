@@ -382,7 +382,7 @@ async function handle(m: Incoming): Promise<{ result: unknown; transfer?: Transf
   }
   return { result };
 }
-const SIGN_IN = new Set(["signup", "login", "passkey_login_finish", "pairing_finish"]);
+const SIGN_IN = new Set(["signup", "login", "passkey_login_finish", "pairing_finish", "password_login", "password_login_code", "recover", "authenticator_login"]);
 
 self.onmessage = (event: MessageEvent<Incoming>) => {
   const m = event.data;

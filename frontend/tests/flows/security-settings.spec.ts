@@ -42,12 +42,52 @@ test('devices, sign-out, re-authentication and a new recovery key', async ({ pag
   // Within the next minutes no second confirmation: the key is shown once.
   await menu.getByRole('button', { name: 'Create a recovery key' }).click();
   const key = page.getByRole('dialog', { name: 'Your new recovery key' });
-  await expect(key.getByLabel('Recovery key')).toHaveText(/^([0-9A-Z]{4}-){12}[0-9A-Z]{4}$/);
+  const text = (await key.getByLabel('Recovery key').textContent())!;
+  expect(text).toMatch(/^([0-9A-Z]{4}-){12}[0-9A-Z]{4}$/);
+  await expect(key.getByRole('button', { name: 'Download PDF' })).toBeVisible();
+  await expect(key.getByRole('button', { name: 'Copy' })).toBeVisible();
+  await expect(key.getByRole('button', { name: 'Done' })).toBeDisabled();
+  await key.getByLabel('Type the last 4 characters of the key').fill('XXXX' === text.slice(-4) ? 'YYYY' : 'XXXX');
+  await expect(key.getByRole('button', { name: 'Done' })).toBeDisabled();
+  await key.getByLabel('Type the last 4 characters of the key').fill(text.slice(-4).toLowerCase());
   await key.getByRole('button', { name: 'Done' }).click();
   await expect(menu.getByText('You have a recovery key.')).toBeVisible();
+  await expect(menu.getByText('Your account is protected.')).toBeVisible();
   await expect(menu.getByRole('button', { name: 'Replace recovery key' })).toBeVisible();
   await menu.getByRole('button', { name: 'Remove recovery key' }).click();
   await expect(page.locator('.toast').filter({ hasText: 'Recovery key removed.' })).toBeVisible();
+});
+
+test('account protection: authenticator app instead of the email code, then password only after the warning', async ({ page }) => {
+  await page.goto('/#people');
+  const menu = await openSettings(page, 'Security');
+  await expect(menu.getByText('New devices: email code')).toBeVisible();
+  await expect(menu.getByRole('radio', { name: /^Email code/ })).toBeChecked();
+
+  await menu.getByRole('radio', { name: /^Authenticator app/ }).check();
+  const setup = page.getByRole('dialog', { name: 'Set up an authenticator app' });
+  await expect(setup.getByRole('img', { name: 'Authenticator setup QR code' })).toBeVisible();
+  await expect(setup.getByLabel('Setup key', { exact: true })).toHaveText(/^[A-Z2-7 ]+$/);
+  await setup.getByLabel('Code from the app').fill('123456');
+  await setup.getByRole('button', { name: 'Turn on' }).click();
+  await expect(setup).toHaveCount(0);
+  await expect(menu.getByText('New devices: authenticator app')).toBeVisible();
+
+  await menu.getByRole('radio', { name: /^Password only/ }).check();
+  const off = page.getByRole('dialog', { name: 'Turn off the second step?' });
+  await expect(off.getByRole('alert')).toHaveText('Anyone with your password can log in to your account and read your messages. Not recommended.');
+  await off.getByLabel('Your password').fill('the account password 2026');
+  await off.getByRole('button', { name: 'Turn off' }).click();
+  // A fresh confirmation first.
+  const reauth = page.getByRole('dialog', { name: 'Confirm it’s you' });
+  await reauth.getByRole('button', { name: /Send a code to/ }).click();
+  await reauth.getByLabel('Code from the email').fill('123456');
+  await reauth.getByRole('button', { name: 'Confirm' }).click();
+  await expect(menu.getByText('New devices: password only')).toBeVisible();
+  await expect(menu.getByText('Anyone with your password can log in. Turn on a second step.')).toBeVisible();
+  // Back on in one tap.
+  await menu.getByRole('radio', { name: /^Email code/ }).check();
+  await expect(menu.getByText('New devices: email code')).toBeVisible();
 });
 
 test('app lock: off by default, a PIN to turn it on, locked after a reload', async ({ page }) => {

@@ -9,7 +9,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import Modal from "#lib/Modal";
 import { notify } from "#lib/demo";
 import { useStore } from "#lib/store";
-import type { ReauthOptions, ReauthProof, SecurityBackend, SecurityDevice } from "#lib/backend/types";
+import type { AccountProtection, ReauthOptions, ReauthProof, SecurityBackend, SecurityDevice } from "#lib/backend/types";
+import { PROTECTION_COPY, ProtectionSummary, RecoveryKeySave, SecondFactorChoice } from "./AccountProtection";
 import { appLock, disableAppLock, enableAppLock, LOCK_AFTER, setLockAfter, DEFAULT_LOCK_AFTER } from "#lib/app-lock";
 import "./PrivacyDialogs.css";
 import "./SecuritySettings.css";
@@ -168,6 +169,7 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
   const account = mode !== "guest" && !!security;
   const [devices, setDevices] = useState<SecurityDevice[] | null>(null);
   const [recovery, setRecovery] = useState<boolean | null>(null);
+  const [protection, setProtection] = useState<AccountProtection | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   /** The change waiting for "Confirm it’s you". */
   const [pending, setPending] = useState<null | (() => Promise<void>)>(null);
@@ -177,9 +179,10 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
   async function refresh() {
     if (!account) return;
     try {
-      const [list, hasKey] = await Promise.all([security!.devices(), security!.recoveryKey()]);
+      const [list, hasKey, state] = await Promise.all([security!.devices(), security!.recoveryKey(), security!.protection()]);
       setDevices(list);
       setRecovery(hasKey);
+      setProtection(state);
     } catch (failure) {
       setStatus(securityError(failure));
     }
@@ -204,6 +207,10 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
   return (
     <div className="security-settings" data-component="SecuritySettings">
       {account ? <>
+        <section aria-labelledby="security-protection-title">
+          <h3 id="security-protection-title">{PROTECTION_COPY.title}</h3>
+          <ProtectionSummary protection={protection} />
+        </section>
         <section aria-labelledby="security-devices-title">
           <h3 id="security-devices-title">{COPY.devicesTitle}</h3>
           <p className="note">{COPY.devicesNote}</p>
@@ -234,9 +241,11 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
             <button type="button" className="button outline" disabled={busy} onClick={() => void guarded(async () => {
               await security!.addPasskey();
               notify("Passkey added. You can log in with it now.");
+              await refresh();
             })}>{COPY.addPasskey}</button>
           </div>
         </section>
+        <SecondFactorChoice security={security!} protection={protection} run={guarded} onChanged={refresh} />
         <section aria-labelledby="security-recovery-title">
           <h3 id="security-recovery-title">{COPY.recoveryTitle}</h3>
           <p className="note" data-recovery-state={recovery === null ? undefined : recovery ? "on" : "off"}>{recovery ? COPY.recoveryHave : COPY.recoveryNone}</p>
@@ -249,6 +258,7 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
             {recovery ? <button type="button" className="button outline" disabled={busy} onClick={() => void guarded(async () => {
               await security!.removeRecoveryKey();
               setRecovery(false);
+              await refresh();
               notify(COPY.recoveryRemoved);
             })}>{COPY.recoveryRemove}</button> : null}
           </div>
@@ -293,12 +303,7 @@ export default function SecuritySettings({ security }: SecuritySettingsProps) {
       {dialog?.kind === "recovery-key" ? (
         <Modal className="privacy-dialog" aria-label={COPY.recoveryNewTitle} onClose={() => setDialog(null)} data-component="RecoveryKeyDialog">
           <h2>{COPY.recoveryNewTitle}</h2>
-          <p className="security-key" aria-label="Recovery key"><code>{dialog.key}</code></p>
-          <p>{COPY.recoveryNewNote}</p>
-          <div className="privacy-actions">
-            <button type="button" className="button outline" onClick={() => void navigator.clipboard?.writeText(dialog.key).then(() => notify("Copied."), () => {})}>Copy</button>
-            <button type="button" className="button primary" onClick={() => setDialog(null)}>Done</button>
-          </div>
+          <RecoveryKeySave keyText={dialog.key} email={protection?.email ?? ""} onDone={() => { setDialog(null); void refresh(); }} />
         </Modal>
       ) : null}
       {pending && security ? (

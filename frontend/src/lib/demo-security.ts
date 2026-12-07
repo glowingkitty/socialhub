@@ -5,7 +5,7 @@
  * WebCrypto here; the real build hashes it in the shared core (Argon2id).
  * Apple counterpart: SecurityCopy.demoDevices in apple/SocialHubKit/Sources/SocialHubKit/LiveSecurity.swift.
  */
-import type { AppLockPinBackend, SecurityBackend, SecurityDevice } from "./backend/types";
+import type { AppLockPinBackend, SecondFactor, SecurityBackend, SecurityDevice } from "./backend/types";
 
 const DAY = 86_400_000;
 function sample(now = Date.now()): SecurityDevice[] {
@@ -14,7 +14,10 @@ function sample(now = Date.now()): SecurityDevice[] {
     { id: "demo-iphone", label: "iPhone", platform: "iphone", created_at: new Date(now - 4 * DAY).toISOString(), last_seen_at: new Date(now - 3_600_000).toISOString(), current: false },
   ];
 }
-const state = { devices: null as SecurityDevice[] | null, recovery: false, confirmedUntil: 0 };
+const state = {
+  devices: null as SecurityDevice[] | null, recovery: false, confirmedUntil: 0, passkeys: 0,
+  factor: "email" as SecondFactor, authenticator: false, pendingAuthenticator: false,
+};
 const confirmed = () => {
   if (Date.now() > state.confirmedUntil) throw new Error("403: reauthentication_required");
 };
@@ -64,6 +67,32 @@ export const demoSecurity: SecurityBackend = {
   },
   async addPasskey() {
     confirmed();
+    state.passkeys += 1;
+  },
+  async protection() {
+    return {
+      secondFactor: state.factor, authenticatorEnrolled: state.authenticator, passkeys: state.passkeys,
+      recoveryKey: state.recovery, createdAt: new Date(Date.now() - 12 * DAY).toISOString(), hasConnections: true, email: "you@example.org",
+    };
+  },
+  async setSecondFactor(method, password) {
+    if (method === "off") {
+      confirmed();
+      if (!password || password.length < 12) throw new Error("wrong_password");
+    }
+    if (method === "authenticator" && !state.authenticator) throw new Error("409: authenticator_not_enrolled");
+    state.factor = method;
+  },
+  async startAuthenticator() {
+    state.pendingAuthenticator = true;
+    // A sample setup key (not a real account secret).
+    const secret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
+    return { secret, uri: `otpauth://totp/SocialHub:you%40example.org?secret=${secret}&issuer=SocialHub&algorithm=SHA1&digits=6&period=30` };
+  },
+  async confirmAuthenticator(code) {
+    if (!state.pendingAuthenticator || !/^\d{6}$/.test(code)) throw new Error("403: invalid_authenticator_code");
+    state.authenticator = true;
+    state.pendingAuthenticator = false;
   },
 };
 

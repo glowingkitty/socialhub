@@ -123,30 +123,55 @@ function totp(secret: string, step = Math.floor(Date.now() / 30_000)) {
   return String((hash.readUInt32BE(hash.at(-1)! & 15) & 0x7fffffff) % 1_000_000).padStart(6, '0');
 }
 
+/**
+ * Settings → Security → Login on a new device → Authenticator app (docs/specs/login.md):
+ * set up the app and make it the second step. Returns the setup key.
+ */
 export async function enrollAuthenticator(page: Page) {
-  const sheet = await openAccount(page);
-  await sheet.getByRole('button', { name: 'Set up an authenticator app' }).click();
-  await expect(sheet.getByRole('img', { name: 'Authenticator setup QR' })).toBeVisible();
-  const secret = (await sheet.locator('[aria-label="Authenticator setup key"]').textContent())!;
-  await sheet.getByLabel('Authenticator code').fill(totp(secret, Math.floor(Date.now() / 30_000) - 1));
-  await sheet.getByRole('button', { name: 'Confirm authenticator' }).click();
-  await expect(sheet.getByText('Authenticator app enabled.')).toBeVisible();
-  await sheet.getByRole('button', { name: 'Close', exact: true }).click();
+  const menu = await openSettings(page, 'Security');
+  await menu.getByRole('radio', { name: /^Authenticator app/ }).check();
+  const dialog = page.getByRole('dialog', { name: 'Set up an authenticator app' });
+  await expect(dialog.getByRole('img', { name: 'Authenticator setup QR code' })).toBeVisible();
+  const secret = (await dialog.getByLabel('Setup key', { exact: true }).textContent())!.replace(/\s/g, '');
+  await dialog.getByLabel('Code from the app').fill(totp(secret, Math.floor(Date.now() / 30_000) - 1));
+  await dialog.getByRole('button', { name: 'Turn on' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(menu.getByRole('radio', { name: /^Authenticator app/ })).toBeChecked();
+  await page.keyboard.press('Escape');
   return secret;
 }
 
-export async function logIn(page: Page, a: Account, secret: string) {
+/** Email + password on a fresh browser, then the second step: the authenticator code when a
+ * setup key is given, else the emailed code from the development mailbox. */
+export async function logIn(page: Page, a: Account, secret?: string) {
   await page.goto('/#people');
   await opened(page);
   await openGuestLogin(page);
   const form = page.getByRole('form', { name: 'Log in' });
-  await form.getByLabel('Email').fill(a.email);
   await expect(form.getByRole('button', { name: 'Log in with a passkey' })).toBeEnabled();
+  await form.getByLabel('Email').fill(a.email);
   await form.getByLabel('Password').fill(a.password);
-  await form.getByLabel('Authenticator code').fill(totp(secret));
-  await expect(form.getByRole('button', { name: 'Send code' })).toHaveCount(0);
+  const sent = page.waitForResponse((r) => r.request().method() === 'POST' && r.url().endsWith('/auth/login/password'));
   await form.getByRole('button', { name: 'Log in with password' }).click();
+  const step = await (await sent).json() as { step?: string };
+  if (step.step === 'authenticator') {
+    await form.getByLabel('Authenticator code').fill(totp(secret!));
+    await form.getByRole('button', { name: 'Log in', exact: true }).click();
+  } else if (step.step === 'email_code') {
+    await form.getByLabel('Code from the email').fill(latestMailCode(a.email));
+    await form.getByRole('button', { name: 'Log in', exact: true }).click();
+  }
   await signedIn(page, a);
+}
+/** The newest login code the development server wrote for `email`. */
+export function latestMailCode(email: string) {
+  const files = readdirSync(MAILBOX).map((name) => path.join(MAILBOX, name))
+    .filter((file) => statSync(file).isFile()).sort((x, y) => statSync(y).mtimeMs - statSync(x).mtimeMs);
+  for (const file of files) {
+    const mail = JSON.parse(readFileSync(file, 'utf8')) as { email?: string; code?: string };
+    if (mail.email === email && mail.code) return mail.code;
+  }
+  throw new Error(`no code for ${email} in the development mailbox`);
 }
 export async function openGuestLogin(page: Page) {
   await page.getByRole('button', { name: /^Sign up(?: to sync)?$/ }).click();

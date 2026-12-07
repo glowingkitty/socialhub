@@ -91,6 +91,8 @@ test('signing out clears this browser completely', async ({ page }) => {
   expect(await page.evaluate(() => localStorage.getItem('socialhub-local-profile'))).not.toBeNull();
   await openAccount(page);
   await page.getByRole('dialog', { name: 'Account' }).getByRole('button', { name: 'Sign out' }).click();
+  // No passkey or recovery key: sign-out asks to protect the account first (docs/specs/login.md).
+  await page.getByRole('dialog', { name: 'Before you sign out' }).getByRole('button', { name: 'Sign out anyway' }).click();
   await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
   const left = await page.evaluate(async () => {
     // The signed-out page caches the public People directory again (public fields only, keyed

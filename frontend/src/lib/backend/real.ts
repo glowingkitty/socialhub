@@ -1575,11 +1575,19 @@ function prfOf(credential: PublicKeyCredential) {
   return toB64(first instanceof ArrayBuffer ? first : (first as ArrayBufferView).buffer as ArrayBuffer);
 }
 type Options = { challenge_id: string; options: PublicKeyCredentialRequestOptionsJSON };
-export async function passkeyLogin(email: string) {
-  const start = await core<Options>("passkey_login_options", { email: email.trim() });
-  const credential = (await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(start.options) })) as PublicKeyCredential | null;
+/**
+ * Discoverable passkey login (docs/specs/login.md): no email, so nothing says whether an address
+ * has an account. The first assertion finds the account, the second gets the PRF output that
+ * unlocks it.
+ */
+export async function passkeyLogin() {
+  const start = await core<Options>("passkey_login_options", {});
+  const found = (await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(start.options) })) as PublicKeyCredential | null;
+  if (!found) throw new Error("passkey_cancelled");
+  const next = await core<Options>("passkey_login_discover", { challenge_id: start.challenge_id, credential: credentialJson(found) });
+  const credential = (await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(next.options) })) as PublicKeyCredential | null;
   if (!credential) throw new Error("passkey_cancelled");
-  adoptStatus(await core<CoreStatus>("passkey_login_finish", { challenge_id: start.challenge_id, credential: credentialJson(credential), prf: prfOf(credential) }));
+  adoptStatus(await core<CoreStatus>("passkey_login_finish", { challenge_id: next.challenge_id, credential: credentialJson(credential), prf: prfOf(credential) }));
 }
 export async function enrollPasskey() {
   const start = await core<{ challenge_id: string; options: PublicKeyCredentialCreationOptionsJSON }>("passkey_register_options");
@@ -2506,6 +2514,17 @@ const security: NonNullable<Backend["security"]> = {
     await core("recovery_key_remove");
   },
   addPasskey: () => enrollPasskey(),
+  async protection() {
+    const p = await core<{ second_factor: import("./types").SecondFactor; authenticator_enrolled: boolean; passkeys: number; recovery_key: boolean; created_at: string | null; has_connections: boolean; email: string | null }>("account_protection");
+    return { secondFactor: p.second_factor, authenticatorEnrolled: p.authenticator_enrolled, passkeys: p.passkeys, recoveryKey: p.recovery_key, createdAt: p.created_at, hasConnections: p.has_connections, email: p.email };
+  },
+  async setSecondFactor(method, password) {
+    await core("second_factor_set", password ? { method, password } : { method });
+  },
+  startAuthenticator: () => core("authenticator_start"),
+  async confirmAuthenticator(code) {
+    await core("authenticator_confirm", { code });
+  },
 };
 const appLockPin: NonNullable<Backend["appLockPin"]> = {
   hash: (pin) => core("app_lock_pin_hash", { pin }),

@@ -51,10 +51,10 @@ test('add a passkey, sign out, log in with it (PRF unlocks the account)', async 
   cdp.on('WebAuthn.credentialAsserted', () => { assertions++; });
   await openGuestLogin(page);
   const form = page.getByRole('form', { name: 'Log in' });
-  await form.getByLabel('Email').fill(a.email);
+  // Discoverable: no email; one assertion finds the account, one gets the PRF output.
   await form.getByRole('button', { name: 'Log in with a passkey' }).click();
   await signedIn(page, a);
-  expect(assertions).toBe(1);
+  expect(assertions).toBe(2);
   expect(bodies.some((body) => body.includes('clientExtensionResults'))).toBe(false);
   await expectContact(page, 'Fia Holm');
 });
@@ -104,12 +104,13 @@ test('a passkey whose setup never finished explains itself and can be replaced',
   await expect(page.getByText('This passkey can’t unlock your account here (no PRF support).')).toBeVisible();
 
   await sheet.getByRole('button', { name: 'Sign out' }).click();
+  // No passkey or recovery key: sign-out asks to protect the account first (docs/specs/login.md).
+  await page.getByRole('dialog', { name: 'Before you sign out' }).getByRole('button', { name: 'Sign out anyway' }).click();
   await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
   await openGuestLogin(page);
   const form = page.getByRole('form', { name: 'Log in' });
-  await form.getByLabel('Email').fill(a.email);
   await form.getByRole('button', { name: 'Log in with a passkey' }).click();
-  await expect(page.getByText(/No ready passkey was found/)).toBeVisible();
+  await expect(page.getByText(/never fully set up/)).toBeVisible();
 
   // The same device can make a working passkey afterwards (the unfinished one is not excluded).
   await cdp.send('WebAuthn.removeVirtualAuthenticator', { authenticatorId });

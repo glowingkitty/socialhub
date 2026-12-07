@@ -40,7 +40,11 @@ test('the device list, signing out another browser, and credential changes', asy
   await expect(one.locator('.toast').filter({ hasText: 'Password changed.' })).toBeVisible();
   await menu.getByRole('button', { name: 'Create a recovery key' }).click();
   const key = one.getByRole('dialog', { name: 'Your new recovery key' });
-  await expect(key.getByLabel('Recovery key')).toHaveText(/^([0-9A-Z]{4}-){12}[0-9A-Z]{4}$/);
+  const text = (await key.getByLabel('Recovery key').textContent())!;
+  expect(text).toMatch(/^([0-9A-Z]{4}-){12}[0-9A-Z]{4}$/);
+  // Done only after typing the last 4 characters (docs/specs/login.md).
+  await expect(key.getByRole('button', { name: 'Done' })).toBeDisabled();
+  await key.getByLabel('Type the last 4 characters of the key').fill(text.slice(-4).toLowerCase());
   await key.getByRole('button', { name: 'Done' }).click();
   await expect(menu.getByText('You have a recovery key.')).toBeVisible();
 });

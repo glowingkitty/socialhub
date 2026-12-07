@@ -22,6 +22,8 @@ import { localProfile, normalizeUsername, setLocalUsername, usernameProblem } fr
 import { nextSignupStep, signupProgress, type ProfileStepId } from "../signup-steps";
 import { accountSheet } from "./account-sheet";
 import { ReauthDialog } from "../components/SecuritySettings";
+import { ProtectAccountDialog, RecoveryKeySave } from "../components/AccountProtection";
+import { isProtected } from "../protect-account";
 import "./AccountGate.css";
 
 /** The steps right after "Create account", in the order of lib/signup-steps.ts. */
@@ -82,8 +84,13 @@ function message(error: unknown) {
     passkey_verification_failed: "The passkey couldn’t be verified. Try again, or log in with an email code.",
     password_too_short: "Choose a password with at least 12 characters.",
     password_too_long: "That password is too long.",
-    invalid_authenticator_code: "Enter a current code from your authenticator app. Set up an authenticator from a signed-in device to use password login.",
-    email_already_registered: "An account already uses this email. Log in with a passkey or your authenticator.",
+    invalid_credentials: "Wrong email or password.",
+    invalid_authenticator_code: "That code is wrong. Enter the current code from your authenticator app.",
+    login_expired: "This login has expired. Start over.",
+    no_recovery_key: "That didn’t work. Check the code and your recovery key.",
+    account_not_found: "That didn’t work. Check the code and your recovery key.",
+    invalid_recovery_key: "That recovery key isn’t right. Check it and try again.",
+    email_already_registered: "An account already uses this email. Log in instead.",
     guest_data_requires_signup: "Sign up in this browser to keep your guest contacts and chats. To log in to a different account, use another browser profile.",
     username_taken: "That username is already taken. Pick another one.",
     invalid_username: "Use 3–40 lowercase letters, numbers or _, starting with a letter.",
@@ -127,31 +134,119 @@ function Field({ label, ...props }: { label: string } & React.InputHTMLAttribute
   );
 }
 
+/** A plausible address (the server answers the same for every address; docs/specs/login.md). */
+const emailLooksValid = (value: string) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
+
+/**
+ * Log in (docs/specs/login.md): a passkey (no email needed), or email + password. The password
+ * field is always there; the second step (email code or authenticator) appears only after a
+ * correct password, so the form never shows whether an address has an account.
+ */
 function LogIn() {
-  const { busy, error, run } = useBusy();
+  const { busy, error, run, setError } = useBusy();
   const [email, setEmail] = useState("");
-  const [code, setCode] = useState("");
   const [password, setPassword] = useState("");
-  const byEmail = email.trim().includes("@");
+  const [step, setStep] = useState<null | "email_code" | "authenticator">(null);
+  const [code, setCode] = useState("");
+  const [recovering, setRecovering] = useState(false);
+  if (recovering) return <Recover initialEmail={email} onBack={() => setRecovering(false)} />;
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!byEmail || !password || !/^\d{6}$/.test(code.trim())) return;
-    void run(async () => adoptStatus(await core<CoreStatus>("authenticator_login", {
-      email: email.trim(), password, code: code.trim(),
-    })));
+    if (step) {
+      if (!/^\d{6}$/.test(code.trim())) return;
+      void run(async () => adoptStatus(await core<CoreStatus>("password_login_code", { code: code.trim() })));
+      return;
+    }
+    if (!emailLooksValid(email)) return setError("Enter a valid email address.");
+    if (!password) return;
+    void run(async () => {
+      const result = await core<CoreStatus | { step: "email_code" | "authenticator" }>("password_login", { email: email.trim(), password });
+      if ("step" in result) {
+        setStep(result.step);
+        setCode("");
+      } else adoptStatus(result);
+    });
   }
-  return (
+  if (step) return (
     <form className="ag-form" onSubmit={submit} aria-label="Log in">
-      <Field label="Email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
-      <button type="button" className="button primary" disabled={busy || !byEmail} onClick={() => void run(() => passkeyLogin(email))}>
+      <p className="ag-note">{step === "email_code"
+        ? `We sent a 6-digit code to ${email.trim()}. It expires in 10 minutes.`
+        : "Enter the 6-digit code from your authenticator app."}</p>
+      <Field label={step === "email_code" ? "Code from the email" : "Authenticator code"} inputMode="numeric" autoComplete="one-time-code"
+        maxLength={6} required autoFocus value={code} onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, ""))} />
+      <button className="button primary" disabled={busy || code.length !== 6}>Log in</button>
+      {step === "email_code" ? <button type="button" className="button outline" disabled={busy}
+        onClick={() => void run(async () => { await core("password_login_resend"); notify("We sent a new code."); })}>Send a new code</button> : null}
+      <button type="button" className="ag-link" onClick={() => { setStep(null); setCode(""); setError(""); }}>Start over</button>
+      {step === "authenticator" ? <button type="button" className="ag-link" onClick={() => setRecovering(true)}>Lost your authenticator? Use your recovery key</button> : null}
+      {error ? <p className="ag-error" role="alert">{error}</p> : null}
+    </form>
+  );
+  return (
+    <form className="ag-form" onSubmit={submit} aria-label="Log in" noValidate>
+      <button type="button" className="button primary" disabled={busy} onClick={() => void run(() => passkeyLogin())}>
         Log in with a passkey
       </button>
-      {byEmail && <>
-        <Field label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-        <Field label="Authenticator code" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required
-          value={code} onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, ""))} />
-        <button className="button outline" disabled={busy || !password || code.length !== 6}>Log in with password</button>
-      </>}
+      <p className="ag-or" aria-hidden="true"><span>or</span></p>
+      <Field label="Email" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />
+      <Field label="Password" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+      <button className="button outline" disabled={busy || !email.trim() || !password}>{busy ? "Logging in…" : "Log in with password"}</button>
+      <button type="button" className="ag-link" onClick={() => setRecovering(true)}>Forgot your password?</button>
+      {error ? <p className="ag-error" role="alert">{error}</p> : null}
+    </form>
+  );
+}
+
+/**
+ * Forgotten password with the recovery key: email → code → key + new password. The code is
+ * only sent when the address has a recovery key; the screen reads the same either way.
+ */
+function Recover({ initialEmail, onBack }: { initialEmail: string; onBack: () => void }) {
+  const { busy, error, run, setError } = useBusy();
+  const [email, setEmail] = useState(initialEmail);
+  const [verification, setVerification] = useState("");
+  const [code, setCode] = useState("");
+  const [key, setKey] = useState("");
+  const [password, setPassword] = useState("");
+  const [repeat, setRepeat] = useState("");
+  const [newKey, setNewKey] = useState<{ key: string; status: CoreStatus } | null>(null);
+  if (newKey) return (
+    <div className="ag-form" aria-label="Your new recovery key">
+      <p className="ag-note">You’re back in. Your old recovery key no longer works. Save the new one now.</p>
+      <RecoveryKeySave keyText={newKey.key} email={email.trim()} onDone={() => adoptStatus(newKey.status)} />
+    </div>
+  );
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    if (!verification) {
+      if (!emailLooksValid(email)) return setError("Enter a valid email address.");
+      void run(async () => setVerification((await core<{ verification_id: string }>("recover_email_code", { email: email.trim() })).verification_id));
+      return;
+    }
+    if (password.length < 12) return setError("Choose a password with at least 12 characters.");
+    if (password !== repeat) return setError("The passwords don’t match.");
+    void run(async () => {
+      const result = await core<CoreStatus & { recovery_key: string }>("recover", {
+        email: email.trim(), verification_id: verification, code: code.trim(), recovery_key: key, password,
+      });
+      setNewKey({ key: result.recovery_key, status: result });
+    });
+  }
+  return (
+    <form className="ag-form" onSubmit={submit} aria-label="Recover your account" noValidate>
+      <p className="ag-note">{verification
+        ? `If ${email.trim()} has an account with a recovery key, we sent it a 6-digit code.`
+        : "Use the recovery key you saved to get back in and choose a new password."}</p>
+      <Field label="Email" type="email" autoComplete="username" required disabled={!!verification} value={email} onChange={(e) => setEmail(e.target.value)} />
+      {verification ? <>
+        <Field label="Code from the email" inputMode="numeric" autoComplete="one-time-code" maxLength={6} required value={code}
+          onChange={(e) => setCode(e.target.value.replace(/[^0-9]/g, ""))} />
+        <Field label="Recovery key" autoComplete="off" autoCapitalize="characters" spellCheck={false} required value={key} onChange={(e) => setKey(e.target.value)} />
+        <Field label="New password" type="password" autoComplete="new-password" minLength={12} required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <Field label="Repeat new password" type="password" autoComplete="new-password" required value={repeat} onChange={(e) => setRepeat(e.target.value)} />
+        <button className="button primary" disabled={busy || code.length !== 6 || !key.trim() || !password}>Recover account</button>
+      </> : <button className="button primary" disabled={busy || !email.trim()}>Send code</button>}
+      <button type="button" className="ag-link" onClick={onBack}>Back to log in</button>
       {error ? <p className="ag-error" role="alert">{error}</p> : null}
     </form>
   );
@@ -493,45 +588,17 @@ function ConnectionsSettings() {
   );
 }
 
-function AuthenticatorSetup() {
-  const { busy, error, run } = useBusy();
-  const [setup, setSetup] = useState<{ secret: string; image: string } | null>(null);
-  const [enrolled, setEnrolled] = useState(false);
-  const [code, setCode] = useState("");
-  useEffect(() => {
-    let active = true;
-    void core<{ enrolled: boolean }>("authenticator_status").then(({ enrolled }) => {
-      if (active) setEnrolled(enrolled);
-    }).catch(() => {});
-    return () => { active = false; };
-  }, []);
-  if (enrolled) return <p role="status">Authenticator app enabled.</p>;
-  return <div className="ag-form">
-    {setup ? <>
-      <p>Scan this QR with an authenticator app, or enter the setup key manually.</p>
-      <img alt="Authenticator setup QR" src={setup.image} width="156" height="156" />
-      <code aria-label="Authenticator setup key">{setup.secret}</code>
-      <Field label="Authenticator code" inputMode="numeric" maxLength={6} value={code}
-        onChange={(event) => setCode(event.target.value.replace(/[^0-9]/g, ""))} />
-      <button type="button" className="button primary" disabled={busy || code.length !== 6} onClick={() => void run(async () => {
-        await core("authenticator_confirm", { code });
-        setEnrolled(true);
-        setSetup(null);
-        setCode("");
-      })}>Confirm authenticator</button>
-    </> : <button type="button" className="button outline" disabled={busy} onClick={() => void run(async () => {
-      const { secret, uri } = await core<{ secret: string; uri: string }>("authenticator_start");
-      setSetup({ secret, image: await QRCode.toDataURL(uri) });
-    })}>Set up an authenticator app</button>}
-    {error ? <p className="ag-error" role="alert">{error}</p> : null}
-  </div>;
-}
-
 function AccountSheet({ onClose, onApprove }: { onClose: () => void; onApprove: (link: PairLink) => void }) {
   const { busy, error, run } = useBusy();
   const status = session.status;
   // A new passkey needs a recent re-authentication (docs/specs/account-security.md).
   const [confirming, setConfirming] = useState(false);
+  // Signing out of an account without a passkey or recovery key asks to protect it first.
+  const [protectFirst, setProtectFirst] = useState(false);
+  async function leave() {
+    await signOut();
+    onClose();
+  }
   async function addPasskey() {
     try {
       await enrollPasskey();
@@ -561,15 +628,19 @@ function AccountSheet({ onClose, onApprove }: { onClose: () => void; onApprove: 
         <button className="button outline" disabled={busy} onClick={() => void run(addPasskey)}>Add a passkey</button>
         {confirming && backend().security ? <ReauthDialog security={backend().security!} onClose={() => setConfirming(false)}
           onDone={() => { setConfirming(false); void run(addPasskey); }} /> : null}
-        <AuthenticatorSetup />
         <ConnectionsSettings />
+        {protectFirst && backend().security ? <ProtectAccountDialog security={backend().security!} email={status?.email ?? ""}
+          onClose={() => setProtectFirst(false)} onProtected={() => setProtectFirst(false)}
+          signOut={() => { setProtectFirst(false); void run(leave); }} /> : null}
         <PairCodeEntry onApprove={onApprove} />
         {error ? <p className="ag-error" role="alert">{error}</p> : null}
         <div className="ag-row">
           <button className="button outline" onClick={onClose}>Close</button>
           <button className="button primary" disabled={busy} onClick={() => void run(async () => {
-            await signOut();
-            onClose();
+            const security = backend().security;
+            const protection = security?.mode() === "account" ? await security.protection().catch(() => null) : null;
+            if (protection && !isProtected(protection)) return setProtectFirst(true);
+            await leave();
           })}>Sign out</button>
         </div>
       </div>

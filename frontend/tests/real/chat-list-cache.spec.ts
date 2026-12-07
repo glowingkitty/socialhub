@@ -136,6 +136,8 @@ test('the chat list shows from the encrypted cache before the sync answers, and 
     // Sign-out leaves nothing behind.
     const sheet = await openAccount(page);
     await sheet.getByRole('button', { name: 'Sign out' }).click();
+    // No passkey or recovery key: sign-out asks to protect the account first (docs/specs/login.md).
+    await page.getByRole('dialog', { name: 'Before you sign out' }).getByRole('button', { name: 'Sign out anyway' }).click();
     await expect(page.getByRole('heading', { name: 'SocialHub', exact: true })).toBeVisible();
     expect(await stored(page)).toBeNull();
     captions.endStep('Sign out: the cached list is gone from this browser.');

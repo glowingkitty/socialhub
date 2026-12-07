@@ -792,6 +792,24 @@ export interface SecurityBackend {
   createRecoveryKey(): Promise<string>;
   removeRecoveryKey(): Promise<void>;
   addPasskey(): Promise<void>;
+  /** Account protection (docs/specs/login.md): the second step, passkeys, recovery key. */
+  protection(): Promise<AccountProtection>;
+  /** `off` needs a recent re-authentication and the password (checked on this device). */
+  setSecondFactor(method: SecondFactor, password?: string): Promise<void>;
+  startAuthenticator(): Promise<{ secret: string; uri: string }>;
+  confirmAuthenticator(code: string): Promise<void>;
+}
+/** The second step for password logins on a new device. */
+export type SecondFactor = "email" | "authenticator" | "off";
+export interface AccountProtection {
+  secondFactor: SecondFactor;
+  authenticatorEnrolled: boolean;
+  passkeys: number;
+  recoveryKey: boolean;
+  /** ISO 8601; the protect-your-account card waits 7 days unless there is a connection. */
+  createdAt: string | null;
+  hasConnections: boolean;
+  email: string | null;
 }
 export interface AppLockPinBackend {
   hash(pin: string): Promise<{ salt: string; hash: string }>;
