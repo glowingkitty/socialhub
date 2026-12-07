@@ -73,7 +73,12 @@ export const variants: Record<string, { preview: ComposerPreview }> = {
     publishResult: { id: 'preview-crosspost', status: 'published' },
     crosspost: { api: previewApi(previewConnected), view: previewConnected },
   } },
-  // A Met post: "Also post to…" is disabled with the reason.
+  crosspostQueued: { preview: {
+    text: "Lovely morning at the market.", audience: "public", publicAudience: true,
+    publishResult: { id: "preview-crosspost", status: "published" },
+    crosspost: { api: previewApi({ ...previewConnected, mode: "queue" }), view: { ...previewConnected, mode: "queue" } },
+  } },
+  // A Met post has no external destinations.
   crosspostPrivate: { preview: {
     text: 'Dinner with the climbing group.', audience: 'met', publicAudience: true,
     crosspost: { api: previewApi(previewConnected), view: previewConnected },

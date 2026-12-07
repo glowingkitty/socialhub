@@ -121,13 +121,15 @@ test('Composer: selected platforms constrain text and incompatible attachments t
   await expect(page.locator('[data-crosspost-summary]')).toContainText('Bluesky, Instagram via Buffer');
 });
 
-test('Composer: posting publicly sends to the chosen Buffer channels', async ({ page }) => {
-  await preview(page, 'PostComposer', 'crosspostPublic');
-  await page.getByLabel('Your post').focus();
-  await page.getByRole('button', { name: 'Post', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => (globalThis as { __crosspostSends?: unknown[] }).__crosspostSends))
-    .toEqual([{ postId: 'preview-crosspost', channels: ['ch_mastodon', 'ch_bluesky'], mode: 'now' }]);
-});
+for (const [mode, variant] of [['now', 'crosspostPublic'], ['queue', 'crosspostQueued']] as const) {
+  test(`Composer sends to the chosen Buffer channels using the global ${mode} setting`, async ({ page }) => {
+    await preview(page, 'PostComposer', variant);
+    await page.getByLabel('Your post').focus();
+    await page.getByRole('button', { name: 'Post', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => (globalThis as { __crosspostSends?: unknown[] }).__crosspostSends))
+      .toEqual([{ postId: 'preview-crosspost', channels: ['ch_mastodon', 'ch_bluesky'], mode }]);
+  });
+}
 
 test('Status on the own post: sent, queued and failed with the reason; retry', async ({ page }) => {
   await preview(page, 'CrosspostStatus');
