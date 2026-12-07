@@ -60,7 +60,7 @@ test('opening a link: name and terms in the sheet, then the group opens with the
     await join.click();
     await expect(sheet.getByRole('alert').first()).toBeVisible();
     await sheet.getByLabel('Your name').fill('Anna');
-    await sheet.getByRole('checkbox', { name: /I accept the Terms of Use/ }).check();
+    await sheet.getByRole('checkbox', { name: /I’m 16 or older and accept the Terms of Use/ }).check();
   }
   await join.click();
   await expect(sheet).toBeHidden();
@@ -165,7 +165,7 @@ test('joining a group that approves each person waits for an admin', async ({ pa
   await expect(sheet.getByText('An admin approves each person who joins.')).toBeVisible();
   if (await sheet.getByLabel('Your name').isVisible()) {
     await sheet.getByLabel('Your name').fill('Anna');
-    await sheet.getByRole('checkbox', { name: /I accept the Terms of Use/ }).check();
+    await sheet.getByRole('checkbox', { name: /I’m 16 or older and accept the Terms of Use/ }).check();
   }
   await sheet.getByRole('button', { name: 'Join group' }).click();
   await expect(sheet.getByRole('status')).toContainText('Waiting for an admin to accept you');

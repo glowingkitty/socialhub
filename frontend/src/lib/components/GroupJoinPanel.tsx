@@ -83,7 +83,7 @@ export default function GroupJoinPanel({ preview, stage, waiting, error, needsPr
           </p>
           <label className="local-profile-consent">
             <input type="checkbox" required checked={agreed} disabled={busy} aria-invalid={touched && !agreed} onChange={(event) => setAgreed(event.currentTarget.checked)} />
-            <span>I accept the {link("terms", "Terms of Use")} and the {link("privacy", "Privacy Policy")}</span>
+            <span>I’m 16 or older and accept the {link("terms", "Terms of Use")} and the {link("privacy", "Privacy Policy")}</span>
           </label>
           {touched && !agreed ? <p className="local-profile-error" role="alert">Accept the Terms of Use and the Privacy Policy to join.</p> : null}
         </>

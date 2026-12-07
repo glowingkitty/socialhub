@@ -54,13 +54,15 @@ interface Props {
   noun?: Noun;
   /** The appeal's state, if one was sent ("pending", "upheld", "rejected"). */
   appeal?: string | null;
+  /** When a person decided the appeal (never who; the moderator audit log keeps that). */
+  appealDecidedAt?: string | null;
   /** Sends the appeal; absent when this decision is appealed elsewhere (account restrictions). */
   onAppeal?: () => Promise<void>;
   /** Heading level text; defaults to the decision. */
   title?: string;
 }
 
-export default function StatementOfReasons({ statement, noun = "post", appeal, onAppeal, title }: Props) {
+export default function StatementOfReasons({ statement, noun = "post", appeal, appealDecidedAt, onAppeal, title }: Props) {
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(appeal ?? null);
   const [error, setError] = useState("");
@@ -86,7 +88,7 @@ export default function StatementOfReasons({ statement, noun = "post", appeal, o
         <dd>{statement.automated_note ?? (statement.automated ? "This decision was made automatically by our moderation system." : "A person made this decision.")}</dd>
         {statement.appeal?.how ? <>
           <dt>If you think this is a mistake</dt>
-          <dd>{sent ? appealState(sent) : statement.appeal.how}</dd>
+          <dd>{sent ? appealState(sent, sent === appeal ? appealDecidedAt : null) : statement.appeal.how}</dd>
         </> : null}
       </dl>
       {appealable && !sent ? (
@@ -110,8 +112,10 @@ export default function StatementOfReasons({ statement, noun = "post", appeal, o
   );
 }
 
-function appealState(status: string) {
-  if (status === "upheld") return "Your appeal was accepted.";
-  if (status === "rejected") return "A person reviewed your appeal and kept the decision.";
+/** The appeal's state in words; with the decision date, "A person reviewed your appeal on …". */
+export function appealState(status: string, decidedAt?: string | null) {
+  const on = decidedAt ? ` on ${new Date(decidedAt).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })}` : "";
+  if (status === "upheld") return on ? `A person reviewed your appeal${on} and accepted it.` : "Your appeal was accepted.";
+  if (status === "rejected") return `A person reviewed your appeal${on} and kept the decision.`;
   return "You appealed. A person is reviewing it.";
 }

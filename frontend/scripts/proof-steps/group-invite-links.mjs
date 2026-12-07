@@ -49,7 +49,7 @@ export default async function steps(page, { caption, checkpoint }) {
   if (await name.isVisible()) {
     caption("No account needed: a name and the terms, right in the sheet");
     await name.pressSequentially("Anna", { delay: 80 });
-    await sheet.getByRole("checkbox", { name: /I accept the Terms of Use/ }).check();
+    await sheet.getByRole("checkbox", { name: /I’m 16 or older and accept the Terms of Use/ }).check();
     await pause(page, 900);
   }
   await sheet.getByRole("button", { name: "Join group" }).click();

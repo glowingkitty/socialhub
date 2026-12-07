@@ -54,6 +54,10 @@ test('statement of reasons: what, why with the guideline section, automated, and
   await section.getByRole('button', { name: 'Appeal' }).click();
   await expect(section.getByRole('status')).toHaveText('Appeal sent. A person will review it.');
   expect(await events(page)).toEqual(['appeal']);
+  // A decided appeal says that a person decided it, and when (never who).
+  await preview(page, 'StatementOfReasons', 'appealDecided');
+  await expect(page.getByRole('region', { name: 'Why this happened' })).toContainText('A person reviewed your appeal on 7 December 2026 and kept the decision.');
+  await expect(page.getByRole('button', { name: 'Appeal' })).toHaveCount(0);
   await preview(page, 'StatementOfReasons', 'suspended');
   await expect(page.getByRole('region', { name: 'Why this happened' })).toContainText('Your account is suspended.');
   await expect(page.getByRole('button', { name: 'Appeal' })).toHaveCount(0);

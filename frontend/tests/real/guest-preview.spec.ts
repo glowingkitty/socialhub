@@ -37,7 +37,7 @@ test("guests can browse and dismiss signup @phone", async ({ page }, info) => {
   await expect(page.locator(".app-header")).not.toContainText(/\bGU\b|Guest/);
   await profileButton.click();
   const sheet = page.getByRole("dialog", { name: "Your profile" });
-  await expect(sheet.getByRole("checkbox", { name: /I accept the Terms of Use and the Privacy Policy/ })).not.toBeChecked();
+  await expect(sheet.getByRole("checkbox", { name: /I’m 16 or older and accept the Terms of Use and the Privacy Policy/ })).not.toBeChecked();
   await sheet.getByRole("button", { name: "Not now" }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("region", { name: "Profile details" })).toHaveCount(0);

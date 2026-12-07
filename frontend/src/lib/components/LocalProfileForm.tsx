@@ -65,7 +65,7 @@ export default function LocalProfileForm({ reason, renewal, initialName = "", on
       </p>
       <label className="local-profile-consent">
         <input type="checkbox" required checked={agreed} aria-invalid={touched && !agreed} onChange={(event) => setAgreed(event.currentTarget.checked)} />
-        <span>I accept the {link("terms", "Terms of Use")} and the {link("privacy", "Privacy Policy")}</span>
+        <span>I’m 16 or older and accept the {link("terms", "Terms of Use")} and the {link("privacy", "Privacy Policy")}</span>
       </label>
       {touched && !agreed ? <p className="local-profile-error" role="alert">Accept the Terms of Use and the Privacy Policy to continue.</p> : null}
       <p className="local-profile-help local-profile-more">See also the {link("guidelines", "Community Guidelines")} and the {link("imprint", "Imprint")}.</p>

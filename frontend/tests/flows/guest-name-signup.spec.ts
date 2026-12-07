@@ -14,8 +14,10 @@ test('the guest sheet asks for the name and consent only', async ({ page }) => {
   await expect(form.getByText('Add your name before you share your QR code.', { exact: false })).toBeVisible();
   await expect(form.getByRole('textbox')).toHaveCount(1);
   await expect(form.getByRole('textbox', { name: 'Your name' })).toHaveValue('Mika');
-  await expect(form.getByRole('checkbox', { name: /I accept the Terms of Use and the Privacy Policy/ })).not.toBeChecked();
+  await expect(form.getByRole('checkbox', { name: /I’m 16 or older and accept the Terms of Use and the Privacy Policy/ })).not.toBeChecked();
   await expect(form.getByText(/username/i)).toHaveCount(0);
+  // Minimum age 16 (7 Dec 2026): the checkbox confirms it; no birth date, no extra step.
+  await expect(form.getByText(/birth|date of/i)).toHaveCount(0);
   await healthy(page);
 });
 

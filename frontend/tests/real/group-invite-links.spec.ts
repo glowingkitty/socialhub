@@ -104,7 +104,7 @@ test('invite link: a guest and an account join end to end; text only for guests;
     await expect(sheet).toBeVisible({ timeout: 30_000 });
     await expect(sheet.getByText(/2 members · end-to-end encrypted/)).toBeVisible();
     await sheet.getByLabel('Your name').fill(anna);
-    await sheet.getByRole('checkbox', { name: /I accept the Terms of Use/ }).check();
+    await sheet.getByRole('checkbox', { name: /I’m 16 or older and accept the Terms of Use/ }).check();
     await guestPage.screenshot({ path: info.outputPath('join-sheet-guest.png'), scale: 'css' });
     await expect(sheet.getByText('An admin approves each person who joins.')).toBeVisible();
     await sheet.getByRole('button', { name: 'Join group' }).click();

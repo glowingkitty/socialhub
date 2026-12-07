@@ -10,7 +10,7 @@ async function acceptSheet(page, username) {
   const sheet = page.getByRole("dialog", { name: /Your profile|Updated terms/ });
   await sheet.waitFor();
   await sheet.getByRole("textbox", { name: "Username" }).pressSequentially(username, { delay: 40 });
-  await sheet.getByRole("checkbox", { name: /I accept the Terms of Use/ }).check();
+  await sheet.getByRole("checkbox", { name: /I’m 16 or older and accept the Terms of Use/ }).check();
   await pause(page, 500);
   await sheet.getByRole("button", { name: "Continue" }).click();
 }

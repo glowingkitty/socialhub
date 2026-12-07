@@ -24,7 +24,7 @@ async function join(page: Page, link: URL, name?: string) {
   await expect(sheet).toBeVisible({ timeout: 30_000 });
   if (name) {
     await sheet.getByLabel('Your name').fill(name);
-    await sheet.getByRole('checkbox', { name: /I accept the Terms of Use/ }).check();
+    await sheet.getByRole('checkbox', { name: /I’m 16 or older and accept the Terms of Use/ }).check();
   }
   await sheet.getByRole('button', { name: 'Join group' }).click();
   await expect(sheet).toHaveCount(0, { timeout: 90_000 });

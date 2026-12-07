@@ -69,7 +69,7 @@ export default function ProfileLinkPanel({ name, avatar, stage, error, initialNa
       </p>
       <label className="local-profile-consent">
         <input type="checkbox" required checked={agreed} disabled={busy} aria-invalid={touched && !agreed} onChange={(event) => setAgreed(event.currentTarget.checked)} />
-        <span>I accept the {link("terms", "Terms of Use")} and the {link("privacy", "Privacy Policy")}</span>
+        <span>I’m 16 or older and accept the {link("terms", "Terms of Use")} and the {link("privacy", "Privacy Policy")}</span>
       </label>
       {touched && !agreed ? <p className="local-profile-error" role="alert">Accept the Terms of Use and the Privacy Policy to start the chat.</p> : null}
       {error ? <p className="local-profile-error" role="alert">{error}</p> : null}

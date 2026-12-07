@@ -68,7 +68,7 @@ export default function ModerationStatus({ standing: fixed, onNavigate }: Props)
               </p>
               {strikeSource(strike.source, strike.attempts_counted) ? <p className="moderation-strike-source">{strikeSource(strike.source, strike.attempts_counted)}</p> : null}
               {strike.statement
-                ? <StatementOfReasons statement={strike.statement} noun="account" appeal={strike.appeal} title="Why"
+                ? <StatementOfReasons statement={strike.statement} noun="account" appeal={strike.appeal} appealDecidedAt={strike.appeal_decided_at} title="Why"
                   onAppeal={strike.post_id && backend().posts.appeal ? async () => { await backend().posts.appeal!(strike.post_id!); void load(); } : undefined} />
                 : <p>{strike.reason}</p>}
             </li>)}

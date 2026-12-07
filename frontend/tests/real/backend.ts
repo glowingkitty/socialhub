@@ -259,7 +259,7 @@ export async function acceptProfileSheet(page: Page, name: string) {
   await expect(sheet).toBeVisible();
   await expect(sheet.getByRole('textbox', { name: 'Username' })).toHaveCount(0);
   await sheet.getByRole('textbox', { name: 'Your name' }).fill(name);
-  await sheet.getByRole('checkbox', { name: /I accept the Terms of Use and the Privacy Policy/ }).check();
+  await sheet.getByRole('checkbox', { name: /I’m 16 or older and accept the Terms of Use and the Privacy Policy/ }).check();
   await sheet.getByRole('button', { name: 'Continue' }).click();
   await expect(sheet).toHaveCount(0);
 }

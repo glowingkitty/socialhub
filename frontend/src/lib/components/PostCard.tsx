@@ -301,10 +301,10 @@ export default function PostCard(props: Props) {
               <p className="post-hidden-notice" data-hidden-notice>
                 <strong>{post.status === "removed" ? "Hidden: a reviewer found that this post breaks the community guidelines" : "Hidden: this post was reported and breaks the community guidelines"}{post.statement.category && post.statement.category !== "none" ? `: ${categoryLabel(post.statement.category)}` : ""}</strong>
               </p>
-              <StatementOfReasons statement={post.statement} noun="post" appeal={post.appeal?.status}
+              <StatementOfReasons statement={post.statement} noun="post" appeal={post.appeal?.status} appealDecidedAt={post.appeal?.decided_at}
                 onAppeal={posts.appeal ? async () => { await posts.appeal!(post.id); } : undefined} />
             </> : post.statement && post.status === "held" ? (
-              <StatementOfReasons statement={post.statement} noun="post" appeal={post.appeal?.status}
+              <StatementOfReasons statement={post.statement} noun="post" appeal={post.appeal?.status} appealDecidedAt={post.appeal?.decided_at}
                 onAppeal={posts.appeal ? async () => { await posts.appeal!(post.id); } : undefined} />
             ) : <p>
               <strong>{post.status === "blocked" ? "Not published." : post.status === "restricted" ? "Hidden while a person reviews a report." : post.status === "removed" ? "Removed by a reviewer." : post.status === "pending_moderation" ? "Being checked." : "Waiting for a person to review it."}</strong>{" "}

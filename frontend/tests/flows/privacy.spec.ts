@@ -83,7 +83,7 @@ async function seedGuestData(page: Page) {
       meetingPlace: { name: 'Community garden', latitude: 52.5, longitude: 13.4, source: 'typed' } });
     store.saveDemo();
     localStorage.setItem('socialhub-local-profile', JSON.stringify({ username: 'robin_guest' }));
-    localStorage.setItem('socialhub-consent', JSON.stringify({ acceptedAt: '2026-11-28T10:00:00.000Z', terms: '2026-11-30-draft', privacy: '2026-11-30-draft' }));
+    localStorage.setItem('socialhub-consent', JSON.stringify({ acceptedAt: '2026-11-28T10:00:00.000Z', terms: '2026-12-07-draft', privacy: '2026-12-07-draft' }));
     localStorage.setItem('socialhub-appearance', 'dark');
   });
   await page.reload();
@@ -112,7 +112,7 @@ test('a guest exports everything on the device as a ZIP, offline', async ({ page
   expect(doc.device.profile.local_username).toBe('robin_guest');
   // A guest from before private names: the username is their name until edited.
   expect(doc.device.profile.local_name).toBe('robin_guest');
-  expect(doc.device.consent).toMatchObject({ terms: '2026-11-30-draft', privacy: '2026-11-30-draft' });
+  expect(doc.device.consent).toMatchObject({ terms: '2026-12-07-draft', privacy: '2026-12-07-draft' });
   const robin = doc.device.contacts.find((c: { name: string }) => c.name === 'Robin Privacy');
   expect(robin).toMatchObject({ notes: 'Met at the seed swap', meetingPlace: { name: 'Community garden' } });
   expect(robin.accounts[0].platform).toBe('signal');

@@ -43,7 +43,8 @@ export interface Post { /** Demo filler (demo-filler.ts): display only, never se
   paidPartnership?: boolean;
   /** Own posts: the statement of reasons for a removal or hold, and the appeal against it. */
   statement?: ModerationStatement;
-  appeal?: { id?: string; status: string } | null; }
+  /** `decided_at`: when a person decided the appeal (never who). */
+  appeal?: { id?: string; status: string; decided_at?: string | null } | null; }
 export type PostStatus = 'published' | 'pending_moderation' | 'held' | 'blocked' | 'restricted' | 'removed' | 'awaiting_paid_answer';
 /** Who sees an event or project: everyone, people you've met, close friends, or (events) invited connections. */
 export type ItemAudience = 'public' | 'met' | 'close' | 'invited';

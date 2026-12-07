@@ -328,6 +328,8 @@ export interface ModerationStrike {
   expires_at: string;
   /** The latest appeal's state ("pending", "upheld", "rejected"), if any. */
   appeal?: string | null;
+  /** When a person decided that appeal (never who). */
+  appeal_decided_at?: string | null;
   statement?: ModerationStatement;
   /** What it came from: repeated rejected posts (`attempt`), a confirmed report, or an interest tag. */
   source?: "attempt" | "report" | "tag" | string;
