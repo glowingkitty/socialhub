@@ -72,6 +72,21 @@ final class LoginFormUITests: SocialHubUITestCase {
         submit.tap()
         XCTAssertTrue(submit.waitForNonExistence(timeout: 60), "Staging reviewer sign-in did not finish.")
         XCTAssertFalse(app.textFields["login-code"].exists, "The review account must use password-only login.")
+        // Start Simulator recording after the password field is gone. The runner acknowledges
+        // the marker before the test opens Chats, so the video contains no password entry.
+        if let token = env["SH_REVIEW_CAPTURE_TOKEN"] {
+            let marker = FileManager.default.temporaryDirectory.appendingPathComponent("review-capture-\(token)")
+            let ready = marker.appendingPathExtension("ready")
+            defer {
+                try? FileManager.default.removeItem(at: marker)
+                try? FileManager.default.removeItem(at: ready)
+            }
+            try Data().write(to: marker)
+            let recording = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                FileManager.default.fileExists(atPath: ready.path)
+            }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [recording], timeout: 15), .completed, "Simulator recorder did not start.")
+        }
         app.buttons["tab-chats"].tap()
         let dismissProtection = app.buttons["protect-card-not-now"]
         if dismissProtection.waitForExistence(timeout: 3) { dismissProtection.tap() }
