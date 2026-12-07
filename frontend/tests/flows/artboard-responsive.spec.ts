@@ -17,6 +17,14 @@ async function screenshot(page:Page,name:string,width:number){
 }
 async function box(locator:Locator){const result=await locator.boundingBox();expect(result).not.toBeNull();return result!;}
 function near(actual:number,expected:number,tolerance=1.1){expect(Math.abs(actual-expected)).toBeLessThanOrEqual(tolerance);}
+// At 162px a gathering stays a list row like on wider screens (6116735b): the image fills the
+// card's height on the left, the text sits to its right, and the card grows with its text.
+async function listRow(card:Locator){
+ const outer=await box(card),image=await box(card.locator('.image-wrap')),content=await box(card.locator('.content'));
+ near(image.x,outer.x);near(image.y,outer.y);near(image.height,outer.height);
+ expect(content.x).toBeGreaterThanOrEqual(image.x+image.width-1.1);near(content.x+content.width,outer.x+outer.width);
+ expect(outer.height).toBeGreaterThanOrEqual(130);
+}
 // First cards sit below the two-line group heading ("Events nearby" / "Berlin") under the map.
 async function section(page:Page,name:'People'|'Events'|'Spaces'|'Chats',width:number){
  if(width<=260){await page.getByRole('button',{name:'Switch section',exact:true}).click();await page.getByRole('navigation',{name:'Compact main navigation'}).getByRole('link',{name,exact:true}).click();}
@@ -26,7 +34,8 @@ async function detailShell(page:Page,width:number){
  if(width>=900){
   const rail=await box(page.locator('#main-content'));
   const panel=await box(page.locator('#context-pane'));
-  near(panel.y,20);near(panel.height,page.viewportSize()!.height-34);
+  // One --pane-gap (14px) to the top, right and bottom edges (08d6118b).
+  near(panel.y,14);near(panel.height,page.viewportSize()!.height-28);
   expect(panel.x).toBeGreaterThanOrEqual(rail.x+rail.width);expect(panel.x-(rail.x+rail.width)).toBeLessThanOrEqual(16);
   const header=await box(page.locator('.app-header'));near(header.x,0);near(header.width,430);
   const avatar=await box(page.getByRole('button',{name:'Your profile',exact:true}));expect(avatar.x+avatar.width).toBeLessThanOrEqual(430);
@@ -47,7 +56,7 @@ for(const size of sizes){
    await page.goto('/events?palette=terracotta');
    const first=page.getByRole('button',{name:'View Neurodivergent Crafting Night',exact:true});await expect(first).toBeVisible();
    const map=await box(page.locator('.map-wrap'));near(map.x,0);near(map.y,0);near(map.height,compact?103:desktop?410:249);
-   const card=await box(first);near(card.y,compact?165.9:desktop?549.4:351.4);near(card.height,compact?322:desktop?194:130);
+   const card=await box(first);near(card.y,compact?165.9:desktop?549.4:351.4);if(compact)await listRow(first);else near(card.height,desktop?194:130);
    if(size.width===390){near(card.x,14);near(card.width,362);}if(compact){near(card.x,5);near(card.width,152);}
    await expect(page.getByRole('heading',{name:'Events near you',exact:true})).toHaveCount(0);
    await screenshot(page,'events-list',size.width);await first.click();
@@ -65,7 +74,7 @@ for(const size of sizes){
 
   await test.step('spaces list, selected layout, functional circular controls and back',async()=>{
    await section(page,'Spaces',size.width);const first=page.getByRole('button',{name:'View xHain Hack & Makespace',exact:true});await expect(first).toBeVisible();
-   const card=await box(first);near(card.y,compact?165.9:desktop?549.4:351.4);near(card.height,compact?340:desktop?194:130);if(size.width===390)near(card.width,362);
+   const card=await box(first);near(card.y,compact?165.9:desktop?549.4:351.4);if(compact)await listRow(first);else near(card.height,desktop?194:130);if(size.width===390)near(card.width,362);
    await screenshot(page,'spaces-list',size.width);await first.click();const detail=page.locator('article.detail');await expect(detail.getByRole('heading',{name:'xHain Hack & Makespace',exact:true})).toBeVisible();await detailShell(page,size.width);
    await expect(detail.getByRole('button',{name:'website',exact:true})).toBeVisible();await expect(detail.getByRole('button',{name:'navigate',exact:true})).toBeVisible();await screenshot(page,'spaces-detail',size.width);
    await detail.getByRole('button',{name:'website',exact:true}).click();await expect(detail.getByRole('status')).toHaveText('No website is provided for this sample space.');await detail.getByRole('button',{name:'website',exact:true}).click();
@@ -91,7 +100,8 @@ for(const size of sizes){
    await input.fill(`Artboard ${size.width}: hello.`);await input.press('Shift+Enter');await input.pressSequentially('I’ll bring the tea.');await expect(input).toHaveValue(text);await expect(page.getByRole('log',{name:'Messages'}).getByText(`Artboard ${size.width}: hello.`,{exact:true})).toHaveCount(0);await input.press('Enter');
    const sent=page.getByRole('log',{name:'Messages'}).locator('.bubble p').filter({hasText:`Artboard ${size.width}: hello.`});await expect(sent).toHaveText(text);await expect(input).toHaveValue('');
    await screenshot(page,'chats-detail',size.width);await page.reload();await expect(page.getByRole('log',{name:'Messages'}).locator('.bubble p').filter({hasText:`Artboard ${size.width}: hello.`})).toHaveText(text);
-   if(size.width===390){await page.getByLabel('Choose a local attachment',{exact:true}).setInputFiles({name:'meetup-note.txt',mimeType:'text/plain',buffer:Buffer.from('Local demonstration attachment')});await expect(page.getByText('File contents stay on your device.',{exact:true})).toBeVisible();await page.getByRole('button',{name:'Send',exact:true}).click();await expect(page.getByRole('log',{name:'Messages'}).getByText('Local attachment: meetup-note.txt (file contents are not uploaded)',{exact:true})).toBeVisible();}
+   // Chats send any file as an encrypted file message (b80cbb58, docs/specs/chat-files.md): a tile in the composer, then a file row in the chat.
+   if(size.width===390){await page.getByLabel('Choose an attachment',{exact:true}).setInputFiles({name:'meetup-note.txt',mimeType:'text/plain',buffer:Buffer.from('Local demonstration attachment')});await expect(page.getByRole('list',{name:'Attachments'}).getByRole('listitem')).toHaveCount(1);await page.getByRole('button',{name:'Send',exact:true}).click();const file=page.getByRole('log',{name:'Messages'}).locator('.cf-file').filter({hasText:'meetup-note.txt'});await expect(file).toHaveCount(1);await expect(file).toContainText(/\d+ B/);await expect(page.getByRole('list',{name:'Attachments'})).toHaveCount(0);}
    await page.getByRole('button',{name:'Back to chats',exact:true}).click();await expect(page.getByRole('region',{name:'Conversation with Christopher',exact:true})).toHaveCount(0);await expect(page.getByRole('button',{name:/Open conversation with Christopher/})).toBeVisible();
   });
   await healthy(page);expect(errors).toEqual([]);
