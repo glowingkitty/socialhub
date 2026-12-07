@@ -89,8 +89,8 @@ test('schema 3 migration appends circle seeds and preserves saved relations, edi
 
 test('profile origins and post audiences stay explicit in bare profiles',async({page})=>{
  await preview(page,'pages/ProfilePage','originAbout');
- await expect(page.getByText('From Hamburg, Germany · @lena',{exact:true})).toBeVisible();
- await expect(page.getByText('Based in Berlin · @lena',{exact:true})).toHaveCount(0);
+ await expect(page.getByText('From Hamburg, Germany',{exact:true})).toBeVisible();
+ await expect(page.getByText(/^Based in /)).toHaveCount(0);
  await preview(page,'pages/ProfilePage','following');
  await page.getByRole('button',{name:'Show list',exact:true}).click();
  await expect(page.getByText(posts.find(post=>post.id==='jonas-public-notebook')!.text,{exact:true})).toBeVisible();
@@ -150,8 +150,8 @@ test('synthetic deep links resolve outside the selected population',async({page}
  await preview(page,'pages/PeoplePage');
  await page.goto(page.url()+'&person=example-person-480');
  await expect(page.getByRole('heading',{name:examplePopulation(480)[479].name,exact:true})).toBeVisible();
- await expect(page.getByText('From Hamburg, Germany · @example.480',{exact:true})).toHaveCount(0);
+ await expect(page.getByText('From Hamburg, Germany',{exact:true})).toHaveCount(0);
  await page.getByRole('tab',{name:'About me',exact:true}).click();
- await expect(page.getByText('From Hamburg, Germany · @example.480',{exact:true})).toBeVisible();
+ await expect(page.getByText('From Hamburg, Germany',{exact:true})).toBeVisible();
  await healthy(page);
 });

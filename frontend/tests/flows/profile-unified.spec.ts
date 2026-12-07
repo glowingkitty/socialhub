@@ -184,7 +184,15 @@ test('saved contact: same header and tab bar, About me first, Met / Close friend
   const [left, middle, right] = await Promise.all([headerInvite.boundingBox(), message.boundingBox(), header.getByRole('button', { name: 'Connection: Met' }).boundingBox()]);
   expect(left!.x + left!.width).toBeLessThanOrEqual(middle!.x + 1);
   expect(middle!.x + middle!.width).toBeLessThanOrEqual(right!.x + 1);
-  expect(middle!.width).toBeGreaterThan(left!.width);
+  // Invite carries its full "Invite to SocialHub" label on one line since 00738436 (web and Apple),
+  // and saved contacts keep the default action widths (193881a6), so Invite and Message are about
+  // as wide as each other. Message is still the flexible primary: wider than the connection
+  // button, its label never clipped, and the row stays inside its 360px.
+  await expect(headerInvite.locator('.side-label')).toHaveText('Invite to SocialHub');
+  expect(left!.height).toBe(right!.height);
+  expect(middle!.width).toBeGreaterThan(right!.width);
+  expect(await message.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(right!.x + right!.width - left!.x).toBeLessThanOrEqual(361);
   await header.getByRole('button', { name: 'Connection: Met' }).click();
   const menu = page.getByRole('menu', { name: 'Connection' });
   await expect(menu.getByRole('menuitemradio')).toHaveText(['Met', 'Close friend']);

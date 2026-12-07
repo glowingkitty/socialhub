@@ -25,7 +25,8 @@ test('filter panel opens above its trigger and dismisses with keyboard, button a
   await page.keyboard.press('Enter');
   await expect(panel).toBeVisible();
   await expect(trigger).toHaveAttribute('aria-expanded', 'true');
-  await expect(panel.getByRole('button', { name: 'Close filters' })).toBeFocused();
+  // Opening the panel focuses its search field so you can type at once (f8796d33).
+  await expect(panel.getByRole('textbox', { name: 'Search people' })).toBeFocused();
   const box = (await panel.boundingBox())!, button = (await trigger.boundingBox())!;
   expect(box.x).toBe(button.x);
   expect(box.y + box.height).toBeLessThan(button.y);
