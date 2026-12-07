@@ -6,7 +6,8 @@
 //   `BGContinuedProcessingTask` for the posting itself: the system shows its progress and lets it
 //   run until it finishes. The task identifier is listed in `BGTaskSchedulerPermittedIdentifiers`
 //   (project.yml). A post that finishes or fails while the app is in the background posts a
-//   local notification: "Your post is shared." / "Your post couldn’t be shared."
+//   local notification: "Your post is shared." / "Your post couldn’t be shared." Permission is
+//   asked in context after the post is published (NotificationAskFlow), not here.
 // - macOS: apps keep running in the background; nothing to do but the notification.
 //
 // A background URLSession upload (chunks the system finishes after the app is suspended) needs
@@ -39,7 +40,6 @@ final class PostingBackground {
     private var continued: AnyObject?
     #endif
     private var continuedProgress: Progress?
-    private var asked = false
 
     /// The app is in the background (or inactive) right now.
     var inBackground: Bool {
@@ -109,7 +109,6 @@ final class PostingBackground {
 
     /// Pressing Post: keeps it running in the background until `finish`.
     func begin() {
-        askForNotifications()
         continuedProgress = Progress(totalUnitCount: 100)
         #if os(iOS)
         if postTask == .invalid {
@@ -158,19 +157,6 @@ final class PostingBackground {
         postTask = .invalid
     }
     #endif
-
-    /// Asked once per launch, when the first post is sent (only if the person was never asked).
-    private func askForNotifications() {
-        guard !asked else { return }
-        asked = true
-        Task {
-            let center = UNUserNotificationCenter.current()
-            let settings = await center.notificationSettings()
-            if settings.authorizationStatus == .notDetermined {
-                _ = try? await center.requestAuthorization(options: [.alert, .sound])
-            }
-        }
-    }
 
     private func post(_ body: String) {
         let content = UNMutableNotificationContent()

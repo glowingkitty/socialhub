@@ -388,7 +388,11 @@ struct EventComposer: View {
                 if outcome.blocked { error = ItemCopy.blocked(outcome.reason, project: false); return }
                 model.notify(ItemCopy.saved(status: outcome.status, editing: editing, project: false))
                 close()
-                if !editing { model.openEvent(outcome.id) }
+                if !editing {
+                    model.openEvent(outcome.id)
+                    // The `event` moment for notification permission (docs/specs/notification-permission.md).
+                    NotificationAskFlow.shared.moment(.event)
+                }
             } catch {
                 self.error = ItemCopy.error(error)
             }

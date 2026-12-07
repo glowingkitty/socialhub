@@ -46,7 +46,7 @@ nohup "$state/dragonfly" --logtostderr --maxmemory=512mb --proactor_threads=1 --
 
 # Garage S3, same settings as infra/garage.toml but with sandbox paths and port 9017.
 if [[ ! -x "$state/garage" ]]; then
-  curl -fsSL --retry 4 --retry-all-errors --connect-timeout 15 -o "$state/garage" "https://garagehq.deuxfleurs.fr/_releases/${GARAGE_VERSION}/x86_64-unknown-linux-musl/garage"
+  curl -fsSL --retry 10 --retry-delay 15 --retry-max-time 420 --retry-all-errors --connect-timeout 15 -o "$state/garage" "https://garagehq.deuxfleurs.fr/_releases/${GARAGE_VERSION}/x86_64-unknown-linux-musl/garage"
   chmod +x "$state/garage"
 fi
 mkdir -p "$state/garage-meta" "$state/garage-data"

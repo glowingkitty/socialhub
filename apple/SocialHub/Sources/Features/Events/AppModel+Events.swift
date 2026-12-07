@@ -136,6 +136,8 @@ extension AppModel {
         event.hostId = state.me.id
         state.events.insert(event, at: 0)
         notify("Your event has been added to the demo.")
+        // The `event` moment for notification permission (docs/specs/notification-permission.md).
+        NotificationAskFlow.shared.moment(.event)
         return true
     }
 

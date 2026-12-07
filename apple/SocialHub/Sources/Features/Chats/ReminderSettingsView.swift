@@ -1,6 +1,7 @@
 // Settings → Reply reminders: the delay (Off, 1 hour … 1 week; default 2 days) and what this
-// device does while the app is closed. Notification permission is asked only from here
-// ("Allow notifications", or turning reminders on) or when you set your first reminder.
+// device does while the app is closed. Notification permission is asked from here ("Allow
+// notifications", or turning reminders on), when you set your first reminder, or by the in-context
+// card (App/NotificationAskFlow.swift); never at launch or sign-in.
 // For an account the delay is the same on all its devices (server setting).
 // "Send test notification" pushes every device of the account and lists each one's result
 // (docs/specs/push-notifications.md; AlertPushes.sendTest, SocialHubKit PushTest). Above it, the

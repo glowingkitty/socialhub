@@ -25,12 +25,16 @@ async function expectPhotoEverywhere(page: Page, expected?: string) {
   if (await back.isVisible()) await back.click();
   const card = page.getByRole('button', { name: `View ${NAME}'s profile` }).first();
   await expect(card).toBeVisible();
-  // Portrait and cover use the stored photo, not the initials placeholder.
-  await expect.poll(() => sources(card)).not.toContainEqual(expect.stringContaining('data:image/svg'));
+  // The portrait is the stored photo, not the initials placeholder. A contact without a
+  // background of its own gets the generated pattern behind it: the photo is no longer repeated
+  // as the background (03f98fb0).
+  const portrait = card.locator('img.portrait');
+  await expect(portrait).toHaveAttribute('src', /^blob:/);
+  await expect(card.locator('img.cover')).toHaveAttribute('src', /^data:image\/svg\+xml,/);
   const cardSources = await sources(card);
-  expect(cardSources.length).toBeGreaterThan(0);
-  for (const src of cardSources) expect(src).toMatch(/^blob:/);
-  if (expected) expect(cardSources).toContain(expected);
+  expect(cardSources).toHaveLength(2);
+  const shownPortrait = (await portrait.getAttribute('src'))!;
+  if (expected) expect(shownPortrait).toBe(expected);
 
   await page.getByRole('button', { name: 'Show map' }).click();
   const map = page.getByRole('region', { name: 'Map of people' });
@@ -41,7 +45,7 @@ async function expectPhotoEverywhere(page: Page, expected?: string) {
   // The photo really decodes (a revoked object URL would leave it at 0×0).
   await expect.poll(() => pin.locator('img').evaluate((image: HTMLImageElement) => image.complete && image.naturalWidth > 0)).toBe(true);
   await page.getByRole('button', { name: 'Hide map' }).click();
-  return cardSources[0];
+  return shownPortrait;
 }
 
 test('a contact photo shows in the profile, grid card and map pin, after reload and after a change', async ({ page }) => {
@@ -137,7 +141,12 @@ test('portrait-reveal and background card styles both show the contact photo', a
     }, style);
     await page.reload();
     await expect(card).toBeVisible();
-    await expect.poll(async () => (await sources(card)).every((src) => src.startsWith('blob:'))).toBe(true);
-    expect((await sources(card)).length).toBeGreaterThanOrEqual(style === 'portrait' ? 2 : 3);
+    // Both styles show the photo as the portrait over the generated background (03f98fb0; a
+    // generated background has no monochrome copy); only the portrait style reveals on hover.
+    await expect(card.locator('img.portrait')).toHaveAttribute('src', /^blob:/);
+    await expect(card.locator('img.cover')).toHaveAttribute('src', /^data:image\/svg\+xml,/);
+    expect(await sources(card)).toHaveLength(2);
+    if (style === 'portrait') await expect(card).toHaveClass(/\bportrait-reveal\b/);
+    else await expect(card).not.toHaveClass(/\bportrait-reveal\b/);
   }
 });

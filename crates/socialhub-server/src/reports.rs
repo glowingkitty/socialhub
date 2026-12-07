@@ -6,11 +6,16 @@
 //! stored with the report). Evidence:
 //! - public post: the stored plaintext (verified);
 //! - met / close-friends post: the reporter's client discloses that one post's content key.
-//!   The server opens the stored, author-signed ciphertext with it, so the content is
-//!   verified and no audience key ever leaves a device. Its media manifests (inside the body)
-//!   let the server decrypt that post's photos for the check;
-//! - chat message or profile: what the reporter's client sends (text and up to four images),
-//!   marked unverified.
+//!   The author's client committed to that key in the signed header (`key_commitment`, an
+//!   HMAC under the key over the post id; docs/specs/report-evidence.md), so the server first
+//!   checks the key against the commitment, then opens the stored, author-signed ciphertext
+//!   with it: the content is verified and no audience key ever leaves a device. Its media
+//!   manifests (inside the body) let the server decrypt that post's photos for the check. A
+//!   post report carries nothing else: supplied text or pictures are refused;
+//! - chat message, profile or message request: what the reporter's client sends (text and up to
+//!   four images), marked unverified. It never leads to a strike, a removal or a CSAM
+//!   suspension of the reported account; a known-CSAM match in it goes to a person with the
+//!   reporter named first (csam::handle_unverified).
 //!
 //! A post is checked right away, with "Reported as: <category>" appended to its text, and the
 //! reporter gets the answer in the response: `removed` (it breaks the guidelines: hidden for
@@ -112,15 +117,65 @@ struct Evidence {
     /// Met / close-friends post: that post's content key (base64, 32 bytes).
     #[serde(default)]
     post_key: Option<String>,
-    /// Chat message or profile: the reporter's plaintext.
+    /// Chat message, profile or message request: the reporter's plaintext (unverified; refused
+    /// for posts).
     #[serde(default)]
     text: Option<String>,
-    /// Chat message or profile: up to four images (base64 PNG/JPEG/WebP, 4 MiB each).
+    /// Chat message, profile or message request: up to four images (base64 PNG/JPEG/WebP,
+    /// 4 MiB each; unverified; refused for posts).
     #[serde(default)]
     images: Vec<String>,
     /// Chat message: the conversation it was sent in.
     #[serde(default)]
     chat_id: Option<String>,
+}
+
+/// Pictures a reporter's device supplies (chat, profile, message request): decoded and
+/// re-encoded for the checks, never stored.
+fn supplied_images(images: &[String]) -> Result<Vec<moderation::Image>> {
+    images
+        .iter()
+        .map(|b| {
+            STANDARD
+                .decode(b)
+                .ok()
+                .filter(|b| b.len() <= 4 * 1024 * 1024)
+                .and_then(|bytes| moderation::rendition(&bytes))
+                .ok_or_else(|| ApiError::invalid("invalid_report"))
+        })
+        .collect()
+}
+
+/// A private post sealed with a key commitment: the disclosed content key must be the one the
+/// author committed to in the signed header (docs/specs/report-evidence.md). Posts sealed
+/// before commitments existed have none; their stored, author-signed ciphertext still only
+/// opens with the author's key.
+fn check_commitment(header: &Value, key: &str) -> Result<()> {
+    let Some(commitment) = header["key_commitment"].as_str() else {
+        return Ok(());
+    };
+    let raw = STANDARD
+        .decode(key)
+        .map_err(|_| ApiError::invalid("evidence_does_not_match"))?;
+    if !socialhub_crypto::verify_post_key_commitment(
+        &raw,
+        header["post_id"].as_str().unwrap_or(""),
+        commitment,
+    ) {
+        return Err(ApiError::invalid("evidence_does_not_match"));
+    }
+    Ok(())
+}
+
+/// How a post report's evidence was verified, kept with the report for the reviewer.
+fn evidence_kind(header: &Value) -> &'static str {
+    if header["visibility"] == "public" {
+        "stored_public"
+    } else if header["key_commitment"].is_string() {
+        "key_commitment"
+    } else {
+        "signed_ciphertext"
+    }
 }
 
 /// The decrypted body of a private post from its disclosed content key, or an error.
@@ -242,6 +297,16 @@ async fn create(
     {
         return Err(ApiError::invalid("invalid_report"));
     }
+    // Posts are verified against what the server stores: a reporter adds nothing to them (no
+    // text, no pictures), so supplied content can never be mixed into an author's post. Only
+    // chats, profiles and message requests carry what the reporter's device decrypted, and
+    // that stays unverified (docs/specs/report-evidence.md).
+    let supplied = d.evidence.text.is_some() || !d.evidence.images.is_empty();
+    if (d.target_kind == "post" && supplied)
+        || (d.target_kind != "post" && d.evidence.post_key.is_some())
+    {
+        return Err(ApiError::invalid("evidence_not_accepted"));
+    }
     let hide = d.hide && d.target_kind == "post";
     if let Some((existing, key)) = sqlx::query_as::<_, (String, Option<String>)>(
         "SELECT id,version_key FROM reports WHERE reporter_id=$1 AND target_kind=$2 AND target_id=$3",
@@ -298,6 +363,7 @@ async fn create(
                         .post_key
                         .as_deref()
                         .ok_or_else(|| ApiError::invalid("post_key_required"))?;
+                    check_commitment(&record["header"], key)?;
                     open_private(&record, key)?
                 };
                 key = Some(version_key(&p.id, p.revision, &p.header));
@@ -313,7 +379,7 @@ async fn create(
                     text.clone(),
                     body["media"].clone(),
                     true,
-                    json!({"text":text,"media":body["media"],"post_key":d.evidence.post_key,"visibility":record["header"]["visibility"],"revision":p.revision}),
+                    json!({"text":text,"media":body["media"],"post_key":d.evidence.post_key,"visibility":record["header"]["visibility"],"revision":p.revision,"evidence":evidence_kind(&record["header"])}),
                 )
             }
             kind => {
@@ -361,22 +427,20 @@ async fn create(
             return Ok(Json(answer(&d.id, hide, Some(&row), true)));
         }
     }
-    let mut images = crate::moderation_flow::images(&s, &media)
-        .await
-        .unwrap_or_default();
-    for b in &d.evidence.images {
-        let bytes = STANDARD
-            .decode(b)
-            .ok()
-            .filter(|b| b.len() <= 4 * 1024 * 1024)
-            .ok_or_else(|| ApiError::invalid("invalid_report"))?;
-        images.push(
-            moderation::rendition(&bytes).ok_or_else(|| ApiError::invalid("invalid_report"))?,
-        );
-    }
+    // Verified content (a post: its stored media) and supplied content (what a reporter's device
+    // decrypted from a chat, a profile or a message request) never meet: a report is one or the
+    // other, so pictures a reporter adds are never taken for the author's.
+    let images = if verified {
+        crate::moderation_flow::images(&s, &media)
+            .await
+            .unwrap_or_default()
+    } else {
+        supplied_images(&d.evidence.images)?
+    };
     // Reported content is checked for known CSAM too (the report keeps going either way).
     let csam = crate::csam::check(&s.settings.csam, &images).await;
-    if csam.matched {
+    if csam.matched && verified {
+        // Verified: the author's own post. Blocked, deleted and the author suspended.
         if let Some(author) = subject.as_deref() {
             crate::csam::handle_match(
                 &s,
@@ -401,6 +465,36 @@ async fn create(
         return Ok(Json(
             json!({"id":d.id,"status":"received","hidden":true,"restricted":true,"result":"removed","category":"sexual","reason":moderation::reason("child_safety"),"stored":false}),
         ));
+    }
+    if csam.matched {
+        // Unverified: the pictures came from the reporter's device, and nothing proves who
+        // sent them. A person decides; the record names the reporter first (they supplied the
+        // material) and the reported account second. Nobody is suspended automatically (a
+        // victim may be reporting what they received) and the pictures are not kept.
+        let record = crate::csam::handle_unverified(
+            &s,
+            &a.id,
+            subject.as_deref(),
+            &d.target_kind,
+            &d.id,
+            &images,
+            &csam,
+        )
+        .await?;
+        let mut tx = s.pool.begin().await?;
+        sqlx::query("INSERT INTO reports(id,reporter_id,target_kind,target_id,subject_id,reason,note,evidence,verified,verdict,category,status)VALUES($1,$2,$3,$4,$5,$6,$7,$8,false,$9,$10,'open')")
+            .bind(&d.id).bind(&a.id).bind(&d.target_kind).bind(&d.target_id).bind(&subject).bind(&reason).bind(&d.note).bind(&stored)
+            .bind(json!({"csam":"unverified_match","csam_record":record,"provider":csam.provider}))
+            .bind(&category)
+            .execute(&mut *tx).await?;
+        outbox(&mut tx, &d.id).await?;
+        tx.commit().await?;
+        let row = (
+            "review".to_owned(),
+            "sexual".to_owned(),
+            moderation::reason("child_safety").to_owned(),
+        );
+        return Ok(Json(answer(&d.id, false, Some(&row), false)));
     }
     // The reporter's category is a hint for the model: the last line, which the Jev state
     // turns into its `reported_as` field.

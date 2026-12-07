@@ -57,6 +57,8 @@ import ShareProfile from "./ShareProfile";
 import PersonIcon from "./PersonIcon";
 import { AiLabel } from "./MediaBadges";
 import NotificationBanners from "./NotificationBanner";
+import NotificationAskCard from "./NotificationAskCard";
+import { answerCard, dismissCard, notificationAsk } from "#lib/notification-ask-flow";
 import CallLayer from "./CallLayer";
 import VoiceRecordingPill from "./VoiceRecordingPill";
 import CallRelaySetting from "./CallRelaySetting";
@@ -150,6 +152,8 @@ export default function AppShell({
   }
   const state = useMutableState(() => ({
     menuOpen: false,
+    /** A settings group to open with the menu ("Turn on in Settings" opens Notifications and reminders). */
+    settingsGroup: null as string | null,
     /** Settings → Account and profile → Moderation status (also `/?moderation=status`). */
     moderationStatus: false,
     searchOpen: false,
@@ -232,6 +236,17 @@ export default function AppShell({
     state.moderationStatus = false;
     state.searchOpen = false;
   }, [section]);
+  // "Turn on in Settings" (notification ask, docs/specs/notification-permission.md): Settings →
+  // Notifications and reminders, which says how to allow notifications for this site.
+  const settingsRequest = notificationAsk.settingsRequest;
+  useEffect(() => {
+    if (!settingsRequest) return;
+    state.settingsGroup = "notifications";
+    state.menuOpen = true;
+  }, [settingsRequest]);
+  useEffect(() => {
+    if (!state.menuOpen) state.settingsGroup = null;
+  }, [state.menuOpen]);
   // `/?moderation=status` (a hidden comment's notice): Settings → Account → Moderation status.
   // After the section effect above, which closes the menu.
   const moderationLink = page.url.searchParams.get("moderation");
@@ -798,8 +813,9 @@ export default function AppShell({
         {state.menuOpen ? (
           <>
             <SettingsMenu
+              key={`settings-${settingsRequest}`}
               className="sc-appshell menu"
-              initialOpen={state.moderationStatus ? "account" : null}
+              initialOpen={state.moderationStatus ? "account" : state.settingsGroup}
               onClose={() => (state.menuOpen = false)}
               groups={[
                 {
@@ -871,6 +887,12 @@ export default function AppShell({
                 error={notificationSwitches.error}
                 onChange={(id, on) => void setNotificationSwitch(id, on)}
               />
+              {pushState.permission === "denied" ? (
+                <p className="sc-appshell call-notice" data-notification-help>
+                  Notifications are blocked for SocialHub in this browser. To turn them on, open this site’s settings
+                  (the icon next to the address), allow Notifications, then reload SocialHub.
+                </p>
+              ) : null}
               <p className="sc-appshell call-notice">Incoming and missed calls use the same notifications when SocialHub is in the background or closed. While SocialHub is open, calls ring here.</p>
               <EmailNotificationSettings />
                   </>,
@@ -1208,6 +1230,10 @@ export default function AppShell({
           {"+"}
         </button>
         <NotificationBanners />
+        {notificationAsk.card ? (
+          <NotificationAskCard kind={notificationAsk.card.kind} title={notificationAsk.card.title} body={notificationAsk.card.body}
+            primaryLabel={notificationAsk.card.primaryLabel} onPrimary={answerCard} onDismiss={dismissCard} />
+        ) : null}
         <InviteSheet />
         <GroupJoinSheet />
         <ProfileLinkSheet />

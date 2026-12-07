@@ -56,7 +56,7 @@ final class ChatFilesLogicTests: XCTestCase {
         let voice = ChatMedia(kind: .audio, width: 1, height: 1, duration: 12)
         var file = ChatMedia(kind: .file, width: 1, height: 1, filename: "Plan.pdf", mime: "application/pdf")
         file.size = 1200
-        XCTAssertEqual(ChatMediaLogic.summary([voice]), "Voice message (0:12)")
+        XCTAssertEqual(ChatMediaLogic.summary([voice]), "Voice message · 0:12")
         XCTAssertEqual(ChatMediaLogic.summary([file]), "📎 Plan.pdf")
         XCTAssertEqual(ChatMediaLogic.summary([file, file]), "2 files")
         let photo = ChatMedia(kind: .image, width: 3, height: 4)
@@ -139,5 +139,35 @@ extension LiveSessionTests {
             _ = try await guest.sendMedia("c1", text: "", items: [], files: PostDraftStore.temporary().files, attachments: [voice]) { _, _ in }
             XCTFail("guest sent a voice message")
         } catch {}
+    }
+
+    /// The chat list shows a voice message's transcript (docs/specs/voice-transcription.md
+    /// "Previews"; web group-chats.spec, core `voice_preview` say the same).
+    func testVoicePreviewShowsTheTranscriptElseTheLength() {
+        XCTAssertEqual(ChatMediaLogic.voicePreview(duration: 7.4, transcript: nil), "Voice message · 0:07")
+        XCTAssertEqual(ChatMediaLogic.voicePreview(duration: 7.4, transcript: "  \n "), "Voice message · 0:07")
+        XCTAssertEqual(ChatMediaLogic.voicePreview(duration: 72.6, transcript: " Hey, are we\n still meeting? "),
+                       "🎤 1:13 · Hey, are we still meeting?")
+
+        var sent = ChatMedia(kind: .audio, width: 1, height: 1, duration: 7)
+        sent.transcript = VoiceTranscript(text: "Hey, are we still meeting at the workshop?", lang: "en")
+        let bare = ChatMedia(kind: .audio, width: 1, height: 1, duration: 12)
+        // The sender's transcript wins over this account's saved fallback.
+        XCTAssertEqual(ChatMediaLogic.summary([sent], transcript: "other"), "🎤 0:07 · Hey, are we still meeting at the workshop?")
+        XCTAssertEqual(ChatMediaLogic.summary([bare], transcript: "Bring the lamp"), "🎤 0:12 · Bring the lamp")
+
+        // The list row: received and sent voice messages alike; the fallback once it exists.
+        let received = Message(id: "v1", authorId: "p2", text: "", time: "10:41", media: [bare])
+        var chat = Conversation(id: "c", personIds: ["p2"], title: "Lena", unread: 1, messages: [received])
+        XCTAssertEqual(ChatList.lastVoiceIndex(chat), 0)
+        XCTAssertEqual(ChatList.preview(chat), "Voice message · 0:12")
+        XCTAssertEqual(ChatList.preview(chat, transcript: { message, index in
+            message.id == "v1" && index == 0 ? "Bring the lamp" : nil }), "🎤 0:12 · Bring the lamp")
+        chat.messages = [Message(id: "v2", authorId: "me", text: "", time: "10:42", media: [sent])]
+        XCTAssertEqual(ChatList.preview(chat), "🎤 0:07 · Hey, are we still meeting at the workshop?")
+        // A caption or a text message is shown as it is.
+        chat.messages = [Message(id: "t", authorId: "p2", text: "See you", time: "10:43")]
+        XCTAssertNil(ChatList.lastVoiceIndex(chat))
+        XCTAssertEqual(ChatList.preview(chat, transcript: { _, _ in "never" }), "See you")
     }
 }

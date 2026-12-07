@@ -14,6 +14,7 @@ import "./ChatListItem.css";
 import type { Conversation } from "#lib/types";
 import { chatAvatar, isGroup, messagePreview } from "#lib/group-chats";
 import { chatMetAt } from "#lib/chat-met";
+import { useListVoiceTranscript } from "#lib/voice-transcripts";
 interface Props {
   conversation: Conversation;
   selected?: boolean;
@@ -30,7 +31,9 @@ interface Props {
 export default function ChatListItem(props: Props) {
   useStore();
   const { conversation, selected = false, compact = false, pinned = false, muted = false, unanswered = false, inCall = false, onOpen } = props;
-  let latest = conversation.messages.at(-1);
+  const latest = conversation.messages.at(-1);
+  // A voice message without its own transcript: this account's saved one, once loaded.
+  const fallbackTranscript = useListVoiceTranscript(conversation.id, latest);
   // Where you met (your private note, on this device only): a muted "· X-Sign" after the name.
   const met = chatMetAt(conversation);
   return (
@@ -40,6 +43,7 @@ export default function ChatListItem(props: Props) {
         onClick={onOpen}
         aria-label={`Open conversation with ${conversation.title}${isGroup(conversation) ? ", group" : ""}${met ? `, met at ${met}` : ""}${conversation.unread ? `, ${conversation.unread} unread messages` : ""}${unanswered ? ", waiting for your reply" : ""}${pinned ? ", pinned" : ""}${muted ? ", muted" : ""}${inCall ? ", call in progress" : ""}`}
         aria-current={selected ? "true" : undefined}
+        aria-describedby={latest ? `chat-excerpt-${conversation.id}` : undefined}
         className={[
           "chat-item",
           selected ? "selected" : "",
@@ -92,10 +96,11 @@ export default function ChatListItem(props: Props) {
             <time data-component="ChatListItem">{latest?.time ?? (conversation.previewPending ? "" : "New")}</time>
           </span>
           <span
+            id={`chat-excerpt-${conversation.id}`}
             className={["excerpt"].filter(Boolean).join(" ")}
             data-component="ChatListItem"
           >
-            {latest ? messagePreview(latest)
+            {latest ? messagePreview(latest, fallbackTranscript)
               : conversation.previewPending ? <span className="excerpt-pending" role="img" aria-label="Loading the last message" data-component="ChatListItem" />
               : isGroup(conversation) ? "New group. Say hello!" : "Start a conversation. Say hello!"}
           </span>

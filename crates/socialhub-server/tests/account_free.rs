@@ -360,12 +360,18 @@ fn account_free_limits_and_paid_discovery_apply_on_the_server() {
     );
     fail(paid.get(&format!("/people/{device_id}")), "404");
     fail(paid.person(&id(&free.account)), "404");
+    // A well-formed remote request to someone they share no profile link with: refused for
+    // guests and free accounts (since profile links the ids are validated first, so an empty
+    // packet only proves 422).
+    // (Unsigned on purpose: the paid check comes before the signature check.)
+    let remote_request =
+        || json!({"message":{"request_id":uid(),"recipient_id":paid_id},"signature":""});
     fail(
-        device.post_json("/connections/request", json!({"message":{},"signature":""})),
+        device.post_json("/connections/request", remote_request()),
         "403",
     );
     fail(
-        free.post_json("/connections/request", json!({"message":{},"signature":""})),
+        free.post_json("/connections/request", remote_request()),
         "403",
     );
     let remote = paid

@@ -94,6 +94,8 @@ import { chatListLoading } from "#lib/chat-list-status";
 import ChatListSkeleton from "#lib/components/ChatListSkeleton";
 import MessageStatus from "#lib/components/MessageStatus";
 import { receiptLabel } from "#lib/chat-receipts";
+import NotificationAskBanner from "#lib/components/NotificationAskBanner";
+import { askAt, bannerTurnOn, closeAskBanner, showsAskBanner } from "#lib/notification-ask-flow";
 
 /** Prepared items of the sender's own messages still sending (for Retry), by message id. */
 const sendingMedia = new Map<string, { chatId: string; text: string; items: ChatItem[]; expiry?: ChatMediaPolicy; replyTo?: string }>();
@@ -167,6 +169,15 @@ export default function ChatsPage({
         initialSelectedId ??
         (inShell ? "" : demo.selectedChat)),
   );
+  // Notification ask (docs/specs/notification-permission.md): a chat opened that shows a message
+  // from someone else is a "message" moment. Never on page load: a deep link to a chat opens it
+  // without asking until the page was used.
+  const fromOthers = !!selected?.messages.some((m) => m.authorId !== "me" && !m.system && !m.call);
+  useEffect(() => {
+    if (!selected || !fromOthers || !navigator.userActivation?.hasBeenActive) return;
+    askAt("message", selected.title);
+  }, [selected?.id, fromOthers]);
+  const askBanner = showsAskBanner();
 
   // Back goes where the chat was opened from (real history, lib/panels.ts): a profile's
   // "Message" returns to that profile; from the list, "Chats".
@@ -336,6 +347,7 @@ export default function ChatsPage({
     appendFixtureMessage(selected, text, sticker, undefined, sticker ? undefined : state.reply?.id, linkPreview, mentions);
     if (!sticker) state.reply = null;
     saveDemo();
+    askAt("message", selected.title);
   }
 
   /**
@@ -358,6 +370,7 @@ export default function ChatsPage({
     if (!sticker) state.reply = null;
     sendingText.set(id, { chatId: selected.id, text, file, replyTo, linkPreview, sticker, mentions });
     void deliver(id);
+    askAt("message", selected.title);
   }
 
   /** Send (or Retry) one text or sticker message; its bubble shows where it is. */
@@ -435,6 +448,7 @@ export default function ChatsPage({
       upload: { phase: ready ? "uploading" : "preparing", done: 0, total: 0 },
     };
     chat.messages = [...chat.messages, pending];
+    askAt("message", chat.title);
     let items: ChatItem[];
     try {
       // The composer prepared them already (thumbnails while you type); else prepare now.
@@ -815,6 +829,7 @@ export default function ChatsPage({
               <span className="sc-chatspage archived-count">{archivedCount}</span>
             </button>
           ) : null}
+          {askBanner && !state.showArchived ? <NotificationAskBanner onTurnOn={bannerTurnOn} onClose={closeAskBanner} /> : null}
           {listLoading ? <ChatListSkeleton /> : null}
           <div
             className={["sc-chatspage", "chat-items"].filter(Boolean).join(" ")}

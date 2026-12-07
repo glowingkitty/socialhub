@@ -76,6 +76,18 @@ final class AlertPushes: NSObject {
         }
     }
 
+    /// After permission was granted in context: register for remote notifications again (a new
+    /// token arrives through `didRegister`) and upload token and key.
+    func registerAgain() {
+        guard enabled else { return }
+        #if canImport(UIKit)
+        UIApplication.shared.registerForRemoteNotifications()
+        #elseif canImport(AppKit)
+        NSApplication.shared.registerForRemoteNotifications()
+        #endif
+        Task { await sync() }
+    }
+
     func didRegister(_ deviceToken: Data) {
         token = deviceToken.map { String(format: "%02x", $0) }.joined()
         registrationError = nil
@@ -89,9 +101,10 @@ final class AlertPushes: NSObject {
 
     /// Sends the token for the signed-in account (again after each sign-in) and asks for the
     /// notification permission once, so request and join-request alerts can show.
+    /// Registers this device's token and notification key with the account. Never asks for
+    /// permission: that happens in context (NotificationAskFlow, docs/specs/notification-permission.md).
     func sync() async {
         guard let live = model?.guest.live, live.isSignedIn else { return }
-        if enabled { ChatReminders.shared.askPermission() }
         await registerNotificationKey(live)
         guard let token else { return }
         do {

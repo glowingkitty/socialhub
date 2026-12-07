@@ -215,10 +215,35 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   file and chat with confirmation; transfer banner), screenshots
   `<device>-<appearance>-chat-media-not-available`, `-chat-media-requested`,
   `-chat-media-unknown-sender`, `-settings-storage`, `-chats-media-transfer` (web reference states
-  still to add in `frontend/scripts/apple-reference.mjs`); changed `ChatMediaUITests` ("Kept in the
+  in `frontend/scripts/apple-reference.mjs`, run with `?media-demo`); changed `ChatMediaUITests` ("Kept in the
   chat"), `SettingsMenuUITests`, `ShellUITests` (storage group). Kit and kit tests compiled on
   Linux (`swift build --build-tests`; `swift test` crashes at test discovery on Linux, existing),
   app and UI test files syntax-checked (`swiftc -parse`) only. No Apple tests on the Mac.
+- Voice message transcript shows two lines in the bubble (7 Dec 2026, Marco), "Show more" only
+  when longer (app `VoiceMessageView`, Watch `WatchVoiceTranscript`; web `chat-voice-playback.spec.ts`).
+  `TranscriptionUITests.testReceivedVoiceMessageWithoutTranscriptIsTranscribedAutomatically` now
+  also checks that a short transcript has no Show more. Files syntax-checked only.
+- Voice message previews in the chat list (7 Dec 2026, Marco; docs/specs/voice-transcription.md
+  "Previews", mirrors web `chat-list-voice-preview.spec.ts` and `voice-preview.spec.ts`). Rows
+  (iPhone, iPad, Mac, Watch) show "🎤 0:07 · <transcript>" for sent and received voice messages,
+  else "Voice message · 0:07", updating once the fallback or saved transcript exists; the
+  encrypted chat-list cache keeps it; notifications carry it (core `voice_preview`). New: kit
+  `ChatFilesLogicTests.testVoicePreviewShowsTheTranscriptElseTheLength`,
+  `ChatListCacheTests.testCachedVoicePreviewKeepsItsTranscript`; UI
+  `TranscriptionUITests.testChatListShowsTheVoiceMessagesTranscript` (web reference state
+  `chats-voice-preview`). Kit compiled on Linux; the Linux kit test runner crashes while listing
+  `CallsTests` (on main before this change), so the new kit cases were checked through a scratch
+  program against the same kit (all matched). No Apple tests on the Mac.
+- Notification permission in context (6 Dec 2026, docs/specs/notification-permission.md). New: kit
+  `NotificationAskTests` (every case of `frontend/tests/unit/notification-ask.vectors.json` for
+  `decide` and `banner`, wording, stored state incl. the web's JSON shape; run on Linux in a
+  scratch package with only `NotificationAsk.swift`, 4/4 passed, because the full kit test binary
+  aborts at discovery on Linux on the mixed-`@MainActor` classes `CallTranscribeTests` and
+  `ChatClearTests`); UI `NotificationAskUITests` (nothing at launch; explanation card when a chat
+  with someone else's message opens, Not now → banner, no second card, × closes the banner;
+  reminder card with "Turn on in Settings" when denied; granted shows nothing; screenshots
+  `<device>-light-notification-ask-explain`, `-remind` and `-banner`). Kit compiled on Linux, app
+  and UI test files syntax-checked (`swiftc -parse`) only. No Apple tests on the Mac.
 - Disappearing messages for whole chats (6 Dec 2026, docs/specs/disappearing-messages.md, mirrors
   web `disappearing.spec.ts`). New: kit `DisappearingTests` (options and labels, top line, system
   lines, "Disappears in …", who may change it, demo change/stamp/prune, refused values and
@@ -745,6 +770,13 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   `ConnectFlowTests.testAnEventOrSpaceWithin300MetresIsPreferred`; kit compiled locally
   (`--build-tests`). Parity differences: none (the web now also keeps the nearby event or space
   when map places fail to load, as Apple did).
+- One row per place in the place picker (web and Apple together, 7 Dec 2026): a nearby space that
+  is also a map place (same name within 30 m, e.g. xHain the space and xHain the hackerspace) is
+  listed once, as the space, with the map venue's address, city and country filled in; an event
+  at a venue still keeps the venue. Kit `PrivateProfile.samePlace` / `mergeGatheringVenue` (web
+  `gathering-geo.ts` `samePlace` / `mergeGatheringVenue`), kit test
+  `GatheringSuggestionsTests.testASpaceThatIsAlsoOnTheMapIsListedOnceWithTheMapCity` (compiled with
+  `--build-tests`, unrun); `PlacePicker.swift` only `swiftc -parse`d. Parity differences: none.
 - Message requests written in the regular chat (web `f1c9cbd`, ported 4 Dec 2026;
   docs/specs/message-requests.md): Message on a stranger's profile opens a normal chat
   (`request:<person id>`, built on the device from the sent requests in SocialHubKit
@@ -1640,7 +1672,7 @@ Differences to iOS (allowed: native platform limits; defects have follow-ups):
   gets `NSMicrophoneUsageDescription` and the sandbox `audio-input` entitlement; the iOS
   microphone text now mentions voice messages. Kit: `ChatMedia.Kind` `.audio`/`.file` with
   `waveform`/`size`, `ChatFilesLogic`, `ChatFileUpload`, `TranscriptionLogic` (+ `SpeechModel`),
-  summaries ("Voice message (0:12)", "📎 Plan.pdf"), demo storage. New kit tests
+  summaries ("Voice message · 0:12", since 7 Dec 2026 "🎤 0:12 · <transcript>"; "📎 Plan.pdf"), demo storage. New kit tests
   `ChatFilesLogicTests` (3), `TranscriptionTests` (1: mocked model, no network request),
   2 in `LiveSessionTests`; new UI tests `ChatFilesUITests` (2) and
   `GuestSocialUITests.testVoiceRecordingIsLockedForGuests`. Kit compiled on Linux; the app files
@@ -2978,6 +3010,39 @@ admins-only line, top-line wording, system lines, timer glyph and labels). Remai
   it as a help tag).
 - Watch: timer change lines show through the kit's system text; no picker on the Watch (it has no
   chat info either), and timed messages leave the Watch at its next history read.
+
+## Asking for notification permission in context (6 Dec 2026)
+
+Owner request (docs/specs/notification-permission.md): no permission prompt at launch or sign-in
+(`AlertPushes.sync` only registers the token and the notification key; the bare system prompt on
+the first post in `PostingBackground` is gone). Kit `NotificationAsk.swift`: `decide(moment:
+permission:state:)`, `banner(permission:state:)`, wording and the per-device state in UserDefaults
+`socialhub.notificationAsk.v1` (same JSON as the web's localStorage). App
+`App/NotificationAskFlow.swift` maps `UNAuthorizationStatus` (authorized/provisional/ephemeral →
+granted, notDetermined → default, denied → denied), runs the moments and the buttons;
+`Shell/NotificationAskCard.swift` draws the card (floating at the top like the web's; outlined bell
+in an accent-soft circle, title, body, "Not now" as a light pill and the accent primary) and the
+Chats banner (accent-soft strip: bell in a light circle, "Notifications are off. You won’t hear
+about new messages.", filled "Turn on", ×) under the list heading.
+Moments: `message` when a chat opens that shows a message from someone else (`ChatScreen`
+onAppear / chat switch) or when you send (text, sticker, file, media, voice); `post` in
+`PostComposerModel.finished` (published or held, every path); `event` after creating one
+(`EventComposer.submit`, not editing; demo `AppModel.addEvent`). "Turn on notifications" →
+`requestAuthorization`, then reminders' permission refresh and `AlertPushes.registerAgain`
+(token and key upload); "Turn on in Settings" → iOS `openNotificationSettingsURLString`, macOS
+System Settings → Notifications → SocialHub. The permission is read again when the app becomes
+active and when Chats appears, so granting in the system hides card and banner. Reminder flows
+(setting a reminder, reply reminders, Send test notification) still ask in context. UI tests see
+the flow only with `-SHNotificationAsk <permission>` (`-SHNotificationAskState <json>`).
+Remaining differences:
+- Allowed (spec): "Turn on in Settings" opens the system settings; the web opens its own Settings
+  → Notifications and reminders.
+- Parity pass (7 Dec 2026) against the web `NotificationAskCard`/`NotificationAskBanner` proof:
+  the Apple card moved to the top, "Not now" became a light pill, the bell is outlined and the
+  banner got the web's accent-soft strip and filled "Turn on". Reference states
+  `notification-ask-explain`, `-remind`, `-banner` are in `frontend/scripts/apple-reference.mjs`.
+  Web cards appear only after the page was used (`userActivation`): an allowed web-only detail.
+- Watch: no card (the Watch follows the phone's permission).
 
 ## Clear chat for everyone (6 Dec 2026)
 

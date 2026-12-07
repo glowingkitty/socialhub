@@ -76,10 +76,15 @@ test('a turned-off link shows a clear message', async ({ page }) => {
   await info(page).getByRole('button', { name: /Invite via link/ }).click();
   const url = (await linkView(page).getByTestId('group-invite-url').textContent())!;
   await linkView(page).getByRole('radiogroup', { name: 'Link works for' }).getByRole('radio', { name: '1 day', exact: true }).click();
-  // Make it expire: the demo keeps links in this browser.
+  // The change is saved before the sheet shows it; editing storage earlier raced the save.
+  await expect(linkView(page).getByText(/Expires today|Expires tomorrow/)).toBeVisible();
+  // The demo's guest asks to join a new link after a moment and saves the demo from memory,
+  // which would undo the edit below: wait until that request is stored.
+  await expect.poll(() => page.evaluate(() => Object.values(localStorage).some((value) => /"inviteLink":\{[^}]*"joins":[1-9]/.test(value)))).toBe(true);
+  // Make it expire: the demo keeps links in this browser (only the link's own expiry).
   await page.evaluate(() => {
     for (const [name, value] of Object.entries(localStorage)) {
-      if (value.includes('"inviteLink"')) localStorage.setItem(name, value.replace(/"expiresAt":"[^"]+"/, '"expiresAt":"2020-01-01T00:00:00.000Z"'));
+      if (value.includes('"inviteLink"')) localStorage.setItem(name, value.replace(/("inviteLink":\{[^}]*?"expiresAt":)"[^"]+"/, '$1"2020-01-01T00:00:00.000Z"'));
     }
   });
   await page.goto(new URL(url).pathname + new URL(url).hash);

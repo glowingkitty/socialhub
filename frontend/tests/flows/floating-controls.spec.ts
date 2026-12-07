@@ -59,10 +59,11 @@ test('Chats uses the shared plus button, with the same style and position', asyn
   await expect(chatPlus).toHaveClass(/add-fab/);
   await expect(chatPlus).not.toHaveClass(/fab-hidden/);
   const chatBox = (await chatPlus.boundingBox())!;
-  if (page.viewportSize()!.width < 900) expect(chatBox).toEqual(peopleBox);
-  else {
-    const list = (await page.locator('#main-content .chats-layout').boundingBox())!;
-    expect(chatBox.x + chatBox.width).toBeCloseTo(list.x + list.width, 0);
+  expect(chatBox).toEqual(peopleBox);
+  // Wide screens anchor the plus to the content's corner in every section (25a76bcf), not to the chat list.
+  if (page.viewportSize()!.width >= 900) {
+    const content = (await page.locator('#main-content').boundingBox())!;
+    expect(chatBox.x + chatBox.width).toBeCloseTo(content.x + content.width - 24, 0);
   }
   expect(await chatPlus.evaluate((element) => { const style = getComputedStyle(element); return [style.backgroundColor, style.width, style.height, style.borderRadius]; })).toEqual(peopleStyle);
   await chatPlus.click();

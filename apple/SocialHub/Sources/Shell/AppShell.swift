@@ -435,6 +435,11 @@ struct AppShell: View {
                         .zIndex(20)
                         .transition(.opacity)
                 }
+                // Asking for notification permission in context (NotificationAskCard.swift): at
+                // the top like the web's card, clear of toasts at the bottom.
+                NotificationAskLayer()
+                    .padding(.top, 8)
+                    .zIndex(21)
             }
             .environment(\.postViewportHeight, proxy.size.height)
             .environment(\.screenLayout, screen)

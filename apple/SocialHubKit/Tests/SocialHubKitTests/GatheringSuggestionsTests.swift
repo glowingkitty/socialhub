@@ -87,4 +87,23 @@ final class GatheringSuggestionsTests: XCTestCase {
         XCTAssertLessThan(nextDay.distance, 300)
         XCTAssertNil(PrivateProfile.nearestGathering(to: GeoPoint(latitude: 52.53, longitude: 13.40), in: places, now: at("19:00")))
     }
+    func testASpaceThatIsAlsoOnTheMapIsListedOnceWithTheMapCity() {
+        let space = MeetingPlace(name: "xHain Hack & Makespace", address: "Grünberger Straße 16, Berlin", latitude: 52.5132, longitude: 13.4537, source: "nearby")
+        let found = [
+            MeetingPlace(name: "Café Kreuzberg", city: "Berlin", latitude: 52.51345, longitude: 13.45402, source: "nearby"),
+            MeetingPlace(name: "xHain Hack & Makespace", address: "Grünberger Straße 14", city: "Berlin", country: "Germany", latitude: 52.51321, longitude: 13.45371, source: "nearby"),
+        ]
+        let merged = PrivateProfile.mergeGatheringVenue(space, into: found)
+        XCTAssertEqual(merged.duplicate, 1)
+        XCTAssertEqual(merged.place.name, "xHain Hack & Makespace")
+        XCTAssertEqual(merged.place.address, "Grünberger Straße 16, Berlin")
+        XCTAssertEqual(merged.place.city, "Berlin")
+        XCTAssertEqual(merged.place.country, "Germany")
+        XCTAssertEqual(merged.place.latitude, 52.5132)
+        // An event at the venue (another name) or a namesake further away keeps the map place.
+        let event = MeetingPlace(name: "Neurodivergent Crafting Night", latitude: 52.5132, longitude: 13.4537, source: "nearby")
+        XCTAssertNil(PrivateProfile.mergeGatheringVenue(event, into: found).duplicate)
+        let far = MeetingPlace(name: "xHain Hack & Makespace", latitude: 52.5142, longitude: 13.4537, source: "nearby")
+        XCTAssertNil(PrivateProfile.mergeGatheringVenue(far, into: found).duplicate)
+    }
 }

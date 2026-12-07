@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly full SocialHub test run in E2B (scripts/nightly-tests.sh)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/.local/libexec/socialhub-nightly-tests-start.sh
+TimeoutStartSec=5h
+Nice=5

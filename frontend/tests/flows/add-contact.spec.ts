@@ -43,10 +43,12 @@ test('manual entry: photo, nearby place, prefilled home city, phone, then saved 
   const before = await geoCalls(page);
   await form.getByRole('button', { name: /Add where you met/ }).click();
   const nearby = form.getByRole('radiogroup', { name: 'Nearby places' });
-  // Two map places plus the event or space right here, which comes first and is preselected.
-  await expect(nearby.getByRole('radio')).toHaveCount(4);
+  // Two map places plus the space right here, which comes first and is preselected. The space
+  // is also on the map (the hackerspace): it is listed once, as the space.
+  await expect(nearby.getByRole('radio')).toHaveCount(3);
   await expect(nearby.getByRole('radio').first()).toHaveAttribute('aria-checked', 'true');
-  await expect(nearby.getByRole('radio').first()).toHaveAccessibleName(/Crafting Night|xHain/);
+  await expect(nearby.getByRole('radio').first()).toHaveAccessibleName(/^xHain Hack & Makespace\s*Space\b/);
+  await expect(nearby.getByRole('radio', { name: /xHain Hack & Makespace/ })).toHaveCount(1);
   await nearby.getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
   await expect(nearby.getByRole('radio', { name: /Bench/ })).toHaveCount(0);
   expect(await geoCalls(page)).toBe(before + 1);
@@ -69,8 +71,9 @@ test('manual entry: photo, nearby place, prefilled home city, phone, then saved 
   await expect(pane.getByRole('link', { name: /Call \+49 151 2345678/ })).toHaveAttribute('href', 'tel:+491512345678');
   await expect(pane.getByRole('heading', { name: 'We met here' })).toBeVisible();
   await expect(pane.getByRole('link', { name: 'Open xHain Hack & Makespace in Maps' })).toBeVisible();
-  // A simple row (no map card in About me).
-  await expect(pane.locator('.profile-cards .map-preview')).toHaveCount(0);
+  // A row with one small map that opens the place too (2805acc5; Apple 1d7117ec).
+  await expect(pane.locator('.met-here .map-preview.small')).toHaveCount(1);
+  await expect(pane.getByRole('link', { name: 'Open map of xHain Hack & Makespace' })).toBeVisible();
   await expect(fab(page)).toBeVisible();
 
   const data = await stored(page);
@@ -151,7 +154,7 @@ test.describe('without location permission', () => {
     await form.getByRole('button', { name: 'Remove Berlin, Germany' }).click();
     await expect(form.getByRole('list', { name: 'Home cities' })).toHaveCount(0);
     await form.getByRole('button', { name: 'Save contact' }).click();
-    await expect(page.getByRole('region', { name: 'Contact details' }).getByRole('heading', { name: 'Sam' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Contact details' }).getByRole('heading', { name: 'Sam', exact: true })).toBeVisible();
     expect((await stored(page)).contacts[0]).toMatchObject({ name: 'Sam', homeCities: [], meetingPlace: { name: 'Drawing Room Café', city: 'Berlin', source: 'search' } });
   });
 });
@@ -191,8 +194,9 @@ test('add a second platform by typing keeps the form state; unclear usernames of
   const pane = page.getByRole('region', { name: 'Contact details' });
   await expect(pane.getByRole('link', { name: /Open Instagram @robin\.sketches/ })).toHaveAttribute('href', 'https://www.instagram.com/robin.sketches/');
   await expect(pane.getByRole('link', { name: /Open Signal/ })).toHaveCount(0);
-  // A typed Signal username has no public link: shown as text, private to you.
-  await expect(pane.locator('[data-field="signal"]')).toContainText('robin.42');
+  // A typed Signal username has no public link: private to you, copied from its circle
+  // (the username is no longer printed under it, 2805acc5).
+  await expect(pane.locator('[data-field="signal"]').getByRole('button', { name: 'Copy Signal username robin.42' })).toBeVisible();
   // No home city is looked up on its own (privacy, data-inventory F22): Robin is saved without
   // one, so he is not placed in the Berlin group just because location was granted.
   await pane.getByRole('button', { name: 'Back to people', exact: true }).click();

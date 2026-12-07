@@ -27,10 +27,14 @@ public enum ChatMediaLogic {
         index == shown - 1 ? max(0, media.count - shown) : 0
     }
 
-    /// "Photo", "Video", "3 photos", "A photo and a video", "Voice message (0:12)", "📎 Plan.pdf",
-    /// "3 files" (chat list, banners; web `mediaSummary`).
-    public static func summary(_ media: [ChatMedia]) -> String {
-        if let voice = media.first(where: { $0.kind == .audio }) { return "Voice message (\(clock(voice.duration)))" }
+    /// "Photo", "Video", "3 photos", "A photo and a video", "Voice message · 0:12" (or its
+    /// transcript, see `voicePreview`), "📎 Plan.pdf", "3 files" (chat list, banners; web
+    /// `mediaSummary`). `transcript`: this account's saved fallback for the voice message.
+    public static func summary(_ media: [ChatMedia], transcript: String? = nil) -> String {
+        if let voice = media.first(where: { $0.kind == .audio }) {
+            let sent = voice.transcript?.text ?? ""
+            return voicePreview(duration: voice.duration, transcript: sent.isEmpty ? transcript : sent)
+        }
         let files = media.filter { $0.kind == .file }
         if files.count == media.count { return files.count == 1 ? "📎 \(files[0].filename ?? "File")" : "\(files.count) files" }
         let visual = media.filter { $0.kind == .image || $0.kind == .video }
@@ -41,6 +45,15 @@ public enum ChatMediaLogic {
         if photos == 0 { return part(videos, "Video", "videos") }
         let text = "\(part(photos, "Photo", "photos")) and \(part(videos, "a video", "videos"))"
         return text.hasPrefix("Photo and") ? "A photo and" + text.dropFirst("Photo and".count) : text
+    }
+
+    /// A voice message's preview line (chat list, notifications; docs/specs/voice-transcription.md
+    /// "Previews"; web `voicePreview`, core `voice_preview`): "🎤 0:07 · <transcript>" with the
+    /// transcript made on the sender's device (or this account's fallback), else
+    /// "Voice message · 0:07" until one exists.
+    public static func voicePreview(duration: Double?, transcript: String?) -> String {
+        let text = (transcript ?? "").split(whereSeparator: { $0.isWhitespace || $0.isNewline }).joined(separator: " ")
+        return text.isEmpty ? "Voice message · \(clock(duration))" : "🎤 \(clock(duration)) · \(text)"
     }
 
     /// "0:42".

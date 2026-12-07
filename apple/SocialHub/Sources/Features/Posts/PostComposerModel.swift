@@ -834,6 +834,8 @@ final class PostComposerModel {
         app.postDraft.remove(media.map(\.id))
         onPublished(!media.isEmpty)
         if live { app.postingBackground.finish(shared: true) }
+        // The `post` moment for notification permission (docs/specs/notification-permission.md).
+        NotificationAskFlow.shared.moment(.post)
         Task { await loadStanding() }
         Task { await loadQuota() }
     }

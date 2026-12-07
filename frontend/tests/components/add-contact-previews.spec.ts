@@ -15,7 +15,8 @@ test('round platform icons render real artwork for every platform', async ({ pag
     await expect(icon).toBeVisible();
     const box = await icon.boundingBox();
     expect([box?.width, box?.height]).toEqual([46, 46]);
-    if (['whatsapp', 'telegram', 'link'].includes(variant)) await expect(icon.locator('svg path')).toHaveAttribute('d', /^M.{40,}/);
+    // Signal is a simple-icons glyph in the grey circle since 2805acc5; phone and Instagram stay Figma artwork.
+    if (['signal', 'whatsapp', 'telegram', 'link'].includes(variant)) await expect(icon.locator('svg path')).toHaveAttribute('d', /^M.{40,}/);
     else await expect.poll(() => icon.locator('img').evaluate((image) => (image as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   }
   await shot(page, 'platform-icon', info.project.name);
@@ -96,7 +97,8 @@ test('home cities: chips, suggestions and keyboard', async ({ page }) => {
 test('scanned LinkedIn profile can be reviewed and removed in the contact form', async ({ page }, info) => {
   await preview(page, 'ContactForm', 'linkedin');
   const badge = page.getByRole('button', { name: 'LinkedIn linked: socialhub-example' });
-  await expect(badge.locator('svg text')).toHaveText('in');
+  // The LinkedIn glyph (2805acc5), no longer the "in" monogram.
+  await expect(badge.locator('[data-platform="linkedin"] svg path')).toHaveAttribute('d', /^M.{40,}/);
   await badge.click();
   const details = page.getByRole('list', { name: 'Linked account details' });
   await expect(details.getByText('LinkedIn', { exact: true })).toBeVisible();
@@ -110,7 +112,7 @@ test('scanner screen variants in light and dark', async ({ page }, info) => {
   await preview(page, 'pages/AddContactPage');
   await expect(page.getByRole('heading', { name: 'Tap via NFC or scan QR code' })).toBeVisible();
   await expect(page.getByText('Scan the QR code from SocialHub')).toBeVisible();
-  await expect(page.getByText('or from another social app or')).toBeVisible();
+  await expect(page.getByText('or another social app, or search below')).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Search SocialHub username' })).toBeVisible();
   // The plus opens the scanner directly on every device (previews keep the camera off).
   await expect(page.getByText('Camera is off.')).toBeVisible();

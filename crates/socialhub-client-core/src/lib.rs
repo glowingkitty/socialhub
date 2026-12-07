@@ -82,6 +82,23 @@ pub fn crypto(mut request: Value, op: &str) -> Result<Value> {
     request["op"] = json!(op);
     socialhub_crypto::request(&request)
 }
+/// A private post's key commitment (docs/specs/report-evidence.md) must match the content key
+/// that opens it. A post whose author committed to a different key is refused like a broken
+/// signature, so nobody is shown a post they could not report with verifiable evidence. Posts
+/// sealed before commitments existed have none.
+pub(crate) fn check_key_commitment(header: &Value, key: &Value) -> Result<()> {
+    if let Some(commitment) = header["key_commitment"].as_str() {
+        ensure!(
+            socialhub_crypto::verify_post_key_commitment(
+                &decoded(key)?,
+                text(&header["post_id"])?,
+                commitment
+            ),
+            "key_commitment_mismatch"
+        );
+    }
+    Ok(())
+}
 pub fn decode_json(value: &Value) -> Result<Value> {
     Ok(serde_json::from_slice(&decoded(value)?)?)
 }
@@ -1252,6 +1269,11 @@ impl<T: Transport> Client<T> {
                 Some(k) => k,
                 None => crypto(json!({}), "random_key")?["key"].clone(),
             };
+            // The key commitment ("seal"): signed in the header and bound into the encryption
+            // context, so a report's disclosed key can be checked (docs/specs/report-evidence.md).
+            context["key_commitment"] =
+                crypto(json!({"key":key,"post_id":id}), "post_key_commitment")?["commitment"]
+                    .clone();
             let body = crypto(
                 json!({"key":key,"plaintext":encoded(canonical(payload)?),"context":purpose("post-body",context.clone())}),
                 "seal",
@@ -2700,6 +2722,26 @@ pub fn verify_packet(person: &Value, packet: &Value) -> Result<()> {
 mod tests {
     use super::*;
     use std::sync::{Arc, Mutex};
+
+    #[test]
+    fn a_post_whose_author_committed_to_another_key_is_refused() {
+        let key = json!(encoded([5u8; 32]));
+        let good = socialhub_crypto::post_key_commitment(&[5u8; 32], "p1");
+        assert!(check_key_commitment(&json!({"post_id":"p1","key_commitment":good}), &key).is_ok());
+        assert!(
+            check_key_commitment(&json!({"post_id":"p1"}), &key).is_ok(),
+            "legacy post"
+        );
+        let wrong = socialhub_crypto::post_key_commitment(&[6u8; 32], "p1");
+        let err = check_key_commitment(&json!({"post_id":"p1","key_commitment":wrong}), &key)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("key_commitment_mismatch"), "{err}");
+        assert!(
+            check_key_commitment(&json!({"post_id":"p2","key_commitment":good}), &key).is_err(),
+            "another post's commitment"
+        );
+    }
 
     #[test]
     fn voice_transcripts_are_bounded_and_optional() {

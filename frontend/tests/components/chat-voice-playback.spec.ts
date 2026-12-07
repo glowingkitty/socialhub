@@ -3,7 +3,8 @@ import { preview } from '../helpers';
 
 // Marco, 5 Dec 2026 (docs/specs/voice-transcription.md, chat-files.md "Playback"; like Telegram):
 // the played part of the waveform is bright and grows smoothly, the rest darker; tap or drag to
-// seek; under the voice message the first line of its transcript with "Show more"; without one,
+// seek; under the voice message the first two lines of its transcript (Marco, 7 Dec 2026), with
+// "Show more" when it is longer; without one,
 // "Open the app to transcribe". Apple: ChatFileViews (VoiceMessageView), VoicePlaybackUITests.
 
 const played = (page: import('@playwright/test').Page) =>
@@ -30,16 +31,19 @@ test('the played part grows smoothly while playing, and tapping the waveform see
   await expect.poll(() => played(page)).toBeLessThan(80);
 });
 
-test('the transcript shows its first line; Show more opens all of it', async ({ page }) => {
+test('the transcript shows its first two lines; Show more opens all of it', async ({ page }) => {
   await preview(page, 'ChatFiles', 'long');
   const transcript = page.getByLabel('Transcript');
   await expect(transcript).toContainText('Hey, quick update about Friday');
-  const oneLine = await transcript.evaluate((e) => e.getBoundingClientRect().height);
+  const line = await transcript.evaluate((e) => parseFloat(getComputedStyle(e).lineHeight));
+  const twoLines = await transcript.evaluate((e) => e.getBoundingClientRect().height);
+  expect(twoLines).toBeGreaterThan(line * 1.5);
+  expect(twoLines).toBeLessThan(line * 2.5);
   await page.getByRole('button', { name: 'Show more' }).click();
   await expect(page.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true');
-  expect(await transcript.evaluate((e) => e.getBoundingClientRect().height)).toBeGreaterThan(oneLine * 2);
+  expect(await transcript.evaluate((e) => e.getBoundingClientRect().height)).toBeGreaterThan(line * 3);
   await page.getByRole('button', { name: 'Show less' }).click();
-  expect(await transcript.evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(oneLine * 1.5);
+  expect(await transcript.evaluate((e) => e.getBoundingClientRect().height)).toBeLessThan(line * 2.5);
 });
 
 test('a short transcript needs no Show more; without one the web says to open the app', async ({ page }) => {

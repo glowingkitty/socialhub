@@ -39,7 +39,7 @@ Owner request: Marco, 29 Nov 2026. Web first, then Apple; parity.
   travel **inside the MLS-encrypted message** (`{kind:"audio", duration_ms, waveform, mime, file}`).
 - The audio is a `chat_file` media object (below), encrypted in chunks like every chat media.
 - The bubble: play/pause, the waveform, the time and the speed (1×, 1.5×, 2×). The chat list says
-  "Voice message (0:12)".
+  "🎤 0:12 · <transcript>", else "Voice message · 0:12" (voice-transcription.md "Previews").
 - **Playback** (Marco, 5 Dec 2026, like Telegram; web `voice-playback.ts` + `ChatFiles.tsx`, Apple
   kit `VoicePlayback` + `ChatFileViews.swift`):
   - The played part of the waveform is bright (accent), the rest darker, and the boundary moves

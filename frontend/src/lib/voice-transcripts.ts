@@ -39,3 +39,22 @@ export function useVoiceTranscript(chat: Conversation, message: Message, index: 
   useEffect(() => { if (missing) void load(chat.id); }, [chat.id, missing, message.id]);
   return item.transcript?.text ? item.transcript : saved.get(chat.id)?.map[`${message.id}/${index}`] ?? null;
 }
+
+/** This account's saved fallback transcript of voice message `index`, if already loaded. */
+export function savedVoiceTranscript(chatId: string, messageId: string, index: number): VoiceTranscript | null {
+  return saved.get(chatId)?.map[`${messageId}/${index}`] ?? null;
+}
+
+/**
+ * The chat list row (docs/specs/voice-transcription.md "Previews"): the transcript text for the
+ * last message's voice message when it has none of its own, loading this account's saved
+ * fallbacks for that chat once; null until one exists (the row then says "Voice message · 0:07"
+ * and updates by itself).
+ */
+export function useListVoiceTranscript(chatId: string, message: Message | undefined): string | null {
+  useSyncExternalStore(subscribe, snapshot, snapshot);
+  const index = message && !message.text ? message.media?.findIndex((m) => m.kind === "audio") ?? -1 : -1;
+  const missing = index >= 0 && !message?.media?.[index]?.transcript?.text;
+  useEffect(() => { if (missing) void load(chatId); }, [chatId, missing, message?.id]);
+  return missing && message ? savedVoiceTranscript(chatId, message.id, index)?.text ?? null : null;
+}

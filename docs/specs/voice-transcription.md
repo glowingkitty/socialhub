@@ -43,10 +43,31 @@ Background Assets: no prompt, no user action, also on mobile data. Only while do
 ## C. Voice messages
 - The **sender's** native device transcribes right after recording and sends the transcript
   end-to-end encrypted inside the same message as the audio. No editing step.
-- Bubble: waveform, duration, transcript below (first lines, tap to expand).
+- Bubble: waveform, duration, transcript below: the first **two lines** (Marco, 7 Dec 2026), and
+  "Show more" (then "Show less") only when it is longer. Web, iPhone, iPad, Mac and Watch alike.
 - The receiver's native device transcribes only as a fallback when a transcript is missing.
 - Web: no transcription; under a voice message without a transcript, small text such as
   "Open the app to transcribe".
+
+### Previews (Marco, 7 Dec 2026)
+- When the last message in a chat is a voice message (sent or received), the **chat list** shows
+  the start of its transcript with a mic and the length, up to two lines:
+  `🎤 0:07 · Hey, are we still meeting…`. The other person can still listen or read.
+- Without a transcript yet: `Voice message · 0:07`; the line updates by itself once one exists
+  (the receiver's fallback, made on this device, or this account's saved one).
+- The transcript never leaves the device in the clear: it is the one inside the end-to-end
+  encrypted message, or this account's end-to-end encrypted saved fallback. Nothing is sent to a
+  server for the preview.
+- The encrypted chat-list cache (`docs/specs/chat-list.md`) keeps the transcript with the cached
+  last message (also the saved fallback), so the line shows at once on the next launch.
+- **Notifications**: the sender's device seals the same line into the notification preview
+  (`docs/specs/push-notifications.md`), so the Notification Service Extension and the web service
+  worker show `🎤 0:07 · …` (cut to 140 characters). A voice message sent before its transcript
+  was ready (the sender waits up to 10 s after Stop) notifies `Voice message · 0:07`.
+- Web: shows the transcript when one exists (sent with the message or this account's saved
+  fallback), else `Voice message · 0:07`. iPhone, iPad, Mac and Watch alike.
+- Code: core `notifications::voice_preview`, web `voice-preview.ts` (+ `useListVoiceTranscript`),
+  Apple `ChatMediaLogic.voicePreview` / `ChatList.preview(_:name:transcript:)`.
 
 ## D. Calls (voice and video, native only, local processing)
 Marco's correction of 5 Dec 2026 (verified owner message) replaces the first version of this part.

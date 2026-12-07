@@ -9,6 +9,8 @@
  * text only. The Apple app mirrors this in `GroupChats.swift`.
  */
 import { disappearingSystemText } from "./disappearing";
+import { voicePreview } from "./voice-preview";
+export { voiceClock, voicePreview } from "./voice-preview";
 import { backend } from "./backend";
 import type { GroupBackend } from "./backend/types";
 import { relationOf } from "./circle-order";
@@ -112,21 +114,26 @@ export function systemText(event: GroupEvent, authorId: string): string {
   }
 }
 /** Chat list excerpt and banner text of a message. */
-export function messagePreview(message: Message): string {
+/**
+ * The chat list's line for a message. A voice message shows its transcript (the sender's, sent
+ * encrypted with the audio, else `transcript`, this account's saved fallback; never fetched from a
+ * server in the clear): "🎤 0:07 · Hey, are we still meeting…", else "Voice message · 0:07".
+ */
+export function messagePreview(message: Message, transcript?: string | null): string {
   if (message.system) return systemText(message.system, message.authorId);
-  if (message.media?.length && !message.text) return mediaSummary(message.media);
+  if (message.media?.length && !message.text) return mediaSummary(message.media, transcript);
   return message.attachment ? `Sent ${message.attachment}` : message.text;
 }
 /**
- * "Photo", "Video", "3 photos", "2 photos and a video", "Voice message (0:12)", "📎 Plan.pdf",
- * "3 files" (chat list and banners).
+ * "Photo", "Video", "3 photos", "2 photos and a video", "Voice message · 0:12" (or the transcript,
+ * see `voicePreview`), "📎 Plan.pdf", "3 files" (chat list and banners).
  */
-export function mediaSummary(media: readonly { kind: "image" | "video" | "audio" | "file"; duration?: number; filename?: string }[]): string {
+export function mediaSummary(
+  media: readonly { kind: "image" | "video" | "audio" | "file"; duration?: number; filename?: string; transcript?: { text: string } }[],
+  transcript?: string | null,
+): string {
   const voice = media.find((m) => m.kind === "audio");
-  if (voice) {
-    const s = Math.round(voice.duration ?? 0);
-    return `Voice message (${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")})`;
-  }
+  if (voice) return voicePreview(voice.duration, voice.transcript?.text || transcript);
   const files = media.filter((m) => m.kind === "file");
   if (files.length === media.length) return files.length === 1 ? `📎 ${files[0].filename ?? "File"}` : `${files.length} files`;
   const visual = media.filter((m) => m.kind === "image" || m.kind === "video");

@@ -124,6 +124,37 @@ final class ChatListCacheTests: XCTestCase {
         XCTAssertEqual(state.conversations.first { $0.id == "c1" }?.messages.last?.text, "See you at 8")
     }
 
+    /// A voice message's transcript stays with the cached last message, also this account's saved
+    /// fallback, so the preview shows it at once on the next launch (docs/specs/voice-transcription.md).
+    func testCachedVoicePreviewKeepsItsTranscript() async throws {
+        let session = try await signedIn()
+        seed()
+        bridge.messages["c1"] = [["id": "v1", "sender": "mika_42", "sender_id": "p2", "text": "", "created_at": "2026-12-05T19:00:00Z",
+                                  "media": [["kind": "audio", "duration": 7, "mime": "audio/mp4"]]]]
+        bridge.messages["g1"] = [["id": "v2", "sender": "ari", "sender_id": "me1", "text": "", "created_at": "2026-12-05T18:00:00Z",
+                                  "media": [["kind": "audio", "duration": 23, "transcript": ["text": "Bin gleich da", "lang": "de"]]]]]
+        try await session.refreshChats()
+        await waitUntil { session.chats.allSatisfy { !$0.messages.isEmpty } }
+        let snapshot = try XCTUnwrap(session.chatListSnapshot(conversations: [], transcript: { id, index in
+            id == "v1" && index == 0 ? VoiceTranscript(text: "Hey, are we still meeting?") : VoiceTranscript(text: "never")
+        }))
+        let restored = try XCTUnwrap(ChatListSnapshot.decoded(try snapshot.encoded()))
+        XCTAssertEqual(restored.chats.first { $0.id == "c1" }?.last?.media?.first?.transcript?.text, "Hey, are we still meeting?")
+        // The sender's own transcript is kept as it was.
+        XCTAssertEqual(restored.chats.first { $0.id == "g1" }?.last?.media?.first?.transcript?.text, "Bin gleich da")
+
+        let fresh = LiveSession(client: CoreClient(apiURL: bridge.apiURL, bridge: FakeBridge(), journal: MemoryJournalStore(),
+                                                   masterStore: MemoryMasterKeyStore()),
+                                profileStore: LocalProfileStore(defaults: UserDefaults(suiteName: "cache-\(UUID())")!),
+                                autoPoll: false, sleep: { _ in })
+        let rows = try XCTUnwrap(fresh.restoreChatList(restored, expectedAccount: nil))
+        var state = DemoState(fixtures: try SocialHubKitTests.fixtures())
+        state.conversations = rows
+        LiveMirror.apply(people: fresh.people, chats: fresh.chats, openChatId: nil, to: &state)
+        let row = try XCTUnwrap(state.conversations.first { $0.id == "c1" })
+        XCTAssertEqual(ChatList.preview(row), "🎤 0:07 · Hey, are we still meeting?")
+    }
+
     func testAnotherAccountsListIsNeverShown() throws {
         let snapshot = ChatListSnapshot(v: ChatListSnapshot.version, account: "someone-else", savedAt: Date(), chats: [
             .init(id: "c9", personIds: ["acct:p9"], title: "Noa", postQuantum: false, unread: 0),

@@ -31,6 +31,7 @@ use axum::{
     routing::{get, post, put},
     Json, Router,
 };
+use base64::{engine::general_purpose::STANDARD, Engine};
 use chrono::{DateTime, Duration, Utc};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -93,6 +94,26 @@ pub(crate) fn header_kind(h: &Value) -> Result<&'static str> {
             .copied()
             .ok_or_else(|| ApiError::invalid("invalid_header")),
     }
+}
+
+/// The signed header has exactly `keys`, plus on a private header the optional
+/// `key_commitment` (docs/specs/report-evidence.md): HMAC-SHA256 under the post's content key,
+/// 32 bytes in base64. Posts sealed before the commitment existed have none and stay valid.
+pub(crate) fn header_exact(h: &Value, keys: &[&str]) -> bool {
+    let Some(o) = h.as_object() else {
+        return false;
+    };
+    let committed = o.contains_key("key_commitment");
+    if committed
+        && !(h["visibility"] == "private"
+            && h["key_commitment"]
+                .as_str()
+                .and_then(|c| STANDARD.decode(c).ok())
+                .is_some_and(|c| c.len() == 32))
+    {
+        return false;
+    }
+    o.len() == keys.len() + usize::from(committed) && keys.iter().all(|k| o.contains_key(*k))
 }
 
 pub(crate) fn header_keys(kind: &str) -> Vec<&'static str> {
@@ -1217,7 +1238,7 @@ async fn item_update(
         return Err(ApiError::new(409, "audience_change_not_allowed"));
     }
     if header_kind(hd)? != old.kind
-        || !exact(hd, &header_keys(&old.kind))
+        || !header_exact(hd, &header_keys(&old.kind))
         || hd["v"] != 1
         || hd["post_id"] != id.as_str()
         || hd["root_id"] != id.as_str()
@@ -1485,5 +1506,33 @@ mod tests {
         ] {
             assert!(t.contains(part), "{part}");
         }
+    }
+}
+
+#[cfg(test)]
+mod header_tests {
+    use super::*;
+
+    #[test]
+    fn a_key_commitment_is_optional_and_only_on_private_headers() {
+        let keys = header_keys("post");
+        let mut h = json!({"v":1,"post_id":"p","author_id":"a","parent_id":null,"root_id":"p",
+            "visibility":"private","epoch_id":"e","payload_digest":"d","key_digest":"k"});
+        assert!(
+            header_exact(&h, &keys),
+            "legacy header without a commitment"
+        );
+        h["key_commitment"] = json!(STANDARD.encode([3u8; 32]));
+        assert!(header_exact(&h, &keys));
+        h["key_commitment"] = json!(STANDARD.encode([3u8; 16]));
+        assert!(!header_exact(&h, &keys), "wrong length");
+        h["key_commitment"] = json!(7);
+        assert!(!header_exact(&h, &keys), "not a string");
+        h["key_commitment"] = json!(STANDARD.encode([3u8; 32]));
+        h["visibility"] = json!("public");
+        assert!(!header_exact(&h, &keys), "public posts have no key");
+        h["visibility"] = json!("private");
+        h["extra"] = json!(1);
+        assert!(!header_exact(&h, &keys), "unknown key");
     }
 }

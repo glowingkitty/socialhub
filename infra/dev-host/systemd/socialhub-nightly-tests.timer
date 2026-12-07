@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly full SocialHub test run in E2B, 03:00 Europe/Berlin
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 Europe/Berlin
+Persistent=true
+RandomizedDelaySec=2min
+
+[Install]
+WantedBy=timers.target

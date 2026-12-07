@@ -2,6 +2,7 @@ import { flushSync } from "react-dom";
 import { useEffect, useId, useLayoutEffect, useReducer, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import AudienceIcon from "./AudienceIcon";
 import { backend } from "#lib/backend";
+import { askAt } from "#lib/notification-ask-flow";
 import { REAL_BACKEND } from "#lib/backend/mode";
 import { useGuestAccount } from "#lib/backend/guest";
 import type { MediaAiCheck, MediaUploadState, ModerationStanding, PostModeration, PublishAudience, PublishProgress, PublishResult } from "#lib/backend/types";
@@ -603,6 +604,8 @@ export default function PostComposer({ onPublished, preview }: Props) {
     if (live) void clearPostDraft();
     onPublished?.(hadMedia);
     if (shared) notify(shared);
+    // The first post published asks for notifications in context (docs/specs/notification-permission.md).
+    if (!preview) askAt("post");
     void loadStanding();
     void loadQuota();
   }

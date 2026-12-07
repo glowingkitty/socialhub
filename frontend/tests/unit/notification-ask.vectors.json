@@ -1,0 +1,287 @@
+{
+ "spec": "docs/specs/notification-permission.md",
+ "decide": [
+  {
+   "name": "granted: nothing",
+   "moment": "message",
+   "permission": "granted",
+   "state": {
+    "asked": false,
+    "reminded": [],
+    "bannerClosed": false
+   },
+   "expect": {
+    "card": null,
+    "primary": null
+   },
+   "after": {
+    "asked": false,
+    "reminded": [],
+    "bannerClosed": false
+   }
+  },
+  {
+   "name": "first moment: explain with the system prompt",
+   "moment": "message",
+   "permission": "default",
+   "state": {
+    "asked": false,
+    "reminded": [],
+    "bannerClosed": false
+   },
+   "expect": {
+    "card": "explain",
+    "primary": "prompt"
+   },
+   "after": {
+    "asked": true,
+    "reminded": [
+     "message"
+    ],
+    "bannerClosed": false
+   }
+  },
+  {
+   "name": "first moment is a post",
+   "moment": "post",
+   "permission": "default",
+   "state": {
+    "asked": false,
+    "reminded": [],
+    "bannerClosed": false
+   },
+   "expect": {
+    "card": "explain",
+    "primary": "prompt"
+   },
+   "after": {
+    "asked": true,
+    "reminded": [
+     "post"
+    ],
+    "bannerClosed": false
+   }
+  },
+  {
+   "name": "first moment is an event",
+   "moment": "event",
+   "permission": "default",
+   "state": {
+    "asked": false,
+    "reminded": [],
+    "bannerClosed": false
+   },
+   "expect": {
+    "card": "explain",
+    "primary": "prompt"
+   },
+   "after": {
+    "asked": true,
+    "reminded": [
+     "event"
+    ],
+    "bannerClosed": false
+   }
+  },
+  {
+   "name": "upgrade already denied: explain opens Settings",
+   "moment": "message",
+   "permission": "denied",
+   "state": {
+    "asked": false,
+    "reminded": [],
+    "bannerClosed": false
+   },
+   "expect": {
+    "card": "explain",
+    "primary": "settings"
+   },
+   "after": {
+    "asked": true,
+    "reminded": [
+     "message"
+    ],
+    "bannerClosed": false
+   }
+  },
+  {
+   "name": "declined: the post gets one reminder card",
+   "moment": "post",
+   "permission": "denied",
+   "state": {
+    "asked": true,
+    "reminded": [
+     "message"
+    ],
+    "bannerClosed": false
+   },
+   "expect": {
+    "card": "remind",
+    "primary": "settings"
+   },
+   "after": {
+    "asked": true,
+    "reminded": [
+     "message",
+     "post"
+    ],
+    "bannerClosed": false
+   }
+  },
+  {
+   "name": "declined via Not now: reminder offers the prompt",
+   "moment": "event",
+   "permission": "default",
+   "state": {
+    "asked": true,
+    "reminded": [
+     "message"
+    ],
+    "bannerClosed": false
+   },
+   "expect": {
+    "card": "remind",
+    "primary": "prompt"
+   },
+   "after": {
+    "asked": true,
+    "reminded": [
+     "event",
+     "message"
+    ],
+    "bannerClosed": false
+   }
+  },
+  {
+   "name": "same kind again: nothing",
+   "moment": "message",
+   "permission": "denied",
+   "state": {
+    "asked": true,
+    "reminded": [
+     "message"
+    ],
+    "bannerClosed": false
+   },
+   "expect": {
+    "card": null,
+    "primary": null
+   },
+   "after": {
+    "asked": true,
+    "reminded": [
+     "message"
+    ],
+    "bannerClosed": false
+   }
+  },
+  {
+   "name": "reminded post again: nothing",
+   "moment": "post",
+   "permission": "denied",
+   "state": {
+    "asked": true,
+    "reminded": [
+     "message",
+     "post"
+    ],
+    "bannerClosed": false
+   },
+   "expect": {
+    "card": null,
+    "primary": null
+   },
+   "after": {
+    "asked": true,
+    "reminded": [
+     "message",
+     "post"
+    ],
+    "bannerClosed": false
+   }
+  },
+  {
+   "name": "granted later: nothing",
+   "moment": "event",
+   "permission": "granted",
+   "state": {
+    "asked": true,
+    "reminded": [
+     "message"
+    ],
+    "bannerClosed": false
+   },
+   "expect": {
+    "card": null,
+    "primary": null
+   },
+   "after": {
+    "asked": true,
+    "reminded": [
+     "message"
+    ],
+    "bannerClosed": false
+   }
+  }
+ ],
+ "banner": [
+  {
+   "name": "never asked: no banner",
+   "permission": "default",
+   "state": {
+    "asked": false,
+    "reminded": [],
+    "bannerClosed": false
+   },
+   "expect": false
+  },
+  {
+   "name": "declined: banner",
+   "permission": "denied",
+   "state": {
+    "asked": true,
+    "reminded": [
+     "message"
+    ],
+    "bannerClosed": false
+   },
+   "expect": true
+  },
+  {
+   "name": "closed: no banner",
+   "permission": "denied",
+   "state": {
+    "asked": true,
+    "reminded": [
+     "message"
+    ],
+    "bannerClosed": true
+   },
+   "expect": false
+  },
+  {
+   "name": "granted: no banner",
+   "permission": "granted",
+   "state": {
+    "asked": true,
+    "reminded": [
+     "message"
+    ],
+    "bannerClosed": false
+   },
+   "expect": false
+  },
+  {
+   "name": "Not now, prompt unused: banner",
+   "permission": "default",
+   "state": {
+    "asked": true,
+    "reminded": [
+     "message"
+    ],
+    "bannerClosed": false
+   },
+   "expect": true
+  }
+ ]
+}

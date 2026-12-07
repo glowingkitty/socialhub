@@ -230,12 +230,14 @@ pub(crate) struct Post {
 /// A post's header keys: an edited post (kind `post`) adds its `revision` (1, 2, …) to the
 /// signed header; the original has none (revision 0). Events and projects always carry theirs.
 pub(crate) fn post_header_ok(h: &Value, kind: &str) -> bool {
-    if exact(h, &crate::gatherings::header_keys(kind)) {
+    if crate::gatherings::header_exact(h, &crate::gatherings::header_keys(kind)) {
         return true;
     }
     let mut keys = crate::gatherings::header_keys(kind);
     keys.push("revision");
-    kind == "post" && exact(h, &keys) && h["revision"].as_i64().is_some_and(|r| r >= 1)
+    kind == "post"
+        && crate::gatherings::header_exact(h, &keys)
+        && h["revision"].as_i64().is_some_and(|r| r >= 1)
 }
 /// The revision a post header claims (0 for an original post).
 pub(crate) fn header_revision(h: &Value) -> i64 {
@@ -1542,7 +1544,7 @@ async fn post_create(
     let h = &d.header;
     // Events and projects add `kind` and `revision` to the signed header.
     let kind = crate::gatherings::header_kind(h)?;
-    if !exact(h, &crate::gatherings::header_keys(kind))
+    if !crate::gatherings::header_exact(h, &crate::gatherings::header_keys(kind))
         || h["v"] != 1
         || h["author_id"] != a.id
         || ![json!("private"), json!("public")].contains(&h["visibility"])
@@ -2068,7 +2070,7 @@ async fn comment_create(
     let mut tx = s.pool.begin().await?;
     let a = account(&mut tx, &a.id, true).await?;
     let h = &d.header;
-    if !exact(h, &crate::gatherings::header_keys("post"))
+    if !crate::gatherings::header_exact(h, &crate::gatherings::header_keys("post"))
         || h["v"] != 1
         || h["author_id"] != a.id
         || ![json!("private"), json!("public")].contains(&h["visibility"])

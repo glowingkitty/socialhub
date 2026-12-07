@@ -50,7 +50,11 @@ struct ChatRow: View {
                 Spacer(minLength: 0)
                 if chat.unread > 0 { Circle().fill(WatchColor.accent).frame(width: 9, height: 9).accessibilityLabel("Unread") }
             }
-            Text(ChatList.preview(chat) { model.person($0)?.name ?? "Someone" })
+            // A voice message shows its transcript ("🎤 0:07 · Hey, are we…"), also this
+            // account's saved one (docs/specs/voice-transcription.md "Previews").
+            Text(ChatList.preview(chat, name: { model.person($0)?.name ?? "Someone" }, transcript: { message, index in
+                model.transcripts[chat.id]?[TranscriptionLogic.key(message: message.id, index: index)]?.text
+            }))
                 .font(WatchFont.lexend(14, .medium)).foregroundStyle(WatchColor.muted).lineLimit(3)
         }
         .foregroundStyle(WatchColor.ink)
@@ -200,9 +204,7 @@ struct MessageBubble: View {
                     if entry.item.kind == .audio {
                         VoiceBubble(item: entry.item, index: entry.index, message: message, chatId: chatId)
                         if let transcript = TranscriptLookup.transcript(message: message, index: entry.index, saved: model.transcripts[chatId] ?? [:]) {
-                            Text(transcript.firstLine).font(WatchFont.lexend(12, .medium)).foregroundStyle(WatchColor.muted)
-                                .lineLimit(2)
-                                .accessibilityIdentifier("watch-voice-transcript")
+                            WatchVoiceTranscript(text: transcript.text)
                         }
                     } else {
                         Label(entry.item.filename ?? "File", systemImage: "doc.fill").font(WatchFont.lexend(12, .medium)).lineLimit(1)
@@ -899,6 +901,38 @@ struct SearchScreen: View {
         case .event: .event(hit.id)
         case .space: .space(hit.id)
         case .chat: .chat(hit.id)
+        }
+    }
+}
+
+
+/// A voice message's transcript on the Watch: the first two lines, "Show more" when it is longer
+/// (Marco, 7 Dec 2026; app `VoiceMessageView.transcript`, web `Transcript` in ChatFiles.tsx).
+struct WatchVoiceTranscript: View {
+    let text: String
+    @State private var showAll = false
+    @State private var shownHeight: CGFloat = 0
+    @State private var fullHeight: CGFloat = 0
+
+    var body: some View {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        VStack(alignment: .leading, spacing: 2) {
+            Text(trimmed).font(WatchFont.lexend(12, .medium)).foregroundStyle(WatchColor.muted)
+                .lineLimit(showAll ? nil : 2).truncationMode(.tail)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { shownHeight = $0 }
+                .overlay(alignment: .topLeading) {
+                    Text(trimmed).font(WatchFont.lexend(12, .medium)).fixedSize(horizontal: false, vertical: true).hidden()
+                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+                        .accessibilityHidden(true)
+                }
+                .accessibilityIdentifier("watch-voice-transcript")
+            if showAll || fullHeight > shownHeight + 1 {
+                Button(showAll ? "Show less" : "Show more") { showAll.toggle() }
+                    .buttonStyle(.plain)
+                    .font(WatchFont.lexend(12, .bold)).foregroundStyle(WatchColor.accent)
+                    .accessibilityIdentifier("watch-voice-transcript-more")
+            }
         }
     }
 }
