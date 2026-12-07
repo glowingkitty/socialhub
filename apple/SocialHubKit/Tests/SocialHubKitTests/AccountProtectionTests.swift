@@ -164,7 +164,7 @@ final class AccountProtectionTests: XCTestCase {
         for (method, argument) in methods {
             try await live.migratePasswordLogin(email: " ari@example.org ", password: "correct horse battery", method: method)
             XCTAssertEqual(bridge.args(of: "password_login_migrate"),
-                           ["email": "ari@example.org", "password": "correct horse battery", "method": argument])
+                           ["email": .string("ari@example.org"), "password": .string("correct horse battery"), "method": .string(argument)])
             XCTAssertNotEqual(live.phase, .signedIn)
         }
     }
