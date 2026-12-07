@@ -2,6 +2,7 @@ import { matchesPost } from "#lib/search-text";
 import SharedVisitPost from "./SharedVisitPost";
 import { sharedVisitFor } from "#lib/shared-visit";
 import { useEffect, useId, useRef, useState } from "react";
+import { PostsAsPublicContext } from "#lib/post-place";
 import { REAL_BACKEND } from "#lib/backend";
 import { DEMO_TODAY, flatList, groupByNewest, postDate } from "#lib/list-groups";
 import { profileViewsOf } from "#lib/floating";
@@ -79,6 +80,7 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
   const open = (postId: string) => openPanel({ kind: "post", id: postId }, { preserveParent: true });
 
   return (
+    <PostsAsPublicContext.Provider value={!!publicView}>
     <div className="profile-view-section">
       {own ? (
         <>
@@ -147,10 +149,11 @@ export default function ProfilePosts({ posts, name, personId, own, publicView, d
         <PostSheet label={cluster.length === 1 ? "Post" : "Posts at this location"} closeLabel={cluster.length === 1 ? "Close post" : "Close posts"}
           onClose={() => setCluster([])}>
           {filtered.filter((post) => cluster.includes(post.id)).map((post) => (
-            <PostCard key={post.id} post={post} dummy={dummy} query={query} asPublic={publicView} onAuthor={(id) => { setCluster([]); void openAuthorPosts(id); }} />
+            <PostCard key={post.id} post={post} dummy={dummy} query={query} onAuthor={(id) => { setCluster([]); void openAuthorPosts(id); }} />
           ))}
         </PostSheet>
       ) : null}
     </div>
+    </PostsAsPublicContext.Provider>
   );
 }

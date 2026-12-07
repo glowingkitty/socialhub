@@ -17,6 +17,8 @@ export { GENERIC_SPOT, nameSpot, placeText } from "./post-place-name";
 /** Which list a post card belongs to: the Posts feed, or one person's profile Posts tab. */
 export type PostListScope = "feed" | `profile:${string}`;
 export const PostListScopeContext = createContext<PostListScope>("feed");
+/** Posts shown as everyone sees them (your own profile's public view): no author-only icons. */
+export const PostsAsPublicContext = createContext(false);
 
 /** The post whose spot a list's map shows (set by tapping a post's place). */
 export const postMapFocus = observable({
