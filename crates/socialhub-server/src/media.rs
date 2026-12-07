@@ -707,9 +707,24 @@ pub(crate) async fn decrypt_disclosed(
     manifest: &Value,
     max: u64,
 ) -> Result<Vec<u8>> {
+    let mut out = Vec::new();
+    write_disclosed(state, manifest, max, &mut out).await?;
+    Ok(out)
+}
+
+/// Stream verified plaintext into an ephemeral local sink, without buffering a whole video
+/// in the server's heap.
+pub(crate) async fn write_disclosed(
+    state: &AppState,
+    manifest: &Value,
+    max: u64,
+    mut out: impl tokio::io::AsyncWrite + Unpin,
+) -> Result<()> {
+    use tokio::io::AsyncWriteExt;
+
     let (id, size, key) = disclosed_key(manifest, max)?;
     let chunks = socialhub_crypto::stream::chunk_count(size);
-    let mut out = Vec::with_capacity(size as usize);
+    let mut written = 0;
     for index in 0..chunks {
         let ciphertext = state
             .objects
@@ -719,12 +734,21 @@ pub(crate) async fn decrypt_disclosed(
         let plain = key
             .open(index, index + 1 == chunks, &ciphertext)
             .map_err(|_| ApiError::invalid("media_integrity_failed"))?;
-        out.extend_from_slice(&plain);
+        written += plain.len() as u64;
+        if written > size {
+            return Err(ApiError::invalid("media_integrity_failed"));
+        }
+        out.write_all(&plain)
+            .await
+            .map_err(|_| ApiError::new(503, "media_unavailable"))?;
     }
-    if out.len() as u64 != size {
+    if written != size {
         return Err(ApiError::invalid("media_integrity_failed"));
     }
-    Ok(out)
+    out.flush()
+        .await
+        .map_err(|_| ApiError::new(503, "media_unavailable"))?;
+    Ok(())
 }
 
 fn disclosed_key(

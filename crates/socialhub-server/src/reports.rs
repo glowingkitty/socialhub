@@ -14,8 +14,7 @@
 //!   post report carries nothing else: supplied text or pictures are refused;
 //! - chat message, profile or message request: what the reporter's client sends (text and up to
 //!   four images), marked unverified. It never leads to a strike, a removal or a CSAM
-//!   suspension of the reported account; a known-CSAM match in it goes to a person with the
-//!   reporter named first (csam::handle_unverified).
+//!   suspension of the reported account. The known-CSAM matcher is reserved for public media.
 //!
 //! A post is checked right away, with "Reported as: <category>" appended to its text, and the
 //! reporter gets the answer in the response: `removed` (it breaks the guidelines: hidden for
@@ -172,22 +171,6 @@ struct Evidence {
     /// Chat message: the conversation it was sent in.
     #[serde(default)]
     chat_id: Option<String>,
-}
-
-/// Pictures a reporter's device supplies (chat, profile, message request): decoded and
-/// re-encoded for the checks, never stored.
-fn supplied_images(images: &[String]) -> Result<Vec<moderation::Image>> {
-    images
-        .iter()
-        .map(|b| {
-            STANDARD
-                .decode(b)
-                .ok()
-                .filter(|b| b.len() <= 4 * 1024 * 1024)
-                .and_then(|bytes| moderation::rendition(&bytes))
-                .ok_or_else(|| ApiError::invalid("invalid_report"))
-        })
-        .collect()
 }
 
 /// A private post sealed with a key commitment: the disclosed content key must be the one the
@@ -386,6 +369,7 @@ async fn create(
     .await?;
     // Gather verified (post) or supplied (message/profile) content.
     let mut key = None;
+    let mut public = false;
     // The moderation context: a reported post or comment, or other reported content.
     let mut check_context: &'static str = "report";
     let (subject, text, media, verified, stored): (Option<String>, String, Value, bool, Value) =
@@ -404,7 +388,8 @@ async fn create(
                 {
                     return Err(ApiError::unavailable());
                 }
-                let body = if record["header"]["visibility"] == "public" {
+                public = record["header"]["visibility"] == "public";
+                let body = if public {
                     record["payload"].clone()
                 } else {
                     let key = d
@@ -459,14 +444,31 @@ async fn create(
                 )
             }
         };
+    // Child-safety reports go to a person after any public hash check. Private media and
+    // unverified pictures are never submitted for automated review.
+    let manual = reason == "child_safety"
+        || category == "child_safety"
+        || (!public
+            && (!d.evidence.images.is_empty()
+                || media.as_array().is_some_and(|items| !items.is_empty())));
     // Same version, same answer: no model call, no second strike.
-    if let Some(k) = &key {
+    if let Some(k) = key.as_ref().filter(|_| !manual) {
         let mut tx = s.pool.begin().await?;
         if let Some(row) = stored_check(&mut tx, k).await? {
             let (status, decision) = report_state(&row.0, urgent);
             insert_report(
-                &mut tx, &d, &a.id, &subject, &reason, &category, &stored, verified, None, k,
-                status, decision,
+                &mut tx,
+                &d,
+                &a.id,
+                &subject,
+                &reason,
+                &category,
+                &stored,
+                verified,
+                None,
+                Some(k),
+                status,
+                decision,
             )
             .await?;
             if hide {
@@ -480,19 +482,19 @@ async fn create(
             return Ok(Json(answer(&d.id, hide, row.as_ref(), true)));
         }
     }
-    // Verified content (a post: its stored media) and supplied content (what a reporter's device
-    // decrypted from a chat, a profile or a message request) never meet: a report is one or the
-    // other, so pictures a reporter adds are never taken for the author's.
-    let images = if verified {
+    let images = if public {
         crate::moderation_flow::images(&s, &media)
             .await
             .unwrap_or_default()
     } else {
-        supplied_images(&d.evidence.images)?
+        Vec::new()
     };
-    // Reported content is checked for known CSAM too (the report keeps going either way).
-    let csam = crate::csam::check_recorded(&s, &images).await;
-    if csam.matched && verified {
+    let csam = if public && !images.is_empty() {
+        crate::csam::check_public_media(&s, &media, images.clone()).await
+    } else {
+        crate::csam::Outcome::default()
+    };
+    if csam.matched {
         // Verified: the author's own post. Blocked, deleted and the author suspended.
         if let Some(author) = subject.as_deref() {
             crate::csam::handle_match(
@@ -502,7 +504,6 @@ async fn create(
                     context: "report",
                     reference: &d.id,
                 },
-                &images,
                 &csam,
             )
             .await?;
@@ -519,35 +520,22 @@ async fn create(
             json!({"id":d.id,"status":"received","hidden":true,"restricted":true,"result":"removed","category":"sexual","reason":moderation::reason("child_safety"),"stored":false}),
         ));
     }
-    if csam.matched {
-        // Unverified: the pictures came from the reporter's device, and nothing proves who
-        // sent them. A person decides; the record names the reporter first (they supplied the
-        // material) and the reported account second. Nobody is suspended automatically (a
-        // victim may be reporting what they received) and the pictures are not kept.
-        let record = crate::csam::handle_unverified(
-            &s,
-            &a.id,
-            subject.as_deref(),
-            &d.target_kind,
-            &d.id,
-            &images,
-            &csam,
+    if manual {
+        let mut tx = s.pool.begin().await?;
+        insert_report(
+            &mut tx, &d, &a.id, &subject, &reason, &category, &stored, verified, None, None,
+            "open", None,
         )
         .await?;
-        let mut tx = s.pool.begin().await?;
-        sqlx::query("INSERT INTO reports(id,reporter_id,target_kind,target_id,subject_id,reason,note,evidence,verified,verdict,category,status)VALUES($1,$2,$3,$4,$5,$6,$7,$8,false,$9,$10,'open')")
-            .bind(&d.id).bind(&a.id).bind(&d.target_kind).bind(&d.target_id).bind(&subject).bind(&reason).bind(&d.note).bind(&stored)
-            .bind(json!({"csam":"unverified_match","csam_record":record,"provider":csam.provider}))
-            .bind(&category)
-            .execute(&mut *tx).await?;
-        outbox(&mut tx, &d.id).await?;
+        if hide {
+            hide_post(&mut tx, &a.id, &d.target_id).await?;
+        }
         tx.commit().await?;
-        let row = (
-            "review".to_owned(),
-            "sexual".to_owned(),
-            moderation::reason("child_safety").to_owned(),
-        );
-        return Ok(Json(answer(&d.id, false, Some(&row), false)));
+        if urgent {
+            notify_priority(&s, &d.id, &d.target_kind, &d.target_id, &category).await;
+        }
+        let row = ("review".into(), category, String::new());
+        return Ok(Json(answer(&d.id, hide, Some(&row), false)));
     }
     // The reporter's category is a hint for the model: the last line, which the Jev state
     // turns into its `reported_as` field.
@@ -652,7 +640,7 @@ async fn create(
         &stored,
         verified,
         verdict.as_ref().map(|v| v.value()),
-        &k,
+        Some(&k),
         status,
         decision,
     )
@@ -734,7 +722,7 @@ async fn insert_report(
     evidence: &Value,
     verified: bool,
     verdict: Option<Value>,
-    key: &str,
+    key: Option<&str>,
     status: &str,
     decision: Option<Value>,
 ) -> Result<()> {

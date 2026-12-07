@@ -8,24 +8,27 @@ launch.
 
 ### What we do (implemented)
 
-- Public post images and video frames, reported content and both profile images (the private one
-  only at its upload check) are matched against known-CSAM hash lists (PhotoDNA, Arachnid Shield)
-  **before** any other processing. Nothing goes to the AI-image or moderation services first.
-- On a match the content is **blocked and deleted at once**:
-  - a public post with its media objects;
-  - a reported post with its media;
-  - a profile image is never stored in the first place.
-- **Nothing of the content is kept, not even encrypted** (the earlier "preserved encrypted as
-  evidence" step was removed).
-- The record kept for the report holds only:
-  - the SHA-256 of each matched image;
-  - the account id, the context (public post, profile image, report) and the reference id;
-  - the matching provider and its match details;
-  - the time and the report status.
-- The account is suspended and the administrator is emailed ids only. The operator files the
-  report and records the authority's reference (`socialhub-server moderation csam-reported`).
-- A reported match record is deleted after its retention date (default 365 days after the match).
-  A match not yet reported is never deleted automatically.
+- Only public post pictures, public profile pictures and backgrounds, and samples from public
+  video are checked for known abuse material. The server decodes the video itself and computes
+  PDQ locally. It sends a batch of base64-encoded hashes to C3P in Canada via Shield's
+  [PDQ endpoint](https://shield.projectarachnid.com/docs/). The request contains no image or
+  frame bytes, media URLs or user identifiers. PhotoDNA is disabled. See the privacy policy
+  for the use of EU Standard Contractual Clauses where required. **[lawyer: confirm transfer terms]**
+- Private profile and group media, met and close-friends posts, and chats are outside this
+  automated check. Reported private media can go to human review. For a private post report,
+  the server verifies the evidence against the author's stored, signed ciphertext before an
+  enforcement action. Reporter-supplied chat and profile pictures are unverified and do not
+  produce an automated match record, strike or suspension.
+- A public upload waits if matching fails or the provider's answer is incomplete. A confirmed
+  match blocks and deletes the content, suspends the account pending review and notifies the
+  administrator with identifiers only. No matched media is kept as evidence.
+- The reporting record keeps the SHA-256 of the matched rendition, the classification, provider,
+  account and content references, and the time and status. It omits the provider's raw reply and
+  the queried PDQ hashes. Match data is never used for AI training.
+- The operator files the report and records the authority reference with
+  `socialhub-server moderation csam-reported`. The retention job deletes closed records after the
+  configured period (365 days from detection by default), subject to legal holds. Pending
+  reports are retained for follow-up. **[lawyer: confirm the shortest sufficient period]**
 
 ### Law
 
@@ -59,33 +62,22 @@ launch.
     followed in July 2026; its scope and end date (possibly 3 April 2028) are not settled in the
     sources we found.
   - It concerns *private communications* (chats). We do **not** scan chats or encrypted posts, only
-    public posts and content people report or upload as profile images, so we do not rely on it.
+    public posts and public profile images, so we do not rely on it.
     **[lawyer: confirm]**
   - The proposed permanent CSA Regulation ("chat control") is not adopted.
 - **GDPR.** The match record is processed for a legal obligation (Art. 6(1)(c) with Art. 18 DSA)
-  and our legitimate interest in protecting children (Art. 6(1)(f)). Retention is set to 365 days
-  after the report. **[lawyer: confirm the period, or shorter once the authority confirms receipt]**
+  and our legitimate interest in protecting children (Art. 6(1)(f)).
 
 Change from the earlier pipeline (chat 00794807): `SOCIALHUB_EVIDENCE_KEY` and the `evidence-*`
 objects are gone; `csam_reports.objects` is always 0; tests check that no `evidence-*` object exists.
 
-### Temporary staging and TestFlight exception (7 December 2026)
+### Staging and TestFlight beta rechecks
 
-Staging enables `SOCIALHUB_BETA_PUBLIC_MEDIA_WITHOUT_CSAM` by default, including for TestFlight
-clients using that server. Other deployments default to false. With the flag enabled and no
-hash provider configured, a public image or video post can publish only when Jev passes the
-guidelines and media safety checks. Sightengine still labels AI-generated media through its
-existing retry queue. Reports, profile photos and other publication types use their existing
-rules. A configured hash provider immediately disables the exception on the restarted server,
-including during a provider outage.
-
-The publication transaction records the post ID, a digest of its media manifest and the
-publication time. The worker emails the admin a batched list of IDs and retries failed sends.
-The release log and email contain no images, text or decryption keys. The worker starts the
-hash rechecks once a provider is configured, retries provider failures, and records the result.
-Deleted or superseded versions whose media is no longer available are recorded as superseded.
-A confirmed match follows the existing suspension, deletion and reporting procedure. Review
-the exception with counsel before expanding beta access. **[lawyer]**
+Staging enables the Shield PDQ provider. The Jev-only exception disables itself as soon as
+a hash provider is configured, including during provider outages. The staging flag now defaults
+to off. The worker rechecks public releases logged under the previous exception and retries
+incomplete scans. Deleted or superseded versions whose media is unavailable are marked
+superseded. Confirmed matches follow the removal and reporting workflow above.
 
 ## 2. What the law requires us to log
 
@@ -120,7 +112,7 @@ log IP addresses, sign-ups or log-ins.**
 | Log | Why | Retention |
 |---|---|---|
 | Key releases to new devices (method, outcome, time, **platform label** such as `ios`, no user agent) | Security; shown to the user | 90 days |
-| Moderation decisions, reports, strikes, CSAM match records | DSA Art. 16, 17, 18, 20 | 6 months after the decision (reports, strikes 90 days after they end), CSAM 365 days after reporting |
+| Moderation decisions, reports, strikes, CSAM match records | DSA Art. 16, 17, 18, 20 | 6 months after the decision (reports, strikes 90 days after they end), CSAM 365 days after detection for reported cases |
 | Deletion log (counts only, no ids) | GDPR Art. 5(2) accountability | 1 year |
 | Server error lines (no personal data) | Operation | Container log rotation (3 × 10 MB) |
 | Not logged | IP addresses, user agents, sign-ups, log-ins, requests | — |

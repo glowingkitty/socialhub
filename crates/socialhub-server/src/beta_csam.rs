@@ -99,9 +99,9 @@ async fn recheck(s: &AppState, post: &str, hash: &str) -> Result<()> {
         None => ("superseded", None),
         Some((_, media)) => match moderation_flow::collect(s, media).await {
             Some(data) if !data.images.is_empty() => {
-                let outcome = csam::check_recorded(s, &data.images).await;
+                let outcome = csam::check_public_media(s, media, data.images).await;
                 if outcome.matched {
-                    ("matched", Some((data.images, outcome)))
+                    ("matched", Some(outcome))
                 } else if outcome.unavailable {
                     ("retry", None)
                 } else {
@@ -116,7 +116,7 @@ async fn recheck(s: &AppState, post: &str, hash: &str) -> Result<()> {
     // Match handling takes the post lock before the queue lock, in the same order as publishing.
     let subject = if let (Some((author, media)), Some(_)) = (&row, &hit) {
         let still_current: Option<String> = sqlx::query_scalar(
-            "SELECT id FROM posts WHERE id=$1 AND visibility='public'
+            "SELECT id FROM posts WHERE id=$1 AND visibility='public' AND status <> 'deleted'
              AND (payload->'media')::jsonb=$2 FOR UPDATE",
         )
         .bind(post)
@@ -150,8 +150,8 @@ async fn recheck(s: &AppState, post: &str, hash: &str) -> Result<()> {
     if changed == 0 {
         return Ok(());
     }
-    if let (Some(subject), Some((images, outcome))) = (subject, hit) {
-        let report = csam::record_match(s, &mut tx, &subject, &images, &outcome).await?;
+    if let (Some(subject), Some(outcome)) = (subject, hit) {
+        let report = csam::record_match(s, &mut tx, &subject, &outcome).await?;
         crate::privacy::purge_posts(&mut tx, &[post.to_owned()]).await?;
         sqlx::query("INSERT INTO outbox(topic,object_id)VALUES('post.deleted',$1)")
             .bind(post)

@@ -1,32 +1,19 @@
 # CSAM detection: what Marco needs to submit
 
-Status: 28 Nov 2026. Marco approved the recommendation in
-[moderation-and-csam.md](moderation-and-csam.md): hash matching with Microsoft PhotoDNA and
-Arachnid Shield, Google's Content Safety API only to prioritise review. The code is built with
-a provider interface and tested with mocks (`crates/socialhub-server/src/csam.rs`,
-[profile-images.md](../specs/profile-images.md)). **No real provider is active until these
-applications are approved.** Legal points need a lawyer's check.
+Status, 7 December 2026. Staging uses the Shield hash-only interface for public media.
+See [CSAM handling](../legal/csam-and-logging.md) for scope, reporting and retention.
 
-## 1. Microsoft PhotoDNA Cloud Service (hash matching, images)
+## Shield credentials and checks
 
-- Where: https://www.microsoft.com/en-us/photodna/cloudservice → "Apply".
-- Who applies: the legal entity operating SocialHub (Marco's company), with a named contact.
-- What to state: an online service hosting user-generated images (public posts, profile photos,
-  reported content of end-to-end encrypted posts); expected volume (a few thousand images per
-  month at launch); that matches are blocked, preserved and reported (NCMEC voluntary
-  registration, BKA in Germany); EU-based operation.
-- After approval: an Azure subscription key and the endpoint. Put them in Vault
-  `kv/socialhub/staging` as `photodna_key` (and later production), then set
-  `SOCIALHUB_CSAM={"hash_providers":["photodna","arachnid"],"classifier":"google"}`.
-- Test: only Microsoft's documented test images/hashes for the Match endpoint.
-
-## 2. Arachnid Shield (Canadian Centre for Child Protection)
-
-- Where: https://projectarachnid.ca/en/api/accounts/register/ (request an account and test access).
-- What to state: the same service description; that SocialHub scans public and reported images and
-  profile photos at upload; contact for incident follow-up.
-- After approval: API user and token → Vault `arachnid_user`, `arachnid_token`.
-- Test: Arachnid's test endpoint/test media only.
+- Put the API username and password in Vault with
+  [the staging secrets CLI](../specs/staging-deploy.md#enter-arachnid-credentials).
+- The staging Compose default is `SOCIALHUB_CSAM={"hash_providers":["arachnid"]}`.
+- The adapter sends one batch of base64 PDQ hashes to the [documented endpoint](https://shield.projectarachnid.com/docs/)
+  with HTTP Basic authentication. It handles service failures as pending checks.
+- Video sampling is local to the Linux server and uses FFmpeg with no network inputs. The
+  sampler checks videos up to 300 MiB and the supported three-minute length. Videos it cannot
+  sample remain pending.
+- PhotoDNA is disabled. A future adapter must use locally computed hashes before it can be enabled.
 
 ## 3. Google Content Safety API (classifier, review priority only)
 
@@ -54,8 +41,8 @@ applications are approved.** Legal points need a lawyer's check.
 ## What happens on a match (implemented)
 
 1. The post, report or profile image is blocked; nothing is published or saved as normal content.
-2. Nothing of the content is stored: uploaded media are deleted at once. Only the image hashes,
-   account, context and time are kept (`csam_reports`, kept `report_days`, default 365).
+2. Nothing of the content is stored: uploaded media are deleted at once. Only the matched rendition fingerprint,
+   classification, account, context and time are kept (`csam_reports`, kept `report_days`, default 365).
 3. The account is suspended until a person decides.
 4. Marco gets an urgent email with ids only (no content): report id, account, context.
 5. A person files the report (BKA; NCMEC once registered) and records it:

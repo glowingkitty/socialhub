@@ -398,19 +398,27 @@ pub async fn moderate_post_nudged(
         .as_ref()
         .map(|c| c.declared.clone())
         .unwrap_or_default();
-    let beta = state.settings.beta_media_exception()
-        && !comment
-        && kind == "post"
-        && visibility == "public"
+    let public_media = visibility == "public"
         && payload["media"]
             .as_array()
             .is_some_and(|items| !items.is_empty());
-    if beta && collected.is_none() {
-        return still_pending(state, id, "beta_jev_unavailable").await;
+    let beta = state.settings.beta_media_exception() && !comment && kind == "post" && public_media;
+    if public_media
+        && collected
+            .as_ref()
+            .is_none_or(|media| media.images.is_empty())
+    {
+        let cause = if beta {
+            "beta_jev_unavailable"
+        } else {
+            "csam_unavailable"
+        };
+        return still_pending(state, id, cause).await;
     }
     // Known CSAM: delete the content, record the match and suspend the account (csam.rs).
-    if let Some(c) = collected.as_ref().filter(|_| !beta) {
-        let outcome = crate::csam::check_recorded(state, &c.images).await;
+    if let Some(c) = collected.as_ref().filter(|_| public_media && !beta) {
+        let outcome =
+            crate::csam::check_public_media(state, &payload["media"], c.images.clone()).await;
         if outcome.matched {
             let author: String = sqlx::query_scalar("SELECT author_id FROM posts WHERE id=$1")
                 .bind(id)
@@ -423,7 +431,6 @@ pub async fn moderate_post_nudged(
                     context: "public_post",
                     reference: id,
                 },
-                &c.images,
                 &outcome,
             )
             .await?;

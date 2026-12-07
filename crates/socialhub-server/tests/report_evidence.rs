@@ -1,8 +1,7 @@
 //! Report evidence (docs/specs/report-evidence.md): a report on a post is verified against what
 //! the server stores, a met / close-friends post through the author's key commitment, and a
 //! malicious reporter's client can't add, swap or forge evidence against an author. Pictures a
-//! reporter supplies for a chat, profile or message request stay unverified: a known-CSAM match
-//! in them goes to a person with the reporter named first, and nobody is suspended by it.
+//! reporter supplies for a chat, profile or message request stay unverified and go to a person.
 mod common;
 use base64::{engine::general_purpose::STANDARD, Engine};
 use common::*;
@@ -168,7 +167,7 @@ fn a_reporter_cannot_add_text_or_pictures_to_a_post_report() {
 }
 
 #[test]
-fn unverified_csam_goes_to_a_person_with_the_reporter_first_and_suspends_nobody() {
+fn unverified_report_pictures_never_reach_the_hash_matcher() {
     let s = system();
     let mut alice = s.user("ru_alice", true);
     let mut bob = s.user("ru_bob", true);
@@ -177,87 +176,50 @@ fn unverified_csam_goes_to_a_person_with_the_reporter_first_and_suspends_nobody(
     let bob_id = id(&bob.account);
     let csam = STANDARD.encode(socialhub_server::csam::test_pattern());
 
-    // Bob reports Alice's profile with pictures from his device that match known CSAM.
-    let r = bob
-        .report(
-            "profile",
-            &alice_id,
-            "child_safety",
-            "",
-            json!({"text":"her profile","images":[csam]}),
-        )
-        .unwrap();
-    assert_eq!(r["result"], "review", "{r}");
-    let record = s.json(
-        "SELECT json_build_object('account',account_id,'related',related_account_id,'verified',verified,'status',status,'context',context,'hashes',cardinality(image_hashes)) FROM csam_reports",
-    );
-    assert_eq!(
-        record["account"],
-        bob_id.as_str(),
-        "the reporter supplied it: named first"
-    );
-    assert_eq!(record["related"], alice_id.as_str());
-    assert_eq!(record["verified"], false);
-    assert_eq!(record["status"], "to_review");
-    assert_eq!(record["context"], "report_unverified");
-    assert_eq!(record["hashes"], 1);
-    // A report row for the person reviewing it, without the pictures.
-    let report = s.json(&format!(
-        "SELECT json_build_object('status',status,'verified',verified,'csam',verdict->>'csam','evidence',evidence::text) FROM reports WHERE id='{}'",
-        r["id"].as_str().unwrap()
-    ));
-    assert_eq!(report["status"], "open");
-    assert_eq!(report["verified"], false);
-    assert_eq!(report["csam"], "unverified_match");
-    assert!(!report["evidence"].as_str().unwrap().contains(&csam[..40]));
-    // Nobody is suspended or struck automatically: a person decides.
+    for (kind, target) in [
+        ("profile", alice_id.clone()),
+        ("message", uuid::Uuid::new_v4().to_string()),
+    ] {
+        let report = bob
+            .report(kind, &target, "child_safety", "", json!({"images":[csam]}))
+            .unwrap();
+        assert_eq!(report["result"], "review");
+        let row = s.json(&format!(
+            "SELECT json_build_object('status',status,'verified',verified,'evidence',evidence::text) FROM reports WHERE id='{}'",
+            id(&report)
+        ));
+        assert_eq!(row["status"], "open");
+        assert_eq!(row["verified"], false);
+        assert!(!row["evidence"].as_str().unwrap().contains(&csam[..40]));
+    }
+    assert_eq!(s.count("SELECT count(*) FROM csam_reports"), 0);
     assert_eq!(restricted(&s, &alice_id), 0);
-    assert_eq!(restricted(&s, &bob_id), 0);
-    assert_eq!(strikes(&s, &alice_id), 0);
-
-    // A chat message report always gets a record too (it has no subject on the server).
-    bob.report(
-        "message",
-        &uuid::Uuid::new_v4().to_string(),
-        "child_safety",
-        "",
-        json!({"text":"look","images":[STANDARD.encode(socialhub_server::csam::test_pattern())]}),
-    )
-    .unwrap();
-    assert_eq!(
-        s.count(&format!(
-            "SELECT count(*) FROM csam_reports WHERE account_id='{bob_id}' AND NOT verified AND related_account_id IS NULL"
-        )),
-        1
-    );
     assert_eq!(restricted(&s, &bob_id), 0);
 }
 
 #[test]
-fn verified_csam_in_an_authors_own_private_post_still_suspends_the_author() {
+fn verified_private_post_evidence_waits_for_a_person_without_hash_matching() {
     let s = system();
     let mut alice = s.user("rv_alice", true);
     let mut bob = s.user("rv_bob", true);
     connect(&mut alice, &mut bob);
-    let alice_id = id(&alice.account);
     let media = upload(&mut alice, &socialhub_server::csam::test_pattern());
     let post = id(&alice
         .post_with_media("look", "met", None, &[media])
         .unwrap());
-    let r = bob.report_post(&post, "child_safety", "").unwrap();
-    assert_eq!(r["result"], "removed", "{r}");
-    let record = s.json(
-        "SELECT json_build_object('account',account_id,'verified',verified,'status',status) FROM csam_reports",
-    );
-    assert_eq!(record["account"], alice_id.as_str());
-    assert_eq!(record["verified"], true);
-    assert_eq!(record["status"], "to_report");
-    assert_eq!(restricted(&s, &alice_id), 1);
+    assert_eq!(s.count("SELECT count(*) FROM csam_reports"), 0);
+    let report = bob.report_post(&post, "child_safety", "").unwrap();
+    assert_eq!(report["result"], "review");
+    let row = s.json(&format!(
+        "SELECT json_build_object('status',status,'verified',verified,'evidence',evidence->>'evidence') FROM reports WHERE id='{}'",
+        id(&report)
+    ));
     assert_eq!(
-        s.count(&format!("SELECT count(*) FROM posts WHERE id='{post}'")),
-        0,
-        "purged at once"
+        row,
+        json!({"status":"open", "verified":true, "evidence":"key_commitment"})
     );
+    assert_eq!(s.count("SELECT count(*) FROM csam_reports"), 0);
+    assert_eq!(restricted(&s, &id(&alice.account)), 0);
 }
 
 #[test]

@@ -15,6 +15,7 @@ pub mod community_catalog;
 mod connection_codes;
 pub mod crosspost;
 pub mod csam;
+mod csam_video;
 pub mod directory;
 pub mod error;
 pub mod gatherings;

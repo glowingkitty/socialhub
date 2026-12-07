@@ -1,40 +1,24 @@
-//! Detection of known child sexual abuse material (docs/reports/moderation-and-csam.md, owner
-//! decision 28 Nov 2026): hash matching with Microsoft PhotoDNA and Arachnid Shield (C3P) on
-//! every image the server legitimately sees in plaintext — public post images and video frames,
-//! reported content, and both profile images (the private one only at the stateless upload
-//! check). Google's Content Safety classifier only prioritises human review.
-//!
-//! Settings (`SOCIALHUB_CSAM` JSON): `hash_providers` (any of `mock`, `photodna`, `arachnid`),
-//! `classifier` (`none`, `mock`, `google`). Keys: `SOCIALHUB_PHOTODNA_KEY`,
-//! `SOCIALHUB_ARACHNID_USER` / `SOCIALHUB_ARACHNID_TOKEN`, `SOCIALHUB_GOOGLE_CSAI_KEY`.
-//!
-//! On a match (owner decision 28 Nov 2026): the content is blocked and **never stored**, not
-//! even encrypted: what was uploaded is deleted at once. Only the image hashes and minimal report
-//! metadata are kept for the legally required report (NCMEC / the competent authority); the
-//! account is suspended and the admin is emailed with ids only, never content.
-//!
-//! Tests never use real material: the mock matches only a generated test pattern
-//! ([`test_pattern`]), and real providers are exercised only with their official test hashes or
-//! test endpoints.
+//! Known-CSAM checks on public media. Only server-computed PDQ fingerprints go to Shield.
+//! A confirmed match blocks the content and creates the minimal record needed to report it.
+//! Reports on nonpublic media use the human-review workflow in reports.rs.
 use crate::{error::Result, moderation::Image, state::AppState};
 use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::time::Duration;
+use std::{collections::BTreeMap, time::Duration};
+
+const SHIELD_PDQ_URL: &str = "https://shield.projectarachnid.com/v1/pdq";
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
 #[serde(default, deny_unknown_fields)]
 pub struct CsamSettings {
     pub hash_providers: Vec<String>,
     pub classifier: String,
-    pub photodna_url: String,
     pub arachnid_url: String,
     pub timeout_ms: u64,
     /// Days the report metadata (hashes, ids, times) is kept.
     pub report_days: i64,
-    #[serde(skip_serializing)]
-    pub photodna_key: Option<String>,
     #[serde(skip_serializing)]
     pub arachnid_user: Option<String>,
     #[serde(skip_serializing)]
@@ -47,11 +31,9 @@ impl Default for CsamSettings {
         Self {
             hash_providers: vec![],
             classifier: "none".into(),
-            photodna_url: "https://api.microsoftmoderator.com/photodna/v1.0/Match".into(),
-            arachnid_url: "https://shield.projectarachnid.com/v1/media/".into(),
+            arachnid_url: SHIELD_PDQ_URL.into(),
             timeout_ms: 15_000,
             report_days: 365,
-            photodna_key: None,
             arachnid_user: None,
             arachnid_token: None,
             google_key: None,
@@ -62,8 +44,8 @@ impl CsamSettings {
     pub fn validate(&self, development: bool) -> anyhow::Result<()> {
         for p in &self.hash_providers {
             anyhow::ensure!(
-                matches!(p.as_str(), "mock" | "photodna" | "arachnid"),
-                "CSAM hash providers are mock, photodna and arachnid"
+                matches!(p.as_str(), "mock" | "arachnid"),
+                "CSAM hash providers are mock and arachnid"
             );
             anyhow::ensure!(
                 p != "mock" || development,
@@ -71,13 +53,14 @@ impl CsamSettings {
             );
         }
         anyhow::ensure!(
-            !self.hash_providers.iter().any(|p| p == "photodna") || self.photodna_key.is_some(),
-            "photodna needs SOCIALHUB_PHOTODNA_KEY"
+            !self.hash_providers.iter().any(|p| p == "arachnid")
+                || (self.arachnid_user.as_ref().is_some_and(|s| !s.is_empty())
+                    && self.arachnid_token.as_ref().is_some_and(|s| !s.is_empty())),
+            "arachnid needs SOCIALHUB_ARACHNID_USER and SOCIALHUB_ARACHNID_TOKEN"
         );
         anyhow::ensure!(
-            !self.hash_providers.iter().any(|p| p == "arachnid")
-                || (self.arachnid_user.is_some() && self.arachnid_token.is_some()),
-            "arachnid needs SOCIALHUB_ARACHNID_USER and SOCIALHUB_ARACHNID_TOKEN"
+            development || self.arachnid_url == SHIELD_PDQ_URL,
+            "only the official Shield PDQ URL may be used outside development"
         );
         anyhow::ensure!(
             matches!(self.classifier.as_str(), "none" | "mock" | "google"),
@@ -123,94 +106,166 @@ pub struct Outcome {
     /// A hash provider matched known material.
     pub matched: bool,
     pub provider: Option<String>,
-    pub detail: Value,
+    detail: Value,
+    #[serde(skip)]
+    matched_sha256: Option<String>,
     /// Classifier score (0–1) used only to order human review; never blocks by itself.
     pub priority: Option<f64>,
     /// A configured provider could not answer (the caller holds the content).
     pub unavailable: bool,
 }
 
-async fn photodna(s: &CsamSettings, image: &Image) -> Option<Value> {
-    let response = crate::http::builder()
-        .timeout(Duration::from_millis(s.timeout_ms))
-        .build()
-        .ok()?
-        .post(&s.photodna_url)
-        .header("Ocp-Apim-Subscription-Key", s.photodna_key.clone()?)
-        .header("content-type", "application/json")
-        .body(
-            json!({"DataRepresentation":"inline","Value":STANDARD.encode(&image.bytes)})
-                .to_string(),
-        )
-        .send()
-        .await
-        .ok()?;
-    serde_json::from_slice(&response.bytes().await.ok()?).ok()
+#[derive(Deserialize)]
+struct PdqResponse {
+    scanned_hashes: BTreeMap<String, ScannedHash>,
 }
 
-async fn arachnid(s: &CsamSettings, image: &Image) -> Option<Value> {
-    let response = crate::http::builder()
+#[derive(Deserialize)]
+struct ScannedHash {
+    classification: String,
+}
+
+fn pdq(image: &Image) -> Option<String> {
+    let rgb = image::load_from_memory(&image.bytes).ok()?.into_rgb8();
+    let (width, height) = rgb.dimensions();
+    let rgb = pdqhash::image::RgbImage::from_raw(width, height, rgb.into_raw())?;
+    if width < 5 || height < 5 {
+        return None;
+    }
+    let (hash, _) = pdqhash::generate_pdq_full_size(&pdqhash::image::DynamicImage::ImageRgb8(rgb));
+    Some(STANDARD.encode(hash))
+}
+
+// The HTTP client takes hashes only. Shield returns a per-hash result keyed by the submitted
+// base64 string. Extra results are ignored, and missing or unknown results cannot clear media.
+async fn arachnid(s: &CsamSettings, hashes: &[&str]) -> Option<PdqResponse> {
+    let mut response = crate::http::builder()
         .timeout(Duration::from_millis(s.timeout_ms))
+        .redirect(reqwest::redirect::Policy::none())
         .build()
         .ok()?
         .post(&s.arachnid_url)
-        .basic_auth(s.arachnid_user.clone()?, s.arachnid_token.clone())
-        .header("content-type", image.mime)
-        .body(image.bytes.clone())
+        .basic_auth(s.arachnid_user.as_deref()?, s.arachnid_token.as_deref())
+        .json(&json!({"hashes": hashes}))
         .send()
         .await
         .ok()?;
-    serde_json::from_slice(&response.bytes().await.ok()?).ok()
+    if response.status() != reqwest::StatusCode::OK {
+        return None;
+    }
+    const MAX_RESPONSE_BYTES: usize = 1024 * 1024;
+    let mut body = Vec::new();
+    while let Some(chunk) = response.chunk().await.ok()? {
+        if body.len() + chunk.len() > MAX_RESPONSE_BYTES {
+            return None;
+        }
+        body.extend_from_slice(&chunk);
+    }
+    serde_json::from_slice(&body).ok()
 }
 
-/// Check images against every configured hash provider (and the classifier for priority).
-///
-/// No configured provider means **unavailable**, never "no match" (owner, 6 Dec 2026): a server
-/// started without (or with a broken) `SOCIALHUB_CSAM` holds public pictures instead of silently
-/// publishing them unchecked.
+fn matched(image: &Image, provider: &str, detail: Value) -> Outcome {
+    Outcome {
+        matched: true,
+        provider: Some(provider.to_owned()),
+        detail,
+        matched_sha256: Some(format!("{:x}", Sha256::digest(&image.bytes))),
+        ..Outcome::default()
+    }
+}
+
+/// Check images against the configured hash provider. A missing provider means publication waits.
 pub async fn check(s: &CsamSettings, images: &[Image]) -> Outcome {
-    let mut out = Outcome::default();
     if images.is_empty() {
-        return out;
+        return Outcome::default();
     }
-    if s.hash_providers.is_empty() {
-        out.unavailable = true;
-        return out;
-    }
-    for image in images {
-        for provider in &s.hash_providers {
-            let hit = match provider.as_str() {
-                "mock" => Some(is_test_pattern(image).then(|| json!({"test_pattern":true}))),
-                "photodna" => photodna(s, image)
-                    .await
-                    .map(|v| (v["IsMatch"] == true).then_some(v)),
-                "arachnid" => arachnid(s, image).await.map(|v| {
-                    matches!(
-                        v["classification"].as_str(),
-                        Some("csam" | "harmful-abusive-material")
-                    )
-                    .then_some(v)
-                }),
-                _ => None,
-            };
-            match hit {
-                Some(Some(detail)) => {
-                    out.matched = true;
-                    out.provider = Some(provider.clone());
-                    out.detail = detail;
-                    return out;
+    let mut out = Outcome {
+        unavailable: s.hash_providers.is_empty(),
+        priority: (s.classifier == "mock").then_some(0.01),
+        ..Outcome::default()
+    };
+    for provider in &s.hash_providers {
+        match provider.as_str() {
+            "mock" => {
+                if let Some(image) = images.iter().find(|image| is_test_pattern(image)) {
+                    return matched(image, provider, json!({"test_pattern":true}));
                 }
-                Some(None) => {}
-                None => out.unavailable = true,
             }
+            "arachnid" => {
+                let mut unique = BTreeMap::new();
+                for image in images {
+                    match pdq(image) {
+                        Some(hash) => {
+                            unique.entry(hash).or_insert(image);
+                        }
+                        None => out.unavailable = true,
+                    }
+                }
+                let hashes: Vec<_> = unique.keys().map(String::as_str).collect();
+                let response = if hashes.is_empty() {
+                    None
+                } else {
+                    arachnid(s, &hashes).await
+                };
+                let Some(response) = response else {
+                    out.unavailable = true;
+                    continue;
+                };
+                for (hash, image) in unique {
+                    match response
+                        .scanned_hashes
+                        .get(&hash)
+                        .map(|scan| scan.classification.as_str())
+                    {
+                        Some(classification @ ("csam" | "harmful-abusive-material")) => {
+                            return matched(
+                                image,
+                                provider,
+                                json!({"classification":classification}),
+                            );
+                        }
+                        Some("no-known-match" | "test") => {}
+                        _ => out.unavailable = true,
+                    }
+                }
+            }
+            _ => out.unavailable = true,
         }
-        if s.classifier == "mock" {
-            out.priority = Some(out.priority.unwrap_or(0.0).max(0.01));
-        }
-        // "google": the Content Safety API is available only after approval; until it is
-        // configured, review order falls back to report time (see the applications report).
     }
     out
+}
+
+/// Public videos are checked using both the displayed images and samples decoded from the
+/// actual video. If sampling fails, the post cannot be cleared on its previews alone.
+pub(crate) async fn check_public_media(
+    state: &AppState,
+    media: &Value,
+    mut images: Vec<Image>,
+) -> Outcome {
+    let mut sample_failed = false;
+    if state
+        .settings
+        .csam
+        .hash_providers
+        .iter()
+        .any(|p| p == "arachnid")
+    {
+        for item in media.as_array().into_iter().flatten().filter(|item| {
+            item["mime"]
+                .as_str()
+                .is_some_and(|mime| mime.starts_with("video/"))
+        }) {
+            match crate::csam_video::sample(state, item).await {
+                Some(frames) => images.extend(frames),
+                None => sample_failed = true,
+            }
+        }
+    }
+    let mut outcome = check_recorded(state, &images).await;
+    if !outcome.matched {
+        outcome.unavailable |= sample_failed;
+    }
+    outcome
 }
 
 /// [`check`], and record the result in `provider_status`: when matching can't run, the admin
@@ -237,7 +292,7 @@ pub async fn check_recorded(state: &AppState, images: &[Image]) -> Outcome {
 /// What the caller is checking.
 pub struct Subject<'a> {
     pub account: &'a str,
-    /// `public_post`, `report`, `public_profile_image`, `private_profile_image`.
+    /// `public_post`, `report`, `public_profile_image`, or `public_profile_background`.
     pub context: &'a str,
     /// The post, report or image-check id.
     pub reference: &'a str,
@@ -248,11 +303,10 @@ pub struct Subject<'a> {
 pub async fn handle_match(
     state: &AppState,
     subject: &Subject<'_>,
-    images: &[Image],
     outcome: &Outcome,
 ) -> Result<String> {
     let mut tx = state.pool.begin().await?;
-    let id = record_match(state, &mut tx, subject, images, outcome).await?;
+    let id = record_match(state, &mut tx, subject, outcome).await?;
     tx.commit().await?;
     notify_match(state, subject, outcome, &id).await;
     Ok(id)
@@ -262,18 +316,14 @@ pub(crate) async fn record_match(
     state: &AppState,
     tx: &mut sqlx::PgConnection,
     subject: &Subject<'_>,
-    images: &[Image],
     outcome: &Outcome,
 ) -> Result<String> {
     let id = uuid::Uuid::new_v4().to_string();
     let now = state.now();
-    let hashes: Vec<String> = images
-        .iter()
-        .map(|image| format!("{:x}", Sha256::digest(&image.bytes)))
-        .collect();
-    sqlx::query("INSERT INTO csam_reports(id,account_id,context,reference,provider,detail,image_hashes,objects,status,created_at,retain_until)VALUES($1,$2,$3,$4,$5,$6,$7,$8,'to_report',$9,$10)")
+    let hashes: Vec<&str> = outcome.matched_sha256.as_deref().into_iter().collect();
+    sqlx::query("INSERT INTO csam_reports(id,account_id,context,reference,provider,detail,image_hashes,objects,status,created_at,retain_until)VALUES($1,$2,$3,$4,$5,$6,$7,0,'to_report',$8,$9)")
         .bind(&id).bind(subject.account).bind(subject.context).bind(subject.reference)
-        .bind(&outcome.provider).bind(&outcome.detail).bind(&hashes).bind(images.len() as i32)
+        .bind(&outcome.provider).bind(&outcome.detail).bind(&hashes)
         .bind(now).bind(now + chrono::Duration::days(state.settings.csam.report_days))
         .execute(&mut *tx).await?;
     // Suspended until a person decides (far future; lifted only by an admin).
@@ -317,61 +367,9 @@ pub(crate) async fn notify_match(
     }
 }
 
-/// Handle a match in unverified pictures a reporter's device supplied (a chat message, a
-/// profile, a message request): nothing proves who sent them, so nobody is suspended and the
-/// reported account is not treated as the source. The record names the reporter first (they
-/// supplied the material) and the reported account second, waits for a person (`to_review`)
-/// and keeps only hashes like every match. Returns the record id.
-pub async fn handle_unverified(
-    state: &AppState,
-    reporter: &str,
-    reported: Option<&str>,
-    target_kind: &str,
-    report: &str,
-    images: &[Image],
-    outcome: &Outcome,
-) -> Result<String> {
-    let id = uuid::Uuid::new_v4().to_string();
-    let now = state.now();
-    let hashes: Vec<String> = images
-        .iter()
-        .map(|image| format!("{:x}", Sha256::digest(&image.bytes)))
-        .collect();
-    sqlx::query("INSERT INTO csam_reports(id,account_id,related_account_id,verified,context,reference,provider,detail,image_hashes,objects,status,created_at,retain_until)VALUES($1,$2,$3,false,'report_unverified',$4,$5,$6,$7,$8,'to_review',$9,$10)")
-        .bind(&id).bind(reporter).bind(reported).bind(report)
-        .bind(&outcome.provider).bind(&outcome.detail).bind(&hashes).bind(images.len() as i32)
-        .bind(now).bind(now + chrono::Duration::days(state.settings.csam.report_days))
-        .execute(&state.pool).await?;
-    let body = format!(
-        "Pictures a reporter's device supplied with a {} report matched known child sexual abuse material ({}).\n\nThis evidence is UNVERIFIED: it was not checked against content the server stores, so it does not show who sent it. Nobody was suspended automatically. Nothing was stored, only the hashes.\n\nRecord: {id}\nReporter (supplied the pictures): {reporter}\nReported account: {}\nReport: {report}\n\nA person must review it now (docs/reports/moderation-and-csam.md \"Reporting runbook\"):\n  socialhub-server moderation csam-reports\n  socialhub-server moderation account <id>\n  socialhub-server moderation csam-reported {id} --reference <authority report id>\n",
-        target_kind.replace('_', " "),
-        outcome.provider.as_deref().unwrap_or("hash match"),
-        reported.unwrap_or("unknown"),
-    );
-    if let Some(to) = state.settings.moderation.admin_email.clone() {
-        let subject_line = format!(
-            "{}: URGENT unverified CSAM match in a report, review required",
-            state.settings.product_name
-        );
-        if let Err(e) = crate::api::deliver_email(
-            state,
-            &to,
-            &subject_line,
-            &body,
-            &uuid::Uuid::new_v4().to_string(),
-            json!({"email":to,"subject":subject_line,"body":body,"kind":"csam","report":id,"account":reporter}),
-        )
-        .await
-        {
-            eprintln!("CSAM admin notification failed: {}", e.detail);
-        }
-    }
-    Ok(id)
-}
-
 /// Admin: CSAM reports (metadata only; no content is ever stored).
 pub async fn reports(state: &AppState) -> anyhow::Result<Vec<Value>> {
-    Ok(sqlx::query_scalar("SELECT json_build_object('id',id,'account',account_id,'related_account',related_account_id,'verified',verified,'context',context,'reference',reference,'provider',provider,'status',status,'images',objects,'created_at',created_at,'reported_at',reported_at,'authority_reference',authority_reference) FROM csam_reports ORDER BY created_at DESC")
+    Ok(sqlx::query_scalar("SELECT json_build_object('id',id,'account',account_id,'related_account',related_account_id,'verified',verified,'context',context,'reference',reference,'provider',provider,'status',status,'images',cardinality(image_hashes),'created_at',created_at,'reported_at',reported_at,'authority_reference',authority_reference) FROM csam_reports ORDER BY created_at DESC")
         .fetch_all(&state.pool)
         .await?)
 }

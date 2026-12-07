@@ -240,3 +240,137 @@ fn abuse_prone_limits_hold_in_process_while_dragonfly_is_unreachable() {
     );
     assert!(!s.state.local.fallback.is_empty(), "counted in-process");
 }
+
+#[test]
+fn shield_pdq_holds_on_errors_blocks_matches_and_rechecks_beta_posts() {
+    use axum::{
+        body::Bytes,
+        http::{HeaderMap, StatusCode},
+        routing::post,
+        Router,
+    };
+    use base64::{engine::general_purpose::STANDARD, Engine};
+    use std::sync::{
+        atomic::{AtomicU8, Ordering},
+        mpsc, Arc,
+    };
+
+    let mode = Arc::new(AtomicU8::new(0));
+    let (observed, requests) = mpsc::channel();
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    listener.set_nonblocking(true).unwrap();
+    let endpoint = format!("http://{}/v1/pdq", listener.local_addr().unwrap());
+    let reply_mode = Arc::clone(&mode);
+    std::thread::spawn(move || {
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
+            let router = Router::new().route(
+                "/v1/pdq",
+                post(move |headers: HeaderMap, bytes: Bytes| {
+                    let mode = reply_mode.load(Ordering::SeqCst);
+                    let observed = observed.clone();
+                    async move {
+                        let request: Value = serde_json::from_slice(&bytes).unwrap();
+                        observed.send((headers, bytes)).unwrap();
+                        let hashes = request["hashes"].as_array().unwrap();
+                        let classification = match mode {
+                            1 => "harmful-abusive-material",
+                            4 => "unknown",
+                            _ => "no-known-match",
+                        };
+                        let entries: serde_json::Map<String, Value> = if mode == 3 {
+                            serde_json::Map::new()
+                        } else {
+                            hashes.iter().map(|hash| (hash.as_str().unwrap().to_owned(), json!({
+                            "classification": classification,
+                            "near_match_details": [{"private_provider_detail": "discard me"}]
+                        }))).collect()
+                        };
+                        let status = if mode == 2 {
+                            StatusCode::SERVICE_UNAVAILABLE
+                        } else {
+                            StatusCode::OK
+                        };
+                        (status, axum::Json(json!({"scanned_hashes": entries})))
+                    }
+                }),
+            );
+            axum::serve(tokio::net::TcpListener::from_std(listener).unwrap(), router)
+                .await
+                .unwrap();
+        });
+    });
+
+    let configure = |s: &mut socialhub_server::Settings| {
+        s.moderation.provider = "mock".into();
+        s.beta_public_media_without_csam = true;
+        s.csam.arachnid_url = endpoint.clone();
+        s.csam.arachnid_user = Some("test-user".into());
+        s.csam.arachnid_token = Some("test-pass".into());
+    };
+    let mut system = System::configured(|s| {
+        configure(s);
+        s.csam.hash_providers.clear();
+    });
+    let mut alice = system.user("pdq_alice", true);
+    let beta = post_photo(&mut alice, "published under the beta rule").unwrap();
+    assert_eq!(beta["moderation"]["beta_csam_deferred"], true);
+    assert!(requests.try_recv().is_err());
+
+    // Enable the real adapter against the loopback mock. The beta flag remains true to test
+    // that the presence of the provider disables the exception, including during an outage.
+    system.state.settings.csam.hash_providers = vec!["arachnid".into()];
+    system.maintain();
+    assert_eq!(
+        system.count("SELECT count(*) FROM beta_csam_rechecks WHERE result='clean'"),
+        1
+    );
+
+    let system = System::configured(|s| {
+        configure(s);
+        s.csam.hash_providers = vec!["arachnid".into()];
+    });
+    let mut alice = system.user("pdq_alice_after", true);
+    let clean = post_photo(&mut alice, "clean public photo").unwrap();
+    assert_eq!(clean["status"], "published");
+    assert_ne!(clean["moderation"]["beta_csam_deferred"], true);
+    for failure in [2, 3, 4] {
+        mode.store(failure, Ordering::SeqCst);
+        let held =
+            post_photo(&mut alice, &format!("waiting for the hash check {failure}")).unwrap();
+        assert_eq!(held["status"], "pending_moderation");
+        assert_eq!(held["moderation"]["cause"], "csam_unavailable");
+    }
+    mode.store(1, Ordering::SeqCst);
+    fail(
+        post_photo(&mut alice, "blocked public photo"),
+        "media_not_allowed",
+    );
+    assert_eq!(
+        system.count("SELECT count(*) FROM csam_reports WHERE provider='arachnid' AND objects=0"),
+        1
+    );
+    assert_eq!(
+        system.json("SELECT detail FROM csam_reports"),
+        json!({"classification":"harmful-abusive-material"})
+    );
+
+    let requests: Vec<_> = requests.try_iter().collect();
+    assert_eq!(requests.len(), 6);
+    for (headers, body) in requests {
+        assert_eq!(headers["content-type"], "application/json");
+        assert_eq!(
+            headers["authorization"],
+            format!("Basic {}", STANDARD.encode("test-user:test-pass"))
+        );
+        let request: Value = serde_json::from_slice(&body).unwrap();
+        let hashes = request["hashes"].as_array().unwrap();
+        assert!(!hashes.is_empty());
+        assert_eq!(
+            body.as_ref(),
+            serde_json::to_vec(&json!({"hashes": hashes})).unwrap()
+        );
+        for hash in hashes {
+            assert_eq!(STANDARD.decode(hash.as_str().unwrap()).unwrap().len(), 32);
+        }
+    }
+}

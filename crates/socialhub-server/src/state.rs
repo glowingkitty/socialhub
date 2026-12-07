@@ -177,7 +177,6 @@ impl Settings {
         let env = |k: &str| std::env::var(k).ok().filter(|v| !v.is_empty());
         s.ai_detection.api_user = env("SOCIALHUB_SIGHTENGINE_API_USER");
         s.ai_detection.api_secret = env("SOCIALHUB_SIGHTENGINE_API_SECRET");
-        s.csam.photodna_key = env("SOCIALHUB_PHOTODNA_KEY");
         s.csam.arachnid_user = env("SOCIALHUB_ARACHNID_USER");
         s.csam.arachnid_token = env("SOCIALHUB_ARACHNID_TOKEN");
         s.turn_secret = env("SOCIALHUB_TURN_SECRET");

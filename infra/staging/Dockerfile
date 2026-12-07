@@ -46,12 +46,15 @@ RUN version="$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/version = |"/, ""
     && scripts/build-signal-import.sh \
     && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-face.sh
 
+FROM mwader/static-ffmpeg:8.1.1@sha256:735f84b905e00d5c618b667f0b053f83b1096f5fc404c607e6134bf2275a0e0a AS video-tools
+
 FROM debian:bookworm-slim AS server
 # What `apt-get install ca-certificates` brought before (it pulls libssl3), copied from the
 # build stage so the target stage needs no RUN (no emulation when cross-building).
 COPY --from=rust-build /etc/ssl/certs/ /etc/ssl/certs/
 COPY --from=rust-build /usr/share/ca-certificates/ /usr/share/ca-certificates/
 COPY --from=rust-build /runtime/usr/ /usr/
+COPY --from=video-tools /ffmpeg /ffprobe /usr/local/bin/
 COPY --from=rust-build /runtime/socialhub-server /runtime/staging_review_fixture /usr/local/bin/
 COPY --from=rust-build --chown=65534:65534 /runtime/review-state/ /var/lib/socialhub-review/
 USER 65534:65534

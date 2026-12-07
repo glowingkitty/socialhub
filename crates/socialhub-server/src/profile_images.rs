@@ -181,41 +181,30 @@ async fn check(
         images
             .push(moderation::rendition(bytes).ok_or_else(|| ApiError::invalid("invalid_image"))?);
     }
-    let check_ref = uuid::Uuid::new_v4().to_string();
-    // 1. Known CSAM, before anything else.
-    let csam = crate::csam::check_recorded(&s, &images).await;
-    if csam.matched {
-        let context = match d.kind.as_str() {
-            "private" => "private_profile_image",
-            "group" => "group_photo",
-            BACKGROUND => "public_profile_background",
-            PRIVATE_BACKGROUND => "private_profile_background",
-            _ => "public_profile_image",
-        };
-        crate::csam::handle_match(
-            &s,
-            &crate::csam::Subject {
-                account: &a.id,
-                context,
-                reference: &check_ref,
-            },
-            &images,
-            &csam,
-        )
-        .await?;
-        record(
-            &s,
-            &a.id,
-            &d.kind,
-            &hashes,
-            false,
-            &json!({"code":"image_not_allowed"}),
-        )
-        .await?;
-        return Err(reject("image_not_allowed"));
-    }
-    if csam.unavailable {
-        return Err(ApiError::new(503, "image_check_unavailable"));
+    // Known-CSAM checks apply to public profile media only.
+    if matches!(d.kind.as_str(), "public" | BACKGROUND) {
+        let csam = crate::csam::check_recorded(&s, &images).await;
+        if csam.matched {
+            let context = if d.kind == BACKGROUND {
+                "public_profile_background"
+            } else {
+                "public_profile_image"
+            };
+            crate::csam::handle_match(
+                &s,
+                &crate::csam::Subject {
+                    account: &a.id,
+                    context,
+                    reference: &uuid::Uuid::new_v4().to_string(),
+                },
+                &csam,
+            )
+            .await?;
+            return Err(reject("image_not_allowed"));
+        }
+        if csam.unavailable {
+            return Err(ApiError::new(503, "image_check_unavailable"));
+        }
     }
     // 2. Community guidelines (Jev): a profile image is never held for later review. Jev also
     //    reads the photo (AI-generated, explicit, a clear face): the fallback for step 3.

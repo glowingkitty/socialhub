@@ -681,6 +681,9 @@ STATES.push(
     devices: guestSocialDevices, explicit: true, measure: [".notification-stack", ".notification-banner", ".notification-text", ".notification-close"] },
   { id: "legal-terms", path: "/legal/terms", devices: guestSocialDevices, explicit: true,
     measure: [".legal-document", ".legal-document h1", ".legal-document h2", ".legal-document p"] },
+  { id: "legal-privacy-csam", path: "/legal/privacy", devices: guestSocialDevices, explicit: true,
+    steps: [{ scroll: "#known-child-sexual-abuse-material" }],
+    measure: ["#known-child-sexual-abuse-material", "#known-child-sexual-abuse-material + p"] },
 );
 
 // Media sync (docs/specs/media-sync.md, 6 Dec 2026): the demo's generated media-sync fixtures

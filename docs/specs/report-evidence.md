@@ -11,25 +11,19 @@ content. A modified reporter client must not be able to frame anyone. Code: `rep
 | Reported | Evidence | Verified? | Can lead to |
 | --- | --- | --- | --- |
 | Public post or comment | the plaintext the server stores | yes | removal, strike, CSAM suspension of the author |
-| Met / close-friends post or comment, private event or project | the reporter discloses that one post's content key; the server checks it against the author's key commitment, then opens its own stored, author-signed ciphertext and media | yes | removal, strike, CSAM suspension of the author |
+| Met / close-friends post or comment, private event or project | the reporter discloses that one post's content key; the server checks it against the author's key commitment, then opens its own stored, author-signed ciphertext and media | yes | removal or strike based on verified evidence after review of private media |
 | Chat message, profile, message request | text and up to four pictures the reporter's device decrypted | no | an answer and a person's review only (never a strike, removal or suspension) |
 
 - A **post report carries nothing else**: text or pictures sent with it are refused
   (`evidence_not_accepted`), before any check runs. Supplied content can never be mixed into an
   author's post (this was the bug: reporter pictures were appended to the post's real media).
 - A **post key** is accepted only for a post report.
-- **Unverified pictures with a known-CSAM match** (`csam::handle_unverified`): a person decides.
-  - The `csam_reports` record names the **reporter first** (`account_id`, they supplied the
-    material) and the reported account second (`related_account_id`); `verified = false`,
-    `status = 'to_review'`, `context = 'report_unverified'`. As with every match, only hashes are
-    kept.
-  - **Nobody is suspended automatically**: a victim may be reporting what they received. The
-    admin gets an URGENT email naming both accounts.
-  - The report itself is stored (status `open`, verdict `unverified_match`, no pictures), so it
-    shows in the review queue. A chat message report gets a record too (it has no server-side
-    subject).
-- A verified CSAM match in an author's own post works as before: blocked and purged at once,
-  the author suspended pending review (`csam::handle_match`).
+- **Private and unverified media reports** go to a person without hash matching or an automated
+  media review. Reporter-supplied pictures are discarded, and the report keeps the reporter's
+  text and the count of supplied pictures. A private post report can be enforced only when the
+  author's evidence has been verified.
+- A verified match on a public post blocks and purges the post and suspends the author pending
+  review. The Shield request carries just PDQ hashes.
 
 ## The key commitment
 

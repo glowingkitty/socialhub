@@ -343,7 +343,7 @@ fn known_csam_is_blocked_preserved_reported_and_the_admin_is_emailed() {
     ));
     assert_eq!(report["status"], "to_report");
     assert_eq!(report["context"], "public_profile_image");
-    assert_eq!(report["images"], 2);
+    assert_eq!(report["images"], 1);
     // Nothing of the content is stored, not even encrypted: only hashes and report metadata.
     let id: String = s
         .json(&format!(
@@ -359,7 +359,7 @@ fn known_csam_is_blocked_preserved_reported_and_the_admin_is_emailed() {
     let hashes = s.json(&format!(
         "SELECT to_json(image_hashes) FROM csam_reports WHERE id='{id}'"
     ));
-    assert_eq!(hashes.as_array().unwrap().len(), 2);
+    assert_eq!(hashes.as_array().unwrap().len(), 1);
     assert_eq!(s.count("SELECT count(*) FROM profile_images"), 0);
     // The account is suspended and the admin was emailed (ids only, no content).
     fail(alice.post("hello", "met", None), "account_suspended");
