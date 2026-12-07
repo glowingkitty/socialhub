@@ -11,8 +11,11 @@ const closeSelector = "[data-pinch-close]";
 
 function surface(target: EventTarget | null) {
   if (!(target instanceof Element) || target.closest(viewer)) return null;
-  const control = target.closest("button, a[href], input, select, textarea, [role='button']");
-  if (control && !control.matches(`${openSelector}, ${expandSelector}`)) return null;
+  // A control has no pinch of its own, so it belongs to the pinch surface around it: a pin on a
+  // mini map (Leaflet markers are role="button") still expands the map, and a pinch-in on a
+  // detail pane closes it wherever the fingers land (the profile header, avatar and actions are
+  // buttons). Apple attaches the pinch to the whole card, map and route the same way. Outside a
+  // surface the pinch stays the browser's.
   return target.closest<HTMLElement>(`${openSelector}, ${closeSelector}, ${expandSelector}`);
 }
 
