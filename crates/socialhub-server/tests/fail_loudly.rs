@@ -302,6 +302,7 @@ fn shield_pdq_holds_on_errors_blocks_matches_and_rechecks_beta_posts() {
 
     let configure = |s: &mut socialhub_server::Settings| {
         s.moderation.provider = "mock".into();
+        s.moderation.admin_email = Some("admin@example.test".into());
         s.beta_public_media_without_csam = true;
         s.csam.arachnid_url = endpoint.clone();
         s.csam.arachnid_user = Some("test-user".into());
