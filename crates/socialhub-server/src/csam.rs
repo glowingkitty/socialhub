@@ -164,8 +164,19 @@ async fn arachnid(s: &CsamSettings, image: &Image) -> Option<Value> {
 }
 
 /// Check images against every configured hash provider (and the classifier for priority).
+///
+/// No configured provider means **unavailable**, never "no match" (owner, 6 Dec 2026): a server
+/// started without (or with a broken) `SOCIALHUB_CSAM` holds public pictures instead of silently
+/// publishing them unchecked.
 pub async fn check(s: &CsamSettings, images: &[Image]) -> Outcome {
     let mut out = Outcome::default();
+    if images.is_empty() {
+        return out;
+    }
+    if s.hash_providers.is_empty() {
+        out.unavailable = true;
+        return out;
+    }
     for image in images {
         for provider in &s.hash_providers {
             let hit = match provider.as_str() {
@@ -200,6 +211,27 @@ pub async fn check(s: &CsamSettings, images: &[Image]) -> Outcome {
         // configured, review order falls back to report time (see the applications report).
     }
     out
+}
+
+/// [`check`], and record the result in `provider_status`: when matching can't run, the admin
+/// gets an urgent email (once, then at most every few hours while it lasts; provider_health.rs),
+/// and one when it works again. Users only see a longer pending state.
+pub async fn check_recorded(state: &AppState, images: &[Image]) -> Outcome {
+    let outcome = check(&state.settings.csam, images).await;
+    if outcome.unavailable {
+        let (problem, detail) = if state.settings.csam.hash_providers.is_empty() {
+            (
+                "not_configured",
+                "no CSAM hash provider is configured (SOCIALHUB_CSAM hash_providers is empty)",
+            )
+        } else {
+            ("unavailable", "a hash provider gave no answer")
+        };
+        crate::provider_health::failed(state, "csam", problem, detail).await;
+    } else if !images.is_empty() {
+        crate::provider_health::worked(state, "csam").await;
+    }
+    outcome
 }
 
 /// What the caller is checking.

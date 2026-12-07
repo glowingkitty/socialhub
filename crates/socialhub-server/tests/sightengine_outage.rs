@@ -17,6 +17,8 @@ const QUOTA: usize = 0;
 const DOWN: usize = 1;
 const SLOW: usize = 2;
 const OK: usize = 3;
+/// Answers, and finds explicit nudity in every picture.
+const EXPLICIT: usize = 4;
 
 struct Stub {
     mode: Arc<AtomicUsize>,
@@ -79,6 +81,13 @@ async fn answer(mode: usize, calls: &AtomicUsize, body: &[u8]) -> (axum::http::S
             axum::http::StatusCode::SERVICE_UNAVAILABLE,
             "<html>Service Unavailable</html>".into(),
         ),
+        EXPLICIT => {
+            let mut v = json!({"status":"success","nudity":{"sexual_activity":0.01,"sexual_display":0.99,"erotica":0.2}});
+            if body.windows(5).any(|w| w == b"genai") {
+                v["type"] = json!({"ai_generated":0.01});
+            }
+            (axum::http::StatusCode::OK, v.to_string())
+        }
         SLOW => {
             tokio::time::sleep(std::time::Duration::from_secs(10)).await;
             ok(body)
@@ -156,6 +165,81 @@ const BLUE: [u8; 3] = [30, 120, 200];
 const PINK: [u8; 3] = [255, 20, 147]; // the mocks' "explicit" marker
 const SKY: [u8; 3] = [90, 150, 210];
 const SKIN: [u8; 3] = [224, 172, 105]; // the mocks' "face" marker
+const OLIVE: [u8; 3] = [128, 128, 0]; // the mock Jev can't read these for nudity
+
+/// Owner, 6 Dec 2026: when neither Sightengine nor Jev can read a post's pictures for nudity,
+/// the answer is "unknown", never "not explicit": the post is held (no review email: it is not
+/// waiting for a person) and rechecked like the AI labels. Clean: published by itself. Explicit:
+/// rejected like a check up front.
+#[test]
+fn nudity_nobody_could_read_is_held_and_rechecked() {
+    let st = stub();
+    let t = token();
+    let s = system(&st, &t);
+    let mut alice = s.user("alice", true);
+
+    let a = post_photo(&mut alice, "unread a", OLIVE).unwrap();
+    assert_eq!(a["status"], "held", "{a}");
+    assert_eq!(a["moderation"]["nudity_unchecked"], true);
+    assert_eq!(a["moderation"]["explicit_check"], "pending");
+    let b = post_photo(&mut alice, "unread b", OLIVE).unwrap();
+    assert_eq!(b["status"], "held");
+    let (a, b) = (id(&a), id(&b));
+    assert_eq!(
+        s.count(
+            "SELECT count(*) FROM ai_recheck_queue WHERE status='pending' AND kind='post_nudity'"
+        ),
+        2
+    );
+    // Not public meanwhile, and no "waits for review" email (the recheck decides).
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM posts WHERE id IN ('{a}','{b}') AND status='published'"
+        )),
+        0
+    );
+    assert!(mails(&t, "review").is_empty());
+    // Still down: the worker keeps them held.
+    time_passes(&s);
+    s.maintain();
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM posts WHERE id IN ('{a}','{b}') AND status='held'"
+        )),
+        2
+    );
+
+    // Sightengine answers and finds explicit nudity in A (B waits its turn): A is rejected.
+    st.set(EXPLICIT);
+    time_passes(&s);
+    s.sql(&format!("UPDATE ai_recheck_queue SET next_attempt_at=now()+interval '1 day' WHERE kind='post_nudity' AND target_id='{b}'"));
+    s.maintain();
+    assert_eq!(
+        s.count(&format!("SELECT count(*) FROM posts WHERE id='{a}'")),
+        0
+    );
+    assert_eq!(
+        s.count(&format!(
+            "SELECT count(*) FROM rejected_posts WHERE id='{a}' AND category='sexual'"
+        )),
+        1
+    );
+    // B is clean: published by itself.
+    st.set(OK);
+    s.sql(&format!("UPDATE ai_recheck_queue SET next_attempt_at=now() WHERE kind='post_nudity' AND target_id='{b}'"));
+    s.maintain();
+    let row = s.json(&format!(
+        "SELECT json_build_object('status',status,'unchecked',moderation->'nudity_unchecked','by',moderation->'explicit_check') FROM posts WHERE id='{b}'"
+    ));
+    assert_eq!(
+        row,
+        json!({"status":"published","unchecked":null,"by":"sightengine"})
+    );
+    assert_eq!(
+        s.count("SELECT count(*) FROM ai_recheck_queue WHERE kind='post_nudity' AND status='done'"),
+        2
+    );
+}
 
 #[test]
 fn a_used_up_plan_never_stops_posting_and_the_queue_labels_the_post_afterwards() {

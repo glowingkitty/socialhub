@@ -42,6 +42,11 @@ pub struct Settings {
     /// Web app origin that shows pairing/connection links; defaults to `origin`.
     pub web_url: Option<String>,
     pub anonymous_pow_bits: u8,
+    /// Shared secret that test runs send as `X-SocialHub-Test-Account: <secret>`
+    /// (`SOCIALHUB_TEST_ACCOUNT_SECRET`, Vault `test_account_secret`; docs/specs/test-accounts.md).
+    /// Outside development the header is ignored without it: anyone could otherwise mint hidden
+    /// accounts that erase themselves (with their strikes and reports) a day later.
+    pub test_account_secret: Option<String>,
     /// Rate limits and payload caps (`SOCIALHUB_LIMITS` as JSON overrides them).
     pub limits: crate::limits::Limits,
     /// Public-post and report checks (`SOCIALHUB_MODERATION` as JSON; API keys separately).
@@ -102,6 +107,7 @@ impl Default for Settings {
             product_name: "SocialHub".into(),
             web_url: None,
             anonymous_pow_bits: 18,
+            test_account_secret: None,
             limits: crate::limits::Limits::default(),
             moderation: crate::moderation::ModerationSettings::default(),
             ai_detection: crate::ai_detect::AiDetectionSettings::default(),
@@ -163,6 +169,7 @@ impl Settings {
         s.csam.arachnid_user = env("SOCIALHUB_ARACHNID_USER");
         s.csam.arachnid_token = env("SOCIALHUB_ARACHNID_TOKEN");
         s.turn_secret = env("SOCIALHUB_TURN_SECRET");
+        s.test_account_secret = env("SOCIALHUB_TEST_ACCOUNT_SECRET");
         s.apns_key_id = env("SOCIALHUB_APNS_KEY_ID");
         s.apns_team_id = env("SOCIALHUB_APNS_TEAM_ID");
         s.apns_url = env("SOCIALHUB_APNS_URL");
@@ -245,6 +252,20 @@ impl Settings {
             self.anonymous_pow_bits <= 24 && (self.development || self.anonymous_pow_bits >= 12),
             "SOCIALHUB_ANONYMOUS_POW_BITS must be 12–24 (0–24 in development)"
         );
+        anyhow::ensure!(
+            self.limits.guest_pow.max_bits <= 24,
+            "limits.guest_pow.max_bits must be at most 24"
+        );
+        anyhow::ensure!(
+            self.test_account_secret
+                .as_ref()
+                .is_none_or(|k| k.len() >= 32 && k.bytes().all(|b| b.is_ascii_graphic())),
+            "SOCIALHUB_TEST_ACCOUNT_SECRET must be at least 32 visible ASCII characters"
+        );
+        if !self.development && self.csam.hash_providers.is_empty() {
+            // Not fatal (the server keeps public pictures waiting instead), but loud.
+            eprintln!("WARNING: no CSAM hash provider is configured (SOCIALHUB_CSAM): public pictures wait and profile pictures are refused until one is");
+        }
         Ok(())
     }
 }
@@ -256,6 +277,9 @@ pub struct AppState {
     pub settings: Settings,
     pub objects: ObjectStore,
     pub cache: redis::Client,
+    /// In-process counters: the fallback rate limiter used while Dragonfly fails, and the guest
+    /// proof-of-work spike level (limits.rs).
+    pub local: std::sync::Arc<crate::limits::Local>,
 }
 impl AppState {
     pub async fn connect(settings: Settings) -> anyhow::Result<Self> {
@@ -273,6 +297,7 @@ impl AppState {
             settings,
             objects,
             cache,
+            local: Default::default(),
         })
     }
     /// "Now" for strikes and restrictions (shifted only by the development clock).

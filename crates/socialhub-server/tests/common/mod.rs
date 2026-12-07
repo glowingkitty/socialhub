@@ -217,6 +217,21 @@ impl System {
             settings.limits.account.events = socialhub_server::limits::Window::default();
             settings.limits.account.projects = socialhub_server::limits::Window::default();
             settings.limits.account.item_edits = socialhub_server::limits::Window::default();
+            // Every test signs up from 127.0.0.1, and some register many guests or open many
+            // codes: the per-address signup limit, the proof-of-work spike and the lookup
+            // limits are off unless a test turns them on (tests/throwaway_accounts.rs,
+            // tests/link_limits.rs).
+            settings.limits.signups_per_ip = socialhub_server::limits::Window::default();
+            settings.limits.guest_pow.per_minute = u32::MAX;
+            settings.limits.lookups = socialhub_server::limits::LookupLimits {
+                code_inspects: Default::default(),
+                contact_invite_inspects: Default::default(),
+                pairing_creates: Default::default(),
+                pairing_lookups: Default::default(),
+            };
+            // An empty CSAM provider list means "unavailable" (public pictures wait): tests get
+            // the mock, which matches only a generated pattern (tests/fail_loudly.rs empties it).
+            settings.csam.hash_providers = vec!["mock".into()];
             let admin = PgPoolOptions::new()
                 .max_connections(2)
                 .connect(&settings.database_url)

@@ -183,7 +183,7 @@ async fn check(
     }
     let check_ref = uuid::Uuid::new_v4().to_string();
     // 1. Known CSAM, before anything else.
-    let csam = crate::csam::check(&s.settings.csam, &images).await;
+    let csam = crate::csam::check_recorded(&s, &images).await;
     if csam.matched {
         let context = match d.kind.as_str() {
             "private" => "private_profile_image",
@@ -215,8 +215,6 @@ async fn check(
         return Err(reject("image_not_allowed"));
     }
     if csam.unavailable {
-        crate::provider_health::failed(&s, "csam", "unavailable", "a hash provider gave no answer")
-            .await;
         return Err(ApiError::new(503, "image_check_unavailable"));
     }
     // 2. Community guidelines (Jev): a profile image is never held for later review. Jev also

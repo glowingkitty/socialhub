@@ -248,6 +248,39 @@ pub async fn token_for(conn: &mut sqlx::PgConnection, account_id: &str) -> Resul
     Ok(token)
 }
 pub async fn rate(s: &AppState, key: &str, limit: i64) -> Result<()> {
+    match rate_count(s, key).await {
+        Some(n) if n > limit => Err(ApiError::new(429, "rate_limited")),
+        _ => Ok(()),
+    }
+}
+
+/// [`rate`] for signup and guest registration: while Dragonfly fails, the in-process fallback
+/// counter (`limits::Fallback`) limits the same minute instead of letting everything through.
+pub async fn rate_strict(s: &AppState, key: &str, limit: i64) -> Result<()> {
+    match rate_count(s, key).await {
+        Some(n) if n > limit => Err(ApiError::new(429, "rate_limited")),
+        Some(_) => Ok(()),
+        None => {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            let window = now / 60;
+            let keys = [(
+                format!("socialhub:rate:{key}:{window}"),
+                limit.clamp(0, u32::MAX as i64) as u32,
+                (window + 1) * 60 - now,
+            )];
+            match s.local.fallback.count(&keys, now) {
+                Some(retry) => Err(ApiError::new(429, "rate_limited").retry_after(retry)),
+                None => Ok(()),
+            }
+        }
+    }
+}
+
+/// The count of `key` in its one-minute window, or `None` when Dragonfly can't answer.
+async fn rate_count(s: &AppState, key: &str) -> Option<i64> {
     use redis::AsyncCommands;
     // Rate acceleration is expendable; durable challenge and verification caps remain in PostgreSQL.
     let count = tokio::time::timeout(std::time::Duration::from_millis(600), async {
@@ -260,12 +293,10 @@ pub async fn rate(s: &AppState, key: &str, limit: i64) -> Result<()> {
         Ok::<i64, redis::RedisError>(n)
     })
     .await;
-    if let Ok(Ok(n)) = count {
-        if n > limit {
-            return Err(ApiError::new(429, "rate_limited"));
-        }
+    match count {
+        Ok(Ok(n)) => Some(n),
+        _ => None,
     }
-    Ok(())
 }
 
 #[cfg(test)]

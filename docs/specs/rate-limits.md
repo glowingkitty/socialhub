@@ -15,6 +15,11 @@ Guests are device accounts without email (`docs/specs/account-free.md`). Account
 | New connection requests (QR scan and `POST /connections/request`) | 20/day | 100/day | 60/day | `connection_rate_limited` |
 | New QR code slots (`POST /connections/code`) | 10/min, 200/h | 20/min, 400/h | — | `qr_rate_limited` |
 | Guest device registration (registration-challenge and register, each) | — | — | 20/h | `registration_rate_limited` |
+| Accounts created (`POST /auth/signup`, `POST /auth/device/upgrade`; after the email code checks out; not with the test-account secret) | — | — | 3/min, 10/h, 30/day (`signups_per_ip`, everyone) | `signup_rate_limited` |
+| Connection code inspects (`POST /connections/code/inspect`) | 30/min, 300/h, 1,000/day | 30/min, 300/h, 1,000/day | 30/min, 300/h, 1,000/day | `rate_limited` |
+| Contact invites opened or redeemed (`POST /contact-invites/inspect`, `/redeem`, each) | — | 10/min, 60/h, 200/day | — | `rate_limited` |
+| Device pairing started (`POST /pairing`, no session) | — | — | 10/min, 60/h, 200/day (everyone) | `rate_limited` |
+| Device pairing looked up (`POST /pairing/lookup`) | — | 10/min, 60/h, 200/day | — | `rate_limited` |
 | Username availability (`GET /auth/username`, unauthenticated) | — | — | 30/min (everyone) | `rate_limited` |
 | Private profile fetches (`GET /profile/private?code=…` and `/profile/private/{owner_id}`) | 10/min, 100/h, 500/day | 20/min, 200/h, 1,000/day | 60/min, 600/h, 3,000/day | `profile_rate_limited` |
 | Private profile versions published (`PUT /profile/private`) | 5/min, 60/h, 200/day | 10/min, 120/h, 500/day | — | `profile_rate_limited` |
@@ -69,7 +74,13 @@ resets.
 `limits::check` keeps one fixed-window counter per scope, identity and window in Dragonfly
 (`socialhub:limit:<namespace>:<scope>:<who>:<window>:<index>`), incremented atomically for all
 windows of all subjects of one action; if any is over its limit the increments are undone.
-Like `security::rate`, it fails open when Dragonfly is unavailable. The numbers live in
+Like `security::rate`, it fails open when Dragonfly is unavailable, except for the abuse-prone
+actions (owner, 6 Dec 2026): signup (per email and per address), guest registration, reports and
+message requests use `limits::check_strict` / `security::rate_strict`. When Dragonfly errors or
+takes over 600 ms, those count the same windows in an in-process fixed-window map
+(`limits::Fallback`, per server process, at most 50,000 keys, each forgotten when its window
+ends; when it is full of live windows it refuses new subjects rather than grow). Messaging stays
+fail-open. The numbers live in
 `Settings.limits` (`Limits::default()`); tests set small numbers, and `SOCIALHUB_LIMITS` (JSON)
 can override them on a server (for example a development server seeded with
 `socialhub-tui seed` and more than 100 members, which needs a larger account connection-request
@@ -82,6 +93,16 @@ Clients that exceed a limit or the guest size cap lose that one message: the sha
 the refused message from its outbox (advancing the MLS ratchet so the refused ciphertext's key is
 never reused) and returns the error to the app; a guest's oversized message is refused locally
 before anything is queued.
+
+### Guest proof-of-work during a spike
+
+`limits::PowSpike` (`limits.guest_pow`): every registration challenge counts in this server's
+current minute. A minute with more than `per_minute` (120) challenges raises the difficulty by
+`step_bits` (2) bits, at most once a minute and at most to `max_bits` (24, never above 24);
+after `calm_minutes` (10) quiet minutes it falls one step a minute back to `anonymous_pow_bits`
+(18). The challenge carries `bits` and clients already solve whatever it asks; each extra bit
+doubles a guest phone's work, only during an attack. In process, so it also works without
+Dragonfly.
 
 ### Client address
 

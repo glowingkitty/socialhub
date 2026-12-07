@@ -1,8 +1,8 @@
 //! Test accounts on shared servers (docs/specs/test-accounts.md, owner rule 5 Dec 2026).
 //!
-//! Accounts made by test runs and scripts are flagged `synthetic` when they are created: a
-//! test address (`socialhub-check-…`, `…socialhub-smoke-…`, example.test/.org/.com) or the
-//! `X-SocialHub-Test-Account: 1` header that test clients send. Real people never see them, the
+//! Accounts made by test runs and scripts are flagged `synthetic` when they are created: an
+//! example.test/.org/.com address, or the `X-SocialHub-Test-Account: <secret>` header that test
+//! clients send (`1` only on development servers). Real people never see them, the
 //! runs erase them when they finish, and the worker erases any left over after a day. The
 //! permanent test accounts in `permanent-test-accounts.txt` are always hidden and never erased.
 use crate::{error::Result, AppState};
@@ -26,22 +26,46 @@ pub fn is_permanent(email: &str) -> bool {
     permanent_addresses().contains(&email.trim().to_lowercase())
 }
 
-/// Whether the request that creates an account says it is a test account.
-pub fn requested(headers: &HeaderMap) -> bool {
-    headers
+/// Whether the request that creates an account is a test run's, honoured (owner, 6 Dec 2026):
+/// the header must carry the server's secret (`SOCIALHUB_TEST_ACCOUNT_SECRET`, compared in
+/// constant time). Development and E2B servers also take `1`. Anything else is ignored, so
+/// nobody can mint hidden accounts that erase themselves a day later.
+pub fn requested(s: &AppState, headers: &HeaderMap) -> bool {
+    use subtle::ConstantTimeEq;
+    let Some(value) = headers
         .get(TEST_ACCOUNT_HEADER)
         .and_then(|v| v.to_str().ok())
-        .is_some_and(|v| v.trim() == "1")
+        .map(str::trim)
+    else {
+        return false;
+    };
+    if s.settings.development && value == "1" {
+        return true;
+    }
+    s.settings
+        .test_account_secret
+        .as_deref()
+        .is_some_and(|secret| bool::from(secret.as_bytes().ct_eq(value.as_bytes())))
 }
 
-/// Whether a new account is a test account: the header, or a test address outside development
-/// (development and test servers create test addresses for everything).
+/// Whether a new account is a test account: the honoured header, a permanent test account, or
+/// (outside development) an example.test/.org/.com address, which can never receive a code.
+/// Other test-looking addresses (`socialhub-check-…`) at real domains need the header: an
+/// address alone must not make a self-erasing account.
 pub fn at_creation(s: &AppState, headers: &HeaderMap, email: Option<&str>) -> bool {
-    requested(headers)
+    requested(s, headers)
         || email.is_some_and(|e| {
-            is_permanent(e)
-                || (!s.settings.development && crate::directory::synthetic_test_address(e))
+            is_permanent(e) || (!s.settings.development && unreachable_test_address(e))
         })
+}
+
+/// example.test/.org/.com: reserved domains that receive no mail.
+fn unreachable_test_address(email: &str) -> bool {
+    email
+        .trim()
+        .to_ascii_lowercase()
+        .rsplit_once('@')
+        .is_some_and(|(_, d)| matches!(d, "example.test" | "example.org" | "example.com"))
 }
 
 /// Keep the permanent test accounts flagged, so they stay hidden.

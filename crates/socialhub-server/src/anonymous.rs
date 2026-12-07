@@ -44,7 +44,7 @@ struct RegistrationKeys {
 
 async fn registration_limit(s: &AppState, ip: &ClientIp, scope: &str) -> Result<()> {
     let key = ip.key();
-    limits::check(
+    limits::check_strict(
         s,
         &[limits::Subject {
             scope,
@@ -74,7 +74,7 @@ async fn registration_challenge(
         "ios" => return Err(ApiError::new(501, "app_attest_unavailable")),
         _ => return Err(ApiError::invalid("invalid_device_platform")),
     };
-    rate(&s, "device-registration-challenge", 600).await?;
+    rate_strict(&s, "device-registration-challenge", 600).await?;
     registration_limit(&s, &ip, "registration-challenge").await?;
     let expiry = chrono::Utc::now() + chrono::Duration::minutes(2);
     let mut identity = json!({
@@ -88,7 +88,7 @@ async fn registration_challenge(
     }
     let payload = json!({
         "v":1, "purpose":"device-registration", "id":keys.id, "nonce":random_token(),
-        "expires_at":expiry.timestamp(), "bits":s.settings.anonymous_pow_bits,
+        "expires_at":expiry.timestamp(), "bits":limits::guest_pow_bits(&s),
         "identity":identity, "platform":keys.platform
     });
     let mut tx = s.pool.begin().await?;
@@ -135,7 +135,7 @@ async fn register(
     ApiJson(proof): ApiJson<Proof>,
 ) -> Result<Json<Value>> {
     opaque_id(&proof.id)?;
-    rate(&s, "device-registration", 600).await?;
+    rate_strict(&s, "device-registration", 600).await?;
     registration_limit(&s, &ip, "registration").await?;
     let mut tx = s.pool.begin().await?;
     let challenge: Value = sqlx::query_scalar(
@@ -178,7 +178,7 @@ async fn register(
     .bind(string(keys, "auth_public_key")?)
     .bind(string(keys, "signing_public_key")?)
     .bind(string(keys, "receiving_public_key")?)
-    .bind(crate::test_accounts::requested(&headers))
+    .bind(crate::test_accounts::requested(&s, &headers))
     .bind(keys.get("pq").filter(|v| v.is_object()))
     .fetch_one(&mut *tx)
     .await?;
@@ -229,6 +229,7 @@ struct Upgrade {
 
 async fn upgrade(
     State(s): State<AppState>,
+    ip: ClientIp,
     headers: HeaderMap,
     ApiJson(d): ApiJson<Upgrade>,
 ) -> Result<Json<Value>> {
@@ -254,6 +255,7 @@ async fn upgrade(
         &d.signature,
     )?;
     key_release::verify_code(&s, &d_signup.verification_id, &email, &d_signup.code).await?;
+    crate::api::signup_ip_limit(&s, &ip, &headers).await?;
     let mut tx = s.pool.begin().await?;
     let actor = sqlx::query_as::<_, Account>(
         "UPDATE accounts SET email=$2,username=$3,bundle=$4,revision=revision+1,

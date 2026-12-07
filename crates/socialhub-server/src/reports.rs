@@ -374,7 +374,7 @@ async fn create(
         let row = for_reporter(row, was_urgent);
         return Ok(Json(answer(&existing, hidden, row.as_ref(), true)));
     }
-    crate::limits::check_actor(
+    crate::limits::check_actor_strict(
         &s,
         &a,
         &ip,
@@ -491,7 +491,7 @@ async fn create(
         supplied_images(&d.evidence.images)?
     };
     // Reported content is checked for known CSAM too (the report keeps going either way).
-    let csam = crate::csam::check(&s.settings.csam, &images).await;
+    let csam = crate::csam::check_recorded(&s, &images).await;
     if csam.matched && verified {
         // Verified: the author's own post. Blocked, deleted and the author suspended.
         if let Some(author) = subject.as_deref() {
@@ -795,7 +795,7 @@ async fn human_review(
         return Err(ApiError::unavailable());
     };
     if requested.is_none() {
-        crate::limits::check_actor(
+        crate::limits::check_actor_strict(
             &s,
             &a,
             &ip,

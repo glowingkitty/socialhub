@@ -54,7 +54,10 @@ be checked right now" and nobody noticed. Now (`provider_health.rs`):
   (again every 6 h while it lasts or when the problem changes, and once when it recovers).
 - The worker probes Sightengine (a generated grey picture, `genai` only) and Jev (a one-word group
   name) every 6 h unless real traffic checked them meanwhile.
-- `GET /health/providers` (no provider messages) and `socialhub-server providers [--probe]`.
+- `GET /health/providers` (no provider messages; **admin only** since 6 Dec 2026: the session of
+  the account whose email is `SOCIALHUB_ADMIN_EMAIL`, else 401/403 `admin_required`, because a
+  public view told attackers when the Sightengine quota was used up) and
+  `socialhub-server providers [--probe]` on the server.
 - Nothing is saved unchecked. When neither Sightengine nor Jev's photo reading can decide:
   `503 image_check_paused` if the owner has to act (used-up plan, refused key, nothing
   configured): "Photo checks are paused on our side, so this picture wasn't saved. We've been
@@ -71,8 +74,13 @@ Users must never notice a Sightengine outage (used-up plan, refused key, 5xx, ti
   timeout is 8 s.
 - **Safety checks stay synchronous.** Public posts: nudity and AI generation are asked in one
   request per picture (`nudity-2.1,genai`); when Sightengine can't answer, Jev reads the same
-  pictures with the photo questions (`public_media`) and blocks explicit nudity as before. Profile
-  pictures, backgrounds and group photos: Jev's photo reading (above) decides.
+  pictures with the photo questions (`public_media`) and blocks explicit nudity as before. When
+  Jev can't read them either, nudity is **unknown, never "not explicit"** (owner, 6 Dec 2026): the
+  post is held (`moderation.nudity_unchecked`, `explicit_check: "pending"`, no review email) and
+  queued as `post_nudity` in `ai_recheck_queue`; once Sightengine answers, a clean post is
+  published by itself and an explicit one is rejected like a check up front (admin-only record,
+  a rejected attempt). Profile pictures, backgrounds and group photos: Jev's photo reading
+  (above) decides, and they are refused when it can't answer.
 - **AI detection is checked later.** Items the server can read again (public post media, public
   profile pictures and backgrounds) go to `ai_recheck_queue` (ids and a fingerprint only, never
   content). The worker retries with back-off (1, 2, 4 … min, at most 1 h; given up after 30 days)
@@ -82,7 +90,12 @@ Users must never notice a Sightengine outage (used-up plan, refused key, 5xx, ti
   the check, so they can't be checked again: Jev's reading decides up front (a private picture
   that looks AI-generated is refused, as before).
 - **CSAM hash matching never depends on Sightengine** and fails closed on its own (posts stay
-  pending, pictures `image_check_unavailable`).
+  pending, pictures `image_check_unavailable`). An empty or broken `SOCIALHUB_CSAM` provider list
+  counts as unavailable, never as "no match" (owner, 6 Dec 2026): public posts with pictures stay
+  pending (retried every 10 min at most, never handed to a person, who couldn't legally look
+  either), profile pictures are refused, and the admin gets the deduplicated `URGENT` provider
+  email (`csam`, `not_configured`; also from the worker's probe on a production server before
+  anyone posts). Authors only see a longer pending state.
 - **Admin emails**: one `URGENT` email when it starts (deduplicated: again only after 6 h or for a
   new problem), and one recovery email once the queue is worked off (or after 1 h) with how many
   queued items were checked, labelled AI, dropped and still waiting.
@@ -206,7 +219,8 @@ only.
 `socialhub-server moderation csam-reports` lists them; `csam-reported <id> --reference <ref>`
 records the filed report. Provider access and the reporting runbook:
 [CSAM applications](../reports/csam-applications.md). Until approved, providers run as `mock` in
-tests only; production has no CSAM provider configured (stated in the done report).
+tests only; a server without a provider holds public pictures and refuses profile pictures (see
+"When Sightengine is down" above) until Marco connects one.
 
 ## Tests
 

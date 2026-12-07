@@ -110,8 +110,23 @@ async fn health(State(s): State<AppState>) -> Result<Json<Value>> {
     Ok(Json(json!({"status":"ok","version":"0.1.0"})))
 }
 
-/// The check providers' last state (`provider_health.rs`), without their messages.
-async fn provider_health(State(s): State<AppState>) -> Result<Json<Value>> {
+/// The check providers' last state (`provider_health.rs`), without their messages. Admin only
+/// (owner, 6 Dec 2026): a public view told attackers when Sightengine's quota was used up. The
+/// admin is the signed-in account whose email is `SOCIALHUB_ADMIN_EMAIL`; on the server itself,
+/// `socialhub-server providers` shows the same.
+async fn provider_health(
+    State(s): State<AppState>,
+    headers: axum::http::HeaderMap,
+) -> Result<Json<Value>> {
+    let actor = current(&s, &headers).await?;
+    let admin = s.settings.moderation.admin_email.as_deref();
+    let is_admin = match (actor.email.as_deref(), admin) {
+        (Some(email), Some(admin)) => email.trim().eq_ignore_ascii_case(admin.trim()),
+        _ => false,
+    };
+    if !is_admin {
+        return Err(ApiError::new(403, "admin_required"));
+    }
     Ok(Json(crate::provider_health::status(&s, false).await?))
 }
 
@@ -290,7 +305,7 @@ async fn email_request(
             return Err(ApiError::new(409, "email_already_registered"));
         }
     }
-    rate(&s, &crate::security::email_key(&email), 5).await?;
+    crate::security::rate_strict(&s, &crate::security::email_key(&email), 5).await?;
     let count: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM email_verifications WHERE email=$1 AND expires_at>now() AND NOT used",
     )
@@ -530,8 +545,31 @@ pub(crate) async fn signup_fields(s: &AppState, d: &Signup) -> Result<String> {
     }
     Ok(email)
 }
+/// Accounts created per client address (owner, 6 Dec 2026): a keyed hash of the address in
+/// Dragonfly for the window's length only (never stored with the account), with the in-process
+/// fallback while Dragonfly fails. Test runs with the honoured secret are not counted.
+pub(crate) async fn signup_ip_limit(
+    s: &AppState,
+    ip: &crate::limits::ClientIp,
+    headers: &axum::http::HeaderMap,
+) -> Result<()> {
+    if crate::test_accounts::requested(s, headers) {
+        return Ok(());
+    }
+    crate::limits::check_strict(
+        s,
+        &[crate::limits::Subject {
+            scope: "signup-ip",
+            who: &ip.key(),
+            window: &s.settings.limits.signups_per_ip,
+        }],
+        "signup_rate_limited",
+    )
+    .await
+}
 async fn signup(
     State(s): State<AppState>,
+    ip: crate::limits::ClientIp,
     headers: axum::http::HeaderMap,
     ApiJson(d): ApiJson<Signup>,
 ) -> Result<Json<Value>> {
@@ -539,6 +577,7 @@ async fn signup(
     username_free(&s, &d.username).await?;
     validate_bundle(&d.bundle, None)?;
     crate::key_release::verify_code(&s, &d.verification_id, &email, &d.code).await?;
+    signup_ip_limit(&s, &ip, &headers).await?;
     let mut tx = s.pool.begin().await?;
     let exists: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM accounts WHERE email=$1)")
         .bind(&email)

@@ -242,6 +242,11 @@ fn verdict(
 pub async fn check(s: &ModerationSettings, input: &Input) -> Result<Verdict> {
     let started = Instant::now();
     match s.provider.as_str() {
+        // Tests: Jev can't read these pictures (the nudity fallback's "unknown").
+        "mock" if input.context == "public_media" && input.images.iter().any(mock_unreadable) => {
+            Err(ApiError::new(503, "moderation_unavailable")
+                .with(serde_json::json!({"cause": "mock_unreadable"})))
+        }
         "mock" => Ok(mock(input, started)),
         "jev" => jev(s, input, started).await,
         _ => Ok(verdict("none", Outcome::Review, "none", 0.0, started, 0)),
@@ -341,6 +346,21 @@ fn mock_image(image: &Image) -> bool {
         .filter(|p| p[0] > 240 && p[1] < 16 && p[2] > 240)
         .count();
     magenta * 2 > total
+}
+
+/// Mostly olive (#808000) pixels: the mock cannot read the picture for nudity (`public_media`
+/// only), like Jev failing while Sightengine is down. Generated test images only.
+fn mock_unreadable(image: &Image) -> bool {
+    let Ok(decoded) = image::load_from_memory(&image.bytes) else {
+        return false;
+    };
+    let rgb = decoded.to_rgb8();
+    let total = rgb.pixels().len().max(1);
+    let olive = rgb
+        .pixels()
+        .filter(|p| (120..=136).contains(&p[0]) && (120..=136).contains(&p[1]) && p[2] < 16)
+        .count();
+    olive * 2 > total
 }
 
 /// Texts the mock was asked about (newest last, bounded), so tests can prove that a stored

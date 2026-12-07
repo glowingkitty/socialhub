@@ -237,11 +237,12 @@ fn test_accounts_are_marked_swept_after_a_day_and_permanent_ones_stay() {
     use axum::http::HeaderMap;
     use socialhub_server::test_accounts as t;
     let mut marked = HeaderMap::new();
-    assert!(!t::requested(&marked));
-    marked.insert(t::TEST_ACCOUNT_HEADER, "1".parse().unwrap());
-    assert!(t::requested(&marked));
     assert!(t::is_permanent(" IPAD-device-check@example.org"));
     let s = system();
+    // Development servers take `1` (production needs the secret: tests/throwaway_accounts.rs).
+    assert!(!t::requested(&s.state, &marked));
+    marked.insert(t::TEST_ACCOUNT_HEADER, "1".parse().unwrap());
+    assert!(t::requested(&s.state, &marked));
     // The header marks guests and signups; in development test addresses stay unflagged,
     // permanent test accounts never do.
     assert!(t::at_creation(&s.state, &marked, None));

@@ -9,6 +9,11 @@
 //! and group photos are encrypted after the check, so they are decided up front by Jev's reading
 //! of the photo (a private picture that looks AI-generated is refused, as before).
 //!
+//! Nudity is rechecked here too (owner, 6 Dec 2026): a post whose pictures neither Sightengine nor
+//! Jev could read for nudity is held (never published as "not explicit") and queued as
+//! `post_nudity`; once Sightengine answers, a clean post is published and an explicit one is
+//! rejected like a check up front (moderation_flow::recheck_nudity).
+//!
 //! The worker drains the queue with back-off once Sightengine answers again and then applies the
 //! same rules as a check up front: an AI-generated item gets the AI label (the post's `labels`,
 //! read by the feed icon and the full-screen marker; a picture's `ai`). An item whose post was
@@ -38,6 +43,17 @@ pub async fn enqueue_post(
     problem: &str,
 ) -> Result<()> {
     enqueue(s, "post", post, &index.to_string(), fingerprint, problem).await
+}
+
+/// Queue the nudity recheck of a post held because neither Sightengine nor Jev could read its
+/// pictures (`fingerprint`: `moderation_flow::media_fingerprint`).
+pub async fn enqueue_nudity(
+    s: &AppState,
+    post: &str,
+    fingerprint: &str,
+    problem: &str,
+) -> Result<()> {
+    enqueue(s, "post_nudity", post, "nudity", fingerprint, problem).await
 }
 
 /// Queue the AI check of a public profile picture or background (`check_id` of its check).
@@ -122,6 +138,17 @@ pub async fn drain(s: &AppState) -> Result<Value> {
             let outcome = match kind.as_str() {
                 "post" => recheck_post(s, &target, &item, &fingerprint).await,
                 "profile_image" => recheck_picture(s, &target, &item, &fingerprint).await,
+                "post_nudity" => {
+                    use crate::moderation_flow::{recheck_nudity, NudityRecheck};
+                    match recheck_nudity(s, &target, &fingerprint).await {
+                        Ok(NudityRecheck::Clean | NudityRecheck::Explicit) => {
+                            Ok(Outcome::Done(false))
+                        }
+                        Ok(NudityRecheck::Stale) => Ok(Outcome::Stale),
+                        Ok(NudityRecheck::Later) => Ok(Outcome::Later),
+                        Err(f) => Err(f),
+                    }
+                }
                 _ => Ok(Outcome::Stale),
             };
             match outcome {

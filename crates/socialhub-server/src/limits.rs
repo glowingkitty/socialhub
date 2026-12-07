@@ -3,7 +3,10 @@
 //! fixed-window counter over Dragonfly for windows of one minute, one hour and one day.
 //!
 //! Counters fail open like [`crate::security::rate`]: a cache outage must not take messaging
-//! down. Durable caps that must hold (the guest accept cap) stay in PostgreSQL.
+//! down. Durable caps that must hold (the guest accept cap) stay in PostgreSQL. The abuse-prone
+//! actions (signup, guest registration, reports and message requests) use [`check_strict`]
+//! instead: when Dragonfly errors or is slow, a small in-process fixed-window counter
+//! ([`Fallback`]) keeps limiting them on this server.
 use crate::{
     error::{ApiError, Result},
     state::{Account, AppState},
@@ -223,6 +226,72 @@ pub struct Limits {
     /// on the post within this many seconds are counted into one push when it ends.
     #[serde(default = "default_like_push_window")]
     pub like_push_window_seconds: i64,
+    /// Accounts created (signup and guest upgrade) per client address (a keyed hash, in
+    /// Dragonfly only, gone when its window ends). Requests with the honoured test-account
+    /// secret are not counted.
+    #[serde(default = "default_signups_per_ip")]
+    pub signups_per_ip: Window,
+    /// Guest proof-of-work rises automatically while registrations spike.
+    #[serde(default)]
+    pub guest_pow: PowSpike,
+    /// Lookups that take a secret code or token: connection code inspect, contact invite
+    /// inspect, pairing create and lookup.
+    #[serde(default)]
+    pub lookups: LookupLimits,
+}
+
+fn default_signups_per_ip() -> Window {
+    Window::new(Some(3), Some(10), Some(30))
+}
+
+/// Raise the guest registration proof-of-work while registrations spike (owner, 6 Dec 2026).
+///
+/// Every registration challenge counts in this server's current minute. When a minute has more
+/// than `per_minute` of them, the difficulty rises by `step_bits` (once per minute, at most to
+/// `max_bits`); after `calm_minutes` minutes without a spike it falls back one step a minute to
+/// `anonymous_pow_bits`. Each extra bit doubles the work, so 2 bits make a guest phone wait about
+/// four times as long, only during an attack.
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
+pub struct PowSpike {
+    pub per_minute: u32,
+    pub step_bits: u8,
+    pub max_bits: u8,
+    pub calm_minutes: u64,
+}
+impl Default for PowSpike {
+    fn default() -> Self {
+        Self {
+            per_minute: 120,
+            step_bits: 2,
+            max_bits: 24,
+            calm_minutes: 10,
+        }
+    }
+}
+
+/// Rate limits on lookups that take a secret code (enumeration is impractical, but capped).
+#[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(default, deny_unknown_fields)]
+pub struct LookupLimits {
+    /// `POST /connections/code/inspect` per device (guests also per address).
+    pub code_inspects: Window,
+    /// `POST /contact-invites/inspect` per account (guests also per address).
+    pub contact_invite_inspects: Window,
+    /// `POST /pairing` per client address (no session).
+    pub pairing_creates: Window,
+    /// `POST /pairing/lookup` per account.
+    pub pairing_lookups: Window,
+}
+impl Default for LookupLimits {
+    fn default() -> Self {
+        Self {
+            code_inspects: Window::new(Some(30), Some(300), Some(1000)),
+            contact_invite_inspects: Window::new(Some(10), Some(60), Some(200)),
+            pairing_creates: Window::new(Some(10), Some(60), Some(200)),
+            pairing_lookups: Window::new(Some(10), Some(60), Some(200)),
+        }
+    }
 }
 
 /// Profile links: one stable code per account; anyone holding it may start a chat.
@@ -295,7 +364,8 @@ impl Default for GroupLinkLimits {
             account_joins: Window::new(Some(5), Some(20), Some(50)),
             pending_per_group: 25,
             max_days: 30,
-            default_days: 7,
+            // Owner, 6 Dec 2026: 30 days unless the admin picks another expiry ("never" stays).
+            default_days: 30,
         }
     }
 }
@@ -425,6 +495,9 @@ impl Default for Limits {
             notices: default_notices(),
             group_links: GroupLinkLimits::default(),
             like_push_window_seconds: default_like_push_window(),
+            signups_per_ip: default_signups_per_ip(),
+            guest_pow: PowSpike::default(),
+            lookups: LookupLimits::default(),
         }
     }
 }
@@ -711,11 +784,7 @@ fn now() -> u64 {
         .unwrap_or(0)
 }
 
-/// Count one event for every subject. If any window is over its limit, the event is not counted
-/// anywhere and the request fails with 429 `code` and `Retry-After` (seconds until the longest
-/// exceeded window resets).
-pub async fn check(s: &AppState, subjects: &[Subject<'_>], code: &'static str) -> Result<()> {
-    let now = now();
+fn keys_of(s: &AppState, subjects: &[Subject<'_>], now: u64) -> Vec<(String, u32, u64)> {
     let ns = &s.settings.limits.namespace;
     let mut keys = vec![];
     for subject in subjects {
@@ -729,14 +798,17 @@ pub async fn check(s: &AppState, subjects: &[Subject<'_>], code: &'static str) -
             keys.push((key, limit, reset));
         }
     }
-    if keys.is_empty() {
-        return Ok(());
-    }
+    keys
+}
+
+/// Count the keys in Dragonfly. `None` when Dragonfly failed or was too slow; otherwise the
+/// retry time of the longest exceeded window (nothing counted then), if any.
+async fn remote(s: &AppState, keys: &[(String, u32, u64)]) -> Option<Option<u64>> {
     let outcome = tokio::time::timeout(std::time::Duration::from_millis(600), async {
         let mut c = s.cache.get_multiplexed_async_connection().await?;
         let mut pipe = redis::pipe();
         pipe.atomic();
-        for (key, _, reset) in &keys {
+        for (key, _, reset) in keys {
             pipe.incr(key, 1).expire(key, (*reset + 5) as i64).ignore();
         }
         let counts: Vec<i64> = pipe.query_async(&mut c).await?;
@@ -748,7 +820,7 @@ pub async fn check(s: &AppState, subjects: &[Subject<'_>], code: &'static str) -
             .max();
         if exceeded.is_some() {
             let mut undo = redis::pipe();
-            for (key, _, _) in &keys {
+            for (key, _, _) in keys {
                 undo.decr(key, 1).ignore();
             }
             let () = undo.query_async(&mut c).await?;
@@ -756,10 +828,156 @@ pub async fn check(s: &AppState, subjects: &[Subject<'_>], code: &'static str) -
         Ok::<_, redis::RedisError>(exceeded)
     })
     .await;
-    if let Ok(Ok(Some(retry))) = outcome {
+    match outcome {
+        Ok(Ok(exceeded)) => Some(exceeded),
+        _ => None,
+    }
+}
+
+/// Count one event for every subject. If any window is over its limit, the event is not counted
+/// anywhere and the request fails with 429 `code` and `Retry-After` (seconds until the longest
+/// exceeded window resets). Fails open when Dragonfly can't answer.
+pub async fn check(s: &AppState, subjects: &[Subject<'_>], code: &'static str) -> Result<()> {
+    let keys = keys_of(s, subjects, now());
+    if keys.is_empty() {
+        return Ok(());
+    }
+    if let Some(Some(retry)) = remote(s, &keys).await {
         return Err(ApiError::new(429, code).retry_after(retry));
     }
     Ok(())
+}
+
+/// [`check`] for the abuse-prone actions (signup, guest registration, reports, message
+/// requests): when Dragonfly errors or times out, this server's in-process [`Fallback`] counts
+/// the same windows instead of letting everything through.
+pub async fn check_strict(
+    s: &AppState,
+    subjects: &[Subject<'_>],
+    code: &'static str,
+) -> Result<()> {
+    let now = now();
+    let keys = keys_of(s, subjects, now);
+    if keys.is_empty() {
+        return Ok(());
+    }
+    let exceeded = match remote(s, &keys).await {
+        Some(exceeded) => exceeded,
+        None => s.local.fallback.count(&keys, now),
+    };
+    match exceeded {
+        Some(retry) => Err(ApiError::new(429, code).retry_after(retry)),
+        None => Ok(()),
+    }
+}
+
+/// Most keys the fallback counter holds. When it is full of live windows (a cache outage under
+/// heavy load), it refuses new subjects rather than growing or forgetting limits.
+pub const FALLBACK_KEYS: usize = 50_000;
+
+/// The in-process fixed-window counter used while Dragonfly is unavailable. Per server process,
+/// bounded in size; a key is forgotten when its window ends.
+#[derive(Default)]
+pub struct Fallback {
+    counts: std::sync::Mutex<std::collections::HashMap<String, (u32, u64)>>,
+}
+impl Fallback {
+    /// Count one event for every key (`(key, limit, seconds left in its window)`); like
+    /// Dragonfly, nothing is counted when a window is over its limit. Returns the retry time.
+    pub fn count(&self, keys: &[(String, u32, u64)], now: u64) -> Option<u64> {
+        let mut counts = self.counts.lock().unwrap_or_else(|e| e.into_inner());
+        let new = |c: &std::collections::HashMap<String, (u32, u64)>| {
+            keys.iter().filter(|(k, _, _)| !c.contains_key(k)).count()
+        };
+        if counts.len() + new(&counts) > FALLBACK_KEYS {
+            counts.retain(|_, (_, until)| *until > now);
+        }
+        if counts.len() + new(&counts) > FALLBACK_KEYS {
+            return keys.iter().map(|(_, _, reset)| *reset).max();
+        }
+        let current = |c: &std::collections::HashMap<String, (u32, u64)>, key: &str| {
+            c.get(key)
+                .filter(|(_, until)| *until > now)
+                .map(|(n, _)| *n)
+                .unwrap_or(0)
+        };
+        let exceeded = keys
+            .iter()
+            .filter(|(key, limit, _)| current(&counts, key) + 1 > *limit)
+            .map(|(_, _, reset)| *reset)
+            .max();
+        if exceeded.is_none() {
+            for (key, _, reset) in keys {
+                let n = current(&counts, key) + 1;
+                counts.insert(key.clone(), (n, now + reset));
+            }
+        }
+        exceeded
+    }
+    pub fn len(&self) -> usize {
+        self.counts.lock().map(|c| c.len()).unwrap_or(0)
+    }
+    pub fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+}
+
+/// The current guest proof-of-work level (see [`PowSpike`]).
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct PowState {
+    minute: u64,
+    count: u32,
+    extra: u8,
+    changed_minute: u64,
+    last_spike: Option<u64>,
+}
+impl PowState {
+    /// Count one registration challenge in `minute` and return the bits to ask for.
+    pub fn next(&mut self, base: u8, spike: &PowSpike, minute: u64) -> u8 {
+        if minute != self.minute {
+            self.minute = minute;
+            self.count = 0;
+        }
+        self.count = self.count.saturating_add(1);
+        let ceiling = spike.max_bits.min(24).max(base);
+        if self.count > spike.per_minute {
+            self.last_spike = Some(minute);
+            if self.changed_minute != minute && base + self.extra < ceiling {
+                self.extra = (self.extra + spike.step_bits).min(ceiling - base);
+                self.changed_minute = minute;
+            }
+        } else if self.extra > 0
+            && self.changed_minute != minute
+            && self
+                .last_spike
+                .is_none_or(|m| minute >= m + spike.calm_minutes)
+        {
+            self.extra = self.extra.saturating_sub(spike.step_bits.max(1));
+            self.changed_minute = minute;
+        }
+        (base + self.extra).min(ceiling)
+    }
+    /// Extra bits above the configured base right now.
+    pub fn extra(&self) -> u8 {
+        self.extra
+    }
+}
+
+/// In-process state of one server (`AppState::local`).
+#[derive(Default)]
+pub struct Local {
+    pub fallback: Fallback,
+    pub pow: std::sync::Mutex<PowState>,
+}
+
+/// The proof-of-work bits for the next guest registration challenge (counts the challenge).
+pub fn guest_pow_bits(s: &AppState) -> u8 {
+    let mut pow = s.local.pow.lock().unwrap_or_else(|e| e.into_inner());
+    pow.next(
+        s.settings.anonymous_pow_bits,
+        &s.settings.limits.guest_pow,
+        now() / MINUTE,
+    )
 }
 
 /// Count an event for an actor and, for a guest, also for the client IP.
@@ -787,6 +1005,33 @@ pub async fn check_actor(
         });
     }
     check(s, &subjects, code).await
+}
+
+/// [`check_actor`] with the in-process fallback of [`check_strict`].
+pub async fn check_actor_strict(
+    s: &AppState,
+    actor: &Account,
+    ip: &ClientIp,
+    scope: &str,
+    window: &Window,
+    ip_window: &Window,
+    code: &'static str,
+) -> Result<()> {
+    let ip_key = ip.key();
+    let ip_scope = format!("{scope}-ip");
+    let mut subjects = vec![Subject {
+        scope,
+        who: &actor.id,
+        window,
+    }];
+    if actor.anonymous() {
+        subjects.push(Subject {
+            scope: &ip_scope,
+            who: &ip_key,
+            window: ip_window,
+        });
+    }
+    check_strict(s, &subjects, code).await
 }
 
 /// The client address as seen by the outermost trusted proxy.
@@ -988,6 +1233,58 @@ mod tests {
                 .unwrap();
         assert_eq!(o.account.comments.minute, Some(2));
         assert_eq!(o.account.post_edits, default_post_edits());
+    }
+
+    #[test]
+    fn the_fallback_counts_windows_and_stays_bounded() {
+        let f = Fallback::default();
+        let keys = vec![("a".to_owned(), 2, 60), ("b".to_owned(), 5, 3600)];
+        assert_eq!(f.count(&keys, 1000), None);
+        assert_eq!(f.count(&keys, 1001), None);
+        // Over the minute window: refused with the longest exceeded window, nothing counted.
+        assert_eq!(f.count(&keys, 1002), Some(60));
+        assert_eq!(f.count(&keys[1..], 1003), None);
+        // The minute window ended: allowed again.
+        assert_eq!(f.count(&keys, 1061), None);
+        // Full of live windows: new subjects are refused instead of growing the map.
+        let big = Fallback::default();
+        for i in 0..FALLBACK_KEYS {
+            assert_eq!(big.count(&[(i.to_string(), 1, 60)], 0), None);
+        }
+        assert_eq!(big.count(&[("new".into(), 1, 60)], 1), Some(60));
+        assert_eq!(big.len(), FALLBACK_KEYS);
+        // Once those windows end, old keys are dropped and new ones counted.
+        assert_eq!(big.count(&[("new".into(), 1, 60)], 61), None);
+        assert_eq!(big.len(), 1);
+    }
+
+    #[test]
+    fn guest_pow_rises_during_a_spike_and_falls_back() {
+        let spike = PowSpike {
+            per_minute: 3,
+            step_bits: 2,
+            max_bits: 22,
+            calm_minutes: 2,
+        };
+        let mut p = PowState::default();
+        let bits: Vec<u8> = (0..5).map(|_| p.next(18, &spike, 100)).collect();
+        assert_eq!(bits, vec![18, 18, 18, 20, 20], "one step per minute");
+        let bits: Vec<u8> = (0..5).map(|_| p.next(18, &spike, 101)).collect();
+        assert_eq!(bits, vec![20, 20, 20, 22, 22]);
+        // Never beyond the ceiling.
+        let bits: Vec<u8> = (0..5).map(|_| p.next(18, &spike, 102)).collect();
+        assert_eq!(*bits.last().unwrap(), 22);
+        // Calm: stays up for `calm_minutes`, then one step a minute back to the base.
+        assert_eq!(p.next(18, &spike, 103), 22);
+        assert_eq!(p.next(18, &spike, 104), 20);
+        assert_eq!(p.next(18, &spike, 104), 20);
+        assert_eq!(p.next(18, &spike, 105), 18);
+        assert_eq!(p.next(18, &spike, 106), 18);
+        // A base above the configured maximum is never lowered.
+        let mut q = PowState::default();
+        for _ in 0..10 {
+            assert_eq!(q.next(24, &spike, 1), 24);
+        }
     }
 
     #[test]
