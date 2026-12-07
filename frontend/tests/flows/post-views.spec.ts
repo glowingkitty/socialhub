@@ -90,7 +90,9 @@ test('profiles have independent posts and events views, maps and filters', async
   await expect(viewer.getByText(nextText, { exact: true }).first()).toBeVisible();
   await viewer.getByRole('button', { name: 'View post' }).click();
   const detail = page.getByRole('region', { name: 'Post details' });
-  await expect(detail.locator('.author')).toContainText('Lena');
+  // Public posts show the author's username (lib/display-name.ts, 85ba55ce).
+  await expect(detail.locator('.author')).toHaveAccessibleName('Open lena’s profile');
+  await expect(detail.locator('.author strong')).toHaveText('lena');
   await detail.getByRole('button', { name: 'Back to Lena' }).click();
   await expect(tiles.first()).toBeVisible();
 
