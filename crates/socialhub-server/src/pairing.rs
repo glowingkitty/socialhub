@@ -62,6 +62,30 @@ fn authorize(pair: &Pair, headers: &HeaderMap) -> Result<()> {
     Ok(())
 }
 
+/// Whether the request carries a device link a signed-in device approved for `account_id`
+/// (`X-Pair-Id` and `X-Pair-Token` on `/auth/finish`): that sign-in is a strong one.
+pub async fn approved_for(
+    conn: &mut PgConnection,
+    account_id: &str,
+    headers: &HeaderMap,
+) -> Result<bool> {
+    let Some(id) = headers.get("x-pair-id").and_then(|v| v.to_str().ok()) else {
+        return Ok(false);
+    };
+    if security::opaque_id(id).is_err() {
+        return Ok(false);
+    }
+    let pair = sqlx::query_as::<_, Pair>("SELECT * FROM device_pairs WHERE id=$1")
+        .bind(id)
+        .fetch_optional(&mut *conn)
+        .await?;
+    Ok(pair.is_some_and(|pair| {
+        authorize(&pair, headers).is_ok()
+            && pair.account_id.as_deref() == Some(account_id)
+            && (pair.approved_packet.is_some() || pair.claimed)
+    }))
+}
+
 async fn create(
     State(state): State<AppState>,
     ip: ClientIp,
@@ -240,11 +264,20 @@ async fn approve(
     // The approving device hands its key material (encrypted to the new device) over.
     crate::key_release::audit(&mut tx, &a.id, "pairing", "released", &headers).await?;
     sqlx::query("UPDATE device_pairs SET account_id=$1,approved_packet=$2 WHERE id=$3")
-        .bind(a.id)
+        .bind(&a.id)
         .bind(data)
         .bind(id)
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    // The approving device is named: the new one hasn't said what it is yet.
+    crate::account_security::alert(
+        &state,
+        &a.id,
+        crate::account_security::Alert::KeyRelease,
+        &crate::account_security::platform(&headers),
+        Some("pairing"),
+    )
+    .await;
     Ok(Json(json!({"approved":true})))
 }

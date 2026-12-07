@@ -201,6 +201,20 @@ fn password_key(password: &str, salt: &[u8]) -> Result<Zeroizing<[u8; 32]>> {
     )?;
     Ok(key)
 }
+/// A device-local app-lock PIN check value (docs/specs/account-security.md): Argon2id
+/// (19 MiB, t=2, p=1) over the PIN with a 16-byte salt. It only guards a UI lock; it never
+/// protects key material.
+pub fn pin_hash(pin: &str, salt: &[u8]) -> Result<[u8; 32]> {
+    ensure!(salt.len() == 16, "invalid_salt");
+    let params = Params::new(19456, 2, 1, Some(32))?;
+    let mut out = [0; 32];
+    Argon2::new(Algorithm::Argon2id, Version::V0x13, params).hash_password_into(
+        pin.as_bytes(),
+        salt,
+        &mut out,
+    )?;
+    Ok(out)
+}
 fn wrap_password(key: &[u8], password: &str, context: &Value) -> Result<Value> {
     let mut salt = [0; 16];
     OsRng.fill_bytes(&mut salt);

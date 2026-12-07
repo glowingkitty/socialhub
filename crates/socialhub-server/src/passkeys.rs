@@ -123,6 +123,8 @@ async fn auth_options_for_keys(
 }
 async fn register_options(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
     let a = security::current(&s, &h).await?;
+    // A new passkey unlocks the account: it needs a recent re-authentication.
+    crate::account_security::require_recent(&s, &h).await?;
     let challenge = random_bytes();
     let id = uid();
     // Only finished passkeys: an unfinished one (registered, but its unlock step never ran)
@@ -306,6 +308,14 @@ async fn enroll(
         .execute(&mut *tx)
         .await?;
     tx.commit().await?;
+    crate::account_security::alert(
+        &s,
+        &a.id,
+        crate::account_security::Alert::PasskeyAdded,
+        &crate::account_security::platform(&h),
+        None,
+    )
+    .await;
     Ok(Json(
         json!({"enrolled":true,"credential_id":key.id,"prf_required":true}),
     ))
@@ -390,8 +400,24 @@ async fn login_finish(
     }
     // A verified passkey assertion releases the full bundle (it carries the PRF wrapper).
     crate::key_release::audit(&mut tx, &a.id, "passkey", "released", &h).await?;
-    let token = security::token_for(&mut tx, &a.id).await?;
+    let issued = crate::account_security::issue(
+        &mut tx,
+        &a.id,
+        &h,
+        crate::account_security::Login::Strong("passkey"),
+    )
+    .await?;
     tx.commit().await?;
+    crate::account_security::alert(
+        &s,
+        &a.id,
+        crate::account_security::Alert::KeyRelease,
+        &crate::account_security::platform(&h),
+        Some("passkey"),
+    )
+    .await;
+    crate::account_security::issued(&s, &a.id, &issued).await;
+    let token = issued.token;
     Ok(Json(
         json!({"token":token,"account":public(&a),"email":a.email,"bundle":a.bundle,"wrapper":key.wrapper,"credential_id":key.id,"revision":a.revision}),
     ))

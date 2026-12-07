@@ -177,6 +177,13 @@ enum RecoveryCommand {
     Status,
     Remove,
 }
+#[derive(Subcommand)]
+enum DevicesCommand {
+    /// Sign out another device by its id (from `devices`).
+    SignOut { id: String },
+    /// Sign out every device except this one.
+    SignOutOthers,
+}
 #[derive(clap::Args)]
 struct ContactExportArgs {
     file: PathBuf,
@@ -280,6 +287,11 @@ enum Command {
     RecoveryKey {
         #[command(subcommand)]
         action: RecoveryCommand,
+    },
+    /// Devices signed in to this account; `sign-out ID` or `sign-out-others`.
+    Devices {
+        #[command(subcommand)]
+        action: Option<DevicesCommand>,
     },
     /// Encrypted contact book: list, show, add, edit, delete, sync, photo, import.
     Contacts {
@@ -536,6 +548,23 @@ enum Command {
 fn output(value: &Value) -> Result<()> {
     println!("{}", serde_json::to_string_pretty(value)?);
     Ok(())
+}
+/// Run a credential change; when the server asks to confirm it's you, email a code, ask for it
+/// and try once more (docs/specs/account-security.md).
+fn reauthenticated<R>(
+    c: &mut Client<socialhub_client_core::native::NativeTransport>,
+    mut change: impl FnMut(&mut Client<socialhub_client_core::native::NativeTransport>) -> Result<R>,
+) -> Result<R> {
+    match change(c) {
+        Err(e) if e.to_string().contains("reauthentication_required") => {
+            let sent = c.reauth_email_code()?;
+            eprintln!("Confirm it's you: we emailed you a code.");
+            let code = secret("Code from the email: ")?;
+            c.reauthenticate(&json!({"method":"email","verification_id":sent["verification_id"],"code":code.trim()}))?;
+            change(c)
+        }
+        result => result,
+    }
 }
 fn secret(prompt: &str) -> Result<String> {
     if io::stdin().is_terminal() {
@@ -1419,11 +1448,15 @@ fn run() -> Result<()> {
             let new_password = password(true)?;
             socialhub_client_core::recovery::check_password(&new_password)?;
             let material = key_material(&mut c, &email, verification_id)?;
-            c.recover_with_key(&email, &material, &key, &new_password)?;
+            let recovered = c.recover_with_key(&email, &material, &key, &new_password)?;
             finish_device(&journal, &mut c)?;
             let mut result = identity(&c);
             result["recovered"] = json!(true);
-            result["next"] = json!("Your recovery key still works. Create a new one with `socialhub recovery-key create` if it may have been seen.");
+            // The used key was replaced (docs/specs/account-security.md): show the new one once.
+            result["recovery_key"] = recovered["recovery_key"].clone();
+            eprintln!("Your old recovery key no longer works. Store this new recovery key offline; it is shown once.");
+            result["next"] =
+                json!("Your old recovery key no longer works. Keep the new one offline.");
             return output(&result);
         }
         Command::Pair { api_url } => return pair(&api_url),
@@ -1485,7 +1518,15 @@ fn run() -> Result<()> {
     let result = match command {
         Command::Me => identity(&c),
         Command::KeyReleases => c.key_releases()?,
-        Command::ChangePassword => c.change_password(&password(true)?)?,
+        Command::ChangePassword => {
+            let new_password = password(true)?;
+            reauthenticated(&mut c, |c| c.change_password(&new_password))?
+        }
+        Command::Devices { action } => match action {
+            None => c.security_devices()?,
+            Some(DevicesCommand::SignOut { id }) => c.sign_out_device(&id)?,
+            Some(DevicesCommand::SignOutOthers) => c.sign_out_other_devices()?,
+        },
         action @ (Command::Contacts { .. }
         | Command::AddContact { .. }
         | Command::ImportContacts { .. }
@@ -1498,13 +1539,13 @@ fn run() -> Result<()> {
         },
         Command::RecoveryKey { action } => match action {
             RecoveryCommand::Create => {
-                let key = c.create_recovery_key()?;
+                let key = reauthenticated(&mut c, |c| c.create_recovery_key())?;
                 eprintln!("Store this recovery key offline. It is shown once and unlocks your account if you forget your password. Anyone with it and your email address can unlock your data.");
                 json!({"recovery_key":key})
             }
             RecoveryCommand::Status => c.recovery_status(),
             RecoveryCommand::Remove => {
-                c.remove_recovery_key()?;
+                reauthenticated(&mut c, |c| c.remove_recovery_key())?;
                 c.recovery_status()
             }
         },

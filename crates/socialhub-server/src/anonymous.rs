@@ -215,7 +215,7 @@ async fn login_challenge(
             .await?
             .ok_or_else(ApiError::unavailable)?;
     key_release::check(&s, &key_release::login_key(&actor.id)).await?;
-    let challenge = key_release::login_challenge(&mut tx, &actor).await?;
+    let challenge = key_release::login_challenge(&mut tx, &actor, None).await?;
     tx.commit().await?;
     Ok(Json(json!({"challenge":challenge})))
 }

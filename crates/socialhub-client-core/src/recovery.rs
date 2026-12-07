@@ -83,17 +83,18 @@ pub fn check_password(password: &str) -> Result<()> {
 }
 
 impl<T: Transport> Client<T> {
-    fn update_bundle(&mut self, bundle: Value) -> Result<Value> {
+    /// Replace the bundle (signed by this device). Credential changes need a recent
+    /// re-authentication on the server (`403: reauthentication_required`).
+    fn update_bundle(&mut self, bundle: Value, reason: Option<&str>) -> Result<Value> {
         let message = purpose(
             "bundle-update",
             json!({"account_id":self.account["id"],"expected_revision":self.revision,"bundle":bundle}),
         );
-        let result = self.call(
-            "PUT",
-            "/me/bundle",
-            Some(json!({"expected_revision":self.revision,"bundle":bundle,"signature":self.sign(&message,true)?})),
-            BTreeMap::new(),
-        )?;
+        let mut body = json!({"expected_revision":self.revision,"bundle":bundle,"signature":self.sign(&message,true)?});
+        if let Some(reason) = reason {
+            body["reason"] = json!(reason);
+        }
+        let result = self.call("PUT", "/me/bundle", Some(body), BTreeMap::new())?;
         self.bundle = bundle;
         self.revision = result["revision"].clone();
         self.persist()?;
@@ -104,7 +105,7 @@ impl<T: Transport> Client<T> {
         let key = decoded(&crypto(json!({}), "random_key")?["key"])?;
         let mut bundle = self.bundle.clone();
         bundle["recovery_wrapper"] = wrap(&self.master, &key, &self.account["id"])?;
-        self.update_bundle(bundle)?;
+        self.update_bundle(bundle, None)?;
         Ok(format_key(&key))
     }
     pub fn remove_recovery_key(&mut self) -> Result<Value> {
@@ -114,14 +115,16 @@ impl<T: Transport> Client<T> {
             .as_object_mut()
             .context("invalid_bundle")?
             .remove("recovery_wrapper");
-        self.update_bundle(bundle)
+        self.update_bundle(bundle, None)
     }
     pub fn recovery_status(&self) -> Value {
         json!({"recovery_key":!self.bundle["recovery_wrapper"].is_null(),"password":!self.bundle["master_wrapper"].is_null(),"passkeys":self.bundle["prf_wrappers"].as_object().map(|o|o.len()).unwrap_or(0)})
     }
     /// Forgotten password: unlock the master with the recovery key on a fresh device, sign in
-    /// with the account's own authentication key and set a new password. Every existing device,
-    /// contact, post and grant keeps working because the master does not change.
+    /// with the account's own authentication key, set a new password and **replace the used
+    /// recovery key** in the same update (docs/specs/account-security.md). Returns
+    /// `{revision, recovery_key}`: the new key, shown once. Every existing device, contact, post
+    /// and grant keeps working because the master does not change.
     /// The key material comes from `fetch_key_material` (an email code), as for a password login.
     pub fn recover_with_key(
         &mut self,
@@ -137,7 +140,16 @@ impl<T: Transport> Client<T> {
         let master = unwrap(&bundle["recovery_wrapper"], &key, &bundle["account_id"])?;
         self.unlock(bundle, None, Some(&master))?;
         self.finish_challenge(email, &response["challenge"])?;
-        self.change_password(new_password)
+        let mut next = self.bundle.clone();
+        next["master_wrapper"] = crypto(
+            json!({"key":self.master,"password":new_password,"context":purpose("master",json!({"account_id":self.account["id"]}))}),
+            "password_wrap",
+        )?;
+        let new_key = decoded(&crypto(json!({}), "random_key")?["key"])?;
+        next["recovery_wrapper"] = wrap(&self.master, &new_key, &self.account["id"])?;
+        let mut result = self.update_bundle(next, Some("recovery"))?;
+        result["recovery_key"] = json!(format_key(&new_key));
+        Ok(result)
     }
 }
 

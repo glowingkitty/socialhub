@@ -233,6 +233,9 @@ pub async fn current_device(s: &AppState, h: &HeaderMap) -> Result<Account> {
                     .execute(&s.pool)
                     .await?;
             }
+            if !a.anonymous() {
+                crate::account_security::touch(s, &token_hash).await?;
+            }
             Ok(a)
         }
         // A session of a deleted identity: the device wipes itself (docs/specs/privacy.md).
@@ -242,6 +245,7 @@ pub async fn current_device(s: &AppState, h: &HeaderMap) -> Result<Account> {
         None => Err(ApiError::new(401, "authentication_required")),
     }
 }
+/// A session without a device record (guests). Accounts use `account_security::issue`.
 pub async fn token_for(conn: &mut sqlx::PgConnection, account_id: &str) -> Result<String> {
     let token = random_token();
     sqlx::query("INSERT INTO login_sessions(token_hash,account_id,expires_at)VALUES($1,$2,now()+interval '1 day')").bind(hash(token.as_bytes())).bind(account_id).execute(conn).await?;

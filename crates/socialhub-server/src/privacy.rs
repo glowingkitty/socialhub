@@ -122,6 +122,8 @@ pub async fn export_document(c: &mut PgConnection, a: &Account) -> Result<Value>
     );
     let sections: &[(&str, &str)] = &[
         ("sessions", "SELECT expires_at FROM login_sessions WHERE account_id=$1 ORDER BY expires_at"),
+        ("signed_in_devices", "SELECT id, platform, created_at, last_seen_at, signed_out_at FROM account_devices WHERE account_id=$1 ORDER BY created_at"),
+        ("security_alerts", "SELECT kind, platform, method, notified, created_at FROM security_events WHERE account_id=$1 ORDER BY created_at"),
         ("passkeys", "SELECT id AS credential_id, sign_count, verified, (wrapper IS NOT NULL) AS has_key_wrapper FROM passkeys WHERE account_id=$1"),
         ("authenticator", "SELECT (secret IS NOT NULL) AS enabled FROM account_authenticators WHERE account_id=$1"),
         ("devices", "SELECT device_id, adapter, (claimed_by IS NOT NULL) AS claimed FROM device_packages WHERE account_id=$1"),
@@ -707,6 +709,22 @@ pub async fn erase(s: &AppState, id: &str) -> Result<Value> {
         id,
     )
     .await?;
+    for (name, sql) in [
+        (
+            "account_devices",
+            "DELETE FROM account_devices WHERE account_id=$1",
+        ),
+        (
+            "account_device_gate",
+            "DELETE FROM account_device_gate WHERE account_id=$1",
+        ),
+        (
+            "security_events",
+            "DELETE FROM security_events WHERE account_id=$1",
+        ),
+    ] {
+        step(c, &mut counts, name, sql, id).await?;
+    }
 
     // 4. Posts go completely, with their comments, likes and media (owner decision F13). A post
     //    with an open report keeps a copy of its content in that report until the

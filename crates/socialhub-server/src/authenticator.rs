@@ -229,10 +229,18 @@ async fn material(
         .bind(step)
         .execute(&mut *tx)
         .await?;
-    let challenge = key_release::login_challenge(&mut tx, &account).await?;
+    let challenge = key_release::login_challenge(&mut tx, &account, Some("authenticator")).await?;
     key_release::audit(&mut tx, &account.id, "authenticator", "released", &headers).await?;
     tx.commit().await?;
     key_release::succeed(&state, &limit).await?;
+    crate::account_security::alert(
+        &state,
+        &account.id,
+        crate::account_security::Alert::KeyRelease,
+        &crate::account_security::platform(&headers),
+        Some("authenticator"),
+    )
+    .await;
     Ok(Json(
         json!({"challenge":challenge,"bundle":account.bundle,"revision":account.revision,"account":public(&account)}),
     ))

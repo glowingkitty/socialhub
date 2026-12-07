@@ -170,8 +170,14 @@ pub async fn consume(conn: &mut sqlx::PgConnection, verification_id: &str) -> Re
     Ok(())
 }
 
-/// A new login challenge for the account (single use, two minutes, at most 20 live).
-pub async fn login_challenge(conn: &mut sqlx::PgConnection, a: &Account) -> Result<Value> {
+/// A new login challenge for the account (single use, two minutes, at most 20 live). `via`
+/// names the key release that preceded it (`email_code`, `authenticator`): signing it in is a
+/// strong sign-in (docs/specs/account-security.md).
+pub async fn login_challenge(
+    conn: &mut sqlx::PgConnection,
+    a: &Account,
+    via: Option<&str>,
+) -> Result<Value> {
     let count: i64 = sqlx::query_scalar(
         "SELECT count(*) FROM challenges WHERE account_id=$1 AND NOT used AND expires_at>now()",
     )
@@ -183,7 +189,10 @@ pub async fn login_challenge(conn: &mut sqlx::PgConnection, a: &Account) -> Resu
     }
     let id = uid();
     let expiry = chrono::Utc::now() + chrono::Duration::minutes(2);
-    let payload = json!({"v":1,"purpose":"login","account_id":a.id,"challenge_id":id,"nonce":random_token(),"expires_at":expiry.timestamp()});
+    let mut payload = json!({"v":1,"purpose":"login","account_id":a.id,"challenge_id":id,"nonce":random_token(),"expires_at":expiry.timestamp()});
+    if let Some(via) = via {
+        payload["via"] = json!(via);
+    }
     sqlx::query(
         "INSERT INTO challenges(id,account_id,payload,expires_at,used)VALUES($1,$2,$3,$4,false)",
     )
@@ -244,10 +253,18 @@ async fn key_material(
     consume(&mut tx, &d.verification_id).await?;
     // The code proves control of the address, so saying "no account" leaks nothing new.
     let a = account.ok_or_else(|| ApiError::new(404, "account_not_found"))?;
-    let challenge = login_challenge(&mut tx, &a).await?;
+    let challenge = login_challenge(&mut tx, &a, Some("email_code")).await?;
     audit(&mut tx, &a.id, "email_code", "released", &h).await?;
     tx.commit().await?;
     succeed(&s, &email_key(&email)).await?;
+    crate::account_security::alert(
+        &s,
+        &a.id,
+        crate::account_security::Alert::KeyRelease,
+        &crate::account_security::platform(&h),
+        Some("email_code"),
+    )
+    .await;
     Ok(Json(
         json!({"challenge":challenge,"bundle":a.bundle,"revision":a.revision,"account":public(&a)}),
     ))

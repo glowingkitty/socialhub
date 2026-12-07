@@ -95,8 +95,13 @@ impl<T: Transport> Client<T> {
         local_password: &str,
     ) -> Result<Value> {
         crate::recovery::check_password(local_password)?;
-        self.accept_pairing(&pairing.id, &pairing.keys, approval, local_password)
-            .context("pairing_failed")
+        // The sign-in that finishes the link proves it (docs/specs/account-security.md).
+        self.pair_proof = Some((pairing.id.clone(), pairing.poll_token.clone()));
+        let result = self
+            .accept_pairing(&pairing.id, &pairing.keys, approval, local_password)
+            .context("pairing_failed");
+        self.pair_proof = None;
+        result
     }
 
     /// After the journal is attached and the device published: close the pairing request.

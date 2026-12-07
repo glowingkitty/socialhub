@@ -81,6 +81,9 @@ pub struct Session<T: Transport + Clone> {
     /// Sizes of an own-device refill collected until its `full` size arrives
     /// (`(to_device@chat/message/index, part)` → plaintext).
     refill_parts: BTreeMap<(String, String), Vec<u8>>,
+    /// What this installation is for the device list (`web`, `iphone`, `ipad`, `mac`,
+    /// `watch`): set on every client this session makes (docs/specs/account-security.md).
+    device_platform: String,
 }
 
 /// Replace the manifests (with keys) of every post in a page by plain descriptors and keep
@@ -143,6 +146,7 @@ impl<T: Transport + Clone> Session<T> {
     pub fn new(api_url: &str, transport: T, clock: fn() -> u64) -> Result<Self> {
         let mut client = Client::new(api_url, transport.clone())?;
         client.wall_clock = clock;
+        client.device_platform = "web".into();
         Ok(Self {
             api_url: api_url.into(),
             transport,
@@ -159,6 +163,7 @@ impl<T: Transport + Clone> Session<T> {
             post_media: BTreeMap::new(),
             shared_links: BTreeMap::new(),
             refill_parts: BTreeMap::new(),
+            device_platform: "web".into(),
         })
     }
     /// The platform guests register with (see `platform`).
@@ -174,6 +179,7 @@ impl<T: Transport + Clone> Session<T> {
         );
         let mut client = Client::restore(record, None, Some(master), self.transport.clone())?;
         client.wall_clock = self.clock;
+        client.device_platform = self.device_platform.clone();
         client.journal = Some(Box::new(self.journal.clone()));
         self.client = client;
         self.signed_in = true;
@@ -216,6 +222,7 @@ impl<T: Transport + Clone> Session<T> {
         ensure!(!self.client.is_anonymous(), "guest_data_requires_signup");
         let mut client = Client::new(&self.api_url, self.transport.clone())?;
         client.wall_clock = self.clock;
+        client.device_platform = self.device_platform.clone();
         self.client = client;
         self.signed_in = false;
         self.pairing = None;
@@ -254,8 +261,12 @@ impl<T: Transport + Clone> Session<T> {
         };
         // This identity was deleted (here or on another device): forget it. The platform sees
         // `account_deleted` and wipes its own storage.
+        // This device was signed out remotely (or can't renew without a strong sign-in): the
+        // same, the platform clears it and shows sign-in.
         if let Err(e) = &result {
-            if socialhub_client_core::privacy::is_account_deleted(e) {
+            if socialhub_client_core::privacy::is_account_deleted(e)
+                || socialhub_client_core::account_security::is_device_signed_out(e)
+            {
                 let _ = self.fresh();
             }
         }
@@ -556,6 +567,52 @@ impl<T: Transport + Clone> Session<T> {
                 )?
             }
             "me" => self.authed(|c| c.get("/me"))?,
+            // Account security (docs/specs/account-security.md).
+            "device_platform" => {
+                let platform = arg(args, "platform")?;
+                anyhow::ensure!(
+                    matches!(platform, "web" | "iphone" | "ipad" | "mac" | "watch"),
+                    "invalid_platform"
+                );
+                self.device_platform = platform.to_owned();
+                self.client.device_platform = platform.to_owned();
+                json!({})
+            }
+            "security_devices" => self.authed(|c| c.security_devices())?,
+            "security_device_sign_out" => {
+                let id = arg(args, "id")?.to_owned();
+                self.authed(|c| c.sign_out_device(&id))?
+            }
+            "security_sign_out_others" => self.authed(|c| c.sign_out_other_devices())?,
+            "security_reauth_options" => self.authed(|c| c.reauth_options())?,
+            "security_reauth_email_code" => self.authed(|c| c.reauth_email_code())?,
+            "security_reauth" => self.authed(|c| c.reauthenticate(args))?,
+            "change_password" => {
+                let password = arg(args, "password")?.to_owned();
+                self.authed(|c| c.change_password(&password))?
+            }
+            "recovery_status" => {
+                self.signed_in()?;
+                self.client.recovery_status()
+            }
+            "recovery_key_create" => {
+                json!({"recovery_key": self.authed(|c| c.create_recovery_key())?})
+            }
+            "recovery_key_remove" => {
+                self.authed(|c| c.remove_recovery_key())?;
+                self.client.recovery_status()
+            }
+            "app_lock_pin_hash" => {
+                socialhub_client_core::account_security::pin_hash(arg(args, "pin")?)?
+            }
+            "app_lock_pin_verify" => json!({"ok": socialhub_client_core::account_security::pin_verify(
+                arg(args, "pin")?,
+                arg(args, "salt")?,
+                arg(args, "hash")?,
+            )?}),
+            "app_lock_retry_delay" => json!({"seconds": socialhub_client_core::account_security::retry_delay(
+                args["failures"].as_u64().unwrap_or(0).min(u32::MAX as u64) as u32,
+            )}),
             // GDPR export (docs/specs/privacy.md): server data, decrypted here. Post media are
             // returned as handles for `post_media`.
             "export_server" => {

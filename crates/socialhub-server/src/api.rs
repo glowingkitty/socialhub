@@ -60,6 +60,9 @@ struct BundleUpdate {
     expected_revision: i32,
     bundle: Value,
     signature: String,
+    /// `"recovery"`: the recovery key was just used; the update must replace it.
+    #[serde(default)]
+    reason: Option<String>,
 }
 #[derive(Deserialize)]
 struct People {
@@ -591,7 +594,14 @@ async fn signup(
     let a=sqlx::query_as::<_,Account>("INSERT INTO accounts(id,email,username,bundle,auth_public_key,signing_public_key,receiving_public_key,synthetic,pq_identity)VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *").bind(string(&d.bundle,"account_id")?).bind(&email).bind(d.username).bind(&d.bundle).bind(string(&d.bundle,"auth_public_key")?).bind(string(&d.bundle,"signing_public_key")?).bind(string(&d.bundle,"receiving_public_key")?).bind(crate::test_accounts::at_creation(&s, &headers, Some(&email))).bind(d.bundle.get("pq").filter(|v| v.is_object())).fetch_one(&mut *tx).await?;
     // The email was just verified: the launch promo goes to the first signups.
     crate::quota::grant_launch_promo(&mut tx, &s, &a.id).await?;
-    let token = token_for(&mut tx, &a.id).await?;
+    let token = crate::account_security::issue(
+        &mut tx,
+        &a.id,
+        &headers,
+        crate::account_security::Login::Signup,
+    )
+    .await?
+    .token;
     tx.commit().await?;
     Ok(Json(
         json!({"token":token,"account":public(&a),"revision":a.revision}),
@@ -609,14 +619,19 @@ async fn challenge(State(s): State<AppState>, ApiJson(d): ApiJson<Email>) -> Res
         .await?
         .ok_or_else(|| ApiError::new(401, "authentication_required"))?;
     crate::key_release::check(&s, &crate::key_release::login_key(&a.id)).await?;
-    let challenge = crate::key_release::login_challenge(&mut *s.pool.acquire().await?, &a).await?;
+    let challenge =
+        crate::key_release::login_challenge(&mut *s.pool.acquire().await?, &a, None).await?;
     // Public keys only: the wrappers (password, passkey, recovery) and the encrypted vault are
     // released to a new device after an email code, a passkey or a pairing approval.
     Ok(Json(
         json!({"challenge":challenge,"bundle":crate::key_release::public_bundle(a.bundle.as_ref().ok_or_else(ApiError::unavailable)?),"revision":a.revision,"key_material":"verification_required"}),
     ))
 }
-async fn finish(State(s): State<AppState>, ApiJson(d): ApiJson<Finish>) -> Result<Json<Value>> {
+async fn finish(
+    State(s): State<AppState>,
+    h: HeaderMap,
+    ApiJson(d): ApiJson<Finish>,
+) -> Result<Json<Value>> {
     if d.signature.len() > 128 {
         return Err(ApiError::invalid("invalid_request"));
     }
@@ -649,14 +664,27 @@ async fn finish(State(s): State<AppState>, ApiJson(d): ApiJson<Finish>) -> Resul
         .bind(d.challenge_id)
         .execute(&mut *tx)
         .await?;
-    let token = token_for(&mut tx, &a.id).await?;
+    // A challenge from a key-material release (email or authenticator code) or a device link
+    // approved by a signed-in device is a strong sign-in; otherwise it renews with keys only.
+    let via = payload["via"].as_str().map(str::to_owned);
+    let paired = crate::pairing::approved_for(&mut tx, &a.id, &h).await?;
+    let login = match (via.as_deref(), paired) {
+        (Some(method), _) => crate::account_security::Login::Strong(method),
+        (None, true) => crate::account_security::Login::Strong("pairing"),
+        (None, false) => crate::account_security::Login::Renew,
+    };
+    let issued = crate::account_security::issue(&mut tx, &a.id, &h, login).await?;
     tx.commit().await?;
+    crate::account_security::issued(&s, &a.id, &issued).await;
     Ok(Json(
-        json!({"token":token,"account":public(&a),"revision":a.revision}),
+        json!({"token":issued.token,"account":public(&a),"revision":a.revision}),
     ))
 }
 async fn logout(State(s): State<AppState>, h: HeaderMap) -> Result<Json<Value>> {
-    current_device(&s, &h).await?;
+    let a = current_device(&s, &h).await?;
+    if !a.anonymous() {
+        crate::account_security::logout(&s, &h, &a.id).await?;
+    }
     let token = h["authorization"]
         .to_str()
         .unwrap_or("")
@@ -703,6 +731,24 @@ async fn bundle(
     if a.pq_identity.is_some() && a.pq_identity != pq {
         return Err(ApiError::new(409, "identity_migration_required"));
     }
+    let old = a.bundle.clone().unwrap_or(Value::Null);
+    let recovery = match d.reason.as_deref() {
+        None => false,
+        Some("recovery") => true,
+        Some(_) => return Err(ApiError::invalid("invalid_request")),
+    };
+    // A used recovery key is replaced in the same update (docs/specs/account-security.md).
+    if recovery
+        && (d.bundle["recovery_wrapper"].is_null()
+            || d.bundle["recovery_wrapper"] == old["recovery_wrapper"])
+    {
+        return Err(ApiError::invalid("recovery_key_rotation_required"));
+    }
+    // Credential changes need a recent re-authentication; adding the PQ identity doesn't.
+    if !crate::account_security::only_adds_pq(&old, &d.bundle) {
+        crate::account_security::require_recent(&s, &h).await?;
+    }
+    let alerts = crate::account_security::bundle_alerts(&old, &d.bundle, recovery);
     verify(
         &a.auth_public_key,
         &json!({"purpose":"bundle-update","account_id":a.id,"expected_revision":d.expected_revision,"bundle":d.bundle}),
@@ -729,6 +775,10 @@ async fn bundle(
             .await?;
     }
     tx.commit().await?;
+    let platform = crate::account_security::platform(&h);
+    for alert in alerts {
+        crate::account_security::alert(&s, &a.id, alert, &platform, None).await;
+    }
     Ok(Json(json!({"revision":a.revision+1})))
 }
 async fn history(

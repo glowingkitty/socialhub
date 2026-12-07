@@ -8,6 +8,7 @@ use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 
 pub mod about_story;
+pub mod account_security;
 pub mod anonymous;
 pub mod audience;
 pub mod avatar;
@@ -232,6 +233,12 @@ pub struct Client<T: Transport> {
     pub(crate) audiences_checked: bool,
     /// Whether this process already ran the once-per-start device heal (`heal_device`).
     pub(crate) device_healed: bool,
+    /// What this installation is, sent as `X-SocialHub-Platform` (`web`, `iphone`, `ipad`,
+    /// `mac`, `watch`, `cli`, `tui`; empty: not sent). docs/specs/account-security.md.
+    pub device_platform: String,
+    /// A device link approved by a signed-in device (`pair id`, `poll token`): sent with the
+    /// sign-in that finishes the link, so the server counts it as a strong sign-in.
+    pub(crate) pair_proof: Option<(String, String)>,
 }
 impl<T: Transport> Client<T> {
     pub fn new(api_url: &str, transport: T) -> Result<Self> {
@@ -279,6 +286,8 @@ impl<T: Transport> Client<T> {
             poisoned: false,
             audiences_checked: false,
             device_healed: false,
+            device_platform: String::new(),
+            pair_proof: None,
         })
     }
     fn healthy(&self) -> Result<()> {
@@ -360,6 +369,13 @@ impl<T: Transport> Client<T> {
                 .headers
                 .insert("Authorization".into(), format!("Bearer {token}"));
         }
+        self.device_headers(&mut request.headers);
+        if request.path == "/auth/finish" {
+            if let Some((id, token)) = &self.pair_proof {
+                request.headers.insert("X-Pair-Id".into(), id.clone());
+                request.headers.insert("X-Pair-Token".into(), token.clone());
+            }
+        }
         let response = self.transport.request(request)?;
         if response.status >= 400 {
             let detail = response
@@ -381,6 +397,11 @@ impl<T: Transport> Client<T> {
                 r.headers
                     .insert("Authorization".into(), format!("Bearer {token}"));
             }
+        }
+        let mut device = BTreeMap::new();
+        self.device_headers(&mut device);
+        for r in &mut requests {
+            r.headers.extend(device.clone());
         }
         let mut out = Vec::with_capacity(requests.len());
         for response in self.transport.request_many(requests, PARALLEL_TRANSFERS) {

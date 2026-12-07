@@ -96,9 +96,10 @@ Open before production (not fixed here; each needs a design or product decision)
    secret-management decision as item 3.
 3. **Email-code verifier** is `SHA-256(id‖code)`. A database leak lets someone brute-force the
    live codes. Use an HMAC with a server secret (needs a secret-management decision for staging).
-4. **Sessions and devices.** No device list or revocation, and tokens are not bound to a device.
-   The device-revocation design is in the security spec (it rotates the archive key); it is
-   planned for the web Security settings.
+4. **Sessions and devices: implemented 2026-12-07** (docs/specs/account-security.md). Sessions
+   belong to a device; Settings > Security lists devices and signs one or all others out, and
+   after a remote sign-out a copied vault can no longer renew with its keys alone. Still open:
+   rotating the archive key, audience keys and master after a sign-out (follow-up in that spec).
 5. **OTP second factor** for password-only users (confirmed direction, not designed).
 
 ## What happens when the password is forgotten
@@ -110,7 +111,9 @@ Open before production (not fixed here; each needs a design or product decision)
 | No device, no passkey, **recovery key saved** | `socialhub recover EMAIL` on a fresh device: after the email code, the recovery key unwraps the master, the device signs in with the account's own key and sets a new password. Contacts, posts, grants and the 30-day chat archive are restored. Old devices must log in again. |
 | Nothing left (no device, passkey or recovery key) | The data is end-to-end encrypted and **cannot be recovered**. An email-verified *account reset* (new master, empty contact book and archive, same username/email, peers see an identity change) is **not implemented** and needs a decision. |
 
-The recovery key stays valid after use; `recovery-key create` replaces it. Removing it
+A used recovery key is replaced at once (2026-12-07): the recovery sets the new password and a
+new recovery key in one update, shows the new key once, and the old one stops working. The
+server refuses a recovery update that keeps the old key, and emails the owner. `recovery-key create` also replaces it. Removing it
 (`recovery-key remove`) disables that route. Anyone holding both the recovery key and the
 email address can unlock the account, so it must be stored offline.
 
@@ -139,7 +142,7 @@ passkey or a pairing approval (implemented 2026-11-23).
   (item 4), and with which waiting period (e.g. 72 hours) and notification? *Not implemented.*
 - (d) **Second factor scope:** a TOTP/OTP factor for password-only users: required for every
   login, only on new devices (the email code already covers that), or optional?
-- Smaller follow-ups: email the owner when key material is released to a new device; HMAC
+- Smaller follow-ups: HMAC
   for code verifiers and an enumeration decoy (findings 2–3, both need a server secret);
   IP-based limits once a trusted proxy header exists.
 

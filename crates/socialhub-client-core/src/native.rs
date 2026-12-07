@@ -142,7 +142,9 @@ fn send(http: &reqwest::blocking::Client, base: &str, request: Request) -> Resul
 }
 impl Client<NativeTransport> {
     pub fn native(api_url: &str) -> Result<Self> {
-        Self::new(api_url, NativeTransport::new(api_url)?)
+        let mut client = Self::new(api_url, NativeTransport::new(api_url)?)?;
+        client.device_platform = "cli".into();
+        Ok(client)
     }
 }
 
@@ -242,6 +244,7 @@ impl SessionGuard {
         ensure!(metadata.len() <= 64 * 1024 * 1024, "journal_too_large");
         let record: Value = serde_json::from_slice(&fs::read(self.path())?)?;
         let mut client = Client::from_record(&record, password, transport)?;
+        client.device_platform = "cli".into();
         self.attach(&mut client);
         Ok(client)
     }

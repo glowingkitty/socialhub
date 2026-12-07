@@ -1,4 +1,5 @@
 pub mod about_story;
+pub mod account_security;
 pub mod ai_detect;
 pub mod ai_recheck;
 mod anonymous;
@@ -107,6 +108,7 @@ pub fn app(state: AppState) -> Router {
         .merge(passkeys::router())
         .merge(authenticator::router())
         .merge(privacy::router())
+        .merge(account_security::router())
         .fallback_service(
             tower_http::services::ServeDir::new(
                 std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web"),
@@ -127,6 +129,10 @@ pub fn app(state: AppState) -> Router {
                     axum::http::header::CONTENT_TYPE,
                     // A browser that links itself polls its pairing with this token.
                     axum::http::HeaderName::from_static("x-pair-token"),
+                    axum::http::HeaderName::from_static("x-pair-id"),
+                    // The signed-in device (docs/specs/account-security.md).
+                    axum::http::HeaderName::from_static("x-socialhub-device"),
+                    axum::http::HeaderName::from_static("x-socialhub-platform"),
                     // Test runs mark the accounts they create (docs/specs/test-accounts.md).
                     axum::http::HeaderName::from_static(crate::test_accounts::TEST_ACCOUNT_HEADER),
                 ]),
