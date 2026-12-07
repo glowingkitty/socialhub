@@ -16,7 +16,7 @@ extension LiveSession {
         guard let token = result["token"].text, let fingerprint = result["fingerprint"].text else {
             throw CoreError("invalid_invite_link")
         }
-        let link = InviteLink(token: token, fingerprint: fingerprint, name: result["name"].text ?? ownPrivateName ?? "", forContact: true)
+        let link = InviteLink(token: token, fingerprint: fingerprint, forContact: true)
         return InviteLinks.url(link, origin: ShareLinks.liveOrigin)
     }
 

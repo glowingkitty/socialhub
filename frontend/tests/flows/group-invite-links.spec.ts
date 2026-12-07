@@ -30,7 +30,8 @@ test('an admin makes, limits, resets and turns off the invite link', async ({ pa
   const url = view.getByTestId('group-invite-url');
   await expect(url).toHaveText(/\/g\/[A-Za-z0-9_-]{43}#k=[A-Za-z0-9_-]{43}$/);
   await expect(view.getByRole('img', { name: 'QR code to join Board games' })).toBeVisible();
-  await expect(view.getByText(/Expires in 6 days|Expires in 7 days/)).toBeVisible();
+  await expect(view.getByText(/Expires in (29|30) days/)).toBeVisible();
+  await expect(view.getByRole('radiogroup', { name: 'Link works for' }).getByRole('radio', { name: '30 days', exact: true })).toBeChecked();
   const first = await url.textContent();
 
   await view.getByRole('radiogroup', { name: 'People who can join' }).getByRole('radio', { name: 'Up to 10', exact: true }).click();

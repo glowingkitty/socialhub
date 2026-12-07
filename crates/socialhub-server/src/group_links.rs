@@ -258,7 +258,7 @@ struct LinkWrite {
     version: i32,
     token_hash: String,
     preview: Value,
-    /// Days until the link stops working; 0 = never. Omitted: unchanged (a new link: 7 days).
+    /// Days until the link stops working; 0 = never. Omitted: unchanged (a new link: 30 days).
     #[serde(default)]
     expires_in_days: Option<i64>,
     /// Most people who can join through it; 0 = no limit. Omitted: unchanged (new: no limit).

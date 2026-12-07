@@ -153,10 +153,22 @@ async fn create_contact_invite(
 
 async fn inspect_contact_invite(
     State(s): State<AppState>,
+    ip: ClientIp,
     h: HeaderMap,
     ApiJson(input): ApiJson<Inspect>,
 ) -> Result<Json<Value>> {
     let actor = requester(&s, &h).await?;
+    let window = &s.settings.limits.lookups.contact_invite_inspects;
+    limits::check_actor(
+        &s,
+        &actor,
+        &ip,
+        "contact-invite-inspect",
+        window,
+        window,
+        "rate_limited",
+    )
+    .await?;
     if !valid_token(&input.token) {
         return Err(ApiError::new(404, "invite_link_unavailable"));
     }
@@ -183,6 +195,17 @@ async fn redeem_contact_invite(
     ApiJson(input): ApiJson<LinkRequest>,
 ) -> Result<Json<Value>> {
     let actor = requester(&s, &h).await?;
+    let window = &s.settings.limits.lookups.contact_invite_inspects;
+    limits::check_actor(
+        &s,
+        &actor,
+        &ip,
+        "contact-invite-redeem",
+        window,
+        window,
+        "rate_limited",
+    )
+    .await?;
     if !valid_token(&input.token) || !valid_intro(&input.intro) {
         return Err(ApiError::invalid("invalid_intro"));
     }

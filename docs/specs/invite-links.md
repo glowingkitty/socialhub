@@ -31,8 +31,15 @@ is now the **profile link** (`/u/<id>#c=<code>&f=<fingerprint>`, [profile links]
 it opens the public profile straight away and anyone with it, guests included, can message at
 once. The code is derived like the old token (same domain string), so old `/i/<token>` links open
 the same profile. Requests made through the old link before then still show in People ("Through
-your invite link") and can be accepted or rejected. Contact invites (`/i/<token>#…&a=1`, single
-use, for a saved contact) are unchanged.
+your invite link") and can be accepted or rejected. Contact invites (`/i/<token>#f=<fingerprint>&a=1`,
+single use, for a saved contact, valid 7 days) stay.
+
+**No name in the link** (owner, 6 Dec 2026): a contact invite carries the token and the inviter's
+identity fingerprint only. It used to carry the private name (`n=`), so anyone a link was forwarded
+to learned it. Now the sheet says "You’re invited to SocialHub" / "Create an account to connect with
+the person who sent you this invite." and, once connected, "Their name and photo are in People now."
+(the name arrives with the sealed introduction and the peer card). `n=` in older links is ignored.
+Web `lib/invite-link.ts` and `InviteSheet.tsx`, Apple `InviteLinks.swift` and `InviteSheet.swift`.
 
 ## Requests and their introduction
 
@@ -45,7 +52,10 @@ use, for a saved contact) are unchanged.
   and the usual routing metadata. It never sees the name or photo.
 - Link and QR requests need no paid plan.
 - Rate limits: the requester's own `connection_requests` limit; contact invites per account
-  `contact_invites` (10/min, 60/h, 200/day).
+  `contact_invites` (10/min, 60/h, 200/day); opening one (`POST /contact-invites/inspect`)
+  `lookups.contact_invite_inspects` (10/min, 60/h, 200/day per account, guests also per address);
+  QR code inspects `lookups.code_inspects` (30/min, 300/h, 1000/day). See
+  [rate limits](rate-limits.md).
 
 ## People: "These people say you've met"
 

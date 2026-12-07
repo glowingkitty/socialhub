@@ -15,38 +15,38 @@ final class InviteLinksTests: XCTestCase {
     // MARK: Link format
 
     func testContactInviteBuildAndParseRoundTrip() throws {
-        let link = InviteLink(token: token, fingerprint: fingerprint, name: "Ari B & Co", forContact: true)
+        let link = InviteLink(token: token, fingerprint: fingerprint, forContact: true)
         let url = InviteLinks.url(link, origin: "https://socialhub.glowingkitty.com/")
-        XCTAssertEqual(url, "https://socialhub.glowingkitty.com/i/\(token)#f=\(fingerprint)&n=Ari+B+%26+Co&a=1")
+        // No private name in the link (owner, 6 Dec 2026).
+        XCTAssertEqual(url, "https://socialhub.glowingkitty.com/i/\(token)#f=\(fingerprint)&a=1")
         XCTAssertEqual(InviteLinks.parse(url), link)
+        // A name in an older link is ignored.
+        XCTAssertEqual(InviteLinks.parse("https://socialhub.glowingkitty.com/i/\(token)#f=\(fingerprint)&n=Ari&a=1"), link)
         // Without `a=1` it is a (personal) profile link now, not a contact invite.
         XCTAssertNil(InviteLinks.parse("https://socialhub.glowingkitty.com/i/\(token)#f=\(fingerprint)&n=Ari"))
         XCTAssertEqual(InviteLinks.formEncode("Zoë*-._ /"), "Zo%C3%AB*-._+%2F")
     }
 
     func testParseMirrorsTheWeb() {
-        XCTAssertEqual(InviteLinks.parse(path: "/i/\(token)/", fragment: "f=\(fingerprint)&a=1")?.name, "")
+        XCTAssertEqual(InviteLinks.parse(path: "/i/\(token)/", fragment: "f=\(fingerprint)&a=1")?.token, token)
         XCTAssertNil(InviteLinks.parse(path: "/i/\(token)", fragment: "a=1"), "no fingerprint")
         XCTAssertNil(InviteLinks.parse(path: "/i/\(token)", fragment: "f=\(fingerprint.uppercased())&a=1"), "lower-case hex only")
         XCTAssertNil(InviteLinks.parse(path: "/i/short", fragment: "f=\(fingerprint)&a=1"))
         XCTAssertNil(InviteLinks.parse(path: "/i/\(token)/x", fragment: "f=\(fingerprint)&a=1"))
-        let long = String(repeating: "x", count: 70)
-        XCTAssertEqual(InviteLinks.parse(path: "/i/\(token)", fragment: "#f=\(fingerprint)&n=%20Ari%0A%01+&a=1")?.name, "Ari")
-        XCTAssertEqual(InviteLinks.parse(path: "/i/\(token)", fragment: "f=\(fingerprint)&n=\(long)&a=1")?.name.count, 60)
+        XCTAssertEqual(InviteLinks.parse(path: "/i/\(token)", fragment: "#f=\(fingerprint)&n=%20Ari%0A%01+&a=1")?.fingerprint, fingerprint)
         XCTAssertNil(InviteLinks.parse("https://example.org/i/\(token)#f=\(fingerprint)&a=1"))
         XCTAssertNotNil(InviteLinks.parse("https://socialhub-ui-demo.vercel.app/i/\(token)#f=\(fingerprint)&a=1"))
     }
 
     func testContactInviteCopy() {
-        XCTAssertEqual(InviteLinks.invited("Ari"), "Ari invited you to SocialHub")
-        XCTAssertEqual(InviteLinks.invited(""), "Someone invited you to SocialHub")
-        XCTAssertEqual(InviteLinks.signUp("Ari"), "Create an account to connect with Ari.")
-        XCTAssertEqual(InviteLinks.connected(""), "You and them are connected.")
-        XCTAssertEqual(InviteLinks.errorMessage(code: "404: invite_link_unavailable", name: "Ari"),
-                       "This invite has been used or has expired. Ask Ari for a new one, or scan their code when you meet.")
-        XCTAssertEqual(InviteLinks.errorMessage(code: "verification_failed", name: "Ari"),
+        XCTAssertEqual(InviteLinks.invited, "You’re invited to SocialHub")
+        XCTAssertEqual(InviteLinks.signUp, "Create an account to connect with the person who sent you this invite.")
+        XCTAssertEqual(InviteLinks.connected, "Their name and photo are in People now.")
+        XCTAssertEqual(InviteLinks.errorMessage(code: "404: invite_link_unavailable"),
+                       "This invite has been used or has expired. Ask for a new one, or scan their code when you meet.")
+        XCTAssertEqual(InviteLinks.errorMessage(code: "verification_failed"),
                        "This invite doesn’t match the person it names. Ask them to send it again.")
-        XCTAssertNil(InviteLinks.errorMessage(code: "transport_failed", name: "Ari"))
+        XCTAssertNil(InviteLinks.errorMessage(code: "transport_failed"))
     }
 
     // MARK: Request cards

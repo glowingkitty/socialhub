@@ -42,7 +42,7 @@ final class GroupInvitesTests: XCTestCase {
         link.active = false
         XCTAssertEqual(GroupInvites.metaLine(link, now: now), "This link has stopped working · 1 person joined of 10")
 
-        XCTAssertEqual(GroupInvites.expiryChoice(nil, now: now), 7)
+        XCTAssertEqual(GroupInvites.expiryChoice(nil, now: now), 30, "30 days for a new link")
         XCTAssertEqual(GroupInvites.expiryChoice(link, now: now), 7)
         link.expiresAt = iso(25)
         XCTAssertEqual(GroupInvites.expiryChoice(link, now: now), 30)
@@ -88,7 +88,7 @@ final class GroupInvitesTests: XCTestCase {
         XCTAssertNil(try s.groupLink(id))
         let first = try s.createGroupLink(id, now: now)
         XCTAssertEqual(first.version, 1)
-        XCTAssertEqual(GroupInvites.expiryText(first.expiresAt, now: now), "Expires in 6 days")
+        XCTAssertEqual(GroupInvites.expiryText(first.expiresAt, now: now), "Expires in 29 days", "30 days by default")
         XCTAssertEqual(try s.createGroupLink(id, now: now).token, first.token)
         XCTAssertEqual(try s.updateGroupLink(id, maxJoins: 10, now: now).maxJoins, 10)
         XCTAssertNil(try s.updateGroupLink(id, expiresInDays: 0, now: now).expiresAt)

@@ -85,7 +85,7 @@ impl<T: Transport> Client<T> {
     /// Create the link, or with `reset` replace it (the old one and its open requests stop
     /// working at once). `photo`: a small JPEG for the preview (≤48 KiB); `None` keeps none.
     /// `expires_in_days` 0 = never, `max_joins` 0 = no limit; `None` keeps the current setting
-    /// (a new link: 7 days, no limit). Admins.
+    /// (a new link: 30 days, no limit). Admins.
     pub fn group_link_create(
         &mut self,
         chat: &str,

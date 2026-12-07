@@ -3069,6 +3069,19 @@ demo answers locally. Parity pass against web `RemovalRequestForm.tsx`, `ReportD
 - Web only (allowed): the public page `/removal-request` (URL routing); Apple shows its address.
 - Platform: radio and checkbox marks are custom rows; the privacy policy link opens the legal sheet.
 
+## Invite links without the private name, group links for 30 days (6 Dec 2026)
+
+Misuse fix 9 (owner): a contact invite link no longer carries the sender's private name (`n=` is
+neither written nor read; links made before still open, the name in them is ignored). The invite
+sheet says "You’re invited to SocialHub" and, after connecting, "Their name and photo are in
+People now"; the name arrives only with the sealed introduction. Group invite links default to
+30 days (`GroupInviteLinks.defaultExpiryDays`), "Never" stays a choice. Same as web
+(`frontend/src/lib/invite-link.ts`, `InviteSheet.tsx`, `group-invite.ts`). Kit tests
+`InviteLinksTests`, `GroupInvitesTests` and `InviteLinksUITests` updated; written but unrun.
+Live UI tests send `SOCIALHUB_TEST_ACCOUNT_SECRET` from the runner environment
+(`TEST_RUNNER_SOCIALHUB_TEST_ACCOUNT_SECRET`) as the test-account marker, else `1`.
+Parity: no differences.
+
 ## Pending web changes
 
 - Apple Watch (5 Dec 2026): events and spaces created on the watch are local only; send them

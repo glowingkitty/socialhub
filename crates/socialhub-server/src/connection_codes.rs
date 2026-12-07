@@ -228,10 +228,22 @@ pub(crate) async fn check_without_use(
 
 async fn inspect(
     State(s): State<AppState>,
+    ip: ClientIp,
     h: HeaderMap,
     ApiJson(code): ApiJson<Code>,
 ) -> Result<Json<Value>> {
     let actor = current_device(&s, &h).await?;
+    let window = &s.settings.limits.lookups.code_inspects;
+    limits::check_actor(
+        &s,
+        &actor,
+        &ip,
+        "code-inspect",
+        window,
+        window,
+        "rate_limited",
+    )
+    .await?;
     let token = Token::parse(&code.token, &actor.id)?;
     let mut conn = s.pool.acquire().await?;
     let code = token.load(&mut conn, false).await?;

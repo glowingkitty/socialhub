@@ -1,5 +1,5 @@
 // Contact invite links and connection requests (docs/specs/invite-links.md): the contact invite
-// format `<web>/i/<token>#f=<fingerprint>&n=<private name>&a=1` (build and parse; personal links
+// format `<web>/i/<token>#f=<fingerprint>&a=1` (build and parse; no name; personal links
 // are profile links now, ProfileLinks.swift), what a failed link means, the "These people say you've met" cards (swipe decision, tilt, lean,
 // wording), the demo's requesters, and the share screen's height-driven sizes. Pure logic; the
 // app draws it (Features/People/RequestCardsView.swift, Features/Profile/ShareProfileScreen.swift,
@@ -11,25 +11,22 @@
 // frontend/src/lib/demo-requests.ts
 import Foundation
 
-/// A received invite link: the token names the owner's current link (the server knows only its
-/// hash); the fingerprint pins the owner's identity; the name is how they introduce themselves.
+/// A received invite link: the token names the invite (the server knows only its hash); the
+/// fingerprint pins the owner's identity. No name (owner, 6 Dec 2026): a forwarded link shows
+/// nobody's name, and the invitee sees it only after connecting. `n=` in older links is ignored.
 public struct InviteLink: Equatable, Hashable, Sendable {
     public var token: String
     public var fingerprint: String
-    /// The owner's private name from the link (may be empty).
-    public var name: String
     public var forContact: Bool
-    public init(token: String, fingerprint: String, name: String, forContact: Bool = false) {
-        self.token = token; self.fingerprint = fingerprint; self.name = name; self.forContact = forContact
+    public init(token: String, fingerprint: String, forContact: Bool = false) {
+        self.token = token; self.fingerprint = fingerprint; self.forContact = forContact
     }
 }
 
-/// Contact invites (`/i/<token>#f=<fingerprint>&n=<name>&a=1`; docs/specs/invite-links.md): a
+/// Contact invites (`/i/<token>#f=<fingerprint>&a=1`; docs/specs/invite-links.md): a
 /// link made for one saved contact; opening it while signed in connects you. Personal links
 /// without `a=1` are profile links now (ProfileLinks.swift). Web: frontend/src/lib/invite-link.ts.
 public enum InviteLinks {
-    public static let maxName = 60
-
     static let tokenCharacters = Set("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_-")
     static let hexCharacters = Set("0123456789abcdef")
 
@@ -43,7 +40,7 @@ public enum InviteLinks {
               value("a", in: fragment) == "1" else { return nil }
         let fingerprint = value("f", in: fragment) ?? ""
         guard isFingerprint(fingerprint) else { return nil }
-        return InviteLink(token: parts[2], fingerprint: fingerprint, name: cleanName(value("n", in: fragment) ?? ""), forContact: true)
+        return InviteLink(token: parts[2], fingerprint: fingerprint, forContact: true)
     }
 
     public static func parse(_ url: URL) -> InviteLink? {
@@ -54,12 +51,6 @@ public enum InviteLinks {
 
     public static func parse(_ text: String) -> InviteLink? {
         URL(string: text.trimmingCharacters(in: .whitespacesAndNewlines)).flatMap { parse($0) }
-    }
-
-    static func cleanName(_ name: String) -> String {
-        let scalars = name.unicodeScalars.filter { !($0.value < 0x20 || $0.value == 0x7f) }
-        let trimmed = String(String.UnicodeScalarView(scalars)).trimmingCharacters(in: .whitespacesAndNewlines)
-        return String(trimmed.prefix(maxName))
     }
 
     static func value(_ name: String, in fragment: String?) -> String? {
@@ -88,25 +79,22 @@ public enum InviteLinks {
     public static func url(_ link: InviteLink, origin: String) -> String {
         let base = origin.hasSuffix("/") ? String(origin.dropLast()) : origin
         var fragment = "f=" + formEncode(link.fingerprint)
-        let name = link.name.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !name.isEmpty { fragment += "&n=" + formEncode(name) }
         if link.forContact { fragment += "&a=1" }
         return "\(base)/i/\(link.token)#\(fragment)"
     }
 
     public static let demoOrigin = "https://socialhub.example"
 
-    /// The contact invite sheet (web InviteSheet).
-    public static func invited(_ name: String) -> String { "\(name.isEmpty ? "Someone" : name) invited you to SocialHub" }
-    public static func signUp(_ name: String) -> String { "Create an account to connect with \(name.isEmpty ? "them" : name)." }
-    public static func connected(_ name: String) -> String { "You and \(name.isEmpty ? "them" : name) are connected." }
+    /// The contact invite sheet (web InviteSheet `INVITE_COPY`). The link names nobody.
+    public static let invited = "You’re invited to SocialHub"
+    public static let signUp = "Create an account to connect with the person who sent you this invite."
+    public static let connected = "Their name and photo are in People now."
     public static let checking = "Checking the invite…"
 
     /// What a failed contact invite means for the visitor (web `inviteError`).
-    public static func errorMessage(code: String, name: String) -> String? {
-        let who = name.isEmpty ? "them" : name
+    public static func errorMessage(code: String) -> String? {
         if code.contains("invite_link_unavailable") || code.contains("contact_invite") {
-            return "This invite has been used or has expired. Ask \(who) for a new one, or scan their code when you meet."
+            return "This invite has been used or has expired. Ask for a new one, or scan their code when you meet."
         }
         if code.contains("verification_failed") || code.contains("identity_changed") {
             return "This invite doesn’t match the person it names. Ask them to send it again."

@@ -34,7 +34,7 @@ Apple: `GroupInviteLinkView.swift`, `GroupJoinSheet.swift`. Tests:
 - **Admins**: "Invite people" (top of the chat) or Group info → "Invite via link" shows the link and its QR code, Share link (share
   sheet, else copy) and Copy link, "Expires in N days · M people joined (of max)", three choices
   ("Who can join": **Approve each person who joins** (default) or Anyone with the link can join;
-  "Link works for": 1 day, **7 days** (default), 30 days, Never; "People who can join": no
+  "Link works for": 1 day, 7 days, **30 days** (default; owner, 6 Dec 2026), Never; "People who can join": no
   limit, 10, 25, 50, 100), **Reset link** (a new link; the old one stops at once) and **Turn off
   link** (stops at once; "Make invite link" starts again). Both ask for confirmation.
 - **Opening the link** (web or app, `/g/*` is a universal link): the group's chat, blurred, with

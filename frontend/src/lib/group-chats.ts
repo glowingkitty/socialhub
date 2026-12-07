@@ -20,7 +20,7 @@ import { avatarPlaceholder, avatarSrc } from "./media";
 import { photoUrl, putPhoto } from "./photo-store";
 import { isDemoFiller } from "./demo-filler";
 import type { Conversation, GroupEvent, Message, Person } from "./types";
-import type { GroupInvite, GroupInviteLink } from "./group-invite";
+import { DEFAULT_EXPIRY_DAYS, type GroupInvite, type GroupInviteLink } from "./group-invite";
 
 export const GROUP_NAME_MAX = 60;
 /** Members of one group, you included (server: `limits.group_members`). */
@@ -253,7 +253,7 @@ export const demoGroups: GroupBackend = {
     demoAdmin(chat);
     const old = chat.group!.inviteLink;
     if (old && !options.reset) return demoGroups.updateInviteLink(chatId, options);
-    const days = options.expiresInDays ?? (old ? daysLeft(old) : 7);
+    const days = options.expiresInDays ?? (old ? daysLeft(old) : DEFAULT_EXPIRY_DAYS);
     const link: GroupInviteLink = {
       token: randomToken(), key: randomToken(), version: (old?.version ?? 0) + 1,
       expiresAt: days ? new Date(Date.now() + days * 86_400_000).toISOString() : null,

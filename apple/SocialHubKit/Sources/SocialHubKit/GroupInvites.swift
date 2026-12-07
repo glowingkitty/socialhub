@@ -144,20 +144,21 @@ public enum GroupInvites {
         public var days: Int
         public var label: String
     }
-    /// 7 days is the default for a new link (web `EXPIRY_CHOICES`).
+    /// Expiry choices (web `EXPIRY_CHOICES`).
     public static let expiryChoices: [ExpiryChoice] = [
         ExpiryChoice(days: 1, label: "1 day"),
         ExpiryChoice(days: 7, label: "7 days"),
         ExpiryChoice(days: 30, label: "30 days"),
         ExpiryChoice(days: 0, label: "Never"),
     ]
-    public static let defaultExpiryDays = 7
+    /// A new link works for 30 days (owner, 6 Dec 2026; web `DEFAULT_EXPIRY_DAYS`).
+    public static let defaultExpiryDays = 30
     /// Most-joins choices (0 = no limit; web `MAX_JOIN_CHOICES`).
     public static let maxJoinChoices = [0, 10, 25, 50, 100]
 
     public static func maxJoinLabel(_ value: Int) -> String { value == 0 ? "No limit" : "Up to \(value)" }
 
-    /// The expiry choice closest to a link's remaining time (7 days for a fresh link; web
+    /// The expiry choice closest to a link's remaining time (30 days for a fresh link; web
     /// GroupInviteLink `expiryChoice`).
     public static func expiryChoice(_ link: GroupInviteLink?, now: Date = Date()) -> Int {
         guard let link else { return defaultExpiryDays }
