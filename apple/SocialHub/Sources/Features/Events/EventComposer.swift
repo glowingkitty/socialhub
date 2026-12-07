@@ -73,8 +73,8 @@ struct EventComposer: View {
                 ItemHint(text: ItemCopy.externalHint)
             }
             interestsField
-            audienceField
             signupField
+            audienceField
             let status = ItemCopy.progress(stage)
             if !status.isEmpty {
                 Text(status).font(.lexend(14.4)).foregroundStyle(theme.ink).accessibilityIdentifier("item-status")

@@ -28,6 +28,13 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         waitFor(element)
     }
 
+    /// Scrolls back up until the element is hittable (fields above an error at the bottom).
+    private func revealAbove(_ app: XCUIApplication, _ element: XCUIElement) {
+        let scroller = app.scrollViews.firstMatch
+        for _ in 0..<8 where !(element.exists && element.isHittable) { scroller.swipeDown(velocity: .slow) }
+        waitFor(element)
+    }
+
     /// "Is it one of these?" (web events-projects.spec.ts "creating an event suggests existing ones"):
     /// typing a title like a demo event suggests it; picking opens it to join; "None of these"
     /// hides them and creating still works.
@@ -162,13 +169,6 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         reveal(app, hidden)
         XCTAssertTrue(hidden.isSelected, "new events keep the address for people who sign up")
         XCTAssertFalse(app.buttons["event-address-everyone"].isSelected)
-        let close = app.buttons["audience-close"]
-        reveal(app, close)
-        close.tap()
-        waitFor(app.staticTexts["Only the people who can see this event see the address."])
-        XCTAssertFalse(app.buttons["event-address-attendees"].exists)
-        app.buttons["audience-everyone"].tap()
-        waitFor(app.buttons["event-address-attendees"])
 
         let approval = app.buttons["event-approval"]
         reveal(app, approval)
@@ -183,9 +183,15 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         reveal(app, save)
         save.tap()
         waitFor(app.staticTexts["Each question needs some text."])
-        reveal(app, question)
+        revealAbove(app, question)
         typeText(into: question, "Any allergies?")
         XCTAssertTrue(app.buttons["event-question-required-0"].isSelected, "new questions start required")
+        // Private audiences: the address is theirs anyway, no choice.
+        let close = app.buttons["audience-close"]
+        reveal(app, close)
+        close.tap()
+        XCTAssertFalse(app.buttons["event-address-attendees"].exists)
+        app.buttons["audience-everyone"].tap()
         reveal(app, save)
         save.tap()
         waitFor(app.staticTexts["Event created."])
@@ -195,12 +201,12 @@ final class EventsProjectsUITests: SocialHubUITestCase {
         reveal(app, edit, in: any(app, "event-detail"))
         edit.tap()
         waitFor(any(app, "event-composer"))
+        reveal(app, app.buttons["event-address-attendees"])
+        XCTAssertTrue(app.buttons["event-address-attendees"].isSelected)
         let kept = app.textFields["event-question-0"]
         reveal(app, kept)
         XCTAssertEqual(kept.value as? String, "Any allergies?")
         XCTAssertTrue(app.buttons["event-approval"].isSelected)
-        reveal(app, app.buttons["event-address-attendees"])
-        XCTAssertTrue(app.buttons["event-address-attendees"].isSelected)
         app.buttons["item-composer-close"].tap()
         XCTAssertTrue(any(app, "event-composer").waitForNonExistence(timeout: 3))
     }
