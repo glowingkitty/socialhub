@@ -18,6 +18,12 @@ fn system(video_seats: usize, seats: usize) -> System {
         s.limits.calls.group_video = video_seats;
         s.limits.calls.group_audio = seats;
         s.limits.namespace = uuid::Uuid::new_v4().simple().to_string();
+        // Group names go through the moderation check (as in group_chats.rs).
+        s.moderation.provider = "mock".into();
+        s.moderation.admin_email = Some("admin@example.test".into());
+        s.ai_detection.provider = "mock".into();
+        s.csam.hash_providers = vec!["mock".into()];
+        s.csam.classifier = "mock".into();
     })
 }
 
