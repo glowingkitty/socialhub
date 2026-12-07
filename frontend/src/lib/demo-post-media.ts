@@ -417,7 +417,7 @@ export async function openCropSource(file: Blob, { check = true }: { check?: boo
 
 /**
  * A profile picture from its square crop, in the three sizes (docs/specs/profile-images.md
- * "Sizes"; lib/profile-picture-sizes.ts): small ≈160, medium ≈640 and large ≈2048 px squares,
+ * "Sizes"; lib/profile-picture-sizes.ts): small ≈160, medium ≈1024 and large ≈2048 px squares,
  * never upscaled. Drawn from the crop only and re-encoded as JPEG through a canvas, so nothing
  * outside the crop and no EXIF or location leaves the device.
  */

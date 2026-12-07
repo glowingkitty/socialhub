@@ -151,8 +151,9 @@ test('signup photos: rejections, a private and a public photo, edit profile and 
     await other.goto('/#people');
     const card = other.getByRole('button', { name: new RegExp(`^View ${a.username}'s profile`) }).first();
     await expect(card.locator('img.portrait')).toHaveAttribute('src', /^blob:/, { timeout: 60_000 });
-    // People cards show the medium size (docs/specs/profile-images.md "Sizes"): 640 px short edge.
-    await expect.poll(() => naturalWidth(card.locator('img.portrait')), { timeout: 60_000 }).toBe(640);
+    // People cards show the medium size (docs/specs/profile-images.md "Sizes"): ≈1024 px short
+    // edge, here the whole 800 px square crop (never upscaled).
+    await expect.poll(() => naturalWidth(card.locator('img.portrait')), { timeout: 60_000 }).toBe(800);
     await other.screenshot({ path: info.outputPath('connection-sees-photo.png') });
   } finally {
     await other.close();
@@ -253,7 +254,8 @@ test('three sizes: each place loads the size it needs, also after a reload', asy
   test.setTimeout(180_000);
   const a = account('sizes');
   await signUp(page, a);
-  // A 1600×2000 private photo: small 160×200, medium 640×800, large 1600×2000 (never upscaled).
+  // A 1600×2000 private photo, cropped to its 1600 px square: small 160, medium 1024, large 1600
+  // (never upscaled).
   await page.getByRole('button', { name: 'Your profile', exact: true }).click();
   const details = page.getByRole('region', { name: 'Profile details' });
   await details.getByRole('button', { name: 'Change profile pictures' }).click();
@@ -333,12 +335,13 @@ test('crop before upload: only the square crop is checked and stored, without EX
   await viewer.getByRole('button', { name: 'Use this photo' }).click();
   await expect(viewer.getByRole('status')).toContainText('Saved.', { timeout: 30_000 });
 
-  // The check saw exactly three squares of the crop (160, 640, 800: zoom 2 of the 1600 px
+  // The check saw exactly three squares of the crop (160, 800, 800: medium ≈1024 is never
+  // upscaled beyond the crop; zoom 2 of the 1600 px
   // square), without EXIF; no request carried the original or anything of its size.
   const checks = bodies.filter((b) => b.url === API_URL + '/images/check');
   expect(checks).toHaveLength(1);
   const variants = (JSON.parse(checks[0].body.toString()).variants as string[]).map((v) => Buffer.from(v, 'base64'));
-  expect(variants.map(jpegSize)).toEqual([{ width: 160, height: 160 }, { width: 640, height: 640 }, { width: 800, height: 800 }]);
+  expect(variants.map(jpegSize)).toEqual([{ width: 160, height: 160 }, { width: 800, height: 800 }, { width: 800, height: 800 }]);
   for (const v of variants) expect(v.includes(Buffer.from('TestCam')) || v.includes(Buffer.from('Exif\0'))).toBe(false);
   const probe = original.subarray(original.length - 4096, original.length - 2048);
   for (const { url, body } of bodies) {
@@ -374,9 +377,9 @@ test('crop before upload: only the square crop is checked and stored, without EX
       await page.getByRole('button', { name: 'Your profile', exact: true }).click();
     }
     const portrait = details.locator('img.portrait');
-    await expect.poll(() => naturalWidth(portrait), { timeout: 30_000 }).toBe(640);
+    await expect.poll(() => naturalWidth(portrait), { timeout: 30_000 }).toBe(800);
     const circle = await centre(portrait);
-    expect(circle.size).toEqual([640, 640]);
+    expect(circle.size).toEqual([800, 800]);
     expect(blue(circle.rgb)).toBe(true);
   }
 });

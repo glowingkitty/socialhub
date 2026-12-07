@@ -240,7 +240,7 @@ pub async fn collect(state: &AppState, media: &Value) -> Option<Collected> {
             let bytes = crate::media::decrypt_disclosed(state, source, MAX_CHECKED_IMAGE)
                 .await
                 .ok()?;
-            let img = image::load_from_memory(&bytes).ok()?;
+            let img = crate::image_limits::decode(&bytes)?;
             if socialhub_media_meta::declares_ai(&bytes) && !out.declared.contains(&index) {
                 out.declared.push(index);
             }

@@ -170,7 +170,7 @@ impl<T: Transport> Client<T> {
         }
     }
 
-    /// Check and save a profile picture in the three sizes (small ≈160, medium ≈640, large
+    /// Check and save a profile picture in the three sizes (small ≈160, medium ≈1024, large
     /// ≈2048 px), all already processed on the device. A rejected picture fails with the
     /// server's reason (`422: image_no_face`, `image_ai_generated`, `image_explicit`, …).
     pub fn set_profile_image_sizes(
@@ -272,6 +272,13 @@ impl<T: Transport> Client<T> {
         let mut image = json!({"check_id":check_id,"thumb":manifests[0]});
         if manifests.len() == 3 {
             image["medium"] = manifests[1].clone();
+            // The medium's short edge when it is at the current size, so pictures saved while
+            // medium was ≈640 px are told apart and backfilled (profile_image_backfill.rs).
+            if let Some(edge) =
+                crate::profile_image_backfill::current_medium_edge(variants[1], variants[2])
+            {
+                image["medium_edge"] = json!(edge);
+            }
         }
         image["large"] = manifests[manifests.len() - 1].clone();
         self.store_private_image(image)?;
@@ -560,7 +567,10 @@ impl<T: Transport> Client<T> {
         // An own private picture saved before the three sizes gets them silently, after the
         // restore above and once everything else is known (profile_image_backfill.rs). It never
         // fails this call and tries at most once per pause after a failure.
-        if own && private_sizes == 2 && self.backfill_private_image_sizes() == "done" {
+        if own
+            && crate::profile_image_backfill::needs_sizes(&private_image)
+            && self.backfill_private_image_sizes() == "done"
+        {
             private_sizes = json!(private_image_sizes(&self.card_image()));
         }
         let legacy = [&public_sizes, &private_sizes]

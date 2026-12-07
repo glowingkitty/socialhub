@@ -117,11 +117,11 @@ test('profile picture: square crop with the circle, only the crop in three sizes
   await viewer.getByRole('button', { name: 'Use this photo' }).click();
   await expect(viewer.getByRole('status')).toHaveText('Saved.');
 
-  // Only the crop left the device: 160, 640 and the crop's own 800 px (zoom 2 of a 1600 px
+  // Only the crop left the device: 160, then medium and large at the crop's own 800 px (zoom 2 of a 1600 px
   // square), square, blue in the middle, without EXIF; nothing has the original's size.
   const sent = await uploads(page);
   expect(sent).toHaveLength(1);
-  expect(Object.fromEntries(Object.entries(sent[0]).map(([k, v]) => [k, [v.width, v.height]]))).toEqual({ small: [160, 160], medium: [640, 640], large: [800, 800] });
+  expect(Object.fromEntries(Object.entries(sent[0]).map(([k, v]) => [k, [v.width, v.height]]))).toEqual({ small: [160, 160], medium: [800, 800], large: [800, 800] });
   for (const size of Object.values(sent[0])) {
     expect(size.exif).toBe(false);
     expect(near(size.centre, BLUE), `centre ${size.centre}`).toBe(true);
