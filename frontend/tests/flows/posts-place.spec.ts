@@ -60,7 +60,9 @@ test('composer place: pick a nearby venue, change it to just the city, then remo
   await expect(nearby.getByRole('radio', { name: /Bench/ })).toHaveCount(0);
   await expect(nearby.getByRole('radio', { name: /xHain Hack & Makespace/ })).toHaveCount(1);
   await nearby.getByRole('radio', { name: /xHain Hack & Makespace/ }).click();
-  await expect(nearby.getByRole('radio', { name: /xHain Hack & Makespace/ })).toHaveAttribute('aria-checked', 'true');
+  // A pick closes the nearby list and shows the chosen place (510db4b9).
+  await expect(nearby).toHaveCount(0);
+  await expect(picker.getByRole('status', { name: 'Selected place' })).toContainText('xHain Hack & Makespace');
   const venue = composer.getByRole('button', { name: 'Change location xHain Hack & Makespace' });
   await expect(venue).toBeVisible();
   await expect(add).toHaveAttribute('data-active', 'true');
