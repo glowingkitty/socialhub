@@ -91,7 +91,10 @@ extension LiveSession {
                 object["mentions"] = .array(next.mentions.map(\.wire))
                 args = .object(object)
             }
-            do { try await call("chat_send", args) } catch { return }
+            do { try await dispatchSend(next.id, args) } catch {
+                if queuedSends[chatId]?.contains(where: { $0.id == next.id }) == true { return }
+                continue
+            }
             queuedSends[chatId]?.removeAll { $0.id == next.id }
             if queuedSends[chatId]?.isEmpty == true { queuedSends[chatId] = nil }
         }

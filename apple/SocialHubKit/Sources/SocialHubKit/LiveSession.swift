@@ -350,6 +350,7 @@ public final class LiveSession {
     @ObservationIgnored var queuedSends: [String: [QueuedSend]] = [:]
     /// Texts and stickers on their way, in the order sent (LiveSending.swift).
     @ObservationIgnored var pendingSends: [PendingSend] = []
+    @ObservationIgnored var sendTasks: [String: Task<Void, Error>] = [:]
     @ObservationIgnored var lastEnrolPass: Date = .distantPast
     @ObservationIgnored var enrolRunning = false
     /// The last join-request pass per group chat (LiveGroupLinks.swift `handleJoinRequests`).
@@ -516,6 +517,8 @@ public final class LiveSession {
         chatMaintenance = [:]
         queuedSends = [:]
         pendingSends = []
+        for task in sendTasks.values { task.cancel() }
+        sendTasks = [:]
         lastEnrolPass = .distantPast
         lastJoinPass = [:]
         joinRequests = [:]
@@ -1763,6 +1766,8 @@ public final class LiveSession {
         chatMaintenance = [:]
         queuedSends = [:]
         pendingSends = []
+        for task in sendTasks.values { task.cancel() }
+        sendTasks = [:]
         lastEnrolPass = .distantPast
         people = []
         chats = []

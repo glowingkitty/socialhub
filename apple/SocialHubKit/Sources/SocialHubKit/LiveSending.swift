@@ -54,6 +54,7 @@ extension LiveSession {
     /// Remove platform retries before asking the shared core to drop its durable send.
     @discardableResult
     public func cancelSend(_ id: String, in chatId: String) async throws -> Bool {
+        sendTasks[id]?.cancel()
         pendingSends.removeAll { $0.chatId == chatId && $0.message.id == id }
         queuedSends[chatId]?.removeAll { $0.id == id }
         if queuedSends[chatId]?.isEmpty == true { queuedSends[chatId] = nil }
@@ -77,8 +78,16 @@ extension LiveSession {
         onChange?()
     }
 
+    func dispatchSend(_ id: String, _ args: JSONValue, bytes: Data? = nil) async throws {
+        guard sendTasks[id] == nil else { throw CoreError("message_already_sending") }
+        let task = Task { _ = try await call("chat_send", args, bytes: bytes) }
+        sendTasks[id] = task
+        defer { sendTasks[id] = nil }
+        try await task.value
+    }
+
     func deliver(_ id: String) async throws {
-        guard let pending = pendingSends.first(where: { $0.message.id == id }) else { return }
+        guard sendTasks[id] == nil, let pending = pendingSends.first(where: { $0.message.id == id }) else { return }
         let chatId = pending.chatId
         setUpload(id, MessageUpload(phase: .sending))
         var args: JSONValue = ["id": .string(chatId), "text": .string(pending.sticker == nil ? pending.message.text : ""),
@@ -91,7 +100,7 @@ extension LiveSession {
             args = .object(object)
         }
         do {
-            try await call("chat_send", args, bytes: pending.file?.bytes)
+            try await dispatchSend(id, args, bytes: pending.file?.bytes)
         } catch let error as CoreError where pending.file == nil && pending.sticker == nil
                     && error.raw.contains("device_enrollment_pending") {
             guard pendingSends.contains(where: { $0.message.id == id }) else { return }

@@ -6,6 +6,7 @@
 //
 // Web counterparts: frontend/src/lib/backend/core.worker.ts (the WASM core in a Worker; `profile_image` bytes)
 import Foundation
+import os
 import SocialHubKit
 #if canImport(SocialHubCore)
 import SocialHubCore
@@ -32,12 +33,21 @@ final class FFICore: CoreBridge, @unchecked Sendable {
     deinit { sh_core_free(handle.raw) }
 
     /// Runs `body` on the core's queue and resumes the caller with its result.
-    private func run<T: Sendable>(_ body: @escaping @Sendable (OpaquePointer) throws -> T) async throws -> T {
+    private func run<T: Sendable>(cancellable: Bool = false,
+                                  _ body: @escaping @Sendable (OpaquePointer) throws -> T) async throws -> T {
         let handle = self.handle
-        return try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in
-            queue.async {
-                continuation.resume(with: Result { try body(handle.raw) })
+        let cancelled = cancellable ? OSAllocatedUnfairLock(initialState: false) : nil
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<T, Error>) in
+                queue.async {
+                    continuation.resume(with: Result {
+                        if cancelled?.withLock({ $0 }) == true { throw CancellationError() }
+                        return try body(handle.raw)
+                    })
+                }
             }
+        } onCancel: {
+            cancelled?.withLock { $0 = true }
         }
     }
 
@@ -75,7 +85,7 @@ final class FFICore: CoreBridge, @unchecked Sendable {
 
     func call(_ op: String, _ args: JSONValue, bytes: Data?) async throws -> JSONValue {
         let json = args.isNull ? "{}" : args.jsonText
-        return try await run { handle in
+        return try await run(cancellable: op == "chat_send" || op == "chat_send_media") { handle in
             try op.withCString { op in
                 try json.withCString { json in
                     if let bytes {
