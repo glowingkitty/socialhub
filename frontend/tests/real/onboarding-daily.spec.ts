@@ -16,7 +16,7 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
   try {
     await page.goto("/#people");
     await opened(page);
-    await page.getByRole("button", { name: /^Sign up(?: to sync)?$/ }).click();
+    await page.getByRole("button", { name: "Sign up", exact: true }).click();
     const form = page.getByRole("form", { name: "Sign up" });
     await form.getByLabel("Email", { exact: true }).fill(owner.email);
     const after = Date.now();
@@ -128,8 +128,19 @@ test("email signup and guest scan open the profile; Message starts a chat and ca
         `UPDATE calls SET answered_at=now()-interval '31 minutes', ended_at=now(),
             guest_deadline=now() WHERE id='${id}'`],
       { env: { ...process.env, PGPASSWORD: "development-only-socialhub" }, stdio: "pipe" });
+      // The guest budget is per UTC day (calls.rs `guest_seconds_left` counts from midnight). In
+      // the first half hour of a day the 31 minutes reach back into yesterday and can't use it up:
+      // then the call must still go through, otherwise it is refused.
+      const minutesToday = (Date.now() % 86_400_000) / 60_000;
       await callButton.click();
-      await expect(guest.getByText(/reached the daily call limit/)).toBeVisible();
+      if (minutesToday >= 32) {
+        await expect(guest.getByText(/reached the daily call limit/)).toBeVisible();
+      } else {
+        await expect(accept).toBeVisible();
+        await accept.click();
+        await guest.getByRole("button", { name: "End call", exact: true }).click();
+        await expect(guest.getByRole("button", { name: "End call", exact: true })).toHaveCount(0);
+      }
     }
     await guest.screenshot({ path: info.outputPath("guest-chat.png") });
     captions.endStep("The account receives the guest’s message and call. Guest file attachments are disabled.");
