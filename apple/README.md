@@ -205,6 +205,14 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
 
 ## Written but unrun
 
+- People map: where-we-met pins, legend, own home address visibility (7 Dec 2026, Marco;
+  docs/specs/people-map.md, web `people-map-met.spec.ts`). `PeopleUITests.testWhereWeMetPinsCardAndLegend`
+  (handshake pin `map-pin-lena#met`, the tap card `met-card` with "You met at Neighbourhood Garden",
+  View profile, legend `map-layer-home`/`map-layer-met` remembered across a relaunch with
+  `-SHKeepMapLayers`; screenshots `people-map-met`, `people-map-met-card`). Kit `PeopleTests`
+  (`testProfileAddressVisibility`, `testWhereYouMetPinsAndLayers`, `testMixedClusterKnowsBothKinds`)
+  compiled on Linux (`swift build --build-tests`); app, Watch and UI test files syntax-checked only.
+
 - Voice message transcript shows two lines in the bubble (7 Dec 2026, Marco), "Show more" only
   when longer (app `VoiceMessageView`, Watch `WatchVoiceTranscript`; web `chat-voice-playback.spec.ts`).
   `TranscriptionUITests.testReceivedVoiceMessageWithoutTranscriptIsTranscribedAutomatically` now
@@ -3081,6 +3089,27 @@ People now"; the name arrives only with the sealed introduction. Group invite li
 Live UI tests send `SOCIALHUB_TEST_ACCOUNT_SECRET` from the runner environment
 (`TEST_RUNNER_SOCIALHUB_TEST_ACCOUNT_SECRET`) as the test-account marker, else `1`.
 Parity: no differences.
+
+## People map: home and where-we-met pins (7 Dec 2026)
+
+Same as web (docs/specs/people-map.md, web `PeopleMap.tsx`, `PeopleMapLegend.tsx`, `people-map.ts`,
+`OwnAbout.tsx`): kit `PeopleDirectory.mapPins` adds a where-we-met pin per person you've met
+(`<id>#met`, handshake badge, dashed ring in #b2541a), `sharedProfileAddress`/`visibleProfileAddress`
+follow the owner's choice (`HomeVisibility`: close friends only, the default, or everyone met),
+`PeopleMapLayers` (legend switches, `socialhub.peopleMapLayers` in UserDefaults like web
+localStorage), clusters know both kinds (house bottom right, handshake top right next to it).
+`PeopleMapView`: the `MetCard` above a tapped met pin (name, "You met at …", date, View profile),
+`PeopleMapLegend` under the top bar (centred from 760pt). `DemoHomeAddressView`: "Who sees it"
+radios. `ProfileCardsView` and the Watch person screen show a profile address only when shared
+with you (the Watch showed any profile address's point before: fixed). Parity pass against the
+web states `people-map-met`, `people-map-met-card` in `apple-reference.mjs`. Differences:
+- Allowed (Maps): MapKit tiles instead of OpenStreetMap; pins, clusters, badges and controls match.
+- Platform: the card is a map annotation above the pin instead of a Leaflet popup (same content,
+  same size); its × is a 32pt button like the popup's.
+- Watch: no People map on the watch (it has none); the person screen's "Lives in" and "Where
+  you met" follow the same rules.
+- Live accounts: the address and its visibility move to the core's owner record and the padded
+  peer card (docs/specs/private-profile.md); Apple reads them through the same ops as web.
 
 ## Pending web changes
 

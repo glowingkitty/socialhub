@@ -7,6 +7,7 @@
 //   -SHSeed <seed>       fixed people order (the web reference uses the same seed)
 //   -SHAppearance light|dark, -SHPalette terracotta|lagoon|orchid
 //   -SHReduceMotion      finish motion at once
+//   -SHKeepMapLayers     keep the People map legend's saved switches (else reset per UI-test launch)
 //   -SHSection people|posts|events|spaces|chats|add_contact|profile
 //   -SHOpenEvent <id> / -SHOpenSpace <id>   open an event or space page by id (chat mentions)
 //   -SHOpenURL <URL>     test a cold launch into an own post, a share link (/s/<token>#k=<key>)
@@ -53,6 +54,8 @@ struct SocialHubApp: App {
         // UI tests: the one-time share-link warning shows again unless a test says it was seen.
         if testing {
             if arguments.contains("-SHShareLinkWarned") { ShareLinkWarning().remember() } else { ShareLinkWarning().reset() }
+            // The People map legend's switches start shown unless a test checks they are remembered.
+            if !arguments.contains("-SHKeepMapLayers") { UserDefaults.standard.removeObject(forKey: PeopleMapLayers.storageKey) }
         }
         // UI tests: the AI media filter starts off unless a test turns it on (`-SHHideAiMedia`).
         if testing {

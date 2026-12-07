@@ -117,7 +117,7 @@ struct ContactScreen: View {
                 if let lives = livesIn(person, contact) {
                     section("Lives in:") { MapCard(point: lives.point, title: lives.name, chip: nil, height: 80) }
                 }
-                if let met = person?.meetingPlace ?? contact?.meetingPlace {
+                if let met = person.flatMap({ CircleOrder.isMet($0) ? $0.meetingPlace : nil }) ?? contact?.meetingPlace {
                     section("Where you met:") { MapCard(point: met.point, title: met.name, chip: met.name, height: 86) }
                 }
                 if let person, person.connected {
@@ -140,7 +140,8 @@ struct ContactScreen: View {
     }
 
     private func livesIn(_ person: Person?, _ contact: SavedContact?) -> (name: String, point: GeoPoint?)? {
-        if let address = person?.homeAddress ?? contact?.homeAddress {
+        // A profile address only when its owner shares it with you (docs/specs/people-map.md).
+        if let address = person.flatMap(PeopleDirectory.sharedProfileAddress) ?? contact?.homeAddress {
             return (address.city ?? address.label, address.point ?? ContactBook.knownCity(address.city, in: model.fixtures.knownCities))
         }
         guard let city = person?.homeCity ?? contact?.homeCities?.first, !city.isEmpty else { return nil }

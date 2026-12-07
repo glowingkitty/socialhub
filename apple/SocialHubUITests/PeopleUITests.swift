@@ -43,6 +43,43 @@ final class PeopleUITests: SocialHubUITestCase {
         waitFor(card(app, "lena"))
     }
 
+    /// docs/specs/people-map.md: where-we-met pins (handshake), the tap card with place and date,
+    /// View profile, and the legend toggles (remembered). Screenshots: people-map-met, people-map-met-card.
+    func testWhereWeMetPinsCardAndLegend() {
+        let app = launch()
+        waitFor(app.buttons["toggle-map"])
+        app.buttons["toggle-map"].tap()
+        let legend = app.descendants(matching: .any).matching(identifier: "people-map-legend").firstMatch
+        waitFor(legend)
+        let home = app.buttons["map-layer-home"], met = app.buttons["map-layer-met"]
+        waitFor(home)
+        waitFor(met)
+        let lena = app.buttons["map-pin-lena#met"]
+        waitFor(lena)
+        XCTAssertEqual(lena.label, "Lena, where you met")
+        XCTAssertTrue(app.buttons["map-pin-marco"].exists, "Marco's home pin keeps its house")
+        snapshot(app, "people-map-met")
+        lena.tap()
+        let card = app.descendants(matching: .any).matching(identifier: "met-card").firstMatch
+        waitFor(card)
+        XCTAssertTrue(card.staticTexts["You met at Neighbourhood Garden"].exists)
+        snapshot(app, "people-map-met-card")
+        app.buttons["met-card-open"].tap()
+        waitFor(app.buttons["breadcrumb"])
+        app.buttons["breadcrumb"].tap()
+        waitFor(met)
+        // Hide where-we-met pins: the handshake pins go, the house stays; remembered after a relaunch.
+        met.tap()
+        XCTAssertFalse(app.buttons["map-pin-lena#met"].waitForExistence(timeout: 1))
+        XCTAssertTrue(app.buttons["map-pin-marco"].exists)
+        app.terminate()
+        let again = launch(extra: ["-SHKeepMapLayers"])
+        waitFor(again.buttons["map-layer-met"])
+        XCTAssertFalse(again.buttons["map-pin-lena#met"].exists)
+        again.buttons["map-layer-met"].tap()
+        waitFor(again.buttons["map-pin-lena#met"])
+    }
+
     func testFilterPanelSearchNarrowsTheGrid() {
         let app = launch()
         waitFor(card(app, "marco"))

@@ -81,10 +81,70 @@ final class PeopleTests: XCTestCase {
         ])
     }
 
-    func testPinsOnlyForVisibleHomeAddresses() throws {
+    func testPinsOnlyForVisibleHomeAddressesAndWhereYouMet() throws {
         let result = build(try SocialHubKitTests.fixtures())
         XCTAssertFalse(result.pins.isEmpty)
-        for pin in result.pins { XCTAssertEqual(pin.source, .closeFriend) }
+        for pin in result.pins {
+            XCTAssertTrue(pin.source == .closeFriend && pin.homeBadge || pin.source == .met && pin.metBadge, pin.id)
+        }
+        XCTAssertEqual(Set(result.pins.map(\.id)).count, result.pins.count, "a home pin and a met pin never share an id")
+    }
+
+    /// docs/specs/people-map.md: close friends only by default, everyone met as a choice, never for people not met.
+    func testProfileAddressVisibility() throws {
+        let fixtures = try SocialHubKitTests.fixtures()
+        let christopher = try XCTUnwrap(fixtures.people.first { $0.id == "christopher" })
+        let noah = try XCTUnwrap(fixtures.people.first { $0.id == "noah" })
+        XCTAssertEqual(christopher.homeAddressVisibility, .closeFriends)
+        XCTAssertNil(PeopleDirectory.visibleProfileAddress(christopher))
+        var friend = christopher; friend.closeFriend = true; friend.homeAddressVisibility = nil
+        XCTAssertEqual(PeopleDirectory.visibleProfileAddress(friend), christopher.homeAddress)
+        XCTAssertNotEqual(noah.closeFriend, true)
+        XCTAssertEqual(noah.homeAddressVisibility, .met)
+        XCTAssertEqual(PeopleDirectory.visibleProfileAddress(noah), noah.homeAddress)
+        var stranger = noah; stranger.connected = false
+        XCTAssertNil(PeopleDirectory.visibleProfileAddress(stranger))
+        var typed = noah; typed.homeAddress = HomeAddress(label: "Above the bakery")
+        XCTAssertNil(PeopleDirectory.visibleProfileAddress(typed))
+        XCTAssertNotNil(PeopleDirectory.sharedProfileAddress(typed), "shown on About me, just no pin")
+    }
+
+    /// Web unit "where-we-met pins": handshake badge, one per person you met, date kept, layers.
+    func testWhereYouMetPinsAndLayers() throws {
+        let fixtures = try SocialHubKitTests.fixtures()
+        let lena = try XCTUnwrap(fixtures.people.first { $0.id == "lena" })
+        let marco = try XCTUnwrap(fixtures.people.first { $0.id == "marco" })
+        var sofia = try XCTUnwrap(fixtures.people.first { $0.id == "sofia" })
+        sofia.meetingPlace = MeetingPlace(name: "Market", latitude: 41.1, longitude: -8.6)
+        let metContact = SavedContact(id: "e", name: "Robin", meetingPlace: MeetingPlace(name: "Café Lumen", latitude: 52.5, longitude: 13.4, date: "2026-03-02"))
+        let typedMet = SavedContact(id: "f", name: "Typed", meetingPlace: MeetingPlace(name: "Somewhere"))
+        let contacts = [metContact, typedMet]
+        let people = [PeopleDirectory.contactPerson(metContact), PeopleDirectory.contactPerson(typedMet), lena, marco, sofia]
+        let met = PeopleDirectory.mapPins(people, contacts: contacts).filter(\.metBadge)
+        XCTAssertEqual(met.map(\.id), ["contact:e#met", "lena#met", "marco#met"])
+        XCTAssertEqual(met.map(\.personId), ["contact:e", "lena", "marco"])
+        XCTAssertEqual(met[0].metName, "Café Lumen")
+        XCTAssertEqual(met[0].metDate, "2026-03-02")
+        XCTAssertEqual(met[1].metName, "Neighbourhood Garden")
+        XCTAssertEqual(met[1].metDate, lena.meetingPlace?.date)
+        XCTAssertTrue(PeopleDirectory.mapPins([lena, marco], contacts: [], layers: PeopleMapLayers(home: false, met: true)).allSatisfy(\.metBadge))
+        XCTAssertTrue(PeopleDirectory.mapPins([lena, marco], contacts: [], layers: PeopleMapLayers(home: true, met: false)).allSatisfy(\.homeBadge))
+        XCTAssertTrue(PeopleDirectory.mapPins([lena, marco], contacts: [], layers: PeopleMapLayers(home: false, met: false)).isEmpty)
+        // Stored like the web: nothing when both are on, only the two switches otherwise.
+        XCTAssertNil(PeopleMapLayers.all.stored)
+        let stored = try XCTUnwrap(PeopleMapLayers(home: false, met: true).stored)
+        XCTAssertEqual(PeopleMapLayers.load(stored), PeopleMapLayers(home: false, met: true))
+        XCTAssertEqual(PeopleMapLayers.load("not json"), .all)
+        XCTAssertEqual(PeopleMapLayers.kinds(met), PeopleMapLayers(home: false, met: true))
+    }
+
+    func testMixedClusterKnowsBothKinds() {
+        let home = PeopleMapPin(id: "a", name: "A", avatar: "", latitude: 52.50, longitude: 13.40, source: .closeFriend, place: "", badge: .home)
+        let met = PeopleMapPin(id: "b#met", personId: "b", name: "B", avatar: "", latitude: 52.501, longitude: 13.401, source: .met, place: "Garden", badge: .met, metName: "Garden")
+        let cluster = PeopleMapClusters.clusters([home, met], zoom: 8)[0]
+        XCTAssertTrue(cluster.isCluster)
+        XCTAssertTrue(cluster.homeBadge)
+        XCTAssertTrue(cluster.metBadge)
     }
 
     func testClustersMergeNearbyPinsWhenZoomedOut() {
