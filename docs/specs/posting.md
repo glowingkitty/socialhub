@@ -37,7 +37,8 @@ Owner decision, 30 Nov 2026. Implemented in web, shared core and server; the App
   uploaded in that case. No original is kept anywhere and there is no "keep originals" setting.
   The only on-device copy of an original is the composer's in-memory source for photo edits,
   dropped when the post is sent (never stored or uploaded). Files sent *as files* in chats
-  (`chat_file`) stay exactly as chosen.
+  (`chat_file`) are not re-encoded, but lose their metadata since 6 Dec 2026
+  ([chat files](chat-files.md) "Metadata").
 - **No metadata.** Every photo and video is cleaned by the shared core right before it is
   encrypted (`socialhub-media-meta`, called by the web-core/Apple dispatcher for `media_begin`,
   `media_prepare`, `media_preview`/`media_feed`/`media_poster`/`media_keyframe`, profile images,
@@ -49,7 +50,8 @@ Owner decision, 30 Nov 2026. Implemented in web, shared core and server; the App
   space become zero-filled `free` boxes, `mvhd`/`tkhd`/`mdhd` creation and modification times
   are zeroed, handler names blanked, and tracks other than video and sound (timed location,
   camera data, timecode) are removed with their samples zeroed. HEIC/AVIF and WebM are refused by
-  the core (the apps convert them first). The canvas re-encode already drops EXIF; the core makes
+  the core for posts (the apps convert them first); as chat files they are cleaned in place
+  ([chat files](chat-files.md) "Metadata"). The canvas re-encode already drops EXIF; the core makes
   it hold for every browser and for the Apple app.
 - **One field: the AI marker.** A public draft's item that the upload-time check
   (`POST /media/ai-check`) finds AI-generated is uploaded once more with `media_begin {ai: true}`:

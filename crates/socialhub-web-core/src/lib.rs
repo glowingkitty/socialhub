@@ -25,11 +25,15 @@ use std::{
 fn clean_media(data: &[u8], ai: bool) -> Result<Vec<u8>> {
     socialhub_client_core::media_meta::clean(data, ai).map_err(|e| anyhow::anyhow!(e.0))
 }
-/// Sticker parts: pictures are cleaned; Telegram's animations (TGS, WebM) pass as they are.
+/// Sticker parts: pictures are cleaned; WebM animations lose their title, tags and
+/// attachments in place; Telegram's TGS animations (gzip-compressed Lottie) pass as they are.
 fn clean_sticker(data: Vec<u8>) -> Result<Vec<u8>> {
     use socialhub_client_core::media_meta::{kind, Kind};
     match kind(&data) {
         Some(Kind::Jpeg | Kind::Png | Kind::Webp | Kind::Gif) => clean_media(&data, false),
+        _ if data.starts_with(&[0x1A, 0x45, 0xDF, 0xA3]) => {
+            Ok(socialhub_client_core::media_meta::clean_file(&data).bytes)
+        }
         _ => Ok(data),
     }
 }
@@ -1722,13 +1726,15 @@ impl<T: Transport + Clone> Session<T> {
                 };
                 // Photos and videos lose their metadata here; `ai: true` (a public post's item
                 // that the check found AI-generated) adds the marker to it and its variants.
-                // Files sent as files stay exactly as chosen.
+                // Files and voice messages lose the metadata of every format the cleaner knows
+                // (docs/specs/chat-files.md "Metadata"); any other file is sent unchanged.
                 let ai = scope == "post" && args["ai"] == true;
                 let raw = bytes.context("missing_bytes")?;
-                let data = if scope == "chat_file" {
-                    raw.to_vec()
+                let (data, metadata) = if scope == "chat_file" {
+                    let c = socialhub_client_core::media_meta::clean_file(raw);
+                    (c.bytes, if c.removed { "removed" } else { "unchanged" })
                 } else {
-                    clean_media(raw, ai)?
+                    (clean_media(raw, ai)?, "removed")
                 };
                 let manifest = self.authed(|c| {
                     c.prepare_media(
@@ -1739,7 +1745,7 @@ impl<T: Transport + Clone> Session<T> {
                     )
                 })?;
                 let handle = socialhub_client_core::uid();
-                let out = json!({"handle":handle,"mime":manifest["mime"],"size":manifest["size"],"chunks":manifest["chunk_count"]});
+                let out = json!({"handle":handle,"mime":manifest["mime"],"size":manifest["size"],"chunks":manifest["chunk_count"],"metadata":metadata});
                 if ai {
                     self.ai_media.insert(handle.clone());
                 }

@@ -24,7 +24,14 @@
 //!   box appended at the end of the file.
 //!
 //! HEIC/AVIF and WebM are refused (`unsupported_media_type`); the apps convert them first.
+//!
+//! Files sent in chats (any type) go through [`clean_file`] instead (module [`files`]): the same
+//! cleaning for photos and videos, plus HEIC/AVIF, PDF, Office and OpenDocument files, MP3, FLAC,
+//! Ogg, WAV and WebM; anything it can't clean safely is sent unchanged.
 use std::fmt;
+
+pub mod files;
+pub use files::{clean_file, Cleaned};
 
 /// IPTC Digital Source Type for media made by a trained model (the AI marker's only value).
 pub const AI_SOURCE_TYPE: &str =
