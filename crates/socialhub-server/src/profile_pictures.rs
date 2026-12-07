@@ -301,6 +301,15 @@ pub(crate) async fn hidden_media(
     .await?)
 }
 
+/// kind, retired_at, encrypted, objects, check_id
+type OwnedPicture = (
+    String,
+    Option<DateTime<Utc>>,
+    bool,
+    Vec<String>,
+    Option<String>,
+);
+
 type Row = (
     String,
     String,
@@ -577,7 +586,7 @@ async fn own_past(
     id: &str,
 ) -> Result<(String, bool, Vec<String>, Option<String>)> {
     opaque_id(id)?;
-    let row: Option<(String, Option<DateTime<Utc>>, bool, Vec<String>, Option<String>)> = sqlx::query_as(
+    let row: Option<OwnedPicture> = sqlx::query_as(
         "SELECT kind, retired_at, encrypted, objects, check_id FROM profile_pictures WHERE id=$1 AND account_id=$2",
     )
     .bind(id)
