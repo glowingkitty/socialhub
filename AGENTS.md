@@ -14,6 +14,16 @@
 - Never commit, upload, or log a real Signal export or its contents. Import tests and proof use synthetic exports only.
 - Preserve unrelated changes, credentials, and private data. Do not add approval ceremonies for local, reversible implementation or verification already within scope.
 
+## UI text is translated (owner rule, 7 Dec 2026)
+
+SocialHub's UI is in English, German, Spanish and French (more to come). **Never write UI text as a
+literal**: add it to `frontend/src/lib/i18n/messages/en/<namespace>.json` **and** `de`/`es`/`fr`
+(natural, informal du/tú/tu, glossary terms), run `node frontend/scripts/i18n.mjs build`, and use
+`t("ns.key")` on the web and `L10n.Ns.key` on Apple, with the same key on both. Dates, times,
+numbers and durations go through `frontend/src/lib/i18n/format.ts` / `L10nFormat`. Content people
+write is never translated. `pnpm --dir frontend check` fails on hard-coded UI strings, missing
+translations and invalid ICU messages. Details, glossary and how to add a language: `docs/i18n.md`.
+
 ## Web and Apple parity: HARD RULE (owner rule, 23 Nov 2026; tightened 28 Nov 2026)
 
 **Every change to the web app MUST also be implemented in the native Apple app (iOS/iPadOS and
