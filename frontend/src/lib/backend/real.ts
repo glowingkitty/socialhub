@@ -87,15 +87,17 @@ const TEST_ACCOUNT = (() => {
     return null;
   }
 })();
-const waiting = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
+type CoreDispatch = { signal?: AbortSignal; onStart?: () => void };
+const waiting = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void; dispatch?: CoreDispatch }>();
 
 /** One core call in the worker. Errors carry the core's error code (`401: …`, `invalid_phone`). */
-export function core<T = unknown>(op: string, args: object = {}, bytes?: ArrayBuffer): Promise<T> {
+export function core<T = unknown>(op: string, args: object = {}, bytes?: ArrayBuffer, dispatch?: CoreDispatch): Promise<T> {
+  if (dispatch?.signal?.aborted) return Promise.reject(dispatch.signal.reason);
   if (!worker) return Promise.reject(new Error("core_not_started"));
   const id = nextId++;
   return new Promise<T>((resolve, reject) => {
-    waiting.set(id, { resolve: resolve as (v: unknown) => void, reject });
-    worker!.postMessage({ id, op, args, bytes, apiUrl: API_URL, testAccount: TEST_ACCOUNT }, bytes ? [bytes] : []);
+    waiting.set(id, { resolve: resolve as (v: unknown) => void, reject, dispatch });
+    worker!.postMessage({ id, op, args, bytes, cancellable: !!(dispatch?.signal || dispatch?.onStart), apiUrl: API_URL, testAccount: TEST_ACCOUNT }, bytes ? [bytes] : []);
   });
 }
 
@@ -2281,14 +2283,14 @@ const realBackend: Backend = {
       await core("chat_mute", { id, until });
     },
     read: readChat,
-    async send(id, text, file, replyTo, preview, mentions, messageId) {
+    async send(id, text, file, replyTo, preview, mentions, messageId, signal) {
       // Files are for accounts only (the server refuses guest uploads as well).
       if (file && session.phase !== "signed_in") throw new Error("account_required");
       if (file && file.size > 4 * 1024 * 1024) throw new Error("The attachment is larger than 4 MiB.");
       // Mentions go only inside the encrypted message (docs/specs/chat-mentions.md).
       const wireMentions = !file && mentions?.length
         ? mentions.map((m) => ({ kind: m.kind, id: m.id, name: m.name, starts_at: m.startsAt, area: m.area })) : undefined;
-      await core("chat_send", { id, text, filename: file?.name, reply_to: replyTo, link_preview: preview, mentions: wireMentions, message_id: messageId }, await file?.arrayBuffer());
+      await core("chat_send", { id, text, filename: file?.name, reply_to: replyTo, link_preview: preview, mentions: wireMentions, message_id: messageId }, await file?.arrayBuffer(), { signal });
       // You replied: the wait ends here at once (the server agrees on the next refresh), and the
       // core has ended this chat's manual reminder on every device.
       const chat = demo.conversations.find((entry) => entry.id === id);
@@ -2324,7 +2326,6 @@ const realBackend: Backend = {
       const uploads = chatUploadsFor(id);
       const handles = await uploads.ready(items, (p) => { if (p.stage === "uploading") progress(p.done, p.total); });
       options?.signal?.throwIfAborted();
-      options?.onSubmit?.();
       const sent = await core<{ id: string }>("chat_send_media", {
         id, text, expiry: options?.expiry, reply_to: options?.replyTo, message_id: options?.messageId,
         media: items.map((item, index) => item.kind === "audio"
@@ -2335,7 +2336,7 @@ const realBackend: Backend = {
             handle: handles[index], kind: visual.kind, width: visual.width, height: visual.height,
             duration: visual.duration ?? null, blur: visual.blur, filename: visual.filename,
           }))(item as import("../chat-media").PreparedChatMedia)),
-      });
+      }, undefined, { signal: options?.signal, onStart: options?.onSubmit });
       uploads.consumed(items.map((item) => item.id));
       const chat = demo.conversations.find((entry) => entry.id === id);
       if (chat) chat.waitingSince = null;
@@ -2354,8 +2355,8 @@ const realBackend: Backend = {
     async readReceiptDefault() {
       return (await core<{ default: boolean }>("read_receipts_settings", {})).default;
     },
-    async sendSticker(id, sticker, messageId) {
-      await core("chat_send", { id, text: "", sticker: { id: sticker.id, alt: sticker.alt }, message_id: messageId });
+    async sendSticker(id, sticker, messageId, signal) {
+      await core("chat_send", { id, text: "", sticker: { id: sticker.id, alt: sticker.alt }, message_id: messageId }, undefined, { signal });
       const chat = demo.conversations.find((entry) => entry.id === id);
       if (chat) chat.waitingSince = null;
     },
@@ -2552,6 +2553,14 @@ async function initializeRealBackend() {
     if (event.data.event === "owner") return void (holdsLock = true);
     if (event.data.event === "passive") return becomePassive();
     const w = waiting.get(event.data.id);
+    if (event.data.event === "send_ready") {
+      // The worker has reached this send. A cancellation made while it was waiting
+      // behind another operation can still stop it before it enters the blocking core.
+      const allowed = !!w && !w.dispatch?.signal?.aborted;
+      if (allowed) w.dispatch?.onStart?.();
+      worker?.postMessage({ id: event.data.id, op: "send_permission", allowed });
+      return;
+    }
     if (!w) return;
     waiting.delete(event.data.id);
     if (event.data.ok) w.resolve(event.data.result);

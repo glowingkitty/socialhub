@@ -102,7 +102,7 @@ import { askAt, bannerTurnOn, closeAskBanner, showsAskBanner } from "#lib/notifi
 /** Prepared items of the sender's own messages still sending (for Retry), by message id. */
 const sendingMedia = new Map<string, { chatId: string; text: string; items: ChatItem[]; media: ChatMedia[]; submitted: boolean; controller: AbortController; expiry?: ChatMediaPolicy; replyTo?: string }>();
 /** Text and sticker messages on their way, by their local id (= the message's id). */
-const sendingText = new Map<string, { chatId: string; text: string; file?: File; replyTo?: string; linkPreview?: LinkPreview; sticker?: import("#lib/types").MessageSticker; mentions?: MessageMention[] }>();
+const sendingText = new Map<string, { chatId: string; text: string; controller: AbortController; file?: File; replyTo?: string; linkPreview?: LinkPreview; sticker?: import("#lib/types").MessageSticker; mentions?: MessageMention[] }>();
 interface Props {
   initialSelectedId?: string;
   inShell?: boolean;
@@ -370,7 +370,7 @@ export default function ChatsPage({
       upload: { phase: "sending", done: 0, total: 0 },
     }];
     if (!sticker) state.reply = null;
-    sendingText.set(id, { chatId: selected.id, text, file, replyTo, linkPreview, sticker, mentions });
+    sendingText.set(id, { chatId: selected.id, text, controller: new AbortController(), file, replyTo, linkPreview, sticker, mentions });
     void deliver(id);
     askAt("message", selected.title);
   }
@@ -385,8 +385,8 @@ export default function ChatsPage({
     };
     patch({ phase: "sending", done: 0, total: 0 });
     try {
-      if (job.sticker) await remoteChats.sendSticker?.(job.chatId, job.sticker, id);
-      else await remoteChats.send(job.chatId, job.text, job.file, job.replyTo, job.linkPreview, job.mentions, id);
+      if (job.sticker) await remoteChats.sendSticker?.(job.chatId, job.sticker, id, job.controller.signal);
+      else await remoteChats.send(job.chatId, job.text, job.file, job.replyTo, job.linkPreview, job.mentions, id, job.controller.signal);
       if (!sendingText.delete(id)) return;
       // Only if the server's copy isn't here yet (a poll may have brought it already).
       if (chat.messages.find((m) => m.id === id)?.upload) patch({ phase: "sent", done: 0, total: 0 });
@@ -598,6 +598,7 @@ export default function ChatsPage({
     const job = sendingMedia.get(message.id);
     job?.controller.abort();
     sendingMedia.delete(message.id);
+    sendingText.get(message.id)?.controller.abort();
     sendingText.delete(message.id);
     if (current.upload?.phase === "preparing" || (!remoteChats && isUnsent(current))) {
       removePending(chat, current);

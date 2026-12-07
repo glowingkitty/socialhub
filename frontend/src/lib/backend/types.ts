@@ -237,7 +237,7 @@ export interface ChatBackend {
   groups?: GroupBackend;
   read(id: string): Promise<void>;
   /** `messageId`: the local bubble's id (a UUID v4); the sent message keeps it (docs/specs/chat-sending.md). */
-  send(id: string, text: string, file?: File, replyTo?: string, preview?: import("../types").LinkPreview, mentions?: import("../types").MessageMention[], messageId?: string): Promise<void>;
+  send(id: string, text: string, file?: File, replyTo?: string, preview?: import("../types").LinkPreview, mentions?: import("../types").MessageMention[], messageId?: string, signal?: AbortSignal): Promise<void>;
   messageAction?(id: string, action: import("../types").MessageAction): Promise<void>;
   forwardMessage?(id: string, message: string, destination: string): Promise<void>;
   download(chatId: string, messageId: string, name: string): Promise<void>;
@@ -248,7 +248,7 @@ export interface ChatBackend {
   cancelSend?(chatId: string, messageId: string, items: import("../chat-media").ChatItem[], submitted: boolean): Promise<boolean>;
   sendMedia?(chatId: string, text: string, items: import("../chat-media").ChatItem[], progress: (done: number, total: number) => void, options?: { expiry?: import("../types").ChatMediaPolicy; replyTo?: string; messageId?: string; signal?: AbortSignal; onSubmit?: () => void }): Promise<string>;
   /** A sticker from the app's packs (its id travels encrypted; each side draws its own artwork). */
-  sendSticker?(chatId: string, sticker: import("../types").MessageSticker, messageId?: string): Promise<void>;
+  sendSticker?(chatId: string, sticker: import("../types").MessageSticker, messageId?: string, signal?: AbortSignal): Promise<void>;
   /** This device showed the chat up to `through` (a server sequence): the read receipt, while on. */
   markRead?(chatId: string, through: number): Promise<void>;
   /**

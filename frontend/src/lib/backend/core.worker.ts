@@ -26,11 +26,12 @@ import wasmUrl from "socialhub-web-core-wasm?url";
 
 declare const self: DedicatedWorkerGlobalScope;
 
-type Incoming = { id: number; op: string; args?: unknown; bytes?: ArrayBuffer; apiUrl?: string; testAccount?: string | null };
+type Incoming = { id: number; op: string; args?: unknown; bytes?: ArrayBuffer; apiUrl?: string; testAccount?: string | null; cancellable?: boolean; allowed?: boolean };
 
 const DB = "socialhub-device-v1";
 let core: WebCore | null = null;
 let queue: Promise<unknown> = Promise.resolve();
+let sendPermission: { id: number; reply: (allowed: boolean) => void } | undefined;
 /** The device epoch this worker opened the journal under (0: not the owner). */
 let epoch = 0;
 /** Ends the held Web Lock (resolves the lock callback's promise). */
@@ -385,8 +386,20 @@ const SIGN_IN = new Set(["signup", "login", "passkey_login_finish", "pairing_fin
 
 self.onmessage = (event: MessageEvent<Incoming>) => {
   const m = event.data;
+  if (m.op === "send_permission") {
+    if (sendPermission?.id === m.id) sendPermission.reply(m.allowed === true);
+    return;
+  }
   queue = queue.then(async () => {
     try {
+      if (m.cancellable) {
+        const allowed = await new Promise<boolean>((reply) => {
+          sendPermission = { id: m.id, reply };
+          self.postMessage({ id: m.id, event: "send_ready" });
+        });
+        sendPermission = undefined;
+        if (!allowed) throw new Error("send_cancelled");
+      }
       const { result, transfer } = await handle(m);
       self.postMessage({ id: m.id, ok: true, result }, transfer ?? []);
     } catch (error) {
