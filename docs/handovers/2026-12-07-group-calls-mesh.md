@@ -20,11 +20,15 @@ rebased on `origin/main` of 7 Dec, **not merged or pushed to main**.
 - `E2B shell passed 92994c4bfdcf` (server group tests)
 - `E2B playwright passed f7182c5c72af 2m08s` (calls + group-calls flow specs)
 - `E2B proof passed 25d66f7e4867` (proof in `.local/proof/group-calls/`)
-- Real backend: `E2B web-core failed(1) f248e88d22dc`: which test failed is unknown (output was
-  trimmed); a rerun with a full log writes `.local/e2b-logs/web-core-1.log`.
+- Real backend: `E2B web-core failed(1) f248e88d22dc 19m54s`: 4 passed, the three-browser group
+  call test failed at the relay text (see Open 1).
 
 ## Open, in order
-1. Read `.local/e2b-logs/web-core-1.log`; fix the failing real-backend test if it is ours.
+1. The failing real-backend test is ours: `tests/real/group-calls.spec.ts:147` waits for the
+   text "Relayed · your IP address is hidden", but the group call view shows "Relayed for people
+   you haven't met · your IP address is hidden from them" (likely just this text; everything
+   before line 147 passed: three browsers in a relayed mesh). Check the view's text in
+   `GroupCallScreen.tsx`, align the test (or the text), rerun `web-core`.
 2. After the rebase main added the "met" rule for 1:1 calls (`403 not_met`, `calls/met.ts`,
    Apple `CallMet`). Check that the server's group path skips it (every member may call) and the
    Apple header doesn't lock group chats; web already passes `lockedReason` undefined for groups.
