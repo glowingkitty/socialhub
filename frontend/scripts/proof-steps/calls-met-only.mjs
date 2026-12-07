@@ -9,6 +9,9 @@ export default async function steps(page, { caption, checkpoint }) {
   await pause(page, 1400);
   await accept.click();
   await page.getByRole("log", { name: "Messages" }).waitFor();
+  // The notification card would cover the header (and the hint) on a phone.
+  const notNow = page.getByRole("button", { name: "Not now", exact: true }).first();
+  if (await notNow.waitFor({ timeout: 2500 }).then(() => true, () => false)) await notNow.click();
   caption("Accepted: you can write to each other, but the call button is dimmed");
   await pause(page, 1500);
   await checkpoint?.("locked");
