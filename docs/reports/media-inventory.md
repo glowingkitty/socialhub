@@ -291,3 +291,7 @@ Added 28 Nov 2026 (all made by this project's code, no external media):
 Added 5 Dec 2026 (Apple Watch rebuild): the watch app adds no media files. It bundles the
 existing iOS fixtures, Lexend Deca, demo media and legal texts (`apple/project.yml`), and draws its
 QR code at run time with `QRCodeMatrix` (SocialHubKit).
+
+The staging App Review fixture generates `canal-dusk.jpg` in memory in
+`crates/socialhub-server/examples/staging_review_fixture.rs`. All pixels are drawn by project
+code. The fixture is uploaded as a met-only encrypted post during account setup.

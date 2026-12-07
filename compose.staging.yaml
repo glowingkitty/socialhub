@@ -15,7 +15,7 @@ x-app: &app
     context: .
     dockerfile: infra/staging/Dockerfile
     target: server
-  environment:
+  environment: &app-environment
     SOCIALHUB_DATABASE_URL: "postgresql://socialhub:${POSTGRES_PASSWORD:?required}@postgres:5432/socialhub"
     SOCIALHUB_REDIS_URL: redis://dragonfly:6379/0
     SOCIALHUB_S3_ENDPOINT: http://s3:3900
@@ -122,6 +122,17 @@ services:
     command: ["worker", "--interval", "5"]
     depends_on: ["server"]
     restart: unless-stopped
+  review-device:
+    <<: *app
+    profiles: ["app-review"]
+    entrypoint: ["staging_review_fixture"]
+    command: ["maintain"]
+    environment:
+      <<: *app-environment
+      SOCIALHUB_APP_REVIEW_PASSWORD: "${SOCIALHUB_APP_REVIEW_PASSWORD:-}"
+      SOCIALHUB_APP_REVIEW_CONTACT_PASSWORD: "${SOCIALHUB_APP_REVIEW_CONTACT_PASSWORD:-}"
+    volumes: ["review-state:/var/lib/socialhub-review"]
+    restart: unless-stopped
   web:
     logging: *logging
     build:
@@ -175,5 +186,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  review-state:
   postgres-data:
   object-data:

@@ -667,6 +667,9 @@ async fn finish(
     // A challenge from a key-material release (email or authenticator code) or a device link
     // approved by a signed-in device is a strong sign-in; otherwise it renews with keys only.
     let via = payload["via"].as_str().map(str::to_owned);
+    if via.as_deref() == Some("app_review") && !s.settings.app_review_login {
+        return Err(ApiError::new(403, "invalid_challenge"));
+    }
     let paired = crate::pairing::approved_for(&mut tx, &a.id, &h).await?;
     let login = match (via.as_deref(), paired) {
         (Some(method), _) => crate::account_security::Login::Strong(method),

@@ -36,7 +36,10 @@ RUN set -eu; triple="$(cat /target-triple)"; \
         PKG_CONFIG_ALLOW_CROSS=1 PKG_CONFIG_LIBDIR="/usr/lib/$gnu/pkgconfig:/usr/share/pkgconfig"; \
     fi; \
     cargo build --locked --release -p socialhub-server --target "$triple"; \
-    cp "target/$triple/release/socialhub-server" /runtime/socialhub-server
+    cargo build --locked --release -p socialhub-server --target "$triple" --example staging_review_fixture; \
+    mkdir -p /runtime/review-state/state; \
+    chmod 700 /runtime/review-state/state; \
+    cp "target/$triple/release/socialhub-server" "target/$triple/release/examples/staging_review_fixture" /runtime/
 RUN version="$(awk '/^name = "wasm-bindgen"$/ { getline; gsub(/version = |"/, ""); print; exit }' Cargo.lock)" \
     && cargo install --locked wasm-bindgen-cli --version "$version" \
     && SOCIALHUB_WASM_BINDGEN="$(command -v wasm-bindgen)" scripts/build-web-core.sh \
@@ -49,7 +52,8 @@ FROM debian:bookworm-slim AS server
 COPY --from=rust-build /etc/ssl/certs/ /etc/ssl/certs/
 COPY --from=rust-build /usr/share/ca-certificates/ /usr/share/ca-certificates/
 COPY --from=rust-build /runtime/usr/ /usr/
-COPY --from=rust-build /runtime/socialhub-server /usr/local/bin/
+COPY --from=rust-build /runtime/socialhub-server /runtime/staging_review_fixture /usr/local/bin/
+COPY --from=rust-build --chown=65534:65534 /runtime/review-state/ /var/lib/socialhub-review/
 USER 65534:65534
 ENTRYPOINT ["socialhub-server"]
 
