@@ -5,7 +5,7 @@
  * the heart with the count (your own: the count opens "Liked by"), the reply button on someone
  * else's picture, and on your own past pictures who may see it (Only me · People I've met ·
  * Everyone) and Delete. Lives inside AvatarViewer (the shared-element open/close).
- * Apple: ProfilePicturePager in ProfilePicturePager.swift.
+ * Apple: ProfilePictureCarouselView in ProfilePictureCarouselViews.swift (logic: SocialHubKit ProfilePictures.swift).
  */
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref, type TouchEvent } from "react";
 import { backend } from "#lib/backend";

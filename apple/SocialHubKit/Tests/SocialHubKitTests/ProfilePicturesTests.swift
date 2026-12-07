@@ -168,6 +168,81 @@ final class ProfilePicturesTests: XCTestCase {
         XCTAssertEqual(carousel.current?.id, "old1", "a refresh keeps the picture")
     }
 
+    // MARK: Demo (web profile-pictures.ts `fixtureProfilePictures`)
+
+    static let utc = TimeZone(identifier: "UTC")!
+
+    func testDemoPeopleHaveTheWebsTwoGeneratedPastPictures() {
+        let demo = DemoProfilePictures()
+        XCTAssertEqual(demo.now, Date(timeIntervalSince1970: 1_796_083_200), "1 Dec 2026 UTC, the web fixture's now")
+        let connected = demo.pictures(personId: "christopher", own: false, connected: true, hasAvatar: true)
+        XCTAssertEqual(connected.map(\.id), ["christopher:now", "christopher:past-1", "christopher:past-2"])
+        XCTAssertEqual(connected.map(\.likes), [5, 4, 5], "seeded like the web")
+        XCTAssertEqual(connected[0].kind, .public)
+        XCTAssertNil(connected[1].visibility, "visibility only for the owner")
+        XCTAssertEqual(ProfilePictureCopy.from(connected[1].setAt, timeZone: Self.utc), "From February 2026")
+        XCTAssertEqual(ProfilePictureCopy.from(connected[2].setAt, timeZone: Self.utc), "From December 2024")
+        let stranger = demo.pictures(personId: "christopher", own: false, connected: false, hasAvatar: true)
+        XCTAssertEqual(stranger.map(\.id), ["christopher:now", "christopher:past-1"], "People I’ve met: connections only")
+        XCTAssertEqual(demo.pictures(personId: "x", own: false, connected: false, hasAvatar: false).map(\.id), ["x:past-1"])
+        XCTAssertEqual(demo.source(personId: "christopher", own: false, id: "christopher:past-2"), .generated("christopher/past-2"))
+        XCTAssertNil(demo.source(personId: "christopher", own: false, id: "christopher:now"), "the profile's picture")
+        XCTAssertEqual(DemoProfilePictures.path(.generated("lena/past-1")), "generated-avatar:lena/past-1")
+        XCTAssertEqual(DemoProfilePictures.generatedSeed("generated-avatar:lena/past-1"), "lena/past-1")
+        XCTAssertNil(DemoProfilePictures.generatedSeed("/images/lena.jpg"))
+        XCTAssertEqual(DemoProfilePictures.seededCount("me:past-1"), 0)
+        XCTAssertEqual(DemoProfilePictures.seededCount("lena:now"), 0)
+    }
+
+    func testDemoLikesCountOnceAndListTheFirstPeople() {
+        var demo = DemoProfilePictures()
+        demo.like("christopher:past-1", true)
+        demo.like("christopher:past-1", true)
+        var list = demo.pictures(personId: "christopher", own: false, connected: true, hasAvatar: true)
+        XCTAssertEqual(list[1].likes, 5)
+        XCTAssertTrue(list[1].liked)
+        demo.like("christopher:past-1", false)
+        list = demo.pictures(personId: "christopher", own: false, connected: true, hasAvatar: true)
+        XCTAssertEqual(list[1].likes, 4)
+        XCTAssertFalse(list[1].liked)
+        let people = [DemoProfilePictures.Liker(id: "lena", name: "Lena", handle: "lena"),
+                      DemoProfilePictures.Liker(id: "noah", name: "Noah", handle: "noah")]
+        let likers = demo.likers("me:past-1", people: people)
+        XCTAssertEqual(likers.map(\.accountId), ["lena"], "your own: seeded + 1")
+        XCTAssertEqual(likers[0].at, demo.now - 3600)
+    }
+
+    func testYourOwnDemoHistory() {
+        var demo = DemoProfilePictures()
+        let own = demo.pictures(personId: "me-id", own: true, connected: false, hasAvatar: true)
+        XCTAssertEqual(own.map(\.id), ["me:now", "me:past-1"])
+        XCTAssertEqual(own[0].kind, .private)
+        XCTAssertEqual(own[0].visibility, .met)
+        XCTAssertEqual(own[0].likes, 3)
+        XCTAssertEqual(own[1].visibility, .owner, "Only me")
+        XCTAssertEqual(own[1].likes, 1)
+        XCTAssertEqual(ProfilePictureCopy.showLikers(own[1].likes), "1 like. Show who liked it")
+        XCTAssertEqual(own[1].setAt, demo.now - 420 * 86400)
+        XCTAssertEqual(demo.source(personId: "me-id", own: true, id: "me:past-1"), .generated("me/past-1"))
+
+        demo.setVisibility("me:past-1", .everyone)
+        XCTAssertEqual(demo.pictures(personId: "me-id", own: true, connected: false, hasAvatar: true)[1].visibility, .everyone)
+
+        demo.replaced(previous: "/images/marco.jpg", samePicture: true)
+        XCTAssertEqual(demo.own.count, 1, "a Reposition is the same picture")
+        demo.replaced(previous: "/images/marco.jpg")
+        XCTAssertEqual(demo.own.count, 2)
+        XCTAssertEqual(demo.own[0].visibility, .owner, "a replaced picture starts as Only me")
+        XCTAssertEqual(demo.own[0].source, .path("/images/marco.jpg"))
+        XCTAssertTrue(demo.own[0].id.hasPrefix("me:past-"))
+
+        demo.remove("me:past-1")
+        demo.remove(demo.own[0].id)
+        XCTAssertEqual(demo.pictures(personId: "me-id", own: true, connected: false, hasAvatar: true).map(\.id), ["me:now"])
+        XCTAssertEqual(ProfilePictureCopy.noPast, "No past pictures.")
+        XCTAssertEqual(ProfilePictureCopy.deleted, "Deleted.")
+    }
+
     // MARK: Live
 
     func signedIn() async throws -> LiveSession {

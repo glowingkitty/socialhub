@@ -118,7 +118,7 @@ public enum ProfilePictureCopy {
     public static let reply = "Reply to picture"
     public static let delete = "Delete picture"
     public static let deleteTitle = "Delete"
-    public static let deleted = "Deleted"
+    public static let deleted = "Deleted."
     public static let previous = "Previous picture"
     public static let next = "Next picture"
     public static let likedBy = "Liked by"
@@ -152,6 +152,9 @@ public enum ProfilePictureCopy {
 
     /// The heart's count: "1 like", "3 likes".
     public static func likes(_ count: Int) -> String { count == 1 ? "1 like" : "\(count) likes" }
+
+    /// The owner's count button: "1 like. Show who liked it".
+    public static func showLikers(_ count: Int) -> String { "\(likes(count)). Show who liked it" }
 
     /// Above the composer: "Replying to Ana’s profile picture".
     public static func replying(to name: String) -> String { "Replying to \(name)’s profile picture" }
@@ -228,11 +231,148 @@ public struct ProfilePictureCarousel: Equatable, Sendable {
     public static func canLike(own: Bool, signedIn: Bool) -> Bool { !own && signedIn }
 }
 
-/// Demo pictures (no account): the person's one current picture from the fixtures.
-public enum DemoProfilePictures {
-    public static let currentId = "demo-current"
+/// The demo's pictures, kept in this session (web profile-pictures.ts `fixtureProfilePictures`,
+/// same ids, dates, seeded like counts and generated past pictures): every person's current
+/// picture (`<id>:now`) and two generated past ones (`<id>:past-1` for Everyone, `<id>:past-2`
+/// for People I’ve met, shown to connections only); your own current one (`me:now`) and one past
+/// picture `me:past-1` (Only me). Replacing your picture adds the old one as a past picture (Only
+/// me), unless it was a Reposition.
+public struct DemoProfilePictures: Equatable, Sendable {
+    /// Where a demo picture's image comes from.
+    public enum Source: Equatable, Sendable {
+        /// The generated avatar of this seed ("<person>/past-1"), drawn in code (no media file).
+        case generated(String)
+        /// A stored picture (the image path your replaced picture had).
+        case path(String)
+    }
 
-    public static func current(likes: Int = 0, liked: Bool = false, now: Date = Date()) -> ProfilePicture {
-        ProfilePicture(id: currentId, kind: .public, current: true, setAt: now, likes: likes, liked: liked)
+    public struct Past: Equatable, Sendable {
+        public var id: String
+        public var setAt: Date
+        public var retiredAt: Date
+        public var visibility: ProfilePictureVisibility
+        public var source: Source
+    }
+
+    /// A person liking a demo picture ("Liked by"): the fixture people in order.
+    public struct Liker: Equatable, Sendable {
+        public var id: String
+        public var name: String
+        public var handle: String
+        public init(id: String, name: String, handle: String) { self.id = id; self.name = name; self.handle = handle }
+    }
+
+    /// The web fixture's "now": 1 Dec 2026, 00:00 UTC.
+    public static let fixtureNow = Date(timeIntervalSince1970: 1_796_083_200)
+    static let day: TimeInterval = 24 * 3600
+    /// Image paths of generated pictures: "generated-avatar:<seed>".
+    public static let generatedPrefix = "generated-avatar:"
+
+    public let now: Date
+    public private(set) var liked: [String: Bool] = [:]
+    public private(set) var counts: [String: Int] = [:]
+    /// Your own past pictures, newest first.
+    public private(set) var own: [Past]
+
+    public init(now: Date = DemoProfilePictures.fixtureNow) {
+        self.now = now
+        own = [Past(id: "me:past-1", setAt: now - 420 * Self.day, retiredAt: now - 60 * Self.day, visibility: .owner,
+                    source: .generated("me/past-1"))]
+    }
+
+    /// The owner key of the ids: "me" for yourself, else the person id.
+    public static func owner(_ personId: String, own: Bool) -> String { own ? "me" : personId }
+    public static func currentId(_ personId: String, own: Bool) -> String { "\(owner(personId, own: own)):now" }
+
+    /// The web's seeded count: a 31-hash of the id's UTF-16 units, modulo 7.
+    public static func seededCount(_ id: String) -> Int {
+        var hash: UInt64 = 0
+        for unit in id.utf16 { hash = (hash &* 31 &+ UInt64(unit)) & 0xFFFF_FFFF }
+        return Int(hash % 7)
+    }
+
+    func likes(_ id: String, own: Bool) -> (likes: Int, liked: Bool) {
+        (counts[id] ?? Self.seededCount(id) + (own ? 1 : 0), liked[id] ?? false)
+    }
+
+    /// Someone's generated past pictures (both; connections see People I’ve met too).
+    public func peoplePast(_ personId: String) -> [Past] {
+        [Past(id: "\(personId):past-1", setAt: now - 300 * Self.day, retiredAt: now - 90 * Self.day, visibility: .everyone,
+              source: .generated("\(personId)/past-1")),
+         Past(id: "\(personId):past-2", setAt: now - 700 * Self.day, retiredAt: now - 300 * Self.day, visibility: .met,
+              source: .generated("\(personId)/past-2"))]
+    }
+
+    /// The pictures shown of `personId` (current first): `hasAvatar` the person has a picture,
+    /// `connected` they are a connection (People I’ve met pictures show).
+    public func pictures(personId: String, own: Bool, connected: Bool, hasAvatar: Bool, avatarAi: Bool = false) -> [ProfilePicture] {
+        var out: [ProfilePicture] = []
+        if hasAvatar || own {
+            let id = Self.currentId(personId, own: own)
+            let like = likes(id, own: own)
+            out.append(ProfilePicture(id: id, kind: own ? .private : .public, current: true, ai: avatarAi,
+                                      setAt: now - 30 * Self.day, likes: like.likes, liked: like.liked,
+                                      visibility: own ? .met : nil))
+        }
+        let past = own ? self.own : peoplePast(personId).filter { $0.visibility == .everyone || connected }
+        for picture in past {
+            let like = likes(picture.id, own: own)
+            out.append(ProfilePicture(id: picture.id, kind: .public, current: false, sizes: 1, setAt: picture.setAt,
+                                      retiredAt: picture.retiredAt, likes: like.likes, liked: like.liked,
+                                      visibility: own ? picture.visibility : nil))
+        }
+        return out
+    }
+
+    /// A past picture's image (nil for a current one: the profile's own picture shows).
+    public func source(personId: String, own: Bool, id: String) -> Source? {
+        (own ? self.own : peoplePast(personId)).first { $0.id == id }?.source
+    }
+
+    /// The image path of a source: a stored path, or "generated-avatar:<seed>".
+    public static func path(_ source: Source) -> String {
+        switch source {
+        case .generated(let seed): generatedPrefix + seed
+        case .path(let path): path
+        }
+    }
+
+    /// The seed of a "generated-avatar:<seed>" path.
+    public static func generatedSeed(_ path: String) -> String? {
+        path.hasPrefix(generatedPrefix) ? String(path.dropFirst(generatedPrefix.count)) : nil
+    }
+
+    public mutating func like(_ id: String, _ liked: Bool) {
+        let count = likes(id, own: false).likes
+        guard (self.liked[id] ?? false) != liked else { return }
+        self.liked[id] = liked
+        counts[id] = max(0, count + (liked ? 1 : -1))
+    }
+
+    /// Who liked one of your pictures: the first fixture people (not samples), an hour apart.
+    public func likers(_ id: String, people: [Liker]) -> [ProfilePictureLike] {
+        let count = likes(id, own: true).likes
+        return people.prefix(count).enumerated().map { index, person in
+            ProfilePictureLike(accountId: person.id, username: person.handle,
+                               at: now - TimeInterval(index + 1) * 3600)
+        }
+    }
+
+    public mutating func setVisibility(_ id: String, _ visibility: ProfilePictureVisibility) {
+        if let index = own.firstIndex(where: { $0.id == id }) { own[index].visibility = visibility }
+    }
+
+    public mutating func remove(_ id: String) {
+        own.removeAll { $0.id == id }
+        counts[id] = nil
+        liked[id] = nil
+    }
+
+    /// Your picture was replaced: the old one (its image path) becomes a past picture, Only me.
+    /// A Reposition (`samePicture`) keeps it the same picture.
+    public mutating func replaced(previous: String, samePicture: Bool = false, at: Date = Date()) {
+        guard !samePicture, !previous.isEmpty else { return }
+        let id = "me:past-\(UUID().uuidString.prefix(8).lowercased())"
+        own.insert(Past(id: id, setAt: now - 30 * Self.day, retiredAt: at, visibility: .owner, source: .path(previous)), at: 0)
     }
 }

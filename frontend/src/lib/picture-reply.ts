@@ -3,7 +3,7 @@
  * comments. The reply button opens the one-to-one chat with the picture's owner exactly the way
  * the profile's Message button does (lib/pages/ProfilePage.tsx `message`), with the picture
  * quoted above the composer. The message carries only a reference (owner and picture id) inside
- * its end-to-end encrypted body. Apple: PictureReplyDraft in ProfilePictureHistory.swift.
+ * its end-to-end encrypted body. Apple: PictureReply in SocialHubKit ProfilePictures.swift.
  */
 import type { PictureReply } from "./backend/types";
 import { observable } from "./store";

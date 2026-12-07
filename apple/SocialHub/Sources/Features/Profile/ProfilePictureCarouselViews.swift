@@ -34,9 +34,27 @@ struct ShownProfilePicture: View {
     }
 }
 
-/// Someone's pictures in the full-screen viewer: the ones this viewer may see, swiped sideways
+/// A picture by its image path: a stored or fixture picture, or a demo past picture generated in
+/// code ("generated-avatar:<seed>", the same pattern as the web's generated SVG).
+struct PictureImageFill: View {
+    let path: String
+    var contentMode: ContentMode = .fill
+
+    var body: some View {
+        if let seed = DemoProfilePictures.generatedSeed(path) {
+            GeneratedAvatarFill(personId: seed).aspectRatio(1, contentMode: contentMode)
+        } else if ProfileImageStore.isPath(path) {
+            ProfileImageFill(path: path, contentMode: contentMode)
+        } else {
+            WebPhoto(path: path, contentMode: contentMode)
+        }
+    }
+}
+
+/// A person's pictures in the full-screen viewer: the ones this viewer may see, swiped sideways
 /// (also ‹ ›), the heart with the count and the reply button (what Message does, with the
-/// picture quoted above the composer).
+/// picture quoted above the composer). Your own (the demo's read-only viewer, like the web): the
+/// count opens "Liked by", and past pictures get who sees them and Delete.
 struct ProfilePictureCarouselView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.reducedMotion) private var reduced
@@ -46,10 +64,14 @@ struct ProfilePictureCarouselView: View {
 
     @State private var carousel = ProfilePictureCarousel(pictures: [])
     @State private var images: [String: String] = [:]
-
-    private var account: String? { model.profileAccountId(person.id) }
+    @State private var busy: Set<String> = []
+    @State private var likedBy: [ProfilePictureLike]?
+    @State private var likedByOpen = false
 
     private var own: Bool { person.id == model.state.me.id }
+
+    /// The core's person: "me" for yourself, else the account id.
+    private var account: String? { own ? "me" : model.profileAccountId(person.id) }
 
     private var canLike: Bool {
         if let live = model.guest.live { return ProfilePictureCarousel.canLike(own: own, signedIn: live.isSignedIn) }
@@ -66,7 +88,7 @@ struct ProfilePictureCarouselView: View {
                 if showsShown {
                     ShownProfilePicture(path: shown, personId: person.id, contentMode: mode)
                 } else if let id = carousel.current?.id, let path = images[id] {
-                    ProfileImageFill(path: path, contentMode: mode)
+                    PictureImageFill(path: path, contentMode: mode)
                 } else {
                     ProgressView().tint(.white)
                 }
@@ -82,12 +104,28 @@ struct ProfilePictureCarouselView: View {
                 ProfilePictureControls {
                     PictureStepper(carousel: carousel, step: step)
                     HStack(spacing: 14) {
-                        PictureHeartButton(liked: picture.liked, likes: picture.likes, enabled: canLike) { toggleLike(picture) }
+                        if own {
+                            PictureLikesCount(likes: picture.likes) { openLikes(picture) }
+                        } else {
+                            PictureHeartButton(liked: picture.liked, likes: picture.likes, enabled: canLike) { toggleLike(picture) }
+                        }
                         if model.canMessage(person) {
                             PictureReplyButton { model.replyToPicture(person, picture: picture.id, reduced: reduced) }
                         }
                     }
+                    if own, picture.past {
+                        VisibilityChoice(selected: picture.visibility ?? .owner, disabled: busy.contains(picture.id)) {
+                            setVisibility(picture, $0)
+                        }
+                        PictureDeleteButton(disabled: busy.contains(picture.id)) { delete(picture) }
+                    }
                 }
+            }
+        }
+        .overlay {
+            if likedByOpen {
+                PictureLikedByPanel(likes: likedBy) { likedByOpen = false }
+                    .transition(.opacity)
             }
         }
         .onKeyPress(.leftArrow) { step(-1); return .handled }
@@ -109,14 +147,19 @@ struct ProfilePictureCarouselView: View {
             guard let account, let list = try? await live.profilePictures(of: account) else { return }
             carousel.replace(list)
         } else if !model.isFiller(person: person) {
-            carousel = ProfilePictureCarousel(pictures: model.demoPictures(person.id))
+            carousel = ProfilePictureCarousel(pictures: model.demoPictures(person))
         }
     }
 
-    /// A page other than the shown one: its bytes (a past picture: its large size).
+    /// A page other than the shown one: its image (a past picture: its large size; the demo's
+    /// are generated in code).
     private func loadImage() async {
-        guard !showsShown, let live = model.guest.live, let account, let id = carousel.current?.id, images[id] == nil,
-              let path = await live.profilePictureImage(person: account, id: id) else { return }
+        guard !showsShown, let id = carousel.current?.id, images[id] == nil else { return }
+        guard let live = model.guest.live else {
+            images[id] = model.demoPictureImage(person, id: id)
+            return
+        }
+        guard let account, let path = await live.profilePictureImage(person: account, id: id) else { return }
         images[id] = path
     }
 
@@ -125,7 +168,7 @@ struct ProfilePictureCarouselView: View {
         if liked { Haptics.like() } else { Haptics.tap() }
         carousel.setLiked(picture.id, liked)
         guard let live = model.guest.live else {
-            model.demoPictureLikes[person.id] = liked
+            model.demoProfilePictures.like(picture.id, liked)
             return
         }
         Task { @MainActor in
@@ -137,6 +180,66 @@ struct ProfilePictureCarouselView: View {
                 model.notify(CoreErrors.message(error))
             }
         }
+    }
+
+    /// Your count opens "Liked by".
+    private func openLikes(_ picture: ProfilePicture) {
+        Haptics.tap()
+        likedBy = nil
+        withAnimation(Motion.fade) { likedByOpen = true }
+        guard let live = model.guest.live else {
+            likedBy = model.demoPictureLikers(picture.id)
+            return
+        }
+        Task { @MainActor in likedBy = (try? await live.profilePictureLikes(picture.id)) ?? [] }
+    }
+
+    private func setVisibility(_ picture: ProfilePicture, _ visibility: ProfilePictureVisibility) {
+        let before = picture.visibility ?? .owner
+        guard before != visibility, !busy.contains(picture.id) else { return }
+        Haptics.tap()
+        carousel.setVisibility(picture.id, visibility)
+        guard let live = model.guest.live else {
+            model.demoProfilePictures.setVisibility(picture.id, visibility)
+            return
+        }
+        busy.insert(picture.id)
+        Task { @MainActor in
+            do {
+                try await live.setProfilePictureVisibility(picture.id, visibility)
+            } catch {
+                carousel.setVisibility(picture.id, before)
+                model.notify(CoreErrors.message(error, fallback: ProfilePictureCopy.changeFailed))
+            }
+            busy.remove(picture.id)
+        }
+    }
+
+    private func delete(_ picture: ProfilePicture) {
+        guard !busy.contains(picture.id) else { return }
+        Haptics.tap()
+        guard let live = model.guest.live else {
+            model.demoProfilePictures.remove(picture.id)
+            deleted(picture)
+            return
+        }
+        busy.insert(picture.id)
+        Task { @MainActor in
+            do {
+                try await live.deleteProfilePicture(picture.id)
+                deleted(picture)
+            } catch {
+                model.notify(CoreErrors.message(error, fallback: ProfilePictureCopy.changeFailed))
+            }
+            busy.remove(picture.id)
+        }
+    }
+
+    private func deleted(_ picture: ProfilePicture) {
+        animate(reduced, Motion.small(reduced:)) { carousel.remove(picture.id) }
+        images[picture.id] = nil
+        model.notify(ProfilePictureCopy.deleted)
+        AccessibilityNotification.Announcement(ProfilePictureCopy.deleted).post()
     }
 }
 
@@ -189,18 +292,7 @@ struct OwnPastPicturesView: View {
                     }
                     HStack(spacing: 14) {
                         PictureLikesCount(likes: picture.likes) { openLikes(picture) }
-                        Button { delete(picture) } label: {
-                            Text(ProfilePictureCopy.deleteTitle)
-                                .font(.lexend(14.4, .medium))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 19)
-                                .frame(minHeight: 44)
-                                .background(Capsule().fill(Color.hex(0xb3261e)))
-                        }
-                        .buttonStyle(.pressable)
-                        .disabled(busy.contains(picture.id))
-                        .accessibilityLabel(ProfilePictureCopy.delete)
-                        .accessibilityIdentifier("picture-delete")
+                        PictureDeleteButton(disabled: busy.contains(picture.id)) { delete(picture) }
                     }
                 }
             }
@@ -367,9 +459,31 @@ struct PictureLikesCount: View {
             .background(Capsule().fill(Color.white.opacity(0.12)))
         }
         .buttonStyle(.pressableFlat)
-        .accessibilityLabel(ProfilePictureCopy.likes(likes))
-        .accessibilityHint(ProfilePictureCopy.likedBy)
+        // Nothing to list without likes (web: disabled).
+        .disabled(likes == 0)
+        .accessibilityLabel(ProfilePictureCopy.showLikers(likes))
         .accessibilityIdentifier("picture-likes")
+    }
+}
+
+/// Delete on your own past picture (one tap, no confirm; a short "Deleted." note).
+struct PictureDeleteButton: View {
+    var disabled = false
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(ProfilePictureCopy.deleteTitle)
+                .font(.lexend(14.4, .medium))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 19)
+                .frame(minHeight: 44)
+                .background(Capsule().fill(Color.hex(0xb3261e)))
+        }
+        .buttonStyle(.pressable)
+        .disabled(disabled)
+        .accessibilityLabel(ProfilePictureCopy.delete)
+        .accessibilityIdentifier("picture-delete")
     }
 }
 
@@ -452,7 +566,7 @@ struct PictureLikedByPanel: View {
                         ScrollView {
                             VStack(alignment: .leading, spacing: 10) {
                                 ForEach(likes) { like in
-                                    let person = model.person(LiveMirror.personPrefix + like.accountId)
+                                    let person = model.person(LiveMirror.personPrefix + like.accountId) ?? model.person(like.accountId)
                                     HStack(spacing: 10) {
                                         Avatar(path: person?.avatar, size: 32, id: person?.id, name: person?.name)
                                         Text(person?.name ?? "@\(like.username)").font(.lexend(14.4, .medium))
@@ -505,7 +619,7 @@ struct PictureReplyQuote: View {
         HStack(spacing: 8) {
             Group {
                 if let path {
-                    WebPhoto(path: path)
+                    PictureImageFill(path: path)
                 } else {
                     theme.surface
                 }

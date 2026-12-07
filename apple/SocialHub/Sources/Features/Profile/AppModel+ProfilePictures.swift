@@ -100,16 +100,34 @@ extension AppModel {
             let person = ownsPicture(reply) ? "me" : reply.owner
             return await live.profilePictureImage(person: person, id: reply.picture, size: .small)
         }
-        guard reply.picture == DemoProfilePictures.currentId else { return nil }
-        let avatar = ownsPicture(reply) ? state.me.avatar : person(reply.owner)?.avatar
-        return avatar.flatMap { $0.isEmpty ? nil : $0 }
+        // The demo: only a picture this viewer may still see (deleted or hidden: unavailable).
+        let own = ownsPicture(reply)
+        guard let owner = own ? Optional(state.me) : person(reply.owner),
+              demoPictures(owner).contains(where: { $0.id == reply.picture }) else { return nil }
+        return demoPictureImage(owner, id: reply.picture)
     }
 
-    // MARK: Demo likes
+    // MARK: Demo pictures
 
-    /// The demo has one current picture per person, liked in this session only.
-    func demoPictures(_ personId: String) -> [ProfilePicture] {
-        let liked = demoPictureLikes[personId] ?? false
-        return [DemoProfilePictures.current(likes: liked ? 1 : 0, liked: liked)]
+    /// The demo's pictures of a person (web `fixtureProfilePictures.list`): their current picture,
+    /// generated past pictures (People I’ve met ones for connections), your own history.
+    func demoPictures(_ person: Person) -> [ProfilePicture] {
+        demoProfilePictures.pictures(personId: person.id, own: person.id == state.me.id, connected: person.connected,
+                                     hasAvatar: !person.avatar.isEmpty, avatarAi: person.avatarAi == true)
+    }
+
+    /// A demo picture's image path: the profile's picture for a current one, else the generated
+    /// ("generated-avatar:<seed>", drawn by `PictureImageFill`) or stored past picture.
+    func demoPictureImage(_ person: Person, id: String) -> String? {
+        let own = person.id == state.me.id
+        if id == DemoProfilePictures.currentId(person.id, own: own) { return person.avatar.isEmpty ? nil : person.avatar }
+        return demoProfilePictures.source(personId: person.id, own: own, id: id).map(DemoProfilePictures.path)
+    }
+
+    /// "Liked by" in the demo: the first fixture people (not samples), like the web.
+    func demoPictureLikers(_ id: String) -> [ProfilePictureLike] {
+        let people = state.people.filter { $0.dummy != true }
+            .map { DemoProfilePictures.Liker(id: $0.id, name: $0.name, handle: $0.handle) }
+        return demoProfilePictures.likers(id, people: people)
     }
 }

@@ -6,7 +6,7 @@
  * owner choose who sees each past picture or delete it. The real build asks the shared core
  * (`profile_pictures`, `profile_image` with kind `picture:<id>`); the demo keeps everything in
  * this browser, with generated pictures as demo people's past pictures.
- * Apple: ProfilePictureHistory.swift (kit) and ProfilePicturePager.swift.
+ * Apple: SocialHubKit ProfilePictures.swift and ProfilePictureCarouselViews.swift.
  */
 import { useEffect, useState } from "react";
 import { backend } from "./backend";

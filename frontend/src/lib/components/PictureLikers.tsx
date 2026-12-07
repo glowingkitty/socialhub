@@ -1,6 +1,6 @@
 /**
  * "Liked by": who liked one of your profile pictures (only the owner sees this;
- * docs/specs/profile-picture-history.md). Apple: PictureLikersSheet in ProfilePicturePager.swift.
+ * docs/specs/profile-picture-history.md). Apple: PictureLikedByPanel in ProfilePictureCarouselViews.swift.
  */
 import { useEffect, useState } from "react";
 import Modal from "#lib/Modal";

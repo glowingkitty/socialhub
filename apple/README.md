@@ -478,8 +478,10 @@ upload the requested declaration and record the approved `ITSEncryptionExportCom
   message requests, the exact copy, the carousel model, and the live ops against the fake core:
   `profile_pictures`, bytes by `picture:<id>`, like, likes, visibility, delete, `chat_send` and
   `message_request_send` with `picture_reply`, Reposition's `same_picture`); UI
-  `ProfilePictureHistoryUITests` (demo: like, reply → chat with the quote, send, ✕ drops it;
-  screenshots `<device>-light-profile-picture-viewer`, `<device>-light-picture-reply-composer`).
+  `ProfilePictureHistoryUITests` (demo: Christopher's 1 of 3, like 4 → 5, reply → chat with the
+  quote, send, × drops it; your own past picture: Only me → Everyone, "Liked by", Delete →
+  "Deleted."; screenshots `<device>-light-profile-picture-viewer`,
+  `<device>-light-picture-reply-composer`, `<device>-light-own-past-picture`).
   Kit compiled on Linux (tests built, not run: the Linux kit test runner crashes while listing
   `CallTranscribeTests`, on main before this change); the parsing, copy and carousel cases were
   checked through a scratch program against the same kit (all matched). No Apple tests on the Mac.
@@ -3571,8 +3573,15 @@ Same as web (docs/specs/profile-picture-history.md), through the same core ops
   me · People I’ve met · Everyone ("Making it public…" while an encrypted one is revealed), its
   likes ("Liked by" panel) and Delete (one tap, "Deleted" toast). The current pictures show their
   count, which opens "Liked by". Reposition sends `same_picture` (no past picture, likes kept).
-- **Demo** (fixtures): one current picture per person, likes kept in the session, replies with the
-  quote (generated/fixture avatars only, no new media).
+- **Demo** (fixtures, kit `DemoProfilePictures`, same as web `fixtureProfilePictures`): every
+  person's current picture plus two past pictures generated in code (`<id>:past-1` Everyone,
+  `<id>:past-2` People I’ve met, connections only; drawn by `GeneratedAvatarFill` from the seed
+  "<id>/past-n", the web's generated SVG pattern, no media files), the same "From" dates (fixture
+  now 1 Dec 2026) and seeded like counts; your own `me:now` and `me:past-1` (Only me, "Liked by"
+  the first fixture people). Your own demo picture opens the read-only viewer with the owner
+  controls on past pictures (as the web demo outside its test-only profile media mode); the kit's
+  `replaced(previous:samePicture:)` keeps a replaced own picture as a past one (Only me) unless it
+  was a Reposition, but the Apple demo has no own-picture upload to call it from.
 - **Watch**: no full-screen profile picture viewer on watchOS, so nothing to add there.
 
 Parity differences: allowed — haptic on like; swipes are a SwiftUI drag (web pointer events).

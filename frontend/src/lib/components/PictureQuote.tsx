@@ -3,7 +3,7 @@
  * ("Replying to Ana’s profile picture", ✕ drops it) and above the text of the sent bubble ("Replied
  * to your profile picture" in the owner's copy). The small picture is the one the viewer may see
  * now; a deleted or hidden picture shows "Profile picture no longer available".
- * Apple: PictureQuoteView in ProfilePicturePager.swift.
+ * Apple: the quote views in ProfilePictureCarouselViews.swift.
  */
 import { useEffect, useState } from "react";
 import { backend } from "#lib/backend";
